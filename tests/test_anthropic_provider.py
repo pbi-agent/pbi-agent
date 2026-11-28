@@ -624,7 +624,7 @@ def test_anthropic_execute_tool_calls_returns_tool_result_blocks(
                 {
                     "type": "tool_use",
                     "id": "toolu_2",
-                    "name": "read_image",
+                    "name": "explore_workspace",
                     "input": {"pattern": "README.md", "target": "read"},
                 },
             ]
@@ -697,7 +697,7 @@ def test_anthropic_execute_tool_calls_returns_tool_result_blocks(
             "arguments": {"command": "pwd"},
         },
         {
-            "name": "read_image",
+            "name": "explore_workspace",
             "success": False,
             "call_id": "toolu_2",
             "arguments": {"pattern": "README.md", "target": "read"},
@@ -950,7 +950,7 @@ def test_anthropic_execute_tool_calls_serializes_image_attachments(
                 {
                     "type": "tool_use",
                     "id": "toolu_1",
-                    "name": "read_image",
+                    "name": "explore_workspace",
                     "input": {"pattern": "chart.png", "target": "read"},
                 }
             ]

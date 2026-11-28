@@ -1,6 +1,13 @@
-- [x] Load release-writing skill, read MEMORY.md, fetch tags (last release v0.66.0)
-- [x] Collect unreleased PRs #461-#464 and choose v0.67.0
-- [x] Create `chore/release-v0.67.0`, bump version, `uv lock`, changelog + sidebar
-- [x] Run release validation
-- [x] Commit, push, open release PR
-- [x] Merge PR, verify Release workflow, tag, GitHub Release, PyPI
+- [x] Intake gh-466 (always_run)
+- [x] Triage (approve)
+- [x] Plan (approve)
+- [x] Build (always_run): group 1 Python
+- [x] Build: group 2 guides/docs
+- [x] Build: group 3 webapp + bundle
+- [x] Build: group 4 full validation + live check (build.md)
+- [x] Review (approve): reviewer r1
+- [x] Review: code-quality r1
+- [x] Verify (always_run)
+- [>] Release (approve)
+- [ ] Learn (always_run)
+- [ ] Report follow-up: tests write to real ~/.pbi-agent/auth.json (conftest lacks PBI_AGENT_AUTH_STORE_PATH isolation)

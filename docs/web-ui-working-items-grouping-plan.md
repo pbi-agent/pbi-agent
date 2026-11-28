@@ -247,7 +247,7 @@ Level-1 row contents:
   - Running: **Working**, **Exploring**, or **Running tools** depending on phase/category.
   - Done: **Worked**, **Explored**, or **Tools**.
 - Summary counts:
-  - `explore_workspace` read / `read_image` / `read_web_url` -> `read` / `reads` or split web as `fetch` if clearer.
+  - `explore_workspace` read / `read_web_url` -> `read` / `reads` or split web as `fetch` if clearer.
   - `shell` -> `shell`.
   - `apply_patch` and edit-like metadata -> `edit` / `edits`.
   - `web_search` -> `search` / `searches`.
@@ -291,7 +291,6 @@ Suggested detail extraction:
 | --- | --- | --- | --- |
 | `shell` | Shell | command, truncated | cwd, timeout |
 | `explore_workspace` | Read/Search/List | path or pattern | target, line range, cursor |
-| `read_image` | Image | path | mime/size |
 | `read_web_url` | Fetch | URL hostname/path | markdown/truncated |
 | `web_search` | Search | query | source count |
 | `apply_patch` | Edit/Patch | path or `N files` | operation |
@@ -593,7 +592,6 @@ Initial mapping for pbi-agent:
 ```ts
 const TOOL_CATEGORY_BY_NAME = {
   explore_workspace: "read/search/list by target",
-  read_image: "read",
   read_web_url: "web",
   web_search: "search",
   shell: "shell",

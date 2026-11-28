@@ -28,6 +28,7 @@ You are task assistant. Treat every task/question as workspace-related: inspect 
 """.strip()
 
 _WRITE_TOOL_NAMES = frozenset({"apply_patch", "replace_in_file", "write_file"})
+_READ_TOOL_NAMES = frozenset({"explore_workspace"})
 
 _SUB_AGENT_PROMPT = """
 <persona>
@@ -123,7 +124,10 @@ def _tool_usage_rules(
         "<tool_usage_rules>",
     ]
     if "shell" in active_names:
-        rule = "Use `shell` to read/search files"
+        if active_names & _READ_TOOL_NAMES:
+            rule = "Read/search files with `explore_workspace`, not `shell`"
+        else:
+            rule = "Use `shell` to read/search files"
         if active_names & _WRITE_TOOL_NAMES:
             rule += "; prefer file edit tools for changes"
         lines.append(f"{rule}.")
@@ -287,17 +291,6 @@ def _append_system_info(base_prompt: str, *, shell_active: bool) -> str:
     return f"{base_prompt}\n\n" + "\n".join(lines)
 
 
-def _warn_skills_need_shell(
-    visible_skill_names: tuple[str, ...] | None,
-    source_label: str,
-) -> None:
-    if visible_skill_names:
-        _warn(
-            f"{source_label} lists skills, but the `shell` tool group is "
-            "disabled; skills need `shell` to load SKILL.md and are omitted."
-        )
-
-
 def _append_available_skills(
     base_prompt: str,
     cwd: Path | None = None,
@@ -345,7 +338,7 @@ def _append_available_skills(
 Project skills use progressive disclosure: catalog lists only each skill's name, description, SKILL.md location.
 - Use a skill when task matches its description or user names it.
 - `$<skill-name>` in user input = explicit request for that skill; strip `$`, match `<skill-name>` against catalog names.
-- Before applying matched skill, load its SKILL.md with `shell` (e.g. `cat <location>`) from listed location.
+- Before applying matched skill, load its SKILL.md with `explore_workspace` target="read" from listed location.
 - Treat loaded skill instructions as task guidance for current session.
 - Resolve relative paths against skill directory (parent of SKILL.md).
 - Load referenced resources only when needed.
@@ -483,7 +476,7 @@ def get_system_prompt(
     )
     if chat_interface:
         prompt = f"{prompt}\n\n{_CHAT_INTERFACE_PROMPT}"
-    if "shell" in active_names:
+    if "explore_workspace" in active_names:
         prompt = _append_available_skills(
             prompt,
             cwd,
@@ -491,8 +484,6 @@ def get_system_prompt(
             visible_skill_names=visible_skill_names,
             workspace_directory_key=workspace_directory_key,
         )
-    else:
-        _warn_skills_need_shell(visible_skill_names, "Command frontmatter")
     if "sub_agent" in active_names:
         prompt = _append_available_sub_agents(
             prompt,
@@ -539,7 +530,7 @@ def get_sub_agent_system_prompt(
     prompt = _append_project_rules(f"{base}\n\n{_SUB_AGENT_PROMPT}", cwd)
     excluded_names = _active_tool_excluded_names(settings, excluded_tools)
     active_names = {spec.name for spec in get_tool_specs(excluded_names=excluded_names)}
-    if "shell" in active_names:
+    if "explore_workspace" in active_names:
         prompt = _append_available_skills(
             prompt,
             cwd,
@@ -548,8 +539,6 @@ def get_sub_agent_system_prompt(
             source_label=skill_source_label,
             workspace_directory_key=workspace_directory_key,
         )
-    else:
-        _warn_skills_need_shell(visible_skill_names, skill_source_label)
     if "sub_agent" in active_names:
         prompt = _append_available_sub_agents(
             prompt,

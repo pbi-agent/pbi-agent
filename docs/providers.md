@@ -134,7 +134,7 @@ uv run pbi-agent web
 | Deepgram | Speech-to-text only | `https://api.deepgram.com/v1/listen` | n/a | n/a | `DEEPGRAM_API_KEY` | n/a | yes |
 | ElevenLabs | Speech-to-text only | `https://api.elevenlabs.io/v1/speech-to-text` | n/a | n/a | `ELEVENLABS_API_KEY` | n/a | yes |
 
-Image input covers both explicit user attachments (`run --image`, `/image add`) and model-initiated local image inspection through the `read_image` tool.
+Image input covers both explicit user attachments (`run --image`, `/image add`) and model-initiated local image inspection through `explore_workspace` image reads.
 
 ::: warning
 `--responses-url` is used by the OpenAI API, ChatGPT subscription, GitHub Copilot subscription, Azure, xAI, Google, and Google Cloud Vertex AI backends. For Azure it is required and selects the wire protocol from the endpoint path. For Google Cloud Vertex AI it can be a full Vertex endpoint or a base URL; otherwise pbi-agent derives the endpoint from Google Cloud project and location settings. ChatGPT and GitHub Copilot saved providers normally use their built-in account-session endpoints, Anthropic is hard-wired to `https://api.anthropic.com/v1/messages` in the current implementation, and Generic uses `--generic-api-url` instead.

@@ -100,18 +100,6 @@ def test_patch_result_keeps_apply_patch_group_label_and_diff() -> None:
     assert "+[X] New" in output
 
 
-def test_read_image_summary_shows_path_on_failure() -> None:
-    display, stdout, _ = _display()
-
-    display.function_start(1)
-    display.function_result("read_image", False, arguments={"path": "shot.png"})
-    display.tool_group_end()
-
-    output = stdout.getvalue()
-    assert "shot.png" in output
-    assert "FAILED" in output
-
-
 def test_read_web_url_tool_summary_shows_requested_url() -> None:
     display, stdout, _ = _display()
 

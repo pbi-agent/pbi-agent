@@ -249,7 +249,7 @@ describe("useLiveSessionEvents", () => {
         status: "completed",
         items: [
           patchItem("completed"),
-          { text: "read_image", metadata: { tool_name: "read_image", call_id: "call-img", status: "completed" } },
+          { text: "explore_workspace", metadata: { tool_name: "explore_workspace", call_id: "call-img", status: "completed" } },
         ],
       },
     });
