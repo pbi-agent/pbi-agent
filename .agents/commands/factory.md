@@ -151,6 +151,8 @@ Do not edit task.md, TODO.md, MEMORY.md or other stage files.
 Return only: the output path, the verdict line, and at most 5 bullets.
 ```
 
+Model per stage agent, when the conductor's sub-agent call takes a model (e.g. Claude Code `Agent` tool `model`): `planner` runs on the strongest model (Fable); every other stage agent (`investigator`, `worker`, `reviewer`, `code-quality-reviewer`, `fixer`, `operator`, `retrospector`) runs on Opus. Under the pbi-agent runtime the model comes from each agent's `model_profile_id`; do not override it.
+
 Verdict lines: `triage: proceed | needs-human | reject`; `plan: ready | blocked`; `build: checks-pass | checks-fail`; `No findings.` or `findings: N`; `No code-quality findings.` or `findings: N`; `fix: done | partial`; `release: shipped | stopped`; `verify: pass | fail`; `learn: N proposals`.
 
 Output file missing after call: write returned text to it yourself. Read stage file only when exit check or gate summary needs it.
