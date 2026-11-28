@@ -491,7 +491,7 @@ def test_get_system_prompt_with_project_skills(tmp_path, monkeypatch):
     assert "`$<skill-name>` in user input = explicit request" in prompt
     assert "strip `$`, match `<skill-name>`" in prompt
     assert (
-        "load its SKILL.md with `shell` (e.g. `cat <location>`) from listed location"
+        'load its SKILL.md with `explore_workspace` target="read" from listed location'
         in prompt
     )
 
@@ -832,12 +832,12 @@ def test_get_system_prompt_filters_tool_rules_by_active_availability(
     settings = Settings(
         api_key="test-key",
         provider="openai",
-        allowed_tools=("read-image",),
+        allowed_tools=("read",),
     )
 
     prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
 
-    assert "Use `read_image`" in prompt
+    assert "Use `explore_workspace`" in prompt
     assert "Use `shell`" not in prompt
     assert "Use `apply_patch`" not in prompt
     assert "Use `write_file`" not in prompt
@@ -862,7 +862,7 @@ def test_get_system_prompt_omits_sub_agent_catalog_when_tool_disabled(
     settings = Settings(
         api_key="test-key",
         provider="openai",
-        allowed_tools=("read-image",),
+        allowed_tools=("read",),
     )
 
     prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
@@ -888,7 +888,7 @@ def test_get_system_prompt_mentions_web_search_only_for_web_allowed_tool(
         settings=Settings(
             api_key="test-key",
             provider="openai",
-            allowed_tools=("read-image",),
+            allowed_tools=("read",),
         )
     )
 
@@ -931,7 +931,7 @@ def test_get_system_prompt_uses_instructions_md(tmp_path, monkeypatch):
     prompt = get_system_prompt()
     assert prompt.startswith("You are a code review bot.")
     assert "<tool_usage_rules>" in prompt
-    assert "Use `read_image`" in prompt
+    assert "Use `explore_workspace`" in prompt
     assert "Power BI" not in prompt
 
 
@@ -948,12 +948,12 @@ def test_get_system_prompt_replaces_instructions_md_tool_rules(tmp_path, monkeyp
         settings=Settings(
             api_key="test-key",
             provider="openai",
-            allowed_tools=("read-image",),
+            allowed_tools=("read",),
         )
     )
 
     assert prompt.startswith("Custom.")
-    assert "Use `read_image`" in prompt
+    assert "Use `explore_workspace`" in prompt
     assert "Use `shell` for everything" not in prompt
 
 
@@ -1065,21 +1065,101 @@ def test_shell_only_prompt_tells_model_to_read_files_with_shell(tmp_path, monkey
     assert "prefer file edit tools" not in prompt
 
 
-def test_scoped_skills_without_shell_warn_and_are_omitted(
-    tmp_path, monkeypatch, capsys
+@pytest.mark.parametrize(
+    ("allowed_tools", "rule"),
+    [
+        (
+            ("read", "shell", "write"),
+            "Read/search files with `explore_workspace`, not `shell`; "
+            "prefer file edit tools for changes.",
+        ),
+        (
+            ("read", "shell"),
+            "Read/search files with `explore_workspace`, not `shell`.",
+        ),
+        (
+            ("shell", "write"),
+            "Use `shell` to read/search files; prefer file edit tools for changes.",
+        ),
+    ],
+)
+def test_tool_usage_rule_line_follows_read_and_write_groups(
+    tmp_path, monkeypatch, allowed_tools, rule
+):
+    monkeypatch.chdir(tmp_path)
+    settings = Settings(
+        api_key="test-key", provider="anthropic", allowed_tools=allowed_tools
+    )
+
+    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+
+    assert f"<tool_usage_rules>\n{rule}\n" in prompt
+
+
+def test_read_only_prompt_has_no_shell_rule_line(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    settings = Settings(api_key="test-key", provider="openai", allowed_tools=("read",))
+
+    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+
+    assert "read/search files" not in prompt.lower()
+    assert "Use `explore_workspace`" in prompt
+
+
+@pytest.mark.parametrize("builder", ["main", "sub_agent"])
+def test_scoped_skills_without_shell_load_with_explore_workspace(
+    tmp_path, monkeypatch, capsys, builder
 ):
     monkeypatch.chdir(tmp_path)
     _write_skill(tmp_path, "fastapi", "Build FastAPI routes.")
-    settings = Settings(
-        api_key="test-key", provider="openai", allowed_tools=("read-image",)
-    )
+    settings = Settings(api_key="test-key", provider="openai", allowed_tools=("read",))
 
-    prompt = get_system_prompt(
-        settings=settings,
-        excluded_tools={"ask_user"},
-        cwd=tmp_path,
-        visible_skill_names=("fastapi",),
-    )
+    if builder == "main":
+        prompt = get_system_prompt(
+            settings=settings,
+            excluded_tools={"ask_user"},
+            cwd=tmp_path,
+            visible_skill_names=("fastapi",),
+        )
+    else:
+        prompt = get_sub_agent_system_prompt(
+            settings=settings,
+            excluded_tools={"ask_user"},
+            cwd=tmp_path,
+            visible_skill_names=("fastapi",),
+        )
+
+    assert "<available_skills>" in prompt
+    assert "<name>fastapi</name>" in prompt
+    assert (
+        "- Before applying matched skill, load its SKILL.md with `explore_workspace` "
+        'target="read" from listed location.'
+    ) in prompt
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("builder", ["main", "sub_agent"])
+def test_scoped_skills_without_read_group_are_omitted_silently(
+    tmp_path, monkeypatch, capsys, builder
+):
+    monkeypatch.chdir(tmp_path)
+    _write_skill(tmp_path, "fastapi", "Build FastAPI routes.")
+    settings = Settings(api_key="test-key", provider="openai", allowed_tools=("shell",))
+
+    if builder == "main":
+        prompt = get_system_prompt(
+            settings=settings,
+            excluded_tools={"ask_user"},
+            cwd=tmp_path,
+            visible_skill_names=("fastapi",),
+        )
+    else:
+        prompt = get_sub_agent_system_prompt(
+            settings=settings,
+            excluded_tools={"ask_user"},
+            cwd=tmp_path,
+            visible_skill_names=("fastapi",),
+        )
 
     assert "<available_skills>" not in prompt
-    assert "skills need `shell`" in capsys.readouterr().err
+    assert capsys.readouterr().err == ""

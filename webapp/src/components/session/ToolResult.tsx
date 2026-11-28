@@ -2,7 +2,6 @@ import {
   BotIcon,
   CheckCircle2Icon,
   FileCode2Icon,
-  FileImageIcon,
   GlobeIcon,
   SearchIcon,
   SquareIcon,
@@ -35,8 +34,6 @@ import {
 const SECTION_CLASSES = "overflow-hidden rounded-md border border-border bg-background";
 const SECTION_LABEL_CLASSES =
   "block border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground";
-const KV_CLASSES =
-  "flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm text-muted-foreground *:[strong]:font-semibold *:[strong]:text-foreground";
 
 type ToolResultProps = {
   metadata?: ToolCallMetadata;
@@ -71,9 +68,6 @@ export function ToolResult({
         onInterrupt={onInterrupt}
       />
     );
-  }
-  if (toolName === "read_image") {
-    return <ReadImageToolResult metadata={metadata} text={text} running={running} />;
   }
   if (toolName === "read_web_url") {
     return <ReadWebUrlToolResult metadata={metadata} text={text} running={running} />;
@@ -176,26 +170,6 @@ function ShellToolResult({
         truncated={Boolean(result?.stderr_truncated)}
         tone="stderr"
       />
-    </ToolCard>
-  );
-}
-
-function ReadImageToolResult({ metadata, text, running }: ToolResultProps) {
-  const result = objectValue(metadata?.result);
-  const args = objectValue(metadata?.arguments);
-  const path = stringValue(result?.path) ?? stringValue(args?.path) ?? "Unknown image";
-  const description = [stringValue(result?.mime_type), formatBytes(numberValue(result?.byte_count))]
-    .filter(Boolean)
-    .join(" · ");
-
-  return (
-    <ToolCard metadata={metadata} running={running} icon={<FileImageIcon />} title={path} description={description || "Attached image to model context"}>
-      {metadata?.error || result?.error ? <ToolNotice tone="error" label="Error" value={errorText(metadata?.error ?? result?.error)} /> : null}
-      <div className={KV_CLASSES}>
-        <span>Attachment</span>
-        <strong>{metadata?.success === false ? "Failed" : "Ready for model context"}</strong>
-      </div>
-      {text ? <OutputBlock label="Summary" value={text} /> : null}
     </ToolCard>
   );
 }
@@ -457,11 +431,4 @@ function formatJson(value: unknown): string {
   } catch {
     return String(value);
   }
-}
-
-function formatBytes(value: number | undefined): string {
-  if (value === undefined) return "";
-  if (value < 1024) return `${value} B`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }

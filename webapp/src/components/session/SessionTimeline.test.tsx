@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { TooltipProvider } from "../ui/tooltip";
 import { SessionTimeline, parseBackgroundResult } from "./SessionTimeline";
@@ -353,7 +353,7 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-b",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
             subAgentId: "subagent-b",
             items: [{ text: "Designer inspected layout" }],
@@ -452,12 +452,12 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
             items: [
               {
                 text: "read file",
-                metadata: { tool_name: "read_image", status: "completed" },
+                metadata: { tool_name: "explore_workspace", status: "completed" },
               },
             ],
           },
@@ -534,12 +534,12 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
             items: [
               {
                 text: "read file",
-                metadata: { tool_name: "read_image", status: "completed" },
+                metadata: { tool_name: "explore_workspace", status: "completed" },
               },
             ],
           },
@@ -716,14 +716,14 @@ describe("SessionTimeline", () => {
       {
         kind: "tool_group",
         itemId: "tool-b",
-        label: "read_image",
+        label: "explore_workspace",
         status: "completed",
         subAgentId: "subagent-b",
         items: [
           {
             text: "Designer inspected layout",
             metadata: {
-              tool_name: "read_image",
+              tool_name: "explore_workspace",
               arguments: { path: "layout.md" },
             },
           },
@@ -876,13 +876,13 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "subagent-1-tool-2",
-            label: "read_image",
+            label: "explore_workspace",
             status: "running",
             subAgentId: "subagent-1",
             items: [
               {
                 text: "read file",
-                metadata: { tool_name: "read_image", status: "running" },
+                metadata: { tool_name: "explore_workspace", status: "running" },
               },
             ],
           },
@@ -953,14 +953,14 @@ describe("SessionTimeline", () => {
       itemId: "subagent-1-tool-2",
       createdAt: "2026-05-14T10:00:05.000Z",
       updatedAt: "2026-05-14T10:00:07.000Z",
-      label: "read_image",
+      label: "explore_workspace",
       status: "running",
       subAgentId: "subagent-1",
       items: [
         {
           text: "read file",
           metadata: {
-            tool_name: "read_image",
+            tool_name: "explore_workspace",
             status: "running",
             arguments: { path: "README.md" },
           },
@@ -974,7 +974,7 @@ describe("SessionTimeline", () => {
         {
           text: "read file",
           metadata: {
-            tool_name: "read_image",
+            tool_name: "explore_workspace",
             status: "completed",
             arguments: { path: "README.md" },
           },
@@ -1130,13 +1130,13 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "subagent-1-tool-2",
-            label: "read_image",
+            label: "explore_workspace",
             status: "running",
             subAgentId: "subagent-1",
             items: [
               {
                 text: "read file",
-                metadata: { tool_name: "read_image", status: "running" },
+                metadata: { tool_name: "explore_workspace", status: "running" },
               },
             ],
           },
@@ -1176,7 +1176,7 @@ describe("SessionTimeline", () => {
             items: [
               {
                 text: "file contents",
-                metadata: { tool_name: "read_image", arguments: { path: "README.md" }, result: "file contents" },
+                metadata: { tool_name: "explore_workspace", arguments: { path: "README.md" }, result: "file contents" },
               },
               {
                 text: "command output",
@@ -1202,15 +1202,15 @@ describe("SessionTimeline", () => {
     openWorking(0, false);
     expect(screen.getByRole("button", { name: /^Thinking$/i })).toBeInTheDocument();
     expect(screen.queryByText(/thinking block/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Inspect image.*README.md/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Explore.*README.md/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Command.*bun run typecheck/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Activity/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /In motion/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /read_image/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /explore_workspace/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /shell.*bun run typecheck/i })).not.toBeInTheDocument();
     expect(screen.queryByText("file contents")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Inspect image.*README.md/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore.*README.md/i }));
     expect(screen.getByText("file contents")).toBeInTheDocument();
     expect(screen.queryByText("ok")).not.toBeInTheDocument();
   });
@@ -1233,7 +1233,7 @@ describe("SessionTimeline", () => {
             items: Array.from({ length: 7 }, (_, index) => ({
               text: `file ${index + 1}`,
               metadata: {
-                tool_name: "read_image",
+                tool_name: "explore_workspace",
                 arguments: { path: `file-${index + 1}.txt` },
                 result: `file ${index + 1}`,
               },
@@ -1271,7 +1271,7 @@ describe("SessionTimeline", () => {
       toJSON: () => ({}),
     });
 
-    const sixthToolButton = screen.getByRole("button", { name: /Inspect image.*file-6\.txt/i });
+    const sixthToolButton = screen.getByRole("button", { name: /Explore.*file-6\.txt/i });
     const sixthToolItem = sixthToolButton.closest<HTMLElement>("[data-working-item]");
     expect(sixthToolItem).not.toBeNull();
     sixthToolItem!.getBoundingClientRect = () => ({
@@ -1313,7 +1313,7 @@ describe("SessionTimeline", () => {
             items: Array.from({ length: 7 }, (_, index) => ({
               text: `file ${index + 1}`,
               metadata: {
-                tool_name: "read_image",
+                tool_name: "explore_workspace",
                 arguments: { path: `file-${index + 1}.txt` },
                 result: `file ${index + 1}`,
               },
@@ -1335,7 +1335,7 @@ describe("SessionTimeline", () => {
     Object.defineProperty(scrollArea, "clientHeight", { configurable: true, value: 160 });
     Object.defineProperty(scrollArea, "scrollHeight", { configurable: true, value: 700 });
 
-    const sixthToolButton = screen.getByRole("button", { name: /Inspect image.*file-6\.txt/i });
+    const sixthToolButton = screen.getByRole("button", { name: /Explore.*file-6\.txt/i });
     const sixthToolItem = sixthToolButton.closest<HTMLElement>("[data-working-item]");
     expect(sixthToolItem).not.toBeNull();
     Object.defineProperty(sixthToolItem!, "scrollHeight", { configurable: true, value: 320 });
@@ -1360,7 +1360,7 @@ describe("SessionTimeline", () => {
             items: Array.from({ length: 7 }, (_, index) => ({
               text: `file ${index + 1}`,
               metadata: {
-                tool_name: "read_image",
+                tool_name: "explore_workspace",
                 arguments: { path: `file-${index + 1}.txt` },
                 result: `file ${index + 1}`,
               },
@@ -1929,9 +1929,9 @@ describe("SessionTimeline", () => {
             itemId: "tool-2",
             createdAt: "2026-05-14T10:00:06.000Z",
             updatedAt: "2026-05-14T10:00:08.000Z",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
-            items: [{ text: "second output", metadata: { tool_name: "read_image", arguments: { path: "notes.md" } } }],
+            items: [{ text: "second output", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
           },
         ]}
         subAgents={{}}
@@ -1985,9 +1985,9 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
-            items: [{ text: "second output", metadata: { tool_name: "read_image", arguments: { path: "notes.md" } } }],
+            items: [{ text: "second output", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
           },
           {
             kind: "message",
@@ -2056,9 +2056,9 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
-            items: [{ text: "second output", metadata: { tool_name: "read_image", arguments: {} } }],
+            items: [{ text: "second output", metadata: { tool_name: "explore_workspace", arguments: {} } }],
           },
           {
             kind: "message",
@@ -2207,10 +2207,10 @@ describe("SessionTimeline", () => {
         itemId: "subagent-a-tool-1",
         createdAt: "2026-05-14T10:00:01.000Z",
         updatedAt: "2026-05-14T10:00:04.000Z",
-        label: "read_image",
+        label: "explore_workspace",
         status: "completed",
         subAgentId: "subagent-a",
-        items: [{ text: "Read notes", metadata: { tool_name: "read_image", arguments: { path: "notes.md" } } }],
+        items: [{ text: "Read notes", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
       },
     ];
 
@@ -2252,10 +2252,10 @@ describe("SessionTimeline", () => {
         itemId: "subagent-a-tool-1",
         createdAt: "2026-05-14T10:00:02.000Z",
         updatedAt: "2026-05-14T10:00:04.000Z",
-        label: "read_image",
+        label: "explore_workspace",
         status: "completed",
         subAgentId: "subagent-a",
-        items: [{ text: "Read notes", metadata: { tool_name: "read_image", arguments: { path: "notes.md" } } }],
+        items: [{ text: "Read notes", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
       },
     ];
     const projection = projectMainTimelineItems(subAgentItems);
@@ -2298,9 +2298,9 @@ describe("SessionTimeline", () => {
             itemId: "tool-1",
             createdAt: "2026-05-14T10:00:01.000Z",
             updatedAt: "2026-05-14T10:00:04.000Z",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
-            items: [{ text: "Read notes", metadata: { tool_name: "read_image", arguments: { path: "notes.md" } } }],
+            items: [{ text: "Read notes", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
           },
           {
             kind: "message",
@@ -2376,7 +2376,7 @@ describe("SessionTimeline", () => {
             label: "Tool calls",
             status: "completed",
             items: [
-              { text: "read_image README.md done", metadata: { tool_name: "read_image", arguments: { path: "README.md" } } },
+              { text: "explore_workspace README.md done", metadata: { tool_name: "explore_workspace", arguments: { path: "README.md" } } },
               { text: "Fetched https://example.com", classes: "tool-call-read-web-url" },
               { text: "web_search pbi-agent done", metadata: { tool_name: "web_search" } },
               { text: "web_search UserService done", classes: "tool-call-web-search" },
@@ -2417,7 +2417,7 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-1",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
             subAgentId: "subagent-researcher",
             items: [{ text: "Read notes" }],
@@ -2452,7 +2452,7 @@ describe("SessionTimeline", () => {
         items: [
           {
             text: "first read",
-            metadata: { tool_name: "read_image", arguments: { path: "README.md" } },
+            metadata: { tool_name: "explore_workspace", arguments: { path: "README.md" } },
           },
         ],
       },
@@ -2486,7 +2486,7 @@ describe("SessionTimeline", () => {
               ...baseItems[0].items,
               {
                 text: "second read",
-                metadata: { tool_name: "read_image", arguments: { path: "package.json" } },
+                metadata: { tool_name: "explore_workspace", arguments: { path: "package.json" } },
               },
             ],
           },
@@ -2915,7 +2915,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.getByText("call_shell_1")).toBeInTheDocument();
   });
 
-  it("renders read_image, read_web_url, web_search, sub_agent, and generic tool cards", () => {
+  it("renders explore_workspace (generic), read_web_url, web_search, sub_agent, and generic tool cards", () => {
     render(
       <SessionTimeline
         items={[
@@ -2925,9 +2925,9 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
             label: "Tool calls",
             items: [
               {
-                text: "read_image logo.jpg done",
+                text: "explore_workspace logo.jpg done",
                 metadata: {
-                  tool_name: "read_image",
+                  tool_name: "explore_workspace",
                   status: "completed",
                   success: true,
                   result: { path: "logo.jpg", mime_type: "image/jpeg", byte_count: 2048 },
@@ -2996,7 +2996,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
 
     fireEvent.click(toolButtons()[0]);
     expect(screen.getAllByText("logo.jpg")[0]).toBeInTheDocument();
-    expect(screen.getByText(/2.0 KB/)).toBeInTheDocument();
+    expect(screen.getByText(/"mime_type": "image\/jpeg"/)).toBeInTheDocument();
 
     fireEvent.click(toolButtons()[1]);
     expect(screen.getAllByText("https://example.com")[0]).toBeInTheDocument();
@@ -3012,6 +3012,75 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     fireEvent.click(toolButtons()[4]);
     expect(screen.getAllByText("mcp__custom__lookup").length).toBeGreaterThan(0);
     expect(screen.getByText(/"value": "ok"/)).toBeInTheDocument();
+  });
+
+  it("adds explore_workspace image reads to the work-run gallery", () => {
+    render(
+      <SessionTimeline
+        items={[
+          {
+            kind: "tool_group",
+            itemId: "tool-explore-image",
+            label: "explore_workspace",
+            status: "completed",
+            items: [
+              {
+                text: "explore_workspace shot.png done",
+                metadata: {
+                  tool_name: "explore_workspace",
+                  status: "completed",
+                  success: true,
+                  arguments: { pattern: "shot.png", target: "read" },
+                  result: { path: "shot.png", mime_type: "image/png", byte_count: 512 },
+                },
+              },
+            ],
+          },
+        ]}
+        subAgents={{}}
+        connection="connected"
+        waitMessage={null}
+        processing={null}
+        itemsVersion={1}
+      />,
+    );
+
+    const gallery = screen.getByRole("listbox", { name: "Inspected images (1)" });
+    expect(within(gallery).getByRole("option", { name: /shot\.png/ })).toBeInTheDocument();
+  });
+
+  it("does not add explore_workspace text reads to the work-run gallery", () => {
+    render(
+      <SessionTimeline
+        items={[
+          {
+            kind: "tool_group",
+            itemId: "tool-explore-text",
+            label: "explore_workspace",
+            status: "completed",
+            items: [
+              {
+                text: "explore_workspace notes.txt done",
+                metadata: {
+                  tool_name: "explore_workspace",
+                  status: "completed",
+                  success: true,
+                  arguments: { pattern: "notes.txt", target: "read" },
+                  result: "1: hello\n2: world",
+                },
+              },
+            ],
+          },
+        ]}
+        subAgents={{}}
+        connection="connected"
+        waitMessage={null}
+        processing={null}
+        itemsVersion={1}
+      />,
+    );
+
+    expect(screen.queryByRole("listbox", { name: /Inspected images/ })).not.toBeInTheDocument();
   });
 
   it("pairs equal-count multi-line replacements for intraline highlights", () => {
@@ -4734,7 +4803,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "read_image",
+            label: "explore_workspace",
             status: "completed",
             items: [{ text: "second output" }],
           },

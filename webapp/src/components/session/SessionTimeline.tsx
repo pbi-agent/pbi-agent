@@ -452,7 +452,7 @@ function stringValue(value: unknown): string | undefined {
 const KNOWN_TOOL_NAMES = new Set([
   "apply_patch",
   "ask_user",
-  "read_image",
+  "explore_workspace",
   "read_web_url",
   "replace_in_file",
   "shell",
@@ -499,7 +499,7 @@ function friendlyToolName(toolName: string) {
   const labels: Record<string, string> = {
     apply_patch: "Edit",
     ask_user: "Ask user",
-    read_image: "Inspect image",
+    explore_workspace: "Explore",
     read_web_url: "Read webpage",
     replace_in_file: "Update",
     shell: "Command",
@@ -527,7 +527,7 @@ function toolItemStatus(toolItem: TimelineToolGroupEntry): string | null {
 type ToolCategory = "read" | "search" | "list" | "shell" | "edit" | "sub-agent" | "question" | "other";
 
 function categorizeTool(toolName: string): ToolCategory {
-  if (["read_image", "read_web_url"].includes(toolName)) return "read";
+  if (["explore_workspace", "read_web_url"].includes(toolName)) return "read";
   if (["web_search", "grep", "glob", "search"].includes(toolName)) return "search";
   if (["list", "ls"].includes(toolName)) return "list";
   if (toolName === "shell") return "shell";
@@ -1038,7 +1038,7 @@ function inspectedImages(items: WorkItem[]): ToolImage[] {
     if (item.kind !== "tool_group") continue;
     for (const entry of toolEntriesForGroup(item)) {
       const name = normalizeToolNameCandidate(entry.label);
-      if (name !== "read_image") continue;
+      if (name !== "explore_workspace") continue;
       if (entry.entry.metadata?.success === false) continue;
       const result = objectValue(entry.entry.metadata?.result);
       const path = stringValue(result?.path);

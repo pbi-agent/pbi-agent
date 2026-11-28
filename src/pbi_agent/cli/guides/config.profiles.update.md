@@ -25,7 +25,7 @@ Every option is optional; omitted options keep the saved value. Value rules matc
 - `--clear-reasoning-mode`: remove the saved reasoning mode; mutually exclusive with `--reasoning-mode`.
 - `--max-tokens MAX_TOKENS` (>= 1), `--max-tool-workers MAX_TOOL_WORKERS` (>= 1), `--max-retries MAX_RETRIES` (>= 0).
 - `--service-tier {auto,default,flex,priority}`: OpenAI-only service tier.
-- `--allowed-tools ALLOWED_TOOLS`: comma-separated groups (`read-image`/`read`, `write`, `web`, `sub-agent`, `shell`); replaces the whole saved list, and `""` allows none.
+- `--allowed-tools ALLOWED_TOOLS`: comma-separated groups (`read`, `write`, `web`, `sub-agent`, `shell`); replaces the whole saved list, and `""` allows none.
 - `--compact-threshold COMPACT_THRESHOLD`, `--compact-tail-turns COMPACT_TAIL_TURNS`: compaction trigger and preserved user turns (>= 0).
 - `--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS`, `--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS`: compaction tail budget and tool-output cap (>= 0).
 
@@ -34,7 +34,7 @@ Every option is optional; omitted options keep the saved value. Value rules matc
 # Switch the main model only
 pbi-agent config profiles update analysis --model gpt-5.4
 # Restrict tools to reading and web access
-pbi-agent config profiles update analysis --allowed-tools read-image,web
+pbi-agent config profiles update analysis --allowed-tools read,web
 # Drop the reasoning mode while moving to a non-OpenAI provider
 pbi-agent config profiles update analysis --provider-id anthropic-main --model claude-opus-4-6 --clear-reasoning-mode
 ```
@@ -43,7 +43,7 @@ pbi-agent config profiles update analysis --provider-id anthropic-main --model c
 1. Inspect then edit: `pbi-agent config profiles list` to see current values,
    then `pbi-agent config profiles update ID --flag value`, then list again.
 2. Re-enable all tools after a restriction: pass every group explicitly with
-   `pbi-agent config profiles update ID --allowed-tools read-image,write,web,sub-agent,shell`.
+   `pbi-agent config profiles update ID --allowed-tools read,write,web,sub-agent,shell`.
 
 ## Related commands
 - `pbi-agent config profiles create`: full description of each field.

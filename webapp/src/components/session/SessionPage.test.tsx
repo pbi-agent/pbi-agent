@@ -2063,8 +2063,8 @@ describe("SessionPage", () => {
           {
             kind: "tool_group",
             itemId: "run-1:subagent-25-tool-group-2",
-            label: "read_image",
-            items: [{ text: "read_image" }],
+            label: "explore_workspace",
+            items: [{ text: "explore_workspace" }],
             status: "completed",
             sub_agent_id: "run-1:subagent-25",
           },

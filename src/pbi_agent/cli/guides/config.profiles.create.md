@@ -25,7 +25,7 @@ Unset optional fields are stored empty, and the provider or runtime default appl
 - `--reasoning-mode {standard,pro}`: OpenAI Responses reasoning mode; provider kind must be `openai` and the model (and sub-agent model) must support it.
 - `--max-tokens MAX_TOKENS`: output token cap, >= 1 (runtime default 16384).
 - `--service-tier {auto,default,flex,priority}`: OpenAI service tier; provider kind must be `openai`.
-- `--allowed-tools ALLOWED_TOOLS`: comma-separated built-in tool groups: `read-image` (alias `read`), `write`, `web`, `sub-agent`, `shell`. Unset allows all; an empty string allows none of them.
+- `--allowed-tools ALLOWED_TOOLS`: comma-separated built-in tool groups: `read`, `write`, `web`, `sub-agent`, `shell`. Unset allows all; an empty string allows none of them.
 - `--max-tool-workers MAX_TOOL_WORKERS`: parallel tool workers, >= 1 (default 4).
 - `--max-retries MAX_RETRIES`: retries for transient provider errors, >= 0 (default 3).
 - `--compact-threshold COMPACT_THRESHOLD`: context-token compaction threshold, >= 0; `0` disables (default: 90% of the model context window).
@@ -40,7 +40,7 @@ pbi-agent config profiles create --name default --provider-id openai-main
 # Analysis profile with an explicit ID and sub-agent model
 pbi-agent config profiles create --name "Deep Analysis" --id analysis --provider-id openai-main --model gpt-5.4 --sub-agent-model gpt-5.4-mini --reasoning-effort xhigh
 # Read-only profile: no write or shell tools
-pbi-agent config profiles create --name readonly --provider-id anthropic-main --allowed-tools read-image,web
+pbi-agent config profiles create --name readonly --provider-id anthropic-main --allowed-tools read,web
 ```
 
 ## Workflows

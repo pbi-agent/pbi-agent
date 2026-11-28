@@ -46,7 +46,7 @@ pbi-agent --profile-id fast run -p "Summarize README.md"
 
 ## Workflows
 1. Read-only profile: create it with
-   `pbi-agent config profiles create --name readonly --provider-id openai-main --allowed-tools read-image,web`,
+   `pbi-agent config profiles create --name readonly --provider-id openai-main --allowed-tools read,web`,
    then run `pbi-agent --profile-id readonly run -p "..."`.
 2. Retarget a profile to another provider:
    `pbi-agent config providers list`, then

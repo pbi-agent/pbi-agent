@@ -15,7 +15,6 @@ from pbi_agent.models.messages import TokenUsage, context_window_for_model
 TOOL_STYLE_MAP = {
     "shell": "shell",
     "apply_patch": "apply-patch",
-    "read_image": "read-image",
     "read_web_url": "read-web-url",
     "sub_agent": "sub-agent",
     "mcp": "mcp",
@@ -24,7 +23,6 @@ TOOL_STYLE_MAP = {
 TOOL_ICONS: dict[str, str] = {
     "shell": "\u25b6",  # ▶
     "apply-patch": "\u25a0",  # ■
-    "read-image": "\U0001f5bc",  # 🖼
     "read-web-url": "\U0001f310",  # 🌐
     "sub-agent": "\u25c9",  # ◉
     "mcp": "\u25a7",  # ▧
@@ -35,7 +33,6 @@ TOOL_ICONS: dict[str, str] = {
 TOOL_BORDER_STYLES: dict[str, str] = {
     "shell": "blue",
     "apply-patch": "#F97316",
-    "read-image": "#0EA5E9",
     "read-web-url": "#06B6D4",
     "sub-agent": "#F59E0B",
     "mcp": "#14B8A6",
@@ -416,31 +413,6 @@ def format_read_web_url_item(
     return "\n".join(lines)
 
 
-def format_read_image_item(
-    path: str,
-    *,
-    verbose: bool = False,
-    status: str,
-    call_id: str = "",
-    result: Any = None,
-) -> str:
-    lines = [
-        f"[#0EA5E9]\U0001f5bc[/#0EA5E9] "
-        f"[bold]{escape_markup_text(shorten(path, 96))}[/bold]  {status}",
-    ]
-    payload = to_dict(result)
-    body = payload.get("result") if isinstance(payload.get("result"), dict) else payload
-    error = body.get("error") if isinstance(body, dict) else None
-    if isinstance(error, str) and error:
-        lines.append(f"[red]error:[/red] {escape_markup_text(shorten(error, 180))}")
-    elif isinstance(body, dict) and isinstance(body.get("mime_type"), str):
-        byte_count = body.get("byte_count")
-        size = f"  {byte_count} bytes" if isinstance(byte_count, int) else ""
-        lines.append(f"[dim]{escape_markup_text(body['mime_type'])}{size}[/dim]")
-    _append_verbose_call_id(lines, call_id, verbose)
-    return "\n".join(lines)
-
-
 def format_web_search_sources_item(
     sources: list[dict[str, str]],
     *,
@@ -546,15 +518,6 @@ def route_function_result(
             call_id=call_id,
         )
 
-    if name == "read_image":
-        return name, format_read_image_item(
-            str(args.get("path", "")).strip() or "<missing path>",
-            verbose=verbose,
-            status=status,
-            call_id=call_id,
-            result=result,
-        )
-
     if name == "web_search":
         result_payload = to_dict(result)
         nested_result = result_payload.get("result")
@@ -602,7 +565,6 @@ __all__ = [
     "format_context_tooltip",
     "format_generic_function_item",
     "format_patch_tool_item",
-    "format_read_image_item",
     "format_read_web_url_item",
     "format_reasoning_title",
     "format_session_subtitle",

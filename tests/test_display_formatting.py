@@ -1,17 +1,19 @@
 from __future__ import annotations
 
 from pbi_agent.display.formatting import (
+    format_generic_function_item,
     route_function_result,
     tool_group_class,
     tool_item_class,
 )
 
 
-def test_read_image_routes_to_dedicated_cli_display() -> None:
+def test_explore_workspace_routes_to_generic_cli_display() -> None:
+    arguments = {"pattern": "docs/shot.png", "target": "read"}
     tool_name, text = route_function_result(
-        "read_image",
+        "explore_workspace",
         status="[green]done[/green]",
-        arguments={"path": "docs/shot.png"},
+        arguments=arguments,
         result={
             "ok": True,
             "result": {
@@ -22,25 +24,15 @@ def test_read_image_routes_to_dedicated_cli_display() -> None:
         },
     )
 
-    assert tool_name == "read_image"
-    assert tool_group_class("read_image") == "tool-group-read-image"
-    assert tool_item_class("read_image") == "tool-call-read-image"
-    assert "docs/shot.png" in text
-    assert "image/png" in text
-    assert "24 bytes" in text
-    assert "read_image()" not in text
-
-
-def test_read_image_cli_display_shows_error_detail() -> None:
-    _, text = route_function_result(
-        "read_image",
-        status="[red]failed[/red]",
-        arguments={"path": "notes.txt"},
-        result={"ok": False, "result": {"error": "unsupported image format"}},
+    assert tool_name == "explore_workspace"
+    assert tool_group_class("explore_workspace") == "tool-group-generic"
+    assert tool_item_class("explore_workspace") == "tool-call-generic"
+    assert text == format_generic_function_item(
+        "explore_workspace",
+        status="[green]done[/green]",
+        arguments=arguments,
+        label="explore_workspace",
     )
-
-    assert "error:" in text
-    assert "unsupported image format" in text
 
 
 def test_web_search_routes_unwrap_wrapped_result_sources() -> None:

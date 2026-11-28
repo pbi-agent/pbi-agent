@@ -6,7 +6,10 @@ from pbi_agent.agent.session.runtime import _open_runtime_provider
 from pbi_agent.agents.state import set_agent_enabled
 from pbi_agent.config import Settings
 from pbi_agent.tools import registry
-from pbi_agent.tools.availability import effective_excluded_tool_names
+from pbi_agent.tools.availability import (
+    BUILTIN_TOOL_CATEGORIES,
+    effective_excluded_tool_names,
+)
 from pbi_agent.tools.catalog import ToolCatalog
 
 
@@ -28,7 +31,7 @@ def test_registry_exposes_expected_built_in_tools() -> None:
         "apply_patch",
         "replace_in_file",
         "write_file",
-        "read_image",
+        "explore_workspace",
         "read_web_url",
         "web_search",
         "ask_user",
@@ -52,6 +55,30 @@ def test_registry_exposes_expected_built_in_tools() -> None:
         item["function"]["name"] for item in registry.get_openai_chat_tool_definitions()
     }
     assert chat_tool_names == expected - {"apply_patch"}
+
+
+def test_read_group_maps_to_explore_workspace_only() -> None:
+    assert BUILTIN_TOOL_CATEGORIES["read"] == frozenset({"explore_workspace"})
+    assert "read-image" not in BUILTIN_TOOL_CATEGORIES
+    assert "read_image" not in BUILTIN_TOOL_CATEGORIES
+
+
+def test_read_group_enables_explore_workspace() -> None:
+    enabled = effective_excluded_tool_names(
+        Settings(provider="anthropic", allowed_tools=("read",))
+    )
+    disabled = effective_excluded_tool_names(
+        Settings(provider="anthropic", allowed_tools=("shell",))
+    )
+
+    assert "explore_workspace" not in enabled
+    assert "explore_workspace" in disabled
+
+
+def test_read_image_tool_is_not_registered() -> None:
+    assert registry.get_tool_spec("read_image") is None
+    assert registry.get_tool_handler("read_image") is None
+    assert all(spec.name != "read_image" for spec in registry.get_tool_specs())
 
 
 def test_registry_returns_none_for_unknown_tool() -> None:
@@ -90,7 +117,7 @@ def test_effective_excluded_tool_names_non_openai_uses_simple_editing() -> None:
 
 def test_effective_excluded_tool_names_disables_web_tools_without_web_group() -> None:
     excluded = effective_excluded_tool_names(
-        Settings(provider="openai", allowed_tools=("read-image",))
+        Settings(provider="openai", allowed_tools=("read",))
     )
 
     assert "read_web_url" in excluded
@@ -101,11 +128,11 @@ def test_effective_excluded_tool_names_honors_allowed_tools() -> None:
     excluded = effective_excluded_tool_names(
         Settings(
             provider="openai",
-            allowed_tools=("read-image",),
+            allowed_tools=("read",),
         )
     )
 
-    assert "read_image" not in excluded
+    assert "explore_workspace" not in excluded
     assert "shell" in excluded
     assert "read_web_url" in excluded
     assert "web_search" in excluded
@@ -118,7 +145,7 @@ def test_effective_excluded_tool_names_keeps_ask_user_disabled_when_not_allowed(
         Settings(provider="openai", allowed_tools=())
     )
     assert "ask_user" in effective_excluded_tool_names(
-        Settings(provider="openai", allowed_tools=("read-image",))
+        Settings(provider="openai", allowed_tools=("read",))
     )
 
 
@@ -128,7 +155,7 @@ def test_effective_excluded_tool_names_allows_command_enabled_ask_user() -> None
     )
 
     assert "ask_user" not in excluded
-    assert "read_image" in excluded
+    assert "explore_workspace" in excluded
     assert "shell" in excluded
 
 
@@ -141,7 +168,7 @@ def test_web_allowed_tool_enables_fetch_and_search_tools() -> None:
     excluded = effective_excluded_tool_names(settings)
     assert "read_web_url" not in excluded
     assert "web_search" not in excluded
-    assert "read_image" in excluded
+    assert "explore_workspace" in excluded
 
 
 def test_apply_patch_uses_codex_freeform_spec() -> None:

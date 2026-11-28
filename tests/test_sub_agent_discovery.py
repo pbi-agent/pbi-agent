@@ -117,7 +117,7 @@ def test_discovers_allowed_tools(tmp_path: Path) -> None:
             "---\n"
             "name: reviewer\n"
             "description: Reviews code changes.\n"
-            "allowed_tools: read-image, web, shell\n"
+            "allowed_tools: read, web, shell\n"
             "---\n\n"
             "Review prompt.\n"
         ),
@@ -126,7 +126,7 @@ def test_discovers_allowed_tools(tmp_path: Path) -> None:
     agents = discover_project_sub_agents(tmp_path)
 
     assert len(agents) == 1
-    assert agents[0].allowed_tools == ("read-image", "web", "shell")
+    assert agents[0].allowed_tools == ("read", "web", "shell")
 
 
 def test_discovers_composable_frontmatter_lists(tmp_path: Path) -> None:
@@ -212,6 +212,29 @@ def test_skips_command_only_ask_user_allowed_tool(tmp_path: Path, capsys) -> Non
 
     assert agents == []
     assert "unknown tools: ask-user" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("group", ["read-image", "read_image"])
+def test_skips_removed_read_image_group(tmp_path: Path, capsys, group: str) -> None:
+    _write_sub_agent(
+        tmp_path,
+        "reviewer.md",
+        (
+            "---\n"
+            "name: reviewer\n"
+            "description: Reviews code changes.\n"
+            f"allowed_tools: {group}\n"
+            "---\n\n"
+            "Review prompt.\n"
+        ),
+    )
+
+    agents = discover_project_sub_agents(tmp_path)
+
+    assert agents == []
+    err = capsys.readouterr().err
+    assert "Sub-agent tool availability has unknown tools:" in err
+    assert f"unknown tools: {group}." in err
 
 
 def test_skips_missing_description(tmp_path: Path, capsys) -> None:

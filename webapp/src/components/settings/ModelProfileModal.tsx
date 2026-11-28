@@ -32,9 +32,9 @@ import { Switch } from "../ui/switch";
 
 const TOOL_VISIBILITY_OPTIONS = [
   {
-    id: "read-image",
-    label: "Read image",
-    description: "Attach workspace images to the model context.",
+    id: "read",
+    label: "Read",
+    description: "Read files, search workspace content, and view images.",
   },
   {
     id: "write",
