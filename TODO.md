@@ -1,13 +1,3 @@
-- [x] Intake gh-466 (always_run)
-- [x] Triage (approve)
-- [x] Plan (approve)
-- [x] Build (always_run): group 1 Python
-- [x] Build: group 2 guides/docs
-- [x] Build: group 3 webapp + bundle
-- [x] Build: group 4 full validation + live check (build.md)
-- [x] Review (approve): reviewer r1
-- [x] Review: code-quality r1
-- [x] Verify (always_run)
-- [>] Release (approve)
-- [ ] Learn (always_run)
-- [ ] Report follow-up: tests write to real ~/.pbi-agent/auth.json (conftest lacks PBI_AGENT_AUTH_STORE_PATH isolation)
+- [x] Merge factory intake and triage into one intake stage (factory.md, profiles.md, investigator, worker, verify skill)
+- [x] Format check and memory log entry
+- [x] Single human approval per task at release (factory.md, profiles.md)

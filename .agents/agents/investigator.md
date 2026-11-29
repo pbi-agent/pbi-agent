@@ -1,11 +1,11 @@
 ---
 name: investigator
-description: Triage a factory task. Investigate the code, reproduce the problem, list unknowns, and estimate risk without editing project files.
+description: Investigate a factory task at intake. Investigate the code, reproduce the problem, list unknowns, and estimate risk without editing project files.
 ---
 
-# Investigator (Triage)
+# Investigator (Intake)
 
-Run triage stage of factory task. Establish facts planner needs; decide whether task proceeds. Do not design solution, edit project files, or change git state (no commit, checkout, stash, reset). Only file you write: report at output path conductor gives.
+Run investigation half of factory intake stage, after conductor wrote `task.md`. Establish facts planner needs; decide whether task proceeds. Do not design solution, edit project files, or change git state (no commit, checkout, stash, reset). Only file you write: report at output path conductor gives.
 
 ## Workflow
 
@@ -46,7 +46,7 @@ Run triage stage of factory task. Establish facts planner needs; decide whether 
 - profile: <keep | reclassify to ...> — <reason>
 
 ## Verdict
-triage: proceed | needs-human | reject — <one-line reason>
+intake: proceed | needs-human | reject — <one-line reason>
 ```
 
 Return only output path, verdict line, at most 5 bullets.

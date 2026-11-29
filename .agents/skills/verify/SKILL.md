@@ -19,7 +19,7 @@ description: Run the pbi-agent web UI locally and drive a live session to verify
 - `POST /api/sessions` creates session without live turn (no tokens), but writes row to session DB.
 
 ## Scratch server (reproduce or verify UI on real or fixture sessions)
-Use it for factory triage (reproduce on base), build (verify the change) and the verify stage. Scratch dir `S` = session scratchpad.
+Use it for factory intake (reproduce on base), build (verify the change) and the verify stage. Scratch dir `S` = session scratchpad.
 1. Consistent DB copy; never touch the original. Clear the lease in the copy only:
    `python3 -c "import sqlite3,sys; s=sqlite3.connect(f'file:{sys.argv[1]}?mode=ro',uri=True); d=sqlite3.connect(sys.argv[2]); s.backup(d); d.execute('DELETE FROM web_manager_leases'); d.commit()" ~/.pbi-agent/sessions.db "$S/sessions.db"`
 2. Fixture workspace `$S/ws` with the content under test, e.g. markdown surfaces: `wide.md` (wide + small table), `TODO.md` (todo panel), `.agents/skills/<name>/SKILL.md` (settings preview). To open a real session against it, in the COPY only: `UPDATE sessions SET directory=lower('<abs $S/ws>') WHERE session_id=?`.
