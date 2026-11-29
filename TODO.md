@@ -8,6 +8,6 @@
 - [x] Review (approve): reviewer r1
 - [x] Review: code-quality r1
 - [x] Verify (always_run)
-- [>] Release (approve)
-- [ ] Learn (always_run)
-- [ ] Report follow-up: tests write to real ~/.pbi-agent/auth.json (conftest lacks PBI_AGENT_AUTH_STORE_PATH isolation)
+- [x] Release (approve)
+- [x] Learn (always_run)
+- [x] Report follow-up: tests write to real ~/.pbi-agent/auth.json (conftest lacks PBI_AGENT_AUTH_STORE_PATH isolation)

@@ -5,8 +5,8 @@ type_reason: No labels; restores a removed tool, removes another, renames a tool
 source: https://github.com/pbi-agent/pbi-agent/issues/466
 risk: high
 risk_triggers: dependencies (pyproject.toml, uv.lock for codetool-explore); factory design (.agents/** frontmatter); expected diff well over 15 files / 500 lines; possible provider and web API/settings touch points
-stage: release
-status: running
+stage: done
+status: done
 ---
 # Restore explore_workspace and remove read_image
 
@@ -53,6 +53,8 @@ Assumptions (from the issue): "as it was" = tool state just before `1eefdd99`, i
 - review: review-1.md
 - quality: quality-1.md
 - verify: verify.md
+- release: release.md
+- learn: learn.md
 
 ## Gate log
 | stage | gate | decision | note |
@@ -64,6 +66,7 @@ Assumptions (from the issue): "as it was" = tool state just before `1eefdd99`, i
 | verify | always_run | auto_pass | verify: pass; full validation green; real-provider CLI smoke (5 explore_workspace calls incl. image) + read-image rejection; all 7 AC confirmed |
 | review | approve | approved_unchanged | human: Approve and release |
 | release | approve | approved_unchanged | human: Approve and release; no unpushed base commits; `.agents/commands/factory.md` model-rule edit ships as a separate commit in the same PR (human choice) |
+| learn | always_run | auto_pass | learn: 7 proposals (reported, not applied); ledger rows appended; no gate eligible for promotion |
 
 ## Stage log
 | stage | round | result | note |
@@ -75,3 +78,4 @@ Assumptions (from the issue): "as it was" = tool state just before `1eefdd99`, i
 | review | reviewer r1 | No findings. | tool matches `1eefdd99^` apart from 3 planned adaptations; 723 targeted tests passed; real-provider turns (Copilot claude-haiku-5.5): five explore_workspace calls incl. image, skill load without shell |
 | review | code-quality r1 | No code-quality findings. | leftovers removed, no duplication; agent reviewers clean with no fix round |
 | verify | validation+live | verify: pass | ruff, format, basedpyright, pytest 2714/9 skipped, test:web 899, lint, typecheck, docs:build, Bun 1.4.4 rebuild no drift; live Copilot claude-haiku-5.5 CLI turn |
+| release | operator | release: shipped | PR #467 merged 61346f94 (task commit 4cd5f876 + factory.md commit d9d3628a); PR checks + post-merge CI green; #466 closed, one comment; operator removed a trailing blank line in `ToolResult.tsx` flagged by whitespace check |
