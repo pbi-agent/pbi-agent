@@ -75,15 +75,14 @@ Update `stage` and `status` in `task.md` before every stage starts and at every 
 
 At intake, read `.agents/factory/profiles.md`; apply its detection, risk and check rules. Detect profile yourself; do not ask human.
 
-Effective gate per stage = profile gate; when risk is `high`, every `auto` gate becomes `approve` (`skip` stays `skip`). Risk never lowers a gate.
+One approval per task: the only `approve` gate is release, after agent reviewers are clean and verify passes. Every other stage runs `auto` or `skip`. Effective gate per stage = profile gate; when risk is `high`, release becomes `approve` (also for `docs`) and no other gate changes. Risk never lowers a gate. Blocking stops (`intake: needs-human`, `intake: reject`, a limit reached, the unpushed-base-commits question) are not approval gates: ask only what unblocks the task.
 
 - `skip`: do not run stage; log `skipped`.
 - `auto`: continue when stage exit check passes; log `auto_pass`.
-- `approve`: summarize stage in max 5 bullets, link stage file, call `ask_user` with one question and suggestions `Approve`, `Request changes`, `Stop the task`. Typed answer = change feedback, except typed `stop` (any case), which = `Stop the task`.
+- `approve` (release only): this is the human's single look at the task, so summarize the whole task in max 8 bullets (intake verdict, plan approach, diff scope, review rounds, verify result, risk triggers), link `task.md`, `plan.md`, `verify.md`, and call `ask_user` with one question and suggestions `Approve and release`, `Request changes`, `Stop the task`. Typed answer = change feedback, except typed `stop` (any case), which = `Stop the task`.
   - Approved, nothing changed: log `approved_unchanged`.
-  - Changes requested: write feedback into task folder, rerun stage with it, ask again; log `approved_with_changes` once approved.
+  - Changes requested: write feedback to `review-human-N.md`, run it through `fixer`, agent reviewers and verify again, then ask again; log `approved_with_changes` once approved.
   - Stopped: log `rejected`, set status `rejected`, run learn, then hand off.
-- Review and release both `approve`: ask once after agent reviewers are clean and verify passes: `Approve and release`, `Approve review, hold release`, `Request changes`. No stop option fits: say in question that typing `stop` stops task. Log both gates. On hold, log only review decision; set status `awaiting_approval` at stage release.
 - If `ask_user` unavailable or returns no usable answer: set status `awaiting_approval`, end turn, state exact `/factory resume <id> approve` command.
 
 ## Issue updates
@@ -108,7 +107,7 @@ Issue-sourced task only. Never post stage files or per-stage progress to the iss
 Stage notes:
 
 - **Intake.** Issue: `gh issue view <n> --json number,title,body,labels,comments,state,url`. If folder for id exists and is not `done`, treat call as `resume`. Run `git status --short --branch`. Record unrelated dirty files in `task.md`. Stop if merge or rebase in progress. Ask one `ask_user` batch only when goal or acceptance criteria cannot be inferred. Run `git rev-list --oneline origin/<base>..<base>`; base is `master`. Unpushed commits on base: list under `## Environment notes` in `task.md`. Out of scope unless human includes them: release-gate `ask_user` call then adds second question (each question takes exactly three suggestions) with options `Ship them as separate commits in this PR`, `Exclude them (release from origin/<base>)`, `Stop`. When release is `auto`, ask that question alone before release. Pass chosen scope to `operator` verbatim. Without that decision, release must not start from base ahead of its upstream.
-  Once `task.md` is written, run `investigator` (unless the profile sets `investigate: false`) to write `intake.md`, then reassess type and risk from its findings. The stage has one gate, applied after the investigation. `intake: needs-human` forces `approve` gate. `intake: reject` (duplicate, already fixed, not worth doing) goes to human with reason through `approve` gate. With no investigation, the exit check is the `task.md` part alone.
+  Once `task.md` is written, run `investigator` (unless the profile sets `investigate: false`) to write `intake.md`, then reassess type and risk from its findings. The stage has one gate, applied after the investigation. `intake: needs-human`: ask the blocking question(s) in one `ask_user` batch, record answers in `task.md`, continue `auto`. `intake: reject` (duplicate, already fixed, not worth doing): ask human to confirm stop or override, with reason; log the decision (`rejected` or `approved_with_changes`). With no investigation, the exit check is the `task.md` part alone.
 - **Build.** Never trust success claim: inspect diff, rerun checks yourself. Reassess type and risk against real diff. Stage agents do not spawn sub-agents (pbi-agent runtime rejects nested runs for agents without scoped `sub_agents` list; nested time counts against parent's cap). `plan.md` splits work into groups: run `worker` once per group in plan order, each writing `build-<group>.md` and running that group's checks. Then one final `worker` pass integrates, runs full checks, writes `build.md`.
 - **UI and CLI evidence.** Intake investigation reproduces on base and build verifies the change, both with the `verify` skill (scratch-server recipe for web). Reviewers reuse `build.md` measurements and run only targeted checks for claims they doubt.
 - **Review.** Run profile's reviewers in order, each as own loop: reviewer → `fixer` with exact findings file → conductor reruns validation → same reviewer again, until no findings. Later reviewer's fixes do not reopen earlier reviewer's clean loop. Human change requests go to `review-human-N.md`, then through `fixer`, agent reviewers and verify again.
@@ -158,7 +157,7 @@ Output file missing after call: write returned text to it yourself. Read stage f
 
 ## TODO
 
-Follow `AGENTS.md` TODO rule. Add one `TODO.md` entry per stage with its effective gate, e.g. `- [ ] Plan (approve)`. Keep exactly one entry `[>]`. Add entry per extra round. `task.md` stays durable record.
+Follow `AGENTS.md` TODO rule. Add one `TODO.md` entry per stage with its effective gate, e.g. `- [ ] Release (approve)`. Keep exactly one entry `[>]`. Add entry per extra round. `task.md` stays durable record.
 
 ## Handoff
 

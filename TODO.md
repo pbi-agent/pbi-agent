@@ -1,2 +1,3 @@
 - [x] Merge factory intake and triage into one intake stage (factory.md, profiles.md, investigator, worker, verify skill)
 - [x] Format check and memory log entry
+- [x] Single human approval per task at release (factory.md, profiles.md)

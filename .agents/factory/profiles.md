@@ -6,6 +6,7 @@ Read by `/factory` at intake. The pipeline is fixed; a profile only sets how str
 
 ```yaml
 gates: auto | approve | skip     # auto = passes when the exit check passes; approve = a human must say yes; intake is never skip
+# One approval per task: only release may be approve.
 investigate: true                # default; false = intake runs without the investigator
 always_run: [build, verify, learn]
 
@@ -21,15 +22,15 @@ profiles:
   bug_fix:
     intake: auto
     plan: auto
-    review: approve
+    review: auto
     release: approve
     reviewers: [reviewer, code-quality-reviewer]
     checks: [reproduce, regression_test]
   build:
-    intake: approve               # is it worth doing?
-    plan: approve                 # is the design right?
-    review: approve
-    release: approve
+    intake: auto
+    plan: auto
+    review: auto
+    release: approve              # the task's single human approval
     reviewers: [reviewer, code-quality-reviewer]
     checks: [acceptance_tests, docs]
 ```
@@ -62,7 +63,7 @@ Strictness order is `docs` < `bug_fix` < `build`. When intake findings, plan or 
 - Diff over about 15 files or 500 changed lines
 - Intake verdict `needs-human`, or unknowns left unresolved
 
-Effect: every `auto` gate becomes `approve`. Record the triggers in `task.md`.
+Effect: release becomes `approve` (the task's single approval); other gates stay as the profile sets them. Record the triggers in `task.md`.
 
 ## Checks
 
