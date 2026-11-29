@@ -5,26 +5,28 @@ Read by `/factory` at intake. The pipeline is fixed; a profile only sets how str
 ## Profiles
 
 ```yaml
-gates: auto | approve | skip     # auto = passes when the exit check passes; approve = a human must say yes
-always_run: [intake, build, verify, learn]
+gates: auto | approve | skip     # auto = passes when the exit check passes; approve = a human must say yes; intake is never skip
+investigate: true                # default; false = intake runs without the investigator
+always_run: [build, verify, learn]
 
 profiles:
   docs:
-    triage: skip
+    intake: auto
+    investigate: false            # conductor records task.md; no investigator run
     plan: skip
     review: auto
     release: auto
     reviewers: [reviewer]
     checks: [links, style]
   bug_fix:
-    triage: auto
+    intake: auto
     plan: auto
     review: approve
     release: approve
     reviewers: [reviewer, code-quality-reviewer]
     checks: [reproduce, regression_test]
   build:
-    triage: approve               # is it worth doing?
+    intake: approve               # is it worth doing?
     plan: approve                 # is the design right?
     review: approve
     release: approve
@@ -42,11 +44,11 @@ Signals, in order: issue labels, request wording, expected surface.
 - `bug_fix`: label `bug`, or existing behavior is wrong against documented or intended behavior and the fix adds no new capability.
 - `build`: labels `enhancement` or `feature`, and everything else (features, enhancements, refactors, dependencies, tooling). Default when unsure.
 
-Strictness order is `docs` < `bug_fix` < `build`. When triage, plan or the real diff shows the work is a stricter type, reclassify upward and apply the stricter gates to every stage not yet passed. Never reclassify downward within a task.
+Strictness order is `docs` < `bug_fix` < `build`. When intake findings, plan or the real diff shows the work is a stricter type, reclassify upward and apply the stricter gates to every stage not yet passed. Never reclassify downward within a task.
 
 ## Risk
 
-`risk` is `normal` or `high`. Assess at intake and again after triage, plan and build (against the real diff). Risk only raises: once `high`, it stays `high` for the task.
+`risk` is `normal` or `high`. Assess at intake, again after the intake investigation, and after plan and build (against the real diff). Risk only raises: once `high`, it stays `high` for the task.
 
 `high` when any of these is touched or true:
 
@@ -58,7 +60,7 @@ Strictness order is `docs` < `bug_fix` < `build`. When triage, plan or the real 
 - CI and release workflows, packaging, dependencies: `.github/workflows/`, `pyproject.toml`, `uv.lock`, `package.json`, `bun.lock`
 - Factory design: `.agents/**`, `AGENTS.md`
 - Diff over about 15 files or 500 changed lines
-- Triage verdict `needs-human`, or unknowns left unresolved
+- Intake verdict `needs-human`, or unknowns left unresolved
 
 Effect: every `auto` gate becomes `approve`. Record the triggers in `task.md`.
 
@@ -70,7 +72,7 @@ Every profile also runs the surface validation from `AGENTS.md` (Python, fronten
 | --- | --- |
 | `links` | `bun run docs:build` passes. |
 | `style` | The page matches neighbouring docs: frontmatter `title` and `description`, heading and tone conventions. Judged by the reviewer. |
-| `reproduce` | A failing test, or an exact command with its output, shows the bug before the fix. Recorded in `triage.md` or `build.md`. |
+| `reproduce` | A failing test, or an exact command with its output, shows the bug before the fix. Recorded in `intake.md` or `build.md`. |
 | `regression_test` | That test is in the diff and passes, and the full suite for the touched surface passes. |
 | `acceptance_tests` | Each acceptance criterion in `task.md` maps to a test or a recorded verification in `build.md`. |
 | `docs` | A user-visible behavior change updates `docs/` and `bun run docs:build` passes, or `build.md` states why no docs change is needed. |

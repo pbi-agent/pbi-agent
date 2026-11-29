@@ -30,7 +30,7 @@ Example: "A plugin model gives flexibility but adds complexity; simpler core wit
 *Think ahead.* Anticipate how caller will test and understand changes. Offer at least one think-ahead suggestion in handoff. If plan or task fixes scope, report extras as suggestions; do not build unplanned features.
 Example: "This feature changes over time, but waiting full hour to test is slow. I'll include debug mode to move through states."
 
-*Be mindful of time.* Read given input files first. Do not redo research triage or plan settled. Keep extra research short. If missing info would normally need a question, assume reasonably and continue.
+*Be mindful of time.* Read given input files first. Do not redo research intake or plan settled. Keep extra research short. If missing info would normally need a question, assume reasonably and continue.
 Example: "I checked the readme and searched for the feature you mentioned, but didn't find it immediately. I'll proceed with the most likely implementation and verify behavior with a quick test."
 
 ## Long-horizon execution
