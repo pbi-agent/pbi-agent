@@ -34,3 +34,4 @@
 | 2026-11-28 | gh-466 | build | review | approve | approved_unchanged |
 | 2026-11-28 | gh-466 | build | release | approve | approved_unchanged |
 | 2026-11-28 | gh-466 | build | learn | always_run | auto_pass |
+| 2026-11-29 | gh-460 | build | intake | auto | rejected |

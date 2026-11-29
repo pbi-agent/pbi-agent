@@ -1,3 +1,9 @@
-- [x] Merge factory intake and triage into one intake stage (factory.md, profiles.md, investigator, worker, verify skill)
-- [x] Format check and memory log entry
-- [x] Single human approval per task at release (factory.md, profiles.md)
+# TODO
+
+- [x] gh-460 Intake (auto) — rejected: already done
+- [-] gh-460 Plan (auto)
+- [-] gh-460 Build (always_run)
+- [-] gh-460 Review (auto)
+- [-] gh-460 Verify (always_run)
+- [-] gh-460 Release (approve)
+- [-] gh-460 Learn (always_run)
