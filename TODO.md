@@ -1,9 +1,6 @@
 # TODO
 
-- [x] gh-460 Intake (auto) — rejected: already done
-- [-] gh-460 Plan (auto)
-- [-] gh-460 Build (always_run)
-- [-] gh-460 Review (auto)
-- [-] gh-460 Verify (always_run)
-- [-] gh-460 Release (approve)
-- [-] gh-460 Learn (always_run)
+- [x] Release v0.68.0: branch, bump, uv lock, changelog, sidebar
+- [x] Validation (ruff, format, basedpyright, dead_code, lint, pytest, docs:build)
+- [x] Commit (all files, incl. gh-460 task records), push, PR #469
+- [x] PR checks green, merge, Release workflow (PyPI + GitHub Release) verified
