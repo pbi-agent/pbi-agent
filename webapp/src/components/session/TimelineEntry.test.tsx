@@ -395,3 +395,31 @@ it("shows a non-blocking copy failure state", async () => {
   expect(writeText).toHaveBeenCalledWith("cannot copy");
   expect(await screen.findByRole("button", { name: "Copy failed" })).toBeInTheDocument();
 });
+
+it("renders pasted_text blocks of a user message as snippet cards instead of raw tags", async () => {
+  const user = userEvent.setup();
+  const pasted = "Traceback (most recent call last):\n  File \"a.py\", line 1, in <module>\nValueError: x < y && z";
+  const item: TimelineItem = {
+    kind: "message",
+    itemId: "msg-pasted",
+    messageId: "msg-pasted",
+    role: "user",
+    content: `Why does this fail?\n\n<pasted_text index="1">\n${pasted}\n</pasted_text>\n<pasted_text index="2">\nsecond snippet\n</pasted_text>`,
+    markdown: false,
+  };
+
+  const { container } = renderTimelineEntry(item);
+
+  const cards = screen.getAllByTestId("paste-snippet-card");
+  expect(cards).toHaveLength(2);
+  expect(cards[0]).toHaveTextContent("Traceback (most recent call last):");
+  expect(cards[0]).toHaveTextContent(`${pasted.length} characters · 3 lines`);
+  expect(screen.queryByRole("button", { name: "Remove pasted text" })).not.toBeInTheDocument();
+  expect(container.querySelector("[data-user-text]")).toHaveTextContent(/^Why does this fail\?$/);
+  expect(container.textContent).not.toContain("<pasted_text");
+  expect(container.textContent).not.toContain("</pasted_text>");
+
+  await user.click(screen.getAllByRole("button", { name: "View pasted text" })[0]);
+  await screen.findByRole("dialog", { name: "Pasted text" });
+  expect(screen.getByTestId("paste-snippet-full-text").textContent).toBe(pasted);
+});

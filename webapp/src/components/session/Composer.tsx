@@ -20,8 +20,15 @@ import { searchSlashCommands } from "../../api";
 import type { AgentMentionItem, FileMentionItem, QueuedFollowUp, SkillMentionItem, SlashCommandItem } from "../../types";
 import { cn } from "../../lib/utils";
 import { serializeReplyMessage, type ReplySnippet } from "../../lib/replySnippets";
+import {
+  getPasteSnippetLimit,
+  serializePasteMessage,
+  shouldConvertPaste,
+  type PasteSnippet,
+} from "../../lib/pasteSnippets";
 import { getComposerDraft, setComposerDraft } from "../../lib/composerDraft";
 import { ReplySnippetCard } from "./ReplySnippetCard";
+import { PasteSnippetCard } from "./PasteSnippetCard";
 import { createWavRecorder, type WavRecorder } from "../../lib/audioRecorder";
 import { DictationTimeline } from "./DictationTimeline";
 import {
@@ -154,6 +161,7 @@ const SUPPORTED_IMAGE_EXTENSIONS = [
 ];
 const TOKEN_BOUNDARY_PATTERN = /[\s()[\]{}'"`,;]/;
 const SLASH_COMMAND_COMPLETION_LIMIT = 200;
+const PLAIN_PASTE_WINDOW_MS = 1000;
 
 function slashCommandKindLabel(kind: SlashCommandItem["kind"]): string {
   switch (kind) {
@@ -435,6 +443,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const [input, setInput] = useState(getComposerDraft);
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [replySnippets, setReplySnippets] = useState<ReplySnippet[]>([]);
+  const [pasteSnippets, setPasteSnippets] = useState<PasteSnippet[]>([]);
+  const hasSnippets = replySnippets.length + pasteSnippets.length > 0;
+  const buildMessageText = useCallback(
+    (trimmed: string) =>
+      serializePasteMessage(pasteSnippets, serializeReplyMessage(replySnippets, trimmed)),
+    [pasteSnippets, replySnippets],
+  );
   const [attachmentMessage, setAttachmentMessage] = useState<string | null>(null);
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [cursorIndex, setCursorIndex] = useState(() => getComposerDraft().length);
@@ -447,6 +462,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const pendingImagesRef = useRef<PendingImage[]>([]);
   const dictationRecorderRef = useRef<WavRecorder | null>(null);
   const refocusAfterSubmitRef = useRef(false);
+  const plainPasteRequestedAtRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<ImageFileInput>(null);
@@ -739,7 +755,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   const composerActions = useComposerActions({
     input,
-    hasReplySnippets: replySnippets.length > 0,
+    hasSnippets,
     canSend: canSend || canDraftFollowUp,
     isProcessing,
     showStopButton,
@@ -761,7 +777,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     }
   }, [closeCompletions, composerInputAvailable]);
   const showFollowUpSubmitButton =
-    canDraftFollowUp && (input.trim().length > 0 || replySnippets.length > 0);
+    canDraftFollowUp && (input.trim().length > 0 || hasSnippets);
   const showActionStopButton = showStopButton && !showFollowUpSubmitButton;
   const showFollowUpReadyAnimation =
     isProcessing
@@ -1034,6 +1050,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const clearComposerDraft = useCallback(() => {
     clearPendingImages();
     setReplySnippets([]);
+    setPasteSnippets([]);
     resetHistoryBrowsing();
     setInput("");
     setAttachmentMessage(null);
@@ -1089,9 +1106,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     async (textValue: string) => {
       if (isPromptEnhancementPending()) return;
       const trimmed = textValue.trim();
-      if (!trimmed && replySnippets.length === 0) return;
+      if (!trimmed && !hasSnippets) return;
       if (trimmed.startsWith("!") && replySnippets.length > 0) {
         setAttachmentMessage("Shell commands cannot include reply snippets.");
+        return;
+      }
+      if (trimmed.startsWith("!") && pasteSnippets.length > 0) {
+        setAttachmentMessage("Shell commands cannot include pasted snippets.");
         return;
       }
       if (trimmed.startsWith("!") && pendingImages.length > 0) {
@@ -1113,7 +1134,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       try {
         refocusAfterSubmitRef.current = true;
         await onSubmit({
-          text: serializeReplyMessage(replySnippets, trimmed),
+          text: buildMessageText(trimmed),
           images: pendingImages.map((image) => image.file),
         });
         clearComposerDraft();
@@ -1124,7 +1145,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         );
       }
     },
-    [canDraftFollowUp, canSend, clearComposerDraft, closeCompletions, isPromptEnhancementPending, onSubmit, pendingImages, replySnippets],
+    [buildMessageText, canDraftFollowUp, canSend, clearComposerDraft, closeCompletions, hasSnippets, isPromptEnhancementPending, onSubmit, pasteSnippets.length, pendingImages, replySnippets.length],
   );
 
   const queueFollowUp = useCallback(
@@ -1139,7 +1160,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       }
       const textValue = textareaRef.current?.value ?? input;
       const trimmed = textValue.trim();
-      if (!trimmed && replySnippets.length === 0) return;
+      if (!trimmed && !hasSnippets) return;
       if (trimmed.startsWith("!")) {
         setAttachmentMessage("Shell commands cannot be sent as follow-ups while the assistant is processing.");
         setFollowUpChoicesOpen(false);
@@ -1148,7 +1169,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       setFollowUpChoicesOpen(false);
       try {
         await onSubmit({
-          text: serializeReplyMessage(replySnippets, trimmed),
+          text: buildMessageText(trimmed),
           images: pendingImages.map((image) => image.file),
           followUpDelivery: timing,
         });
@@ -1161,7 +1182,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         );
       }
     },
-    [canDraftFollowUp, clearComposerDraft, input, liveSessionId, onSubmit, pendingImages, replySnippets],
+    [buildMessageText, canDraftFollowUp, clearComposerDraft, hasSnippets, input, liveSessionId, onSubmit, pendingImages],
   );
 
   useEffect(() => {
@@ -1240,6 +1261,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.shiftKey &&
+      (event.key.toLowerCase() === "v" || event.code === "KeyV")
+    ) {
+      plainPasteRequestedAtRef.current = Date.now();
+    }
     if (completionOpen) {
       const hasCompletionItems = completionItems.length > 0;
       if (hasCompletionItems && event.key === "ArrowDown") {
@@ -1365,6 +1393,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         .map((item) => item.getAsFile())
         .filter((file): file is File => file !== null);
       if (clipboardImages.length === 0) {
+        const plainPasteRequestedAt = plainPasteRequestedAtRef.current;
+        plainPasteRequestedAtRef.current = null;
+        if (
+          plainPasteRequestedAt !== null
+          && Date.now() - plainPasteRequestedAt <= PLAIN_PASTE_WINDOW_MS
+        ) {
+          return;
+        }
+        if (isShellMode) return;
+        const text = event.clipboardData.getData("text/plain");
+        if (!shouldConvertPaste(text, getPasteSnippetLimit())) return;
+        event.preventDefault();
+        setPasteSnippets((current) => [
+          ...current,
+          { id: `paste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, content: text },
+        ]);
+        setAttachmentMessage(null);
         return;
       }
       event.preventDefault();
@@ -1433,6 +1478,29 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           event.target.value = "";
         }}
       />
+
+      {pasteSnippets.length > 0 ? (
+        <div
+          className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
+          role="group"
+          aria-label="Pasted snippets"
+        >
+          {pasteSnippets.map((snippet) => (
+            <PasteSnippetCard
+              key={snippet.id}
+              content={snippet.content}
+              onRemove={
+                composerInputAvailable
+                  ? () => {
+                    setPasteSnippets((current) => current.filter((item) => item.id !== snippet.id));
+                    textareaRef.current?.focus();
+                  }
+                  : undefined
+              }
+            />
+          ))}
+        </div>
+      ) : null}
 
       <div
         data-composer-input-row=""

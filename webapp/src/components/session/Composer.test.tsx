@@ -1,11 +1,12 @@
 import userEvent from "@testing-library/user-event";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Composer } from "./Composer";
 import { searchFileMentions, searchMentions, searchSkillMentions, searchSlashCommands } from "../../api";
 import { renderWithProviders } from "../../test/render";
 import { resetFileExistenceForTest } from "../../hooks/useFileExistence";
 import { resetSkillCatalogForTest } from "../../hooks/useSkillCatalog";
+import { PASTE_SNIPPET_LIMIT_STORAGE_KEY } from "../../lib/pasteSnippets";
 
 const createWavRecorderMock = vi.hoisted(() => vi.fn());
 const recorderStopMock = vi.hoisted(() => vi.fn());
@@ -1963,5 +1964,261 @@ describe("Composer", () => {
       expect(screen.getAllByRole("option")).toHaveLength(commands.length),
     );
     expect(screen.getByText("/command-12", { exact: false })).toBeInTheDocument();
+  });
+});
+
+describe("Composer paste snippets", () => {
+  beforeEach(() => {
+    resetFileExistenceForTest();
+    resetSkillCatalogForTest();
+    vi.useRealTimers();
+    const emptyFileIndex = {
+      ...FILE_INDEX_METADATA,
+      scan_status: "ready" as const,
+      is_stale: false,
+      file_count: 0,
+      error: null,
+    };
+    vi.mocked(searchFileMentions).mockResolvedValue({ ...emptyFileIndex, items: [] });
+    vi.mocked(searchMentions).mockResolvedValue({ ...emptyFileIndex, items: [] });
+    vi.mocked(searchSkillMentions).mockResolvedValue({ items: [] });
+    vi.mocked(searchSlashCommands).mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    window.localStorage.removeItem(PASTE_SNIPPET_LIMIT_STORAGE_KEY);
+    vi.restoreAllMocks();
+  });
+
+  function pasteText(target: HTMLElement, text: string): boolean {
+    return fireEvent.paste(target, {
+      clipboardData: { items: [], getData: (type: string) => (type === "text/plain" ? text : "") },
+    });
+  }
+
+  function pasteCards(): HTMLElement[] {
+    return screen.queryAllByTestId("paste-snippet-card");
+  }
+
+  it("turns a paste over 100 characters into a snippet card above the input (AC1)", async () => {
+    const user = userEvent.setup();
+    const { container } = renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    await user.type(textbox, "typed");
+
+    let notCancelled = true;
+    act(() => {
+      notCancelled = pasteText(textbox, "x".repeat(101));
+    });
+
+    expect(notCancelled).toBe(false);
+    expect(textbox).toHaveValue("typed");
+    const row = screen.getByRole("group", { name: "Pasted snippets" });
+    expect(pasteCards()).toHaveLength(1);
+    expect(row).toContainElement(pasteCards()[0]);
+    const inputRow = container.querySelector("[data-composer-input-row]");
+    expect(inputRow).not.toBeNull();
+    expect(row.compareDocumentPosition(inputRow!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("leaves a paste of 100 characters or less to the browser (AC2)", () => {
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+
+    expect(pasteText(textbox, "y".repeat(100))).toBe(true);
+    expect(pasteCards()).toHaveLength(0);
+    expect(screen.queryByRole("group", { name: "Pasted snippets" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+  ] as const)("keeps a long paste inline after %s+Shift+V (AC3)", (_label, modifier) => {
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+
+    fireEvent.keyDown(textbox, { key: "V", shiftKey: true, ...modifier });
+    expect(pasteText(textbox, "z".repeat(500))).toBe(true);
+    expect(pasteCards()).toHaveLength(0);
+
+    let notCancelled = true;
+    act(() => {
+      notCancelled = pasteText(textbox, "z".repeat(500));
+    });
+    expect(notCancelled).toBe(false);
+    expect(pasteCards()).toHaveLength(1);
+  });
+
+  it("keeps a long paste inline after Ctrl+Shift+V on a non-Latin layout (AC3)", () => {
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+
+    fireEvent.keyDown(textbox, { key: "М", code: "KeyV", shiftKey: true, ctrlKey: true });
+    expect(pasteText(textbox, "z".repeat(500))).toBe(true);
+    expect(pasteCards()).toHaveLength(0);
+  });
+
+  it("ignores a stale Ctrl+Shift+V older than the bypass window (AC3)", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+
+    fireEvent.keyDown(textbox, { key: "v", shiftKey: true, ctrlKey: true });
+    now.mockReturnValue(11_500);
+    act(() => {
+      pasteText(textbox, "z".repeat(500));
+    });
+    expect(pasteCards()).toHaveLength(1);
+  });
+
+  it("shows preview and size, opens the full text and removes the card (AC4)", async () => {
+    const user = userEvent.setup();
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    const content = `\nfirst line of the log\n${"line\n".repeat(30)}tail`;
+
+    act(() => {
+      pasteText(textbox, content);
+    });
+
+    const card = pasteCards()[0];
+    expect(card).toHaveTextContent("first line of the log");
+    expect(card).toHaveTextContent(`${content.length} characters · 33 lines`);
+
+    await user.click(screen.getByRole("button", { name: "View pasted text" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pasted text" });
+    expect(screen.getByTestId("paste-snippet-full-text").textContent).toBe(content);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Remove pasted text" }));
+    expect(pasteCards()).toHaveLength(0);
+    expect(textbox).toHaveFocus();
+  });
+
+  it("sends typed text followed by the pasted_text block (AC5)", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    const content = "const a = b < c && d > e;\n".repeat(6);
+
+    await user.type(textbox, "Explain this");
+    act(() => {
+      pasteText(textbox, content);
+    });
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    const { text } = onSubmit.mock.calls[0][0] as { text: string };
+    expect(text.startsWith("Explain this\n\n")).toBe(true);
+    expect(text.endsWith(`<pasted_text index="1">\n${content}\n</pasted_text>`)).toBe(true);
+    await waitFor(() => expect(pasteCards()).toHaveLength(0));
+  });
+
+  it("sends a snippet-only message (AC5)", async () => {
+    const { onSubmit } = renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    const content = "s".repeat(150);
+
+    act(() => {
+      pasteText(textbox, content);
+    });
+    fireEvent.keyDown(textbox, { key: "Enter" });
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
+      text: `<pasted_text index="1">\n${content}\n</pasted_text>`,
+      images: [],
+    }));
+  });
+
+  it("includes snippets in a queued follow-up (AC5)", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderComposer({
+      inputEnabled: false,
+      isProcessing: true,
+      canQueueFollowUp: true,
+    });
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    const content = "q".repeat(120);
+
+    await user.type(textbox, "after this");
+    act(() => {
+      pasteText(textbox, content);
+    });
+    fireEvent.keyDown(textbox, { key: "Enter" });
+    fireEvent.keyDown(textbox, { key: "Enter" });
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
+      text: `after this\n\n<pasted_text index="1">\n${content}\n</pasted_text>`,
+      images: [],
+      followUpDelivery: "checkpoint",
+    }));
+  });
+
+  it("rejects shell commands with pasted snippets and keeps shell-mode pastes inline", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+
+    act(() => {
+      pasteText(textbox, "p".repeat(200));
+    });
+    await user.type(textbox, "!ls");
+    expect(pasteText(textbox, "p".repeat(200))).toBe(true);
+    expect(pasteCards()).toHaveLength(1);
+
+    fireEvent.keyDown(textbox, { key: "Enter" });
+    expect(await screen.findByText("Shell commands cannot include pasted snippets.")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("follows the stored limit, and 0 turns snippets off (AC6)", () => {
+    window.localStorage.setItem(PASTE_SNIPPET_LIMIT_STORAGE_KEY, "10");
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+
+    let notCancelled = true;
+    act(() => {
+      notCancelled = pasteText(textbox, "a".repeat(20));
+    });
+    expect(notCancelled).toBe(false);
+    expect(pasteCards()).toHaveLength(1);
+
+    window.localStorage.setItem(PASTE_SNIPPET_LIMIT_STORAGE_KEY, "0");
+    expect(pasteText(textbox, "a".repeat(500))).toBe(true);
+    expect(pasteCards()).toHaveLength(1);
+  });
+
+  it("keeps multiple snippets in paste order and sends them all (AC7)", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    const first = `first ${"1".repeat(120)}`;
+    const second = `second ${"2".repeat(120)}`;
+    const third = `third ${"3".repeat(120)}`;
+
+    act(() => {
+      pasteText(textbox, first);
+    });
+    act(() => {
+      pasteText(textbox, second);
+    });
+    act(() => {
+      pasteText(textbox, third);
+    });
+    expect(pasteCards()).toHaveLength(3);
+
+    await user.click(within(pasteCards()[1]).getByRole("button", { name: "Remove pasted text" }));
+    expect(pasteCards()).toHaveLength(2);
+    expect(pasteCards()[0]).toHaveTextContent("first");
+    expect(pasteCards()[1]).toHaveTextContent("third");
+
+    await user.type(textbox, "compare");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
+      text: `compare\n\n<pasted_text index="1">\n${first}\n</pasted_text>\n<pasted_text index="2">\n${third}\n</pasted_text>`,
+      images: [],
+    }));
   });
 });

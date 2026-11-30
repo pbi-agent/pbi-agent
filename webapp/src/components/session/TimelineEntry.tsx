@@ -10,7 +10,9 @@ import {
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { MarkdownContent } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
+import { parsePasteMessage } from "../../lib/pasteSnippets";
 import { ReplySnippetCard } from "./ReplySnippetCard";
+import { PasteSnippetCard } from "./PasteSnippetCard";
 import { Separator } from "../ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { isApplyPatchToolMetadata } from "./GitDiffResult";
@@ -167,7 +169,8 @@ function UserMessageContent({
   skillNames: Set<string>;
   collapsible: boolean;
 }): JSX.Element {
-  const parsedReply = parseReplyMessage(content);
+  const parsedPaste = parsePasteMessage(content);
+  const parsedReply = parseReplyMessage(parsedPaste.text);
   content = parsedReply.text;
   const hasText = content.trim().length > 0;
   const canCollapse = collapsible && hasText && isLongUserContent(content);
@@ -201,10 +204,13 @@ function UserMessageContent({
           ))}
         </div>
       ) : null}
-      {parsedReply.snippets.length > 0 ? (
+      {parsedReply.snippets.length > 0 || parsedPaste.snippets.length > 0 ? (
         <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {parsedReply.snippets.map((snippet, index) => (
-            <ReplySnippetCard key={index} quote={snippet.quote} comment={snippet.comment} />
+            <ReplySnippetCard key={`reply-${index}`} quote={snippet.quote} comment={snippet.comment} />
+          ))}
+          {parsedPaste.snippets.map((snippet, index) => (
+            <PasteSnippetCard key={`paste-${index}`} content={snippet} />
           ))}
         </div>
       ) : null}

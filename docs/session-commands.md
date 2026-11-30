@@ -25,6 +25,8 @@ This page is separate from the [CLI Reference](/cli) and the [Built-in Tools](/t
 | `/compact` | Web and interactive runtime | Summarizes the current live session into compact context for future turns. |
 | `/<command-name>` | Web and interactive runtime | Applies a project command from `.agents/commands/*.md` to the current turn. |
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Web session composer | Starts or stops microphone dictation when a speech-to-text provider is configured. |
+| Paste over 100 characters | Web session composer | Holds the pasted text as a snippet card instead of inserting it; see [Pasted text snippets](#pasted-text-snippets). |
+| <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Web session composer | Pastes the clipboard text inline, whatever its length. |
 
 ::: tip
 In the web composer, type `/` at the start of the message to search available slash commands. Type `@` in a normal prompt to search workspace files.
@@ -214,6 +216,36 @@ Install reusable command presets with `pbi-agent commands add`, or add Markdown 
 For providers that support image input, the web composer can also attach local image files through the `+` action menu or from the clipboard. These uploads are attached to the next normal prompt or project slash-command turn and then cleared.
 
 Image uploads cannot be combined with `!` shell command mode.
+
+## Pasted text snippets
+
+When you paste text longer than the paste snippet limit into the web composer, the text is not inserted into the input. It becomes a snippet card shown above the input, so the input stays clean for your own message. The default limit is 100 characters: a paste of exactly 100 characters or less is inserted as usual.
+
+- Each card shows a short preview (the first non-empty line, cut to 80 characters) and the size, for example `1,234 characters · 12 lines`.
+- Click a card to open the full pasted text in a dialog. Use the card's remove button to drop the snippet before sending.
+- You can paste several snippets into one message. They are kept in paste order.
+- A message can hold only snippets, with no typed text. Snippets are also sent with queued follow-ups.
+
+On send, the snippets are appended after your typed text, each in its own tag, so the model can tell pasted context apart from what you wrote:
+
+```text
+Why does this test fail?
+
+<pasted_text index="1">
+...first pasted text...
+</pasted_text>
+<pasted_text index="2">
+...second pasted text...
+</pasted_text>
+```
+
+The pasted text is sent as is. In the chat timeline, these blocks are shown as snippet cards again, which you can open to read the full text.
+
+Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> on macOS) to paste the text inline instead, whatever its length. The shortcut is detected from the keyboard, so a paste from the browser context menu always follows the limit. The shortcut has been checked in Chromium-based browsers; Safari's handling of <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> is not verified.
+
+Pastes made while the input is in `!` shell command mode stay inline, and a `!` shell command cannot be sent with snippets attached. Like reply snippets and pending images, snippets are cleared when you leave the session page before sending.
+
+To change the limit, open **Settings > Appearance** and edit **Paste snippet limit**. Set it to `0` to turn snippets off. The value is stored in this browser only (`localStorage`), not in `~/.pbi-agent/config.json`, so each browser keeps its own limit.
 
 ## Voice dictation
 
