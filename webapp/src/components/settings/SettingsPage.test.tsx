@@ -1040,6 +1040,7 @@ describe("SettingsPage", () => {
     restoreNotificationMock();
     restoreMatchMediaMock();
     window.localStorage.removeItem("pbi-agent-theme");
+    window.localStorage.removeItem("pbi-agent.paste-snippet-limit");
     document.documentElement.removeAttribute("data-theme");
     document.documentElement.classList.remove("dark");
     vi.clearAllMocks();
@@ -1088,6 +1089,24 @@ describe("SettingsPage", () => {
       "data-theme-option",
       "dark",
     );
+  });
+
+  it("edits the browser-stored paste snippet limit in the appearance tab", async () => {
+    const user = userEvent.setup();
+
+    renderWithProviders(<SettingsPage />);
+
+    await openSettingsTab(user, "Appearance");
+
+    const limitInput = screen.getByRole("spinbutton", { name: "Paste snippet limit" });
+    expect(limitInput).toHaveValue(100);
+    expect(window.localStorage.getItem("pbi-agent.paste-snippet-limit")).toBeNull();
+
+    await user.clear(limitInput);
+    await user.type(limitInput, "250");
+
+    expect(limitInput).toHaveValue(250);
+    expect(window.localStorage.getItem("pbi-agent.paste-snippet-limit")).toBe("250");
   });
 
   it.each([

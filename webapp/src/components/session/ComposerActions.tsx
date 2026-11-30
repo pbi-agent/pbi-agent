@@ -35,7 +35,7 @@ type ComposerActionShortcutEvent = {
 
 interface UseComposerActionsParams {
   input: string;
-  hasReplySnippets?: boolean;
+  hasSnippets?: boolean;
   canSend: boolean;
   isProcessing: boolean;
   showStopButton: boolean;
@@ -90,7 +90,7 @@ export function isComposerActionShortcut(
 
 export function useComposerActions({
   input,
-  hasReplySnippets = false,
+  hasSnippets = false,
   canSend,
   isProcessing,
   showStopButton,
@@ -112,9 +112,9 @@ export function useComposerActions({
   const inputStartsCommand = trimmedStart.startsWith("/") || trimmedStart.startsWith("!");
   const dictationInProgress = dictationState !== "idle";
   const showDictationAction =
-    !showStopButton && !isShellMode && ((inputIsEmpty && !hasReplySnippets) || dictationInProgress);
+    !showStopButton && !isShellMode && ((inputIsEmpty && !hasSnippets) || dictationInProgress);
   const canStartDictation =
-    canSend && inputIsEmpty && !hasReplySnippets && dictationAvailable && hasDictationHandler;
+    canSend && inputIsEmpty && !hasSnippets && dictationAvailable && hasDictationHandler;
   const showEnhancePromptAction =
     Boolean(onEnhancePrompt) &&
     canSend &&

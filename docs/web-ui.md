@@ -86,6 +86,7 @@ The Settings page manages persistent local configuration under `~/.pbi-agent/`:
 - Model profiles hold runnable model/runtime settings tied to one saved provider.
 - The active default profile is used when a session or run does not specify another profile.
 - Speech-to-text selects the saved provider used for web UI dictation.
+- Appearance > Paste snippet limit sets how many characters a paste can have before the composer turns it into a snippet card (default 100, `0` turns it off). Unlike the other settings, it is stored in this browser's `localStorage`, not under `~/.pbi-agent/`. See [Pasted text snippets](/session-commands#pasted-text-snippets).
 - Project skills, commands, and agents can be installed from official catalogs, GitHub sources, or server-side local paths.
 
 Profile content becomes part of the system prompt and is sent to the model
