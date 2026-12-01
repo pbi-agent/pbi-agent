@@ -12,11 +12,11 @@ import pytest
 from pbi_agent.tools import background_task as background_task_tool
 from pbi_agent.tools import raw_output
 from pbi_agent.tools import shell as shell_tool
+from pbi_agent.tools.attached_process import spawn_attached_process
 from pbi_agent.tools.background_tasks import (
     BackgroundTask,
     BackgroundTaskManager,
     render_background_result,
-    spawn_attached_process,
 )
 from pbi_agent.tools.types import ToolContext
 
@@ -675,3 +675,320 @@ def test_foreground_shell_without_handoff_kills_at_yield(tmp_path: Path) -> None
 
     assert result["timed_out"] is True
     assert manager.list() == []
+
+
+# -- foreground tracking (web task panel) -------------------------------------
+
+SUMMARY_KEYS = {
+    "task_id",
+    "command",
+    "intent",
+    "kind",
+    "sub_agent_id",
+    "working_directory",
+    "tool_call_id",
+    "status",
+    "exit_code",
+    "started_at",
+    "ended_at",
+    "elapsed_seconds",
+}
+
+
+def _tracking_manager(
+    **kwargs: Any,
+) -> tuple[BackgroundTaskManager, list[BackgroundTask], list[int]]:
+    finished: list[BackgroundTask] = []
+    changes: list[int] = []
+    manager = BackgroundTaskManager(
+        on_finished=finished.append,
+        on_changed=lambda: changes.append(1),
+        track_foreground=True,
+        **kwargs,
+    )
+    return manager, finished, changes
+
+
+def _track(
+    manager: BackgroundTaskManager, command: str, tmp_path: Path
+) -> tuple[BackgroundTask | None, Any]:
+    attached = spawn_attached_process(
+        command, working_directory=str(tmp_path), shell_executable=None
+    )
+    task = manager.track_foreground(
+        attached,
+        display_command=command,
+        intent="Track",
+        working_directory=str(tmp_path),
+        compression=False,
+        tool_call_id="call-fg",
+    )
+    return task, attached
+
+
+def _finish_process(attached: Any) -> None:
+    attached.process.wait(timeout=5)
+    attached.join_readers()
+
+
+def _kill(attached: Any) -> None:
+    shell_tool._stop_attached(attached)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_foreground_task_is_listed_for_the_panel_only(tmp_path: Path) -> None:
+    manager, finished, _changes = _tracking_manager()
+    task, attached = _track(manager, "sleep 30", tmp_path)
+    try:
+        assert task is not None
+        assert task.task_id.startswith("bg-")
+        listed = manager.list_all()
+        assert [t["task_id"] for t in listed] == [task.task_id]
+        assert listed[0]["mode"] == "foreground"
+        assert listed[0]["status"] == "running"
+        assert set(listed[0]) == SUMMARY_KEYS | {"mode", "last_activity_at"}
+        assert manager.list() == []
+        assert manager.get(task.task_id) is None
+        assert manager.find(task.task_id) is task
+        assert manager.running_count() == 0
+        context = _context(tmp_path, manager)
+        assert background_task_tool.handle({"action": "list"}, context) == {"tasks": []}
+        for action in ("status", "kill"):
+            result = background_task_tool.handle(
+                {"action": action, "task_id": task.task_id}, context
+            )
+            assert "Unknown background task" in result["error"]
+    finally:
+        _kill(attached)
+    assert finished == []
+
+
+def test_summary_keeps_its_model_facing_keys(tmp_path: Path) -> None:
+    manager, _finished, _changes = _tracking_manager()
+    task, attached = _track(manager, "true", tmp_path)
+    _finish_process(attached)
+    assert task is not None
+    assert set(task.summary()) == SUMMARY_KEYS
+    assert set(task.panel_summary()) == SUMMARY_KEYS | {"mode", "last_activity_at"}
+
+
+def test_foreground_tasks_do_not_use_background_capacity(tmp_path: Path) -> None:
+    manager, _finished, _changes = _tracking_manager(max_concurrent=4)
+    tracked = [_track(manager, "sleep 30", tmp_path) for _ in range(4)]
+    started: list[BackgroundTask] = []
+    try:
+        assert all(task is not None for task, _ in tracked)
+        started = [_start(manager, "sleep 30") for _ in range(4)]
+        assert manager.running_count() == 4
+    finally:
+        for _task, attached in tracked:
+            _kill(attached)
+        manager.close()
+    assert len(started) == 4
+
+
+@pytest.mark.parametrize(
+    ("command", "status", "exit_code"),
+    [
+        ("exit 0", "completed", 0),
+        ("exit 3", "failed", 3),
+    ],
+)
+def test_finish_foreground_sets_outcome_without_on_finished(
+    tmp_path: Path, command: str, status: Any, exit_code: int
+) -> None:
+    manager, finished, changes = _tracking_manager()
+    task, attached = _track(manager, command, tmp_path)
+    assert task is not None
+    _finish_process(attached)
+    before = len(changes)
+
+    manager.finish_foreground(task, status=status)
+
+    assert task.status == status
+    assert task.exit_code == exit_code
+    assert task.ended_at is not None
+    assert task.last_activity_at == task.ended_at
+    assert len(changes) == before + 1
+    assert finished == []
+    # A second finish is a no-op.
+    manager.finish_foreground(task, status="killed")
+    assert task.status == status
+
+
+def test_finish_foreground_timed_out_has_no_exit_code(tmp_path: Path) -> None:
+    manager, _finished, _changes = _tracking_manager()
+    task, attached = _track(manager, "sleep 30", tmp_path)
+    assert task is not None
+    _kill(attached)
+    manager.finish_foreground(task, status="timed_out")
+    assert task.status == "timed_out"
+    assert task.exit_code is None
+
+
+def test_adopt_foreground_keeps_task_and_reports_once(tmp_path: Path) -> None:
+    manager, finished, _changes = _tracking_manager()
+    task, attached = _track(manager, "sleep 0.3; echo done", tmp_path)
+    assert task is not None
+    started_at = task.started_at
+
+    adopted = manager.adopt(
+        attached,
+        display_command="sleep 0.3; echo done",
+        intent="Track",
+        working_directory=str(tmp_path),
+        timeout_ms=5_000,
+        compression=False,
+        tool_call_id="call-fg",
+        foreground=task,
+    )
+
+    assert adopted is task
+    assert task.mode == "background"
+    assert task.started_at == started_at
+    assert manager.get(task.task_id) is task
+    assert [t["task_id"] for t in manager.list()] == [task.task_id]
+    assert [t["task_id"] for t in manager.list_all()] == [task.task_id]
+    deadline = time.monotonic() + 5
+    while not finished and time.monotonic() < deadline:
+        time.sleep(0.02)
+    time.sleep(0.1)
+    assert finished == [task]
+    assert task.status == "completed"
+    # Finishing the old foreground handle afterwards changes nothing.
+    manager.finish_foreground(task, status="failed")
+    assert task.status == "completed"
+
+
+def test_adopt_foreground_at_capacity_leaves_task_in_foreground(
+    tmp_path: Path,
+) -> None:
+    manager, _finished, _changes = _tracking_manager(max_concurrent=1)
+    _start(manager, "sleep 30")
+    task, attached = _track(manager, "sleep 30", tmp_path)
+    assert task is not None
+    try:
+        with pytest.raises(RuntimeError, match="Too many background tasks"):
+            manager.adopt(
+                attached,
+                display_command="sleep 30",
+                working_directory=str(tmp_path),
+                timeout_ms=5_000,
+                compression=False,
+                tool_call_id="call-fg",
+                foreground=task,
+            )
+        assert task.mode == "foreground"
+        assert manager.get(task.task_id) is None
+        assert manager.find(task.task_id) is task
+    finally:
+        _kill(attached)
+        manager.close()
+
+
+def test_last_activity_follows_output(tmp_path: Path) -> None:
+    manager, _finished, _changes = _tracking_manager()
+    task, attached = _track(manager, "sleep 0.3; echo late", tmp_path)
+    assert task is not None
+    assert task.last_activity_at == task.started_at
+    _finish_process(attached)
+    assert task.last_output_at is not None
+    assert task.last_activity_at == task.last_output_at > task.started_at
+    manager.finish_foreground(task, status="completed")
+    assert task.ended_at is not None
+    assert task.last_activity_at == task.ended_at
+
+
+def test_output_returns_live_foreground_output(tmp_path: Path) -> None:
+    manager, _finished, _changes = _tracking_manager()
+    task, attached = _track(manager, "echo live; sleep 30", tmp_path)
+    assert task is not None
+    try:
+        deadline = time.monotonic() + 5
+        while "live" not in task.stdout.text() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        output = manager.output(task.task_id)
+        assert output["stdout"] == "live\n"
+        assert output["mode"] == "foreground"
+        assert output["status"] == "running"
+    finally:
+        _kill(attached)
+
+
+def test_activity_ticker_reports_output_only(tmp_path: Path) -> None:
+    manager, _finished, changes = _tracking_manager(activity_interval=0.05)
+    quiet, quiet_attached = _track(manager, "sleep 30", tmp_path)
+    assert quiet is not None
+    try:
+        time.sleep(0.4)
+        # Only the registration event: no output means no activity events.
+        assert len(changes) == 1
+        noisy, noisy_attached = _track(
+            manager, "for i in 1 2 3; do echo $i; sleep 0.2; done; sleep 30", tmp_path
+        )
+        assert noisy is not None
+        try:
+            time.sleep(1.0)
+            assert 2 < len(changes) <= 2 + 1.0 / 0.05
+        finally:
+            _kill(noisy_attached)
+    finally:
+        _kill(quiet_attached)
+        manager.close()
+
+
+def test_activity_ticker_stops_when_nothing_runs(tmp_path: Path) -> None:
+    manager, _finished, changes = _tracking_manager(activity_interval=0.05)
+    task, attached = _track(manager, "echo once", tmp_path)
+    assert task is not None
+    _finish_process(attached)
+    manager.finish_foreground(task, status="completed")
+    time.sleep(0.3)
+    count = len(changes)
+    time.sleep(0.3)
+    assert len(changes) == count
+    ticker = manager._ticker  # pyright: ignore[reportPrivateUsage]
+    assert ticker is not None
+    assert ticker.running is False
+
+
+def test_finished_foreground_tasks_are_pruned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pbi_agent.tools import foreground_tasks
+
+    monkeypatch.setattr(foreground_tasks, "MAX_FINISHED_FOREGROUND_TASKS", 3)
+    manager = BackgroundTaskManager(track_foreground=True)
+    tasks: list[BackgroundTask] = []
+    for _ in range(5):
+        task, attached = _track(manager, "true", tmp_path)
+        assert task is not None
+        _finish_process(attached)
+        manager.finish_foreground(task, status="completed")
+        tasks.append(task)
+    listed = [t["task_id"] for t in manager.list_all()]
+    assert listed == [task.task_id for task in tasks[2:]]
+
+
+@pytest.mark.parametrize("opt_in", [False, True])
+def test_track_foreground_requires_opt_in_and_open_manager(
+    tmp_path: Path, opt_in: bool
+) -> None:
+    manager = BackgroundTaskManager(track_foreground=opt_in)
+    if opt_in:
+        manager.close()
+    task, attached = _track(manager, "true", tmp_path)
+    _finish_process(attached)
+    assert task is None
+    assert manager.list_all() == []
+
+
+def test_close_leaves_foreground_process_to_its_caller(tmp_path: Path) -> None:
+    manager, _finished, _changes = _tracking_manager()
+    task, attached = _track(manager, "sleep 30", tmp_path)
+    assert task is not None
+    try:
+        manager.close()
+        assert attached.process.poll() is None
+        assert task.status == "running"
+    finally:
+        _kill(attached)

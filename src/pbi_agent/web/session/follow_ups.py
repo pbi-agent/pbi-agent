@@ -394,7 +394,7 @@ class FollowUpsMixin:
             self._publish_live_event(
                 live_session_id,
                 "background_tasks_updated",
-                {"background_tasks": live_session.background_tasks.list()},
+                {"background_tasks": live_session.background_tasks.list_all()},
             )
         except Exception:
             pass
@@ -448,8 +448,37 @@ class FollowUpsMixin:
         live_session = self._find_live_session_for_saved_session(session_id)
         if live_session is None or live_session.background_tasks is None:
             raise KeyError(session_id)
-        live_session.background_tasks.kill(task_id)
+        manager = live_session.background_tasks
+        task = manager.find(task_id)
+        if task is None:
+            raise KeyError(task_id)
+        if task.mode == "foreground":
+            self._interrupt_foreground_task(live_session, task)
+        else:
+            manager.kill(task_id)
         return self._serialize_live_session(live_session)
+
+    @staticmethod
+    def _interrupt_foreground_task(
+        live_session: LiveSessionState,
+        task: BackgroundTask,
+    ) -> None:
+        """Stop a running foreground shell call like the timeline Stop button.
+
+        The call may move to the background (``yield_time_ms``) at any moment;
+        then the interrupt is no longer seen, so kill the adopted task instead.
+        """
+        manager = live_session.background_tasks
+        if task.status != "running" or not task.tool_call_id:
+            return
+        try:
+            live_session.display.request_tool_interrupt(task.tool_call_id)
+        except Exception:
+            # Raced with the call ending or moving to the background.
+            if task.mode == "foreground" and task.status == "running":
+                raise
+        if task.mode == "background" and manager.get(task.task_id) is task:
+            manager.kill(task.task_id)
 
     def saved_session_background_task_output(
         self,

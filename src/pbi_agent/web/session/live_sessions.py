@@ -177,6 +177,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 on_changed=lambda current=new_live_session_id: (
                     self._publish_background_tasks_updated(current)
                 ),
+                track_foreground=True,
             )
             display.background_task_manager = live_session.background_tasks
             self._live_sessions[new_live_session_id] = live_session
@@ -948,7 +949,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
             "pending_user_questions": live_session.snapshot.pending_user_questions,
             "queued_follow_ups": list(live_session.snapshot.queued_follow_ups),
             "background_tasks": (
-                live_session.background_tasks.list()
+                live_session.background_tasks.list_all()
                 if live_session.background_tasks is not None
                 else []
             ),

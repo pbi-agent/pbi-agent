@@ -7,10 +7,6 @@ session can deliver results (checkpoint steering or idle wake-up).
 
 from __future__ import annotations
 
-import codecs
-import contextlib
-import os
-import re
 import subprocess
 import threading
 import time
@@ -18,211 +14,29 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
+from pbi_agent.tools.attached_process import (
+    AttachedProcess,
+    TerminalInput,
+    clean_tty_text,
+    spawn_attached_process,
+)
+from pbi_agent.tools.foreground_tasks import (
+    ACTIVITY_NOTIFY_INTERVAL_SECONDS,
+    ActivityTicker,
+    ForegroundTaskRegistry,
+)
 from pbi_agent.tools.stream_buffer import HEAD_MAX_CHARS, TAIL_MAX_CHARS, StreamBuffer
 
 BackgroundTaskStatus = Literal["running", "completed", "failed", "killed", "timed_out"]
 BackgroundTaskKind = Literal["shell", "sub_agent"]
+BackgroundTaskMode = Literal["foreground", "background"]
 
 DEFAULT_BACKGROUND_TIMEOUT_MS = 30 * 60 * 1000
 MAX_BACKGROUND_TIMEOUT_MS = 2 * 60 * 60 * 1000
 MAX_CONCURRENT_BACKGROUND_TASKS = 4
 OUTPUT_SETTLE_MS = 300
-_READ_CHUNK = 4096
-
-
-TTY_UNSUPPORTED_ERROR = "'tty' is not supported on Windows yet."
-_ANSI_ESCAPE_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|[@-Z\\-_])")
-
-
-class TerminalInput:
-    """Owns a PTY master fd; safe to write to until closed (no fd reuse)."""
-
-    def __init__(self, fd: int) -> None:
-        self._fd: int | None = fd
-        self._lock = threading.Lock()
-
-    @property
-    def fd(self) -> int | None:
-        return self._fd
-
-    def write(self, data: bytes) -> None:
-        with self._lock:
-            if self._fd is None:
-                raise OSError("terminal is closed")
-            view = memoryview(data)
-            while view:
-                written = os.write(self._fd, view)
-                view = view[written:]
-
-    def close(self) -> None:
-        with self._lock:
-            fd, self._fd = self._fd, None
-        if fd is not None:
-            with contextlib.suppress(OSError):
-                os.close(fd)
-
-
-@dataclass(slots=True)
-class AttachedProcess:
-    """A running shell process whose output is pumped into stream buffers.
-
-    With ``tty`` the process runs under a pseudo-terminal: stdout and stderr
-    are merged into ``stdout`` and input can be written to ``terminal``.
-    """
-
-    process: subprocess.Popen[bytes]
-    stdout: StreamBuffer
-    stderr: StreamBuffer
-    readers: list[threading.Thread]
-    started_monotonic: float = field(default_factory=time.monotonic)
-    tty: bool = False
-    terminal: TerminalInput | None = None
-
-    def join_readers(self, timeout: float = 2.0) -> None:
-        for reader in self.readers:
-            reader.join(timeout=timeout)
-
-
-def clean_tty_text(text: str) -> str:
-    """Strip terminal escape sequences and carriage returns from PTY output."""
-    text = _ANSI_ESCAPE_RE.sub("", text)
-    return text.replace("\r\n", "\n").replace("\r", "\n")
-
-
-def spawn_attached_process(
-    command: str,
-    *,
-    working_directory: str,
-    shell_executable: str | None,
-    tty: bool = False,
-) -> AttachedProcess:
-    """Start ``command`` in its own process group.
-
-    Without ``tty`` stdin is closed, so commands that prompt fail fast.
-    """
-    if tty:
-        return _spawn_tty_process(
-            command,
-            working_directory=working_directory,
-            shell_executable=shell_executable,
-        )
-    popen_kwargs: dict[str, Any] = {}
-    if os.name == "nt":
-        popen_kwargs["creationflags"] = getattr(
-            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
-        )
-    else:
-        popen_kwargs["start_new_session"] = True
-    process = cast(
-        subprocess.Popen[bytes],
-        subprocess.Popen(
-            command,
-            cwd=working_directory,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=False,
-            shell=True,
-            executable=shell_executable,
-            **popen_kwargs,
-        ),
-    )
-    stdout = StreamBuffer()
-    stderr = StreamBuffer()
-    readers = [
-        threading.Thread(target=_pump, args=(process.stdout, stdout), daemon=True),
-        threading.Thread(target=_pump, args=(process.stderr, stderr), daemon=True),
-    ]
-    for reader in readers:
-        reader.start()
-    return AttachedProcess(
-        process=process, stdout=stdout, stderr=stderr, readers=readers
-    )
-
-
-def _spawn_tty_process(
-    command: str,
-    *,
-    working_directory: str,
-    shell_executable: str | None,
-) -> AttachedProcess:
-    if os.name == "nt":
-        raise OSError(TTY_UNSUPPORTED_ERROR)
-    import pty
-
-    master_fd, slave_fd = pty.openpty()
-    env = dict(os.environ)
-    # A dumb terminal keeps colors and cursor tricks out of model-facing output.
-    env["TERM"] = "dumb"
-    try:
-        process = cast(
-            subprocess.Popen[bytes],
-            subprocess.Popen(
-                command,
-                cwd=working_directory,
-                stdin=slave_fd,
-                stdout=slave_fd,
-                stderr=slave_fd,
-                shell=True,
-                executable=shell_executable,
-                env=env,
-                start_new_session=True,
-                close_fds=True,
-                preexec_fn=_acquire_controlling_terminal,
-            ),
-        )
-    except BaseException:
-        os.close(master_fd)
-        raise
-    finally:
-        os.close(slave_fd)
-    terminal = TerminalInput(master_fd)
-    stdout = StreamBuffer()
-    reader = threading.Thread(
-        target=_pump_terminal, args=(terminal, stdout), daemon=True
-    )
-    reader.start()
-    return AttachedProcess(
-        process=process,
-        stdout=stdout,
-        stderr=StreamBuffer(),
-        readers=[reader],
-        tty=True,
-        terminal=terminal,
-    )
-
-
-def _acquire_controlling_terminal() -> None:  # pragma: no cover - runs in child
-    """Make the PTY (stdin) the child's controlling terminal.
-
-    Runs after ``setsid`` (``start_new_session``), so Ctrl-C/Ctrl-Z written to
-    the terminal reach the foreground process group as signals.
-    """
-    import fcntl
-    import termios
-
-    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
-
-
-def _pump_terminal(terminal: TerminalInput, buffer: StreamBuffer) -> None:
-    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    try:
-        while True:
-            fd = terminal.fd
-            if fd is None:
-                return
-            try:
-                chunk = os.read(fd, _READ_CHUNK)
-            except OSError:  # EIO once the terminal's last writer exits
-                chunk = b""
-            if not chunk:
-                buffer.append(decoder.decode(b"", final=True))
-                return
-            buffer.append(decoder.decode(chunk))
-    finally:
-        terminal.close()
 
 
 @dataclass(slots=True)
@@ -252,6 +66,29 @@ class BackgroundTask:
     sub_agent_id: str | None = None
     cancel_event: threading.Event | None = field(default=None, repr=False)
     raw_output_path: Path | None = field(default=None, repr=False)
+    # "foreground": a shell call the agent is still waiting on (web panel only).
+    mode: BackgroundTaskMode = "background"
+
+    @property
+    def last_output_at(self) -> float | None:
+        """Time of the latest output on either stream, if any."""
+        times = [
+            value
+            for value in (self.stdout.last_append_at, self.stderr.last_append_at)
+            if value is not None
+        ]
+        return max(times) if times else None
+
+    @property
+    def last_activity_at(self) -> float:
+        """Latest of start, latest output and end (epoch seconds)."""
+        times = [self.started_at]
+        last_output = self.last_output_at
+        if last_output is not None:
+            times.append(last_output)
+        if self.ended_at is not None:
+            times.append(self.ended_at)
+        return max(times)
 
     def summary(self) -> dict[str, Any]:
         end = self.ended_at if self.ended_at is not None else time.time()
@@ -268,6 +105,14 @@ class BackgroundTask:
             "started_at": self.started_at,
             "ended_at": self.ended_at,
             "elapsed_seconds": round(max(0.0, end - self.started_at), 1),
+        }
+
+    def panel_summary(self) -> dict[str, Any]:
+        """``summary()`` plus UI-only fields; never shown to the model."""
+        return {
+            **self.summary(),
+            "mode": self.mode,
+            "last_activity_at": self.last_activity_at,
         }
 
 
@@ -287,12 +132,28 @@ class BackgroundTaskManager:
         on_finished: FinishedCallback | None = None,
         on_changed: ChangedCallback | None = None,
         max_concurrent: int = MAX_CONCURRENT_BACKGROUND_TASKS,
+        track_foreground: bool = False,
+        activity_interval: float = ACTIVITY_NOTIFY_INTERVAL_SECONDS,
     ) -> None:
         self._tasks: dict[str, BackgroundTask] = {}
+        # Foreground shell calls, listed for the UI only: they never count
+        # toward the cap and never appear in ``list()``/``get()``.
+        self._foreground = ForegroundTaskRegistry()
         self._lock = threading.Lock()
         self._on_finished = on_finished
         self._on_changed = on_changed
         self._max_concurrent = max_concurrent
+        self._track_foreground = track_foreground
+        # Output activity only matters to a listener of change events.
+        self._ticker = (
+            ActivityTicker(
+                interval=activity_interval,
+                running_tasks=self._running_tasks,
+                notify=self._notify_changed,
+            )
+            if on_changed is not None
+            else None
+        )
         self._closed = False
 
     # -- lifecycle -----------------------------------------------------
@@ -343,31 +204,89 @@ class BackgroundTaskManager:
         tool_call_id: str | None,
         stdout_cursor: int = 0,
         stderr_cursor: int = 0,
+        foreground: BackgroundTask | None = None,
     ) -> BackgroundTask:
         """Take over a running foreground process instead of killing it.
 
         The process keeps its stream buffers and reader threads, so no output
         is lost. ``timeout_ms`` counts from the original process start. The
-        cursors mark output the caller already shows the model.
+        cursors mark output the caller already shows the model. ``foreground``
+        is the task from ``track_foreground()`` for this process: it becomes
+        the background task (same id), so the UI keeps one row.
         """
         elapsed = time.monotonic() - attached.started_monotonic
         with self._lock:
             self._check_capacity()
-            task = self._register(
-                attached,
-                display_command=display_command,
-                intent=intent,
-                working_directory=working_directory,
-                timeout_ms=timeout_ms,
-                compression=compression,
-                tool_call_id=tool_call_id,
-                started_at=time.time() - elapsed,
-            )
+            if foreground is not None and self._foreground.take(foreground):
+                task = foreground
+                task.mode = "background"
+                task.timeout_ms = timeout_ms
+                task.compression = compression
+                self._tasks[task.task_id] = task
+            else:
+                task = self._register(
+                    attached,
+                    display_command=display_command,
+                    intent=intent,
+                    working_directory=working_directory,
+                    timeout_ms=timeout_ms,
+                    compression=compression,
+                    tool_call_id=tool_call_id,
+                    started_at=time.time() - elapsed,
+                )
             # Set before the watch thread can render the finished task.
             task.stdout_cursor = stdout_cursor
             task.stderr_cursor = stderr_cursor
         self._start_watch(task)
         return task
+
+    def track_foreground(
+        self,
+        attached: AttachedProcess,
+        *,
+        display_command: str,
+        intent: str = "",
+        working_directory: str,
+        compression: bool,
+        tool_call_id: str | None,
+    ) -> BackgroundTask | None:
+        """List a foreground shell call for the UI while the caller runs it.
+
+        Returns ``None`` unless this manager opted in and is still open. The
+        caller owns the process: it must call ``finish_foreground()`` or hand
+        the task to ``adopt(foreground=...)``.
+        """
+        if not self._track_foreground:
+            return None
+        elapsed = time.monotonic() - attached.started_monotonic
+        with self._lock:
+            if self._closed:
+                return None
+            task = self._new_task(
+                attached,
+                display_command=display_command,
+                intent=intent,
+                working_directory=working_directory,
+                timeout_ms=0,
+                compression=compression,
+                tool_call_id=tool_call_id,
+                started_at=time.time() - elapsed,
+            )
+            task.mode = "foreground"
+            self._foreground.add(task)
+        self._notify_changed()
+        self._ensure_ticker()
+        return task
+
+    def finish_foreground(
+        self,
+        task: BackgroundTask,
+        *,
+        status: BackgroundTaskStatus,
+    ) -> None:
+        """Mark a tracked foreground call finished; never reports to the model."""
+        if self._foreground.finish(task, status=status):
+            self._notify_changed()
 
     def _check_capacity(self) -> None:
         if self._closed:
@@ -391,7 +310,32 @@ class BackgroundTaskManager:
         tool_call_id: str | None,
         started_at: float,
     ) -> BackgroundTask:
-        task = BackgroundTask(
+        task = self._new_task(
+            attached,
+            display_command=display_command,
+            intent=intent,
+            working_directory=working_directory,
+            timeout_ms=timeout_ms,
+            compression=compression,
+            tool_call_id=tool_call_id,
+            started_at=started_at,
+        )
+        self._tasks[task.task_id] = task
+        return task
+
+    @staticmethod
+    def _new_task(
+        attached: AttachedProcess,
+        *,
+        display_command: str,
+        intent: str,
+        working_directory: str,
+        timeout_ms: int,
+        compression: bool,
+        tool_call_id: str | None,
+        started_at: float,
+    ) -> BackgroundTask:
+        return BackgroundTask(
             task_id=f"bg-{uuid.uuid4().hex[:8]}",
             command=display_command,
             intent=intent,
@@ -407,8 +351,6 @@ class BackgroundTaskManager:
             tty=attached.tty,
             terminal=attached.terminal,
         )
-        self._tasks[task.task_id] = task
-        return task
 
     def _start_watch(self, task: BackgroundTask) -> None:
         threading.Thread(
@@ -418,6 +360,7 @@ class BackgroundTaskManager:
             name=f"pbi-agent-bg-{task.task_id}",
         ).start()
         self._notify_changed()
+        self._ensure_ticker()
 
     def start_sub_agent(
         self,
@@ -452,6 +395,7 @@ class BackgroundTaskManager:
             name=f"pbi-agent-bg-{task.task_id}",
         ).start()
         self._notify_changed()
+        self._ensure_ticker()
         return task
 
     def kill(self, task_id: str) -> BackgroundTask:
@@ -513,7 +457,10 @@ class BackgroundTaskManager:
                 reader.join(timeout=1.0)
 
     def close(self) -> None:
-        """Stop accepting tasks and kill every running process."""
+        """Stop accepting tasks and kill every running background process.
+
+        Foreground calls stay with the shell call that owns their process.
+        """
         with self._lock:
             self._closed = True
             tasks = list(self._tasks.values())
@@ -531,16 +478,28 @@ class BackgroundTaskManager:
             tasks = list(self._tasks.values())
         return [task.summary() for task in tasks]
 
+    def find(self, task_id: str) -> BackgroundTask | None:
+        """Like ``get()``, but also finds foreground calls (UI only)."""
+        with self._lock:
+            return self._tasks.get(task_id) or self._foreground.get(task_id)
+
+    def list_all(self) -> list[dict[str, Any]]:
+        """Background and foreground tasks with UI fields, oldest first."""
+        with self._lock:
+            tasks = [*self._tasks.values(), *self._foreground.tasks()]
+        tasks.sort(key=lambda task: task.started_at)
+        return [task.panel_summary() for task in tasks]
+
     def running_count(self) -> int:
         with self._lock:
             return sum(1 for t in self._tasks.values() if t.status == "running")
 
     def output(self, task_id: str) -> dict[str, Any]:
-        task = self.get(task_id)
+        task = self.find(task_id)
         if task is None:
             raise KeyError(task_id)
         return {
-            **task.summary(),
+            **task.panel_summary(),
             "stdout": task.stdout.text(),
             "stderr": task.stderr.text(),
             "stdout_truncated": task.stdout.dropped,
@@ -662,6 +621,18 @@ class BackgroundTaskManager:
             except Exception:
                 pass
 
+    def _ensure_ticker(self) -> None:
+        """Report output activity while tasks run (see ``ActivityTicker``)."""
+        if self._ticker is not None and not self._closed:
+            self._ticker.ensure()
+
+    def _running_tasks(self) -> list[BackgroundTask]:
+        with self._lock:
+            if self._closed:
+                return []
+            running = [t for t in self._tasks.values() if t.status == "running"]
+            return [*running, *self._foreground.running()]
+
     def _notify_changed(self) -> None:
         if self._on_changed is None:
             return
@@ -673,30 +644,6 @@ class BackgroundTaskManager:
 
 def _readers_alive(task: BackgroundTask) -> bool:
     return any(reader.is_alive() for reader in task.readers)
-
-
-def _pump(stream: Any, buffer: StreamBuffer) -> None:
-    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    if stream is None:
-        return
-    try:
-        while True:
-            chunk = (
-                stream.read1(_READ_CHUNK)
-                if hasattr(stream, "read1")
-                else stream.read(_READ_CHUNK)
-            )
-            if not chunk:
-                buffer.append(decoder.decode(b"", final=True))
-                return
-            buffer.append(decoder.decode(chunk))
-    except (OSError, ValueError):
-        return
-    finally:
-        try:
-            stream.close()
-        except Exception:
-            pass
 
 
 BACKGROUND_RESULT_TAG = "background_task_result"

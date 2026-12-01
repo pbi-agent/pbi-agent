@@ -8,6 +8,7 @@ character counter lets readers fetch only output they have not seen yet.
 from __future__ import annotations
 
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass
 
@@ -38,6 +39,7 @@ class StreamBuffer:
         self._tail_size = 0
         self._total = 0
         self._dropped = False
+        self._last_append_at: float | None = None
 
     @property
     def dropped(self) -> bool:
@@ -51,10 +53,17 @@ class StreamBuffer:
         with self._lock:
             return self._total
 
+    @property
+    def last_append_at(self) -> float | None:
+        """Wall-clock time (``time.time()``) of the latest non-empty append."""
+        with self._lock:
+            return self._last_append_at
+
     def append(self, text: str) -> None:
         if not text:
             return
         with self._lock:
+            self._last_append_at = time.time()
             self._total += len(text)
             if self._head_size < self._head_max:
                 take = text[: self._head_max - self._head_size]

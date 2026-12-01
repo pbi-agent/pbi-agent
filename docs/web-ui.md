@@ -63,6 +63,48 @@ download resumes on the next start. Until they are present, and on platforms
 without a prebuilt llama.cpp build, titles stay as the start of the first
 message. Set `PBI_AGENT_LOCAL_TITLES=0` to turn this off.
 
+### Background tasks panel
+
+The **Background tasks** button in the session topbar opens a side panel that
+lists the work the main agent runs for the current session:
+
+- Every shell command the agent runs, including normal commands it waits for.
+- Background shell tasks, including commands handed over to the background
+  after `yield_time_ms`. A handed-over command keeps the same row.
+- Background sub-agents.
+
+Shell commands you run yourself with `!command`, and shell calls made inside a
+sub-agent, are not listed. A dot on the topbar button means background work is
+still running; normal commands do not light it.
+
+Tasks are split into two groups, each with a count. **Running** is expanded and
+**Finished** is collapsed when the panel opens; click a group label to toggle
+it. Finished holds completed, failed, killed, and timed-out tasks. Within each
+group the most recent activity comes first: a task's start, its latest output,
+or its end. A running command that prints new output moves to the top of
+Running, and the most recently ended task leads Finished. Sub-agent rows move
+only when they start or end. Finished shows 10 tasks at first; **Show more**
+reveals the rest.
+
+Each row shows the task's intent (or its command when there is no intent) and
+its duration, which counts up live while the task runs:
+
+- A **Background** badge marks background shell tasks and background
+  sub-agents. Normal commands carry no badge.
+- Failed, killed, and timed-out tasks show an outcome badge, with the exit code
+  for failures when there is one. Successful tasks show no badge.
+- Running tasks have a stop button. It interrupts a normal command the same way
+  as stopping the tool call, and kills a background task.
+- Clicking a shell row expands it to show the task id, its mode, the exit code,
+  the command, and its stdout and stderr, refreshed while the task runs.
+  Clicking a sub-agent row opens that sub-agent's session.
+
+The panel header has an expand button that widens the panel next to the chat
+and restores its previous width when clicked again, and a close button. Tasks
+are kept in memory for the live session: reloading the page shows them again,
+but they are not saved with the session history. Up to 50 finished normal
+commands are kept per session; older ones drop off the list.
+
 ## Saved sessions and resume behavior
 
 Saved sessions appear in the Sessions sidebar. Reopening a session restores the provider checkpoint when possible; otherwise pbi-agent replays the visible history needed to continue. The session timeline shows user turns, assistant turns, local tool activity, image attachments, shell output, and run metadata.
