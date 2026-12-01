@@ -1,21 +1,21 @@
 # TODO
 
-Factory task gh-473 (build, risk normal): chat input contrast.
+Factory task gh-475 (build, risk high): Background tasks panel redesign and grouping.
 
 - [x] Intake (auto): task.md, investigator → intake.md
 - [x] Plan (auto)
-- [x] Build (always_run)
-- [x] Review (auto): reviewer round 1 (1 finding)
+- [x] Build (always_run): group backend
+- [x] Build: group frontend
+- [x] Build: group docs
+- [x] Build: integration pass → build.md
+- [x] Review (auto): reviewer round 1 (clean)
+- [x] Review (auto): code-quality-reviewer round 1 (2 findings)
 - [x] Fix 1
-- [x] Review (auto): reviewer round 2 (clean)
-- [x] Review (auto): code-quality-reviewer round 1 (1 finding)
+- [x] Review (auto): code-quality-reviewer round 2 (1 finding)
 - [x] Fix 2
-- [x] Review (auto): code-quality-reviewer round 2 (clean)
+- [x] Review (auto): code-quality-reviewer round 3 (clean)
 - [x] Verify (always_run)
-- [x] Release (approve): approved, PR #474 merged, screenshots comment posted
-- [x] Learn (always_run): ledger, MEMORY.md daily log (distill 2026-11-29 log first)
-- [x] Report: flaky web tests seen at build (SessionPage linked-line test; one unhandled error)
-- [x] Report: pytest `test_main_run_with_session_id_uses_saved_session_directory` fails here on temp-path case
-- [x] Add `shadcn/no-restyle` rule to AGENTS.md (learn proposal 1 only)
-- [x] Move screenshots out of the repo
-- [>] Commit bookkeeping and push to master
+- [x] Release (approve): approved; PR #476 merged, Tests on merge commit red, fixed forward by PR #477
+- [x] Learn (always_run): 6 proposals, ledger, MEMORY.md
+- [x] Follow-up: fix leaked activity ticker thread (PR #477 merged as `838717da`)
+- [x] Confirm Tests run 46759328102 on `master` is green, then set gh-475 `done`

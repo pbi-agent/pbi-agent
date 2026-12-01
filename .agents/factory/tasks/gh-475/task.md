@@ -5,8 +5,8 @@ type_reason: No labels; redesign plus new capability (foreground shell calls lis
 source: https://github.com/pbi-agent/pbi-agent/issues/475
 risk: high
 risk_triggers: Web API contracts (task model gains foreground/background flag and last-activity time; generated API types); shell tool path (`src/pbi_agent/tools/shell.py`) likely; diff about 18-30 files, 700-1200 lines excluding bundle. Confirmed by intake.
-stage: release
-status: running
+stage: done
+status: done
 ---
 # Redesign and group tasks in the Background tasks panel
 
@@ -49,6 +49,8 @@ Assumptions (from the issue): roughly 10 finished rows before "Show more"; group
 - quality: quality-1.md, quality-2.md, quality-3.md
 - fix: fix-1.md, fix-2.md
 - verify: verify.md
+- release: release.md
+- learn: learn.md
 
 ## Gate log
 | stage | gate | decision | note |
@@ -58,7 +60,8 @@ Assumptions (from the issue): roughly 10 finished rows before "Show more"; group
 | build | always_run | auto_pass | `build: checks-pass`; conductor reran checks; diff is 16 source/test/docs files (1730+/222-) plus 13 bundle files; type build and risk high confirmed (API schema, `shell.py`, size) |
 | review | auto | auto_pass | reviewer clean in round 1, code-quality-reviewer clean in round 3; 2 fixes |
 | verify | always_run | auto_pass | `verify: pass`; full validation and full live check (dark, light) on port 7447; Show more and output reorder by unit tests only |
-| release | approve | approved_unchanged | Human approved at the single gate, no changes requested |
+| release | approve | approved_unchanged | Human approved at the single gate, no changes requested. Release then stopped: PR 476 merged, Tests on the merge commit red; task blocked |
+| learn | always_run | auto_pass | `learn: 6 proposals`; ledger rows appended, MEMORY.md updated |
 
 ## Stage log
 | stage | round | result | note |
@@ -71,3 +74,7 @@ Assumptions (from the issue): roughly 10 finished rows before "Show more"; group
 | review | fix 2 | fix: done | Process/TTY layer moved to new `tools/attached_process.py` (238 lines); `background_tasks.py` 1021 → 805. Conductor rerun: ruff, format, basedpyright pass; pytest 2740 passed, 11 skipped, 1 deselected; no webapp change |
 | review | quality 3 | No code-quality findings. | Fix-2 move verified identical to HEAD for all eight moved symbols; quality loop clean |
 | verify | 1 | pass | ruff, format, basedpyright, lint, typecheck, docs:build pass; pytest 2740 passed, 11 skipped, 1 deselected; test:web 963/963; bundle no drift; live: groups, badges, order, expand 396→554→396, output view, panel Stop |
+| release | 1 | release: stopped | PR #476 (commit `c4346eb3`, merge `7882b0de`), PR checks green; merge-commit Tests run 46756943186 failed `test_openai_request_turn_does_not_retry_insufficient_quota` (9317 fake sleeps of 1.0; likely a leaked `pbi-agent-bg-activity` ticker thread on the globally patched `time.sleep`, order-dependent, unconfirmed); Deploy Docs green; issue #475 closed by the merge, conductor posted the blocked comment |
+| release | fix-forward | open | Human asked for a direct fix outside the pipeline: PR #477 (`fix/activity-ticker-thread-leak`) makes `ActivityTicker` wait on a stop event, `close()` stops it; 2 regression tests; local pytest 2742 passed. CI failure not reproduced locally |
+| release | fix-forward | merged | PR #477 merged as `838717da` at the human's request (auto-merge). `master` has no required checks, so `gh pr merge --auto` merged at once while the PR `test` check was still running (`terminal-windows` passed). Tests run 46759328102 on the merge commit in progress at handoff; task stays `blocked` until it is green |
+| release | fix-forward | green | Tests run 46759328102 and Deploy Docs on merge commit `838717da` passed; `master` green; human asked to mark the task done; issue #475 closed |
