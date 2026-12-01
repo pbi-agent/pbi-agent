@@ -11,3 +11,5 @@ Migrated from `MEMORY.md` on 2026-11-07; entries predate verification tags.
 - Linux browser open: stdlib `webbrowser.open` in `-I` child, DEVNULL stdio, bounded wait; Snap Brave GPU/AppArmor logs are browser noise. GUI launch unverified.
 - `shadcn add` may emit `import { cn } from "cn"` (resolves via `@shadcn/lint` dep); rewrite to `@/lib/utils`. Build static assets with the CI-pinned Bun (1.4.4; local upgraded) or the CI static-asset check drifts. [verified 2026-11-07]
 - Local `bun run lint` needs `bun install` first for `@shadcn/lint`. [verified 2026-11-09]
+- `master` branch protection requires `test` + `terminal-windows` (GitHub Actions, `tests.yml`); strict off, admins exempt (direct `chore` pushes still work), no reviews; repo `allow_auto_merge` on, so `gh pr merge --auto` waits for CI. Renaming a `tests.yml` job means updating the required checks. Set 2026-12-01 at the user's request. [verified 2026-12-01]
+- Test trap: `monkeypatch.setattr("<module>.time.sleep", ...)` patches `time.sleep` process-wide, so background threads must wait on a `threading.Event`, never `time.sleep` (gh-475 leaked `ActivityTicker`, fixed in PR #477). [verified 2026-12-01]

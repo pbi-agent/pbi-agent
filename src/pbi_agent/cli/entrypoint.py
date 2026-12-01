@@ -37,7 +37,7 @@ from .kanban import _handle_kanban_command
 from .parser import _argv_with_default_command, _web_runtime_flags_in_args, build_parser
 from .run import _handle_run_command
 from .sandbox import _handle_sandbox_command
-from .sessions import _handle_sessions_command, _load_session_record
+from .sessions import _handle_sessions_command, _load_session_directory
 from .upgrade import UPGRADE_COMMANDS, _handle_upgrade_command
 from .web import _handle_web_command
 
@@ -112,10 +112,10 @@ def main(argv: list[str] | None = None) -> int:
         return _handle_sandbox_command(args)
 
     if args.command == "run" and args.session_id:
-        _run_session = _load_session_record(args.session_id)
-        if _run_session is None:
+        session_directory = _load_session_directory(args.session_id)
+        if session_directory is None:
             return 1
-        args.project_dir = _run_session.directory
+        args.project_dir = session_directory
 
     if args.command == "web":
         if _web_runtime_flags_in_args(raw_argv):

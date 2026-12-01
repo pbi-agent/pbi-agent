@@ -150,6 +150,7 @@ if TYPE_CHECKING:
     from typing import Protocol
 
     from pbi_agent.web.session.state import EventStream, LiveSessionState
+    from pbi_agent.workspace_context import WorkspaceContext
 
     class _ResolveSavedSessionRuntime(Protocol):
         def __call__(
@@ -166,6 +167,7 @@ class SavedSessionsMixin:
     _directory_key: str
     _lock: threading.Lock
     _running_task_ids: set[str]
+    _workspace_context: WorkspaceContext
     _workspace_root: Any
 
     if TYPE_CHECKING:
@@ -222,6 +224,7 @@ class SavedSessionsMixin:
                 title=title,
                 provider_id=runtime.provider_id,
                 profile_id=runtime.profile_id,
+                root_path=self._workspace_context.key,
             )
             record = store.get_session(session_id)
         if record is None:

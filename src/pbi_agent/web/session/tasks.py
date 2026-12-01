@@ -35,6 +35,7 @@ from pbi_agent.web.session.state import (
 
 if TYPE_CHECKING:
     from pbi_agent.config import CommandConfig, InternalConfig, ModelProfileConfig
+    from pbi_agent.workspace_context import WorkspaceContext
 
 _NON_RUNNABLE_BOARD_STAGE_IDS = frozenset({KANBAN_STAGE_BACKLOG, KANBAN_STAGE_DONE})
 
@@ -46,6 +47,7 @@ class TasksMixin:
     _lock: threading.Lock
     _running_task_ids: set[str]
     _task_workers: dict[str, threading.Thread]
+    _workspace_context: WorkspaceContext
     _workspace_root: Path
 
     if TYPE_CHECKING:
@@ -439,6 +441,7 @@ class TasksMixin:
                         model=runtime.settings.model,
                         profile_id=runtime.profile_id or None,
                         title=record.title,
+                        root_path=self._workspace_context.key,
                     )
                     updated_record = store.update_kanban_task(
                         task_id,
