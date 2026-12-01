@@ -5,8 +5,8 @@ type_reason: No labels; wording "improve" a visual design (contrast, focus/hover
 source: https://github.com/pbi-agent/pbi-agent/issues/473
 risk: normal
 risk_triggers: none
-stage: release
-status: running
+stage: done
+status: done
 ---
 # Improve chat input contrast so it no longer looks disabled
 
@@ -35,14 +35,15 @@ Out of scope: composer layout or behavior changes, restyling other inputs or car
 
 ## Stage files
 - task: task.md
-- intake: intake.md (baseline screenshots: baseline/)
+- intake: intake.md (baseline screenshots not committed; nine are on the PR 474 comment)
 - plan: plan.md
-- build: build.md (after screenshots: after/)
+- build: build.md (after screenshots not committed; see the PR 474 comment)
 - review: review-1.md, review-2.md
 - fix: fix-1.md, fix-2.md
 - quality: quality-1.md, quality-2.md
 - verify: verify.md
 - release: release.md
+- learn: learn.md
 
 ## Gate log
 | stage | gate | decision | note |
@@ -53,6 +54,7 @@ Out of scope: composer layout or behavior changes, restyling other inputs or car
 | review | auto | auto_pass | reviewer clean in round 2, code-quality-reviewer clean in round 2; 2 fixes |
 | verify | always_run | auto_pass | `verify: pass`; live check in light, dark, prism matches build.md; AC6 pending release |
 | release | approve | approved_unchanged | Human approved at the single gate. Screenshots: human chose that the conductor attaches them to the PR by hand through Claude in Chrome; no images are committed |
+| learn | always_run | auto_pass | `learn: 6 proposals`; ledger rows appended, MEMORY.md updated |
 
 ## Stage log
 | stage | round | result | note |
@@ -65,3 +67,4 @@ Out of scope: composer layout or behavior changes, restyling other inputs or car
 | review | fix 2 | fix: done | Single `inputStateBorder` in `Composer.tsx`, 2 new tests, bundle rebuilt (CSS hash unchanged); conductor rerun: test:web 945/945, lint, typecheck pass, rebuild shows no drift |
 | review | quality 2 | No code-quality findings. | Precedence claim checked against `master` CSS; quality loop clean |
 | verify | 1 | pass | test:web 945/945, lint, typecheck, bundle no drift, ruff, format, basedpyright pass; pytest 2711 passed, 1 failed (`test_main_run_with_session_id_uses_saved_session_directory`, temp-path case `/T/` vs `/t/`, no Python in diff) |
+| release | 1 | release: shipped | PR #474 (commit `6308c3ce`, merge `4ef14250`); PR checks and merge-commit CI (Tests 46744127937, Deploy Docs) green; issue #473 closed with one comment; conductor posted the screenshots comment on the PR through Claude in Chrome (9 images) |
