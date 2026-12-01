@@ -570,6 +570,110 @@ describe("Composer", () => {
     expect(screen.getByText("diagram.png")).toBeInTheDocument();
   });
 
+  describe("input surface states", () => {
+    const inputGroupOf = (element: HTMLElement) =>
+      element.closest('[data-composer-input-row]')?.querySelector('[data-slot="input-group"]');
+
+    it("keeps the enabled composer active when only the mic is disabled", () => {
+      renderComposer({
+        dictationAvailable: false,
+        dictationUnavailableReason: "Choose a speech-to-text provider in Settings to use dictation.",
+      });
+
+      const textbox = screen.getByRole("textbox", { name: "Message" });
+      expect(textbox).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Start dictation" })).toBeDisabled();
+      const group = inputGroupOf(textbox);
+      expect(group).toHaveClass(
+        "border-foreground/50",
+        "bg-card",
+        "shadow-sm",
+        "hover:border-foreground/70",
+        "has-[[data-slot=input-group-control]:focus-visible]:border-primary",
+        "has-[[data-slot=input-group-control]:disabled]:opacity-50",
+      );
+      expect(group?.className).not.toMatch(/(^|\s)has-disabled:/);
+    });
+
+    it("drops the hover border in shell mode", async () => {
+      const user = userEvent.setup();
+      renderComposer();
+
+      const textbox = screen.getByRole("textbox", { name: "Message" });
+      await user.type(textbox, "!ls");
+
+      expect(textbox.closest("[data-composer-input-row]")).toHaveAttribute("data-shell");
+      expect(inputGroupOf(textbox)).not.toHaveClass("hover:border-foreground/70");
+    });
+
+    it("drops the hover border in interactive mode", () => {
+      renderComposer({ interactiveMode: true });
+
+      expect(inputGroupOf(screen.getByRole("textbox", { name: "Message" }))).not.toHaveClass(
+        "hover:border-foreground/70",
+      );
+    });
+
+    it("drops the hover border while recording", async () => {
+      renderComposer();
+
+      const textbox = screen.getByRole("textbox", { name: "Message" });
+      textbox.focus();
+      fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true });
+
+      const stop = await screen.findByRole("button", { name: "Stop dictation recording" });
+      const row = stop.closest("[data-composer-input-row]");
+      expect(row).toHaveAttribute("data-recording");
+      expect(row?.querySelector('[data-slot="input-group"]')).not.toHaveClass(
+        "hover:border-foreground/70",
+      );
+    });
+
+    it("uses a stronger processing border and no hover border while processing", () => {
+      renderComposer({ inputEnabled: false, isProcessing: true });
+
+      const textbox = screen.getByRole("textbox", { name: "Message" });
+      const row = textbox.closest("[data-composer-input-row]");
+      expect(row).toHaveAttribute("data-processing");
+      expect(row).toHaveClass("*:data-[slot=input-group]:border-primary/70");
+      expect(row).not.toHaveClass("*:data-[slot=input-group]:border-primary/40");
+      expect(inputGroupOf(textbox)).not.toHaveClass("hover:border-foreground/70");
+    });
+
+    it("keeps the interactive border over the shell border when both apply", async () => {
+      const user = userEvent.setup();
+      renderComposer({ interactiveMode: true });
+
+      const textbox = screen.getByRole("textbox", { name: "Message" });
+      await user.type(textbox, "!ls");
+
+      const row = textbox.closest("[data-composer-input-row]");
+      expect(row).toHaveAttribute("data-shell");
+      expect(row).toHaveAttribute("data-interactive");
+      expect(row).toHaveClass("*:data-[slot=input-group]:border-primary");
+      expect(row).not.toHaveClass("*:data-[slot=input-group]:border-chart-4");
+      expect(inputGroupOf(textbox)).not.toHaveClass("hover:border-foreground/70");
+    });
+
+    it("keeps the processing border over the interactive border when both apply", () => {
+      renderComposer({ inputEnabled: false, isProcessing: true, interactiveMode: true });
+
+      const row = screen.getByRole("textbox", { name: "Message" }).closest("[data-composer-input-row]");
+      expect(row).toHaveAttribute("data-processing");
+      expect(row).toHaveAttribute("data-interactive");
+      expect(row).toHaveClass("*:data-[slot=input-group]:border-primary/70");
+      expect(row).not.toHaveClass("*:data-[slot=input-group]:border-primary");
+    });
+
+    it("disables the textbox and drops the hover border for an ended session", () => {
+      renderComposer({ sessionEnded: true });
+
+      const textbox = screen.getByRole("textbox", { name: "Message" });
+      expect(textbox).toBeDisabled();
+      expect(inputGroupOf(textbox)).not.toHaveClass("hover:border-foreground/70");
+    });
+  });
+
   it("marks the input row while interactive mode is enabled", () => {
     renderComposer({ interactiveMode: true });
 

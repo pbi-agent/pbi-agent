@@ -112,6 +112,15 @@ type PendingImage = {
 const COMPLETIONS_PANEL_CLASS =
   "absolute inset-x-3 bottom-full md:inset-x-8 z-30 mb-2 flex max-h-96 min-h-11 flex-col gap-px overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg";
 
+type ComposerInputStateBorder = "shell" | "interactive" | "processing" | "recording";
+
+const INPUT_STATE_BORDER_CLASS: Record<ComposerInputStateBorder, string> = {
+  shell: "*:data-[slot=input-group]:border-chart-4",
+  interactive: "*:data-[slot=input-group]:border-primary",
+  processing: "*:data-[slot=input-group]:border-primary/70",
+  recording: "*:data-[slot=input-group]:border-destructive/50",
+};
+
 type FollowUpTiming = "checkpoint" | "after_finish";
 
 const FOLLOW_UP_OPTIONS: Array<{
@@ -787,6 +796,20 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     && !promptEnhancementPending;
   const showProcessingAnimation =
     (isProcessing && !sessionEnded && !canSend && !canDraftFollowUp) || promptEnhancementPending;
+  // One state border at a time, in the precedence the generated CSS gave the
+  // overlapping classes (processing > interactive > recording > shell). The
+  // hover border is gated on the same value: it has the same specificity as a
+  // state border and must not override it.
+  const inputStateBorder: ComposerInputStateBorder | null = showProcessingAnimation
+    ? "processing"
+    : interactiveMode
+      ? "interactive"
+      : dictationState === "recording"
+        ? "recording"
+        : isShellMode
+          ? "shell"
+          : null;
+  const showHoverBorder = composerInputAvailable && inputStateBorder === null;
   const processingStatusLabel = promptEnhancementPending
     ? "Enhancing prompt"
     : showFollowUpReadyAnimation
@@ -1511,14 +1534,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         data-recording={dictationState === "recording" ? "" : undefined}
         className={cn(
           "relative rounded-lg",
-          isShellMode && "*:data-[slot=input-group]:border-chart-4",
-          interactiveMode && "*:data-[slot=input-group]:border-primary",
-          showProcessingAnimation && "*:data-[slot=input-group]:border-primary/40",
+          inputStateBorder && INPUT_STATE_BORDER_CLASS[inputStateBorder],
           showFollowUpReadyAnimation && "animate-pulse",
-          dictationState === "recording" && "*:data-[slot=input-group]:border-destructive/50",
         )}
       >
-        <InputGroup className="h-auto min-h-12">
+        <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto min-h-12">
         <InputGroupAddon align="inline-start">
         <DropdownMenu
           open={isActionMenuOpen}
