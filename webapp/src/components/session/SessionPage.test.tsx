@@ -932,6 +932,74 @@ describe("SessionPage", () => {
     }
   });
 
+  it("expands and restores the background tasks panel without remounting the chat", async () => {
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions/session-1");
+
+    await user.click(await screen.findByRole("button", { name: "Open background tasks" }));
+    const composerNode = screen.getByText("Composer input enabled true");
+
+    const expand = await screen.findByRole("button", { name: "Expand background tasks panel" });
+    expect(expand).toHaveAttribute("aria-pressed", "false");
+    await user.click(expand);
+    const restore = await screen.findByRole("button", { name: "Restore background tasks panel size" });
+    expect(restore).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
+
+    await user.click(restore);
+    expect(
+      await screen.findByRole("button", { name: "Expand background tasks panel" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
+
+    // Closing drops the expansion: reopening starts at the default size.
+    await user.click(screen.getByRole("button", { name: "Expand background tasks panel" }));
+    await user.click(screen.getByRole("button", { name: "Close background tasks" }));
+    await user.click(screen.getByRole("button", { name: "Open background tasks" }));
+    expect(
+      await screen.findByRole("button", { name: "Expand background tasks panel" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
+  });
+
+  it.each([
+    ["foreground", false],
+    ["background", true],
+  ] as const)(
+    "shows the background tasks dot for a running %s task: %s",
+    async (mode, dotShown) => {
+      const key = getSavedSessionKey("session-1");
+      useSessionStore.setState((state) => ({
+        ...state,
+        sessionIndex: { "session-1": key },
+        sessionsByKey: {
+          [key]: {
+            ...createEmptySessionState(),
+            key,
+            sessionId: "session-1",
+            connection: "connected",
+            backgroundTasks: [
+              {
+                task_id: "bg-1",
+                command: "sleep 5",
+                working_directory: "/workspace",
+                status: "running",
+                mode,
+                started_at: 1,
+                last_activity_at: 1,
+                elapsed_seconds: 0,
+              },
+            ],
+          },
+        },
+      }));
+      renderSessionRoute("/sessions/session-1");
+
+      const toggle = await screen.findByRole("button", { name: "Open background tasks" });
+      expect(getWorkspaceExplorerChangeDot(toggle) !== null).toBe(dotShown);
+    },
+  );
+
   it("polls the file tree slowly while the workspace explorer is closed", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

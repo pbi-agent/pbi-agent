@@ -19,11 +19,16 @@ from typing import Any
 
 from codetool_shell import compress_text
 
-from pbi_agent.tools.background_tasks import (
-    DEFAULT_BACKGROUND_TIMEOUT_MS,
+from pbi_agent.tools.attached_process import (
     AttachedProcess,
     clean_tty_text,
     spawn_attached_process,
+)
+from pbi_agent.tools.background_tasks import (
+    DEFAULT_BACKGROUND_TIMEOUT_MS,
+    BackgroundTask,
+    BackgroundTaskManager,
+    BackgroundTaskStatus,
 )
 from pbi_agent.tools.model_output import render_shell_output
 from pbi_agent.tools.output import MAX_OUTPUT_CHARS as DEFAULT_MAX_OUTPUT_CHARS
@@ -275,9 +280,12 @@ def _attached_text(attached: AttachedProcess) -> tuple[str, str]:
     return stdout, stderr
 
 
-def _background_manager(context: ToolContext) -> Any:
+def _background_manager(context: ToolContext) -> BackgroundTaskManager | None:
     display = context.display
-    return getattr(display, "background_task_manager", None) if display else None
+    manager: BackgroundTaskManager | None = (
+        getattr(display, "background_task_manager", None) if display else None
+    )
+    return manager
 
 
 def _handle_background(
@@ -375,19 +383,30 @@ def _run_interruptible(
         tty=tty,
     )
     process = attached.process
+    tracked = _track_foreground(
+        attached,
+        display_command=display_command,
+        intent=intent,
+        working_directory=working_directory,
+        compression=compression,
+        context=context,
+    )
+    # Panel status for the tracked call; "failed" covers unexpected errors.
+    final_status: BackgroundTaskStatus = "failed"
     deadline = time.monotonic() + (yield_time_ms / 1000.0)
     try:
         while True:
             if _interrupt_requested(context):
                 _stop_attached(attached)
                 stdout, stderr = _attached_text(attached)
+                final_status = "killed"
                 return _interrupted_payload(
                     stdout=stdout, stderr=stderr, compression=compression
                 )
 
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                return _yield_or_kill(
+                result = _yield_or_kill(
                     attached,
                     display_command=display_command,
                     intent=intent,
@@ -395,7 +414,11 @@ def _run_interruptible(
                     yield_time_ms=yield_time_ms,
                     compression=compression,
                     context=context,
+                    foreground=tracked,
                 )
+                # An adopted task already left the foreground list.
+                final_status = "timed_out"
+                return result
 
             poll = min(INTERRUPT_POLL_SECONDS, remaining)
             if process.poll() is None:
@@ -409,6 +432,7 @@ def _run_interruptible(
                 alive[0].join(timeout=poll)
                 continue
             stdout, stderr = _attached_text(attached)
+            final_status = "completed" if process.returncode == 0 else "failed"
             return {
                 **_build_output_payload(
                     stdout=stdout, stderr=stderr, compression=compression
@@ -419,6 +443,53 @@ def _run_interruptible(
         with suppress(Exception):
             _stop_attached(attached)
         raise
+    finally:
+        if tracked is not None:
+            _finish_foreground(context, tracked, final_status)
+
+
+def _track_foreground(
+    attached: AttachedProcess,
+    *,
+    display_command: str,
+    intent: str,
+    working_directory: Path,
+    compression: bool,
+    context: ToolContext,
+) -> BackgroundTask | None:
+    """List this foreground call in the UI task panel when the manager opts in.
+
+    Only agent calls that could move to the background (``background_handoff``)
+    with a tool call id are listed, so user ``!`` commands never are. Errors are
+    swallowed: tracking must never change the call's result.
+    """
+    if not context.background_handoff or not context.tool_call_id:
+        return None
+    manager = _background_manager(context)
+    if manager is None:
+        return None
+    try:
+        return manager.track_foreground(
+            attached,
+            display_command=display_command,
+            intent=intent,
+            working_directory=str(working_directory),
+            compression=compression,
+            tool_call_id=context.tool_call_id,
+        )
+    except Exception:
+        return None
+
+
+def _finish_foreground(
+    context: ToolContext,
+    task: BackgroundTask,
+    status: BackgroundTaskStatus,
+) -> None:
+    manager = _background_manager(context)
+    if manager is not None:
+        with suppress(Exception):
+            manager.finish_foreground(task, status=status)
 
 
 def _yield_or_kill(
@@ -430,6 +501,7 @@ def _yield_or_kill(
     yield_time_ms: int,
     compression: bool,
     context: ToolContext,
+    foreground: BackgroundTask | None = None,
 ) -> dict[str, Any]:
     """Hand a still-running command to the background manager, else kill it."""
     manager = _background_manager(context) if context.background_handoff else None
@@ -449,6 +521,7 @@ def _yield_or_kill(
                 tool_call_id=context.tool_call_id,
                 stdout_cursor=stdout_read.cursor,
                 stderr_cursor=stderr_read.cursor,
+                foreground=foreground,
             )
         except Exception as exc:
             task = None

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 from pbi_agent.tools.stream_buffer import StreamBuffer
 
 
@@ -54,3 +56,14 @@ def test_stream_buffer_read_since_reports_skipped_middle() -> None:
     assert unseen.text == "TAIL"
     assert unseen.skipped == 10
     assert unseen.cursor == 18
+
+
+def test_stream_buffer_records_last_append_time() -> None:
+    buffer = StreamBuffer()
+    assert buffer.last_append_at is None
+    buffer.append("")
+    assert buffer.last_append_at is None
+    before = time.time()
+    buffer.append("x")
+    assert buffer.last_append_at is not None
+    assert before <= buffer.last_append_at <= time.time()

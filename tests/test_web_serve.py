@@ -7,6 +7,7 @@ import logging
 import re
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -14204,3 +14205,129 @@ def test_workspace_image_endpoint(monkeypatch, tmp_path: Path) -> None:
             assert (
                 client.get("/api/files/image", params={"path": bad}).status_code == 404
             )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell")
+def test_foreground_shell_task_in_panel_listing_output_and_kill(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    from pbi_agent.tools.attached_process import spawn_attached_process
+    from pbi_agent.tools.shell import _stop_attached  # pyright: ignore[reportPrivateUsage]
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+
+    def idle_run_session_loop(_settings, display, **_kwargs):
+        while True:
+            if display.user_prompt() == "exit":
+                return 0
+
+    with SessionStore(db_path=tmp_path / "sessions.db") as store:
+        session_id = store.create_session(
+            str(tmp_path), "openai", "gpt-5.4", "Saved session"
+        )
+
+    app = create_app(_settings())
+    attached = None
+    with patch(
+        "pbi_agent.web.session.workers.run_session_loop",
+        idle_run_session_loop,
+    ):
+        with TestClient(app) as client:
+            web_manager = app.state.manager
+            published: list[tuple[str, dict]] = []
+            original_publish = web_manager._publish_live_event
+
+            def spy_publish(live_session_id, event_type, payload, **kwargs):
+                published.append((event_type, payload))
+                return original_publish(live_session_id, event_type, payload, **kwargs)
+
+            web_manager._publish_live_event = spy_publish
+            created = web_manager.create_live_session(session_id=session_id)
+            live_session_id = created["live_session_id"]
+            live_session = web_manager._live_sessions[live_session_id]
+            tasks = live_session.background_tasks
+            live_session.display.assistant_start()
+            live_session.display.tool_execution_start(
+                [
+                    PendingToolCall(
+                        call_id="call-shell",
+                        name="shell",
+                        arguments={"command": "echo fg-out; sleep 30"},
+                    )
+                ]
+            )
+            attached = spawn_attached_process(
+                "echo fg-out; sleep 30",
+                working_directory=str(tmp_path),
+                shell_executable=None,
+            )
+            fg_task = tasks.track_foreground(
+                attached,
+                display_command="echo fg-out; sleep 30",
+                intent="Foreground",
+                working_directory=str(tmp_path),
+                compression=False,
+                tool_call_id="call-shell",
+            )
+            assert fg_task is not None
+            bg_task = tasks.start(
+                "sleep 30",
+                display_command="sleep 30",
+                working_directory=str(tmp_path),
+                shell_executable=None,
+                timeout_ms=30_000,
+                compression=False,
+                tool_call_id="call-bg",
+            )
+
+            snapshot = web_manager.get_live_session_detail(live_session_id)["snapshot"]
+            modes = {
+                task["task_id"]: task["mode"] for task in snapshot["background_tasks"]
+            }
+            assert modes == {
+                fg_task.task_id: "foreground",
+                bg_task.task_id: "background",
+            }
+            assert all(
+                isinstance(task["last_activity_at"], float)
+                for task in snapshot["background_tasks"]
+            )
+            events = [
+                payload["background_tasks"]
+                for event_type, payload in published
+                if event_type == "background_tasks_updated"
+            ]
+            assert {task["task_id"]: task["mode"] for task in events[-1]} == modes
+            assert all("last_activity_at" in task for task in events[-1])
+
+            deadline = time.monotonic() + 5
+            while "fg-out" not in fg_task.stdout.text():
+                assert time.monotonic() < deadline
+                time.sleep(0.02)
+            output = client.get(
+                f"/api/sessions/{session_id}/background-tasks/{fg_task.task_id}/output"
+            )
+            assert output.status_code == 200
+            assert output.json()["task"]["stdout"] == "fg-out\n"
+            assert output.json()["task"]["mode"] == "foreground"
+
+            kill_calls: list[str] = []
+            real_kill = tasks.kill
+            monkeypatch.setattr(tasks, "kill", kill_calls.append)
+            response = client.post(
+                f"/api/sessions/{session_id}/background-tasks/{fg_task.task_id}/kill"
+            )
+            assert response.status_code == 200
+            assert live_session.display.tool_interrupt_requested("call-shell") is True
+            assert kill_calls == []
+
+            _stop_attached(attached)
+            tasks.finish_foreground(fg_task, status="killed")
+            assert fg_task.status == "killed"
+            assert not any(
+                follow_up.kind == "background_result"
+                for follow_up in live_session.queued_follow_ups
+            )
+            real_kill(bg_task.task_id)

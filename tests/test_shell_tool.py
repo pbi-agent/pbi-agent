@@ -1009,3 +1009,169 @@ def test_tty_command_runs_builtins_functions_and_executables(
 
     assert completed.returncode == 0
     assert completed.stdout.strip() == expected
+
+
+# -- foreground tracking for the web task panel -------------------------------
+
+
+def _tracking_context(
+    tmp_path: Path,
+    *,
+    track: bool = True,
+    handoff: bool = True,
+    interrupted: set[str] | None = None,
+    max_concurrent: int = 4,
+) -> tuple[ToolContext, Any, list[list[dict[str, Any]]]]:
+    from pbi_agent.tools.background_tasks import BackgroundTaskManager
+
+    snapshots: list[list[dict[str, Any]]] = []
+    holder: dict[str, Any] = {}
+
+    def on_changed() -> None:
+        snapshots.append(holder["manager"].list_all())
+
+    manager = BackgroundTaskManager(
+        on_changed=on_changed,
+        track_foreground=track,
+        max_concurrent=max_concurrent,
+    )
+    holder["manager"] = manager
+    requested = interrupted if interrupted is not None else set()
+    display = SimpleNamespace(
+        background_task_manager=manager,
+        interrupt_requested=lambda: False,
+        tool_interrupt_requested=lambda call_id: call_id in requested,
+    )
+    context = ToolContext(
+        display=cast(Any, display),
+        workspace_root=tmp_path,
+        tool_call_id="call-fg",
+        background_handoff=handoff,
+    )
+    return context, manager, snapshots
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX shell")
+@pytest.mark.parametrize(
+    ("command", "status", "exit_code"),
+    [("echo ok", "completed", 0), ("echo bad >&2; exit 4", "failed", 4)],
+)
+def test_shell_foreground_call_is_tracked_until_it_ends(
+    tmp_path: Path, command: str, status: str, exit_code: int
+) -> None:
+    context, manager, snapshots = _tracking_context(tmp_path)
+
+    result = shell_tool.handle(
+        {"intent": "Tracked", "command": command, "compression": False}, context
+    )
+
+    assert result["exit_code"] == exit_code
+    assert snapshots[0][0]["status"] == "running"
+    assert snapshots[0][0]["mode"] == "foreground"
+    assert snapshots[0][0]["tool_call_id"] == "call-fg"
+    assert snapshots[0][0]["intent"] == "Tracked"
+    final = manager.list_all()
+    assert len(final) == 1
+    assert final[0]["status"] == status
+    assert final[0]["exit_code"] == exit_code
+    assert final[0]["mode"] == "foreground"
+    assert manager.list() == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX shell")
+def test_shell_foreground_call_interrupted_is_tracked_as_killed(
+    tmp_path: Path,
+) -> None:
+    interrupted: set[str] = set()
+    context, manager, _snapshots = _tracking_context(tmp_path, interrupted=interrupted)
+    timer = threading.Timer(0.2, interrupted.add, args=("call-fg",))
+    timer.start()
+    try:
+        result = shell_tool.handle(
+            {"intent": "Tracked", "command": "sleep 30", "yield_time_ms": 10_000},
+            context,
+        )
+    finally:
+        timer.cancel()
+
+    assert result["interrupted"] is True
+    assert result["exit_code"] == 130
+    assert manager.list_all()[0]["status"] == "killed"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX shell")
+def test_shell_foreground_call_yield_keeps_the_same_row(tmp_path: Path) -> None:
+    context, manager, snapshots = _tracking_context(tmp_path)
+    try:
+        result = shell_tool.handle(
+            {"intent": "Tracked", "command": "sleep 30", "yield_time_ms": 200},
+            context,
+        )
+        row_id = snapshots[0][0]["task_id"]
+        assert result["background"] is True
+        assert result["task_id"] == row_id
+        listed = manager.list_all()
+        assert [task["task_id"] for task in listed] == [row_id]
+        assert listed[0]["mode"] == "background"
+        assert listed[0]["status"] == "running"
+        assert [task["task_id"] for task in manager.list()] == [row_id]
+    finally:
+        manager.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX shell")
+def test_shell_foreground_call_refused_handoff_is_timed_out(tmp_path: Path) -> None:
+    context, manager, _snapshots = _tracking_context(tmp_path, max_concurrent=0)
+    result = shell_tool.handle(
+        {"intent": "Tracked", "command": "sleep 30", "yield_time_ms": 200},
+        context,
+    )
+    assert result["timed_out"] is True
+    listed = manager.list_all()
+    assert listed[0]["status"] == "timed_out"
+    assert listed[0]["exit_code"] is None
+    assert listed[0]["mode"] == "foreground"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX shell")
+@pytest.mark.parametrize(("track", "handoff"), [(False, True), (True, False)])
+def test_shell_foreground_call_is_not_tracked_without_opt_in_or_handoff(
+    tmp_path: Path, track: bool, handoff: bool
+) -> None:
+    context, manager, _snapshots = _tracking_context(
+        tmp_path, track=track, handoff=handoff
+    )
+    result = shell_tool.handle({"intent": "Plain", "command": "echo hi"}, context)
+    assert result["exit_code"] == 0
+    assert manager.list_all() == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX shell")
+@pytest.mark.parametrize(
+    "command", ["echo out; echo err >&2", "exit 5", "printf 'a\\nb\\n'"]
+)
+def test_shell_foreground_tracking_does_not_change_the_payload(
+    tmp_path: Path, command: str
+) -> None:
+    tracked_context, manager, _snapshots = _tracking_context(tmp_path)
+    plain_context, _plain, _ = _tracking_context(tmp_path, track=False)
+    arguments = {"intent": "Same", "command": command}
+
+    tracked = shell_tool.handle(arguments, tracked_context)
+    plain = shell_tool.handle(arguments, plain_context)
+
+    assert _without_duration(tracked) == _without_duration(plain)
+    assert len(manager.list_all()) == 1
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX shell")
+def test_shell_foreground_tracking_errors_are_ignored(tmp_path: Path) -> None:
+    context, manager, _snapshots = _tracking_context(tmp_path)
+
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("boom")
+
+    manager.track_foreground = broken
+    result = shell_tool.handle({"intent": "Plain", "command": "echo hi"}, context)
+    assert result["exit_code"] == 0
+    assert result["stdout"] == "hi\n"

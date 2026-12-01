@@ -77,6 +77,7 @@ import {
   type TimelineProjection,
 } from "../../sessionTimelineProjection";
 import { useSessionEvents } from "../../hooks/useSessionEvents";
+import { useExpandableSidePanel } from "../../hooks/useExpandableSidePanel";
 import { ConnectionBadge } from "./ConnectionBadge";
 import { SessionStatusDialog } from "./SessionStatusDialog";
 import { RunHistory } from "./RunHistory";
@@ -542,8 +543,10 @@ export function SessionPage({
     },
   });
 
+  // Foreground shell calls are listed in the panel too, but the topbar dot
+  // keeps meaning "background work is running".
   const runningBackgroundTaskCount = (sessionState?.backgroundTasks ?? [])
-    .filter((task) => task.status === "running").length;
+    .filter((task) => task.status === "running" && task.mode !== "foreground").length;
   const killBackgroundTaskMutation = useMutation({
     mutationFn: (taskId: string) => {
       const sessionId = routeSessionId ?? sessionState?.sessionId;
@@ -1706,6 +1709,9 @@ export function SessionPage({
   const sidePanelVisible =
     sidePanel !== null
     && (fileTreeOpen || terminalPanelOpen || todoPanelOpen || !isSubAgentRoute);
+  const sidePanelExpansion = useExpandableSidePanel<SidePanel>(
+    sidePanelVisible ? sidePanel : null,
+  );
 
   return (
     <AppSidebarLayout>
@@ -1738,6 +1744,7 @@ export function SessionPage({
             <ResizableHandle withHandle />
             <ResizablePanel
               id="session-files"
+              panelRef={sidePanelExpansion.panelRef}
               defaultSize="50%"
               minSize="25%"
             >
@@ -1764,6 +1771,8 @@ export function SessionPage({
                     await killBackgroundTaskMutation.mutateAsync(taskId);
                   }}
                   onClose={() => setSidePanel(null)}
+                  expanded={sidePanelExpansion.expanded}
+                  onToggleExpand={sidePanelExpansion.toggle}
                 />
               )}
             </ResizablePanel>

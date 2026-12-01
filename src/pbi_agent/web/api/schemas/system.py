@@ -335,6 +335,8 @@ class BackgroundTaskModel(BaseModel):
     started_at: float
     ended_at: float | None = None
     elapsed_seconds: float
+    mode: Literal["foreground", "background"] = "background"
+    last_activity_at: float
 
 
 class BackgroundTaskOutputModel(BackgroundTaskModel):
