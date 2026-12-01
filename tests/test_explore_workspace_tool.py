@@ -311,6 +311,28 @@ def test_explore_workspace_preserves_existing_search_root_with_spaces(
     assert result == "service.py"
 
 
+def test_explore_workspace_comma_joined_root_error_suggests_array(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    (tmp_path / "tests").mkdir()
+
+    result = explore_workspace_tool.handle(
+        {"pattern": "needle", "root": "src,tests"},
+        ToolContext(),
+    )
+
+    assert isinstance(result, ToolOutput)
+    assert result.is_error is True
+    assert result.result == {
+        "error": (
+            f"root not found: {(tmp_path / 'src,tests').resolve()}; "
+            'for multiple roots pass an array, e.g. root: ["src", "tests"]'
+        )
+    }
+
+
 def test_explore_workspace_rejects_read_list_multi_root(
     tmp_path: Path, monkeypatch
 ) -> None:
