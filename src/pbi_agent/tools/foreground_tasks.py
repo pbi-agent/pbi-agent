@@ -83,7 +83,9 @@ class ActivityTicker:
     """One daemon thread that calls ``notify`` when running tasks output.
 
     It checks every ``interval`` seconds and exits once ``running_tasks``
-    returns nothing; ``ensure()`` starts it again when needed.
+    returns nothing; ``ensure()`` starts it again when needed. ``stop()`` ends
+    it for good. It waits on an event, not ``time.sleep``, so ``stop()`` wakes
+    it at once and a patched ``time.sleep`` cannot make it spin.
     """
 
     def __init__(
@@ -98,6 +100,7 @@ class ActivityTicker:
         self._notify = notify
         self._lock = threading.Lock()
         self._running = False
+        self._stopped = threading.Event()
 
     @property
     def running(self) -> bool:
@@ -106,7 +109,7 @@ class ActivityTicker:
 
     def ensure(self) -> None:
         with self._lock:
-            if self._running:
+            if self._running or self._stopped.is_set():
                 return
             self._running = True
         threading.Thread(
@@ -115,13 +118,17 @@ class ActivityTicker:
             name="pbi-agent-bg-activity",
         ).start()
 
+    def stop(self) -> None:
+        """End the thread and refuse later ``ensure()`` calls."""
+        self._stopped.set()
+
     def _run(self) -> None:
         seen: dict[str, float | None] = {}
         while True:
-            time.sleep(self._interval)
+            stopped = self._stopped.wait(self._interval)
             # Check and stop atomically so ``ensure()`` cannot miss a new task.
             with self._lock:
-                running = self._running_tasks()
+                running = [] if stopped else self._running_tasks()
                 if not running:
                     self._running = False
                     return

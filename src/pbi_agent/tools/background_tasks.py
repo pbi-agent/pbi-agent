@@ -464,6 +464,8 @@ class BackgroundTaskManager:
         with self._lock:
             self._closed = True
             tasks = list(self._tasks.values())
+        if self._ticker is not None:
+            self._ticker.stop()
         for task in tasks:
             self._terminate(task, reason="killed")
 
