@@ -126,7 +126,11 @@ class DefaultWebCommandTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         args, runtime = mock_run.call_args.args
         self.assertEqual(args.session_id, session_id)
-        self.assertEqual(Path(args.project_dir), saved_project)
+        # The session store lowercases directory keys, and macOS temp dirs
+        # contain an uppercase segment (``.../T/tmp...``).
+        self.assertEqual(
+            str(args.project_dir).casefold(), str(saved_project).casefold()
+        )
         self.assertEqual(runtime.settings.provider, "openai")
         self.assertEqual(runtime.settings.model, DEFAULT_MODEL)
 
