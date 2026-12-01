@@ -406,6 +406,14 @@ def _resolve_search_root(workspace_root: Path, raw_root: Any) -> Path | list[Pat
         split_roots = _resolve_space_separated_search_roots(workspace_root, raw_root)
         if split_roots is not None:
             return split_roots
+        if "," in raw_root:
+            try:
+                return _resolve_single_workspace_root(workspace_root, raw_root)
+            except ValueError as exc:
+                raise ValueError(
+                    f"{exc}; for multiple roots pass an array, "
+                    'e.g. root: ["src", "tests"]'
+                ) from None
     return _resolve_single_workspace_root(workspace_root, raw_root)
 
 

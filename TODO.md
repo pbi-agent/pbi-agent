@@ -8,3 +8,4 @@
 - [x] Tests: store column/migration/fork, runtime root selection, exact-case CLI assertion
 - [x] Full pytest (2748 passed, 11 skipped), ruff, format, basedpyright
 - [-] Backfill `root_path` for existing sessions (dropped: no migrations/shims unless asked)
+- [x] `explore_workspace`: comma-joined search `root` error now suggests an array (error only, no comma splitting)
