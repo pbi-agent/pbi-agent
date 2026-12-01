@@ -951,6 +951,60 @@ def test_activity_ticker_stops_when_nothing_runs(tmp_path: Path) -> None:
     assert ticker.running is False
 
 
+def _wait_until(predicate: Any, timeout: float = 2.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        threading.Event().wait(0.01)
+    return bool(predicate())
+
+
+def test_activity_ticker_ignores_patched_time_sleep(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ticker outliving its test must not spin on another test's fake sleep."""
+    from pbi_agent.tools.foreground_tasks import ActivityTicker
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(time, "sleep", lambda seconds: sleeps.append(seconds))
+    polls: list[int] = []
+
+    def running_tasks() -> list[BackgroundTask]:
+        polls.append(1)
+        return [SimpleNamespace(task_id="t", last_output_at=None)]  # pyright: ignore[reportReturnType]
+
+    ticker = ActivityTicker(
+        interval=30.0, running_tasks=running_tasks, notify=lambda: None
+    )
+    ticker.ensure()
+    try:
+        threading.Event().wait(0.2)
+        assert sleeps == []
+        assert polls == []
+        assert ticker.running is True
+    finally:
+        ticker.stop()
+    assert _wait_until(lambda: not ticker.running)
+    ticker.ensure()
+    assert ticker.running is False
+
+
+def test_close_stops_activity_ticker(tmp_path: Path) -> None:
+    manager, _finished, _changes = _tracking_manager(activity_interval=30.0)
+    task, attached = _track(manager, "sleep 30", tmp_path)
+    assert task is not None
+    ticker = manager._ticker  # pyright: ignore[reportPrivateUsage]
+    assert ticker is not None
+    try:
+        assert ticker.running is True
+        manager.close()
+        assert _wait_until(lambda: not ticker.running)
+    finally:
+        attached.process.kill()
+        manager.finish_foreground(task, status="killed")
+
+
 def test_finished_foreground_tasks_are_pruned(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
