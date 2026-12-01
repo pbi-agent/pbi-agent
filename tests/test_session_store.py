@@ -206,6 +206,7 @@ def test_existing_session_table_adds_fork_columns(tmp_path) -> None:
     assert session.forked_from_session_id is None
     assert session.forked_from_message_id is None
     assert session.fork_created_at is None
+    assert session.root_path is None
 
 
 def test_existing_observability_table_adds_usage_columns(tmp_path) -> None:
@@ -287,6 +288,39 @@ def test_directory_keys_are_lowercased_and_case_insensitive(tmp_path) -> None:
     assert record is not None
     assert record.directory == "/project-a/subdir"
     assert [session.session_id for session in sessions] == [session_id]
+
+
+def test_session_root_path_keeps_original_case(tmp_path) -> None:
+    db = tmp_path / "sessions.db"
+    with SessionStore(db_path=db) as store:
+        session_id = store.create_session(
+            "/Users/Me/Project",
+            "openai",
+            "gpt-5",
+            root_path="/Users/Me/Project",
+        )
+        message_id = store.add_message(session_id, "user", "hi")
+        fork_id = store.fork_session(session_id, message_id)
+        record = store.get_session(session_id)
+        fork = store.get_session(fork_id)
+        assert record is not None
+        assert fork is not None
+
+    assert record.directory == "/users/me/project"
+    assert record.root_path == "/Users/Me/Project"
+    assert record.project_dir == "/Users/Me/Project"
+    assert fork.root_path == "/Users/Me/Project"
+
+
+def test_session_without_root_path_uses_directory_key(tmp_path) -> None:
+    db = tmp_path / "sessions.db"
+    with SessionStore(db_path=db) as store:
+        session_id = store.create_session("/Users/Me/Project", "openai", "gpt-5")
+        record = store.get_session(session_id)
+
+    assert record is not None
+    assert record.root_path is None
+    assert record.project_dir == "/users/me/project"
 
 
 def test_mark_web_runs_stale_closes_orphaned_started_turns_for_terminal_web_run(

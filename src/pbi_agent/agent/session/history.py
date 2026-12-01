@@ -71,13 +71,20 @@ def _create_session(
         return None
     try:
         settings = runtime.settings
+        context = current_workspace_context()
+        directory = directory_key or context.directory_key
+        # Only this process's own workspace has a known case-preserved path;
+        # a different key (another web workspace) leaves it to the store's
+        # fallback.
+        root_path = context.key if directory.lower() == context.directory_key else None
         return store.create_session(
-            directory=directory_key or current_workspace_context().directory_key,
+            directory=directory,
             provider=settings.provider,
             provider_id=runtime.provider_id or None,
             model=settings.model,
             profile_id=runtime.profile_id or None,
             title=title,
+            root_path=root_path,
         )
     except Exception:
         _log.warning("Failed to create session", exc_info=True)

@@ -64,6 +64,7 @@ _SCHEMA = """\
 CREATE TABLE IF NOT EXISTS sessions (
     session_id    TEXT PRIMARY KEY,
     directory     TEXT NOT NULL,
+    root_path     TEXT,
     provider      TEXT NOT NULL,
     provider_id   TEXT,
     model         TEXT NOT NULL DEFAULT '',
@@ -298,6 +299,14 @@ class SessionRecord:
     fork_created_at: str | None
     created_at: str
     updated_at: str
+    # Case-preserved workspace path. ``directory`` is the lowercased lookup
+    # key, which is not a usable path on a case-sensitive filesystem.
+    root_path: str | None = None
+
+    @property
+    def project_dir(self) -> str:
+        """Workspace path to run in: ``root_path``, else the lowercased key."""
+        return self.root_path or self.directory
 
 
 @dataclass(slots=True)
@@ -965,6 +974,8 @@ class SessionStore:
             )
         if "fork_created_at" not in session_columns:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN fork_created_at TEXT")
+        if "root_path" not in session_columns:
+            self._conn.execute("ALTER TABLE sessions ADD COLUMN root_path TEXT")
 
         message_columns = {
             row["name"]
@@ -1286,6 +1297,7 @@ class SessionStore:
             self._insert_session_locked(
                 session_id=session_id,
                 directory=normalized_directory,
+                root_path=None,
                 provider=provider,
                 provider_id=provider_id,
                 model=model,
@@ -1329,6 +1341,7 @@ class SessionStore:
             self._insert_session_locked(
                 session_id=session_id,
                 directory=normalized_directory,
+                root_path=None,
                 provider=provider,
                 provider_id=provider_id,
                 model=model,
@@ -1750,7 +1763,14 @@ class SessionStore:
         *,
         provider_id: str | None = None,
         profile_id: str | None = None,
+        root_path: str | None = None,
     ) -> str:
+        """Create a session keyed by ``directory`` (matched case-insensitively).
+
+        ``root_path`` is the workspace path with its original case. Pass it
+        whenever the caller knows it: ``directory`` is stored lowercased and
+        cannot be used as a path on a case-sensitive filesystem.
+        """
         session_id = uuid.uuid4().hex
         now = _now_iso()
         normalized_directory = _normalize_directory_key(directory)
@@ -1758,6 +1778,7 @@ class SessionStore:
             self._insert_session_locked(
                 session_id=session_id,
                 directory=normalized_directory,
+                root_path=root_path,
                 provider=provider,
                 provider_id=provider_id,
                 model=model,
@@ -1773,6 +1794,7 @@ class SessionStore:
         *,
         session_id: str,
         directory: str,
+        root_path: str | None,
         provider: str,
         provider_id: str | None,
         model: str,
@@ -1782,14 +1804,16 @@ class SessionStore:
     ) -> None:
         self._conn.execute(
             "INSERT INTO sessions "
-            "(session_id, directory, provider, provider_id, model, profile_id, previous_id, title, "
+            "(session_id, directory, root_path, provider, provider_id, model, profile_id, "
+            "previous_id, title, "
             "total_tokens, input_tokens, output_tokens, cost_usd, is_fork, "
             "forked_from_session_id, forked_from_message_id, fork_created_at, "
             "created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 0, 0.0, 0, NULL, NULL, NULL, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 0, 0.0, 0, NULL, NULL, NULL, ?, ?)",
             (
                 session_id,
                 directory,
+                root_path,
                 provider,
                 provider_id,
                 model,
@@ -1825,14 +1849,16 @@ class SessionStore:
 
                 self._conn.execute(
                     "INSERT INTO sessions "
-                    "(session_id, directory, provider, provider_id, model, profile_id, previous_id, title, "
+                    "(session_id, directory, root_path, provider, provider_id, model, "
+                    "profile_id, previous_id, title, "
                     "total_tokens, input_tokens, output_tokens, cost_usd, is_fork, "
                     "forked_from_session_id, forked_from_message_id, fork_created_at, "
                     "created_at, updated_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 0, 0.0, 1, ?, ?, ?, ?, ?)",
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 0, 0.0, 1, ?, ?, ?, ?, ?)",
                     (
                         new_session_id,
                         session_row["directory"],
+                        session_row["root_path"],
                         session_row["provider"],
                         session_row["provider_id"],
                         session_row["model"],

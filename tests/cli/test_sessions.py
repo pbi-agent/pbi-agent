@@ -93,7 +93,11 @@ class DefaultWebCommandTests(unittest.TestCase):
             caller_project.mkdir()
             with SessionStore(db_path=db_path) as store:
                 session_id = store.create_session(
-                    str(saved_project), "xai", "grok-4", "saved xai session"
+                    str(saved_project),
+                    "xai",
+                    "grok-4",
+                    "saved xai session",
+                    root_path=str(saved_project),
                 )
 
             original_cwd = Path.cwd()
@@ -126,11 +130,9 @@ class DefaultWebCommandTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         args, runtime = mock_run.call_args.args
         self.assertEqual(args.session_id, session_id)
-        # The session store lowercases directory keys, and macOS temp dirs
-        # contain an uppercase segment (``.../T/tmp...``).
-        self.assertEqual(
-            str(args.project_dir).casefold(), str(saved_project).casefold()
-        )
+        # Exact case matters: macOS temp dirs contain ``.../T/tmp...`` and the
+        # store's ``directory`` key is lowercased.
+        self.assertEqual(Path(args.project_dir), saved_project)
         self.assertEqual(runtime.settings.provider, "openai")
         self.assertEqual(runtime.settings.model, DEFAULT_MODEL)
 
