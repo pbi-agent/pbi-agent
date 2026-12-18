@@ -59,3 +59,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Settings → Kits uses the CLI plan with unsupported-file reporting. Live Chromium install of customize refreshed Skills. Official coding kit currently has 13 unsupported commands/agents. [verified 2026-12-18]
 - Kits validates reviewed file and conflict fingerprints before writes, blocks no-op installs and renders unsupported items. 15 focused Python and 975 web tests, static checks and pinned build passed. [verified 2026-12-18]
 - Kits now opens a lazy Add Kit catalog with preview. Settings tests, lint, typecheck and pinned build passed; 975/976 web tests passed, known line-navigation flake passed alone. [verified 2026-12-18]
+- Background Stop matches shell Interrupt via destructive/xs Button and filled square. 20 panel tests, lint, typecheck and pinned build passed. [verified 2026-12-18]
