@@ -394,6 +394,12 @@ export function SessionPage({
       ),
     [workspaceFileTreeSummaryQuery.data?.items],
   );
+  const showTodoChangeDot = useMemo(
+    () => todoFilePaths.length > 0 && workspaceFileTreeSummaryQuery.data?.items.some(
+      (item) => item.git_status != null && todoFilePaths.includes(item.path),
+    ),
+    [todoFilePaths, workspaceFileTreeSummaryQuery.data?.items],
+  );
   const showWorkspaceFileTreeChangeDot = !fileTreeOpen && changedWorkspaceFileCount > 0;
   const changedWorkspaceFileLabel =
     changedWorkspaceFileCount === 1 ? "changed file" : "changed files";
@@ -1403,6 +1409,7 @@ export function SessionPage({
                     variant="default"
                     size="default"
                     data-topbar-control="todo"
+                    className="relative"
                     pressed={todoPanelOpen}
                     aria-label={todoPanelOpen ? "Close TODO" : "Open TODO"}
                     aria-keyshortcuts={TODO_SHORTCUT}
@@ -1412,6 +1419,9 @@ export function SessionPage({
                       setSidePanel(pressed ? "todo" : null)}
                   >
                     <ListTodoIcon aria-hidden="true" />
+                    {showTodoChangeDot ? (
+                      <span aria-hidden="true" data-change-dot="" className={CHANGE_DOT_CLASS} />
+                    ) : null}
                   </Toggle>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="end">

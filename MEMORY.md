@@ -48,3 +48,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Shell preview builder strips ANSI on both streams before budgeting, including piped and background output. 123 focused tests and Python static checks passed. [verified 2026-12-18]
 - Shell OSC sanitizer now handles BEL and ST without losing visible labels. 107 focused tests and Python static checks passed. [verified 2026-12-18]
 - #488 / PR #489: web Interactive mode defaults on only for absent storage; old automatic false and explicit off are indistinguishable and preserved. Browser, 971 web tests, pytest after retry and CI passed. [verified 2026-12-18]
+- Chat TODO dot follows the shared workspace Git query even while reading. 972 web tests, lint, typecheck and pinned build passed. [verified 2026-12-18]

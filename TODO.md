@@ -1,7 +1,2 @@
-- [x] Intake (auto)
-- [x] Plan (auto)
-- [x] Build (always_run)
-- [x] Review (auto)
-- [x] Verify (always_run)
-- [x] Release (approve)
-- [x] Learn (always_run)
+- [x] Show workspace Git changes on the TODO shortcut
+- [x] Test transitions and rebuild Chat UI
