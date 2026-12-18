@@ -316,12 +316,9 @@ def _yield_or_kill(
             task = None
             reason = str(exc)
         if task is not None:
-            shown_stdout = stdout_read.text
-            if attached.tty:
-                shown_stdout = clean_tty_text(shown_stdout)
             return {
                 **_build_output_payload(
-                    stdout=shown_stdout,
+                    stdout=stdout_read.text,
                     stderr=stderr_read.text,
                     stdout_dropped=bool(stdout_read.skipped),
                     stderr_dropped=bool(stderr_read.skipped),
@@ -446,9 +443,8 @@ def _bootstrap_command(command: str) -> str:
 
 
 def _finished_output(attached: AttachedProcess) -> dict[str, Any]:
-    stdout = attached.stdout.text()
     payload = _build_output_payload(
-        stdout=clean_tty_text(stdout) if attached.tty else stdout,
+        stdout=attached.stdout.text(),
         stderr=attached.stderr.text(),
         stdout_dropped=attached.stdout.dropped,
         stderr_dropped=attached.stderr.dropped,
@@ -466,6 +462,9 @@ def _build_output_payload(
     stderr_dropped: bool = False,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {}
+    # Even piped commands can emit ANSI. Budget visible text, not formatting.
+    stdout = clean_tty_text(stdout)
+    stderr = clean_tty_text(stderr)
     # Split evenly under contention; give unused space to the longer stream.
     half = MAX_SHELL_OUTPUT_CHARS // 2
     for name, text, other, dropped in (

@@ -22,7 +22,11 @@ _READ_CHUNK = 4096
 
 
 TTY_UNSUPPORTED_ERROR = "'tty' is not supported on Windows yet."
-_ANSI_ESCAPE_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|[@-Z\\-_])")
+_ANSI_ESCAPE_RE = re.compile(
+    r"\x1b(?:\[[0-?]*[ -/]*[@-~]"
+    r"|\][^\x07\x1b]*(?:\x07|\x1b\\)"  # OSC ends at BEL or ST (ESC backslash).
+    r"|[@-Z\\-_])"
+)
 
 
 class TerminalInput:
@@ -75,7 +79,7 @@ class AttachedProcess:
 
 
 def clean_tty_text(text: str) -> str:
-    """Strip terminal escape sequences and carriage returns from PTY output."""
+    """Strip terminal escape sequences and carriage returns from shell previews."""
     text = _ANSI_ESCAPE_RE.sub("", text)
     return text.replace("\r\n", "\n").replace("\r", "\n")
 

@@ -19,7 +19,6 @@ from typing import Any, Literal
 from pbi_agent.tools.attached_process import (
     AttachedProcess,
     TerminalInput,
-    clean_tty_text,
     spawn_attached_process,
 )
 from pbi_agent.tools.foreground_tasks import (
@@ -697,18 +696,13 @@ def read_task_output(
     stderr_read = task.stderr.read_since(stderr_cursor)
     task.stdout_cursor = stdout_read.cursor
     task.stderr_cursor = stderr_read.cursor
-    stdout = stdout_read.text
-    stderr = stderr_read.text
-    if task.tty:
-        stdout = clean_tty_text(stdout)
-        stderr = clean_tty_text(stderr)
     payload = {
         **task.summary(),
         "status": status,
         **background_output_payload(
             task,
-            stdout=stdout,
-            stderr=stderr,
+            stdout=stdout_read.text,
+            stderr=stderr_read.text,
             stdout_dropped=stdout_read.skipped > 0,
             stderr_dropped=stderr_read.skipped > 0,
             status=status,

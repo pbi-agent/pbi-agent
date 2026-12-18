@@ -459,3 +459,23 @@ def test_shared_budget_preserves_short_stream(sizes: tuple[int, int]) -> None:
             assert payload[key] == text
         else:
             assert "omitted" in payload[key]
+
+
+def test_shell_budgets_plain_text_before_truncation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shell_tool, "MAX_SHELL_OUTPUT_CHARS", 12)
+    payload = shell_tool._build_output_payload(
+        stdout="\x1b[32m✓ café\x1b[39m",
+        stderr="\x1b[31m\x1b[1mfail\x1b[22m\x1b[39m\r\n",
+    )
+    assert payload == {"stdout": "✓ café", "stderr": "fail\n"}
+
+
+@pytest.mark.parametrize("terminator", ["\x07", "\x1b\\"], ids=["BEL", "ST"])
+def test_shell_preserves_osc_hyperlink_text(terminator: str) -> None:
+    link = f"\x1b]8;;file:///tmp/file{terminator}label\x1b]8;;{terminator}"
+    payload = shell_tool._build_output_payload(
+        stdout=link, stderr=f"{link} visible\x1b]0;title\x07 end"
+    )
+    assert payload == {"stdout": "label", "stderr": "label visible end"}
