@@ -103,6 +103,17 @@ function FileEditRunningToolResult({ metadata, running }: ToolResultProps) {
   );
 }
 
+function taskSummary(value: unknown): string {
+  const task = objectValue(value);
+  const exitCode = numberValue(task?.exit_code);
+  return [
+    stringValue(task?.task_id),
+    stringValue(task?.status),
+    exitCode !== undefined ? `exit ${exitCode}` : undefined,
+    stringValue(task?.intent) || stringValue(task?.command),
+  ].filter(Boolean).join(" · ");
+}
+
 function ShellToolResult({
   metadata,
   running,
@@ -114,12 +125,17 @@ function ShellToolResult({
   const command = stringValue(metadata?.command) ?? stringValue(args?.command) ?? "<missing command>";
   const intent = stringValue(metadata?.intent) ?? stringValue(args?.intent);
   const cwd = stringValue(metadata?.working_directory) ?? stringValue(args?.working_directory) ?? ".";
+  const asyncAfter = timeoutValue(metadata?.async_after_ms) ?? timeoutValue(args?.async_after_ms);
   const yieldTime = timeoutValue(metadata?.yield_time_ms) ?? timeoutValue(args?.yield_time_ms);
+  const timing = asyncAfter !== undefined
+    ? `background after ${asyncAfter}ms`
+    : yieldTime ? `yield ${yieldTime}ms` : null;
   const exitCode = typeof metadata?.exit_code === "number" || metadata?.exit_code === null
     ? metadata.exit_code
     : numberOrNull(result?.exit_code);
   const timedOut = Boolean(metadata?.timed_out ?? result?.timed_out);
   const interrupted = Boolean(metadata?.interrupted ?? result?.interrupted);
+  const tasks = Array.isArray(result?.tasks) ? result.tasks : undefined;
   const stdout = stringValue(result?.stdout) ?? "";
   const stderr = stringValue(result?.stderr) ?? "";
   const error = errorText(metadata?.error ?? result?.error);
@@ -132,8 +148,8 @@ function ShellToolResult({
       running={running}
       icon={<TerminalIcon />}
       title={intent?.trim() || command}
-      description={[cwd, yieldTime ? `yield ${yieldTime}ms` : null].filter(Boolean).join(" · ")}
-      statusLabel={interrupted ? "Interrupted" : timedOut ? "Timed out" : running || exitCode === null || exitCode === undefined ? "Running" : exitCode === 0 ? "Done" : `Exit ${exitCode}`}
+      description={[cwd, timing].filter(Boolean).join(" · ")}
+      statusLabel={interrupted ? "Interrupted" : timedOut ? "Timed out" : !running && exitCode ? `Exit ${exitCode}` : undefined}
       headerAction={
         running && callId && onInterrupt ? (
           <Button
@@ -156,20 +172,26 @@ function ShellToolResult({
     >
       {error ? <ToolNotice tone="error" label="Error" value={error} /> : null}
       <CodeOutputBlock label="Input" value={command} />
-      <CodeOutputBlock
-        label="Stdout"
-        value={stdout}
-        empty="(empty)"
-        truncated={Boolean(result?.stdout_truncated)}
-        language={stdoutLanguage}
-      />
-      <CodeOutputBlock
-        label="Stderr"
-        value={stderr}
-        empty="(empty)"
-        truncated={Boolean(result?.stderr_truncated)}
-        tone="stderr"
-      />
+      {tasks ? (
+        <CodeOutputBlock label="Tasks" value={tasks.map(taskSummary).join("\n")} empty="No background tasks" />
+      ) : (
+        <>
+          <CodeOutputBlock
+            label="Stdout"
+            value={stdout}
+            empty="(empty)"
+            truncated={Boolean(result?.stdout_truncated)}
+            language={stdoutLanguage}
+          />
+          <CodeOutputBlock
+            label="Stderr"
+            value={stderr}
+            empty="(empty)"
+            truncated={Boolean(result?.stderr_truncated)}
+            tone="stderr"
+          />
+        </>
+      )}
     </ToolCard>
   );
 }
@@ -217,11 +239,12 @@ function WebSearchToolResult({ metadata, text, running }: ToolResultProps) {
 function SubAgentToolResult({ metadata, text, running }: ToolResultProps) {
   const result = objectValue(metadata?.result);
   const args = objectValue(metadata?.arguments);
-  const task = stringValue(args?.intent)?.trim() || stringValue(args?.task_instruction) || "Delegated task";
-  const agentType = stringValue(args?.agent_type) ?? "default";
+  const task = stringValue(args?.task)?.trim() || stringValue(args?.intent)?.trim() || stringValue(args?.task_instruction) || "Delegated task";
+  const agentType = stringValue(args?.agent) ?? stringValue(args?.agent_type) ?? "default";
+  const description = `Agent · ${agentType}${args?.background === true ? " · Background" : ""}`;
   const output = stringValue(result?.output) ?? stringValue(result?.message) ?? stringValue(result?.summary);
   return (
-    <ToolCard metadata={metadata} running={running} icon={<BotIcon />} title={task} description={`Agent · ${agentType}`}>
+    <ToolCard metadata={metadata} running={running} icon={<BotIcon />} title={task} description={description}>
       {metadata?.error || result?.error ? <ToolNotice tone="error" label="Error" value={errorText(metadata?.error ?? result?.error)} /> : null}
       {output ? <OutputBlock label="Result" value={output} /> : text ? <OutputBlock label="Summary" value={text} /> : null}
     </ToolCard>

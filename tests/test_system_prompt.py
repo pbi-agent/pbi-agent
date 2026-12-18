@@ -248,6 +248,11 @@ class _FixedDate(date):
 def test_system_info_reports_date_os_and_shell(
     monkeypatch, system, os_name, env, expected_os, expected_shell
 ):
+    monkeypatch.setattr(
+        system_prompt_module.shutil,
+        "which",
+        lambda name: name if name == "git" else None,
+    )
     monkeypatch.setattr(system_prompt_module, "date", _FixedDate)
     monkeypatch.setattr(system_prompt_module.platform, "system", lambda: system)
     monkeypatch.setattr(system_prompt_module.os, "name", os_name)
@@ -261,6 +266,7 @@ def test_system_info_reports_date_os_and_shell(
         "Date: 05-Mar-2026\n"
         f"OS: {expected_os}\n"
         f"Shell: {expected_shell}\n"
+        "On PATH: git\n"
         "</system_info>"
     )
     prompt = system_prompt_module._append_system_info("Base.", shell_active=True)
@@ -490,10 +496,7 @@ def test_get_system_prompt_with_project_skills(tmp_path, monkeypatch):
     assert "or user names it" in prompt
     assert "`$<skill-name>` in user input = explicit request" in prompt
     assert "strip `$`, match `<skill-name>`" in prompt
-    assert (
-        'load its SKILL.md with `explore_workspace` target="read" from listed location'
-        in prompt
-    )
+    assert "read its SKILL.md from the listed location" in prompt
 
 
 def test_get_system_prompt_scopes_available_skills_to_command_skill_names(tmp_path):
@@ -722,7 +725,7 @@ def test_get_system_prompt_with_project_sub_agents(tmp_path, monkeypatch):
     assert "<available_sub_agents>" in prompt
     assert "<name>code-reviewer</name>" in prompt
     assert "<description>Review code changes before merging.</description>" in prompt
-    assert "call `sub_agent` with `agent_type`" in prompt
+    assert "call `sub_agent` with `agent`" in prompt
 
 
 def test_get_system_prompt_scopes_available_sub_agents_to_command_names(tmp_path):
@@ -738,8 +741,8 @@ def test_get_system_prompt_scopes_available_sub_agents_to_command_names(tmp_path
     assert "<available_sub_agents>" in prompt
     assert "<name>reviewer</name>" in prompt
     assert "<name>fixer</name>" not in prompt
-    assert "without `agent_type` for the default generalist" not in prompt
-    assert "with `agent_type` = one of the project sub-agent names" in prompt
+    assert "Omit `agent` for the default generalist" not in prompt
+    assert "Set `agent` to one of the names below" in prompt
 
 
 def test_get_system_prompt_includes_disabled_command_sub_agent(tmp_path):
@@ -832,12 +835,12 @@ def test_get_system_prompt_filters_tool_rules_by_active_availability(
     settings = Settings(
         api_key="test-key",
         provider="openai",
-        allowed_tools=("read",),
+        allowed_tools=("read_media",),
     )
 
     prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
 
-    assert "Use `explore_workspace`" in prompt
+    assert "Use `explore_workspace`" not in prompt
     assert "Use `shell`" not in prompt
     assert "Use `apply_patch`" not in prompt
     assert "Use `write_file`" not in prompt
@@ -862,7 +865,7 @@ def test_get_system_prompt_omits_sub_agent_catalog_when_tool_disabled(
     settings = Settings(
         api_key="test-key",
         provider="openai",
-        allowed_tools=("read",),
+        allowed_tools=("read_media",),
     )
 
     prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
@@ -881,14 +884,14 @@ def test_get_system_prompt_mentions_web_search_only_for_web_allowed_tool(
         settings=Settings(
             api_key="test-key",
             provider="openai",
-            allowed_tools=("web",),
+            allowed_tools=("web_search", "read_web_url"),
         )
     )
     read_allowed_prompt = get_system_prompt(
         settings=Settings(
             api_key="test-key",
             provider="openai",
-            allowed_tools=("read",),
+            allowed_tools=("read_media",),
         )
     )
 
@@ -901,7 +904,9 @@ def test_get_system_prompt_keeps_ask_user_ui_only(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     default_prompt = get_system_prompt()
-    ui_prompt = get_system_prompt(excluded_tools=set())
+    ui_prompt = get_system_prompt(
+        settings=Settings(allowed_tools=()), excluded_tools=set()
+    )
 
     assert "Use `ask_user`" not in default_prompt
     assert "Use `ask_user`" in ui_prompt
@@ -931,7 +936,7 @@ def test_get_system_prompt_uses_instructions_md(tmp_path, monkeypatch):
     prompt = get_system_prompt()
     assert prompt.startswith("You are a code review bot.")
     assert "<tool_usage_rules>" in prompt
-    assert "Use `explore_workspace`" in prompt
+    assert "explore_workspace" not in prompt
     assert "Power BI" not in prompt
 
 
@@ -948,12 +953,12 @@ def test_get_system_prompt_replaces_instructions_md_tool_rules(tmp_path, monkeyp
         settings=Settings(
             api_key="test-key",
             provider="openai",
-            allowed_tools=("read",),
+            allowed_tools=("read_media",),
         )
     )
 
     assert prompt.startswith("Custom.")
-    assert "Use `explore_workspace`" in prompt
+    assert "Use `explore_workspace`" not in prompt
     assert "Use `shell` for everything" not in prompt
 
 
@@ -1061,30 +1066,22 @@ def test_shell_only_prompt_tells_model_to_read_files_with_shell(tmp_path, monkey
 
     prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
 
-    assert "Use `shell` to read/search files." in prompt
+    assert "`shell`" in prompt
     assert "prefer file edit tools" not in prompt
+    assert "pbi-task" in prompt
+    assert "apply_patch" not in prompt
 
 
 @pytest.mark.parametrize(
-    ("allowed_tools", "rule"),
+    "allowed_tools",
     [
-        (
-            ("read", "shell", "write"),
-            "Read/search files with `explore_workspace`, not `shell`; "
-            "prefer file edit tools for changes.",
-        ),
-        (
-            ("read", "shell"),
-            "Read/search files with `explore_workspace`, not `shell`.",
-        ),
-        (
-            ("shell", "write"),
-            "Use `shell` to read/search files; prefer file edit tools for changes.",
-        ),
+        ("read_media", "shell", "web_search"),
+        ("read_media", "shell"),
+        ("shell",),
     ],
 )
-def test_tool_usage_rule_line_follows_read_and_write_groups(
-    tmp_path, monkeypatch, allowed_tools, rule
+def test_shell_profiles_omit_specialized_tool_rules(
+    tmp_path, monkeypatch, allowed_tools
 ):
     monkeypatch.chdir(tmp_path)
     settings = Settings(
@@ -1093,26 +1090,33 @@ def test_tool_usage_rule_line_follows_read_and_write_groups(
 
     prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
 
-    assert f"<tool_usage_rules>\n{rule}\n" in prompt
+    assert "explore_workspace" not in prompt
+    assert "background_task" not in prompt
+    assert "replace_in_file" not in prompt
 
 
 def test_read_only_prompt_has_no_shell_rule_line(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    settings = Settings(api_key="test-key", provider="openai", allowed_tools=("read",))
+    settings = Settings(
+        api_key="test-key", provider="openai", allowed_tools=("read_media",)
+    )
 
     prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
 
     assert "read/search files" not in prompt.lower()
-    assert "Use `explore_workspace`" in prompt
+    assert "pbi-task" not in prompt
+    assert "Use `explore_workspace`" not in prompt
 
 
 @pytest.mark.parametrize("builder", ["main", "sub_agent"])
-def test_scoped_skills_without_shell_load_with_explore_workspace(
+def test_scoped_skills_without_shell_are_omitted(
     tmp_path, monkeypatch, capsys, builder
 ):
     monkeypatch.chdir(tmp_path)
     _write_skill(tmp_path, "fastapi", "Build FastAPI routes.")
-    settings = Settings(api_key="test-key", provider="openai", allowed_tools=("read",))
+    settings = Settings(
+        api_key="test-key", provider="openai", allowed_tools=("read_media",)
+    )
 
     if builder == "main":
         prompt = get_system_prompt(
@@ -1129,17 +1133,12 @@ def test_scoped_skills_without_shell_load_with_explore_workspace(
             visible_skill_names=("fastapi",),
         )
 
-    assert "<available_skills>" in prompt
-    assert "<name>fastapi</name>" in prompt
-    assert (
-        "- Before applying matched skill, load its SKILL.md with `explore_workspace` "
-        'target="read" from listed location.'
-    ) in prompt
-    assert capsys.readouterr().err == ""
+    assert "<available_skills>" not in prompt
+    assert "<name>fastapi</name>" not in prompt
 
 
 @pytest.mark.parametrize("builder", ["main", "sub_agent"])
-def test_scoped_skills_without_read_group_are_omitted_silently(
+def test_scoped_skills_available_with_shell_alone(
     tmp_path, monkeypatch, capsys, builder
 ):
     monkeypatch.chdir(tmp_path)
@@ -1161,5 +1160,5 @@ def test_scoped_skills_without_read_group_are_omitted_silently(
             visible_skill_names=("fastapi",),
         )
 
-    assert "<available_skills>" not in prompt
+    assert "<available_skills>" in prompt
     assert capsys.readouterr().err == ""

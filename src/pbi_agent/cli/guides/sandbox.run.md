@@ -44,7 +44,7 @@ pbi-agent --model gpt-5.4 sandbox run --show-steps -p "Run the tests and fix the
 - `pbi-agent sessions`: list saved sessions, including sandbox ones, under the host path.
 
 ## Pitfalls
-- There is no `--allowed-tools` here and it cannot be passed as a global option; tool groups come from the selected profile. Use host `pbi-agent run --allowed-tools ...` to restrict tools per run.
+- There is no `--allowed-tools` here and it cannot be passed as a global option; tools come from the selected profile. Use host `pbi-agent run --allowed-tools ...` to restrict tools per run.
 - Sandbox options go before `run`: `pbi-agent sandbox --rebuild run -p "..."`; after `run` they are a usage error (exit 2).
 - With `-d`, Docker prints only the container ID and the output is not streamed; the container is removed when it exits.
 - Resuming with `--session-id` makes the inner `run` switch to the session's recorded host directory, which is not mounted at that path in the container. If it fails with `Project directory does not exist`, resume with host `pbi-agent run --session-id` instead.

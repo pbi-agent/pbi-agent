@@ -35,19 +35,18 @@ def _make_settings(**overrides: object) -> Settings:
     return Settings(**defaults)
 
 
-def test_generic_provider_advertises_simple_edit_tools_only() -> None:
+def test_generic_provider_advertises_shell_first_tools() -> None:
     provider = GenericProvider(_make_settings())
 
     tool_names = {tool["function"]["name"] for tool in provider._tools}
     assert "apply_patch" not in tool_names
-    assert "replace_in_file" in tool_names
-    assert "write_file" in tool_names
-    assert "read_web_url" in tool_names
-    assert "web_search" in tool_names
+    assert tool_names == {"shell", "read_media", "sub_agent"}
 
 
-def test_generic_provider_includes_web_tools_with_web_group() -> None:
-    provider = GenericProvider(_make_settings(allowed_tools=("web",)))
+def test_generic_provider_includes_web_tools_when_selected() -> None:
+    provider = GenericProvider(
+        _make_settings(allowed_tools=("web_search", "read_web_url"))
+    )
 
     tool_names = {tool["function"]["name"] for tool in provider._tools}
     assert "read_web_url" in tool_names
@@ -57,7 +56,7 @@ def test_generic_provider_includes_web_tools_with_web_group() -> None:
 
 def test_generic_provider_set_excluded_tools_updates_advertised_tools() -> None:
     provider = GenericProvider(
-        _make_settings(allowed_tools=("read", "shell")),
+        _make_settings(allowed_tools=("read_media", "shell")),
         excluded_tools={"ask_user"},
     )
     assert "ask_user" not in {tool["function"]["name"] for tool in provider._tools}

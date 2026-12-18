@@ -336,7 +336,7 @@ def format_shell_tool_item(
     lines = [
         first_line,
         f"[dim]wd:[/dim] {escape_markup_text(format_informal_path(working_directory))}  "
-        f"[dim]yield_time_ms:[/dim] {escape_markup_text(str(yield_time_ms))}",
+        f"[dim]async_after_ms:[/dim] {escape_markup_text(str(yield_time_ms))}",
     ]
     _append_verbose_call_id(lines, call_id, verbose)
     return "\n".join(lines)
@@ -495,7 +495,7 @@ def route_function_result(
             status=status,
             call_id=call_id,
             working_directory=str(args.get("working_directory", ".")),
-            yield_time_ms=args.get("yield_time_ms", "default"),
+            yield_time_ms=args.get("async_after_ms", "default"),
         )
 
     if name == "apply_patch":

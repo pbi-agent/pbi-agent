@@ -21,25 +21,10 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-
-const TOOL_VISIBILITY_LABELS: Record<string, string> = {
-  read: "Read",
-  write: "Write",
-  web: "Web",
-  "sub-agent": "Sub-agent",
-  shell: "Shell",
-};
+import { CORE_TOOLS } from "./builtinTools";
 
 function toolVisibilityLabel(allowedTools: string[] | null): string {
-  if (allowedTools === null) {
-    return "All tools";
-  }
-  if (allowedTools.length === 0) {
-    return "No built-ins";
-  }
-  return allowedTools
-    .map((tool) => TOOL_VISIBILITY_LABELS[tool] ?? tool)
-    .join(", ");
+  return (allowedTools ?? CORE_TOOLS).join(", ") || "No built-ins";
 }
 
 function ProfileCard({

@@ -1,4 +1,4 @@
-"""Raw shell output files saved when returned output is truncated or compressed.
+"""Private shell output files saved when returned output is truncated.
 
 Files live in a per-user internal directory and are purged by age during the
 daily startup maintenance (see ``pbi_agent.maintenance``), never on the hot
@@ -9,9 +9,14 @@ from __future__ import annotations
 
 import os
 import uuid
+from collections.abc import Iterable
 from contextlib import suppress
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pbi_agent.tools.stream_buffer import StreamBuffer
 
 RAW_OUTPUT_DIR_NAME = "shell-output"
 RAW_OUTPUT_PREFIX = "shell-output-"
@@ -24,7 +29,25 @@ def raw_output_dir() -> Path:
     return Path.home() / ".pbi-agent" / RAW_OUTPUT_DIR_NAME
 
 
-def save_raw_output(*, stdout: str, stderr: str) -> Path | None:
+def save_streams(
+    stdout: StreamBuffer, stderr: StreamBuffer
+) -> tuple[Path | None, bool]:
+    """Return log path and completeness after releasing any spills."""
+    try:
+        path = save_raw_output(
+            stdout=stdout.complete_chunks(), stderr=stderr.complete_chunks()
+        )
+        if path is None and (stdout.dropped or stderr.dropped):
+            return save_raw_output(stdout=stdout.text(), stderr=stderr.text()), False
+        return path, path is not None
+    finally:
+        stdout.close_spill()
+        stderr.close_spill()
+
+
+def save_raw_output(
+    *, stdout: str | Iterable[str], stderr: str | Iterable[str]
+) -> Path | None:
     """Write the full raw stdout/stderr to a unique per-user file.
 
     Returns the file path, or ``None`` when the file could not be written.
@@ -35,11 +58,21 @@ def save_raw_output(*, stdout: str, stderr: str) -> Path | None:
     except OSError:
         return None
     path = directory / f"{RAW_OUTPUT_PREFIX}{uuid.uuid4().hex}{RAW_OUTPUT_SUFFIX}"
-    content = f"===== stdout =====\n{stdout}\n===== stderr =====\n{stderr}\n"
     try:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as handle:
-            handle.write(content)
+    except OSError:
+        return None
+    try:
+        with os.fdopen(
+            fd, "w", encoding="utf-8", errors="replace", newline=""
+        ) as handle:
+            for name, stream in (("stdout", stdout), ("stderr", stderr)):
+                handle.write(f"===== {name} =====\n")
+                if isinstance(stream, str):
+                    handle.write(stream)
+                else:
+                    handle.writelines(stream)
+                handle.write("\n")
     except OSError:
         with suppress(OSError):
             path.unlink()
@@ -71,24 +104,3 @@ def purge_old_raw_output_files(*, cutoff: datetime, root: Path | None = None) ->
         except OSError:
             continue
     return deleted
-
-
-def raw_output_notice(
-    *,
-    compressed: bool,
-    truncated: bool,
-    extra_note: str | None = None,
-) -> str:
-    if compressed and truncated:
-        reason = "Output compressed (some content summarized or omitted) and truncated."
-    elif compressed:
-        reason = "Output compressed (some content summarized or omitted)."
-    else:
-        reason = "Output truncated."
-    notice = (
-        f"{reason} Full raw output saved to raw_output_path. Read it with shell if you "
-        "need the complete content."
-    )
-    if extra_note:
-        notice = f"{notice} {extra_note}"
-    return notice

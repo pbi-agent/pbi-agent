@@ -1,7 +1,7 @@
 # pbi-agent config profiles
 
 Manage saved model profiles: named runtime presets (model, reasoning, limits,
-tool groups, compaction) tied to one saved provider.
+tools, compaction) tied to one saved provider.
 
 ## Purpose
 A provider answers "how do I connect"; a model profile answers "which model and
@@ -45,9 +45,9 @@ pbi-agent --profile-id fast run -p "Summarize README.md"
 ```
 
 ## Workflows
-1. Read-only profile: create it with
-   `pbi-agent config profiles create --name readonly --provider-id openai-main --allowed-tools read,web`,
-   then run `pbi-agent --profile-id readonly run -p "..."`.
+1. Web research profile: create it with
+   `pbi-agent config profiles create --name research --provider-id openai-main --allowed-tools read_web_url,web_search`,
+   then run `pbi-agent --profile-id research run -p "..."`.
 2. Retarget a profile to another provider:
    `pbi-agent config providers list`, then
    `pbi-agent config profiles update analysis --provider-id anthropic-main --model claude-opus-4-6`.

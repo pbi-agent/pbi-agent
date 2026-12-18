@@ -3014,23 +3014,26 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.getByText(/"value": "ok"/)).toBeInTheDocument();
   });
 
-  it("adds explore_workspace image reads to the work-run gallery", () => {
+  it.each([
+    { tool: "explore_workspace", args: { pattern: "shot.png", target: "read" } },
+    { tool: "read_media", args: { path: "shot.png" } },
+  ])("adds $tool image reads to the work-run gallery", ({ tool, args }) => {
     render(
       <SessionTimeline
         items={[
           {
             kind: "tool_group",
             itemId: "tool-explore-image",
-            label: "explore_workspace",
+            label: tool,
             status: "completed",
             items: [
               {
-                text: "explore_workspace shot.png done",
+                text: `${tool} shot.png done`,
                 metadata: {
-                  tool_name: "explore_workspace",
+                  tool_name: tool,
                   status: "completed",
                   success: true,
-                  arguments: { pattern: "shot.png", target: "read" },
+                  arguments: args,
                   result: { path: "shot.png", mime_type: "image/png", byte_count: 512 },
                 },
               },

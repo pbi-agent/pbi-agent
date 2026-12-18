@@ -47,11 +47,8 @@ description: Use this skill when the task matches this repository-specific workf
 
 At runtime, discovered skills are appended to the active system prompt as an
 `<available_skills>` catalog with the absolute `SKILL.md` path. The model is
-expected to load a relevant skill itself with `explore_workspace` using
-`target: "read"` before proceeding, then use `explore_workspace` or bounded
-shell commands to inspect referenced project-local resources as needed. Skills
-are advertised only when the `read` tool group is enabled; without it the
-catalog is omitted.
+expected to read a relevant skill before proceeding and inspect its resources
+as needed. Skills are advertised only when `shell` is enabled.
 
 Project commands and sub-agents can restrict this catalog with a `skills`
 frontmatter field:

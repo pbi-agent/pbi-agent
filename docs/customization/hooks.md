@@ -21,7 +21,7 @@ Example:
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "shell|apply_patch",
+        "matcher": "shell",
         "hooks": [
           {
             "type": "command",

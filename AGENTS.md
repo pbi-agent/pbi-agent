@@ -72,7 +72,7 @@ uv tool install --reinstall .
 - Display abstraction: `src/pbi_agent/display/protocol.py` defines `DisplayProtocol`; console output lives in `src/pbi_agent/display/console_display.py`; tests commonly use `tests/conftest.py::DisplaySpy`.
 - Providers: `src/pbi_agent/providers/base.py` defines the abstract `Provider`; `src/pbi_agent/providers/__init__.py` exposes `create_provider()`. API shapes are OpenAI/xAI `Responses`, Google `Interactions`, Anthropic `Messages`, and generic OpenAI-compatible `Chat Completions`.
 - Agent loop: `src/pbi_agent/agent/session.py` runs turns and tool follow-ups, `src/pbi_agent/agent/system_prompt.py` composes workspace instructions into the runtime prompt, and `src/pbi_agent/agent/tool_runtime.py` executes tool calls in parallel. Sub-agents are capped at 400 requests, 1800 seconds, and cannot recurse.
-- Tools: `src/pbi_agent/tools/registry.py` registers all tools. Handlers receive `ToolContext` (`settings`, `display`, usage, tracer, parent context). Core tools include `apply_patch`, `shell`, `sub_agent`, `explore_workspace`, and `read_web_url`.
+- Tools: `src/pbi_agent/tools/registry.py` registers all tools. Handlers receive `ToolContext` (`settings`, `display`, usage, tracer, parent context). Default built-ins: `shell`, `read_media`, `sub_agent`. Optional: `read_web_url`, `web_search`. Chat Interactive mode alone controls `ask_user`. `pbi-task` is handled inside `shell`, not installed on PATH.
 - Settings: `src/pbi_agent/config.py` resolves runtime field-by-field from CLI flags, `PBI_AGENT_*` env vars, provider-specific env vars, saved providers/model profiles in `~/.pbi-agent/config.json`, then defaults, and loads `.env` via `python-dotenv`.
 - Models and usage accounting: `src/pbi_agent/models/messages.py` defines `TokenUsage`, `ToolCall`, and `CompletedResponse`, and also loads model pricing/context windows (with optional user overrides from `~/.pbi-agent/model_catalog.json`).
 - CLI `--doc`: every parser path has a packaged guide `src/pbi_agent/cli/guides/<dotted.path>.md` (root: `pbi-agent.md`), attached post-build by `src/pbi_agent/cli/doc.py`. Adding or renaming a command, subcommand or visible option requires updating its guide (and the parent's `## Subcommands` plus the root `## Commands` index); `tests/cli/test_doc.py` fails on missing guides, undocumented options, stale flags and usage drift.
@@ -109,7 +109,7 @@ uv tool install --reinstall .
 
 - Provider and tool HTTP communication must use `urllib.request`; do not add `requests` or alternate HTTP clients for those paths.
 - Internal data files (indexes, caches, config, session DB) go in `~/.pbi-agent/`, never in the user's workspace.
-- Workspace confinement: `shell` tool rejects path traversal; all file tools validate paths against workspace boundaries.
+- Respect workspace boundaries. `shell` starts at the workspace root but runs with host permissions; tool visibility is not a filesystem sandbox.
 - Keep the web implementation aligned with the current FastAPI backend plus Vite/React frontend; do not introduce a parallel web framework or client stack.
 - Validation by touched surface:
   - Python changes: `uv run ruff check .`, `uv run ruff format --check .`, `uv run basedpyright`, and the relevant `uv run pytest ...` scope.

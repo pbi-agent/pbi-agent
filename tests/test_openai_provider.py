@@ -331,26 +331,9 @@ def test_openai_build_request_body_uses_chatgpt_backend_contract() -> None:
     assert list(shell_parameters["properties"]) == [
         "intent",
         "command",
-        "working_directory",
-        "yield_time_ms",
-        "run_in_background",
-        "background_timeout_ms",
-        "tty",
-        "compression",
+        "async_after_ms",
     ]
-    assert shell_parameters["properties"]["working_directory"]["description"] == (
-        "Working directory for the command. Relative paths resolve "
-        "from the workspace root. Defaults to the workspace root."
-    )
-    assert shell_parameters["properties"]["yield_time_ms"]["description"] == (
-        "How long to wait for the command, in milliseconds. If it is still "
-        "running then, it moves to the background and keeps running; its "
-        "result is delivered automatically. Defaults to 30 000 (30 seconds), "
-        "maximum 300 000 (5 minutes)."
-    )
-    assert shell_parameters["properties"]["compression"]["description"] == (
-        "Whether to compress stdout/stderr before returning output. Defaults to true."
-    )
+    assert shell_parameters["properties"]["async_after_ms"]["type"] == "integer"
     assert "max_output_tokens" not in body
     assert "prompt_cache_retention" not in body
     assert body["context_management"] == [
@@ -1031,35 +1014,26 @@ def test_openai_provider_can_exclude_sub_agent_tool() -> None:
     }
 
 
-def test_openai_provider_advertises_v4a_tools_only() -> None:
-    provider = OpenAIProvider(_make_settings())
-
-    tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
-    assert "apply_patch" in tool_names
-    apply_patch_tool = next(
-        tool for tool in provider._tools if tool.get("name") == "apply_patch"
+def test_openai_no_shell_profile_has_no_file_fallbacks() -> None:
+    provider = OpenAIProvider(
+        _make_settings(allowed_tools=("read_media", "web_search"))
     )
-    assert apply_patch_tool["type"] == "custom"
-    assert apply_patch_tool["format"]["syntax"] == "lark"
-    assert "replace_in_file" not in tool_names
-    assert "write_file" not in tool_names
-    assert "read_web_url" in tool_names
-    assert "web_search" in tool_names
+    assert {tool["name"] for tool in provider._tools} == {"read_media", "web_search"}
 
 
 def test_openai_provider_keeps_ask_user_ui_only_by_default() -> None:
-    provider = OpenAIProvider(_make_settings())
+    provider = OpenAIProvider(_make_settings(allowed_tools=()))
 
     default_tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     provider.set_excluded_tools(set())
     ui_tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
 
-    assert "ask_user" not in default_tool_names
-    assert "ask_user" in ui_tool_names
+    assert not default_tool_names
+    assert ui_tool_names == {"ask_user"}
 
 
-def test_openai_provider_hides_web_tools_without_web_group() -> None:
-    provider = OpenAIProvider(_make_settings(allowed_tools=("read",)))
+def test_openai_provider_hides_web_tools_when_not_selected() -> None:
+    provider = OpenAIProvider(_make_settings(allowed_tools=("read_media",)))
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "read_web_url" not in tool_names
@@ -1068,7 +1042,7 @@ def test_openai_provider_hides_web_tools_without_web_group() -> None:
 
 
 def test_openai_provider_hides_web_tools_when_web_group_not_allowed() -> None:
-    provider = OpenAIProvider(_make_settings(allowed_tools=("read",)))
+    provider = OpenAIProvider(_make_settings(allowed_tools=("read_media",)))
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "read_web_url" not in tool_names
@@ -1077,7 +1051,9 @@ def test_openai_provider_hides_web_tools_when_web_group_not_allowed() -> None:
 
 
 def test_openai_provider_web_allowed_tool_includes_local_web_tools() -> None:
-    provider = OpenAIProvider(_make_settings(allowed_tools=("web",)))
+    provider = OpenAIProvider(
+        _make_settings(allowed_tools=("web_search", "read_web_url"))
+    )
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "read_web_url" in tool_names
@@ -1086,11 +1062,12 @@ def test_openai_provider_web_allowed_tool_includes_local_web_tools() -> None:
     assert {"type": "web_search"} not in provider._tools
 
 
-def test_chatgpt_provider_advertises_v4a_tools_only() -> None:
+def test_chatgpt_provider_advertises_shell_first_tools() -> None:
     provider = OpenAIProvider(_make_settings(provider="chatgpt"))
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
-    assert "apply_patch" in tool_names
+    assert {"shell", "read_media", "sub_agent"} <= tool_names
+    assert "apply_patch" not in tool_names
     assert "replace_in_file" not in tool_names
     assert "write_file" not in tool_names
 
@@ -1102,7 +1079,8 @@ def test_openai_provider_policy_exclusions_survive_set_excluded_tools() -> None:
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "ask_user" not in tool_names
-    assert "apply_patch" in tool_names
+    assert "apply_patch" not in tool_names
+    assert "shell" in tool_names
     assert "replace_in_file" not in tool_names
     assert "write_file" not in tool_names
 
@@ -2527,7 +2505,7 @@ def test_openai_execute_tool_calls_clears_only_chatgpt_sub_agent_continuation(
                 call_id="call_1",
                 name=tool_name,
                 arguments=(
-                    {"task_instruction": "Inspect the repo"}
+                    {"task": "Inspect the repo"}
                     if tool_name == "sub_agent"
                     else {"command": "pwd"}
                 ),
@@ -2601,7 +2579,7 @@ def test_openai_execute_tool_calls_skips_generic_display_for_sub_agent(
             ToolCall(
                 call_id="call_1",
                 name="sub_agent",
-                arguments={"task_instruction": "Inspect the repo"},
+                arguments={"task": "Inspect the repo"},
             )
         ],
     )
@@ -3844,7 +3822,7 @@ def test_openai_chatgpt_full_history_replay_resumes_continuation(
                 "type": "function_call",
                 "call_id": "call_sub_agent",
                 "name": "sub_agent",
-                "arguments": '{"task_instruction":"Inspect the repo"}',
+                "arguments": '{"task":"Inspect the repo"}',
             }
         )
     outputs.append(
@@ -4820,14 +4798,14 @@ def test_openai_execute_tool_calls_serializes_image_attachments(
 
 
 def test_openai_web_search_tool_included_when_enabled() -> None:
-    provider = OpenAIProvider(_make_settings())
+    provider = OpenAIProvider(_make_settings(allowed_tools=("web_search",)))
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "web_search" in tool_names
     assert {"type": "web_search"} not in provider._tools
 
 
-def test_openai_web_search_tool_excluded_without_web_group() -> None:
-    provider = OpenAIProvider(_make_settings(allowed_tools=("read",)))
+def test_openai_web_search_tool_excluded_when_not_selected() -> None:
+    provider = OpenAIProvider(_make_settings(allowed_tools=("read_media",)))
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "web_search" not in tool_names
     assert {"type": "web_search"} not in provider._tools

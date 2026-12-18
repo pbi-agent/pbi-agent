@@ -118,8 +118,8 @@ def spawn_attached_process(
             **popen_kwargs,
         ),
     )
-    stdout = StreamBuffer()
-    stderr = StreamBuffer()
+    stdout = StreamBuffer(spill=True)
+    stderr = StreamBuffer(spill=True)
     readers = [
         threading.Thread(target=_pump, args=(process.stdout, stdout), daemon=True),
         threading.Thread(target=_pump, args=(process.stderr, stderr), daemon=True),
@@ -168,7 +168,7 @@ def _spawn_tty_process(
     finally:
         os.close(slave_fd)
     terminal = TerminalInput(master_fd)
-    stdout = StreamBuffer()
+    stdout = StreamBuffer(spill=True)
     reader = threading.Thread(
         target=_pump_terminal, args=(terminal, stdout), daemon=True
     )

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import subprocess
+import os
 import threading
 from collections.abc import Callable
 from concurrent.futures import Future
@@ -12,10 +12,8 @@ from unittest.mock import Mock
 from pbi_agent.agent import tool_runtime
 from pbi_agent.agent.tool_display import display_tool_results
 from pbi_agent.models.messages import ToolCall
-from pbi_agent.tools import apply_patch as apply_patch_tool
 from pbi_agent.tools import shell as shell_tool
 from pbi_agent.tools.catalog import ToolCatalog, ToolCatalogEntry
-from pbi_agent.tools.output import MAX_OUTPUT_CHARS
 from pbi_agent.tools.types import ToolContext, ToolOutput, ToolResult, ToolSpec
 
 
@@ -339,19 +337,12 @@ def test_execute_tool_calls_serializes_truncated_shell_output(
     monkeypatch,
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    stdout = f"stdout-start-{'a' * (shell_tool.MAX_STDOUT_CHARS + 50)}-stdout-end"
-    stderr = f"stderr-start-{'b' * (shell_tool.MAX_STDERR_CHARS + 50)}-stderr-end"
+    stdout = f"stdout-start-{'a' * (shell_tool.MAX_SHELL_OUTPUT_CHARS + 50)}-stdout-end"
+    stderr = f"stderr-start-{'b' * (shell_tool.MAX_SHELL_OUTPUT_CHARS + 50)}-stderr-end"
 
-    def fake_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-        del args, kwargs
-        return subprocess.CompletedProcess(
-            args="python",
-            returncode=0,
-            stdout=stdout.encode("utf-8"),
-            stderr=stderr.encode("utf-8"),
-        )
-
-    monkeypatch.setattr(shell_tool.subprocess, "run", fake_run)
+    (tmp_path / "out").write_text(stdout)
+    (tmp_path / "err").write_text(stderr)
+    cat = "type" if os.name == "nt" else "cat"
     monkeypatch.setattr(
         tool_runtime,
         "get_tool_handler",
@@ -364,9 +355,8 @@ def test_execute_tool_calls_serializes_truncated_shell_output(
                 call_id="call_1",
                 name="shell",
                 arguments={
-                    "command": "python",
-                    "intent": "Run python",
-                    "compression": False,
+                    "command": f"{cat} out && {cat} err >&2",
+                    "intent": "Read both streams",
                 },
             )
         ],
@@ -380,8 +370,8 @@ def test_execute_tool_calls_serializes_truncated_shell_output(
     assert result["exit_code"] == 0
     assert result["stdout_truncated"] is True
     assert result["stderr_truncated"] is True
-    assert len(result["stdout"]) <= shell_tool.MAX_STDOUT_CHARS
-    assert len(result["stderr"]) <= shell_tool.MAX_STDERR_CHARS
+    assert len(result["stdout"]) <= shell_tool.MAX_SHELL_OUTPUT_CHARS
+    assert len(result["stderr"]) <= shell_tool.MAX_SHELL_OUTPUT_CHARS
     assert result["stdout"].startswith("stdout-start-")
     assert result["stdout"].endswith("-stdout-end")
     assert result["stderr"].startswith("stderr-start-")
@@ -390,27 +380,15 @@ def test_execute_tool_calls_serializes_truncated_shell_output(
     assert "chars omitted" in result["stderr"]
 
 
-def test_execute_tool_calls_serializes_compressed_shell_output(
+def test_execute_tool_calls_serializes_faithful_shell_output(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    def fake_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-        del args, kwargs
-        return subprocess.CompletedProcess(
-            args="python",
-            returncode=0,
-            stdout=b"raw stdout",
-            stderr=b"raw stderr",
-        )
-
-    def fake_compress_text(text: str, *, backend: str) -> str:
-        assert backend == "auto"
-        return f"compressed: {text}"
-
-    monkeypatch.setattr(shell_tool.subprocess, "run", fake_run)
-    monkeypatch.setattr(shell_tool, "compress_text", fake_compress_text)
+    (tmp_path / "out").write_text("    raw stdout")
+    (tmp_path / "err").write_text("raw stderr")
+    cat = "type" if os.name == "nt" else "cat"
     monkeypatch.setattr(
         tool_runtime,
         "get_tool_handler",
@@ -422,7 +400,10 @@ def test_execute_tool_calls_serializes_compressed_shell_output(
             ToolCall(
                 call_id="call_1",
                 name="shell",
-                arguments={"command": "python", "intent": "Run python"},
+                arguments={
+                    "command": f"{cat} out && {cat} err >&2",
+                    "intent": "Read both streams",
+                },
             )
         ],
         max_workers=1,
@@ -431,26 +412,13 @@ def test_execute_tool_calls_serializes_compressed_shell_output(
     output = batch.results[0].payload
     assert output["ok"] is True
     result = output["result"]
-    raw_output_path = result.pop("raw_output_path")
-    notice = result.pop("notice")
     assert isinstance(result.pop("duration_ms"), int)
-    assert batch.results[0].output == (
-        "exit 0\n"
-        "compressed: raw stdout\n"
-        "[stderr]\n"
-        "compressed: raw stderr\n"
-        f"[compressed; full: {raw_output_path}]"
-    )
+    assert batch.results[0].output == ("exit 0\n    raw stdout\n[stderr]\nraw stderr")
     assert result == {
-        "stdout": "compressed: raw stdout",
-        "stderr": "compressed: raw stderr",
-        "stdout_compressed": True,
-        "stderr_compressed": True,
+        "stdout": "    raw stdout",
+        "stderr": "raw stderr",
         "exit_code": 0,
     }
-    assert notice.startswith("Output compressed")
-    assert "raw_output_path" in notice
-    assert raw_output_path not in notice
 
 
 def test_shell_tool_uses_configured_bootstrap_and_executable(
@@ -460,17 +428,12 @@ def test_shell_tool_uses_configured_bootstrap_and_executable(
     monkeypatch.chdir(tmp_path)
     seen: dict[str, object] = {}
 
-    def fake_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+    def fake_run(*args: object, **kwargs: object) -> dict[str, object]:
         seen["args"] = args
         seen["kwargs"] = kwargs
-        return subprocess.CompletedProcess(
-            args=cast(Any, args[0]),
-            returncode=0,
-            stdout=b"ok\n",
-            stderr=b"",
-        )
+        return {"exit_code": 0, "stdout": "ok\n", "stderr": ""}
 
-    monkeypatch.setattr(shell_tool.subprocess, "run", fake_run)
+    monkeypatch.setattr(shell_tool, "_run_interruptible", fake_run)
     monkeypatch.setenv(shell_tool.SHELL_BOOTSTRAP_ENV, "/sandbox shell/env")
     monkeypatch.setenv(shell_tool.SHELL_EXECUTABLE_ENV, "/bin/bash")
 
@@ -478,9 +441,8 @@ def test_shell_tool_uses_configured_bootstrap_and_executable(
         {
             "command": "bun --version",
             "intent": "Check bun version",
-            "compression": False,
         },
-        Mock(),
+        ToolContext(),
     )
 
     assert result["exit_code"] == 0
@@ -488,144 +450,20 @@ def test_shell_tool_uses_configured_bootstrap_and_executable(
     assert seen["args"] == (". '/sandbox shell/env'; bun --version",)
     kwargs = seen["kwargs"]
     assert isinstance(kwargs, dict)
-    assert kwargs["shell"] is True
-    assert kwargs["executable"] == "/bin/bash"
+    assert kwargs["shell_executable"] == "/bin/bash"
 
 
-def test_execute_tool_calls_serializes_truncated_apply_patch_error(
-    monkeypatch,
-) -> None:
-    def raise_long_error(path: Path, diff: str | None) -> None:
-        del path, diff
-        raise ValueError(f"start-{'x' * (MAX_OUTPUT_CHARS + 200)}-end")
-
-    monkeypatch.setattr(apply_patch_tool, "_create_file", raise_long_error)
-    monkeypatch.setattr(
-        tool_runtime,
-        "get_tool_handler",
-        lambda name: apply_patch_tool.handle if name == "apply_patch" else None,
-    )
-
-    batch = tool_runtime.execute_tool_calls(
-        [
-            ToolCall(
-                call_id="call_1",
-                name="apply_patch",
-                arguments={
-                    "patch": (
-                        "*** Begin Patch\n"
-                        "*** Add File: notes/example.txt\n"
-                        "+hello\n"
-                        "*** End Patch"
-                    ),
-                },
-            )
-        ],
-        max_workers=1,
-    )
-
-    payload = batch.results[0].payload
-    result = payload["result"]
-
-    assert payload["ok"] is True
-    assert result["status"] == "failed"
-    assert len(result["error"]) <= MAX_OUTPUT_CHARS
-    assert result["error"].startswith("start-")
-    assert result["error"].endswith("-end")
-    assert "chars omitted" in result["error"]
-
-
-def test_execute_tool_calls_keeps_apply_patch_display_metadata_out_of_output(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_direct_patch_call_is_unregistered(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    target = tmp_path / "notes.txt"
-    target.write_text("alpha\nbeta\ngamma", encoding="utf-8")
-    monkeypatch.setattr(
-        tool_runtime,
-        "get_tool_handler",
-        lambda name: apply_patch_tool.handle if name == "apply_patch" else None,
-    )
-
-    batch = tool_runtime.execute_tool_calls(
-        [
-            ToolCall(
-                call_id="call_1",
-                name="apply_patch",
-                arguments={
-                    "patch": (
-                        "*** Begin Patch\n"
-                        "*** Update File: notes.txt\n"
-                        "@@\n"
-                        " beta\n"
-                        "-gamma\n"
-                        "+GAMMA\n"
-                        "*** End Patch"
-                    ),
-                },
-            )
-        ],
-        max_workers=1,
-    )
-
-    payload = batch.results[0].payload
-
-    assert "diff_line_numbers" not in payload["result"]
-    assert batch.results[0].display_metadata == {
-        "operation_type": "update_file",
-        "path": "notes.txt",
-        "diff": "@@\n beta\n-gamma\n+GAMMA",
-        "diff_line_numbers": [
-            {"old": None, "new": None},
-            {"old": 2, "new": 2},
-            {"old": 3, "new": None},
-            {"old": None, "new": 3},
-        ],
-    }
-
-
-def test_execute_tool_calls_accepts_apply_patch_freeform_input(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        tool_runtime,
-        "get_tool_handler",
-        lambda name: apply_patch_tool.handle if name == "apply_patch" else None,
-    )
-    monkeypatch.setattr(
-        tool_runtime,
-        "get_tool_spec",
-        lambda name: apply_patch_tool.SPEC if name == "apply_patch" else None,
-    )
-
     call = ToolCall(
         call_id="call_1",
         name="apply_patch",
         arguments="*** Begin Patch\n*** Add File: notes.txt\n+hello\n*** End Patch",
         kind="custom",
     )
-    tracer = Mock()
-    batch = tool_runtime.execute_tool_calls(
-        [call], max_workers=1, context=ToolContext(tracer=tracer)
-    )
-
-    assert batch.results[0].output == (
-        "Success. Updated the following files:\nA notes.txt\n"
-    )
-    assert tool_runtime.to_function_call_output_items(batch.results, [call]) == [
-        {
-            "type": "custom_tool_call_output",
-            "call_id": "call_1",
-            "output": "Success. Updated the following files:\nA notes.txt\n",
-        }
-    ]
-    assert tracer.log_tool_call.call_args.kwargs["tool_output"] == (
-        "Success. Updated the following files:\nA notes.txt\n"
-    )
-    assert (tmp_path / "notes.txt").read_text(encoding="utf-8") == "hello"
+    batch = tool_runtime.execute_tool_calls([call], max_workers=1)
+    assert batch.had_errors
+    assert not (tmp_path / "notes.txt").exists()
 
 
 def test_to_function_call_output_items_uses_custom_output_for_freeform_calls() -> None:
@@ -648,39 +486,6 @@ def test_to_function_call_output_items_uses_custom_output_for_freeform_calls() -
             "output": '{"ok": true}',
         }
     ]
-
-
-def test_execute_tool_calls_formats_apply_patch_freeform_failure(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        tool_runtime,
-        "get_tool_handler",
-        lambda name: apply_patch_tool.handle if name == "apply_patch" else None,
-    )
-    monkeypatch.setattr(
-        tool_runtime,
-        "get_tool_spec",
-        lambda name: apply_patch_tool.SPEC if name == "apply_patch" else None,
-    )
-
-    batch = tool_runtime.execute_tool_calls(
-        [
-            ToolCall(
-                call_id="call_1",
-                name="apply_patch",
-                arguments="*** Add File: notes.txt\n+hello",
-                kind="custom",
-            )
-        ],
-        max_workers=1,
-    )
-
-    assert batch.had_errors is True
-    assert batch.results[0].is_error is True
-    assert batch.results[0].output == "patch must start with '*** Begin Patch'."
 
 
 def test_execute_tool_calls_passes_runtime_context_to_handler(monkeypatch) -> None:

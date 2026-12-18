@@ -59,19 +59,16 @@ def _make_settings(**overrides: object) -> Settings:
     return Settings(**defaults)
 
 
-def test_google_provider_advertises_simple_edit_tools_only() -> None:
+def test_google_provider_advertises_shell_first_tools() -> None:
     provider = GoogleProvider(_make_settings())
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "apply_patch" not in tool_names
-    assert "replace_in_file" in tool_names
-    assert "write_file" in tool_names
-    assert "read_web_url" in tool_names
-    assert "web_search" in tool_names
+    assert tool_names == {"shell", "read_media", "sub_agent"}
 
 
-def test_google_provider_hides_web_tools_without_web_group() -> None:
-    provider = GoogleProvider(_make_settings(allowed_tools=("read",)))
+def test_google_provider_hides_web_tools_when_not_selected() -> None:
+    provider = GoogleProvider(_make_settings(allowed_tools=("read_media",)))
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "read_web_url" not in tool_names
@@ -331,12 +328,10 @@ def test_google_provider_exposes_shell_required_schema() -> None:
     shell_tool = next(tool for tool in provider._tools if tool["name"] == "shell")
 
     assert shell_tool["parameters"]["required"] == ["intent", "command"]
-    assert shell_tool["parameters"]["properties"]["compression"] == {
-        "type": "boolean",
-        "description": (
-            "Whether to compress stdout/stderr before returning output. "
-            "Defaults to true."
-        ),
+    assert set(shell_tool["parameters"]["properties"]) == {
+        "intent",
+        "command",
+        "async_after_ms",
     }
 
 
@@ -1428,14 +1423,14 @@ def test_google_execute_tool_calls_serializes_image_attachments(
 
 
 def test_google_web_search_tool_included_when_enabled() -> None:
-    provider = GoogleProvider(_make_settings())
+    provider = GoogleProvider(_make_settings(allowed_tools=("web_search",)))
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "web_search" in tool_names
     assert {"type": "google_search"} not in provider._tools
 
 
-def test_google_web_search_tool_excluded_without_web_group() -> None:
-    provider = GoogleProvider(_make_settings(allowed_tools=("read",)))
+def test_google_web_search_tool_excluded_when_not_selected() -> None:
+    provider = GoogleProvider(_make_settings(allowed_tools=("read_media",)))
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "web_search" not in tool_names
     assert {"type": "google_search"} not in provider._tools

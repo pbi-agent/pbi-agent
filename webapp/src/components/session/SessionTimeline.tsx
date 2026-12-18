@@ -453,6 +453,7 @@ const KNOWN_TOOL_NAMES = new Set([
   "apply_patch",
   "ask_user",
   "explore_workspace",
+  "read_media",
   "read_web_url",
   "replace_in_file",
   "shell",
@@ -500,6 +501,7 @@ function friendlyToolName(toolName: string) {
     apply_patch: "Edit",
     ask_user: "Ask user",
     explore_workspace: "Explore",
+    read_media: "Read media",
     read_web_url: "Read webpage",
     replace_in_file: "Update",
     shell: "Command",
@@ -527,7 +529,7 @@ function toolItemStatus(toolItem: TimelineToolGroupEntry): string | null {
 type ToolCategory = "read" | "search" | "list" | "shell" | "edit" | "sub-agent" | "question" | "other";
 
 function categorizeTool(toolName: string): ToolCategory {
-  if (["explore_workspace", "read_web_url"].includes(toolName)) return "read";
+  if (["explore_workspace", "read_media", "read_web_url"].includes(toolName)) return "read";
   if (["web_search", "grep", "glob", "search"].includes(toolName)) return "search";
   if (["list", "ls"].includes(toolName)) return "list";
   if (toolName === "shell") return "shell";
@@ -1009,6 +1011,8 @@ function buildWorkingGroups(items: WorkItem[], showSubAgentCards: boolean): Work
 
 function toolSubtitle(entry: ToolListEntry) {
   const args = objectValue(entry.entry.metadata?.arguments);
+  const task = entry.label === "sub_agent" && stringValue(args?.task)?.trim();
+  if (task) return task;
   const intent = stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent);
   if (intent?.trim()) return intent.trim();
 
@@ -1038,11 +1042,13 @@ function inspectedImages(items: WorkItem[]): ToolImage[] {
     if (item.kind !== "tool_group") continue;
     for (const entry of toolEntriesForGroup(item)) {
       const name = normalizeToolNameCandidate(entry.label);
-      if (name !== "explore_workspace") continue;
-      if (entry.entry.metadata?.success === false) continue;
-      const result = objectValue(entry.entry.metadata?.result);
-      const path = stringValue(result?.path);
-      if (!path || !stringValue(result?.mime_type)) continue;
+      if (name !== "read_media" && name !== "explore_workspace") continue;
+      const metadata = entry.entry.metadata;
+      if (metadata?.success === false || entry.status === "failed") continue;
+      const result = objectValue(metadata?.result);
+      if (!stringValue(result?.mime_type)?.startsWith("image/")) continue;
+      const path = stringValue(result?.path) ?? stringValue(objectValue(metadata?.arguments)?.path);
+      if (!path) continue;
       images.push({ key: entry.key, path });
     }
   }

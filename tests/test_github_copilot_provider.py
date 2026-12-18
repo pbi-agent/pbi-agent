@@ -107,7 +107,7 @@ def _make_settings(**overrides: object) -> Settings:
     return Settings(**defaults)
 
 
-def test_github_copilot_responses_provider_advertises_simple_edit_tools_only() -> None:
+def test_github_copilot_responses_provider_advertises_shell_first_tools() -> None:
     provider = GitHubCopilotProvider(_make_settings())
 
     tool_names = {
@@ -116,14 +116,13 @@ def test_github_copilot_responses_provider_advertises_simple_edit_tools_only() -
         if "name" in tool  # type: ignore[attr-defined]
     }
     assert "apply_patch" not in tool_names
-    assert "replace_in_file" in tool_names
-    assert "write_file" in tool_names
-    assert "read_web_url" in tool_names
-    assert "web_search" in tool_names
+    assert tool_names == {"shell", "read_media", "sub_agent"}
 
 
-def test_github_copilot_provider_includes_web_tools_with_web_group() -> None:
-    provider = GitHubCopilotProvider(_make_settings(allowed_tools=("web",)))
+def test_github_copilot_provider_includes_web_tools_when_selected() -> None:
+    provider = GitHubCopilotProvider(
+        _make_settings(allowed_tools=("web_search", "read_web_url"))
+    )
 
     tool_names = {
         tool["name"]
@@ -149,7 +148,7 @@ def test_github_copilot_provider_forwards_runtime_settings_to_delegate() -> None
     assert "explore_workspace" not in tool_names
 
 
-def test_github_copilot_chat_provider_advertises_simple_edit_tools_only() -> None:
+def test_github_copilot_chat_provider_advertises_shell_first_tools() -> None:
     provider = GitHubCopilotProvider(_make_settings(model="claude-sonnet-4"))
 
     tool_names = {
@@ -157,8 +156,8 @@ def test_github_copilot_chat_provider_advertises_simple_edit_tools_only() -> Non
         for tool in provider._delegate._tools  # type: ignore[attr-defined]
     }
     assert "apply_patch" not in tool_names
-    assert "replace_in_file" in tool_names
-    assert "write_file" in tool_names
+    assert {"shell", "read_media", "sub_agent"} <= tool_names
+    assert not {"replace_in_file", "write_file", "explore_workspace"} & tool_names
 
 
 def test_github_copilot_openai_model_uses_responses_headers_and_omits_max_tokens(
@@ -392,7 +391,7 @@ data: {"type":"response.completed","response":{"id":"resp_2","model":"gpt-5.4","
 
 def test_github_copilot_chat_provider_applies_interactive_tool_exclusions() -> None:
     provider = GitHubCopilotProvider(
-        _make_settings(model="claude-sonnet-4", allowed_tools=("read", "shell")),
+        _make_settings(model="claude-sonnet-4", allowed_tools=("read_media", "shell")),
         excluded_tools={"ask_user"},
     )
 

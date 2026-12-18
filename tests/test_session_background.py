@@ -23,7 +23,6 @@ def _start(background: RunBackgroundTasks, command: str) -> str:
         working_directory=".",
         shell_executable=None,
         timeout_ms=10_000,
-        compression=False,
         tool_call_id=None,
     )
     return task.task_id

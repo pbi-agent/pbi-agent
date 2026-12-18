@@ -32,8 +32,7 @@ from pbi_agent.frontmatter import FrontmatterParseError, parse_simple_frontmatte
 from pbi_agent.models.capabilities import reasoning_capabilities_for_model
 from pbi_agent.models.messages import context_window_for_model
 from pbi_agent.tools.availability import (
-    BUILTIN_TOOL_CATEGORIES,
-    UI_ONLY_TOOL_CATEGORIES,
+    CONFIGURABLE_TOOL_NAMES,
 )
 
 DEFAULT_RESPONSES_URL = "https://api.openai.com/v1/responses"
@@ -122,10 +121,6 @@ RESERVED_COMMAND_ALIASES = frozenset(
     }
 )
 PROJECT_COMMANDS_DIR = Path(".agents") / "commands"
-COMMAND_ONLY_ALLOWED_TOOLS = frozenset(UI_ONLY_TOOL_CATEGORIES)
-COMMAND_ALLOWED_TOOL_ALIASES = {
-    "ask_user": "ask-user",
-}
 
 
 class ConfigError(ValueError):
@@ -280,7 +275,7 @@ class Settings:
         ):
             allowed = ", ".join(OPENAI_SERVICE_TIERS)
             raise ConfigError(f"--service-tier must be one of: {allowed}.")
-        _validate_allowed_tools(self.allowed_tools, error_prefix="--allowed-tools")
+        validate_allowed_tools(self.allowed_tools, error_prefix="--allowed-tools")
 
     def redacted(self) -> dict[str, str | int | bool | list[str] | None]:
         return {
@@ -438,7 +433,7 @@ class ModelProfileConfig:
         ):
             allowed = ", ".join(OPENAI_SERVICE_TIERS)
             raise ConfigError(f"--service-tier must be one of: {allowed}.")
-        _validate_allowed_tools(
+        validate_allowed_tools(
             self.allowed_tools,
             error_prefix="Model profile tool availability",
         )
@@ -476,11 +471,9 @@ class CommandConfig:
             )
         if not self.instructions:
             raise ConfigError("Command instructions cannot be empty.")
-        self.allowed_tools = _normalize_command_allowed_tools(self.allowed_tools)
-        _validate_allowed_tools(
+        validate_allowed_tools(
             self.allowed_tools,
             error_prefix="Command tool availability",
-            extra_allowed_tools=COMMAND_ONLY_ALLOWED_TOOLS,
         )
 
 
@@ -601,39 +594,23 @@ def parse_csv_setting(value: str | None) -> tuple[str, ...] | None:
     return tuple(item.strip() for item in value.split(",") if item.strip())
 
 
-def _normalize_command_allowed_tools(
-    allowed_tools: tuple[str, ...] | None,
-) -> tuple[str, ...] | None:
-    if allowed_tools is None:
-        return None
-    return tuple(
-        COMMAND_ALLOWED_TOOL_ALIASES.get(tool_name, tool_name)
-        for tool_name in allowed_tools
-    )
-
-
-def _validate_allowed_tools(
-    allowed_tools: tuple[str, ...] | None,
-    *,
-    error_prefix: str,
-    extra_allowed_tools: frozenset[str] = frozenset(),
-) -> None:
-    allowed_tool_names = set(BUILTIN_TOOL_CATEGORIES) | set(extra_allowed_tools)
-    unknown_tools = sorted(set(allowed_tools or ()) - allowed_tool_names)
-    if unknown_tools:
-        allowed = ", ".join(sorted(allowed_tool_names))
-        raise ConfigError(
-            f"{error_prefix} has unknown tools: "
-            f"{', '.join(unknown_tools)}. Allowed tools: {allowed}."
-        )
-
-
 def validate_allowed_tools(
     allowed_tools: tuple[str, ...] | None,
     *,
     error_prefix: str,
 ) -> None:
-    _validate_allowed_tools(allowed_tools, error_prefix=error_prefix)
+    unknown_tools = sorted(set(allowed_tools or ()) - CONFIGURABLE_TOOL_NAMES)
+    if unknown_tools:
+        allowed = ", ".join(sorted(CONFIGURABLE_TOOL_NAMES))
+        hint = (
+            " Remove ask_user and use Interactive mode in chat instead."
+            if "ask_user" in unknown_tools
+            else ""
+        )
+        raise ConfigError(
+            f"{error_prefix} has unknown tools: "
+            f"{', '.join(unknown_tools)}. Allowed tools: {allowed}.{hint}"
+        )
 
 
 def _config_sort_key(
@@ -741,22 +718,15 @@ def parse_command_markdown(content: str) -> tuple[str, dict[str, str]]:
             metadata["model_profile_id"] = stripped_profile_id
         else:
             metadata.pop("model_profile_id", None)
-    value = metadata.get("allowed_tools")
-    if isinstance(value, str):
-        parsed = _normalize_command_allowed_tools(parse_csv_setting(value))
-        metadata["allowed_tools"] = ",".join(parsed or ())
-    for key in ("skills", "sub_agents"):
+    for key in ("allowed_tools", "skills", "sub_agents"):
         value = metadata.get(key)
         if isinstance(value, str):
             parsed = parse_csv_setting(value)
             metadata[key] = ",".join(parsed or ())
     try:
-        _validate_allowed_tools(
-            _normalize_command_allowed_tools(
-                parse_csv_setting(metadata.get("allowed_tools"))
-            ),
+        validate_allowed_tools(
+            parse_csv_setting(metadata.get("allowed_tools")),
             error_prefix="Command tool availability",
-            extra_allowed_tools=COMMAND_ONLY_ALLOWED_TOOLS,
         )
     except ConfigError as exc:
         raise CommandManifestError(str(exc)) from exc
@@ -1723,7 +1693,7 @@ def resolve_runtime(args: argparse.Namespace) -> ResolvedRuntime:
         )
         or _env_bool(HOOK_TRUST_BYPASS_ENV),
     )
-    _validate_allowed_tools(settings.allowed_tools, error_prefix="--allowed-tools")
+    validate_allowed_tools(settings.allowed_tools, error_prefix="--allowed-tools")
     return ResolvedRuntime(
         settings=settings,
         provider_id=resolved_provider_id,
@@ -2175,6 +2145,14 @@ def _profile_from_payload(
         compact_tool_output_max_chars=_optional_int(
             payload.get("compact_tool_output_max_chars")
         ),
+    )
+    # Do not silently drop a restricted profile and fall back to core tools.
+    if payload.get("allowed_tools") is not None and profile.allowed_tools is None:
+        raise ConfigError(
+            f"Model profile {profile.id!r}: allowed_tools must contain tool names."
+        )
+    validate_allowed_tools(
+        profile.allowed_tools, error_prefix=f"Model profile {profile.id!r}"
     )
     try:
         profile.validate(provider_kind=provider_kind)

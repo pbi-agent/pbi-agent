@@ -1,78 +1,16 @@
-"""``background_task`` tool - list, inspect, read, send input to, and kill tasks."""
+"""Internal task operations used by the standalone pbi-task shell helper."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from pbi_agent.tools.background_tasks import read_task_output
-from pbi_agent.tools.model_output import render_background_task_output
 from pbi_agent.tools.shell import _background_manager
-from pbi_agent.tools.types import ToolContext, ToolSpec
+from pbi_agent.tools.types import ToolContext
 
 _ACTIONS = ("list", "status", "output", "input", "kill")
 DEFAULT_INPUT_WAIT_MS = 1_000
 MAX_INPUT_WAIT_MS = 30_000
-
-SPEC = ToolSpec(
-    name="background_task",
-    description=(
-        "Manage background tasks (started with `run_in_background` or moved "
-        "there after `yield_time_ms`): list, status, read new output, send "
-        "input to a `tty` task, or kill one."
-    ),
-    prompt_usage=(
-        "Use `background_task` to list, inspect, read new output of, send "
-        "input to, or kill background tasks; never to run commands. `output` "
-        "and `input` return only output not shown yet."
-    ),
-    parameters_schema={
-        "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": list(_ACTIONS),
-                "description": (
-                    "`list` all tasks, or `status`/`output`/`input`/`kill` one "
-                    "task given by `task_id`."
-                ),
-            },
-            "task_id": {
-                "type": "string",
-                "description": (
-                    "Task id from `shell`/`sub_agent`. Required except for list."
-                ),
-            },
-            "chars": {
-                "type": "string",
-                "description": (
-                    "For `input`: text to type into the task's terminal (tasks "
-                    "started with `tty: true`). Include `\\n` to press Enter; "
-                    "`\\u0003` is Ctrl-C, `\\u0004` is Ctrl-D. Empty string "
-                    "just waits for new output."
-                ),
-            },
-            "wait_ms": {
-                "type": "integer",
-                "description": (
-                    "For `input`: max wait for new output, in ms. Returns early "
-                    "once output settles or the task exits. Default 1 000, "
-                    "maximum 30 000."
-                ),
-            },
-            "from_start": {
-                "type": "boolean",
-                "description": (
-                    "For `output`: re-read all retained output instead of only "
-                    "new output."
-                ),
-            },
-        },
-        "required": ["action"],
-        "additionalProperties": False,
-    },
-    is_destructive=True,
-    render_output=render_background_task_output,
-)
 
 
 def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:

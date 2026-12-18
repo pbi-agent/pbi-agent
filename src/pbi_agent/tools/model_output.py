@@ -141,20 +141,23 @@ def shell_output_tags(payload: dict[str, Any]) -> str | None:
         tags.append("compressed")
     if payload.get("stdout_truncated") or payload.get("stderr_truncated"):
         tags.append("truncated")
-    if payload.get("stdout_middle_dropped") or payload.get("stderr_middle_dropped"):
+    dropped = payload.get("stdout_middle_dropped") or payload.get(
+        "stderr_middle_dropped"
+    )
+    if dropped:
         tags.append("middle dropped")
     earlier = payload.get("earlier_chars")
     if isinstance(earlier, int) and earlier > 0:
         tags.append(f"{earlier} earlier chars already shown")
     raw_path = payload.get("raw_output_path")
     if raw_path:
-        tags.append(f"full: {raw_path}")
-    elif (
-        tags
-        and payload.get("status") == "running"
-        and ("compressed" in tags or "truncated" in tags)
-    ):
-        tags.append("full output saved when the task finishes")
+        partial = dropped and not payload.get("raw_output_complete")
+        tags.append(f"{'retained' if partial else 'full'}: {raw_path}")
+    elif dropped or "compressed" in tags or "truncated" in tags:
+        if payload.get("status") == "running":
+            tags.append("check for log on completion")
+        elif payload.get("notice"):
+            tags.append("log unavailable")
     if not tags:
         return None
     return f"[{'; '.join(tags)}]"
@@ -164,6 +167,18 @@ def render_shell_output(payload: Any) -> str:
     """Render a shell-shaped payload: status line, stdout, stderr, notice."""
     if not isinstance(payload, dict):
         return render_generic(payload)
+    tasks = payload.get("tasks")
+    if isinstance(tasks, list):
+        if not tasks:
+            return "(no background tasks)"
+        return "\n".join(_background_task_line(task) for task in tasks)
+    if "task_id" in payload and "status" in payload:
+        if payload.get("kill_requested") and payload["status"] == "running":
+            return f"kill requested {payload['task_id']}"
+        if payload.get("kind") == "sub_agent" and "stdout" not in payload:
+            return _background_task_line(payload)
+    if isinstance(payload.get("operations"), list):
+        return render_generic(payload["operations"])
     has_streams = "stdout" in payload or "stderr" in payload
     error = payload.get("error")
     if not has_streams and "exit_code" not in payload and "status" not in payload:
@@ -218,19 +233,6 @@ def render_sub_agent_output(payload: Any) -> str:
 
 def render_background_task_output(payload: Any) -> str:
     """Render ``background_task`` results (list, status, output, input, kill)."""
-    if not isinstance(payload, dict):
-        return render_generic(payload)
-    tasks = payload.get("tasks")
-    if isinstance(tasks, list):
-        if not tasks:
-            return "(no background tasks)"
-        return "\n".join(_background_task_line(task) for task in tasks)
-    if "task_id" in payload and "status" in payload:
-        if payload.get("kill_requested") and payload["status"] == "running":
-            return f"kill requested {payload['task_id']}"
-        if payload.get("kind") == "sub_agent" and "stdout" not in payload:
-            return _background_task_line(payload)
-        return render_shell_output(payload)
     return render_shell_output(payload)
 
 

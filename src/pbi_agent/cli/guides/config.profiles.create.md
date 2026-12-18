@@ -25,7 +25,7 @@ Unset optional fields are stored empty, and the provider or runtime default appl
 - `--reasoning-mode {standard,pro}`: OpenAI Responses reasoning mode; provider kind must be `openai` and the model (and sub-agent model) must support it.
 - `--max-tokens MAX_TOKENS`: output token cap, >= 1 (runtime default 16384).
 - `--service-tier {auto,default,flex,priority}`: OpenAI service tier; provider kind must be `openai`.
-- `--allowed-tools ALLOWED_TOOLS`: comma-separated built-in tool groups: `read`, `write`, `web`, `sub-agent`, `shell`. Unset allows all; an empty string allows none of them.
+- `--allowed-tools ALLOWED_TOOLS`: comma-separated built-in tool names: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`. Unset selects the defaults; an empty string allows none of them.
 - `--max-tool-workers MAX_TOOL_WORKERS`: parallel tool workers, >= 1 (default 4).
 - `--max-retries MAX_RETRIES`: retries for transient provider errors, >= 0 (default 3).
 - `--compact-threshold COMPACT_THRESHOLD`: context-token compaction threshold, >= 0; `0` disables (default: 90% of the model context window).
@@ -39,8 +39,8 @@ Unset optional fields are stored empty, and the provider or runtime default appl
 pbi-agent config profiles create --name default --provider-id openai-main
 # Analysis profile with an explicit ID and sub-agent model
 pbi-agent config profiles create --name "Deep Analysis" --id analysis --provider-id openai-main --model gpt-5.4 --sub-agent-model gpt-5.4-mini --reasoning-effort xhigh
-# Read-only profile: no write or shell tools
-pbi-agent config profiles create --name readonly --provider-id anthropic-main --allowed-tools read,web
+# Web research profile without local shell access
+pbi-agent config profiles create --name research --provider-id anthropic-main --allowed-tools read_web_url,web_search
 ```
 
 ## Workflows
@@ -60,4 +60,4 @@ pbi-agent config profiles create --name readonly --provider-id anthropic-main --
   `Profile 'analysis' already exists.`, `Unknown provider ID 'x'.`, or a
   reasoning mode / service tier used with a non-OpenAI provider.
 - An existing default is not replaced; run `select` to switch it.
-- Unknown `--allowed-tools` groups are rejected; `ask-user` is not a profile group.
+- Unknown tool names are rejected.

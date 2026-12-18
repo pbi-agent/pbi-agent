@@ -17,7 +17,7 @@ pbi-agent [GLOBAL OPTIONS] run -p PROMPT [--image IMAGES] [--project-dir PROJECT
 - `--session-id SESSION_ID`: resume a saved session. The run then uses that session's recorded directory instead of `--project-dir`.
 - `--include-tool-history`: with `--session-id`, also replay prior tool calls and results into the model context (default: user and assistant messages only).
 - `--show-steps`: print everything (welcome panel, thinking, tool calls, sub-agents, usage). Default: only the final response.
-- `--allowed-tools ALLOWED_TOOLS`: comma-separated built-in tool groups to allow for this run: `read`, `write`, `web`, `sub-agent`, `shell`. Replaces the profile's tool visibility for this run; groups not listed are disabled.
+- `--allowed-tools ALLOWED_TOOLS`: comma-separated built-in tool names to allow for this run: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`. Replaces the profile's tool visibility for this run; tools not listed are disabled.
 
 ## Examples
 ```bash
@@ -33,8 +33,8 @@ pbi-agent run -p "Read the text in this screenshot." --image docs/screenshot.png
 # Resume a session with its tool history
 pbi-agent run --session-id 3f2a9c1e --include-tool-history -p "Continue from the files you inspected."
 
-# Read-only style run in a sub-package without shell or write tools
-pbi-agent run --project-dir packages/api --allowed-tools read,web -p "Explain the request flow."
+# Shell-only run in a sub-package (includes write access)
+pbi-agent run --project-dir packages/api --allowed-tools shell -p "Explain the request flow."
 ```
 
 ## Workflows
@@ -50,7 +50,7 @@ pbi-agent run --project-dir packages/api --allowed-tools read,web -p "Explain th
 
 ## Pitfalls
 - Global options go before `run`: `pbi-agent --model gpt-5.4 run -p "..."`. `pbi-agent run --model ...` is a usage error (exit 2).
-- Exit codes: 0 success; 4 the turn finished but at least one tool call errored; 1 runtime/provider error, missing project directory, or unknown `--session-id`; 2 usage or configuration error (for example a missing API key or an unknown `--allowed-tools` group); 130 on Ctrl+C.
+- Exit codes: 0 success; 4 the turn finished but at least one tool call errored; 1 runtime/provider error, missing project directory, or unknown `--session-id`; 2 usage or configuration error (for example a missing API key or an unknown `--allowed-tools` name); 130 on Ctrl+C.
 - Without `--show-steps`, stdout is just the final response followed by `session_id=<id>`; warnings (such as unreviewed hooks) go to stderr.
 - Project hooks that are new or modified since review only produce a warning; use `pbi-agent hooks` to review them. The global `--dangerously-bypass-hook-trust` runs them without review.
 - Session directories are stored lowercased. On a case-sensitive filesystem, `--session-id` for a workspace whose path has uppercase letters may fail with `Project directory does not exist`.

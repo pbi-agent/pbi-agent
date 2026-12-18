@@ -29,37 +29,7 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Switch } from "../ui/switch";
-
-const TOOL_VISIBILITY_OPTIONS = [
-  {
-    id: "read",
-    label: "Read",
-    description: "Read files, search workspace content, and view images.",
-  },
-  {
-    id: "write",
-    label: "Write",
-    description: "Apply patches, replace files, and write files.",
-  },
-  {
-    id: "web",
-    label: "Web",
-    description: "Fetch URLs and Firecrawl-backed web_search.",
-  },
-  {
-    id: "sub-agent",
-    label: "Sub-agent",
-    description: "Delegate work to child agents.",
-  },
-  {
-    id: "shell",
-    label: "Shell",
-    description: "Run workspace shell commands.",
-  },
-] as const;
-
-type ToolCategory = (typeof TOOL_VISIBILITY_OPTIONS)[number]["id"];
-const ALL_TOOL_CATEGORIES = TOOL_VISIBILITY_OPTIONS.map((item) => item.id);
+import { CORE_TOOLS, TOOL_VISIBILITY_OPTIONS, type ToolName } from "./builtinTools";
 
 interface FormState {
   name: string;
@@ -71,7 +41,7 @@ interface FormState {
   reasoning_mode: string;
   max_tokens: string;
   service_tier: string;
-  allowed_tools: ToolCategory[];
+  allowed_tools: ToolName[];
   max_tool_workers: string;
   max_retries: string;
   compact_threshold: string;
@@ -92,7 +62,7 @@ function initForm(
       reasoning_mode: profile.reasoning_mode ?? "",
       max_tokens: profile.max_tokens?.toString() ?? "",
       service_tier: profile.service_tier ?? "",
-      allowed_tools: normalizeToolCategories(profile.allowed_tools),
+      allowed_tools: normalizeToolNames(profile.allowed_tools),
       max_tool_workers: profile.max_tool_workers?.toString() ?? "",
       max_retries: profile.max_retries?.toString() ?? "",
       compact_threshold: profile.compact_threshold?.toString() ?? "",
@@ -108,7 +78,7 @@ function initForm(
     reasoning_mode: "",
     max_tokens: "",
     service_tier: "",
-    allowed_tools: [...ALL_TOOL_CATEGORIES],
+    allowed_tools: [...CORE_TOOLS],
     max_tool_workers: "",
     max_retries: "",
     compact_threshold: "",
@@ -125,7 +95,7 @@ export type ProfilePayload = {
   reasoning_mode?: string | null;
   max_tokens?: number | null;
   service_tier?: string | null;
-  allowed_tools?: ToolCategory[] | null;
+  allowed_tools?: ToolName[] | null;
   max_tool_workers?: number | null;
   max_retries?: number | null;
   compact_threshold?: number | null;
@@ -146,11 +116,11 @@ function toInt(s: string): number | null {
   return isNaN(n) ? null : n;
 }
 
-function normalizeToolCategories(
+function normalizeToolNames(
   allowedTools: string[] | null | undefined,
-): ToolCategory[] {
+): ToolName[] {
   if (allowedTools === null || allowedTools === undefined) {
-    return [...ALL_TOOL_CATEGORIES];
+    return [...CORE_TOOLS];
   }
   const allowed = new Set(allowedTools);
   return TOOL_VISIBILITY_OPTIONS.filter((item) => allowed.has(item.id)).map(
@@ -158,13 +128,16 @@ function normalizeToolCategories(
   );
 }
 
-function serializeToolCategories(
-  allowedTools: ToolCategory[],
-): ToolCategory[] | null {
+function serializeToolNames(
+  allowedTools: ToolName[],
+): ToolName[] | null {
   const selected = TOOL_VISIBILITY_OPTIONS.filter((item) =>
     allowedTools.includes(item.id),
   ).map((item) => item.id);
-  return selected.length === ALL_TOOL_CATEGORIES.length ? null : selected;
+  return selected.length === CORE_TOOLS.length &&
+    CORE_TOOLS.every((name) => selected.includes(name))
+    ? null
+    : selected;
 }
 
 function formatModelLabel(model: ProviderModelView): string {
@@ -397,13 +370,13 @@ export function ModelProfileModal({
     setForm((prev) => ({ ...prev, ...updates }));
   }
 
-  function toggleToolCategory(category: ToolCategory, checked: boolean) {
+  function toggleToolName(name: ToolName, checked: boolean) {
     setForm((prev) => {
       const selected = new Set(prev.allowed_tools);
       if (checked) {
-        selected.add(category);
+        selected.add(name);
       } else {
-        selected.delete(category);
+        selected.delete(name);
       }
       return {
         ...prev,
@@ -631,7 +604,7 @@ export function ModelProfileModal({
       service_tier: kindMeta?.supports_service_tier
         ? form.service_tier || null
         : null,
-      allowed_tools: serializeToolCategories(form.allowed_tools),
+      allowed_tools: serializeToolNames(form.allowed_tools),
       max_tool_workers: toInt(form.max_tool_workers),
       max_retries: toInt(form.max_retries),
       compact_threshold: toInt(form.compact_threshold),
@@ -874,15 +847,15 @@ export function ModelProfileModal({
               <FieldSet>
                 <FieldLegend>Tool visibility</FieldLegend>
                 <FieldDescription>
-                  Select the built-in tool groups this profile can expose.
-                  Clear every group to hide all configurable built-in tools.
+                  Select built-in tools ({form.allowed_tools.length} enabled).
+                  Clear all to disable built-ins. MCP tools are separate.
                 </FieldDescription>
                 <FieldGroup>
                   {TOOL_VISIBILITY_OPTIONS.map((tool) => (
                     <Field key={tool.id} orientation="horizontal">
                       <FieldContent>
                         <FieldLabel htmlFor={`profile-tool-${tool.id}`}>
-                          {tool.label}
+                          {tool.id}
                         </FieldLabel>
                         <FieldDescription>{tool.description}</FieldDescription>
                       </FieldContent>
@@ -890,7 +863,7 @@ export function ModelProfileModal({
                         id={`profile-tool-${tool.id}`}
                         checked={form.allowed_tools.includes(tool.id)}
                         onCheckedChange={(checked) =>
-                          toggleToolCategory(tool.id, checked)
+                          toggleToolName(tool.id, checked)
                         }
                       />
                     </Field>

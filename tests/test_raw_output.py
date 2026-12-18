@@ -86,24 +86,20 @@ def test_purge_old_raw_output_files_handles_missing_dir(tmp_path: Path) -> None:
     )
 
 
-@pytest.mark.parametrize(
-    ("compressed", "truncated", "prefix"),
-    [
-        (False, True, "Output truncated."),
-        (True, False, "Output compressed (some content summarized or omitted)."),
-        (
-            True,
-            True,
-            "Output compressed (some content summarized or omitted) and truncated.",
-        ),
-    ],
-)
-def test_raw_output_notice_reason(
-    compressed: bool, truncated: bool, prefix: str
+@pytest.mark.parametrize("cap", [2, 1024])
+def test_spill_budget_controls_log_completeness(
+    cap: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    notice = raw_output.raw_output_notice(
-        compressed=compressed, truncated=truncated, extra_note="N."
-    )
-    assert notice.startswith(prefix)
-    assert "Full raw output saved to raw_output_path." in notice
-    assert notice.endswith(" N.")
+    from pbi_agent.tools import stream_buffer
+
+    monkeypatch.setattr(raw_output, "raw_output_dir", lambda: tmp_path)
+    monkeypatch.setattr(stream_buffer, "MAX_SPILL_BYTES", cap)
+    stream = stream_buffer.StreamBuffer(head_max=1, tail_max=1, spill=True)
+    stream.append("aβ")
+    stream.append("β\r\nz")
+    path, complete = raw_output.save_streams(stream, stream_buffer.StreamBuffer())
+    assert complete == (cap == 1024)
+    assert path is not None
+    expected = "a\n... 4 chars dropped ...\nz" if cap == 2 else "aββ\r\nz"
+    assert expected.encode() in path.read_bytes()
+    assert list(tmp_path.iterdir()) == [path]

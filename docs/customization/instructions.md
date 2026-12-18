@@ -18,10 +18,7 @@ my-project/
 **When `INSTRUCTIONS.md` is present:**
 
 - Its content becomes the agent's system prompt verbatim.
-- Built-in tools such as `shell`, `apply_patch`, `explore_workspace`,
-  `read_web_url`, `web_search`, and `sub_agent` remain available unless tool
-  visibility is limited by a model profile, command, sub-agent, or
-  `pbi-agent run` flag.
+- [Tool visibility](/tools#availability-controls) is unchanged. The defaults are `shell`, `read_media`, and `sub_agent`.
 - [`AGENTS.md`](/customization/project-rules) project rules are still appended
   if present.
 

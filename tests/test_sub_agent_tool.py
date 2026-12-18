@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from unittest.mock import ANY
+from unittest.mock import ANY, Mock
 
 import pytest
 
 from pbi_agent.agent.session import run_sub_agent_task
+from pbi_agent.agent.tool_runtime import execute_tool_calls
 from pbi_agent.config import ResolvedRuntime, Settings
-from pbi_agent.models.messages import CompletedResponse, TokenUsage
+from pbi_agent.models.messages import CompletedResponse, TokenUsage, ToolCall
 from pbi_agent.session_store import MessageRecord
 from pbi_agent.tools import sub_agent as sub_agent_tool
 from pbi_agent.tools.catalog import ToolCatalog
@@ -202,7 +203,7 @@ class _ProviderStub:
 
 def test_sub_agent_tool_blocks_nested_calls() -> None:
     result = sub_agent_tool.handle(
-        {"task_instruction": "Inspect src"},
+        {"task": "Inspect src"},
         ToolContext(sub_agent_depth=1),
     )
 
@@ -219,7 +220,7 @@ def test_sub_agent_tool_rejects_nested_calls_at_depth_cap(tmp_path) -> None:
     )
 
     result = sub_agent_tool.handle(
-        {"task_instruction": "Inspect src", "agent_type": "fixer"},
+        {"task": "Inspect src", "agent": "fixer"},
         ToolContext(
             sub_agent_depth=2,
             tool_catalog=ToolCatalog.from_builtin_registry(
@@ -288,7 +289,7 @@ def test_sub_agent_tool_allows_scoped_nested_project_agent(
     )
 
     result = sub_agent_tool.handle(
-        {"task_instruction": "Fix lint", "agent_type": "fixer"},
+        {"task": "Fix lint", "agent": "fixer"},
         ToolContext(
             settings=Settings(api_key="test-key", provider="openai", model="gpt-5"),
             display=_ParentDisplay(),
@@ -310,7 +311,7 @@ def test_sub_agent_tool_allows_scoped_nested_project_agent(
     }
 
 
-def test_sub_agent_tool_requires_agent_type_for_scoped_catalog(tmp_path) -> None:
+def test_sub_agent_tool_requires_agent_for_scoped_catalog(tmp_path) -> None:
     from pbi_agent.agents.state import set_agent_enabled
 
     agents_dir = tmp_path / ".agents" / "agents"
@@ -327,19 +328,19 @@ def test_sub_agent_tool_requires_agent_type_for_scoped_catalog(tmp_path) -> None
     sub_agent_spec = tool_catalog.get_spec("sub_agent")
 
     assert sub_agent_spec is not None
-    assert "agent_type" in sub_agent_spec.parameters_schema["required"]
+    assert sub_agent_spec.parameters_schema["required"] == ["task", "agent"]
 
     result = sub_agent_tool.handle(
-        {"task_instruction": "Fix lint"},
+        {"task": "Fix lint"},
         ToolContext(tool_catalog=tool_catalog),
     )
 
     assert result["status"] == "failed"
     assert result["error"]["type"] == "invalid_arguments"
-    assert "'agent_type' is required" in result["error"]["message"]
+    assert "'agent' is required" in result["error"]["message"]
 
 
-def test_sub_agent_tool_passes_agent_type_to_runtime(monkeypatch) -> None:
+def test_sub_agent_tool_traces_public_arguments(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     def fake_run_sub_agent_task(
@@ -367,12 +368,12 @@ def test_sub_agent_tool_passes_agent_type_to_runtime(monkeypatch) -> None:
             parent_session_usage,
             parent_turn_usage,
             sub_agent_depth,
-            parent_tracer,
             workspace_root,
             workspace_directory_key,
         )
         captured["task_instruction"] = task_instruction
         captured["tool_catalog"] = tool_catalog
+        captured["parent_tracer"] = parent_tracer
         captured["agent_type"] = agent_type
         captured["include_context"] = include_context
         captured["parent_tool_call_id"] = parent_tool_call_id
@@ -386,20 +387,19 @@ def test_sub_agent_tool_passes_agent_type_to_runtime(monkeypatch) -> None:
         "pbi_agent.agent.session.run_sub_agent_task", fake_run_sub_agent_task
     )
 
-    result = sub_agent_tool.handle(
-        {
-            "task_instruction": "Review the auth changes",
-            "agent_type": "code-reviewer",
-            "include_context": True,
-        },
-        ToolContext(
+    tracer = Mock()
+    arguments = {"task": "Review the auth changes", "agent": "code-reviewer"}
+    batch = execute_tool_calls(
+        [ToolCall(call_id="call_sub_1", name="sub_agent", arguments=arguments)],
+        max_workers=1,
+        context=ToolContext(
             settings=Settings(api_key="test-key", provider="openai", model="gpt-5"),
             display=_ParentDisplay(),
             session_usage=TokenUsage(model="gpt-5"),
             turn_usage=TokenUsage(model="gpt-5"),
             tool_catalog=ToolCatalog.from_builtin_registry(),
             tool_availability_overridden=True,
-            tool_call_id="call_sub_1",
+            tracer=tracer,
             parent_context=ParentContextSnapshot(
                 provider="openai",
                 continuation_id="resp_parent",
@@ -407,18 +407,18 @@ def test_sub_agent_tool_passes_agent_type_to_runtime(monkeypatch) -> None:
         ),
     )
 
-    assert result == {"status": "completed", "final_output": "done"}
+    assert batch.results[0].output == "done"
+    tracer.log_tool_call.assert_called_once()
+    assert tracer.log_tool_call.call_args.kwargs["tool_input"] == arguments
     assert captured == {
+        "parent_tracer": tracer,
         "parent_tool_call_id": "call_sub_1",
         "task_instruction": "Review the auth changes",
         "tool_catalog": ANY,
         "agent_type": "code-reviewer",
-        "include_context": True,
+        "include_context": False,
         "parent_tool_availability_overridden": True,
-        "parent_context": ParentContextSnapshot(
-            provider="openai",
-            continuation_id="resp_parent",
-        ),
+        "parent_context": None,
     }
 
 
@@ -467,8 +467,8 @@ def test_sub_agent_tool_maps_default_agent_type_to_generalist(monkeypatch) -> No
 
     result = sub_agent_tool.handle(
         {
-            "task_instruction": "Summarize the repo structure",
-            "agent_type": "default",
+            "task": "Summarize the repo structure",
+            "agent": "default",
         },
         ToolContext(
             settings=Settings(api_key="test-key", provider="openai", model="gpt-5"),
@@ -483,11 +483,23 @@ def test_sub_agent_tool_maps_default_agent_type_to_generalist(monkeypatch) -> No
     assert captured["agent_type"] is None
 
 
-def test_sub_agent_tool_rejects_non_boolean_include_context() -> None:
-    result = sub_agent_tool.handle(
-        {"task_instruction": "Inspect src", "include_context": "yes"},
-        ToolContext(),
-    )
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {},
+        {"task": "  "},
+        {"task": 1},
+        {"task": "Inspect src", "agent": False},
+        {"task": "Inspect src", "agent": " "},
+        {"task": "Inspect src", "background": "yes"},
+        {"task": "Inspect src", "include_context": True},
+        {"task": "Inspect src", "agent_type": "reviewer"},
+        {"task": "Inspect src", "run_in_background": True},
+        {"task_instruction": "Inspect src", "intent": "Inspect"},
+    ],
+)
+def test_sub_agent_tool_rejects_invalid_arguments(arguments) -> None:
+    result = sub_agent_tool.handle(arguments, ToolContext())
 
     assert result["status"] == "failed"
     assert result["error"]["type"] == "invalid_arguments"
@@ -599,7 +611,6 @@ def test_run_sub_agent_task_reports_user_interrupt(monkeypatch) -> None:
 def test_run_sub_agent_task_follows_parent_display_interrupt(monkeypatch) -> None:
     """Child displays that know nothing about interrupts (e.g. Telegram) still
     stop when the parent turn is interrupted."""
-    from pbi_agent.models.messages import ToolCall
 
     class _InterruptibleParentDisplay(_ParentDisplay):
         def __init__(self) -> None:
@@ -721,7 +732,7 @@ def test_run_sub_agent_task_uses_parent_checkpoint_for_openai_context_inheritanc
     assert child_provider.request_messages == ["Summarize the repo structure"]
 
 
-def test_run_sub_agent_task_strips_parent_ask_user_tool_group(monkeypatch) -> None:
+def test_run_sub_agent_task_excludes_ask_user(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     def fake_create_provider(
@@ -744,7 +755,7 @@ def test_run_sub_agent_task_strips_parent_ask_user_tool_group(monkeypatch) -> No
             api_key="test-key",
             provider="openai",
             model="gpt-5",
-            allowed_tools=("sub-agent", "ask-user"),
+            allowed_tools=("sub_agent",),
         ),
         _ParentDisplay(),
         parent_session_usage=TokenUsage(model="gpt-5"),
@@ -756,7 +767,7 @@ def test_run_sub_agent_task_strips_parent_ask_user_tool_group(monkeypatch) -> No
     assert result["status"] == "completed"
     captured_settings = captured["settings"]
     assert isinstance(captured_settings, Settings)
-    assert captured_settings.allowed_tools == ("sub-agent",)
+    assert captured_settings.allowed_tools == ("sub_agent",)
     assert "Use `ask_user`" not in str(captured["system_prompt"])
 
 
@@ -1004,7 +1015,7 @@ def test_run_sub_agent_task_enables_scoped_nested_sub_agent_schema_and_prompt(
         assert tool_catalog is not None
         spec = tool_catalog.get_spec("sub_agent")
         assert spec is not None
-        captured["enum"] = spec.parameters_schema["properties"]["agent_type"]["enum"]
+        captured["enum"] = spec.parameters_schema["properties"]["agent"]["enum"]
         return _ProviderStub()
 
     agents_root = tmp_path / ".agents" / "agents"
@@ -1042,7 +1053,7 @@ def test_run_sub_agent_task_enables_scoped_nested_sub_agent_schema_and_prompt(
     assert "<available_sub_agents>" in str(captured["system_prompt"])
     assert "<name>fixer</name>" in str(captured["system_prompt"])
     assert "<name>reviewer</name>" not in str(captured["system_prompt"])
-    assert "without `agent_type` for the default generalist" not in str(
+    assert "without `agent` for the default generalist" not in str(
         captured["system_prompt"]
     )
 
@@ -1164,13 +1175,14 @@ def test_run_sub_agent_task_rejects_unknown_agent_type() -> None:
     assert result["error"]["type"] == "unknown_agent_type"
 
 
-def test_sub_agent_spec_requires_intent_and_exposes_background() -> None:
+def test_sub_agent_spec_requires_only_task_and_exposes_background() -> None:
     schema = sub_agent_tool.build_spec(agent_type_values=("default",)).parameters_schema
-    assert "intent" in schema["required"]
-    assert schema["properties"]["run_in_background"]["type"] == "boolean"
+    assert schema["required"] == ["task"]
+    assert set(schema["properties"]) == {"task", "agent", "background"}
+    assert schema["properties"]["background"]["type"] == "boolean"
 
 
-def test_sub_agent_background_starts_task_and_forwards_intent(
+def test_sub_agent_background_starts_task_and_derives_intent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import threading
@@ -1187,6 +1199,7 @@ def test_sub_agent_background_starts_task_and_forwards_intent(
     def fake_run_sub_agent_task(task_instruction, *args, **kwargs):  # type: ignore[no-untyped-def]
         del args
         captured.update(kwargs)
+        captured["task"] = task_instruction
         kwargs["on_started"]("subagent-7")
         return {"status": "completed", "final_output": "all good"}
 
@@ -1207,9 +1220,8 @@ def test_sub_agent_background_starts_task_and_forwards_intent(
     )
     result = sub_agent_tool.handle(
         {
-            "intent": "Audit auth module",
-            "task_instruction": "Check auth",
-            "run_in_background": True,
+            "task": "  Audit auth\nmodule  ",
+            "background": True,
         },
         context,
     )
@@ -1217,6 +1229,7 @@ def test_sub_agent_background_starts_task_and_forwards_intent(
     assert done.wait(timeout=5)
     task = finished[0]
     assert captured["intent"] == "Audit auth module"
+    assert captured["task"] == "Audit auth\nmodule"
     assert task.kind == "sub_agent"  # type: ignore[attr-defined]
     assert task.sub_agent_id == "subagent-7"  # type: ignore[attr-defined]
     assert task.status == "completed"  # type: ignore[attr-defined]

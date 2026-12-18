@@ -56,7 +56,7 @@ Each sub-agent file must include YAML frontmatter with at least `name` and
 name: reviewer
 description: Review implementation and test coverage.
 model_profile_id: reviewer
-allowed_tools: read,shell
+allowed_tools: shell,read_media
 skills: fastapi,shadcn
 commands: review
 sub_agents: confidence-checker,fixer
@@ -86,18 +86,17 @@ Frontmatter list fields use comma-separated scalar values only, not YAML arrays.
 
 At runtime, discovered sub-agents are appended to the active system prompt as an
 `<available_sub_agents>` catalog. The main agent can then call `sub_agent` with
-`agent_type` set to the discovered `name`. Calling `sub_agent` without
-`agent_type` still uses the built-in generalist child agent unless the active
+`agent` set to the discovered `name`. Calling `sub_agent` without
+`agent` still uses the built-in generalist child agent unless the active
 command or child agent has declared a scoped `sub_agents` list.
 
 Project sub-agents:
 
-- Run in isolated child-agent contexts by default. Set `include_context: true`
-  on the `sub_agent` tool call to inherit the parent conversation context.
+- Run in isolated contexts. Include all necessary context in `task`.
 - Use the same provider as the parent session unless their frontmatter sets
   `model_profile_id`.
 - Can delegate to a nested sub-agent only when their frontmatter sets a scoped
-  `sub_agents` list and the child runtime has the `sub-agent` tool group
+  `sub_agents` list and the child runtime has the `sub_agent` tool
   available. Nested delegation is capped at depth 2, and an agent cannot list
   itself as a nested sub-agent.
 
@@ -108,16 +107,7 @@ You can inspect the discovered catalog without starting a model request:
 
 ## Sub-agent tool visibility
 
-`allowed_tools` uses the same comma-separated built-in tool groups as model
-profiles, `pbi-agent run`, and project commands:
-
-| Tool group | Built-ins |
-| --- | --- |
-| `read` | `explore_workspace` |
-| `write` | `apply_patch`, `replace_in_file`, `write_file` |
-| `web` | `read_web_url`, `web_search` |
-| `sub-agent` | `sub_agent` |
-| `shell` | `shell` |
+`allowed_tools` uses comma-separated tool names, not groups. A child normally has `shell` and `read_media`; delegation requires explicit nesting. Web tools are independent opt-ins: `web_search`, `read_web_url`. Shell access includes edits.
 
 If `allowed_tools` is omitted, the child run inherits the effective tool
 visibility from its selected runtime. If a sub-agent sets `model_profile_id`,
@@ -126,20 +116,12 @@ overrode tool visibility.
 
 If `allowed_tools` is present in the sub-agent frontmatter, it replaces the
 inherited/profile allow-list for that child run only. This is useful for
-specialists such as read-only reviewers:
+specialists such as image reviewers (`allowed_tools: read_media`).
 
-```yaml
----
-name: readonly-reviewer
-description: Review changes without editing files or running shell commands.
-allowed_tools: read
----
-```
-
-Including `sub-agent` in a child allow-list does not enable recursive
+Including `sub_agent` in a child allow-list does not enable recursive
 delegation by itself. The sub-agent must also declare a scoped `sub_agents`
 list. MCP and extension tools are not affected by this allow-list, and the
-UI-only `ask_user` tool is not configurable through sub-agent frontmatter.
+interactive `ask_user` tool is unavailable to child agents.
 
 See [Built-in Tools](/tools#availability-controls) for full availability
 semantics and precedence.
@@ -153,7 +135,7 @@ Sub-agent frontmatter can compose other project components:
 name: reviewer
 description: Review changes against the plan.
 model_profile_id: reviewer
-allowed_tools: read
+allowed_tools: shell
 commands: review
 ---
 ```
@@ -168,12 +150,11 @@ remain the runtime policy.
 `skills` works like command skill scoping. When omitted, the child sees the
 normal enabled project skill catalog. When present, only the listed skills are
 advertised. Missing or disabled skills are soft references: `pbi-agent` prints a
-CLI warning and omits them. Skill loading requires the child to have the `read`
-tool group so it can load `SKILL.md` with `explore_workspace`.
+CLI warning and omits them. Skill loading requires `shell`.
 
 `sub_agents` enables controlled nested delegation. When omitted, nested
 `sub_agent` calls are disabled inside the child. When present, only the listed
 enabled project agents are exposed to that child, the nested tool schema
-requires `agent_type`, and the built-in `default` child agent is not exposed at
+requires `agent`, and the built-in `default` child agent is not exposed at
 that nested level. Missing or disabled configured sub-agents, unknown
 `commands`, and self-references are strict runtime configuration errors.
