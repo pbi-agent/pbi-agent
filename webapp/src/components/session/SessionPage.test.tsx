@@ -1713,6 +1713,7 @@ describe("SessionPage", () => {
 
   it("uses the shared app tooltip for the interactive mode toggle", async () => {
     const user = userEvent.setup();
+    window.localStorage.setItem("pbi-agent.interactive-mode", "false");
     renderSessionRoute("/sessions/session-1");
 
     const toggle = await screen.findByRole("button", {
@@ -1744,37 +1745,40 @@ describe("SessionPage", () => {
     );
   });
 
-  it("toggles interactive mode with Shift+Tab on main session routes", async () => {
-    renderSessionRoute("/sessions/session-1");
+  it("remembers interactive mode across remounts after clicks and Shift+Tab", async () => {
+    const user = userEvent.setup();
+    const key = "pbi-agent.interactive-mode";
+    window.localStorage.setItem(key, "true");
+    const first = renderSessionRoute("/sessions/session-1");
+    const toggle = await screen.findByRole("button", { name: "Disable interactive mode" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Composer interactive true")).toBeInTheDocument();
+    await user.click(toggle);
+    expect(window.localStorage.getItem(key)).toBe("false");
+    first.unmount();
 
+    const second = renderSessionRoute("/sessions/session-1");
     expect(await screen.findByRole("button", { name: "Enable interactive mode" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
     expect(screen.getByText("Composer interactive false")).toBeInTheDocument();
+    const { event, dispatchResult } = dispatchWindowKeydown({ key: "Tab", shiftKey: true });
+    expect(event.defaultPrevented).toBe(true);
+    expect(dispatchResult).toBe(false);
+    expect(window.localStorage.getItem(key)).toBe("true");
+    second.unmount();
 
-    const firstShortcut = dispatchWindowKeydown({ key: "Tab", shiftKey: true });
-
-    expect(firstShortcut.event.defaultPrevented).toBe(true);
-    expect(firstShortcut.dispatchResult).toBe(false);
+    renderSessionRoute("/sessions/session-1");
     expect(await screen.findByRole("button", { name: "Disable interactive mode" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     expect(screen.getByText("Composer interactive true")).toBeInTheDocument();
-
-    const secondShortcut = dispatchWindowKeydown({ key: "Tab", shiftKey: true });
-
-    expect(secondShortcut.event.defaultPrevented).toBe(true);
-    expect(secondShortcut.dispatchResult).toBe(false);
-    expect(await screen.findByRole("button", { name: "Enable interactive mode" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-    expect(screen.getByText("Composer interactive false")).toBeInTheDocument();
   });
 
   it("ignores non-matching interactive mode shortcut variants", async () => {
+    window.localStorage.setItem("pbi-agent.interactive-mode", "false");
     renderSessionRoute("/sessions/session-1");
 
     expect(await screen.findByRole("button", { name: "Enable interactive mode" })).toHaveAttribute(
@@ -2253,6 +2257,27 @@ describe("SessionPage", () => {
     composerFocusMock.mockClear();
   });
 
+  it.each([
+    { saved: null, enabled: true },
+    { saved: "false", enabled: false },
+  ])("sends the first message with interactive mode $enabled when saved value is $saved", async ({ saved, enabled }) => {
+    const user = userEvent.setup();
+    if (saved !== null) window.localStorage.setItem("pbi-agent.interactive-mode", saved);
+    renderSessionRoute("/sessions");
+
+    const name = enabled ? "Disable interactive mode" : "Enable interactive mode";
+    expect(await screen.findByRole("button", { name })).toHaveAttribute("aria-pressed", String(enabled));
+    expect(screen.getByText(`Composer interactive ${enabled}`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
+
+    await waitFor(() => expect(sendSessionMessage).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(createSession).mock.calls[0]?.[0]).not.toHaveProperty("interactive_mode");
+    expect(sendSessionMessage).toHaveBeenCalledWith(
+      "fresh-session",
+      expect.objectContaining({ interactive_mode: enabled }),
+    );
+  });
+
   it("attaches a new run and uploads images through saved-session continuation", async () => {
     const user = userEvent.setup();
 
@@ -2260,8 +2285,6 @@ describe("SessionPage", () => {
 
     expect(await screen.findByText("Timeline 0")).toBeInTheDocument();
 
-    const { event } = dispatchWindowKeydown({ key: "Tab", shiftKey: true });
-    expect(event.defaultPrevented).toBe(true);
     expect(screen.getByRole("button", { name: "Disable interactive mode" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -2294,6 +2317,7 @@ describe("SessionPage", () => {
   it("submits slash commands directly without mention expansion", async () => {
     const user = userEvent.setup();
 
+    window.localStorage.setItem("pbi-agent.interactive-mode", "false");
     renderSessionRoute("/sessions/session-1");
 
     expect(await screen.findByText("Timeline 0")).toBeInTheDocument();
@@ -2380,7 +2404,7 @@ describe("SessionPage", () => {
     await waitFor(() => expect(sendSessionMessage).toHaveBeenCalledTimes(1));
     expect(sendSessionMessage).toHaveBeenCalledWith(
       "session-1",
-      expect.objectContaining({ include_tool_history: true }),
+      expect.objectContaining({ interactive_mode: true, include_tool_history: true }),
     );
   });
 
@@ -4318,7 +4342,7 @@ describe("SessionPage", () => {
       image_paths: ["images/diagram.png"],
       image_upload_ids: ["saved-upload-1"],
       profile_id: "analysis",
-      interactive_mode: false,
+      interactive_mode: true,
       include_tool_history: false,
       follow_up_delivery: null,
     });

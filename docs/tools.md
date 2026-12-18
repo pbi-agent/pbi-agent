@@ -15,7 +15,7 @@ The default built-ins are exactly `shell`, `read_media`, and `sub_agent`.
 Select tools by name in **Tool visibility**, `--allowed-tools`, or `allowed_tools`.
 An explicit list replaces the defaults. An empty list disables all configurable tools. `web_search` and `read_web_url` are independent opt-ins. MCP tools are configured separately.
 
-To let the agent ask questions, turn on **Interactive mode** in chat (Shift+Tab) before sending a message. This adds `ask_user` for that turn even with an empty tool list. Turn it off to remove the tool on the next turn. Do not list `ask_user` in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
+**Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `ask_user` to ask questions even with an empty tool list. Click the toggle or press Shift+Tab to turn it off for the next turn. Your browser remembers your choice. Do not list `ask_user` in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
 
 ```bash
 pbi-agent run --allowed-tools shell,read_media,sub_agent -p "Explain this repository."
