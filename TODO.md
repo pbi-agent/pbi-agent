@@ -1,1 +1,1 @@
-- [x] Align kit imports with other Settings components and validate
+- [x] Match background Stop to session Interrupt styling and verify.

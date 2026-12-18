@@ -260,7 +260,7 @@ describe("BackgroundTasksPanel", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("renders compact rows: title, duration and an icon-only stop on running tasks", () => {
+  it("renders compact rows: title, duration and a destructive Stop button on running tasks", () => {
     const onKill = vi.fn();
     render(
       <BackgroundTasksPanel
@@ -278,7 +278,9 @@ describe("BackgroundTasksPanel", () => {
     expect(intentRow.querySelector("[data-task-duration]")).not.toBeNull();
 
     const stop = within(intentRow).getByRole("button", { name: "Stop Build the app" });
-    expect(stop).toHaveTextContent("");
+    expect(stop).toHaveTextContent("Stop");
+    expect(stop).toHaveAttribute("data-variant", "destructive");
+    expect(stop).toHaveAttribute("data-size", "xs");
     fireEvent.click(stop);
     expect(onKill).toHaveBeenCalledWith("with-intent");
     fireEvent.click(within(rowOf("no-intent")).getByRole("button", { name: "Stop ls -la" }));

@@ -217,14 +217,14 @@ export function BackgroundTasksPanel({
     task.status === "running" ? (
       <Button
         type="button"
-        variant="ghost"
-        size="icon-xs"
+        variant="destructive"
+        size="xs"
         disabled={!onKill}
         aria-label={`Stop ${taskTitle(task)}`}
-        title="Stop"
         onClick={() => void onKill?.(task.task_id)}
       >
-        <SquareIcon aria-hidden="true" />
+        <SquareIcon data-icon="inline-start" aria-hidden="true" className="fill-current" />
+        Stop
       </Button>
     ) : null;
 
