@@ -35,7 +35,7 @@ from pbi_agent.auth.models import (
     DeviceAuthChallenge,
 )
 from pbi_agent.auth.store import build_auth_session, save_auth_session
-from pbi_agent.branding import PBI_AGENT_TAGLINE
+from pbi_agent.branding import PBI_AGENT_TAGLINE, print_startup
 from pbi_agent.cli import build_parser
 from pbi_agent.config import (
     ModelProfileConfig,
@@ -1794,17 +1794,35 @@ class _FakeHTTPResponse:
 def test_web_server_prints_banner_and_starts_uvicorn() -> None:
     server = PBIWebServer(settings=_settings(), port=9001)
     output = StringIO()
-    server.console = Console(file=output, width=80, highlight=False)
+    server.console = Console(
+        file=output, width=80, highlight=False, force_terminal=True, color_system=None
+    )
 
     with patch("pbi_agent.web.server_runtime.uvicorn.Server.run") as mock_run:
         server.serve(debug=False)
 
     rendered = output.getvalue()
-    assert "PPPPPP  BBBBBB  IIIII" in rendered
+    assert "████▄  ████▄  ███" in rendered
+    assert "Stop  Ctrl+C" in rendered
     assert PBI_AGENT_TAGLINE in rendered
     assert f"v{__version__}" in rendered
     assert "http://127.0.0.1:9001" in rendered
     mock_run.assert_called_once()
+
+
+@pytest.mark.parametrize("width, terminal", [(24, True), (80, False)])
+def test_compact_startup_preserves_literal_url(width: int, terminal: bool) -> None:
+    output = StringIO()
+    console = Console(
+        file=output, width=width, force_terminal=terminal, color_system=None
+    )
+    target = "http://[::1]:9001/[red]"
+    print_startup(console, target)
+    rendered = output.getvalue()
+    assert "█" not in rendered
+    assert target in rendered
+    assert "Ctrl+C" in rendered
+    assert len(rendered.splitlines()) == 3
 
 
 def test_web_server_prints_centered_update_notice_below_banner() -> None:
@@ -1817,15 +1835,15 @@ def test_web_server_prints_centered_update_notice_below_banner() -> None:
         server.serve(debug=False)
 
     rendered = output.getvalue()
-    banner_index = rendered.index(PBI_AGENT_TAGLINE)
+    banner_index = rendered.index(f"v{__version__}")
     notice_index = rendered.index("Update available: pbi-agent 1.0.0 -> 1.2.0")
-    serving_index = rendered.index("Serving on")
+    serving_index = rendered.index("http://127.0.0.1:9001")
     notice_line = next(
         line
         for line in rendered.splitlines()
         if "Update available: pbi-agent 1.0.0 -> 1.2.0" in line
     )
-    assert banner_index < notice_index < serving_index
+    assert banner_index < serving_index < notice_index
     assert notice_line.startswith(" ")
 
 
