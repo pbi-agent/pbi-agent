@@ -246,10 +246,17 @@ def _submit_first_message(
 
 
 @pytest.mark.usefixtures("ready_assets")
+@pytest.mark.parametrize(
+    "text", ["please fix the login bug", "/refine-task design a branch indicator"]
+)
 def test_first_message_title_is_replaced_by_generated_title(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
 ) -> None:
-    title = _submit_first_message(tmp_path, monkeypatch, "please fix the login bug")
+    with patch.object(
+        session_titles, "generate_title", wraps=session_titles.generate_title
+    ) as generate:
+        title = _submit_first_message(tmp_path, monkeypatch, text)
+    generate.assert_called_once_with(text)
     assert title == "Generated title"
 
 

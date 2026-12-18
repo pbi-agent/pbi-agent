@@ -117,6 +117,13 @@ def binary_path() -> Path | None:
     return next(iter(sorted(directory.rglob(name))), None)
 
 
+def should_generate_title(text: str) -> bool:
+    """Keep a bare slash command as its own title."""
+    if text.lstrip().startswith("/") and len(text.split(maxsplit=1)) == 1:
+        return False
+    return is_ready()
+
+
 def is_ready() -> bool:
     """True when titles can be generated right now. Files only appear under
     their final names after their checksum was verified."""

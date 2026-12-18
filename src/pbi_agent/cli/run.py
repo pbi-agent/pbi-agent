@@ -138,9 +138,7 @@ def _start_local_title_job(
 ) -> _LocalTitleJob | None:
     from pbi_agent import session_titles
 
-    if resume_session_id or prompt.lstrip().startswith("/"):
-        return None
-    if not session_titles.is_ready():
+    if resume_session_id or not session_titles.should_generate_title(prompt):
         return None
     return _LocalTitleJob(prompt)
 

@@ -1,3 +1,2 @@
-- [x] Add adaptive Chat branch indicator
-- [x] Test, validate and rebuild
-- [x] Skip upstream divergence counts on workspace polls and verify Git status
+- [x] Enable titles for slash commands with arguments in web and CLI
+- [x] Test raw input and command-only titles; validate

@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from pbi_agent import cli
@@ -299,25 +301,31 @@ class DefaultWebCommandTests(unittest.TestCase):
         self.assertIn("Project directory does not exist", stderr.getvalue())
 
 
-def test_cli_run_applies_local_session_title(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize(
+    "prompt", ["Summarize this repository.", "/refine-task design a branch indicator"]
+)
+def test_cli_run_applies_local_session_title(
+    tmp_path, monkeypatch, prompt: str
+) -> None:
     from pbi_agent import session_titles
     from pbi_agent.cli import run as run_module
     from pbi_agent.session_store import SessionStore
 
     monkeypatch.setenv("PBI_AGENT_SESSION_DB_PATH", str(tmp_path / "s.db"))
     monkeypatch.setattr(session_titles, "is_ready", lambda: True)
-    monkeypatch.setattr(session_titles, "generate_title", lambda text: "Repo summary")
+    generate = Mock(return_value="Repo summary")
+    monkeypatch.setattr(session_titles, "generate_title", generate)
     with SessionStore() as store:
-        sid = store.create_session(
-            directory="d", provider="p", model="m", title="Summarize this repository."
-        )
+        sid = store.create_session(directory="d", provider="p", model="m", title=prompt)
 
-    job = run_module._start_local_title_job("Summarize this repository.", None)
+    job = run_module._start_local_title_job(prompt, None)
     assert job is not None
-    run_module._apply_local_title(sid, "Summarize this repository.", job)
+    run_module._apply_local_title(sid, prompt, job)
+    generate.assert_called_once_with(prompt)
 
     with SessionStore() as store:
         record = store.get_session(sid)
     assert record is not None and record.title == "Repo summary"
     assert run_module._start_local_title_job("x", "existing") is None
     assert run_module._start_local_title_job("/init", None) is None
+    assert run_module._start_local_title_job(" /init \t", None) is None
