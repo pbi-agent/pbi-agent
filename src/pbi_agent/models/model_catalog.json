@@ -83,11 +83,11 @@
     },
     "gpt-6-rosalind": {
       "pricing": {
-        "input": 15,
-        "cache_write_5m": 18.75,
-        "cache_write_1h": 18.75,
-        "cache_hit": 1.5,
-        "output": 75
+        "input": 10,
+        "cache_write_5m": 12.5,
+        "cache_write_1h": 12.5,
+        "cache_hit": 1,
+        "output": 50
       }
     },
     "gpt-5.5-cyber-preview": {
@@ -261,6 +261,15 @@
         "output": 0.5
       }
     },
+    "gpt-6.3-astra": {
+      "pricing": {
+        "input": 8,
+        "cache_write_5m": 10,
+        "cache_write_1h": 10,
+        "cache_hit": 0.4,
+        "output": 40
+      }
+    },
     "gpt-6.2-astra": {
       "pricing": {
         "input": 8,
@@ -309,11 +318,11 @@
     "gpt-5.6-sol": {
       "context_window": 1050000,
       "pricing": {
-        "input": 4,
-        "cache_write_5m": 5,
-        "cache_write_1h": 5,
-        "cache_hit": 0.4,
-        "output": 20
+        "input": 5,
+        "cache_write_5m": 6.25,
+        "cache_write_1h": 6.25,
+        "cache_hit": 0.5,
+        "output": 30
       }
     },
     "gpt-5.6-terra": {
