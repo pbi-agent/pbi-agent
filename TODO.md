@@ -1,1 +1,3 @@
-- [x] Correct and compact AGENTS.md; verify references and formatting
+- [x] Reconcile release history
+- [x] Prepare and validate release
+- [x] Merge and verify publication
