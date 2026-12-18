@@ -267,7 +267,7 @@ export function SessionPage({
   const [inputWarnings, setInputWarnings] = useState<string[]>([]);
   const [pendingProfileId, setPendingProfileId] = useState<string | null>(null);
   const [interactiveMode, setInteractiveMode] = useState(() =>
-    window.localStorage.getItem("pbi-agent.interactive-mode") === "true",
+    (window.localStorage.getItem("pbi-agent.interactive-mode") ?? "true") === "true",
   );
   const [includeToolHistory, setIncludeToolHistory] = useState(() =>
     window.localStorage.getItem("pbi-agent.include-tool-history") === "true",
