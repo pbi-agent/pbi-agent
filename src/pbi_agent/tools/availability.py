@@ -6,85 +6,30 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from pbi_agent.config import Settings
 
-_V4A_FILE_EDIT_PROVIDERS = {"openai", "chatgpt"}
-_TOOLS_EXCLUDED_FOR_V4A_PROVIDERS = {"replace_in_file", "write_file"}
-_TOOLS_EXCLUDED_FOR_NON_V4A_PROVIDERS = {"apply_patch"}
-_WEB_FETCH_TOOL = "read_web_url"
-_WEB_SEARCH_TOOL = "web_search"
+CORE_TOOL_NAMES = frozenset({"shell", "read_media", "sub_agent"})
 UI_ONLY_TOOL_NAMES = frozenset({"ask_user"})
-UI_ONLY_TOOL_CATEGORIES: dict[str, frozenset[str]] = {
-    "ask-user": UI_ONLY_TOOL_NAMES,
-}
-BUILTIN_TOOL_CATEGORIES: dict[str, frozenset[str]] = {
-    "read": frozenset({"explore_workspace"}),
-    "write": frozenset({"apply_patch", "replace_in_file", "write_file"}),
-    "web": frozenset({_WEB_FETCH_TOOL, _WEB_SEARCH_TOOL}),
-    "sub-agent": frozenset({"sub_agent"}),
-    "shell": frozenset({"shell", "background_task"}),
-}
-BUILTIN_TOOL_NAMES = frozenset().union(*BUILTIN_TOOL_CATEGORIES.values())
+CONFIGURABLE_TOOL_NAMES = CORE_TOOL_NAMES | {"read_web_url", "web_search"}
+BUILTIN_TOOL_NAMES = CONFIGURABLE_TOOL_NAMES | UI_ONLY_TOOL_NAMES
 
 
 def default_excluded_tool_names(
     excluded_names: Iterable[str] | None = None,
 ) -> set[str]:
-    if excluded_names is None:
-        return set(UI_ONLY_TOOL_NAMES)
-    return set(excluded_names)
+    return set(UI_ONLY_TOOL_NAMES if excluded_names is None else excluded_names)
+
+
+def disabled_builtin_tool_names(settings: Settings | None) -> set[str]:
+    allowed = settings.allowed_tools if settings is not None else None
+    return set(CONFIGURABLE_TOOL_NAMES).difference(
+        CORE_TOOL_NAMES if allowed is None else allowed
+    )
 
 
 def effective_excluded_tool_names(
-    settings: Settings,
+    settings: Settings | None,
     excluded_names: Iterable[str] | None = None,
 ) -> set[str]:
-    """Return session exclusions merged with provider tool policy."""
-
-    effective = default_excluded_tool_names(excluded_names)
-    if settings.provider in _V4A_FILE_EDIT_PROVIDERS:
-        effective.update(_TOOLS_EXCLUDED_FOR_V4A_PROVIDERS)
-    else:
-        effective.update(_TOOLS_EXCLUDED_FOR_NON_V4A_PROVIDERS)
-
-    effective.update(disabled_builtin_tool_names(settings))
-    if settings.allowed_tools is not None:
-        effective.difference_update(enabled_ui_only_tool_names(settings))
-
-    return effective
-
-
-def enabled_ui_only_tool_names(settings: Settings) -> set[str]:
-    allowed_tools = settings.allowed_tools
-    if allowed_tools is None:
-        return set()
-    allowed: set[str] = set()
-    for category in allowed_tools:
-        allowed.update(UI_ONLY_TOOL_CATEGORIES.get(category, ()))
-    return allowed
-
-
-def enabled_builtin_tool_names(settings: Settings) -> set[str]:
-    allowed_tools = settings.allowed_tools
-    if allowed_tools is None:
-        return set(BUILTIN_TOOL_NAMES)
-    allowed: set[str] = set()
-    for category in allowed_tools:
-        if category not in BUILTIN_TOOL_CATEGORIES:
-            continue
-        allowed.update(BUILTIN_TOOL_CATEGORIES[category])
-    return allowed
-
-
-def disabled_builtin_tool_names(settings: Settings) -> set[str]:
-    return set(BUILTIN_TOOL_NAMES) - enabled_builtin_tool_names(settings)
-
-
-def without_ui_only_tool_categories(
-    allowed_tools: tuple[str, ...] | None,
-) -> tuple[str, ...] | None:
-    if allowed_tools is None:
-        return None
-    return tuple(
-        category
-        for category in allowed_tools
-        if category not in UI_ONLY_TOOL_CATEGORIES
+    """Only session exclusions control UI tools, independently of the allow-list."""
+    return default_excluded_tool_names(excluded_names) | disabled_builtin_tool_names(
+        settings
     )

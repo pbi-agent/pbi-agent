@@ -39,19 +39,16 @@ def _make_settings(**overrides: object) -> Settings:
     return Settings(**defaults)
 
 
-def test_anthropic_provider_advertises_simple_edit_tools_only() -> None:
+def test_anthropic_provider_advertises_shell_first_tools() -> None:
     provider = AnthropicProvider(_make_settings())
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "apply_patch" not in tool_names
-    assert "replace_in_file" in tool_names
-    assert "write_file" in tool_names
-    assert "read_web_url" in tool_names
-    assert "web_search" in tool_names
+    assert tool_names == {"shell", "read_media", "sub_agent"}
 
 
-def test_anthropic_provider_hides_web_tools_without_web_group() -> None:
-    provider = AnthropicProvider(_make_settings(allowed_tools=("read",)))
+def test_anthropic_provider_hides_web_tools_when_not_selected() -> None:
+    provider = AnthropicProvider(_make_settings(allowed_tools=("read_media",)))
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "read_web_url" not in tool_names
@@ -1020,7 +1017,7 @@ def test_anthropic_execute_tool_calls_serializes_image_attachments(
 
 
 def test_anthropic_web_search_tool_included_when_enabled() -> None:
-    provider = AnthropicProvider(_make_settings())
+    provider = AnthropicProvider(_make_settings(allowed_tools=("web_search",)))
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     assert "web_search" in tool_names
     assert not any(
@@ -1028,8 +1025,8 @@ def test_anthropic_web_search_tool_included_when_enabled() -> None:
     )
 
 
-def test_anthropic_web_search_tool_excluded_without_web_group() -> None:
-    provider = AnthropicProvider(_make_settings(allowed_tools=("read",)))
+def test_anthropic_web_search_tool_excluded_when_not_selected() -> None:
+    provider = AnthropicProvider(_make_settings(allowed_tools=("read_media",)))
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
     tool_types = [t.get("type") for t in provider._tools]
     assert "web_search" not in tool_names

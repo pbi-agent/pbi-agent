@@ -307,8 +307,8 @@ def build_parser() -> argparse.ArgumentParser:
         dest="allowed_tools",
         default=None,
         help=(
-            "Comma-separated built-in tool groups to allow for this run "
-            "(read, write, web, sub-agent, shell)."
+            "Comma-separated built-in tool names to allow for this run "
+            "(default: shell, read_media, sub_agent; optional: web_search, read_web_url)."
         ),
     )
 
@@ -1147,8 +1147,8 @@ def build_parser() -> argparse.ArgumentParser:
             dest="allowed_tools",
             default=None,
             help=(
-                "Comma-separated built-in tool groups to allow "
-                "(read, write, web, sub-agent, shell; default: all built-ins)."
+                "Comma-separated built-in tool names to allow "
+                "(default: shell, read_media, sub_agent; optional: web_search, read_web_url)."
             ),
         )
         target.add_argument("--max-tool-workers", type=int, default=None)

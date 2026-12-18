@@ -8,7 +8,6 @@ through the normal tool registry and execution pipeline.
 from __future__ import annotations
 
 import os
-import re
 import shlex
 import signal
 import subprocess
@@ -16,8 +15,6 @@ import time
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
-
-from codetool_shell import compress_text
 
 from pbi_agent.tools.attached_process import (
     AttachedProcess,
@@ -31,93 +28,40 @@ from pbi_agent.tools.background_tasks import (
     BackgroundTaskStatus,
 )
 from pbi_agent.tools.model_output import render_shell_output
-from pbi_agent.tools.output import MAX_OUTPUT_CHARS as DEFAULT_MAX_OUTPUT_CHARS
-from pbi_agent.tools.output import bound_output, decode_output
-from pbi_agent.tools.raw_output import raw_output_notice, save_raw_output
+from pbi_agent.tools.output import bound_output
+from pbi_agent.tools.raw_output import save_streams
 from pbi_agent.tools.types import ToolContext, ToolSpec
 
-DEFAULT_YIELD_TIME_MS = 30_000
-MAX_YIELD_TIME_MS = 300_000
-MAX_STDOUT_CHARS = 12_000
-MAX_STDERR_CHARS = 12_000
-MAX_OUTPUT_CHARS = DEFAULT_MAX_OUTPUT_CHARS
+DEFAULT_ASYNC_AFTER_MS = 30_000
+MAX_ASYNC_AFTER_MS = 300_000
+MAX_SHELL_OUTPUT_CHARS = 12_000
 INTERRUPT_POLL_SECONDS = 0.1
 PROCESS_STOP_TIMEOUT_SECONDS = 5.0
 SHELL_BOOTSTRAP_ENV = "PBI_AGENT_SHELL_BOOTSTRAP"
 SHELL_EXECUTABLE_ENV = "PBI_AGENT_SHELL_EXECUTABLE"
-_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-
 SPEC = ToolSpec(
     name="shell",
-    description=("Run a shell command. Returns stdout, stderr, and exit code."),
+    description="Run a fresh shell in the workspace. Returns bounded output and exit status or a background task ID.",
     prompt_usage=(
-        "Use `shell` for commands, incl. git; byte-cap commands with unknown "
-        "or possibly large output. Commands still running after "
-        "`yield_time_ms` move to background; set `run_in_background` to start "
-        "there. Background results arrive automatically; do not poll with "
-        "sleep. Use `background_task` to list, inspect, or kill them; kill "
-        "ones you no longer need before finishing."
+        "Use `shell` for files, search, edits, git and tests. Filter large data locally "
+        "or read slices of recovery logs. Background results arrive automatically; do not sleep-poll."
     ),
     parameters_schema={
         "type": "object",
         "properties": {
             "intent": {
                 "type": "string",
-                "description": (
-                    "Short 3-8 word summary of what the command does, shown "
-                    "to the user (e.g. 'Run backend unit tests')."
-                ),
+                "description": "Short user-facing summary (3-8 words).",
             },
             "command": {
                 "type": "string",
-                "description": "The shell command to execute.",
             },
-            "working_directory": {
-                "type": "string",
-                "description": (
-                    "Working directory for the command. Relative paths resolve "
-                    "from the workspace root. Defaults to the workspace root."
-                ),
-            },
-            "yield_time_ms": {
+            "async_after_ms": {
                 "type": "integer",
-                "description": (
-                    "How long to wait for the command, in milliseconds. If it "
-                    "is still running then, it moves to the background and keeps "
-                    "running; its result is delivered automatically. Defaults to "
-                    "30 000 (30 seconds), maximum 300 000 (5 minutes)."
-                ),
-            },
-            "run_in_background": {
-                "type": "boolean",
-                "description": (
-                    "Start the command in the background and return a task_id "
-                    "immediately. The result is delivered to you automatically "
-                    "when it finishes (even after you end your turn); do not poll. "
-                    "Use for long builds/tests, dev servers, watchers."
-                ),
-            },
-            "background_timeout_ms": {
-                "type": "integer",
-                "description": (
-                    "Background-only timeout in milliseconds. Defaults to "
-                    "1 800 000 (30 minutes), maximum 7 200 000 (2 hours)."
-                ),
-            },
-            "tty": {
-                "type": "boolean",
-                "description": (
-                    "Run under a pseudo-terminal (stdout+stderr merged) so the "
-                    "task can take input via `background_task` `input` "
-                    "(REPLs, prompts). Defaults to false: stdin is closed."
-                ),
-            },
-            "compression": {
-                "type": "boolean",
-                "description": (
-                    "Whether to compress stdout/stderr before returning output. "
-                    "Defaults to true."
-                ),
+                "minimum": 0,
+                "maximum": MAX_ASYNC_AFTER_MS,
+                "default": DEFAULT_ASYNC_AFTER_MS,
+                "description": "Wait before backgrounding if available; 0 starts in background.",
             },
         },
         "required": ["intent", "command"],
@@ -129,155 +73,86 @@ SPEC = ToolSpec(
 
 
 def _intent_error(arguments: dict[str, Any]) -> str | None:
-    intent = arguments.get("intent")
-    if not isinstance(intent, str) or not intent.strip():
-        return (
-            "'intent' must be a non-empty string briefly describing the command "
-            "(3-8 words)."
-        )
+    """Validate the public arguments before dispatch, including shell helpers."""
+    for key in arguments:
+        if key not in SPEC.parameters_schema["properties"]:
+            return f"Unsupported shell argument {key!r}. Use only command, intent and async_after_ms."
+    for key in ("intent", "command"):
+        value = arguments.get(key)
+        if not isinstance(value, str) or not value.strip():
+            return f"'{key}' must be a non-empty string."
+    delay = arguments.get("async_after_ms", DEFAULT_ASYNC_AFTER_MS)
+    if (
+        isinstance(delay, bool)
+        or not isinstance(delay, int)
+        or not 0 <= delay <= MAX_ASYNC_AFTER_MS
+    ):
+        return f"'async_after_ms' must be an integer from 0 to {MAX_ASYNC_AFTER_MS}."
     return None
 
 
-def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
-    """Execute a single shell command and return structured output."""
-    run_in_background = arguments.get("run_in_background")
-    if run_in_background is not None and run_in_background is not False:
-        return _handle_background(arguments, context)
-    started = time.monotonic()
-    result = _handle_foreground(arguments, context)
-    if "stdout" in result or "stderr" in result:
-        result["duration_ms"] = int((time.monotonic() - started) * 1000)
-    return result
-
-
-def _handle_foreground(
-    arguments: dict[str, Any], context: ToolContext
+def _handle_background(
+    arguments: dict[str, Any], context: ToolContext, *, tty: bool
 ) -> dict[str, Any]:
-    intent_error = _intent_error(arguments)
-    if intent_error is not None:
-        return {"error": intent_error}
-    command = arguments.get("command", "")
-    if not isinstance(command, str) or not command.strip():
-        return {"error": "'command' must be a non-empty string."}
-
+    """Start an immediate task, including interactive helper requests."""
+    manager = _background_manager(context) if context.background_handoff else None
+    if manager is None:
+        return {"error": "Background shell tasks are not supported in this mode."}
+    command = arguments["command"]
     try:
-        compression = (
-            _normalize_compression(arguments["compression"])
-            if "compression" in arguments
-            else True
-        )
-    except ValueError as exc:
-        return {"error": str(exc)}
-
-    root = (
-        context.workspace_root if context.workspace_root is not None else Path.cwd()
-    ).resolve()
-    working_directory = _resolve_working_directory(
-        root, arguments.get("working_directory")
-    )
-    if "timeout_ms" in arguments:
-        return {"error": _TIMEOUT_MS_REPLACED_ERROR}
-    tty = arguments.get("tty", False)
-    if not isinstance(tty, bool):
-        return {"error": "'tty' must be a boolean."}
-    try:
-        yield_time_ms = _normalize_yield_time_ms(arguments.get("yield_time_ms"))
-    except ValueError as exc:
-        return {"error": str(exc)}
-
-    effective_command = _bootstrap_command(_tty_command(command) if tty else command)
-    shell_executable = os.environ.get(SHELL_EXECUTABLE_ENV) or None
-
-    try:
-        if tty or (isinstance(context, ToolContext) and context.display is not None):
-            return _run_interruptible(
-                effective_command,
-                tty=tty,
-                display_command=command,
-                intent=str(arguments["intent"]).strip(),
-                working_directory=working_directory,
-                shell_executable=shell_executable,
-                yield_time_ms=yield_time_ms,
-                compression=compression,
-                context=context,
-            )
-        completed = subprocess.run(
-            effective_command,
-            cwd=str(working_directory),
-            check=False,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=False,
-            shell=True,
-            executable=shell_executable,
-            timeout=(yield_time_ms / 1000.0),
-        )
-        return {
-            **_build_output_payload(
-                stdout=decode_output(completed.stdout),
-                stderr=decode_output(completed.stderr),
-                compression=compression,
-            ),
-            "exit_code": completed.returncode,
-        }
-    except subprocess.TimeoutExpired as exc:
-        return _timed_out_payload(
-            stdout=decode_output(exc.stdout),
-            stderr=decode_output(exc.stderr),
-            compression=compression,
-            yield_time_ms=yield_time_ms,
+        task = manager.start(
+            _bootstrap_command(_tty_command(command) if tty else command),
+            display_command=command,
+            intent=arguments["intent"].strip(),
+            working_directory=str((context.workspace_root or Path.cwd()).resolve()),
+            shell_executable=os.environ.get(SHELL_EXECUTABLE_ENV) or None,
+            timeout_ms=DEFAULT_BACKGROUND_TIMEOUT_MS,
+            tool_call_id=context.tool_call_id,
+            tty=tty,
         )
     except Exception as exc:
-        stderr, stderr_truncated = bound_output(str(exc))
-        return {
+        return {"error": f"Failed to start background task: {exc}"}
+    return {"background": True, "task_id": task.task_id, "status": "running"}
+
+
+def handle(
+    arguments: dict[str, Any], context: ToolContext, *, tty: bool = False
+) -> dict[str, Any]:
+    """Execute a command. PTY access is internal, not a tool argument."""
+    error = _intent_error(arguments)
+    if error:
+        return {"error": error}
+    started = time.monotonic()
+    command = arguments["command"]
+    intent = arguments["intent"].strip()
+    delay = arguments.get("async_after_ms", DEFAULT_ASYNC_AFTER_MS)
+    if delay == 0:
+        return _handle_background(arguments, context, tty=tty)
+    effective = _bootstrap_command(_tty_command(command) if tty else command)
+    executable = os.environ.get(SHELL_EXECUTABLE_ENV) or None
+    root = (context.workspace_root or Path.cwd()).resolve()
+    try:
+        result = _run_interruptible(
+            effective,
+            tty=tty,
+            display_command=command,
+            intent=intent,
+            working_directory=root,
+            shell_executable=executable,
+            async_after_ms=delay,
+            context=context,
+        )
+    except Exception as exc:
+        stderr, truncated = bound_output(str(exc))
+        result = {
             "stdout": "",
             "stderr": stderr,
             "exit_code": 1,
-            "error": f"Shell execution failed: {exc}",
-            **({"stderr_truncated": True} if stderr_truncated else {}),
+            "error": f"Shell execution failed: {stderr}",
+            **({"stderr_truncated": True} if truncated else {}),
         }
-
-
-_TIMEOUT_MS_REPLACED_ERROR = (
-    "'timeout_ms' is not supported; use 'yield_time_ms' (commands still running "
-    "after it move to the background instead of being killed)."
-)
-
-
-def _timed_out_payload(
-    *,
-    stdout: str,
-    stderr: str,
-    compression: bool,
-    yield_time_ms: int,
-    handoff_error: str | None = None,
-) -> dict[str, Any]:
-    """Payload for a command killed at its yield time.
-
-    ``handoff_error`` says why a background manager refused the command (e.g.
-    task cap reached); the model sees it, unlike the generic ``error``.
-    """
-    reason = (
-        f"could not move it to the background: {handoff_error}"
-        if handoff_error
-        else "background tasks are not available here."
-    )
-    return {
-        **_build_output_payload(stdout=stdout, stderr=stderr, compression=compression),
-        "exit_code": None,
-        "timed_out": True,
-        "error": f"Command killed after {yield_time_ms}ms; {reason}",
-        **({"handoff_error": handoff_error} if handoff_error else {}),
-    }
-
-
-def _attached_text(attached: AttachedProcess) -> tuple[str, str]:
-    """Return the retained (stdout, stderr), cleaned of terminal noise for PTYs."""
-    stdout = attached.stdout.text()
-    stderr = attached.stderr.text()
-    if attached.tty:
-        stdout = clean_tty_text(stdout)
-    return stdout, stderr
+    result["duration_ms"] = int((time.monotonic() - started) * 1000)
+    return result
 
 
 def _background_manager(context: ToolContext) -> BackgroundTaskManager | None:
@@ -288,79 +163,6 @@ def _background_manager(context: ToolContext) -> BackgroundTaskManager | None:
     return manager
 
 
-def _handle_background(
-    arguments: dict[str, Any], context: ToolContext
-) -> dict[str, Any]:
-    manager = _background_manager(context)
-    if manager is None:
-        return {
-            "error": (
-                "Background shell tasks are not supported in this mode. "
-                "Run the command in the foreground."
-            )
-        }
-    if not isinstance(arguments.get("run_in_background"), bool):
-        return {"error": "'run_in_background' must be a boolean."}
-    intent_error = _intent_error(arguments)
-    if intent_error is not None:
-        return {"error": intent_error}
-    command = arguments.get("command", "")
-    if not isinstance(command, str) or not command.strip():
-        return {"error": "'command' must be a non-empty string."}
-    try:
-        compression = (
-            _normalize_compression(arguments["compression"])
-            if "compression" in arguments
-            else True
-        )
-        timeout_ms = _normalize_background_timeout_ms(
-            arguments.get("background_timeout_ms")
-        )
-    except ValueError as exc:
-        return {"error": str(exc)}
-    tty = arguments.get("tty", False)
-    if not isinstance(tty, bool):
-        return {"error": "'tty' must be a boolean."}
-    root = (
-        context.workspace_root if context.workspace_root is not None else Path.cwd()
-    ).resolve()
-    try:
-        working_directory = _resolve_working_directory(
-            root, arguments.get("working_directory")
-        )
-        task = manager.start(
-            _bootstrap_command(_tty_command(command) if tty else command),
-            display_command=command,
-            intent=str(arguments["intent"]).strip(),
-            working_directory=str(working_directory),
-            shell_executable=os.environ.get(SHELL_EXECUTABLE_ENV) or None,
-            timeout_ms=timeout_ms,
-            compression=compression,
-            tool_call_id=context.tool_call_id,
-            tty=tty,
-        )
-    except Exception as exc:
-        return {"error": f"Failed to start background task: {exc}"}
-    return {
-        "background": True,
-        "task_id": task.task_id,
-        "status": "running",
-    }
-
-
-def _normalize_background_timeout_ms(raw: Any) -> int:
-    from pbi_agent.tools.background_tasks import (
-        DEFAULT_BACKGROUND_TIMEOUT_MS,
-        MAX_BACKGROUND_TIMEOUT_MS,
-    )
-
-    if raw is None:
-        return DEFAULT_BACKGROUND_TIMEOUT_MS
-    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
-        raise ValueError("'background_timeout_ms' must be a positive integer.")
-    return min(raw, MAX_BACKGROUND_TIMEOUT_MS)
-
-
 def _run_interruptible(
     command: str,
     *,
@@ -368,13 +170,12 @@ def _run_interruptible(
     intent: str,
     working_directory: Path,
     shell_executable: str | None,
-    yield_time_ms: int,
-    compression: bool,
+    async_after_ms: int,
     context: ToolContext,
     tty: bool = False,
 ) -> dict[str, Any]:
     if _interrupt_requested(context):
-        return _interrupted_payload(stdout="", stderr="", compression=compression)
+        return _interrupted_payload(None)
 
     attached = spawn_attached_process(
         command,
@@ -388,21 +189,17 @@ def _run_interruptible(
         display_command=display_command,
         intent=intent,
         working_directory=working_directory,
-        compression=compression,
         context=context,
     )
     # Panel status for the tracked call; "failed" covers unexpected errors.
     final_status: BackgroundTaskStatus = "failed"
-    deadline = time.monotonic() + (yield_time_ms / 1000.0)
+    deadline = time.monotonic() + (async_after_ms / 1000.0)
     try:
         while True:
             if _interrupt_requested(context):
                 _stop_attached(attached)
-                stdout, stderr = _attached_text(attached)
                 final_status = "killed"
-                return _interrupted_payload(
-                    stdout=stdout, stderr=stderr, compression=compression
-                )
+                return _interrupted_payload(attached)
 
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -411,8 +208,7 @@ def _run_interruptible(
                     display_command=display_command,
                     intent=intent,
                     working_directory=working_directory,
-                    yield_time_ms=yield_time_ms,
-                    compression=compression,
+                    async_after_ms=async_after_ms,
                     context=context,
                     foreground=tracked,
                 )
@@ -431,12 +227,9 @@ def _run_interruptible(
             if alive:
                 alive[0].join(timeout=poll)
                 continue
-            stdout, stderr = _attached_text(attached)
             final_status = "completed" if process.returncode == 0 else "failed"
             return {
-                **_build_output_payload(
-                    stdout=stdout, stderr=stderr, compression=compression
-                ),
+                **_finished_output(attached),
                 "exit_code": process.returncode,
             }
     except BaseException:
@@ -454,7 +247,6 @@ def _track_foreground(
     display_command: str,
     intent: str,
     working_directory: Path,
-    compression: bool,
     context: ToolContext,
 ) -> BackgroundTask | None:
     """List this foreground call in the UI task panel when the manager opts in.
@@ -474,7 +266,6 @@ def _track_foreground(
             display_command=display_command,
             intent=intent,
             working_directory=str(working_directory),
-            compression=compression,
             tool_call_id=context.tool_call_id,
         )
     except Exception:
@@ -498,8 +289,7 @@ def _yield_or_kill(
     display_command: str,
     intent: str,
     working_directory: Path,
-    yield_time_ms: int,
-    compression: bool,
+    async_after_ms: int,
     context: ToolContext,
     foreground: BackgroundTask | None = None,
 ) -> dict[str, Any]:
@@ -517,7 +307,6 @@ def _yield_or_kill(
                 intent=intent,
                 working_directory=str(working_directory),
                 timeout_ms=DEFAULT_BACKGROUND_TIMEOUT_MS,
-                compression=compression,
                 tool_call_id=context.tool_call_id,
                 stdout_cursor=stdout_read.cursor,
                 stderr_cursor=stderr_read.cursor,
@@ -534,22 +323,26 @@ def _yield_or_kill(
                 **_build_output_payload(
                     stdout=shown_stdout,
                     stderr=stderr_read.text,
-                    compression=compression,
-                    save_raw=False,
+                    stdout_dropped=bool(stdout_read.skipped),
+                    stderr_dropped=bool(stderr_read.skipped),
                 ),
                 "background": True,
                 "task_id": task.task_id,
                 "status": "running",
             }
     _stop_attached(attached)
-    stdout, stderr = _attached_text(attached)
-    return _timed_out_payload(
-        stdout=stdout,
-        stderr=stderr,
-        compression=compression,
-        yield_time_ms=yield_time_ms,
-        handoff_error=reason,
+    detail = (
+        f"could not move it to the background: {reason}"
+        if reason
+        else "background tasks are not available here."
     )
+    return {
+        **_finished_output(attached),
+        "exit_code": None,
+        "timed_out": True,
+        "error": f"Command killed after {async_after_ms}ms; {detail}",
+        **({"handoff_error": reason} if reason else {}),
+    }
 
 
 def _interrupt_requested(context: ToolContext) -> bool:
@@ -615,18 +408,9 @@ def _close_process_pipes(process: subprocess.Popen[bytes]) -> None:
         process.stderr.close()
 
 
-def _interrupted_payload(
-    *,
-    stdout: str,
-    stderr: str,
-    compression: bool,
-) -> dict[str, Any]:
+def _interrupted_payload(attached: AttachedProcess | None) -> dict[str, Any]:
     return {
-        **_build_output_payload(
-            stdout=stdout,
-            stderr=stderr,
-            compression=compression,
-        ),
+        **(_finished_output(attached) if attached else {"stdout": "", "stderr": ""}),
         "exit_code": 130,
         "interrupted": True,
         "error": "Command interrupted by user.",
@@ -661,106 +445,55 @@ def _bootstrap_command(command: str) -> str:
     return f". {shlex.quote(bootstrap)}; {command}"
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-def _resolve_working_directory(root: Path, raw: Any) -> Path:
-    if raw is None:
-        return root
-    if not isinstance(raw, str) or not raw.strip():
-        return root
-
-    candidate = Path(raw)
-    if candidate.is_absolute():
-        resolved = candidate.resolve()
-    else:
-        resolved = (root / candidate).resolve()
-
-    if not resolved.exists() or not resolved.is_dir():
-        raise FileNotFoundError(f"working_directory does not exist: {resolved}")
-    return resolved
-
-
-def _normalize_yield_time_ms(raw: Any) -> int:
-    if raw is None:
-        return DEFAULT_YIELD_TIME_MS
-    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
-        raise ValueError("'yield_time_ms' must be a positive integer.")
-    return min(raw, MAX_YIELD_TIME_MS)
-
-
-def _normalize_compression(raw_compression: Any) -> bool:
-    if not isinstance(raw_compression, bool):
-        raise ValueError("'compression' must be a boolean.")
-    return raw_compression
-
-
-def _compress_output(text: str, *, enabled: bool) -> str:
-    if not enabled or not text:
-        return text
-    try:
-        return decode_output(compress_text(text, backend="auto"))
-    except Exception:
-        return text
-
-
-def _content_signature(text: str) -> str:
-    """Return text with cosmetic differences removed.
-
-    Used to tell lossy compression (summarized or omitted content) apart from
-    whitespace-only cleanup: ANSI escapes and all whitespace are ignored.
-    """
-    return "".join(_ANSI_ESCAPE_RE.sub("", text).split())
-
-
-def _is_lossy_compression(raw: str, compressed: str) -> bool:
-    if raw == compressed:
-        return False
-    return _content_signature(raw) != _content_signature(compressed)
+def _finished_output(attached: AttachedProcess) -> dict[str, Any]:
+    stdout = attached.stdout.text()
+    payload = _build_output_payload(
+        stdout=clean_tty_text(stdout) if attached.tty else stdout,
+        stderr=attached.stderr.text(),
+        stdout_dropped=attached.stdout.dropped,
+        stderr_dropped=attached.stderr.dropped,
+    )
+    if _needs_log(payload):
+        _describe_log(payload, *save_streams(attached.stdout, attached.stderr))
+    return payload
 
 
 def _build_output_payload(
     *,
     stdout: str,
     stderr: str,
-    compression: bool,
-    save_raw: bool = True,
+    stdout_dropped: bool = False,
+    stderr_dropped: bool = False,
 ) -> dict[str, Any]:
-    raw_stdout = stdout
-    raw_stderr = stderr
-    stdout = _compress_output(stdout, enabled=compression)
-    stderr = _compress_output(stderr, enabled=compression)
-    stdout_compressed = _is_lossy_compression(raw_stdout, stdout)
-    stderr_compressed = _is_lossy_compression(raw_stderr, stderr)
-    bounded_stdout, stdout_truncated = bound_output(
-        stdout,
-        limit=MAX_STDOUT_CHARS,
-    )
-    bounded_stderr, stderr_truncated = bound_output(
-        stderr,
-        limit=MAX_STDERR_CHARS,
-    )
-    payload: dict[str, Any] = {
-        "stdout": bounded_stdout,
-        "stderr": bounded_stderr,
-    }
-    if stdout_compressed:
-        payload["stdout_compressed"] = True
-    if stderr_compressed:
-        payload["stderr_compressed"] = True
-    if stdout_truncated:
-        payload["stdout_truncated"] = True
-    if stderr_truncated:
-        payload["stderr_truncated"] = True
-    compressed = stdout_compressed or stderr_compressed
-    truncated = stdout_truncated or stderr_truncated
-    if save_raw and (compressed or truncated):
-        raw_path = save_raw_output(stdout=raw_stdout, stderr=raw_stderr)
-        if raw_path is not None:
-            payload["raw_output_path"] = str(raw_path)
-            payload["notice"] = raw_output_notice(
-                compressed=compressed, truncated=truncated
-            )
+    payload: dict[str, Any] = {}
+    # Split evenly under contention; give unused space to the longer stream.
+    half = MAX_SHELL_OUTPUT_CHARS // 2
+    for name, text, other, dropped in (
+        ("stdout", stdout, stderr, stdout_dropped),
+        ("stderr", stderr, stdout, stderr_dropped),
+    ):
+        limit = MAX_SHELL_OUTPUT_CHARS - min(len(other), half)
+        payload[name], truncated = bound_output(text, limit=limit)
+        if truncated:
+            payload[f"{name}_truncated"] = True
+        if dropped:
+            payload[f"{name}_middle_dropped"] = True
     return payload
+
+
+def _needs_log(payload: dict[str, Any]) -> bool:
+    return any(key.endswith(("_truncated", "_middle_dropped")) for key in payload)
+
+
+def _describe_log(payload: dict[str, Any], path: Path | None, complete: bool) -> None:
+    if path is None:
+        payload["notice"] = "Output truncated. Full log unavailable."
+    else:
+        payload["raw_output_path"] = str(path)
+        payload["notice"] = (
+            "Output truncated. Retained output saved to raw_output_path; check for dropped middle markers."
+            if not complete
+            else "Output truncated. Full raw output saved to raw_output_path."
+        )
+        if payload.get("stdout_middle_dropped") or payload.get("stderr_middle_dropped"):
+            payload["raw_output_complete"] = complete

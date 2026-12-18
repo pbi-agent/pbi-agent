@@ -7,13 +7,20 @@ character counter lets readers fetch only output they have not seen yet.
 
 from __future__ import annotations
 
+import tempfile
 import threading
 import time
 from collections import deque
+from collections.abc import Iterator
+from contextlib import suppress
 from dataclasses import dataclass
+from typing import IO
+
+from pbi_agent.tools import raw_output
 
 HEAD_MAX_CHARS = 128_000
 TAIL_MAX_CHARS = 128_000
+MAX_SPILL_BYTES = 32 * 1024 * 1024
 
 
 @dataclass(slots=True, frozen=True)
@@ -29,6 +36,7 @@ class StreamBuffer:
         *,
         head_max: int = HEAD_MAX_CHARS,
         tail_max: int = TAIL_MAX_CHARS,
+        spill: bool = False,
     ) -> None:
         self._lock = threading.Lock()
         self._head_max = head_max
@@ -39,6 +47,8 @@ class StreamBuffer:
         self._tail_size = 0
         self._total = 0
         self._dropped = False
+        self._spill = spill
+        self._middle: IO[str] | None = None
         self._last_append_at: float | None = None
 
     @property
@@ -77,6 +87,8 @@ class StreamBuffer:
             while self._tail_size > self._tail_max:
                 excess = self._tail_size - self._tail_max
                 first = self._tail[0]
+                if self._spill:
+                    self._spill_middle(first[:excess])
                 if len(first) <= excess:
                     self._tail.popleft()
                     self._tail_size -= len(first)
@@ -84,6 +96,44 @@ class StreamBuffer:
                     self._tail[0] = first[excess:]
                     self._tail_size -= excess
                 self._dropped = True
+
+    def _spill_middle(self, text: str) -> None:
+        """Keep displaced shell output off heap, with a hard disk budget."""
+        try:
+            if self._middle is None:
+                directory = raw_output.raw_output_dir()
+                directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+                self._middle = tempfile.TemporaryFile(
+                    mode="w+", encoding="utf-8", newline="", dir=directory
+                )
+            if self._middle.tell() + len(text.encode()) > MAX_SPILL_BYTES:
+                raise OSError("shell output spill limit reached")
+            self._middle.write(text)
+        except OSError:
+            self._discard_spill()
+
+    def _discard_spill(self) -> None:
+        self._spill = False
+        if self._middle is not None:
+            with suppress(OSError):
+                self._middle.close()
+            self._middle = None
+
+    def close_spill(self) -> None:
+        with self._lock:
+            self._discard_spill()
+
+    def complete_chunks(self) -> Iterator[str]:
+        """Stream a finished buffer, never substituting a partial log."""
+        with self._lock:
+            if self._dropped and self._middle is None:
+                raise OSError("shell output unavailable")
+            yield from self._head
+            if self._middle is not None:
+                self._middle.seek(0)
+                while chunk := self._middle.read(65536):
+                    yield chunk
+            yield from self._tail
 
     def text(self) -> str:
         """Return head + tail, with a marker where middle output was dropped."""

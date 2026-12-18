@@ -15,7 +15,54 @@ vi.mock("@/lib/shiki-highlighter", () => ({
 import { ToolResult } from "./ToolResult";
 
 describe("ToolResult", () => {
+  it("shows a background delegation's task and agent", () => {
+    render(
+      <ToolResult
+        text="sub_agent"
+        metadata={{
+          tool_name: "sub_agent",
+          arguments: { agent: "reviewer", task: "Check tests", background: true },
+        }}
+      />,
+    );
+    expect(screen.getByText("Check tests")).toBeInTheDocument();
+    expect(screen.getByText("Agent · reviewer · Background")).toBeInTheDocument();
+  });
+
   describe("ShellToolResult", () => {
+    it("distinguishes the completed list call from each task's status", () => {
+      const tasks = [
+        { task_id: "bg-one", status: "completed", exit_code: 0 },
+        { task_id: "bg-two", status: "running", exit_code: null },
+      ];
+      render(<ToolResult text="shell" metadata={{ tool_name: "shell", command: "pbi-task list", status: "completed", result: { tasks } }} />);
+      expect(screen.getByText("Done")).toBeInTheDocument();
+      expect(screen.getByText(/bg-one.*completed.*exit 0.*bg-two.*running/)).toBeInTheDocument();
+      expect(screen.queryByText("Stdout")).not.toBeInTheDocument();
+      expect(screen.queryByText("Stderr")).not.toBeInTheDocument();
+    });
+
+    it("shows an empty task list explicitly", () => {
+      render(<ToolResult text="shell" metadata={{ tool_name: "shell", command: "pbi-task list", result: { tasks: [] } }} />);
+      expect(screen.getByText("No background tasks")).toBeInTheDocument();
+    });
+
+    it.each([0, 5000])("shows the background threshold of %ims", (delay) => {
+      render(
+        <ToolResult
+          running
+          text="shell"
+          metadata={{
+            tool_name: "shell",
+            arguments: { command: "bun run lint", intent: "Check code", async_after_ms: delay },
+          }}
+        />,
+      );
+      expect(screen.getByText("Check code")).toBeInTheDocument();
+      expect(screen.getByText("bun run lint")).toBeInTheDocument();
+      expect(screen.getByText(`. · background after ${delay}ms`)).toBeInTheDocument();
+    });
+
     it("renders the command in the header while the tool is running", () => {
       render(
         <ToolResult
@@ -35,6 +82,7 @@ describe("ToolResult", () => {
       );
 
       expect(screen.getAllByText("bun run web:build")).toHaveLength(2);
+      expect(screen.getByText(". · yield 180000ms")).toBeInTheDocument();
       expect(screen.queryByText("Summary")).not.toBeInTheDocument();
       expect(screen.queryByText("$ bun run web:build")).not.toBeInTheDocument();
       expect(screen.queryByText("<missing command>")).not.toBeInTheDocument();

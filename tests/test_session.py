@@ -252,7 +252,7 @@ class _ProviderStub:
                         arguments=(
                             {"command": "pwd"}
                             if self.tool_name == "shell"
-                            else {"task_instruction": "Inspect the workspace"}
+                            else {"task": "Inspect the workspace"}
                         ),
                     )
                 ],
@@ -2073,7 +2073,7 @@ def test_run_sub_agent_task_preserves_parent_tool_availability_for_profiled_agen
         api_key="test-key",
         provider="openai",
         model="parent-model",
-        allowed_tools=("read", "sub-agent"),
+        allowed_tools=("read_media", "sub_agent"),
     )
 
     def _resolve_profile(*_: object, **__: object) -> ResolvedRuntime:
@@ -2114,7 +2114,7 @@ def test_run_sub_agent_task_preserves_parent_tool_availability_for_profiled_agen
 
     assert result["status"] == "completed"
     assert opened_settings[0].model == "profile-model"
-    assert opened_settings[0].allowed_tools == ("read", "sub-agent")
+    assert opened_settings[0].allowed_tools == ("read_media", "sub_agent")
 
 
 def test_run_sub_agent_task_uses_profile_tool_availability_without_parent_override(
@@ -2139,7 +2139,7 @@ def test_run_sub_agent_task_uses_profile_tool_availability_without_parent_overri
         api_key="test-key",
         provider="openai",
         model="parent-model",
-        allowed_tools=("read", "sub-agent"),
+        allowed_tools=("read_media", "sub_agent"),
     )
 
     def _resolve_profile(*_: object, **__: object) -> ResolvedRuntime:
@@ -2193,7 +2193,7 @@ def test_run_sub_agent_task_uses_agent_tool_availability_over_parent_for_profile
         "name: reviewer\n"
         "description: Reviews code changes.\n"
         "model_profile_id: shell-profile\n"
-        "allowed_tools: web\n"
+        "allowed_tools: web_search\n"
         "---\n\n"
         "Review the code.\n",
         encoding="utf-8",
@@ -2205,7 +2205,7 @@ def test_run_sub_agent_task_uses_agent_tool_availability_over_parent_for_profile
         api_key="test-key",
         provider="openai",
         model="parent-model",
-        allowed_tools=("read", "sub-agent"),
+        allowed_tools=("read_media", "sub_agent"),
     )
 
     def _resolve_profile(*_: object, **__: object) -> ResolvedRuntime:
@@ -2245,7 +2245,7 @@ def test_run_sub_agent_task_uses_agent_tool_availability_over_parent_for_profile
 
     assert result["status"] == "completed"
     assert opened_settings[0].model == "profile-model"
-    assert opened_settings[0].allowed_tools == ("web",)
+    assert opened_settings[0].allowed_tools == ("web_search",)
 
 
 class _SessionDisplaySpy(_DisplaySpy):
@@ -2793,7 +2793,12 @@ def test_run_session_loop_interactive_mode_injects_ask_user_prompt_rules(
     display = _SessionDisplaySpy(
         [QueuedInput(text="clarify", interactive_mode=True), "quit"]
     )
-    settings = Settings(api_key="test-key", provider="openai", max_tool_workers=2)
+    settings = Settings(
+        api_key="test-key",
+        provider="openai",
+        max_tool_workers=2,
+        allowed_tools=("shell",),
+    )
     monotonic_values = iter([5.0, 6.5])
 
     monkeypatch.setattr(
@@ -2937,9 +2942,7 @@ def test_run_session_loop_explicit_disabled_agent_reopens_provider_with_schema(
         opened.append(
             {
                 "system_prompt": system_prompt,
-                "agent_enum": spec.parameters_schema["properties"]["agent_type"][
-                    "enum"
-                ],
+                "agent_enum": spec.parameters_schema["properties"]["agent"]["enum"],
             }
         )
         provider = _ChatProviderStub()
@@ -3955,14 +3958,14 @@ def test_open_runtime_provider_filters_default_prompt_by_tool_availability(
         Settings(
             api_key="test-key",
             provider="openai",
-            allowed_tools=("read",),
+            allowed_tools=("read_media",),
         ),
         excluded_tools=INTERACTIVE_ONLY_TOOLS,
     ):
         pass
 
     system_prompt = captured["system_prompt"]
-    assert "Use `explore_workspace`" in system_prompt
+    assert "Use `explore_workspace`" not in system_prompt
     assert "Use `shell`" not in system_prompt
     assert "Use `apply_patch`" not in system_prompt
     assert "Use `sub_agent`" not in system_prompt
@@ -4607,7 +4610,7 @@ def test_run_session_loop_resolves_command_profile_before_tool_settings(
             name="Analysis",
             provider_id="openai-main",
             model="profile-model",
-            allowed_tools=("web", "shell"),
+            allowed_tools=("web_search", "shell"),
         )
     )
     _write_command(
@@ -4627,7 +4630,7 @@ def test_run_session_loop_resolves_command_profile_before_tool_settings(
         "name: Command Tools\n"
         "description: Override profile tools.\n"
         "model_profile_id: analysis\n"
-        "allowed_tools: read\n"
+        "allowed_tools: read_media\n"
         "---\n\n"
         "Use command tools.",
     )
@@ -4649,8 +4652,8 @@ def test_run_session_loop_resolves_command_profile_before_tool_settings(
         "profile-model",
         "profile-model",
     ]
-    assert provider.request_settings[0].allowed_tools == ("web", "shell")
-    assert provider.request_settings[1].allowed_tools == ("read",)
+    assert provider.request_settings[0].allowed_tools == ("web_search", "shell")
+    assert provider.request_settings[1].allowed_tools == ("read_media",)
 
 
 def test_run_session_loop_resets_command_settings_after_prompt_hook_block(
@@ -4676,7 +4679,7 @@ def test_run_session_loop_resets_command_settings_after_prompt_hook_block(
             name="Analysis",
             provider_id="openai-main",
             model="profile-model",
-            allowed_tools=("web", "shell"),
+            allowed_tools=("web_search", "shell"),
         )
     )
     _write_command(
@@ -4754,7 +4757,7 @@ def test_run_single_turn_preserves_cli_tool_overrides_for_command_profile(
             name="Analysis",
             provider_id="openai-main",
             model="profile-model",
-            allowed_tools=("web", "shell"),
+            allowed_tools=("web_search", "shell"),
         )
     )
     _write_command(
@@ -4788,7 +4791,7 @@ def test_run_single_turn_preserves_cli_tool_overrides_for_command_profile(
             settings=Settings(
                 api_key="cli-key",
                 provider="openai",
-                allowed_tools=("read",),
+                allowed_tools=("read_media",),
             ),
             provider_id=None,
             profile_id=None,
@@ -4800,7 +4803,7 @@ def test_run_single_turn_preserves_cli_tool_overrides_for_command_profile(
     assert outcome.text == "Ack"
     assert [item.model for item in opened_settings] == ["profile-model"]
     assert provider.request_settings[0].api_key == "saved-openai-key"
-    assert provider.request_settings[0].allowed_tools == ("read",)
+    assert provider.request_settings[0].allowed_tools == ("read_media",)
 
 
 def test_run_session_loop_reopens_provider_for_command_profile_backend(
@@ -6455,7 +6458,6 @@ class _BackgroundProviderStub(_ProviderStub):
             working_directory=".",
             shell_executable=None,
             timeout_ms=10_000,
-            compression=False,
             tool_call_id="call_bg",
         )
         self.started_task_ids.append(task.task_id)

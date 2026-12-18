@@ -27,7 +27,8 @@ from pbi_agent.tools.foreground_tasks import (
     ActivityTicker,
     ForegroundTaskRegistry,
 )
-from pbi_agent.tools.stream_buffer import HEAD_MAX_CHARS, TAIL_MAX_CHARS, StreamBuffer
+from pbi_agent.tools.raw_output import save_streams
+from pbi_agent.tools.stream_buffer import StreamBuffer
 
 BackgroundTaskStatus = Literal["running", "completed", "failed", "killed", "timed_out"]
 BackgroundTaskKind = Literal["shell", "sub_agent"]
@@ -46,7 +47,6 @@ class BackgroundTask:
     working_directory: str
     tool_call_id: str | None
     timeout_ms: int
-    compression: bool
     started_at: float
     status: BackgroundTaskStatus = "running"
     ended_at: float | None = None
@@ -66,6 +66,8 @@ class BackgroundTask:
     sub_agent_id: str | None = None
     cancel_event: threading.Event | None = field(default=None, repr=False)
     raw_output_path: Path | None = field(default=None, repr=False)
+    log_attempted: bool = False
+    log_complete: bool = False
     # "foreground": a shell call the agent is still waiting on (web panel only).
     mode: BackgroundTaskMode = "background"
 
@@ -167,7 +169,6 @@ class BackgroundTaskManager:
         working_directory: str,
         shell_executable: str | None,
         timeout_ms: int,
-        compression: bool,
         tool_call_id: str | None,
         tty: bool = False,
     ) -> BackgroundTask:
@@ -185,7 +186,6 @@ class BackgroundTaskManager:
                 intent=intent,
                 working_directory=working_directory,
                 timeout_ms=timeout_ms,
-                compression=compression,
                 tool_call_id=tool_call_id,
                 started_at=time.time(),
             )
@@ -200,7 +200,6 @@ class BackgroundTaskManager:
         intent: str = "",
         working_directory: str,
         timeout_ms: int,
-        compression: bool,
         tool_call_id: str | None,
         stdout_cursor: int = 0,
         stderr_cursor: int = 0,
@@ -221,7 +220,6 @@ class BackgroundTaskManager:
                 task = foreground
                 task.mode = "background"
                 task.timeout_ms = timeout_ms
-                task.compression = compression
                 self._tasks[task.task_id] = task
             else:
                 task = self._register(
@@ -230,7 +228,6 @@ class BackgroundTaskManager:
                     intent=intent,
                     working_directory=working_directory,
                     timeout_ms=timeout_ms,
-                    compression=compression,
                     tool_call_id=tool_call_id,
                     started_at=time.time() - elapsed,
                 )
@@ -247,7 +244,6 @@ class BackgroundTaskManager:
         display_command: str,
         intent: str = "",
         working_directory: str,
-        compression: bool,
         tool_call_id: str | None,
     ) -> BackgroundTask | None:
         """List a foreground shell call for the UI while the caller runs it.
@@ -268,7 +264,6 @@ class BackgroundTaskManager:
                 intent=intent,
                 working_directory=working_directory,
                 timeout_ms=0,
-                compression=compression,
                 tool_call_id=tool_call_id,
                 started_at=time.time() - elapsed,
             )
@@ -306,7 +301,6 @@ class BackgroundTaskManager:
         intent: str,
         working_directory: str,
         timeout_ms: int,
-        compression: bool,
         tool_call_id: str | None,
         started_at: float,
     ) -> BackgroundTask:
@@ -316,7 +310,6 @@ class BackgroundTaskManager:
             intent=intent,
             working_directory=working_directory,
             timeout_ms=timeout_ms,
-            compression=compression,
             tool_call_id=tool_call_id,
             started_at=started_at,
         )
@@ -331,7 +324,6 @@ class BackgroundTaskManager:
         intent: str,
         working_directory: str,
         timeout_ms: int,
-        compression: bool,
         tool_call_id: str | None,
         started_at: float,
     ) -> BackgroundTask:
@@ -342,7 +334,6 @@ class BackgroundTaskManager:
             working_directory=working_directory,
             tool_call_id=tool_call_id,
             timeout_ms=timeout_ms,
-            compression=compression,
             started_at=started_at,
             process=attached.process,
             stdout=attached.stdout,
@@ -382,7 +373,6 @@ class BackgroundTaskManager:
                 working_directory=working_directory,
                 tool_call_id=tool_call_id,
                 timeout_ms=timeout_ms,
-                compression=False,
                 started_at=time.time(),
                 kind="sub_agent",
                 cancel_event=threading.Event(),
@@ -537,6 +527,8 @@ class BackgroundTaskManager:
                 process.kill()
 
     def _watch(self, task: BackgroundTask) -> None:
+        from pbi_agent.tools.shell import MAX_SHELL_OUTPUT_CHARS
+
         process = task.process
         assert process is not None
         elapsed = max(0.0, time.time() - task.started_at)
@@ -560,6 +552,13 @@ class BackgroundTaskManager:
                 process.wait()
         for reader in task.readers:
             reader.join(timeout=2.0)
+        # A foreground handoff or running read may already have consumed the
+        # entire (truncated) preview. Preserve its log even with no new output.
+        if task.stdout.total + task.stderr.total > MAX_SHELL_OUTPUT_CHARS:
+            task.raw_output_path, task.log_complete = save_streams(
+                task.stdout, task.stderr
+            )
+            task.log_attempted = True
         with self._lock:
             task.ended_at = time.time()
             task.exit_code = process.returncode
@@ -712,7 +711,6 @@ def read_task_output(
             stderr=stderr,
             stdout_dropped=stdout_read.skipped > 0,
             stderr_dropped=stderr_read.skipped > 0,
-            compression=task.compression,
             status=status,
         ),
     }
@@ -722,12 +720,6 @@ def read_task_output(
     return payload
 
 
-MIDDLE_DROPPED_NOTE = (
-    f"Background output keeps only the first {HEAD_MAX_CHARS} and last "
-    f"{TAIL_MAX_CHARS} chars per stream; the middle was dropped."
-)
-
-
 def background_output_payload(
     task: BackgroundTask,
     *,
@@ -735,58 +727,34 @@ def background_output_payload(
     stderr: str,
     stdout_dropped: bool,
     stderr_dropped: bool,
-    compression: bool,
     status: BackgroundTaskStatus | None = None,
 ) -> dict[str, Any]:
-    """Bound/compress a background task output snapshot for the model.
-
-    ``stdout``/``stderr`` are the text to show; ``*_dropped`` marks output
-    lost between the retained head and tail (``*_middle_dropped``), distinct
-    from ``*_truncated`` (bounded for display). Once a lossy task has finished,
-    its full retained output is written to one raw output file, reused for
-    later reads.
-    """
-    from pbi_agent.tools.raw_output import raw_output_notice, save_raw_output
-    from pbi_agent.tools.shell import _build_output_payload
+    """Bound an incremental preview and attach the complete task log on exit."""
+    from pbi_agent.tools.shell import _build_output_payload, _describe_log, _needs_log
 
     payload = _build_output_payload(
-        stdout=stdout, stderr=stderr, compression=compression, save_raw=False
+        stdout=stdout,
+        stderr=stderr,
+        stdout_dropped=stdout_dropped,
+        stderr_dropped=stderr_dropped,
     )
-    if stdout_dropped:
-        payload["stdout_middle_dropped"] = True
-    if stderr_dropped:
-        payload["stderr_middle_dropped"] = True
-    compressed = bool(
-        payload.get("stdout_compressed") or payload.get("stderr_compressed")
-    )
-    truncated = bool(payload.get("stdout_truncated") or payload.get("stderr_truncated"))
-    middle_note = MIDDLE_DROPPED_NOTE if stdout_dropped or stderr_dropped else None
-    if not (compressed or truncated):
-        if middle_note:
-            payload["notice"] = middle_note
-        return payload
     if (status or task.status) == "running":
-        notice = (
-            "Output compressed or truncated. A raw output file is saved once the "
-            "task finishes; read the task output again then."
-        )
-        payload["notice"] = f"{notice} {middle_note}" if middle_note else notice
+        if _needs_log(payload):
+            payload["notice"] = (
+                "Output truncated. Check for a log once the task finishes."
+            )
         return payload
-    if task.raw_output_path is None:
-        full_stdout = task.stdout.text()
-        full_stderr = task.stderr.text()
-        if task.tty:
-            full_stdout = clean_tty_text(full_stdout)
-        task.raw_output_path = save_raw_output(stdout=full_stdout, stderr=full_stderr)
-    if task.raw_output_path is not None:
-        payload["raw_output_path"] = str(task.raw_output_path)
-        payload["notice"] = raw_output_notice(
-            compressed=compressed,
-            truncated=truncated,
-            extra_note=middle_note,
-        )
-    elif middle_note:
-        payload["notice"] = middle_note
+    if not task.log_attempted and _needs_log(payload):
+        task.raw_output_path, task.log_complete = save_streams(task.stdout, task.stderr)
+        task.log_attempted = True
+    if task.log_attempted:
+        # A delta may be small even though the saved file covers an earlier
+        # gap. Never describe a retained head/tail log as complete.
+        if task.stdout.dropped:
+            payload["stdout_middle_dropped"] = True
+        if task.stderr.dropped:
+            payload["stderr_middle_dropped"] = True
+        _describe_log(payload, task.raw_output_path, task.log_complete)
     return payload
 
 

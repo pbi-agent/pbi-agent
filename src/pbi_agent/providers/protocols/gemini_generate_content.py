@@ -67,8 +67,6 @@ class GeminiGenerateContentProtocol(ResponseProtocol):
         )
         declarations: list[dict[str, Any]] = []
         for spec in self.tool_catalog.get_specs(excluded_names=excluded_tools):
-            if spec.is_freeform:
-                continue
             declaration: dict[str, Any] = {
                 "name": spec.name,
                 "description": spec.description,

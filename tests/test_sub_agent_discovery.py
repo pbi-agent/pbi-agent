@@ -117,7 +117,7 @@ def test_discovers_allowed_tools(tmp_path: Path) -> None:
             "---\n"
             "name: reviewer\n"
             "description: Reviews code changes.\n"
-            "allowed_tools: read, web, shell\n"
+            "allowed_tools: read_media, web_search, shell\n"
             "---\n\n"
             "Review prompt.\n"
         ),
@@ -126,7 +126,7 @@ def test_discovers_allowed_tools(tmp_path: Path) -> None:
     agents = discover_project_sub_agents(tmp_path)
 
     assert len(agents) == 1
-    assert agents[0].allowed_tools == ("read", "web", "shell")
+    assert agents[0].allowed_tools == ("read_media", "web_search", "shell")
 
 
 def test_discovers_composable_frontmatter_lists(tmp_path: Path) -> None:
@@ -387,7 +387,7 @@ def test_format_project_sub_agents_markdown_includes_default_note(
     result = format_project_sub_agents_markdown(tmp_path)
 
     assert "### Sub-Agents" in result
-    assert "Default: use `sub_agent` without `agent_type`" in result
+    assert "Default: use `sub_agent` without `agent`" in result
     assert "No project sub-agents discovered under `.agents/agents/*.md`." in result
 
 

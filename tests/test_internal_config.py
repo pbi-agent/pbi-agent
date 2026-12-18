@@ -291,7 +291,7 @@ def test_list_command_configs_parses_allowed_tools_frontmatter(
                 "---",
                 "name: review",
                 "description: Review safely.",
-                "allowed_tools: read, web, shell, ask_user",
+                "allowed_tools: read_media, web_search, shell",
                 "---",
                 "",
                 "Review only.",
@@ -301,7 +301,7 @@ def test_list_command_configs_parses_allowed_tools_frontmatter(
 
     command = list_command_configs(tmp_path)[0]
 
-    assert command.allowed_tools == ("read", "web", "shell", "ask-user")
+    assert command.allowed_tools == ("read_media", "web_search", "shell")
 
 
 def test_list_command_configs_parses_skills_and_sub_agents_frontmatter(
@@ -394,25 +394,15 @@ def test_parse_command_markdown_rejects_unknown_allowed_tool() -> None:
         )
 
 
-def test_parse_command_markdown_accepts_command_only_ask_user_tool() -> None:
-    _, metadata = parse_command_markdown(
-        "\n".join(
-            [
-                "---",
-                "name: review",
-                "description: Review safely.",
-                "allowed_tools: ask_user",
-                "---",
-                "",
-                "Review only.",
-            ]
+def test_parse_command_markdown_rejects_chat_only_ask_user() -> None:
+    with pytest.raises(CommandManifestError, match="Interactive mode in chat"):
+        parse_command_markdown(
+            "---\nname: review\ndescription: Review safely.\n"
+            "allowed_tools: ask_user\n---\n\nReview only."
         )
-    )
-
-    assert metadata["allowed_tools"] == "ask-user"
 
 
-def test_global_allowed_tools_validation_rejects_ask_user() -> None:
+def test_global_allowed_tools_validation_rejects_ask_user_alias() -> None:
     with pytest.raises(ConfigError, match="unknown tools: ask-user"):
         validate_allowed_tools(
             ("ask-user",),
@@ -451,7 +441,7 @@ def test_config_store_roundtrip_and_active_profile_selection(monkeypatch) -> Non
             reasoning_mode="pro",
             max_tokens=4096,
             service_tier="flex",
-            allowed_tools=("read", "web", "shell"),
+            allowed_tools=("read_media", "web_search", "shell"),
             max_tool_workers=6,
             max_retries=5,
             compact_threshold=123456,
@@ -467,7 +457,11 @@ def test_config_store_roundtrip_and_active_profile_selection(monkeypatch) -> Non
     assert config.providers[0].api_key == "saved-openai-key"
     assert config.model_profiles[0].service_tier == "flex"
     assert config.model_profiles[0].reasoning_mode == "pro"
-    assert config.model_profiles[0].allowed_tools == ("read", "web", "shell")
+    assert config.model_profiles[0].allowed_tools == (
+        "read_media",
+        "web_search",
+        "shell",
+    )
 
 
 def test_stt_only_provider_configs_roundtrip_and_metadata(monkeypatch) -> None:
@@ -922,7 +916,7 @@ def test_resolve_web_runtime_uses_selected_web_profile(monkeypatch) -> None:
             max_tool_workers=6,
             max_retries=5,
             compact_threshold=123456,
-            allowed_tools=("read",),
+            allowed_tools=("read_media",),
         )
     )
     select_active_model_profile("analysis")
@@ -938,7 +932,7 @@ def test_resolve_web_runtime_uses_selected_web_profile(monkeypatch) -> None:
     assert settings.max_tool_workers == 6
     assert settings.max_retries == 5
     assert settings.compact_threshold == 123456
-    assert settings.allowed_tools == ("read",)
+    assert settings.allowed_tools == ("read_media",)
     assert runtime.profile_id == "analysis"
 
 
@@ -1157,7 +1151,7 @@ def test_resolve_runtime_uses_active_profile_for_run_when_no_profile_selector(
             max_tool_workers=6,
             max_retries=5,
             compact_threshold=123456,
-            allowed_tools=("read",),
+            allowed_tools=("read_media",),
         )
     )
     select_active_model_profile("analysis")
@@ -1175,7 +1169,7 @@ def test_resolve_runtime_uses_active_profile_for_run_when_no_profile_selector(
     assert runtime.settings.max_tool_workers == 6
     assert runtime.settings.max_retries == 5
     assert runtime.settings.compact_threshold == 123456
-    assert runtime.settings.allowed_tools == ("read",)
+    assert runtime.settings.allowed_tools == ("read_media",)
 
 
 def test_resolve_runtime_cli_tool_availability_replaces_profile(
@@ -1198,7 +1192,7 @@ def test_resolve_runtime_cli_tool_availability_replaces_profile(
             name="Analysis",
             provider_id="openai-main",
             model="saved-model",
-            allowed_tools=("read", "write"),
+            allowed_tools=("read_media", "read_web_url"),
         )
     )
 
@@ -1210,11 +1204,11 @@ def test_resolve_runtime_cli_tool_availability_replaces_profile(
             "--prompt",
             "hi",
             "--allowed-tools",
-            "read,web,shell",
+            "read_media,web_search,shell",
         )
     )
 
-    assert runtime.settings.allowed_tools == ("read", "web", "shell")
+    assert runtime.settings.allowed_tools == ("read_media", "web_search", "shell")
 
 
 def test_resolve_runtime_cli_allowed_tools_replaces_profile(
@@ -1237,7 +1231,7 @@ def test_resolve_runtime_cli_allowed_tools_replaces_profile(
             name="Analysis",
             provider_id="openai-main",
             model="saved-model",
-            allowed_tools=("read",),
+            allowed_tools=("read_media",),
         )
     )
 
@@ -1249,11 +1243,11 @@ def test_resolve_runtime_cli_allowed_tools_replaces_profile(
             "--prompt",
             "hi",
             "--allowed-tools",
-            "web",
+            "web_search",
         )
     )
 
-    assert runtime.settings.allowed_tools == ("web",)
+    assert runtime.settings.allowed_tools == ("web_search",)
 
 
 def test_resolve_settings_prefers_env_profile_selector_over_active_profile(
@@ -1842,11 +1836,20 @@ def test_resolve_web_runtime_defaults_compact_threshold_to_auto(monkeypatch) -> 
     assert config_module.effective_compact_threshold(runtime.settings) == 244_800
 
 
-_REMOVED_READ_IMAGE_GROUPS = ["read-image", "read_image"]
+_REMOVED_TOOL_NAMES = [
+    "read-image",
+    "read_image",
+    "read",
+    "write",
+    "web",
+    "sub-agent",
+    "ask-user",
+    "ask_user",
+]
 
 
-@pytest.mark.parametrize("group", _REMOVED_READ_IMAGE_GROUPS)
-def test_cli_allowed_tools_rejects_removed_read_image_group(group: str) -> None:
+@pytest.mark.parametrize("group", _REMOVED_TOOL_NAMES)
+def test_cli_allowed_tools_rejects_removed_tool_name(group: str) -> None:
     settings = Settings(api_key="test-key", provider="openai", allowed_tools=(group,))
 
     with pytest.raises(ConfigError) as exc_info:
@@ -1855,11 +1858,11 @@ def test_cli_allowed_tools_rejects_removed_read_image_group(group: str) -> None:
     message = str(exc_info.value)
     assert message.startswith("--allowed-tools has unknown tools:")
     assert f"unknown tools: {group}." in message
-    assert "Allowed tools: read," in message
+    assert "Allowed tools: read_media," in message
 
 
-@pytest.mark.parametrize("group", _REMOVED_READ_IMAGE_GROUPS)
-def test_model_profile_rejects_removed_read_image_group(group: str) -> None:
+@pytest.mark.parametrize("group", _REMOVED_TOOL_NAMES)
+def test_model_profile_rejects_removed_tool_name(group: str) -> None:
     profile = ModelProfileConfig(
         id="legacy",
         name="Legacy",
@@ -1873,11 +1876,11 @@ def test_model_profile_rejects_removed_read_image_group(group: str) -> None:
     message = str(exc_info.value)
     assert message.startswith("Model profile tool availability has unknown tools:")
     assert f"unknown tools: {group}." in message
-    assert "Allowed tools: read," in message
+    assert "Allowed tools: read_media," in message
 
 
-@pytest.mark.parametrize("group", _REMOVED_READ_IMAGE_GROUPS)
-def test_command_frontmatter_rejects_removed_read_image_group(group: str) -> None:
+@pytest.mark.parametrize("group", _REMOVED_TOOL_NAMES)
+def test_command_frontmatter_rejects_removed_tool_name(group: str) -> None:
     with pytest.raises(CommandManifestError) as exc_info:
         parse_command_markdown(
             "\n".join(
@@ -1896,10 +1899,11 @@ def test_command_frontmatter_rejects_removed_read_image_group(group: str) -> Non
     message = str(exc_info.value)
     assert message.startswith("Command tool availability has unknown tools:")
     assert f"unknown tools: {group}." in message
-    assert "Allowed tools: ask-user, read, shell," in message
+    assert "Allowed tools: read_media," in message
 
 
-def test_saved_profile_with_removed_read_image_group_is_dropped_on_load() -> None:
+@pytest.mark.parametrize("invalid", [["read"], ["shell", 42]])
+def test_saved_profile_with_invalid_tools_fails_closed(invalid: list[object]) -> None:
     provider, _ = create_provider_config(
         ProviderConfig(id="openai-main", name="OpenAI", kind="openai", api_key="k")
     )
@@ -1908,17 +1912,15 @@ def test_saved_profile_with_removed_read_image_group_is_dropped_on_load() -> Non
             id="good",
             name="Good",
             provider_id=provider.id,
-            allowed_tools=("read", "shell"),
+            allowed_tools=("read_media", "shell"),
         )
     )
     config_path = config_module._internal_config_path()
     payload = json.loads(config_path.read_text(encoding="utf-8"))
     legacy = dict(payload["model_profiles"][0])
-    legacy.update(id="legacy", name="Legacy", allowed_tools=["read-image"])
+    legacy.update(id="legacy", name="Legacy", allowed_tools=invalid)
     payload["model_profiles"].append(legacy)
     config_path.write_text(json.dumps(payload), encoding="utf-8")
 
-    config = load_internal_config()
-
-    assert [profile.id for profile in config.model_profiles] == ["good"]
-    assert config.model_profiles[0].allowed_tools == ("read", "shell")
+    with pytest.raises(ConfigError, match=r"legacy.*tools"):
+        load_internal_config()

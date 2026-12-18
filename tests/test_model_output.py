@@ -101,6 +101,17 @@ def test_render_shell_output(payload: dict[str, Any], expected: str) -> None:
     assert render_shell_output(payload) == expected
 
 
+def test_dropped_shell_output_never_promises_a_full_log() -> None:
+    payload: dict[str, Any] = {
+        "status": "running",
+        "stdout_truncated": True,
+        "stdout_middle_dropped": True,
+    }
+    assert "full" not in render_shell_output(payload)
+    payload.update(status="completed", raw_output_path="/tmp/partial.log")
+    assert "middle dropped; retained: /tmp/partial.log" in render_shell_output(payload)
+
+
 @pytest.mark.parametrize(
     ("payload", "expected"),
     [

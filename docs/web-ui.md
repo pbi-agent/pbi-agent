@@ -70,7 +70,7 @@ lists the work the main agent runs for the current session:
 
 - Every shell command the agent runs, including normal commands it waits for.
 - Background shell tasks, including commands handed over to the background
-  after `yield_time_ms`. A handed-over command keeps the same row.
+after `async_after_ms`. A handed-over command keeps the same row.
 - Background sub-agents.
 
 Shell commands you run yourself with `!command`, and shell calls made inside a

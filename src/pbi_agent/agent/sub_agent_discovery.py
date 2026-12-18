@@ -45,7 +45,7 @@ def format_project_sub_agents_markdown(
     agents = discover_project_sub_agents(workspace, directory_key=directory_key)
     lines = ["### Sub-Agents", ""]
     lines.append(
-        "Default: use `sub_agent` without `agent_type` for the built-in generalist sub-agent."
+        "Default: use `sub_agent` without `agent` for the built-in generalist sub-agent."
     )
     if not agents:
         lines.extend(

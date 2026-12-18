@@ -43,7 +43,7 @@ pbi-agent config profiles create \
   --model gpt-5.4 \
   --sub-agent-model gpt-5.4-mini \
   --reasoning-effort xhigh \
-  --allowed-tools read,web,shell \
+  --allowed-tools shell,read_media,web_search \
   --max-tool-workers 4
 
 pbi-agent config profiles select analysis
@@ -70,45 +70,25 @@ If no profile is selected, pbi-agent falls back to CLI flags, environment variab
 | Reasoning effort | Optional provider-level reasoning setting: `low`, `medium`, `high`, or `xhigh`. |
 | Max tokens | Provider output-token cap. Empty means the project default. |
 | Service tier | OpenAI-only service tier such as `auto`, `default`, `flex`, or `priority`. |
-| Tool visibility | Built-in tool groups exposed by the profile: read, write, web, sub-agent, and shell. |
+| Tool visibility | Select built-in tools by exact name. |
 | Max tool workers | Maximum number of local tool calls that can execute in parallel. |
 | Max retries | Retry count for transient provider failures. |
 | Compact threshold | Context-token threshold for automatic compaction where supported. |
 
 ## Profile tool visibility
 
-Profiles can limit which built-in tool groups are exposed to model turns that
+Profiles can limit which built-in tool names are exposed to model turns that
 use that profile. In the web UI, edit a profile and set **Tool visibility**. In
 the CLI, use `--allowed-tools` when creating or updating a profile:
 
 ```bash
-pbi-agent config profiles update analysis --allowed-tools read,web,shell
-pbi-agent config profiles update readonly --allowed-tools read
+pbi-agent config profiles update analysis --allowed-tools shell,read_media,web_search
+pbi-agent config profiles update images --allowed-tools read_media
 ```
 
-Allowed groups:
+Profiles default to `shell`, `read_media`, and `sub_agent`. Select individual tools by name, including optional `web_search` and `read_web_url`. An explicit list replaces the defaults; an empty list disables all configurable tools. Only Interactive mode in chat controls `ask_user`. `shell` permits reading and writing files. Removing it does not add alternative file tools.
 
-| Tool group | Built-ins |
-| --- | --- |
-| `read` | `explore_workspace` |
-| `write` | `apply_patch`, `replace_in_file`, `write_file` |
-| `web` | `read_web_url`, `web_search` |
-| `sub-agent` | `sub_agent` |
-| `shell` | `shell` |
-
-When the field is unset, all built-ins are available. When it is set, only the
-listed groups are advertised and executable. An empty allow-list disables all
-configurable built-ins for that profile.
-
-Tool visibility is replacement-based. A `pbi-agent run --allowed-tools ...`
-flag, project command `allowed_tools`, or project sub-agent `allowed_tools`
-replaces the profile allow-list for that run, command turn, or child run only.
-MCP and extension tools are not affected, and the UI-only `ask_user` tool is not
-configured through profiles. Project commands may opt into `ask-user` for their
-own command turn.
-
-Omit `write` for read-only profiles. Omit `web` to disable both `read_web_url`
-and Firecrawl-backed `web_search`.
+Run flags and project command or agent frontmatter replace this selection for the relevant turn or run. MCP tools are independent. See [Built-in tools](/tools#availability-controls).
 
 ## Model discovery and custom values
 

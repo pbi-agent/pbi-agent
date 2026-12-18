@@ -3,7 +3,7 @@
 Local CLI and browser-based coding agent for workspace tasks. This guide covers global options, how runtime settings are resolved, and an index of every command.
 
 ## Overview
-pbi-agent runs an agent loop against an LLM provider and gives it tools that act on the current working directory (the workspace): file edits (`apply_patch`), `shell`, `sub_agent`, image reading, web fetch, plus project MCP servers. Workspaces are customized with project-local files under `.agents/` (skills, commands, sub-agents, hooks, `mcp.json`) and an `AGENTS.md` instruction file.
+pbi-agent runs an agent loop against an LLM provider. The default tools are `shell` for commands and file edits, `read_media` for images, and `sub_agent` for delegation. Workspaces are customized with project-local files under `.agents/` (skills, commands, sub-agents, hooks, `mcp.json`) and an `AGENTS.md` instruction file.
 
 Provider backends: OpenAI (Responses API), Azure, ChatGPT subscription, GitHub Copilot subscription, xAI, Google Gemini, Google Cloud Vertex AI (`google_gcp`), Anthropic (Messages API), and any generic OpenAI-compatible Chat Completions endpoint.
 

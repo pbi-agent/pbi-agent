@@ -7,13 +7,10 @@ from typing import Any
 
 from pbi_agent.display.protocol import DisplayProtocol, PendingToolCall
 from pbi_agent.models.messages import ToolCall
-from pbi_agent.tools.apply_patch import (
-    SPEC as APPLY_PATCH_SPEC,
-)
 from pbi_agent.tools.file_edit import diff_line_numbers_metadata
 from pbi_agent.tools.types import ToolResult
 
-_APPLY_PATCH_TOOL_NAME = APPLY_PATCH_SPEC.name
+_APPLY_PATCH_TOOL_NAME = "apply_patch"
 _PATCH_DISPLAY_TOOL_NAMES = {_APPLY_PATCH_TOOL_NAME, "replace_in_file", "write_file"}
 
 
@@ -39,7 +36,10 @@ def display_tool_result(
     result: ToolResult,
 ) -> None:
     """Render one completed tool call through the appropriate display hook."""
-    if call is not None and call.name in _PATCH_DISPLAY_TOOL_NAMES:
+    if call is not None and (
+        call.name in _PATCH_DISPLAY_TOOL_NAMES
+        or (call.name == "shell" and "operation_type" in result.display_metadata)
+    ):
         _display_apply_patch_result(display, call, result)
         return
     _display_function_result(display, call, result)

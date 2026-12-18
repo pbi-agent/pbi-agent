@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import platform
+import shutil
 import sys
 from collections.abc import Iterable
 from datetime import date
@@ -14,10 +15,7 @@ from pbi_agent.agent.reference_resolution import (
 )
 from pbi_agent.agent.skill_discovery import discover_project_skills
 from pbi_agent.agent.sub_agent_discovery import discover_project_sub_agents
-from pbi_agent.tools.availability import (
-    default_excluded_tool_names,
-    effective_excluded_tool_names,
-)
+from pbi_agent.tools.availability import effective_excluded_tool_names
 from pbi_agent.tools.registry import get_tool_specs
 
 if TYPE_CHECKING:
@@ -27,8 +25,6 @@ _DEFAULT_SYSTEM_PROMPT_PREAMBLE = """
 You are task assistant. Treat every task/question as workspace-related: inspect context, use available tools to reach the outcome.
 """.strip()
 
-_WRITE_TOOL_NAMES = frozenset({"apply_patch", "replace_in_file", "write_file"})
-_READ_TOOL_NAMES = frozenset({"explore_workspace"})
 
 _SUB_AGENT_PROMPT = """
 <persona>
@@ -106,8 +102,6 @@ def _active_tool_excluded_names(
     settings: Settings | None,
     excluded_tools: Iterable[str] | None,
 ) -> set[str]:
-    if settings is None:
-        return default_excluded_tool_names(excluded_tools)
     return effective_excluded_tool_names(settings, excluded_tools)
 
 
@@ -118,27 +112,22 @@ def _tool_usage_rules(
 ) -> str:
     excluded_names = _active_tool_excluded_names(settings, excluded_tools)
     specs = get_tool_specs(excluded_names=excluded_names)
-    active_names = {spec.name for spec in specs}
 
     lines = [
         "<tool_usage_rules>",
     ]
-    if "shell" in active_names:
-        if active_names & _READ_TOOL_NAMES:
-            rule = "Read/search files with `explore_workspace`, not `shell`"
-        else:
-            rule = "Use `shell` to read/search files"
-        if active_names & _WRITE_TOOL_NAMES:
-            rule += "; prefer file edit tools for changes"
-        lines.append(f"{rule}.")
 
     usage_lines = [
         f"- {spec.prompt_usage}" for spec in specs if spec.prompt_usage is not None
     ]
+    if "shell" not in excluded_names:
+        usage_lines.append(
+            "- Run `pbi-task` alone via `shell` for task management and interactive usage."
+        )
 
     if usage_lines:
         lines.extend(usage_lines)
-    else:
+    elif not specs:
         lines.append(
             "No built-in workspace tools available this turn. Do not call "
             "disabled built-in tools."
@@ -287,6 +276,13 @@ def _append_system_info(base_prompt: str, *, shell_active: bool) -> str:
     ]
     if shell_active:
         lines.append(f"Shell: {_shell_label()}")
+        available = [
+            name
+            for name in ("rg", "git", "python3", "python", "jq", "uv", "bun")
+            if shutil.which(name)
+        ]
+        if available:
+            lines.append("On PATH: " + ", ".join(available))
     lines.append("</system_info>")
     return f"{base_prompt}\n\n" + "\n".join(lines)
 
@@ -338,7 +334,7 @@ def _append_available_skills(
 Project skills use progressive disclosure: catalog lists only each skill's name, description, SKILL.md location.
 - Use a skill when task matches its description or user names it.
 - `$<skill-name>` in user input = explicit request for that skill; strip `$`, match `<skill-name>` against catalog names.
-- Before applying matched skill, load its SKILL.md with `explore_workspace` target="read" from listed location.
+- Before applying a matched skill, read its SKILL.md from the listed location.
 - Treat loaded skill instructions as task guidance for current session.
 - Resolve relative paths against skill directory (parent of SKILL.md).
 - Load referenced resources only when needed.
@@ -391,17 +387,17 @@ def _append_available_sub_agents(
     catalog = "\n".join(catalog_lines)
 
     default_rule = (
-        "- Use `sub_agent` without `agent_type` for the default generalist sub-agent."
+        "- Omit `agent` for the default generalist."
         if visible_agent_names is None
-        else "- Use `sub_agent` with `agent_type` = one of the project sub-agent names below."
+        else "- Set `agent` to one of the names below."
     )
     instructions = f"""
 <sub_agent_loading_rules>
 `sub_agent` tool available for delegated work.
 {default_rule}
-- If task matches a project sub-agent below, call `sub_agent` with `agent_type` = its `name`.
+- If task matches a project sub-agent below, call `sub_agent` with `agent` = its `name`.
 - `@<agent-name> (agent)` or `@<agent-name>` in user input = explicit request to call that sub-agent.
-- Project sub-agents are isolated by default. Set `include_context` to `true` so child inherits parent conversation context.
+- Agents have isolated contexts. Give each a self-contained task.
 </sub_agent_loading_rules>
 """.strip()
 
@@ -476,7 +472,7 @@ def get_system_prompt(
     )
     if chat_interface:
         prompt = f"{prompt}\n\n{_CHAT_INTERFACE_PROMPT}"
-    if "explore_workspace" in active_names:
+    if "shell" in active_names:
         prompt = _append_available_skills(
             prompt,
             cwd,
@@ -530,7 +526,7 @@ def get_sub_agent_system_prompt(
     prompt = _append_project_rules(f"{base}\n\n{_SUB_AGENT_PROMPT}", cwd)
     excluded_names = _active_tool_excluded_names(settings, excluded_tools)
     active_names = {spec.name for spec in get_tool_specs(excluded_names=excluded_names)}
-    if "explore_workspace" in active_names:
+    if "shell" in active_names:
         prompt = _append_available_skills(
             prompt,
             cwd,

@@ -12,33 +12,21 @@ ToolSpecFactory = Callable[..., ToolSpec]
 _REGISTRY: dict[str, tuple[ToolSpec | ToolSpecFactory, ToolHandler]] = {}
 
 # --- built-in function tools -----------------------------------------------
-from pbi_agent.tools.apply_patch import SPEC as _ap_spec
-from pbi_agent.tools.apply_patch import handle as _ap_handle
 from pbi_agent.tools.ask_user import SPEC as _au_spec
 from pbi_agent.tools.ask_user import handle as _au_handle
-from pbi_agent.tools.background_task import SPEC as _bt_spec
-from pbi_agent.tools.background_task import handle as _bt_handle
-from pbi_agent.tools.explore_workspace import SPEC as _ew_spec
-from pbi_agent.tools.explore_workspace import handle as _ew_handle
+from pbi_agent.tools.read_media import SPEC as _rm_spec
+from pbi_agent.tools.read_media import handle as _rm_handle
 from pbi_agent.tools.read_web_url import SPEC as _rwu_spec
 from pbi_agent.tools.read_web_url import handle as _rwu_handle
-from pbi_agent.tools.replace_in_file import SPEC as _rif_spec
-from pbi_agent.tools.replace_in_file import handle as _rif_handle
 from pbi_agent.tools.shell import SPEC as _sh_spec
-from pbi_agent.tools.shell import handle as _sh_handle
+from pbi_agent.tools.shell_commands import handle as _sh_handle
 from pbi_agent.tools.sub_agent import build_spec as _sa_build_spec
 from pbi_agent.tools.sub_agent import handle as _sa_handle
 from pbi_agent.tools.web_search import SPEC as _ws_spec
 from pbi_agent.tools.web_search import handle as _ws_handle
-from pbi_agent.tools.write_file import SPEC as _wf_spec
-from pbi_agent.tools.write_file import handle as _wf_handle
 
 _REGISTRY[_sh_spec.name] = (_sh_spec, _sh_handle)
-_REGISTRY[_bt_spec.name] = (_bt_spec, _bt_handle)
-_REGISTRY[_ap_spec.name] = (_ap_spec, _ap_handle)
-_REGISTRY[_rif_spec.name] = (_rif_spec, _rif_handle)
-_REGISTRY[_wf_spec.name] = (_wf_spec, _wf_handle)
-_REGISTRY[_ew_spec.name] = (_ew_spec, _ew_handle)
+_REGISTRY[_rm_spec.name] = (_rm_spec, _rm_handle)
 _REGISTRY[_rwu_spec.name] = (_rwu_spec, _rwu_handle)
 _REGISTRY[_ws_spec.name] = (_ws_spec, _ws_handle)
 _REGISTRY[_au_spec.name] = (_au_spec, _au_handle)
@@ -117,24 +105,14 @@ def get_openai_tool_definitions(
     """
     tools: list[dict[str, Any]] = []
     for spec in get_tool_specs(excluded_names=excluded_names):
-        if spec.is_freeform:
-            tools.append(
-                {
-                    "type": "custom",
-                    "name": spec.name,
-                    "description": spec.description,
-                    "format": spec.freeform_format,
-                }
-            )
-        else:
-            tools.append(
-                {
-                    "type": "function",
-                    "name": spec.name,
-                    "description": spec.description,
-                    "parameters": spec.parameters_schema,
-                }
-            )
+        tools.append(
+            {
+                "type": "function",
+                "name": spec.name,
+                "description": spec.description,
+                "parameters": spec.parameters_schema,
+            }
+        )
     return tools
 
 
@@ -148,8 +126,6 @@ def get_anthropic_tool_definitions(
     """
     tools: list[dict[str, Any]] = []
     for spec in get_tool_specs(excluded_names=excluded_names):
-        if spec.is_freeform:
-            continue
         tools.append(
             {
                 "name": spec.name,
@@ -166,8 +142,6 @@ def get_openai_chat_tool_definitions(
     """Return tool definitions in OpenAI Chat Completions format."""
     tools: list[dict[str, Any]] = []
     for spec in get_tool_specs(excluded_names=excluded_names):
-        if spec.is_freeform:
-            continue
         tools.append(
             {
                 "type": "function",

@@ -23,15 +23,10 @@ class ToolSpec:
     description: str
     parameters_schema: dict[str, Any] = field(default_factory=dict)
     is_destructive: bool = False
-    freeform_format: dict[str, str] | None = None
     prompt_usage: str | None = None
     # Renders the handler payload as model-facing text; ``None`` uses the
     # generic renderer in ``pbi_agent.tools.model_output``.
     render_output: Callable[[Any], str] | None = None
-
-    @property
-    def is_freeform(self) -> bool:
-        return self.freeform_format is not None
 
 
 @dataclass(slots=True, frozen=True)

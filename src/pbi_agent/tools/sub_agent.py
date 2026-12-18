@@ -59,9 +59,9 @@ def build_spec(
             directory_key=directory_key,
             visible_agent_names=visible_agent_names,
         )
-    required = ["intent", "task_instruction"]
+    required = ["task"]
     if visible_agent_names is not None:
-        required.append("agent_type")
+        required.append("agent")
     agent_type_description = (
         "Project sub-agent name to invoke. Use "
         f"`{_DEFAULT_AGENT_TYPE}` for the built-in generalist sub-agent."
@@ -71,12 +71,7 @@ def build_spec(
 
     return ToolSpec(
         name="sub_agent",
-        description=(
-            "Delegate a scoped task to a child agent with the same tools. "
-            "Set `include_context` to inherit the parent conversation context. "
-            "Set `run_in_background` to run it detached; the result arrives "
-            "automatically later, so do not poll."
-        ),
+        description="Delegate a self-contained task to an isolated child agent.",
         prompt_usage=(
             "Use `sub_agent` only when user requests delegation or task "
             "benefits from isolated specialist work."
@@ -84,36 +79,18 @@ def build_spec(
         parameters_schema={
             "type": "object",
             "properties": {
-                "intent": {
+                "task": {
                     "type": "string",
-                    "description": (
-                        "Short 3-8 word summary of the delegated task, shown to "
-                        "the user (e.g. 'Audit auth module for bugs')."
-                    ),
+                    "description": "Task, context and expected result.",
                 },
-                "task_instruction": {
-                    "type": "string",
-                    "description": "The delegated task and any context the child agent needs.",
-                },
-                "include_context": {
-                    "type": "boolean",
-                    "description": (
-                        "When true, the child agent inherits the parent "
-                        "conversation context when supported by the provider."
-                    ),
-                },
-                "agent_type": {
+                "agent": {
                     "type": "string",
                     "enum": list(agent_type_values),
                     "description": agent_type_description,
                 },
-                "run_in_background": {
+                "background": {
                     "type": "boolean",
-                    "description": (
-                        "Start the sub-agent in the background and return a "
-                        "task_id immediately. The result is delivered to you "
-                        "automatically when it finishes; do not poll."
-                    ),
+                    "description": "Return a task ID now; result arrives automatically.",
                 },
             },
             "required": required,
@@ -127,54 +104,31 @@ SPEC = build_spec()
 
 
 def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
-    task_instruction = arguments.get("task_instruction", "")
-    if not isinstance(task_instruction, str) or not task_instruction.strip():
+    # Display imports the MCP catalog, which builds this tool's schema.
+    from pbi_agent.display.formatting import shorten
+
+    def invalid(message: str) -> dict[str, Any]:
         return {
             "status": "failed",
-            "error": {
-                "type": "invalid_arguments",
-                "message": "'task_instruction' must be a non-empty string.",
-            },
+            "error": {"type": "invalid_arguments", "message": message},
         }
 
-    raw_intent = arguments.get("intent")
-    if raw_intent is not None and not isinstance(raw_intent, str):
-        return {
-            "status": "failed",
-            "error": {
-                "type": "invalid_arguments",
-                "message": "'intent' must be a string briefly describing the task.",
-            },
-        }
-    intent = raw_intent.strip() if isinstance(raw_intent, str) else ""
-
-    run_in_background = arguments.get("run_in_background", False)
+    if arguments.keys() - {"task", "agent", "background"}:
+        return invalid("Expected only 'task', 'agent', and 'background'.")
+    task = arguments.get("task")
+    if not isinstance(task, str) or not task.strip():
+        return invalid("'task' must be a non-empty string.")
+    task = task.strip()
+    intent = shorten(" ".join(task.split()))
+    run_in_background = arguments.get("background", False)
     if not isinstance(run_in_background, bool):
-        return {
-            "status": "failed",
-            "error": {
-                "type": "invalid_arguments",
-                "message": "'run_in_background' must be a boolean when provided.",
-            },
-        }
+        return invalid("'background' must be a boolean when provided.")
 
-    agent_type = arguments.get("agent_type")
-    if not isinstance(agent_type, str) or not agent_type.strip():
-        agent_type = None
-    else:
-        agent_type = agent_type.strip()
-        if agent_type == _DEFAULT_AGENT_TYPE:
-            agent_type = None
-
-    include_context = arguments.get("include_context", False)
-    if not isinstance(include_context, bool):
-        return {
-            "status": "failed",
-            "error": {
-                "type": "invalid_arguments",
-                "message": "'include_context' must be a boolean when provided.",
-            },
-        }
+    agent = arguments.get("agent", _DEFAULT_AGENT_TYPE)
+    if not isinstance(agent, str) or not agent.strip():
+        return invalid("'agent' must be a non-empty string when provided.")
+    agent = agent.strip()
+    agent_type = None if agent == _DEFAULT_AGENT_TYPE else agent
 
     settings = context.settings
     display = context.display
@@ -182,7 +136,6 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     turn_usage = context.turn_usage
     sub_agent_depth = context.sub_agent_depth
     tool_catalog = context.tool_catalog
-    parent_context = context.parent_context
     parent_tracer = context.tracer
 
     if sub_agent_depth >= _SUB_AGENT_MAX_DEPTH:
@@ -205,16 +158,10 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     if scoped_agent_types and (
         agent_type is None or agent_type not in allowed_agent_types
     ):
-        return {
-            "status": "failed",
-            "error": {
-                "type": "invalid_arguments",
-                "message": (
-                    "'agent_type' is required and must reference one of the "
-                    "configured project sub-agents."
-                ),
-            },
-        }
+        return invalid(
+            "'agent' is required and must reference one of the "
+            "configured project sub-agents."
+        )
 
     if sub_agent_depth > 0:
         if (
@@ -275,7 +222,7 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
         on_started: Callable[[str | None], None] | None = None,
     ) -> dict[str, Any]:
         return run_sub_agent_task(
-            task_instruction.strip(),
+            task,
             settings,
             display,
             parent_session_usage=session_usage,
@@ -283,21 +230,19 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
             sub_agent_depth=sub_agent_depth,
             tool_catalog=tool_catalog,
             agent_type=agent_type,
-            include_context=include_context,
             parent_tool_availability_overridden=context.tool_availability_overridden,
-            parent_context=parent_context,
             parent_tracer=parent_tracer,
             parent_tool_call_id=context.tool_call_id,
             workspace_root=context.workspace_root,
             workspace_directory_key=context.workspace_directory_key,
-            intent=intent or None,
+            intent=intent,
             cancel_event=cancel_event,
             on_started=on_started,
         )
 
     if not run_in_background:
         return run()
-    return _start_background(run, task_instruction.strip(), intent, context)
+    return _start_background(run, task, intent, context)
 
 
 def _start_background(
