@@ -92,7 +92,7 @@ def test_gpt_6_astra_pricing(model: str) -> None:
 
 def test_known_model_pricing() -> None:
     pricing = _pricing_for_model("gpt-5.6-sol")
-    assert pricing == (4.00, 5.00, 5.00, 0.40, 20.00)
+    assert pricing == (5.00, 6.25, 6.25, 0.50, 30.00)
 
     pricing = _pricing_for_model("gpt-5.6-terra")
     assert pricing == (2.00, 2.50, 2.50, 0.20, 12.00)
@@ -239,7 +239,7 @@ def test_gpt_5_6_cache_writes_use_the_documented_rate() -> None:
     )
 
     assert usage.non_cached_input_tokens == 50_000
-    assert usage.estimated_cost_usd == pytest.approx(0.558)
+    assert usage.estimated_cost_usd == pytest.approx(0.7475)
 
 
 def test_default_service_tier_no_change() -> None:
@@ -318,13 +318,14 @@ def test_format_session_subtitle_parts_uses_informal_workspace_path(
 @pytest.mark.parametrize(
     ("model", "expected"),
     [
+        ("gpt-6.3-astra", (8, 10, 10, 0.4, 40)),
         ("gpt-6.2-astra", (8, 10, 10, 0.4, 40)),
         ("gpt-6.2-sol", (2, 2.5, 2.5, 0.1, 10)),
         ("gpt-6.1-sol", (2, 2.5, 2.5, 0.1, 10)),
         ("gpt-6.1-terra", (1, 1.25, 1.25, 0.05, 5)),
         ("gpt-6-luna", (0.1, 0.125, 0.125, 0.01, 0.5)),
         ("gpt-6-sol", (2, 2.5, 2.5, 0.2, 10)),
-        ("gpt-5.6-sol", (4, 5, 5, 0.4, 20)),
+        ("gpt-5.6-sol", (5, 6.25, 6.25, 0.5, 30)),
         ("gpt-5.6-terra", (2, 2.5, 2.5, 0.2, 12)),
         ("gpt-5.6-luna", (0.2, 0.25, 0.25, 0.02, 1.2)),
         ("gpt-5.6", (4, 5, 5, 0.4, 20)),
@@ -345,7 +346,7 @@ def test_format_session_subtitle_parts_uses_informal_workspace_path(
         ("gpt-6-cyber", (20, 25, 25, 2, 100)),
         ("gpt-5.6-cyber", (12.5, 15.625, 15.625, 1.25, 75)),
         ("gpt-5.5-cyber-preview", (12.5, 12.5, 12.5, 1.25, 75)),
-        ("gpt-6-rosalind", (15, 18.75, 18.75, 1.5, 75)),
+        ("gpt-6-rosalind", (10, 12.5, 12.5, 1, 50)),
         ("gpt-rosalind-research", (5, 5, 5, 0.5, 25)),
         ("gpt-rosalind-discovery", (5, 5, 5, 0.5, 25)),
         ("gpt-6-astra-law", (10, 10, 10, 1, 50)),
