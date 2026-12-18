@@ -83,6 +83,8 @@ class WorkspaceFileTreeResponse(BaseModel):
     error: str | None = None
     git_repository: bool = False
     git_status_version: str | None = None
+    git_branch: str | None = None
+    git_detached_head: str | None = None
     git_status_error: str | None = None
 
 

@@ -35,6 +35,8 @@ class GitStatusSnapshot:
     statuses: dict[str, GitFileStatus]
     version: str | None
     error: str | None = None
+    branch: str | None = None
+    detached_head: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +53,9 @@ def workspace_git_status(root: Path) -> GitStatusSnapshot:
         completed = _run_git(
             root,
             "status",
-            "--porcelain=v1",
+            "--porcelain=v2",
+            "--branch",
+            "--no-ahead-behind",
             "-z",
             "--untracked-files=all",
         )
@@ -73,7 +77,7 @@ def workspace_git_status(root: Path) -> GitStatusSnapshot:
             error=stderr or "git status failed",
         )
 
-    statuses = _parse_porcelain_z(completed.stdout)
+    branch, detached_head, statuses = _parse_porcelain_z(completed.stdout)
     ignored_filtered_paths = filter_gitignored_paths(root, statuses)
     filtered_statuses: dict[str, GitFileStatus] = {
         path: statuses[path] for path in ignored_filtered_paths
@@ -81,6 +85,8 @@ def workspace_git_status(root: Path) -> GitStatusSnapshot:
     return GitStatusSnapshot(
         is_repository=True,
         statuses=filtered_statuses,
+        branch=branch,
+        detached_head=detached_head,
         version=_status_version(root, filtered_statuses),
     )
 
@@ -113,24 +119,30 @@ def workspace_git_diff(root: Path, path: str) -> GitDiffSnapshot:
     return GitDiffSnapshot(path=clean_path, diff=diff)
 
 
-def _parse_porcelain_z(raw: bytes) -> dict[str, GitFileStatus]:
-    entries = raw.decode("utf-8", errors="surrogateescape").split("\0")
+def _parse_porcelain_z(
+    raw: bytes,
+) -> tuple[str | None, str | None, dict[str, GitFileStatus]]:
+    """Read branch and paths from the same porcelain v2 snapshot."""
+    branch = oid = None
     statuses: dict[str, GitFileStatus] = {}
-    index = 0
-    while index < len(entries):
-        entry = entries[index]
-        index += 1
-        if not entry:
-            continue
-        if len(entry) < 4:
-            continue
-        xy = entry[:2]
-        path = entry[3:]
-        status = _display_status(xy)
-        if status == "R" and index < len(entries):
-            index += 1
-        _merge_status(statuses, path, status)
-    return statuses
+    entries = iter(raw.split(b"\0"))
+    # Number of fields preceding the path (which can itself contain spaces).
+    path_offsets = {b"1": 8, b"2": 9, b"u": 10, b"?": 1}
+    for entry in entries:
+        if entry.startswith(b"# branch.head "):
+            branch = entry.removeprefix(b"# branch.head ").decode(errors="replace")
+        elif entry.startswith(b"# branch.oid "):
+            oid = entry.removeprefix(b"# branch.oid ").decode(errors="replace")
+        elif (offset := path_offsets.get(entry[:1])) is not None:
+            fields = entry.split(b" ", offset)
+            if fields[0] == b"2":
+                next(entries, None)  # Original path for a rename or copy.
+            path = fields[-1].decode(errors="surrogateescape")
+            xy = "??" if fields[0] == b"?" else fields[1].decode()
+            _merge_status(statuses, path, _display_status(xy))
+    if branch == "(detached)":
+        return None, oid, statuses
+    return branch, None, statuses
 
 
 def _display_status(xy: str) -> GitFileStatus:
