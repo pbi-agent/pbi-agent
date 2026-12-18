@@ -1063,3 +1063,17 @@ def test_close_leaves_foreground_process_to_its_caller(tmp_path: Path) -> None:
         assert task.status == "running"
     finally:
         _kill(attached)
+
+
+def test_background_piped_output_strips_ansi(tmp_path: Path) -> None:
+    manager, _finished, done = _collecting_manager()
+    task = _start(
+        manager, r"""printf '\033[32mok\033[0m'; printf '\033[31mbad\033[0m' >&2"""
+    )
+    assert done.wait(timeout=10)
+    result = background_task_tool.handle(
+        {"action": "output", "task_id": task.task_id, "from_start": True},
+        _context(tmp_path, manager),
+    )
+    assert result["stdout"] == "ok"
+    assert result["stderr"] == "bad"

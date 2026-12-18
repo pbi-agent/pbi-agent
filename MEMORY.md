@@ -45,3 +45,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Chat Interactive mode alone controls `ask_user`, independent of profile and command lists. Pytest 2607 passed/11 skipped, web 967 passed, static checks and builds passed. [verified 2026-12-18]
 - Fixed pbi-task list cards and quoted PTY executable paths. 115 focused Python + 969 web tests, static checks and pinned build passed. [verified 2026-12-18]
 - PR #486: use an executable script instead of a renamed `/bin/pwd` symlink for quoted PTY paths after Linux CI failure. 12 local tests and static checks passed. [verified 2026-12-18]
+- Shell preview builder strips ANSI on both streams before budgeting, including piped and background output. 123 focused tests and Python static checks passed. [verified 2026-12-18]
+- Shell OSC sanitizer now handles BEL and ST without losing visible labels. 107 focused tests and Python static checks passed. [verified 2026-12-18]
