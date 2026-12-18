@@ -49,3 +49,10 @@
 | 2026-12-01 | gh-475 | build | verify | always_run | auto_pass |
 | 2026-12-01 | gh-475 | build | release | approve | approved_unchanged |
 | 2026-12-01 | gh-475 | build | learn | always_run | auto_pass |
+| 2026-12-18 | gh-488 | build | intake | auto | auto_pass |
+| 2026-12-18 | gh-488 | build | plan | auto | auto_pass |
+| 2026-12-18 | gh-488 | build | build | always_run | auto_pass |
+| 2026-12-18 | gh-488 | build | review | auto | auto_pass |
+| 2026-12-18 | gh-488 | build | verify | always_run | auto_pass |
+| 2026-12-18 | gh-488 | build | release | approve | approved_unchanged |
+| 2026-12-18 | gh-488 | build | learn | always_run | auto_pass |

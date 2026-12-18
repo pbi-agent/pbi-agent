@@ -5,8 +5,8 @@ type_reason: Unlabelled request for a new web preference default, not a defect.
 source: https://github.com/pbi-agent/pbi-agent/issues/488
 risk: high
 risk_triggers: 16 product paths counting rebuilt asset replacements; factory records
-stage: release
-status: running
+stage: learn
+status: done
 ---
 # Enable Interactive mode by default in web chat
 ## Goal
@@ -27,6 +27,8 @@ Clean master synced to origin/master. System Bun 1.4.5; use pinned 1.4.4 for bui
 - review-1.md
 - quality-1.md
 - verify.md
+- release.md
+- learn.md
 ## Gate log
 | stage | gate | decision | note |
 | --- | --- | --- | --- |
@@ -36,6 +38,7 @@ Clean master synced to origin/master. System Bun 1.4.5; use pinned 1.4.4 for bui
 | review | auto | auto_pass | Correctness and quality clean in round 1. |
 | verify | always_run | auto_pass | Full checks and browser passed; TTY timeout cleared on retry. |
 | release | approve | approved_unchanged | Approve and release |
+| learn | always_run | auto_pass | One proposal; five unchanged approvals |
 ## Stage log
 | stage | round | result | note |
 | --- | --- | --- | --- |
@@ -44,3 +47,5 @@ Clean master synced to origin/master. System Bun 1.4.5; use pinned 1.4.4 for bui
 | build | 1 | pass | 971 tests, lint, types, web and docs builds passed again. High by path count. |
 | review | 1 | pass | Correctness and quality clean in round 1. |
 | verify | 1 | pass | Full checks and browser passed; TTY timeout cleared on retry. |
+| release | 1 | shipped | PR #489, 9c35b3d5, CI green, issue closed |
+| learn | 1 | pass | Path counting clarification proposed |
