@@ -973,6 +973,20 @@ def test_workspace_file_tree_git_status_and_diff(monkeypatch, tmp_path: Path) ->
         payload = client.post("/api/files/tree/refresh").json()
         statuses = {item["path"]: item["git_status"] for item in payload["items"]}
         assert payload["git_repository"] is True
+        assert (
+            payload["git_branch"]
+            == subprocess.check_output(
+                ["git", "branch", "--show-current"], text=True
+            ).strip()
+        )
+        assert payload["git_detached_head"] is None
+        subprocess.run(["git", "checkout", "--detach"], check=True)
+        detached = client.get("/api/files/tree").json()
+        assert detached["git_branch"] is None
+        assert (
+            detached["git_detached_head"]
+            == subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        )
         assert payload["git_status_version"]
         assert statuses["tracked.txt"] == "M"
         assert statuses["deleted.txt"] == "D"

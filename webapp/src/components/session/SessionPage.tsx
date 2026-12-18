@@ -84,6 +84,7 @@ import { RunHistory } from "./RunHistory";
 import { SessionTimeline } from "./SessionTimeline";
 import { UsageBar } from "./UsageBar";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
+import { BranchIndicator } from "./BranchIndicator";
 import { Composer, type ComposerHandle } from "./Composer";
 import { ReplySelectionPopover } from "./ReplySelectionPopover";
 import { WorkspaceFileTreePanel } from "./WorkspaceFileTreePanel";
@@ -1230,8 +1231,17 @@ export function SessionPage({
     ? [loadedSessionRecord.session_id, routeSubAgentId].filter(Boolean).join("/")
     : undefined;
 
+  const tree = workspaceFileTreeSummaryQuery.isError ? undefined : workspaceFileTreeSummaryQuery.data;
+  const branchIndicator = tree?.git_repository && (tree.git_branch || tree.git_detached_head) ? (
+    <BranchIndicator branch={tree.git_branch} detachedHead={tree.git_detached_head} />
+  ) : null;
+  const headerBranch = branchIndicator && (
+    <div className={cn("min-w-0 max-w-40", isSubAgentRoute ? "flex" : "hidden @5xl/chat:flex")}>
+      {branchIndicator}
+    </div>
+  );
   const sessionPanel = (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+    <div className="@container/chat flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {statusOpen ? (
         <SessionStatusDialog
           key={routeSessionId ?? "draft"}
@@ -1276,6 +1286,7 @@ export function SessionPage({
             >
               <WorkspaceBadge variant="text" tooltipSide="bottom" />
             </div>
+            {headerBranch}
             {topbarSessionTitle ? (
               <>
                 <ChevronRightIcon
@@ -1292,7 +1303,7 @@ export function SessionPage({
               </>
             ) : null}
           </div>
-        ) : null}
+        ) : headerBranch}
         <div
           className={cn(
             "flex shrink-0 items-center justify-end gap-2",
@@ -1659,6 +1670,7 @@ export function SessionPage({
             <>
             <Composer
               ref={composerRef}
+              branchIndicator={branchIndicator}
               inputEnabled={composerInputEnabled}
               sessionEnded={sessionState?.sessionEnded ?? false}
               liveSessionId={sessionState?.liveSessionId ?? null}

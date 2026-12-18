@@ -774,6 +774,8 @@ def _workspace_file_tree_response(
         search_approximated=payload.search_approximated,
         error=payload.error,
         git_repository=git_status.is_repository,
+        git_branch=git_status.branch,
+        git_detached_head=git_status.detached_head,
         git_status_version=git_status.version,
         git_status_error=git_status.error,
     )

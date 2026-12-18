@@ -246,6 +246,8 @@ export type WorkspaceFileTreePayload = Omit<FileMentionSearchPayload, "items"> &
   items: WorkspaceFileTreeItem[];
   truncated: boolean;
   git_repository?: boolean;
+  git_branch?: string | null;
+  git_detached_head?: string | null;
   git_status_version?: string | null;
   git_status_error?: string | null;
 };

@@ -778,6 +778,22 @@ describe("SessionPage", () => {
     });
   });
 
+  it("updates the read-only branch with workspace refreshes and hides it outside Git", async () => {
+    useSidebarStore.setState({ isOpen: false });
+    const tree = await fetchWorkspaceFileTree();
+    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: true, git_branch: "feature/chat" });
+    const { queryClient } = renderSessionRoute("/sessions/session-1");
+    const header = within(getSessionTopbar());
+    expect(await header.findByLabelText("Current branch: feature/chat")).toBeInTheDocument();
+    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: true, git_detached_head: "abc1234567" });
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] }); });
+    expect(await header.findByText("Detached · abc1234")).toBeInTheDocument();
+    expect(screen.queryAllByText("feature/chat")).toHaveLength(0);
+    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: false });
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] }); });
+    await waitFor(() => expect(screen.queryAllByText("Detached · abc1234")).toHaveLength(0));
+  });
+
   it("updates the TODO dot on tree refreshes while the explorer stays closed", async () => {
     const setStatus = (status: "M" | "A" | null) => {
       vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({

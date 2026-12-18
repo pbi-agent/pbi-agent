@@ -50,3 +50,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - #488 / PR #489: web Interactive mode defaults on only for absent storage; old automatic false and explicit off are indistinguishable and preserved. Browser, 971 web tests, pytest after retry and CI passed. [verified 2026-12-18]
 - Chat TODO dot follows the shared workspace Git query even while reading. 972 web tests, lint, typecheck and pinned build passed. [verified 2026-12-18]
 - Queued follow-ups above composer; Chromium fixture stable at mobile/desktop widths. 972 web tests, lint, typecheck and pinned build passed. [verified 2026-12-18]
+- Adaptive Git branch from shared tree poll; Chromium checked 390/900/1600px, 242 web backend tests passed. [verified 2026-12-18]
+- Workspace Git polling skips ahead/behind counts; focused Git status test and Python static checks passed. [verified 2026-12-18]

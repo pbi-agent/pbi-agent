@@ -68,6 +68,7 @@ interface ComposerProps {
   inputEnabled: boolean;
   sessionEnded: boolean;
   liveSessionId: string | null;
+  branchIndicator?: React.ReactNode;
   workspaceKey?: string | null;
   workspaceFileIndexGeneration?: string | null;
   workspaceFileIndexRevision?: number | null;
@@ -422,6 +423,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   inputEnabled,
   sessionEnded,
   liveSessionId,
+  branchIndicator,
   workspaceKey = null,
     workspaceFileIndexGeneration = null,
   workspaceFileIndexRevision = null,
@@ -1638,7 +1640,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           showFollowUpReadyAnimation && "animate-pulse",
         )}
       >
-        <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto min-h-12">
+        <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto min-h-12 flex-wrap">
         <InputGroupAddon align="inline-start">
         <DropdownMenu
           open={isActionMenuOpen}
@@ -1779,6 +1781,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           dictationUnavailableReason={dictationUnavailableReason}
           toggleDictation={toggleDictation}
         />
+        {branchIndicator && (
+          <div className="order-last flex min-w-0 basis-full px-3 pb-2 @5xl/chat:hidden">
+            {branchIndicator}
+          </div>
+        )}
         </InputGroup>
       </div>
 
