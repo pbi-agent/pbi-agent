@@ -33,7 +33,8 @@ speech was detected” instead of treating it as a failure.
 
 **On this device (Parakeet v3)** transcribes on your own machine: no provider,
 no API key, and audio never leaves the computer. It runs NVIDIA Parakeet TDT
-0.6B v3 (8-bit ONNX) on the CPU with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+0.6B v3 (NVIDIA's 8-bit GGUF) on the CPU with NVIDIA's
+[NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp) runtime.
 
 1. Open **Settings**, then **Speech-to-text**.
 2. Choose **On this device (Parakeet v3)** from **Active default**.
@@ -42,11 +43,11 @@ no API key, and audio never leaves the computer. It runs NVIDIA Parakeet TDT
 
 | | |
 | --- | --- |
-| Download | About 515 MB once (model 487 MB, sherpa-onnx build 20–28 MB), about 720 MB on disk under `~/.pbi-agent/stt-model`. Both are pinned by SHA-256. |
-| Platforms | Linux, macOS, and Windows on x64 and arm64. |
+| Download | About 725 MB once (model 714 MB, NeMo-Speech.cpp build 7–10 MB), about 760 MB on disk under `~/.pbi-agent/stt-model`. Both are pinned by SHA-256. |
+| Platforms | Linux (glibc 2.29 or newer), macOS, and Windows on x64 and arm64. Windows on Arm runs the x64 build under Windows 11 emulation. |
 | Languages | 25 European languages, detected automatically: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian. |
-| Speed | The model is loaded for each dictation (about 2 seconds), then decoding runs at roughly ten times real time on a recent laptop CPU. |
-| Memory | About 1.1–1.3 GB while transcribing. Recordings longer than 30 seconds are cut at quiet moments and transcribed piece by piece to keep memory bounded. |
+| Speed | The model is loaded for each dictation; a 30-second recording takes under a second on a recent laptop CPU. |
+| Memory | About 0.8–1 GB while transcribing. Recordings longer than 30 seconds are cut at quiet moments and transcribed piece by piece to keep memory bounded. |
 
 If the download is interrupted it resumes the next time the web server starts,
 or from **Retry download** in the same section. Set `PBI_AGENT_STT_MODEL_DIR`
