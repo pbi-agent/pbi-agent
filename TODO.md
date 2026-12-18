@@ -1,3 +1,5 @@
 - [x] Add adaptive Chat branch indicator
 - [x] Test, validate and rebuild
 - [x] Skip upstream divergence counts on workspace polls and verify Git status
+- [x] Regenerate and verify Git branch API types for PR #492
+- [x] Commit and push generated types to PR #492

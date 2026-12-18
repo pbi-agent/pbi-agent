@@ -52,3 +52,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Queued follow-ups above composer; Chromium fixture stable at mobile/desktop widths. 972 web tests, lint, typecheck and pinned build passed. [verified 2026-12-18]
 - Adaptive Git branch from shared tree poll; Chromium checked 390/900/1600px, 242 web backend tests passed. [verified 2026-12-18]
 - Workspace Git polling skips ahead/behind counts; focused Git status test and Python static checks passed. [verified 2026-12-18]
+- PR #492: regenerated workspace Git API types; 5 codegen and 973 web tests, lint, typecheck and pinned build passed without bundle drift. [verified 2026-12-18]
