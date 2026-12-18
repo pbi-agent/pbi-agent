@@ -150,7 +150,7 @@ function getSessionTopbar(): HTMLElement {
   return topbar;
 }
 
-function getWorkspaceExplorerChangeDot(toggle: HTMLElement): HTMLElement | null {
+function getChangeDot(toggle: HTMLElement): HTMLElement | null {
   return toggle.querySelector("[data-change-dot]");
 }
 
@@ -727,7 +727,7 @@ describe("SessionPage", () => {
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
       items: [
         { path: "README.md", kind: "file" },
-        { path: "TODO.md", kind: "file" },
+        { path: "TODO.md", kind: "file", git_status: "?" },
       ],
       scan_status: "ready",
       is_stale: false,
@@ -753,10 +753,12 @@ describe("SessionPage", () => {
     expect(toggle).toHaveAttribute("data-topbar-control", "todo");
     expect(toggle).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+T");
 
+    expect(getChangeDot(toggle)).toBeInTheDocument();
     await user.click(toggle);
 
     const panel = await screen.findByRole("complementary", { name: "TODO" });
     expect(await within(panel).findByText("Next item")).toBeInTheDocument();
+    expect(getChangeDot(toggle)).toBeInTheDocument();
     expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("TODO.md");
     expect(within(topbar).getByRole("button", { name: "Close TODO" })).toHaveAttribute(
       "aria-pressed",
@@ -774,6 +776,38 @@ describe("SessionPage", () => {
     await waitFor(() => {
       expect(screen.queryByRole("complementary", { name: "TODO" })).not.toBeInTheDocument();
     });
+  });
+
+  it("updates the TODO dot on tree refreshes while the explorer stays closed", async () => {
+    const setStatus = (status: "M" | "A" | null) => {
+      vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
+        items: [
+          { path: "README.md", kind: "file", git_status: "M" },
+          { path: "TODO.md", kind: "file", git_status: status },
+        ],
+        scan_status: "ready",
+        is_stale: false,
+        file_count: 2,
+        index_generation: "test-generation",
+        index_revision: 1,
+        truncated: false,
+        search_approximated: false,
+        error: null,
+        git_repository: true,
+      });
+    };
+    setStatus(null);
+    const { queryClient } = renderSessionRoute("/sessions/session-1");
+    const toggle = await screen.findByRole("button", { name: "Open TODO" });
+    expect(getChangeDot(toggle)).not.toBeInTheDocument();
+
+    for (const status of ["M", "A", null] as const) {
+      setStatus(status);
+      await act(async () => {
+        await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] });
+      });
+      await waitFor(() => expect(getChangeDot(toggle) !== null).toBe(status !== null));
+    }
   });
 
   it("hides the TODO shortcut when the workspace has no TODO.md", async () => {
@@ -996,7 +1030,7 @@ describe("SessionPage", () => {
       renderSessionRoute("/sessions/session-1");
 
       const toggle = await screen.findByRole("button", { name: "Open background tasks" });
-      expect(getWorkspaceExplorerChangeDot(toggle) !== null).toBe(dotShown);
+      expect(getChangeDot(toggle) !== null).toBe(dotShown);
     },
   );
 
@@ -1064,7 +1098,7 @@ describe("SessionPage", () => {
 
     const toggle = await screen.findByRole("button", { name: "Open workspace explorer" });
     await waitFor(() => {
-      expect(getWorkspaceExplorerChangeDot(toggle)).toBeInTheDocument();
+      expect(getChangeDot(toggle)).toBeInTheDocument();
     });
 
     await user.hover(toggle);
@@ -1073,7 +1107,7 @@ describe("SessionPage", () => {
     await user.click(toggle);
 
     const openToggle = await screen.findByRole("button", { name: "Close workspace explorer" });
-    expect(getWorkspaceExplorerChangeDot(openToggle)).not.toBeInTheDocument();
+    expect(getChangeDot(openToggle)).not.toBeInTheDocument();
     expect(
       await screen.findByRole("button", { name: "Show changed files only (1 changed)" }),
     ).toBeInTheDocument();
@@ -1087,7 +1121,7 @@ describe("SessionPage", () => {
     await waitFor(() => {
       expect(fetchWorkspaceFileTree).toHaveBeenCalled();
     });
-    expect(getWorkspaceExplorerChangeDot(toggle)).not.toBeInTheDocument();
+    expect(getChangeDot(toggle)).not.toBeInTheDocument();
 
     await user.hover(toggle);
     const tooltip = await screen.findByRole("tooltip");

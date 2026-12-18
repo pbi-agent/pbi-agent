@@ -1,3 +1,2 @@
-- [x] Diagnose garbled tool output
-- [x] Clean ANSI from shell previews and verify
-- [x] Preserve OSC hyperlink labels and mixed-terminator text
+- [x] Show workspace Git changes on the TODO shortcut
+- [x] Test transitions and rebuild Chat UI
