@@ -1,1 +1,2 @@
-- [x] Correct and compact AGENTS.md; verify references and formatting
+- [x] Implement and verify Settings Kits tab
+- [x] Fix kit preview drift, no-op installs and unsupported renderer

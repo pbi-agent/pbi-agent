@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Response
 
 from pbi_agent.agents.project_installer import ProjectAgentInstallError
 from pbi_agent.commands.project_installer import ProjectCommandInstallError
+from pbi_agent.kits.installer import KitPreviewChangedError, list_kits
 from pbi_agent.skills.project_installer import ProjectSkillInstallError
 from pbi_agent.web.api.deps import (
     ConfigRevisionHeader,
@@ -27,6 +28,11 @@ from pbi_agent.web.api.schemas.config import (
     CommandListResponse,
     CommandViewModel,
     ConfigBootstrapResponse,
+    KitCatalogResponse,
+    KitInstallRequest,
+    KitInstallResponse,
+    KitItemView,
+    KitSummaryView,
     MaintenanceConfigModel,
     MaintenanceConfigResponse,
     ModelProfileListResponse,
@@ -495,6 +501,46 @@ def set_all_skills_enabled_state(
     return SkillListResponse(
         skills=[model_from_payload(SkillViewModel, item) for item in payload["skills"]],
         config_revision=str(payload["config_revision"]),
+    )
+
+
+@router.get("/kits")
+def kit_catalog() -> KitCatalogResponse:
+    try:
+        listing = list_kits()
+    except (ValueError, OSError) as exc:
+        raise HTTPException(
+            status_code=502, detail=f"Could not load kits: {exc}"
+        ) from exc
+    return KitCatalogResponse(
+        kits=[
+            KitSummaryView(name=k.name, description=k.description) for k in listing.kits
+        ]
+    )
+
+
+@router.post("/kits/install")
+def install_kit(
+    request: KitInstallRequest, manager: SessionManagerDep
+) -> KitInstallResponse:
+    try:
+        result = manager.install_project_kit(
+            kit_name=request.kit_name,
+            force=request.force,
+            dry_run=request.dry_run,
+            revision=request.revision,
+        )
+    except KitPreviewChangedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    assert result.revision is not None
+    return KitInstallResponse(
+        revision=result.revision,
+        applied=result.applied,
+        items=[
+            KitItemView(name=i.name, kind=i.kind, action=i.action) for i in result.items
+        ],
     )
 
 

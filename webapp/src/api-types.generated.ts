@@ -125,6 +125,16 @@ export type InputStateSseEventModel = { seq: number; created_at: string; type: "
 
 export type InputStateSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; enabled: boolean; sub_agent_id?: string | null };
 
+export type KitCatalogResponse = { kits: KitSummaryView[] };
+
+export type KitInstallRequest = { revision?: string | null; kit_name: string; dry_run?: boolean; force?: boolean };
+
+export type KitInstallResponse = { revision: string; items: KitItemView[]; applied: boolean };
+
+export type KitItemView = { kind: "skill" | "command" | "agent" | "mcp" | "instructions"; name: string; action: "install" | "replace" | "skip" | "unsupported" };
+
+export type KitSummaryView = { name: string; description: string };
+
 export type LiveSessionBoundSseEventModel = { seq: number; created_at: string; type: "live_session_bound"; payload: LiveSessionLifecycleSseEventPayloadModel };
 
 export type LiveSessionEndedSseEventModel = { seq: number; created_at: string; type: "live_session_ended"; payload: LiveSessionLifecycleSseEventPayloadModel };
@@ -465,6 +475,8 @@ export type ApiOperationResponses = {
   "GET /api/config/commands": CommandListResponse;
   "POST /api/config/commands/candidates": CommandCandidatesResponse;
   "POST /api/config/commands/install": CommandInstallResponse;
+  "GET /api/config/kits": KitCatalogResponse;
+  "POST /api/config/kits/install": KitInstallResponse;
   "PUT /api/config/maintenance": MaintenanceConfigResponse;
   "GET /api/config/model-profiles": ModelProfileListResponse;
   "POST /api/config/model-profiles": ModelProfileResponse;
@@ -558,6 +570,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/agents/{agent_name}/enabled": SkillEnabledRequest;
   "POST /api/config/commands/candidates": CommandCandidateRequest;
   "POST /api/config/commands/install": CommandInstallRequest;
+  "POST /api/config/kits/install": KitInstallRequest;
   "PUT /api/config/maintenance": MaintenanceConfigModel;
   "POST /api/config/model-profiles": ModelProfileMutationRequest;
   "PATCH /api/config/model-profiles/{profile_id}": ModelProfileUpdateRequest;

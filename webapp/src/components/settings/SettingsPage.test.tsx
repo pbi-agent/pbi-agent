@@ -15,6 +15,8 @@ import {
   fetchProviderModels,
   fetchProviderAuthFlow,
   fetchProviderUsageLimits,
+  fetchKits,
+  installKit,
   fetchSkillCandidates,
   installAgent,
   installCommand,
@@ -180,6 +182,8 @@ vi.mock("../../api", async (importOriginal) => {
     setAllAgentsEnabled: vi.fn(),
     fetchCommandCandidates: vi.fn(),
     installCommand: vi.fn(),
+    fetchKits: vi.fn(),
+    installKit: vi.fn(),
     fetchSkillCandidates: vi.fn(),
     installSkill: vi.fn(),
     setSkillEnabled: vi.fn(),
@@ -1724,7 +1728,7 @@ describe("SettingsPage", () => {
     ).toEqual([
       ["Profile"],
       ["Providers", "Model Profiles", "Speech-to-text", "Prompt enhancement"],
-      ["Commands", "Skills", "Agents", "Hooks", "Channels"],
+      ["Commands", "Skills", "Agents", "Kits", "Hooks", "Channels"],
       ["Appearance", "Notifications"],
       ["Maintenance"],
     ]);
@@ -2224,6 +2228,58 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(setSkillEnabled).toHaveBeenCalledWith("focus", false));
     await user.click(screen.getByRole("button", { name: "Enable all" }));
     await waitFor(() => expect(setAllSkillsEnabled).toHaveBeenCalledWith(true));
+  });
+
+  it("blocks unsupported kits and requires a new review after conflicts change", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchKits).mockResolvedValue({ kits: [{ name: "coding", description: "Tools" }] });
+    vi.mocked(installKit)
+      .mockResolvedValueOnce({ revision: "old", applied: false, items: [
+        { kind: "command", name: "ship", action: "skip" },
+      ] })
+      .mockRejectedValueOnce(new ApiError("Kit changed", 409))
+      .mockResolvedValueOnce({ revision: "new", applied: false, items: [
+        { kind: "command", name: "invalid.md", action: "unsupported" },
+      ] });
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Kits");
+    await user.click(await screen.findByRole("button", { name: "Preview coding" }));
+    const toggle = await screen.findByRole("switch", { name: "Overwrite conflicting items" });
+    expect(screen.getByRole("button", { name: "Install kit" })).toBeDisabled();
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Install kit" }));
+    await user.click(await screen.findByRole("button", { name: "Refresh preview" }));
+    expect(await screen.findByText(/no supported items to install/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Install kit" })).toBeDisabled();
+  });
+
+  it("previews kits without writing and only overwrites conflicts on request", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchKits).mockResolvedValue({
+      kits: [{ name: "coding", description: "Coding tools" }],
+    });
+    vi.mocked(installKit).mockImplementation(({ dry_run, force }) => Promise.resolve({
+      revision: "reviewed",
+      applied: !dry_run,
+      items: [
+        { kind: "skill", name: "review", action: "install" },
+        { kind: "command", name: "ship", action: force ? "replace" : "skip" },
+      ],
+    }));
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Kits");
+    const preview = await screen.findByRole("button", { name: "Preview coding" });
+    await user.click(preview);
+    expect(await screen.findByText("Conflict · Skip")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(installKit).toHaveBeenCalledTimes(1);
+    expect(installKit).toHaveBeenCalledWith({ kit_name: "coding", dry_run: true });
+    await user.click(preview);
+    await user.click(await screen.findByRole("switch", { name: "Overwrite conflicting items" }));
+    await user.click(screen.getByRole("button", { name: "Install kit" }));
+    expect(await screen.findByText("Overwritten")).toBeInTheDocument();
+    expect(screen.getByText("Added")).toBeInTheDocument();
+    expect(installKit).toHaveBeenLastCalledWith({ kit_name: "coding", dry_run: false, force: true, revision: "reviewed" });
   });
 
   it("does not fetch skill candidates until the add skill dialog opens", async () => {

@@ -54,6 +54,7 @@ import { ProfileSettingsSection } from "./ProfileSettingsSection";
 import { PromptEnhancementSettingsSection } from "./PromptEnhancementSettingsSection";
 import type { ProviderPayload } from "./ProviderModal";
 import { ProviderModal } from "./ProviderModal";
+import { KitsSettingsSection } from "./KitsSettingsSection";
 import { SkillsSettingsSection } from "./SkillsSettingsSection";
 import { SpeechSettingsSection } from "./SpeechSettingsSection";
 
@@ -84,6 +85,7 @@ type SettingsTabId =
   | "prompt-enhancement"
   | "speech"
   | "model-profiles"
+  | "kits"
   | "skills"
   | "channels"
   | "commands"
@@ -147,6 +149,11 @@ const SETTINGS_NAV_GROUPS: Array<{
           id: "agents",
           label: "Agents",
           description: "Delegated workers",
+        },
+        {
+          id: "kits",
+          label: "Kits",
+          description: "Workspace setups",
         },
         {
           id: "hooks",
@@ -631,6 +638,8 @@ export function SettingsPage() {
                         onDelete={(profile) => setModal({ type: "delete-profile", profile })}
                       />
                     )}
+
+                    {activeTab === "kits" && <KitsSettingsSection />}
 
                     {activeTab === "skills" && <SkillsSettingsSection skills={skills} />}
 
