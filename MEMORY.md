@@ -54,3 +54,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Workspace Git polling skips ahead/behind counts; focused Git status test and Python static checks passed. [verified 2026-12-18]
 - PR #492: regenerated workspace Git API types; 5 codegen and 973 web tests, lint, typecheck and pinned build passed without bundle drift. [verified 2026-12-18]
 - Web and CLI generate local titles from unexpanded slash prompts with arguments; bare commands keep their names. 28 focused tests, Ruff and basedpyright passed. [verified 2026-12-18]
+- Condensed AGENTS.md; corrected CLI paths, pytest isolation and web contract checks. Reference checks, Ruff formatting and diff checks passed. [verified 2026-12-18]

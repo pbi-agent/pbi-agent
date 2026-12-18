@@ -1,2 +1,1 @@
-- [x] Enable titles for slash commands with arguments in web and CLI
-- [x] Test raw input and command-only titles; validate
+- [x] Correct and compact AGENTS.md; verify references and formatting
