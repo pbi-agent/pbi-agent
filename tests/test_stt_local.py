@@ -32,20 +32,25 @@ from pbi_agent.web.serve import create_app
 RATE = 16_000
 PROVIDER = ResolvedSttProvider(LOCAL_STT_PROVIDER_ID, "local", "")
 
-# Prints sherpa-onnx-offline style output: progress noise plus one JSON line
-# whose text is the audio duration, so tests can see what each call received.
-FAKE_SHERPA = """#!{python}
+# Prints nemo-speech style output: one JSON object on stdout whose text is the
+# audio duration, so tests can see what each call received.
+FAKE_NEMO_SPEECH = """#!{python}
 import json, sys, wave
 args = sys.argv[1:]
-assert "--model-type=nemo_transducer" in args and "--provider=cpu" in args, args
-with wave.open(args[-1], "rb") as wav:
+assert args[0] == "transcribe", args
+assert not [arg for arg in args if "=" in arg], args
+assert args[args.index("--device") + 1] == "cpu", args
+assert args[args.index("--model") + 1].endswith(".gguf"), args
+assert {{"--quiet", "--json", "--no-warmup"}} <= set(args), args
+with wave.open(args[1], "rb") as wav:
     seconds = wav.getnframes() / wav.getframerate()
 if seconds < 0.5:
+    sys.stderr.write(json.dumps({{"error": {{"exit_code": 1}}}}) + "\\n")
     sys.exit(3)
-sys.stderr.write("Creating recognizer ...\\n{{not json\\n")
 if seconds < 1.5:
+    sys.stdout.write("not json")
     sys.exit(0)
-sys.stderr.write(json.dumps({{"lang": "", "text": " %.1fs" % seconds}}) + "\\n")
+sys.stdout.write(json.dumps({{"file": args[1], "text": " %.1fs" % seconds}}))
 """
 
 
@@ -77,24 +82,20 @@ def _archive(files: dict[str, bytes]) -> bytes:
 
 
 def _fake_downloads(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
-    binary = "sherpa-onnx-offline.exe" if os.name == "nt" else "sherpa-onnx-offline"
-    runtime = _archive({f"sherpa-test/bin/{binary}": b"#!"})
-    model = _archive(
+    binary = "nemo-speech.exe" if os.name == "nt" else "nemo-speech"
+    runtime = _archive(
         {
-            f"model-test/{name}": b"onnx"
-            for name in (
-                "encoder.int8.onnx",
-                "decoder.int8.onnx",
-                "joiner.int8.onnx",
-                "tokens.txt",
-            )
+            # Sorts before bin/; the real builds ship such directories.
+            "nemo-speech-test/a/nemo-speech/README": b"docs",
+            f"nemo-speech-test/bin/{binary}": b"#!",
         }
     )
-    monkeypatch.setattr(local, "MODEL", _asset(model, "model.tar.bz2"))
+    model = b"GGUF model"
+    monkeypatch.setattr(local, "MODEL", _asset(model, local.MODEL_FILE))
     monkeypatch.setattr(
         local, "runtime_asset", lambda: _asset(runtime, "runtime.tar.bz2")
     )
-    return {"runtime.tar.bz2": runtime, "model.tar.bz2": model}
+    return {"runtime.tar.bz2": runtime, local.MODEL_FILE: model}
 
 
 def _urlopen(files: dict[str, bytes]):
@@ -128,21 +129,14 @@ def _frames(path: Path) -> int:
 
 @pytest.fixture
 def ready_engine() -> Path:
-    """An installed local engine whose sherpa-onnx-offline is a small script."""
+    """An installed local engine whose nemo-speech is a small script."""
     if os.name == "nt":
-        pytest.skip("fake sherpa-onnx-offline is a POSIX script")
-    model = local.model_dir() / "model-test"
-    model.mkdir(parents=True)
-    for name in (
-        "encoder.int8.onnx",
-        "decoder.int8.onnx",
-        "joiner.int8.onnx",
-        "tokens.txt",
-    ):
-        (model / name).write_bytes(b"onnx")
-    binary = local.runtime_dir() / "sherpa-test" / "bin" / "sherpa-onnx-offline"
+        pytest.skip("fake nemo-speech is a POSIX script")
+    local.assets_root().mkdir(parents=True)
+    local.model_path().write_bytes(b"GGUF model")
+    binary = local.runtime_dir() / "nemo-speech-test" / "bin" / "nemo-speech"
     binary.parent.mkdir(parents=True)
-    binary.write_text(FAKE_SHERPA.format(python=sys.executable))
+    binary.write_text(FAKE_NEMO_SPEECH.format(python=sys.executable))
     binary.chmod(binary.stat().st_mode | stat.S_IXUSR)
     return binary
 
@@ -156,9 +150,21 @@ def test_every_supported_platform_has_a_pinned_runtime() -> None:
         ("Windows", "arm64"),
         ("Windows", "x64"),
     ]
-    for asset in local._RUNTIMES.values():
-        assert asset.url.endswith(".tar.bz2")
+    for (system, _arch), asset in local._RUNTIMES.items():
+        suffix = ".zip" if system == "Windows" else ".tar.gz"
+        assert asset.url.endswith(f"-cpu{suffix}")
         assert len(asset.sha256) == 64
+    # No Windows arm64 CPU build exists; the x64 one runs under emulation.
+    assert local._RUNTIMES[("Windows", "arm64")] == local._RUNTIMES[("Windows", "x64")]
+
+
+def test_model_is_pinned_to_an_nvidia_commit() -> None:
+    assert local.MODEL.url.startswith(
+        "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/resolve/"
+    )
+    commit = local.MODEL.url.split("/resolve/", 1)[1].split("/", 1)[0]
+    assert len(commit) == 40
+    assert local.MODEL.url.endswith(f"/{local.MODEL_FILE}")
 
 
 def test_status_reports_unsupported_platform(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -181,9 +187,11 @@ def test_ensure_assets_installs_runtime_and_model(
 
     assert local.status() == local.LocalSttStatus("ready", total, total, None)
     assert local.is_ready()
+    binary = local.binary_path()
+    assert binary is not None and binary.parent.name == "bin"
     assert sorted(p.name for p in local.assets_root().iterdir()) == [
-        "parakeet-tdt-0.6b-v3-int8",
-        f"sherpa-onnx-{local.SHERPA_ONNX_TAG}",
+        f"nemo-speech-{local.NEMO_SPEECH_VERSION}",
+        local.MODEL_FILE,
     ]
 
 
@@ -191,7 +199,7 @@ def test_failed_download_is_reported_and_can_be_retried(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     files = _fake_downloads(monkeypatch)
-    corrupted = {**files, "model.tar.bz2": files["model.tar.bz2"][:-1] + b"!"}
+    corrupted = {**files, local.MODEL_FILE: files[local.MODEL_FILE][:-1] + b"!"}
 
     with patch("urllib.request.urlopen", _urlopen(corrupted)):
         local.ensure_assets()

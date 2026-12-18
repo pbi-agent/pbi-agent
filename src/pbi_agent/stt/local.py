@@ -1,11 +1,11 @@
-"""On-device speech-to-text: NVIDIA Parakeet TDT 0.6B v3 on sherpa-onnx.
+"""On-device speech-to-text: NVIDIA Parakeet TDT 0.6B v3 on NeMo-Speech.cpp.
 
-The 8-bit ONNX model and the official prebuilt sherpa-onnx build for this
-platform are downloaded into ``~/.pbi-agent/stt-model`` once the user picks the
-local engine. Each transcription is one short-lived ``sherpa-onnx-offline``
-process per audio piece: memory grows with clip length (measured: 1.1 GB for
-10 s, 2.4 GB for 2 min, out of memory at 5 min on an 8 GB host), so longer
-recordings are cut at quiet points and decoded one piece at a time.
+NVIDIA's 8-bit GGUF of the model and the official prebuilt NeMo-Speech.cpp CPU
+build for this platform are downloaded into ``~/.pbi-agent/stt-model`` once the
+user picks the local engine. Each transcription is one short-lived
+``nemo-speech transcribe`` process per audio piece. Memory grows with clip
+length (measured: 0.8 GB for 10 s, 3.2 GB for 5 min), so longer recordings are
+cut at quiet points and decoded one piece at a time.
 """
 
 from __future__ import annotations
@@ -44,57 +44,54 @@ _log = logging.getLogger(__name__)
 
 ROOT_ENV = "PBI_AGENT_STT_MODEL_DIR"
 
-MODEL_NAME = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
-# The upstream asset name is not versioned; the checksum is the pin.
+MODEL_FILE = "parakeet-tdt-0.6b-v3.q8_0.gguf"
+# Pinned to a commit of NVIDIA's repository, so the content cannot change.
 MODEL = Asset(
     url=(
-        "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
-        f"{MODEL_NAME}.tar.bz2"
+        "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/resolve/"
+        f"541d1f99c6b0c3cd0b11a95167540bb8edefd82b/{MODEL_FILE}"
     ),
-    sha256="1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9",
-    size=487_211_443,
+    sha256="e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e",
+    size=713_975_456,
 )
-_MODEL_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx")
-_TOKENS_FILE = "tokens.txt"
 
-SHERPA_ONNX_TAG = "v2.0.1"
+NEMO_SPEECH_VERSION = "0.3.1"
 _RELEASE_URL = (
-    "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
-    f"{SHERPA_ONNX_TAG}/sherpa-onnx-{SHERPA_ONNX_TAG}-"
+    "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/"
+    f"v{NEMO_SPEECH_VERSION}/nemo-speech-{NEMO_SPEECH_VERSION}-"
 )
-# (platform.system(), machine) -> official sherpa-onnx CPU build. The Windows
-# "MT" builds link the C runtime statically, so no VC++ redistributable.
+_WINDOWS_X64 = Asset(
+    _RELEASE_URL + "windows-x86_64-cpu.zip",
+    "18b422adc6866fcc0778c6505a5ea0bd5d4e10e4916cde6b8687b63ac25ae3c8",
+    8_704_456,
+)
+# (platform.system(), machine) -> official NeMo-Speech.cpp CPU build. The
+# Windows build ships its own VC++ runtime DLLs next to the executable.
 _RUNTIMES: dict[tuple[str, str], Asset] = {
     ("Linux", "x64"): Asset(
-        _RELEASE_URL + "linux-x64-shared.tar.bz2",
-        "2e823376987c3b6960d50726b6560155e2ad92da0b8b3886325773225ec6bdec",
-        28_003_506,
+        _RELEASE_URL + "linux-x86_64-cpu.tar.gz",
+        "3613e32436ed8a760b6faafdb70121c53fe2a39341df33182fd946685d712e68",
+        9_620_111,
     ),
     ("Linux", "arm64"): Asset(
-        _RELEASE_URL + "linux-aarch64-shared-cpu.tar.bz2",
-        "a8fc9fb3940d1aa3f83136767742b05068f00253f560d53c4f5aeb75ab4cb350",
-        27_889_232,
+        _RELEASE_URL + "linux-aarch64-cpu.tar.gz",
+        "8d419001d733b0bda8611b38be3f4db13df2efe01d7f56c9be75f140877afdb5",
+        9_075_313,
     ),
     ("Darwin", "arm64"): Asset(
-        _RELEASE_URL + "osx-arm64-shared.tar.bz2",
-        "5e874d3c9b3d6b8c71f7c09e3a9fb9ae846c3009129d302b398d1f7aedb69f84",
-        20_348_241,
+        _RELEASE_URL + "macos-aarch64-cpu.tar.gz",
+        "d829fedaf29a397c7ce2ff86761c465323efdeab1c61851e2b249cf8e8f85122",
+        6_907_071,
     ),
     ("Darwin", "x64"): Asset(
-        _RELEASE_URL + "osx-x64-shared.tar.bz2",
-        "100315fbb174de2d7fec92b67d28c4128499daf3a6f47b4da6350252680d178f",
-        22_897_549,
+        _RELEASE_URL + "macos-x86_64-cpu.tar.gz",
+        "4cbb90da580458391f768f4f3c4cb3650b0e5837972f06a84e231923577bbc1a",
+        7_754_922,
     ),
-    ("Windows", "x64"): Asset(
-        _RELEASE_URL + "win-x64-shared-MT-Release.tar.bz2",
-        "dc703575a68594435f53dec93df775ff4913af851a196c0537163f21d8d2364e",
-        26_664_192,
-    ),
-    ("Windows", "arm64"): Asset(
-        _RELEASE_URL + "win-arm64-shared-MT-Release.tar.bz2",
-        "d6faf59919314d4728a2701e715ea748a8a5d846fde1f1d58a38ecd91c848011",
-        25_598_348,
-    ),
+    ("Windows", "x64"): _WINDOWS_X64,
+    # No Windows arm64 CPU build is published; Windows 11 on Arm runs the x64
+    # build under emulation.
+    ("Windows", "arm64"): _WINDOWS_X64,
 }
 
 _SAMPLE_RATE = 16_000
@@ -102,8 +99,6 @@ _SAMPLE_RATE = 16_000
 _MAX_PIECE_SECS = 30
 _MIN_PIECE_SECS = 20
 _QUIET_WINDOW_SECS = 0.1
-# More threads than this made decoding slower on a 22-thread host.
-_MAX_THREADS = 4
 _TRANSCRIBE_TIMEOUT_SECS = 180
 
 LocalSttState = Literal["unsupported", "missing", "downloading", "ready", "failed"]
@@ -130,11 +125,11 @@ def assets_root() -> Path:
 
 
 def runtime_dir() -> Path:
-    return assets_root() / f"sherpa-onnx-{SHERPA_ONNX_TAG}"
+    return assets_root() / f"nemo-speech-{NEMO_SPEECH_VERSION}"
 
 
-def model_dir() -> Path:
-    return assets_root() / "parakeet-tdt-0.6b-v3-int8"
+def model_path() -> Path:
+    return assets_root() / MODEL_FILE
 
 
 def runtime_asset() -> Asset | None:
@@ -142,31 +137,18 @@ def runtime_asset() -> Asset | None:
 
 
 def binary_path() -> Path | None:
-    name = "sherpa-onnx-offline.exe" if os.name == "nt" else "sherpa-onnx-offline"
+    name = "nemo-speech.exe" if os.name == "nt" else "nemo-speech"
     directory = runtime_dir()
     if not directory.is_dir():
         return None
-    return next(iter(sorted(directory.rglob(name))), None)
-
-
-def model_files_dir() -> Path | None:
-    """The directory holding the model files, or None until it is installed."""
-    directory = model_dir()
-    if not directory.is_dir():
-        return None
-    encoder = next(iter(sorted(directory.rglob(_MODEL_FILES[0]))), None)
-    if encoder is None:
-        return None
-    names = (*_MODEL_FILES, _TOKENS_FILE)
-    if not all((encoder.parent / name).is_file() for name in names):
-        return None
-    return encoder.parent
+    # The builds also ship share/**/nemo-speech directories.
+    return next((p for p in sorted(directory.rglob(name)) if p.is_file()), None)
 
 
 def is_ready() -> bool:
-    """True when audio can be transcribed right now. Directories only appear
-    under their final names after their archive's checksum was verified."""
-    return binary_path() is not None and model_files_dir() is not None
+    """True when audio can be transcribed right now. Files and directories
+    only appear under their final names after their checksum was verified."""
+    return binary_path() is not None and model_path().is_file()
 
 
 def status() -> LocalSttStatus:
@@ -178,7 +160,7 @@ def status() -> LocalSttStatus:
         return LocalSttStatus("ready", total, total, None)
     root = assets_root()
     downloaded = _progress(runtime, root, binary_path() is not None) + _progress(
-        MODEL, root, model_files_dir() is not None
+        MODEL, root, model_path().is_file()
     )
     if _ensure_lock.locked() or _lock_is_fresh(root / "download.lock"):
         return LocalSttStatus("downloading", downloaded, total, None)
@@ -233,8 +215,8 @@ def ensure_assets() -> None:
         try:
             if binary_path() is None:
                 _install(runtime, runtime_dir(), lock_file)
-            if model_files_dir() is None:
-                _install(MODEL, model_dir(), lock_file)
+            if not model_path().is_file():
+                download(MODEL, model_path(), lock_file)
         finally:
             lock_file.unlink(missing_ok=True)
         _log.info("Local speech-to-text is ready.")
@@ -301,17 +283,18 @@ def _quietest_cut(samples: array.array, low: int, high: int, window: int) -> int
 
 
 def _transcribe_piece(binary: Path, model: Path, wav_path: Path) -> str:
-    threads = min(max((os.cpu_count() or 2) // 2, 1), _MAX_THREADS)
     command = [
         str(binary),
-        f"--encoder={model / _MODEL_FILES[0]}",
-        f"--decoder={model / _MODEL_FILES[1]}",
-        f"--joiner={model / _MODEL_FILES[2]}",
-        f"--tokens={model / _TOKENS_FILE}",
-        "--model-type=nemo_transducer",
-        "--provider=cpu",
-        f"--num-threads={threads}",
+        "transcribe",
         str(wav_path),
+        # Options take their value as the next argument; "--model=..." fails.
+        "--model",
+        str(model),
+        "--device",
+        "cpu",
+        "--no-warmup",
+        "--quiet",
+        "--json",
     ]
     try:
         completed = subprocess.run(
@@ -329,21 +312,18 @@ def _transcribe_piece(binary: Path, model: Path, wav_path: Path) -> str:
     except OSError as exc:
         raise SttProviderError(f"Local speech-to-text could not start: {exc}") from exc
     if completed.returncode != 0:
-        _log.debug("sherpa-onnx-offline output: %s", completed.stderr[-2000:])
+        _log.debug("nemo-speech output: %s", completed.stderr[-2000:])
         raise SttProviderError(
             f"Local speech-to-text failed (exit code {completed.returncode}). "
             "Long recordings can run out of memory."
         )
-    # The result is one JSON object on its own line among progress messages.
-    for line in (completed.stderr + "\n" + completed.stdout).splitlines():
-        if not line.startswith("{"):
-            continue
-        try:
-            payload = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(payload, dict) and isinstance(payload.get("text"), str):
-            return payload["text"].strip()
+    # With --json, stdout holds only the result object.
+    try:
+        payload = json.loads(completed.stdout)
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict) and isinstance(payload.get("text"), str):
+        return payload["text"].strip()
     raise SttProviderError("Local speech-to-text returned no transcript.")
 
 
@@ -352,8 +332,8 @@ class LocalSttBackend:
 
     def transcribe(self, wav_path: Path, provider: ResolvedSttProvider) -> str:
         del provider
-        binary, model = binary_path(), model_files_dir()
-        if binary is None or model is None:
+        binary, model = binary_path(), model_path()
+        if binary is None or not model.is_file():
             raise SttConfigurationError(_not_ready_message())
         pieces = split_wav(wav_path, wav_path.parent)
         with _transcribe_lock:
