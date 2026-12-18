@@ -1,2 +1,1 @@
-- [x] Implement and verify Settings Kits tab
-- [x] Fix kit preview drift, no-op installs and unsupported renderer
+- [x] Align kit imports with other Settings components and validate
