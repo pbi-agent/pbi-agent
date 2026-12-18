@@ -1,2 +1,2 @@
-- [x] Show workspace Git changes on the TODO shortcut
-- [x] Test transitions and rebuild Chat UI
+- [x] Move queue above input and test placement
+- [x] Validate frontend and rebuild

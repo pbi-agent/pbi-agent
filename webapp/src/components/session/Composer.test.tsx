@@ -1566,10 +1566,13 @@ describe("Composer", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Queued follow-ups")).toHaveTextContent("first queued");
-    expect(screen.getByLabelText("Queued follow-ups")).toHaveTextContent("second queued");
+    const queue = screen.getByLabelText("Queued follow-ups");
+    const input = screen.getByRole("textbox", { name: "Message" });
+    expect(queue).toAppearBefore(input);
+    expect(queue).toHaveTextContent("first queued");
+    expect(queue).toHaveTextContent("second queued");
 
-    await user.type(screen.getByRole("textbox", { name: "Message" }), "third queued{enter}");
+    await user.type(input, "third queued{enter}");
     await user.click(screen.getByRole("menuitem", { name: /After assistant finishes/ }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
