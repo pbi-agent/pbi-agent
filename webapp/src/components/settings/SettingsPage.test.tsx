@@ -2230,6 +2230,21 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(setAllSkillsEnabled).toHaveBeenCalledWith(true));
   });
 
+  it("loads kits only when Add Kit opens and lets users retry the catalog", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchKits)
+      .mockRejectedValueOnce(new Error("Catalog unavailable"))
+      .mockResolvedValueOnce({ kits: [] });
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Kits");
+    const add = await screen.findByRole("button", { name: "Add Kit" });
+    expect(fetchKits).not.toHaveBeenCalled();
+    await user.click(add);
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No kits available")).toBeInTheDocument();
+    expect(installKit).not.toHaveBeenCalled();
+  });
+
   it("blocks unsupported kits and requires a new review after conflicts change", async () => {
     const user = userEvent.setup();
     vi.mocked(fetchKits).mockResolvedValue({ kits: [{ name: "coding", description: "Tools" }] });
@@ -2243,6 +2258,7 @@ describe("SettingsPage", () => {
       ] });
     renderWithProviders(<SettingsPage />);
     await openSettingsTab(user, "Kits");
+    await user.click(await screen.findByRole("button", { name: "Add Kit" }));
     await user.click(await screen.findByRole("button", { name: "Preview coding" }));
     const toggle = await screen.findByRole("switch", { name: "Overwrite conflicting items" });
     expect(screen.getByRole("button", { name: "Install kit" })).toBeDisabled();
@@ -2268,6 +2284,8 @@ describe("SettingsPage", () => {
     }));
     renderWithProviders(<SettingsPage />);
     await openSettingsTab(user, "Kits");
+    await user.click(await screen.findByRole("button", { name: "Add Kit" }));
+    expect(await screen.findByRole("dialog", { name: "Add Project Kit" })).toBeInTheDocument();
     const preview = await screen.findByRole("button", { name: "Preview coding" });
     await user.click(preview);
     expect(await screen.findByText("Conflict · Skip")).toBeInTheDocument();

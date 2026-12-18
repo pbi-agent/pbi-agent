@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EyeIcon } from "lucide-react";
+import { EyeIcon, FolderGit2Icon, PlusIcon } from "lucide-react";
 import { ApiError, fetchKits, installKit } from "../../api";
 import { EmptyState } from "../shared/EmptyState";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Field, FieldLabel } from "../ui/field";
 import { FormDialog } from "../ui/form-dialog";
 import { Switch } from "../ui/switch";
@@ -108,12 +108,19 @@ function KitDialog({ name, close }: { name: string; close: () => void }) {
   );
 }
 
-export function KitsSettingsSection() {
+function KitCatalog() {
   const [selected, setSelected] = useState<string | null>(null);
   const catalog = useQuery({ queryKey: ["kits"], queryFn: fetchKits, retry: false });
   return (
-    <SettingsSection>
-      <SettingsPanel title="Project Kits" description="Preview and install workspace setups from pbi-agent/kits.">
+    <section className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+      <header className="flex flex-col gap-1">
+        <div className="text-sm font-medium">Available kits</div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <FolderGit2Icon className="size-3.5 shrink-0" aria-hidden="true" />
+          pbi-agent/kits
+        </div>
+      </header>
+      <div className="flex min-w-0 flex-col gap-2" aria-live="polite">
         {catalog.isPending ? (
           <div role="status" className="flex items-center gap-2"><LoadingSpinner /> Loading kits…</div>
         ) : catalog.isError ? (
@@ -127,20 +134,62 @@ export function KitsSettingsSection() {
         ) : catalog.data.kits.length === 0 ? (
           <EmptyState title="No kits available" description="The official catalog is empty." />
         ) : catalog.data.kits.map((kit) => (
-          <Card size="sm" data-settings-item-card key={kit.name}>
-            <CardHeader>
-              <CardTitle>{kit.name}</CardTitle>
-              <CardDescription>{kit.description}</CardDescription>
-            </CardHeader>
-            <CardFooter className="justify-end">
-              <Button variant="outline" size="sm" aria-label={`Preview ${kit.name}`} onClick={() => setSelected(kit.name)}>
-                <EyeIcon data-icon="inline-start" /> Preview
-              </Button>
-            </CardFooter>
-          </Card>
+          <div
+            key={kit.name}
+            className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3"
+            data-candidate-row
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="text-sm font-medium break-words">{kit.name}</div>
+              <p className="text-sm text-muted-foreground">{kit.description || "No description provided."}</p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              aria-label={`Preview ${kit.name}`}
+              onClick={() => setSelected(kit.name)}
+            >
+              <EyeIcon data-icon="inline-start" /> Preview
+            </Button>
+          </div>
         ))}
-      </SettingsPanel>
+      </div>
       {selected && <KitDialog name={selected} close={() => setSelected(null)} />}
+    </section>
+  );
+}
+
+export function KitsSettingsSection() {
+  const [addOpen, setAddOpen] = useState(false);
+  return (
+    <SettingsSection>
+      <SettingsPanel
+        title="Project Kits"
+        description="Add a collection of skills, commands, sub-agents, MCP servers, and instructions to this workspace."
+        actions={
+          <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(true)}>
+            <PlusIcon data-icon="inline-start" />
+            Add Kit
+          </Button>
+        }
+      >
+        <EmptyState
+          title="Manage installed items individually"
+          description="After installing a kit, find its items in their respective settings sections."
+        />
+      </SettingsPanel>
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="flex max-h-dvh flex-col overflow-hidden sm:max-w-2xl">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>Add Project Kit</DialogTitle>
+            <DialogDescription>
+              Browse the official catalog and preview changes before installing a kit.
+            </DialogDescription>
+          </DialogHeader>
+          <KitCatalog />
+        </DialogContent>
+      </Dialog>
     </SettingsSection>
   );
 }
