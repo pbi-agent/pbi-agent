@@ -1,3 +1,2 @@
-- [x] Reconcile release history
-- [x] Prepare and validate release
-- [x] Merge and verify publication
+- [x] Implement and verify Settings Kits tab
+- [x] Fix kit preview drift, no-op installs and unsupported renderer

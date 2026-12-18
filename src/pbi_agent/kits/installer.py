@@ -8,9 +8,11 @@ nothing tracks the kit afterwards.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -39,11 +41,15 @@ _CATALOG_DIR = "kits"
 DEFAULT_KITS_SOURCE = "pbi-agent/kits"
 
 KitItemKind = Literal["skill", "command", "agent", "mcp", "instructions"]
-KitItemAction = Literal["install", "replace", "skip"]
+KitItemAction = Literal["install", "replace", "skip", "unsupported"]
 
 
 class KitInstallError(ValueError):
     """Raised when kit installation fails."""
+
+
+class KitPreviewChangedError(KitInstallError):
+    """The selected kit or its workspace conflicts changed since review."""
 
 
 @dataclass(slots=True, frozen=True)
@@ -61,6 +67,7 @@ class KitInstallResult:
     ref: str | None
     items: list[KitItem]
     applied: bool
+    revision: str | None = None
 
 
 @dataclass(slots=True, frozen=True)
@@ -92,30 +99,37 @@ class KitSelectionRequiredError(KitInstallError):
 class _Plan:
     items: list[KitItem]
     steps: list[Callable[[], None]]
+    report_unsupported: bool
+
+    def report_missing(
+        self, kind: KitItemKind, folder: Path, accepted: set[Path]
+    ) -> None:
+        if not self.report_unsupported:
+            return
+        for path in sorted(folder.iterdir()):
+            if kind == "skill":
+                if not (path / "SKILL.md").is_file():
+                    continue
+            elif not path.is_file() or path.suffix != ".md":
+                continue
+            if path.resolve() not in accepted:
+                self.items.append(KitItem(kind, path.name, "unsupported", path))
 
 
-def install_kit(
-    source: str = DEFAULT_KITS_SOURCE,
-    *,
-    kit_name: str | None = None,
-    force: bool = False,
-    dry_run: bool = False,
-    workspace: Path | None = None,
-) -> KitInstallResult:
-    """Copy the kit at *source* into *workspace*.
+@dataclass(slots=True)
+class _KitSource:
+    root: Path
+    name: str
+    catalog: list[Path]
+    listing: KitListing
 
-    *source* is either a kit or a catalog holding kits under ``kits/<name>/``;
-    *kit_name* selects one kit from a catalog. Existing skills, commands,
-    agents, MCP servers, and a previously added instructions block are left
-    untouched unless *force* is set. With *dry_run*, the plan is returned
-    without writing anything.
-    """
 
+@contextmanager
+def _kit_source(source: str) -> Iterator[_KitSource]:
     try:
         parsed_source = parse_project_source(source, source_label="kit")
     except ProjectSourceError as exc:
         raise KitInstallError(str(exc)) from exc
-    install_workspace = (workspace or Path.cwd()).resolve()
 
     with TemporaryDirectory(prefix="pbi-agent-kit-") as temp_dir:
         try:
@@ -130,22 +144,70 @@ def install_kit(
 
         source_root = materialized.resolved_root
         catalog = _discover_catalog_kits(source_root)
-        if catalog:
+        listing = KitListing(
+            source=source,
+            ref=materialized.ref,
+            kits=[
+                KitSummary(
+                    name=path.name,
+                    description=_kit_description(path),
+                    subpath=path.relative_to(source_root).as_posix(),
+                )
+                for path in catalog
+            ],
+        )
+        name = source_root.name
+        if (
+            isinstance(parsed_source, GitHubProjectSource)
+            and source_root == materialized.repo_root
+        ):
+            name = parsed_source.repo
+        yield _KitSource(source_root, name, catalog, listing)
+
+
+def list_kits(source: str = DEFAULT_KITS_SOURCE) -> KitListing:
+    with _kit_source(source) as kit_source:
+        return kit_source.listing
+
+
+def _kit_revision(root: Path, items: list[KitItem]) -> str:
+    # Force changes how reviewed conflicts are handled, not which items conflict.
+    actions = sorted(
+        (i.kind, i.name, "skip" if i.action == "replace" else i.action) for i in items
+    )
+    digest = hashlib.sha256(json.dumps([root.name, actions]).encode())
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            digest.update(json.dumps(path.relative_to(root).as_posix()).encode())
+            with path.open("rb") as stream:
+                digest.update(hashlib.file_digest(stream, "sha256").digest())
+    return digest.hexdigest()
+
+
+def install_kit(
+    source: str = DEFAULT_KITS_SOURCE,
+    *,
+    kit_name: str | None = None,
+    force: bool = False,
+    dry_run: bool = False,
+    report_unsupported: bool = False,
+    expected_revision: str | None = None,
+    workspace: Path | None = None,
+) -> KitInstallResult:
+    """Copy the kit at *source* into *workspace*.
+
+    *source* is either a kit or a catalog holding kits under ``kits/<name>/``;
+    *kit_name* selects one kit from a catalog. Existing skills, commands,
+    agents, MCP servers, and a previously added instructions block are left
+    untouched unless *force* is set. With *dry_run*, the plan is returned
+    without writing anything.
+    """
+
+    install_workspace = (workspace or Path.cwd()).resolve()
+    with _kit_source(source) as kit_source:
+        if kit_source.catalog:
             kit_root = _select_catalog_kit(
-                catalog,
-                kit_name=kit_name,
-                listing=KitListing(
-                    source=source,
-                    ref=materialized.ref,
-                    kits=[
-                        KitSummary(
-                            name=path.name,
-                            description=_kit_description(path),
-                            subpath=path.relative_to(source_root).as_posix(),
-                        )
-                        for path in catalog
-                    ],
-                ),
+                kit_source.catalog, kit_name=kit_name, listing=kit_source.listing
             )
             raw_name = kit_root.name
         elif kit_name is not None:
@@ -153,19 +215,14 @@ def install_kit(
                 "Source is a single kit, not a catalog. Re-run without --kit."
             )
         else:
-            kit_root = source_root
-            at_repo_root = kit_root == materialized.repo_root
-            raw_name = (
-                parsed_source.repo
-                if isinstance(parsed_source, GitHubProjectSource) and at_repo_root
-                else kit_root.name
-            )
+            kit_root = kit_source.root
+            raw_name = kit_source.name
         try:
             resolved_name = slugify(raw_name)
         except ConfigError:
             resolved_name = "kit"
 
-        plan = _Plan(items=[], steps=[])
+        plan = _Plan(items=[], steps=[], report_unsupported=report_unsupported)
         _plan_skills(plan, kit_root, install_workspace, force=force)
         _plan_commands(plan, kit_root, install_workspace, force=force)
         _plan_agents(plan, kit_root, install_workspace, force=force)
@@ -181,16 +238,28 @@ def install_kit(
                 "catalog holds kits under kits/<name>/."
             )
 
+        revision = None
+        if expected_revision is not None or (dry_run and report_unsupported):
+            revision = _kit_revision(kit_root, plan.items)
+            if expected_revision is not None and revision != expected_revision:
+                raise KitPreviewChangedError(
+                    "Kit contents or workspace conflicts changed. Refresh the preview before installing."
+                )
         if not dry_run:
+            if report_unsupported and not plan.steps:
+                raise KitInstallError(
+                    "No supported kit items to apply with these settings."
+                )
             for step in plan.steps:
                 step()
 
     return KitInstallResult(
         name=resolved_name,
         source=source,
-        ref=materialized.ref,
+        ref=kit_source.listing.ref,
         items=plan.items,
         applied=not dry_run,
+        revision=revision,
     )
 
 
@@ -280,6 +349,7 @@ def render_kit_result(
         if result.applied
         else {"install": "new", "replace": "will replace", "skip": "exists"}
     )
+    labels["unsupported"] = "skipped (unsupported)" if result.applied else "unsupported"
     table = Table(title=title, title_style="bold cyan")
     table.add_column("Type", style="yellow")
     table.add_column("Name", style="green")
@@ -295,7 +365,7 @@ def render_kit_result(
         active_console.print(
             "[dim]Existing items were kept. Re-run with --force to replace them.[/dim]"
         )
-    changed = [item for item in result.items if item.action != "skip"]
+    changed = [item for item in result.items if item.action in ("install", "replace")]
     if result.applied and changed:
         hint = "Run /reload in open sessions"
         if any(item.kind == "mcp" for item in changed):
@@ -344,9 +414,13 @@ def _plan_skills(plan: _Plan, kit_root: Path, workspace: Path, *, force: bool) -
     if not (base / "skills").is_dir():
         return
     install_root = workspace / _AGENTS_DIR / "skills"
-    for candidate in _discover_remote_skill_candidates(
+    candidates = _discover_remote_skill_candidates(
         repo_root=kit_root, resolved_root=base
-    ):
+    )
+    plan.report_missing(
+        "skill", base / "skills", {candidate.skill_dir for candidate in candidates}
+    )
+    for candidate in candidates:
         target = _install_target(install_root, candidate.name.strip(), kind="skill")
         action = _action(target, force=force)
         plan.items.append(KitItem("skill", candidate.name, action, target))
@@ -390,9 +464,15 @@ def _plan_commands(
     if not (base / "commands").is_dir():
         return
     install_root = workspace / _AGENTS_DIR / "commands"
-    for candidate in _discover_remote_command_candidates(
+    candidates = _discover_remote_command_candidates(
         repo_root=kit_root, resolved_root=base, include_root_markdown=False
-    ):
+    )
+    plan.report_missing(
+        "command",
+        base / "commands",
+        {candidate.source_path for candidate in candidates},
+    )
+    for candidate in candidates:
         _plan_text_file(
             plan,
             kind="command",
@@ -410,9 +490,13 @@ def _plan_agents(plan: _Plan, kit_root: Path, workspace: Path, *, force: bool) -
     if not (base / "agents").is_dir():
         return
     install_root = workspace / _AGENTS_DIR / "agents"
-    for candidate in _discover_remote_agent_candidates(
+    candidates = _discover_remote_agent_candidates(
         repo_root=kit_root, resolved_root=base, include_root_markdown=False
-    ):
+    )
+    plan.report_missing(
+        "agent", base / "agents", {candidate.source_path for candidate in candidates}
+    )
+    for candidate in candidates:
         _plan_text_file(
             plan,
             kind="agent",
@@ -554,6 +638,7 @@ __all__ = [
     "KitSelectionRequiredError",
     "KitSummary",
     "install_kit",
+    "list_kits",
     "render_kit_listing",
     "render_kit_result",
 ]

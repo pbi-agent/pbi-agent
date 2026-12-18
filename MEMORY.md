@@ -56,3 +56,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Web and CLI generate local titles from unexpanded slash prompts with arguments; bare commands keep their names. 28 focused tests, Ruff and basedpyright passed. [verified 2026-12-18]
 - Condensed AGENTS.md; corrected CLI paths, pytest isolation and web contract checks. Reference checks, Ruff formatting and diff checks passed. [verified 2026-12-18]
 - v0.71.0 merged (#494); Release run 50378587772 published PyPI and GitHub, tag and notes verified. Pending-question refresh test failed once then passed alone and on full retry (2614 passed/11 skipped). [verified 2026-12-18]
+- Settings → Kits uses the CLI plan with unsupported-file reporting. Live Chromium install of customize refreshed Skills. Official coding kit currently has 13 unsupported commands/agents. [verified 2026-12-18]
+- Kits validates reviewed file and conflict fingerprints before writes, blocks no-op installs and renders unsupported items. 15 focused Python and 975 web tests, static checks and pinned build passed. [verified 2026-12-18]

@@ -2796,6 +2796,76 @@ def test_skill_candidates_endpoint_uses_local_and_default_sources(
         assert "missing-source" in missing_response.json()["detail"]
 
 
+def test_kit_catalog_preview_and_install(monkeypatch, tmp_path: Path) -> None:
+    from pbi_agent.project_sources import MaterializedProjectSource
+
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "source"
+    kit = source / "kits" / "ship"
+    kit.mkdir(parents=True)
+    (kit / "kit.json").write_text('{"description":"Release tools"}')
+    (kit / "commands").mkdir()
+    (kit / "commands" / "invalid.md").write_text("")
+    (kit / "AGENTS.md").write_text("Ship it")
+    (kit / "mcp.json").write_text('{"servers":{"release":{}}}')
+    instructions = tmp_path / "AGENTS.md"
+    instructions.write_text(
+        "Keep me\n<!-- kit:ship:start -->\nOriginal\n<!-- kit:ship:end -->\n"
+    )
+    monkeypatch.setattr(
+        "pbi_agent.kits.installer.materialize_project_source",
+        lambda *args, **kwargs: MaterializedProjectSource(source, source, "main"),
+    )
+    with TestClient(create_app(_settings())) as client:
+        assert client.get("/api/config/kits").json() == {
+            "kits": [{"name": "ship", "description": "Release tools"}]
+        }
+        url = "/api/config/kits/install"
+        assert (
+            client.post(url, json={"kit_name": "ship", "source": "."}).status_code
+            == 422
+        )
+        assert client.post(url, json={"kit_name": "missing"}).status_code == 400
+        preview = client.post(url, json={"kit_name": "ship"}).json()
+        assert preview == {
+            "revision": preview["revision"],
+            "applied": False,
+            "items": [
+                {"kind": "command", "name": "invalid.md", "action": "unsupported"},
+                {"kind": "mcp", "name": "release", "action": "install"},
+                {"kind": "instructions", "name": "AGENTS.md", "action": "skip"},
+            ],
+        }
+        config = tmp_path / ".agents/mcp.json"
+        assert not config.exists()
+        request = {"kit_name": "ship", "dry_run": False}
+        assert client.post(url, json=request).status_code == 400
+        request["revision"] = preview["revision"]
+        (kit / "AGENTS.md").write_text("Not reviewed")
+        assert client.post(url, json={**request, "force": True}).status_code == 409
+        assert not config.exists()
+        assert "Original" in instructions.read_text()
+        (kit / "AGENTS.md").write_text("Ship it")
+        assert client.post(url, json=request).json() == {**preview, "applied": True}
+        assert config.exists()
+        assert "Original" in instructions.read_text()
+        assert client.post(url, json={**request, "force": True}).status_code == 409
+        request["revision"] = client.post(url, json={"kit_name": "ship"}).json()[
+            "revision"
+        ]
+        assert client.post(url, json=request).status_code == 400
+        forced = client.post(url, json={**request, "force": True}).json()
+        assert [item["action"] for item in forced["items"]] == [
+            "unsupported",
+            "replace",
+            "replace",
+        ]
+        assert (
+            instructions.read_text()
+            == "Keep me\n<!-- kit:ship:start -->\nShip it\n<!-- kit:ship:end -->\n"
+        )
+
+
 def test_skill_install_endpoint_installs_conflicts_and_forces_replacement(
     monkeypatch, tmp_path: Path
 ) -> None:

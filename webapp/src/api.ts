@@ -10,6 +10,7 @@ import type {
   ApiResponse,
   CommandInstallRequest,
   CreateSessionRequest,
+  KitInstallRequest,
   LiveSessionInputRequest,
   LiveSessionShellCommandRequest,
   SkillInstallRequest,
@@ -333,6 +334,17 @@ export async function installCommand(
   >("POST /api/config/commands/install", "/api/config/commands/install", {
     method: "POST",
     body: jsonBody("POST /api/config/commands/install", payload),
+  });
+}
+
+export function fetchKits() {
+  return apiRequest("GET /api/config/kits", "/api/config/kits");
+}
+
+export function installKit(payload: KitInstallRequest) {
+  return apiRequest("POST /api/config/kits/install", "/api/config/kits/install", {
+    method: "POST",
+    body: jsonBody("POST /api/config/kits/install", payload),
   });
 }
 

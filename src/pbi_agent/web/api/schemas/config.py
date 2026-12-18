@@ -11,6 +11,7 @@ from pbi_agent.config import (
     USER_PROFILE_PREFERRED_NAME_MAX_LENGTH,
     USER_PROFILE_ROLE_MAX_LENGTH,
 )
+from pbi_agent.kits.installer import KitItemAction, KitItemKind
 from pbi_agent.web.api.deps import NonEmptyString
 
 
@@ -471,6 +472,34 @@ class SkillCandidatesResponse(BaseModel):
     source: str
     ref: str | None
     candidates: list[SkillCandidateViewModel]
+
+
+class KitSummaryView(BaseModel):
+    name: str
+    description: str
+
+
+class KitCatalogResponse(BaseModel):
+    kits: list[KitSummaryView]
+
+
+class KitInstallRequest(BaseModel, extra="forbid"):
+    revision: NonEmptyString | None = None
+    kit_name: NonEmptyString
+    dry_run: bool = True
+    force: bool = False
+
+
+class KitItemView(BaseModel):
+    kind: KitItemKind
+    name: str
+    action: KitItemAction
+
+
+class KitInstallResponse(BaseModel):
+    revision: str
+    items: list[KitItemView]
+    applied: bool
 
 
 class SkillInstallRequest(BaseModel):

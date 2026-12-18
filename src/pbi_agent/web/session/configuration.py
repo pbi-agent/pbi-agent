@@ -71,6 +71,7 @@ from pbi_agent.config import (
 from pbi_agent.config import (
     update_user_profile_config as save_user_profile_config,
 )
+from pbi_agent.kits.installer import KitInstallResult, install_kit
 from pbi_agent.providers.model_discovery import (
     discover_provider_models,
     manual_entry_reason,
@@ -654,6 +655,20 @@ class ConfigurationMixin:
             "skills": self._installed_skill_views(),
             "config_revision": revision,
         }
+
+    def install_project_kit(
+        self, *, kit_name: str, force: bool, dry_run: bool, revision: str | None
+    ) -> KitInstallResult:
+        if not dry_run and not revision:
+            raise ValueError("Preview the kit before installing.")
+        return install_kit(
+            expected_revision=None if dry_run else revision,
+            kit_name=kit_name,
+            force=force,
+            dry_run=dry_run,
+            report_unsupported=True,
+            workspace=self._workspace_root,
+        )
 
     def list_project_skill_candidates(
         self,

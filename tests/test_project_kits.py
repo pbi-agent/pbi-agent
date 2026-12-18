@@ -10,6 +10,7 @@ from pbi_agent.kits.installer import (
     KitInstallError,
     KitSelectionRequiredError,
     install_kit,
+    render_kit_result,
 )
 
 _SKILL = "---\nname: {name}\ndescription: {name} workflow.\n---\n\n# {name}\n"
@@ -290,3 +291,24 @@ def test_cli_kits_add_uses_default_catalog(
 
     assert cli.main(["kits", "add", str(catalog)]) == 2
     assert "--kit <name>" in capsys.readouterr().err
+
+
+def test_unsupported_kit_cannot_apply_and_renders_without_reload(
+    tmp_path: Path, capsys
+) -> None:
+    from dataclasses import replace
+
+    from rich.console import Console
+
+    source = tmp_path / "kit"
+    _write(source / "commands" / "invalid.md", "")
+    preview = install_kit(
+        str(source), dry_run=True, report_unsupported=True, workspace=tmp_path
+    )
+    with pytest.raises(KitInstallError, match="No supported"):
+        install_kit(str(source), report_unsupported=True, workspace=tmp_path)
+    for applied in (False, True):
+        render_kit_result(replace(preview, applied=applied), console=Console(width=240))
+        output = capsys.readouterr().out
+        assert "unsupported" in output
+        assert "/reload" not in output
