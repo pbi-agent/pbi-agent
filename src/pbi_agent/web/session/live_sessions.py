@@ -511,7 +511,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 "session_updated",
                 {"session": _serialize_session(updated)},
             )
-        if session_titles.is_ready() and not text.lstrip().startswith("/"):
+        if session_titles.should_generate_title(text):
             threading.Thread(
                 target=self._apply_local_session_title,
                 args=(session_id, text, title),
