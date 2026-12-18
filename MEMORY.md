@@ -44,3 +44,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Removed built-in patch handling and Lark. Only `pbi-task` is intercepted by shell; verified discovery with empty PATH. 588 focused tests, static checks and docs passed. [verified 2026-12-18]
 - Chat Interactive mode alone controls `ask_user`, independent of profile and command lists. Pytest 2607 passed/11 skipped, web 967 passed, static checks and builds passed. [verified 2026-12-18]
 - Fixed pbi-task list cards and quoted PTY executable paths. 115 focused Python + 969 web tests, static checks and pinned build passed. [verified 2026-12-18]
+- PR #486: use an executable script instead of a renamed `/bin/pwd` symlink for quoted PTY paths after Linux CI failure. 12 local tests and static checks passed. [verified 2026-12-18]

@@ -105,7 +105,9 @@ def test_interactive_task_lifecycle(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX PTY")
 def test_interactive_task_quoted_executable(tmp_path: Path) -> None:
-    (tmp_path / "demo program").symlink_to("/bin/pwd")
+    executable = tmp_path / "demo program"
+    executable.write_text("#!/bin/sh\npwd\n")
+    executable.chmod(0o755)
     finished = threading.Event()
     manager = BackgroundTaskManager(on_finished=lambda _: finished.set())
     context = ToolContext(
@@ -116,7 +118,7 @@ def test_interactive_task_quoted_executable(tmp_path: Path) -> None:
         task_id = _run('pbi-task start -- "./demo program"', context)["task_id"]
         assert finished.wait(5)
         output = _run(f"pbi-task output {task_id} --from-start", context)
-        assert output["exit_code"] == 0
+        assert output["exit_code"] == 0, output
         assert str(tmp_path) in output["stdout"]
     finally:
         manager.close()
