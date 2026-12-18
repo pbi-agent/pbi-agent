@@ -423,7 +423,7 @@ export type WorkspaceFilePreviewResponse = { path: string; content?: string | nu
 
 export type WorkspaceFileTreeItemModel = { path: string; kind: "file" | "image"; git_status?: "M" | "A" | "D" | "R" | "U" | "?" | null };
 
-export type WorkspaceFileTreeResponse = { items: WorkspaceFileTreeItemModel[]; scan_status: "idle" | "scanning" | "ready" | "failed"; is_stale: boolean; file_count: number; index_generation: string; index_revision: number; truncated?: boolean; search_approximated?: boolean; error?: string | null; git_repository?: boolean; git_status_version?: string | null; git_status_error?: string | null };
+export type WorkspaceFileTreeResponse = { items: WorkspaceFileTreeItemModel[]; scan_status: "idle" | "scanning" | "ready" | "failed"; is_stale: boolean; file_count: number; index_generation: string; index_revision: number; truncated?: boolean; search_approximated?: boolean; error?: string | null; git_repository?: boolean; git_status_version?: string | null; git_branch?: string | null; git_detached_head?: string | null; git_status_error?: string | null };
 
 export type WorkspaceListResponse = { workspaces: WorkspaceRecordModel[]; picker_available: boolean };
 
