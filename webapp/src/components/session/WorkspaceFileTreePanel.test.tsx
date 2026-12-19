@@ -67,6 +67,9 @@ describe("WorkspaceFileTreePanel", () => {
 
     const preview = await screen.findByRole("region", { name: "File preview" });
     await waitFor(() => expect(preview.querySelector("[data-line-highlight]")).toHaveTextContent("<circle/>"));
+    expect(preview.querySelector(":scope > [data-code-block]")).toHaveClass(
+      "flex-1", "min-h-0", "max-h-none", "overflow-auto",
+    );
     await userEvent.setup().click(await screen.findByRole("button", { name: path }));
     expect(within(preview).getByRole("img", { name: path })).toBeInTheDocument();
   });
