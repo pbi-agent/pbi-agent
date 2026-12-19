@@ -1,2 +1,1 @@
-- [x] Investigate /commit prompt loading in current session
-- [x] Resolve slash commands against the session workspace and verify provider instructions
+- [x] Fit raw file previews to the resizable pane and verify scrolling

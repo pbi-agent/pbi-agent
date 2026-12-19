@@ -71,3 +71,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Web chat prompt mentions fenced Mermaid diagrams. 77 prompt tests and diff check passed. [verified 2026-12-19]
 - Restored reader context alongside Mermaid rendering; 77 prompt tests passed. [verified 2026-12-19]
 - Slash commands resolve in the session workspace for both runtimes. Both conflicting-directory regressions failed before the fix; 198 tests and Python static checks passed. [verified 2026-12-19]
+- Raw Files previews fill the resizable pane without the tool snippet height cap. Chromium layout fixture verified final-line scrolling at three heights; lint, types and build passed, as did all 1,007 web tests on rerun after the known line-jump flake. [verified 2026-12-19]
