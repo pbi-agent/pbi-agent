@@ -40,6 +40,7 @@ import { ScrollArea } from "../ui/scroll-area";
 import { Skeleton } from "../ui/skeleton";
 import { Toggle } from "../ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
+import { WorkspaceMediaPreview, workspaceMediaKind } from "./WorkspaceMediaPreview";
 import { SidebarSearchField } from "./SidebarSearchField";
 import type { WorkspaceFileLineRange, WorkspaceFileReveal } from "./workspaceFileLinks";
 
@@ -123,10 +124,12 @@ export function WorkspaceFileTreePanel({
   const activePreviewMode = selectedCanDiff
     ? (selectedCanPreviewRaw ? previewMode : "diff")
     : "raw";
+  const showSvgSource = selectedLines && selectedPath?.toLowerCase().endsWith(".svg");
+  const mediaKind = selectedPath && !showSvgSource ? workspaceMediaKind(selectedPath) : null;
   const previewQuery = useQuery({
     queryKey: workspaceFilePreviewQueryKey(workspaceKey, selectedPath),
     queryFn: () => fetchWorkspaceFilePreview(selectedPath!),
-    enabled: selectedPath !== null && activePreviewMode === "raw",
+    enabled: selectedPath !== null && activePreviewMode === "raw" && !mediaKind,
   });
   const gitStatusVersion = treeQuery.data?.git_status_version ?? null;
   const diffQuery = useQuery({
@@ -364,7 +367,7 @@ export function WorkspaceFileTreePanel({
                         setSelectedPath(path);
                         setLineTarget(null);
                         setSelectedPathRevision((revision) => revision + 1);
-                        setPreviewMode(gitStatus === null ? "raw" : "diff");
+                        setPreviewMode(gitStatus === null || workspaceMediaKind(path) ? "raw" : "diff");
                       }}
                     />
                   ))}
@@ -482,6 +485,8 @@ export function WorkspaceFileTreePanel({
                     />
                     </div>
                   )
+                ) : mediaKind ? (
+                  <WorkspaceMediaPreview key={`${selectedPath}:${selectedPathRevision}`} path={selectedPath} kind={mediaKind} />
                 ) : previewQuery.isPending ? (
                   <div className="flex flex-col gap-2" aria-label="Loading preview">
                     <Skeleton />

@@ -790,19 +790,78 @@ def diff_workspace_file(
     return WorkspaceFileDiffResponse(path=diff.path, diff=diff.diff, error=diff.error)
 
 
+_MEDIA_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".bmp": "image/bmp",
+    ".avif": "image/avif",
+    ".svg": "image/svg+xml",
+    ".ico": "image/x-icon",
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".webm": "video/webm",
+    ".ogv": "video/ogg",
+    ".mov": "video/quicktime",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".flac": "audio/flac",
+    ".opus": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".ogg": "audio/ogg",
+    ".weba": "audio/webm",
+}
+
+
+def _workspace_preview_target(root: Path, path: str) -> Path | None:
+    try:
+        relative = Path(path)
+        if relative.anchor or ".." in relative.parts:
+            return None
+        target = (root / relative).resolve()
+        target.relative_to(root)
+        return target
+    except (OSError, ValueError):
+        return None
+
+
+@router.get("/files/media")
+def get_workspace_media(
+    manager: SessionManagerDep,
+    path: Annotated[str, Query(min_length=1, max_length=4096)],
+) -> FileResponse:
+    target = _workspace_preview_target(
+        manager.workspace_root, path.strip().replace("\\", "/")
+    )
+    if target is None or not target.is_file():
+        raise not_found("Media not found.")
+    media_type = _MEDIA_TYPES.get(target.suffix.lower())
+    if media_type is None:
+        raise not_found("Media not found.")
+    # FileResponse supports byte ranges for seeking. Sandbox direct SVG navigation.
+    return FileResponse(
+        target,
+        media_type=media_type,
+        headers={
+            "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @router.get("/files/preview", response_model=WorkspaceFilePreviewResponse)
 def preview_workspace_file(
     manager: SessionManagerDep,
     path: Annotated[str, Query(min_length=1, max_length=4096)],
 ) -> WorkspaceFilePreviewResponse:
     clean_path = path.strip().replace("\\", "/")
-    try:
-        relative = Path(clean_path)
-        if relative.is_absolute() or ".." in relative.parts:
-            raise ValueError
-        target = (manager.workspace_root / relative).resolve()
-        target.relative_to(manager.workspace_root)
-    except (OSError, ValueError):
+    target = _workspace_preview_target(manager.workspace_root, clean_path)
+    if target is None:
         return WorkspaceFilePreviewResponse(path=clean_path, error="outside_workspace")
 
     if not target.exists() or not target.is_file():

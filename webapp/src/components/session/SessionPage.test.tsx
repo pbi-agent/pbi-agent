@@ -1221,7 +1221,7 @@ describe("SessionPage", () => {
         item_id: "msg-assessment",
         message_id: "msg-assessment",
         role: "assistant",
-        content: `[Pilot criteria](${path}) · [Full link](${window.location.origin}/sessions/${path}) · https://markdown.new/`,
+        content: `[Pilot criteria](${path}) · [Screenshot](images/my%20shot.PNG) · [Full link](${window.location.origin}/sessions/${path}) · https://markdown.new/`,
         markdown: true,
         part_ids: { content: "part-assessment", file_paths: [], image_attachments: [] },
         file_paths: [],
@@ -1272,6 +1272,13 @@ describe("SessionPage", () => {
     expect(search).toHaveValue("");
     expect(within(explorer).getByRole("region", { name: "File preview" })).toHaveTextContent(path);
     expect(within(explorer).getByRole("button", { name: "04_commercial_assessment.md" })).toHaveAttribute("data-selected", "true");
+
+    await user.click(screen.getByRole("link", { name: "Screenshot" }));
+    const image = await within(explorer).findByRole("img", { name: "images/my shot.PNG" });
+    expect(image).toHaveAttribute("src", "/api/files/media?path=images%2Fmy+shot.PNG");
+    await user.click(within(explorer).getByRole("button", { name: "Actual size" }));
+    expect(within(explorer).getByRole("button", { name: "Fit to panel" })).toBeInTheDocument();
+    expect(fetchWorkspaceFilePreview).not.toHaveBeenCalledWith("images/my shot.PNG");
   });
 
   it("jumps to the linked line and shows markdown source until a tree pick", async () => {

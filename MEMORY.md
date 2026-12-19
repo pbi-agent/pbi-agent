@@ -42,3 +42,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Shell card now uses Stop like Background tasks. All 976 web tests, lint, typecheck and build passed. [verified 2026-12-19]
 - Working counts use ordinary text between digit transitions. Chromium verified matching text positions and reduced-motion behavior. [verified 2026-12-19]
 - Image previews and status now sit between queued follow-ups and the message input. Verified markup order and rebuilt asset references. [verified 2026-12-19]
+- Chat Files previews support images, video and audio via workspace-scoped range responses. 978 web tests and Chromium PNG sizing, WebM/WAV playback and seeking passed. [verified 2026-12-19]
+- SVG line targets show source; tree picks restore the image. Regression reproduced before fix; lint, typecheck and build passed. [verified 2026-12-19]
+- Rebuilt media previews with the updated attachment composer. All 979 frontend tests, lint and typecheck passed. [verified 2026-12-19]

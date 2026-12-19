@@ -1015,6 +1015,44 @@ def test_workspace_file_tree_git_status_and_diff(monkeypatch, tmp_path: Path) ->
         assert changed_payload["git_status_version"] != first_version
 
 
+def test_workspace_media_preview(monkeypatch, tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "my shot.PNG").write_bytes(b"\x89PNG")
+    (workspace / "sound.mp3").write_bytes(b"ID3")
+    (workspace / "video.mp4").write_bytes(b"x" * (256 * 1024) + b"tail")
+    (workspace / "page.html").write_text("<html>")
+    outside = tmp_path / "outside.png"
+    outside.write_bytes(b"outside")
+    monkeypatch.chdir(workspace)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+
+    with TestClient(create_app(_settings())) as client:
+        for path, mime in [("my shot.PNG", "image/png"), ("sound.mp3", "audio/mpeg")]:
+            response = client.get("/api/files/media", params={"path": path})
+            assert response.headers["content-type"] == mime
+            assert response.content == (workspace / path).read_bytes()
+            assert response.headers["x-content-type-options"] == "nosniff"
+        video = client.get(
+            "/api/files/media",
+            params={"path": "video.mp4"},
+            headers={"Range": "bytes=262144-"},
+        )
+        assert video.status_code == 206
+        assert video.headers["content-type"] == "video/mp4"
+        assert video.content == b"tail"
+        for path in ("../outside.png", str(outside), "missing.png", "page.html"):
+            assert (
+                client.get("/api/files/media", params={"path": path}).status_code == 404
+            )
+        if sys.platform != "win32":
+            (workspace / "link.png").symlink_to(outside)
+            assert (
+                client.get("/api/files/media", params={"path": "link.png"}).status_code
+                == 404
+            )
+
+
 def test_workspace_file_preview_safety_errors(monkeypatch, tmp_path: Path) -> None:
     workspace = tmp_path / "workspace"
     workspace.mkdir()

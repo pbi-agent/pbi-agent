@@ -2,3 +2,7 @@
 - [x] Align Working header numbers with text and validate.
 - [x] Capture before/after Working screenshots.
 - [x] Move attachment previews above chat input and verify ordering.
+- [x] Add and validate chat workspace media previews
+- [x] Preserve SVG source for line-targeted links
+- [x] Verify previews in Chrome and capture screenshots
+- [x] Resolve PR #505 conflicts and validate combined frontend.

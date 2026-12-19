@@ -1705,3 +1705,7 @@ export async function fetchRunFilterValues(
 export function workspaceImageUrl(path: string): string {
   return `/api/files/image?${new URLSearchParams({ path }).toString()}`;
 }
+
+export function workspaceMediaUrl(path: string): string {
+  return `/api/files/media${queryString("GET /api/files/media", { path })}`;
+}
