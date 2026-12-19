@@ -5,6 +5,7 @@ import { AlertTriangleIcon } from "lucide-react";
 import { fetchBootstrap, fetchConfigBootstrap } from "../api";
 import { useSettingsDialog } from "../hooks/useSettingsDialog";
 import { useSidebarShortcut } from "../hooks/useSidebar";
+import { SessionAttentionContext, useSessionAttention } from "../hooks/useSessionAttention";
 import { useTaskEvents } from "../hooks/useTaskEvents";
 import { AskUserNotificationEffects } from "./notifications/AskUserNotificationEffects";
 import { SessionEndedNotificationEffects } from "./notifications/SessionEndedNotificationEffects";
@@ -49,9 +50,11 @@ export function AppShell() {
   const handleWorkspaceSwitched = useCallback(() => {
     void navigate("/sessions");
   }, [navigate]);
+  const { unread, onTurnActivity } = useSessionAttention(bootstrap?.workspace_key);
   const liveSessionEvents = useTaskEvents(
     bootstrap?.workspace_key,
     handleWorkspaceSwitched,
+    onTurnActivity,
   );
 
   const requiresOnboarding = configBootstrap
@@ -90,58 +93,60 @@ export function AppShell() {
         </div>
       ))}
 
-      <Suspense fallback={<div className="flex justify-center p-16"><LoadingSpinner size="lg" /></div>}>
-        <Routes>
-          <Route path="/" element={<Navigate to="/sessions" replace />} />
-          <Route
-            path="/sessions"
-            element={
-              <SessionPage
-                workspaceRoot={bootstrap?.workspace_root}
-                workspaceKey={bootstrap?.workspace_key}
-                supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
-              />
-            }
-          />
-          <Route
-            path="/sessions/:sessionId/sub-agents/:subAgentId"
-            element={
-              <SessionPage
-                workspaceRoot={bootstrap?.workspace_root}
-                workspaceKey={bootstrap?.workspace_key}
-                supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
-              />
-            }
-          />
-          <Route
-            path="/sessions/:sessionId"
-            element={
-              <SessionPage
-                workspaceRoot={bootstrap?.workspace_root}
-                workspaceKey={bootstrap?.workspace_key}
-                supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
-              />
-            }
-          />
-          <Route
-            path="/board"
-            element={(
-              <AppSidebarLayout>
-                <BoardPage />
-              </AppSidebarLayout>
-            )}
-          />
-          <Route
-            path="/dashboard"
-            element={(
-              <AppSidebarLayout>
-                <DashboardPage />
-              </AppSidebarLayout>
-            )}
-          />
-          <Route path="/settings" element={<Navigate to="/sessions" replace />} />
-        </Routes>
-      </Suspense>
+      <SessionAttentionContext value={unread}>
+        <Suspense fallback={<div className="flex justify-center p-16"><LoadingSpinner size="lg" /></div>}>
+          <Routes>
+            <Route path="/" element={<Navigate to="/sessions" replace />} />
+            <Route
+              path="/sessions"
+              element={
+                <SessionPage
+                  workspaceRoot={bootstrap?.workspace_root}
+                  workspaceKey={bootstrap?.workspace_key}
+                  supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+                />
+              }
+            />
+            <Route
+              path="/sessions/:sessionId/sub-agents/:subAgentId"
+              element={
+                <SessionPage
+                  workspaceRoot={bootstrap?.workspace_root}
+                  workspaceKey={bootstrap?.workspace_key}
+                  supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+                />
+              }
+            />
+            <Route
+              path="/sessions/:sessionId"
+              element={
+                <SessionPage
+                  workspaceRoot={bootstrap?.workspace_root}
+                  workspaceKey={bootstrap?.workspace_key}
+                  supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+                />
+              }
+            />
+            <Route
+              path="/board"
+              element={(
+                <AppSidebarLayout>
+                  <BoardPage />
+                </AppSidebarLayout>
+              )}
+            />
+            <Route
+              path="/dashboard"
+              element={(
+                <AppSidebarLayout>
+                  <DashboardPage />
+                </AppSidebarLayout>
+              )}
+            />
+            <Route path="/settings" element={<Navigate to="/sessions" replace />} />
+          </Routes>
+        </Suspense>
+      </SessionAttentionContext>
 
       <Suspense>
         <SettingsPage />

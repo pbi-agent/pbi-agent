@@ -29,6 +29,7 @@ class FollowUpsMixin:
     _workspace_root: Path
     _find_live_session_for_saved_session: Any
     _publish_live_event: Any
+    _maybe_publish_turn_ready: Any
     _serialize_live_session: Any
     submit_session_input: Any
 
@@ -214,6 +215,13 @@ class FollowUpsMixin:
             {"queued_follow_ups": self._queued_follow_ups_payload(live_session)},
         )
 
+    def _check_stalled_follow_up(self, live_session: LiveSessionState) -> None:
+        # Queue removal also happens *before* submission. Only check for idle
+        # once we know there will be no automatic turn.
+        with live_session.event_lock:
+            if live_session.kind == "session" and live_session.ended_at is None:
+                self._maybe_publish_turn_ready(live_session)
+
     def _pop_queued_follow_up(
         self,
         live_session: LiveSessionState,
@@ -343,6 +351,7 @@ class FollowUpsMixin:
             self._publish_queued_follow_ups_updated(live_session)
             if manual:
                 raise
+            self._check_stalled_follow_up(live_session)
             self._publish_live_event(
                 live_session.live_session_id,
                 "message_added",
@@ -427,8 +436,10 @@ class FollowUpsMixin:
             auto_wake=auto_wake,
         )
         live_session.queued_follow_ups.append(follow_up)
+        live_session.delivered_background_ids.add(task.task_id)
         self._publish_queued_follow_ups_updated(live_session)
         if not auto_wake:
+            self._check_stalled_follow_up(live_session)
             return
         if not live_session.snapshot.input_enabled:
             # A turn is running: steer at the next tool checkpoint. If the turn

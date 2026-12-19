@@ -1,4 +1,4 @@
-import { type FormEvent, type MouseEvent, useState } from "react";
+import { type FormEvent, type MouseEvent, useContext, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   MoreHorizontalIcon,
@@ -6,6 +6,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
+import { SessionAttentionContext } from "../../hooks/useSessionAttention";
 import type { SessionRecord } from "../../types";
 import { MetaBadge } from "../MetaBadge";
 import { Button } from "../ui/button";
@@ -90,6 +91,7 @@ export function SessionSidebar({
   searchQuery = "",
   onSearchQueryChange,
 }: SessionSidebarProps) {
+  const unread = useContext(SessionAttentionContext);
   const [openMenuSessionId, setOpenMenuSessionId] = useState<string | null>(null);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
@@ -257,6 +259,12 @@ export function SessionSidebar({
                             >
                               <LoadingSpinner size="sm" />
                             </span>
+                          ) : unread.has(session.session_id) ? (
+                            <span
+                              role="img"
+                              aria-label="Unread session completion"
+                              className="size-2 shrink-0 rounded-full bg-chart-1"
+                            />
                           ) : null}
                           <MetaBadge>
                             {session.model}

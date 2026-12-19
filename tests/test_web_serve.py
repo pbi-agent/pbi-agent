@@ -14259,6 +14259,94 @@ def test_list_all_runs_returns_paginated_runs(tmp_path, monkeypatch) -> None:
         assert all(run["status"] == "failed" for run in payload["runs"])
 
 
+def test_failed_auto_follow_up_announces_idle_once(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    app = create_app(_settings())
+    with TestClient(app):
+        manager = app.state.manager
+        with patch("pbi_agent.web.session.live_sessions.threading.Thread"):
+            live_id = manager.create_live_session()["live_session_id"]
+        live = manager._live_sessions[live_id]
+        live.status = "running"
+        manager._publish_live_event(live_id, "processing_state", {"active": True})
+        manager._queue_deferred_follow_up(
+            live, text="inspect", image_paths=["missing.png"]
+        )
+        manager._queue_deferred_follow_up(live, text="next")
+        manager._publish_live_event(live_id, "processing_state", {"active": False})
+        manager._publish_live_event(live_id, "input_state", {"enabled": True})
+        assert live.queued_follow_ups[0].failed
+        assert live.snapshot.input_enabled
+        assert [
+            event["payload"]["activity"]
+            for event in manager.get_event_stream("app").snapshot()
+            if event["type"] == "turn_activity"
+        ] == ["running", "completed"]
+
+
+def test_turn_activity_waits_for_background_wake(monkeypatch, tmp_path) -> None:
+    from pbi_agent.tools.background_tasks import BackgroundTask
+
+    monkeypatch.chdir(tmp_path)
+    app = create_app(_settings())
+    with TestClient(app):
+        manager = app.state.manager
+        with patch("pbi_agent.web.session.live_sessions.threading.Thread"):
+            live_id = manager.create_live_session()["live_session_id"]
+        live = manager._live_sessions[live_id]
+        live.status = "running"
+
+        def updates():
+            return [
+                event["payload"]["activity"]
+                for event in manager.get_event_stream("app").snapshot()
+                if event["type"] == "turn_activity"
+            ]
+
+        def emit(event_type, **payload):
+            manager._publish_live_event(live_id, event_type, payload)
+
+        emit("input_state", enabled=True)
+        assert "completed" not in updates()
+        emit("input_state", enabled=False)
+        emit("processing_state", active=True)
+        emit("processing_state", active=False)
+        for status in ("running", "completed"):
+            emit(
+                "background_tasks_updated",
+                background_tasks=[{"task_id": "bg", "status": status}],
+            )
+            emit("input_state", enabled=True)
+            assert updates()[-1] == "running"
+        manager._deliver_background_result(
+            live_id,
+            BackgroundTask(
+                "bg",
+                "echo done",
+                str(tmp_path),
+                None,
+                1000,
+                time.time(),
+                status="completed",
+                exit_code=0,
+            ),
+        )
+        assert "completed" not in updates()
+        assert live.snapshot.input_enabled is False
+        emit("processing_state", active=True)
+        emit("processing_state", active=False)
+        emit("input_state", enabled=True)
+        emit("input_state", enabled=True)
+        assert updates() == ["running", "completed"]
+        assert not any(
+            event["type"] == "live_session_updated"
+            for event in manager.get_event_stream("app").snapshot()
+        )
+        emit("processing_state", active=True)
+        manager._finalize_live_session_locked(live)
+        assert updates() == ["running", "completed", "running", "completed"]
+
+
 def test_background_task_result_wakes_idle_session(monkeypatch, tmp_path) -> None:
     monkeypatch.chdir(tmp_path)
     started = threading.Event()

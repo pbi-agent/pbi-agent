@@ -45,3 +45,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Chat Files previews support images, video and audio via workspace-scoped range responses. 978 web tests and Chromium PNG sizing, WebM/WAV playback and seeking passed. [verified 2026-12-19]
 - SVG line targets show source; tree picks restore the image. Regression reproduced before fix; lint, typecheck and build passed. [verified 2026-12-19]
 - Rebuilt media previews with the updated attachment composer. All 979 frontend tests, lint and typecheck passed. [verified 2026-12-19]
+- Session history dots use app-wide turn updates after background result handoff. Wake regression, 980 web tests and Chromium focus/navigation checks passed. [verified 2026-12-19]
+- Failed automatic follow-ups recheck turn readiness; workspace tabs share completion acknowledgments via BroadcastChannel. Missing-image queue, background wake and two-tab ordering regressions passed. [verified 2026-12-19]
+- Session dots now consume explicit turn_activity events, independent of lifecycle status. Replay and lifecycle isolation, 982 web tests and 2,622 Python tests passed (11 skipped). [verified 2026-12-19]

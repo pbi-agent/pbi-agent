@@ -1,8 +1,3 @@
-- [x] Align background task button labels and validate.
-- [x] Align Working header numbers with text and validate.
-- [x] Capture before/after Working screenshots.
-- [x] Move attachment previews above chat input and verify ordering.
-- [x] Add and validate chat workspace media previews
-- [x] Preserve SVG source for line-targeted links
-- [x] Verify previews in Chrome and capture screenshots
-- [x] Resolve PR #505 conflicts and validate combined frontend.
+- [x] Add and validate off-screen session completion dots.
+- [x] Fix failed-delivery notifications and cross-tab acknowledgments; verify regressions.
+- [x] Separate turn activity from worker lifecycle and validate both paths.

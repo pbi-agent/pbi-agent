@@ -367,6 +367,17 @@ class TaskDeletedSseEventModel(SseEventBaseModel):
     payload: TaskDeletedSseEventPayloadModel
 
 
+class TurnActivitySseEventPayloadModel(BaseModel):
+    live_session_id: str
+    session_id: str | None
+    activity: Literal["running", "completed"]
+
+
+class TurnActivitySseEventModel(SseEventBaseModel):
+    type: Literal["turn_activity"]
+    payload: TurnActivitySseEventPayloadModel
+
+
 class LiveSessionLifecycleSseEventPayloadModel(BaseModel):
     live_session: LiveSessionModel
 
@@ -434,6 +445,7 @@ APP_SSE_EVENT_MODELS = [
     BoardStagesUpdatedSseEventModel,
     TaskUpdatedSseEventModel,
     TaskDeletedSseEventModel,
+    TurnActivitySseEventModel,
     LiveSessionStartedSseEventModel,
     LiveSessionUpdatedSseEventModel,
     LiveSessionBoundSseEventModel,
