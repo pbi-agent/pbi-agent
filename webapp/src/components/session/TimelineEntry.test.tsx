@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const { highlightCodeMock } = vi.hoisted(() => ({
@@ -57,6 +57,46 @@ afterEach(() => {
     configurable: true,
     value: undefined,
   });
+});
+
+it("loads assistant screenshots via workspace media without rewriting external images", () => {
+  renderTimelineEntry({
+    kind: "message", itemId: "proof", role: "assistant", markdown: true,
+    content: [
+      "![Proof](.worktrees/chat-images/preview-proof/overview.png)",
+      "![Spaced](./my%20image.png)",
+      "![Remote](https://example.com/image.png)",
+      "![API](/api/images/test.png)",
+    ].join("\n"),
+  });
+  const proof = screen.getByAltText("Proof");
+  expect(proof).toHaveAttribute("src", "/api/files/media?path=.worktrees%2Fchat-images%2Fpreview-proof%2Foverview.png");
+  expect(screen.getByAltText("Spaced")).toHaveAttribute("src", "/api/files/media?path=my+image.png");
+  expect(screen.getByAltText("Remote")).toHaveAttribute("src", "https://example.com/image.png");
+  expect(screen.getByAltText("API")).toHaveAttribute("src", "/api/images/test.png");
+  fireEvent.error(proof);
+  expect(screen.getByText("Image unavailable: Proof")).toBeInTheDocument();
+});
+
+it("opens sent attachments in chat and navigates to the next upload", async () => {
+  const user = userEvent.setup();
+  renderTimelineEntry({
+    kind: "message",
+    itemId: "photos",
+    role: "user",
+    content: "Compare",
+    markdown: false,
+    imageAttachments: ["a.png", "b.png"].map((name) => ({
+      name, upload_id: name, mime_type: "image/png", byte_count: 12, preview_url: `/uploads/${name}`,
+    })),
+  });
+  await user.click(screen.getByRole("link", { name: "Preview a.png" }));
+  const dialog = screen.getByRole("dialog", { name: "a.png" });
+  await user.click(screen.getByRole("button", { name: "Enlarge image" }));
+  expect(dialog).toHaveTextContent("200%");
+  await user.click(screen.getByRole("button", { name: "Next image" }));
+  expect(dialog.querySelector("img")).toHaveAttribute("src", "/uploads/b.png");
+  expect(dialog).toHaveTextContent("100%");
 });
 
 it("renders the compacted context marker with the opening separator only", () => {

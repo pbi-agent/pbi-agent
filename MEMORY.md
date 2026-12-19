@@ -48,3 +48,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Session history dots use app-wide turn updates after background result handoff. Wake regression, 980 web tests and Chromium focus/navigation checks passed. [verified 2026-12-19]
 - Failed automatic follow-ups recheck turn readiness; workspace tabs share completion acknowledgments via BroadcastChannel. Missing-image queue, background wake and two-tab ordering regressions passed. [verified 2026-12-19]
 - Session dots now consume explicit turn_activity events, independent of lifecycle status. Replay and lifecycle isolation, 982 web tests and 2,622 Python tests passed (11 skipped). [verified 2026-12-19]
+- Composer, sent attachments and read_media share ImageLightbox. Chromium verified zoom, wraparound navigation, reset and Escape with a tool-event fixture; frontend tests and build passed. [verified 2026-12-19]
+- Assistant Markdown resolves relative images via workspace media. Chromium decoded all four proof PNGs; 985 web tests, lint, typecheck and build passed. [verified 2026-12-19]
+- ImageLightbox keeps focus at zoom limits and permits native single-image panning. Chromium, 987 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
