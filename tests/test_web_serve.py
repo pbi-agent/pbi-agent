@@ -1093,6 +1093,36 @@ def test_web_api_pick_workspace_uses_windows_picker_in_wsl_when_tkinter_unavaila
         assert payload["bootstrap"]["workspace_root"] == str(workspace_b)
 
 
+def test_macos_workspace_picker_isolated_from_server(
+    monkeypatch, tmp_path: Path
+) -> None:
+    target = tmp_path / "New workspace"
+    target.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    monkeypatch.setattr(session_manager_module, "_IS_MACOS", True)
+    monkeypatch.setattr(session_manager_module, "_OSASCRIPT", sys.executable)
+    monkeypatch.setattr(
+        session_manager_module, "_wsl_windows_folder_picker_available", lambda: False
+    )
+    with TestClient(create_app(_settings())) as client:
+        assert client.get("/api/workspaces/recent").json()["picker_available"]
+        for outcome, status in [
+            (subprocess.CompletedProcess([], 0, "\n", ""), "canceled"),
+            (subprocess.CompletedProcess([], 1, "", "failed"), "error"),
+            (FileNotFoundError(), "unavailable"),
+            (subprocess.TimeoutExpired("osascript", 600), "error"),
+            (subprocess.CompletedProcess([], 0, f"{target}/\n", ""), "switched"),
+        ]:
+            with patch("subprocess.run", side_effect=[outcome]) as run:
+                payload = client.post("/api/workspaces/pick").json()
+                assert run.call_args.args[0][:2] == [sys.executable, "-e"]
+            assert payload["status"] == status
+            if status == "switched":
+                assert payload["bootstrap"]["workspace_root"] == str(target)
+            assert client.get("/api/workspaces/recent").status_code == 200
+
+
 def test_web_api_recent_workspaces_handles_broken_tkinter_install(
     monkeypatch, tmp_path: Path
 ) -> None:
@@ -1102,6 +1132,7 @@ def test_web_api_recent_workspaces_handles_broken_tkinter_install(
     monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
 
     app = create_app(_settings())
+    monkeypatch.setattr(session_manager_module, "_IS_MACOS", False)
     original_find_spec = session_manager_module.importlib.util.find_spec
 
     def fake_find_spec(name: str, package: str | None = None) -> object | None:
