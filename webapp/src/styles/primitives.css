@@ -145,7 +145,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Keep settled counts on the same text baseline as their labels. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-component="animated-number"]:has([data-animating="true"]) > [data-slot="animated-number-label"] {
+    color: transparent;
+  }
+
+  [data-slot="animated-number-value"]:has([data-animating="true"]) {
+    visibility: visible;
+  }
+}
+
 [data-slot="animated-number-value"] {
+  visibility: hidden;
   position: absolute;
   inset-inline: 0;
   top: 0;
