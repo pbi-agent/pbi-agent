@@ -366,6 +366,8 @@ def test_chat_interface_section_only_for_web_chat_prompt(tmp_path):
     chat_prompt = get_system_prompt(cwd=tmp_path, chat_interface=True)
 
     assert "<chat_interface>" in chat_prompt
+    assert "User reads replies in web chat UI" in chat_prompt
+    assert "fenced `mermaid` diagrams" in chat_prompt
     assert "Run button" in chat_prompt
     assert "path/to/file.py:42" in chat_prompt
     assert "<chat_interface>" not in get_system_prompt(cwd=tmp_path)
@@ -900,7 +902,7 @@ def test_get_system_prompt_mentions_web_search_only_for_web_allowed_tool(
     assert "Use provider-native web search" not in web_allowed_prompt
 
 
-def test_get_system_prompt_keeps_ask_user_ui_only(tmp_path, monkeypatch):
+def test_get_system_prompt_omits_ask_user_guidance(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     default_prompt = get_system_prompt()
@@ -909,7 +911,7 @@ def test_get_system_prompt_keeps_ask_user_ui_only(tmp_path, monkeypatch):
     )
 
     assert "Use `ask_user`" not in default_prompt
-    assert "Use `ask_user`" in ui_prompt
+    assert "Use `ask_user`" not in ui_prompt
 
 
 def test_get_sub_agent_system_prompt_uses_agent_override(tmp_path, monkeypatch):

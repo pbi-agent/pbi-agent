@@ -34,7 +34,7 @@ _SUB_AGENT_PROMPT = """
 
 _CHAT_INTERFACE_PROMPT = """
 <chat_interface>
-- User reads replies in web chat UI; Markdown renders.
+- User reads replies in web chat UI; Markdown and fenced `mermaid` diagrams render.
 - Fenced `bash`/`sh` block gets Run button → runs in workspace terminal. Use for commands user should run.
 - Workspace file links open in-app preview; `[label](path/to/file.py:42)` or `:42-50` focuses those lines. Use to point user at files/sections.
 - External `https://` links open new browser tab.

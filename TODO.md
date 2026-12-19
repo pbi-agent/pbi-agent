@@ -1,3 +1,3 @@
-- [x] Verify release range
-- [x] Prepare and validate release
-- [x] Merge and verify publication
+- [x] Remove ask_user prompt guidance and verify interactive availability
+- [x] Mention Mermaid rendering in web chat prompt
+- [x] Restore explicit web chat reader context
