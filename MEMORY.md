@@ -60,3 +60,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Kits validates reviewed file and conflict fingerprints before writes, blocks no-op installs and renders unsupported items. 15 focused Python and 975 web tests, static checks and pinned build passed. [verified 2026-12-18]
 - Kits now opens a lazy Add Kit catalog with preview. Settings tests, lint, typecheck and pinned build passed; 975/976 web tests passed, known line-navigation flake passed alone. [verified 2026-12-18]
 - Background Stop matches shell Interrupt via destructive/xs Button and filled square. 20 panel tests, lint, typecheck and pinned build passed. [verified 2026-12-18]
+- v0.72.0 merged (#498); Release run 50394930839 published PyPI and GitHub, tag and notes verified. Pytest 2616 passed/11 skipped. [verified 2026-12-18]
+- Responsive pixel CLI welcome transferred to master; removed worktree and branch. Static checks passed; 245 server tests passed on retry after pending-question refresh failure. [verified 2026-12-18]
+- v0.73.0 merged (#500); Release run 50398937765 published PyPI and GitHub, tag and notes verified. Pytest 2618 passed/11 skipped. [verified 2026-12-18]

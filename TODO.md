@@ -1,1 +1,3 @@
-- [x] Match background Stop to session Interrupt styling and verify.
+- [x] Prepare, validate and publish v0.72.0
+- [x] Transfer CLI welcome to master and clean up design worktree.
+- [x] Prepare, validate and publish v0.73.0.
