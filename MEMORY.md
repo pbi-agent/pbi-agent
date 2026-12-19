@@ -41,3 +41,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - macOS workspace picker uses osascript instead of request-thread Tk. 246 web server tests, Python static checks, AppleScript compile and simulated worker cancellation passed. [verified 2026-12-19]
 - Shell card now uses Stop like Background tasks. All 976 web tests, lint, typecheck and build passed. [verified 2026-12-19]
 - Working counts use ordinary text between digit transitions. Chromium verified matching text positions and reduced-motion behavior. [verified 2026-12-19]
+- Image previews and status now sit between queued follow-ups and the message input. Verified markup order and rebuilt asset references. [verified 2026-12-19]

@@ -1627,6 +1627,60 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         </div>
       ) : null}
 
+      {pendingImages.length > 0 ? (
+        <div
+          className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+          aria-label="Pending image attachments"
+        >
+          {pendingImages.map((image) => (
+            <div
+              key={image.id}
+              className="flex items-center gap-2 rounded-md border bg-card p-2"
+            >
+              <img
+                src={image.previewUrl}
+                alt={image.file.name}
+                className="size-13 shrink-0 rounded-sm bg-muted object-contain"
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="block max-w-full truncate text-xs text-foreground">
+                      {image.file.name}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{image.file.name}</TooltipContent>
+                </Tooltip>
+                <span className="text-xs text-muted-foreground">
+                  {Math.max(1, Math.round(image.file.size / 1024))} KB
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => removePendingImage(image.id)}
+                aria-label={`Remove ${image.file.name}`}
+                disabled={!composerInputAvailable}
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {attachmentStatus ? (
+        <div
+          className={cn(
+            "mb-2 px-2 text-xs",
+            attachmentMessage ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {attachmentStatus}
+        </div>
+      ) : null}
+
       <div
         data-composer-input-row=""
         data-shell={isShellMode ? "" : undefined}
@@ -1944,60 +1998,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               }
             />
           ))}
-        </div>
-      ) : null}
-
-      {pendingImages.length > 0 ? (
-        <div
-          className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
-          aria-label="Pending image attachments"
-        >
-          {pendingImages.map((image) => (
-            <div
-              key={image.id}
-              className="flex items-center gap-2 rounded-md border bg-card p-2"
-            >
-              <img
-                src={image.previewUrl}
-                alt={image.file.name}
-                className="size-13 shrink-0 rounded-sm bg-muted object-contain"
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="block max-w-full truncate text-xs text-foreground">
-                      {image.file.name}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{image.file.name}</TooltipContent>
-                </Tooltip>
-                <span className="text-xs text-muted-foreground">
-                  {Math.max(1, Math.round(image.file.size / 1024))} KB
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => removePendingImage(image.id)}
-                aria-label={`Remove ${image.file.name}`}
-                disabled={!composerInputAvailable}
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {attachmentStatus ? (
-        <div
-          className={cn(
-            "mt-2 px-2 text-xs",
-            attachmentMessage ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {attachmentStatus}
         </div>
       ) : null}
 
