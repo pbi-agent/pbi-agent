@@ -204,7 +204,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Context compaction token threshold; 0 disables "
-            "(default: 90%% of the model context window)."
+            "(default: 80%% of the model context window)."
         ),
     )
     runtime_group.add_argument(

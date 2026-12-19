@@ -1,1 +1,2 @@
 - [x] Verify and update existing model context windows from models.dev.
+- [x] Set default auto-compaction to 80% and verify thresholds, docs and UI.

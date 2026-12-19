@@ -911,7 +911,7 @@ export function ModelProfileModal({
                 />
                 <FieldDescription>
                   Token count at which context is compacted. Leave empty for
-                  90% of the model context window.
+                  80% of the model context window.
                 </FieldDescription>
               </Field>
             </FieldGroup>
