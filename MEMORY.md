@@ -59,3 +59,8 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Background task cards keep expanded output mounted through terminal states and guard against stale polling. Chromium focus, scroll and reduced motion, 993 web tests, lint, typecheck and build passed. [verified 2026-12-19]
 - Final task output retries after 1, 2 and 4 seconds, then offers manual retry. Reproduced both failures before fix; 995 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
 - Restored task card edits from session history after worktree deletion. 995 web tests, lint, typecheck, build and asset checks passed. [verified 2026-12-19]
+- Dashboard defaults to UTC token trends with separate Data tables. Chromium desktop/mobile fixtures, 999 web tests, lint, typecheck and pinned Bun build passed. [verified 2026-12-19]
+- Added daily model/type stacks, shared provider/model/status filters and activity KPIs. Chromium previews, 1,000 web tests, 2,622 Python tests (11 skipped), static checks, API types and build passed. [verified 2026-12-19]
+- Separated model and token palettes. Chromium verified six distinct rendered colors; 1,001 web tests passed, then 8 dashboard tests, lint, types and build after fallback refinement. [verified 2026-12-19]
+- Added dashboard bar hover/focus tooltips. Chromium verified edge positioning at 375/1100px; 1,003 web tests, lint, typecheck and build passed. [verified 2026-12-19]
+- All Runs links to sessions in the active workspace. Chromium desktop/mobile, 2,622 Python tests (11 skipped), static checks and build passed; 1,005 web tests passed on rerun after known SessionPage line-jump flake. [verified 2026-12-19]

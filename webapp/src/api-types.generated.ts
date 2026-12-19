@@ -29,7 +29,7 @@ export type AgentViewModel = { id: string; name: string; description: string; in
 
 export type AllRunsResponse = { runs: AllRunsRunModel[]; total_count: number };
 
-export type AllRunsRunModel = { run_session_id: string; session_id: string | null; parent_run_session_id: string | null; agent_name: string | null; agent_type: string | null; provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; status: "started" | "completed" | "interrupted" | "failed" | "starting" | "running" | "waiting_for_input" | "ended" | "stale"; started_at: string; ended_at: string | null; total_duration_ms: number | null; input_tokens: number; cached_input_tokens: number; cache_write_tokens: number; cache_write_1h_tokens: number; output_tokens: number; reasoning_tokens: number; provider_total_tokens: number; estimated_cost_usd: number; total_tool_calls: number; total_api_calls: number; error_count: number; kind?: string; task_id?: string | null; project_dir?: string | null; last_event_seq?: number; snapshot?: unknown | null; exit_code?: number | null; fatal_error?: string | null; metadata: unknown | null; session_title?: string | null };
+export type AllRunsRunModel = { run_session_id: string; session_id: string | null; parent_run_session_id: string | null; agent_name: string | null; agent_type: string | null; provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; status: "started" | "completed" | "interrupted" | "failed" | "starting" | "running" | "waiting_for_input" | "ended" | "stale"; started_at: string; ended_at: string | null; total_duration_ms: number | null; input_tokens: number; cached_input_tokens: number; cache_write_tokens: number; cache_write_1h_tokens: number; output_tokens: number; reasoning_tokens: number; provider_total_tokens: number; estimated_cost_usd: number; total_tool_calls: number; total_api_calls: number; error_count: number; kind?: string; task_id?: string | null; project_dir?: string | null; last_event_seq?: number; snapshot?: unknown | null; exit_code?: number | null; fatal_error?: string | null; metadata: unknown | null; can_open_session: boolean; session_title?: string | null };
 
 export type BackgroundTaskModel = { task_id: string; command: string; intent?: string; kind?: "shell" | "sub_agent"; sub_agent_id?: string | null; working_directory: string; tool_call_id?: string | null; status: "running" | "completed" | "failed" | "killed" | "timed_out"; exit_code?: number | null; started_at: number; ended_at?: number | null; elapsed_seconds: number; mode?: "foreground" | "background"; last_activity_at: number };
 
@@ -87,7 +87,9 @@ export type CreateSessionRequest = { title?: string; profile_id?: string | null 
 
 export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
 
-export type DailyBucketModel = { date: string; runs: number; tokens: number; cost: number; errors: number };
+export type DailyBucketModel = { models: DailyModelUsage[]; input_tokens: number; output_tokens: number; cached_tokens: number; date: string; runs: number; tokens: number; cost: number; errors: number };
+
+export type DailyModelUsage = { model: string | null; tokens: number };
 
 export type DashboardOverviewModel = { total_sessions: number; total_runs: number; total_input_tokens: number; total_cached_tokens: number; total_output_tokens: number; total_reasoning_tokens: number; total_cost: number; total_api_calls: number; total_tool_calls: number; total_errors: number; avg_duration_ms: number | null; completed_runs: number; failed_runs: number };
 
@@ -657,7 +659,7 @@ export type ApiOperationPathParams = {
 export type ApiOperationQueryParams = {
   "GET /api/agents/search": { q?: string; limit?: number };
   "GET /api/dashboard/run-filter-values": { start_date?: string | null; end_date?: string | null; scope?: string };
-  "GET /api/dashboard/stats": { start_date?: string | null; end_date?: string | null; scope?: string };
+  "GET /api/dashboard/stats": { start_date?: string | null; end_date?: string | null; status?: string | null; provider?: string | null; model?: string | null; scope?: string };
   "GET /api/events/sessions/{session_id}": { since?: number; live_session_id?: string | null };
   "GET /api/events/{stream_id}": { since?: number };
   "GET /api/files/diff": { path: string };

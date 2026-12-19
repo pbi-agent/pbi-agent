@@ -1,16 +1,7 @@
-- [x] Verify and update existing model context windows from models.dev.
-- [x] Set default auto-compaction to 80% and verify thresholds, docs and UI.
-- [x] Share a zoomable viewer across pending and sent attachments.
-- [x] Use the same viewer for the read_media chat gallery.
-- [x] Verify zoom and navigation in Chromium and capture screenshots in preview-proof/.
-- [x] Rebuild the web app and check asset references.
-- [x] Resolve assistant Markdown images through workspace media and verify proof paths.
-- [x] Fix and verify focus at zoom limits and single-image keyboard panning.
-- [x] Map tool icons and verify Working row
-- [x] Remove retired frontend tools and verify Git preview
-- [x] Resolve #509 conflicts and verify rebuilt asset references.
-- [x] Display each background task and its output in a separate card.
-- [x] Preserve expanded cards, focus, and output scroll during state transitions.
-- [x] Verify motion and reduced motion in Chromium.
-- [x] Validate frontend tests, lint, typecheck, and bundle.
-- [x] Recover final output after transient request failures.
+- [x] Inspect usage data and dashboard controls
+- [x] Build token trends and separate tables
+- [x] Test and rebuild dashboard
+- [x] Add model and token stacks, shared filters and activity cards; validate API and web build.
+- [x] Separate token and model palettes.
+- [x] Add and validate chart bar tooltips.
+- [x] Add workspace-safe All Runs session shortcuts and verify navigation.

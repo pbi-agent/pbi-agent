@@ -587,11 +587,17 @@ def get_dashboard_stats(
     manager: SessionManagerDep,
     start_date: Annotated[str | None, Query()] = None,
     end_date: Annotated[str | None, Query()] = None,
+    status: Annotated[str | None, Query()] = None,
+    provider: Annotated[str | None, Query()] = None,
+    model: Annotated[str | None, Query()] = None,
     scope: ScopeQuery = "workspace",
 ) -> DashboardStatsResponse:
     payload = manager.get_dashboard_stats(
         start_date=start_date,
         end_date=end_date,
+        status=status,
+        provider=provider,
+        model=model,
         global_scope=scope == "global",
     )
     return DashboardStatsResponse(

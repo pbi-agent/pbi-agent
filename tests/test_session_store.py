@@ -1368,6 +1368,7 @@ def test_get_dashboard_stats_returns_aggregated_data(tmp_path) -> None:
             run_id_1,
             status="completed",
             input_tokens=200,
+            cached_input_tokens=80,
             output_tokens=100,
             estimated_cost_usd=0.02,
             total_tool_calls=5,
@@ -1395,6 +1396,14 @@ def test_get_dashboard_stats_returns_aggregated_data(tmp_path) -> None:
         )
 
         stats = store.get_dashboard_stats(directory="/w")
+        filtered = store.get_dashboard_stats(
+            directory="/w", provider="openai", model="gpt-5", status="completed"
+        )
+        assert filtered["overview"]["total_runs"] == 1
+        day = filtered["daily"][0]
+        assert day["models"] == [{"model": "gpt-5", "tokens": 300}]
+        assert day["cached_tokens"] == 80
+        assert day["input_tokens"] + day["output_tokens"] == day["tokens"] == 300
 
     overview = stats["overview"]
     assert overview["total_sessions"] == 1

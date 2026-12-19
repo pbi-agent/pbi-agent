@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangleIcon } from "lucide-react";
-import { fetchAllRuns, fetchRunFilterValues } from "../../api";
-import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/selectValues";
+import { Link } from "react-router-dom";
+import { AlertTriangleIcon, ArrowUpRightIcon } from "lucide-react";
+import { fetchAllRuns } from "../../api";
 import type { AllRunsRun } from "../../types";
 import { StatusPill } from "../shared/StatusPill";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
@@ -10,14 +10,7 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "../ui/empty";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "../ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import {
   Table,
   TableBody,
@@ -29,7 +22,9 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { RunDetailModal } from "../session/RunDetailModal";
 
-type RunsTableProps = {
+export type RunFilters = { status?: string; provider?: string; model?: string };
+
+type RunsTableProps = RunFilters & {
   startDate?: string;
   endDate?: string;
   scope: "workspace" | "global";
@@ -90,19 +85,15 @@ function RunSessionTitle({ title }: { title: string | null }) {
   );
 }
 
-export function RunsTable({ startDate, endDate, scope }: RunsTableProps) {
+export function RunsTable({ startDate, endDate, scope, status, provider, model }: RunsTableProps) {
   const [page, setPage] = useState(0);
   const [sortBy, setSortBy] = useState<SortKey>("started_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [providerFilter, setProviderFilter] = useState<string>("");
-  const [modelFilter, setModelFilter] = useState<string>("");
-
   // Detail modal state
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
 
   // Reset pagination when external filters (date range or scope) change.
-  const externalKey = `${startDate}|${endDate}|${scope}`;
+  const externalKey = JSON.stringify([startDate, endDate, scope, status, provider, model]);
   const [prevExternalKey, setPrevExternalKey] = useState(externalKey);
   if (externalKey !== prevExternalKey) {
     setPrevExternalKey(externalKey);
@@ -115,9 +106,9 @@ export function RunsTable({ startDate, endDate, scope }: RunsTableProps) {
       page,
       sortBy,
       sortDir,
-      statusFilter,
-      providerFilter,
-      modelFilter,
+      status,
+      provider,
+      model,
       startDate,
       endDate,
       scope,
@@ -128,9 +119,9 @@ export function RunsTable({ startDate, endDate, scope }: RunsTableProps) {
         offset: page * PAGE_SIZE,
         sort_by: sortBy,
         sort_dir: sortDir,
-        status: statusFilter || undefined,
-        provider: providerFilter || undefined,
-        model: modelFilter || undefined,
+        status,
+        provider,
+        model,
         start_date: startDate,
         end_date: endDate,
         scope,
@@ -138,24 +129,9 @@ export function RunsTable({ startDate, endDate, scope }: RunsTableProps) {
     staleTime: 15_000,
   });
 
-  const filterValuesQuery = useQuery({
-    queryKey: ["dashboard-run-filter-values", startDate, endDate, scope],
-    queryFn: () =>
-      fetchRunFilterValues({
-        start_date: startDate,
-        end_date: endDate,
-        scope,
-      }),
-    staleTime: 60_000,
-  });
-
   const totalCount = runsQuery.data?.total_count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const runs = useMemo(() => runsQuery.data?.runs ?? [], [runsQuery.data?.runs]);
-  const statusOptions = filterValuesQuery.data?.statuses ?? [];
-  const providerOptions = filterValuesQuery.data?.providers ?? [];
-  const modelOptions = filterValuesQuery.data?.models ?? [];
-
   function toggleSort(key: SortKey) {
     if (sortBy === key) {
       setSortDir(sortDir === "asc" ? "desc" : "asc");
@@ -175,88 +151,11 @@ export function RunsTable({ startDate, endDate, scope }: RunsTableProps) {
     setSelectedRunId(run.run_session_id);
   }
 
-  function handleFilterChange() {
-    setPage(0);
-  }
-
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-wrap items-center justify-between">
         <CardTitle>All Runs</CardTitle>
-        <CardAction>
-        <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Run filters">
-          <Select
-            value={toSelectValue(statusFilter)}
-            onValueChange={(value) => {
-              setStatusFilter(fromSelectValue(value));
-              handleFilterChange();
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Status filter"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={EMPTY_SELECT_VALUE}>All statuses</SelectItem>
-              {statusOptions.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {status}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={toSelectValue(providerFilter)}
-            onValueChange={(value) => {
-              setProviderFilter(fromSelectValue(value));
-              handleFilterChange();
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Provider filter"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={EMPTY_SELECT_VALUE}>All providers</SelectItem>
-              {providerOptions.map((provider) => (
-                <SelectItem key={provider} value={provider}>
-                  {provider}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={toSelectValue(modelFilter)}
-            onValueChange={(value) => {
-              setModelFilter(fromSelectValue(value));
-              handleFilterChange();
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              className="max-w-64"
-              aria-label="Model filter"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={EMPTY_SELECT_VALUE}>All models</SelectItem>
-              {modelOptions.map((model) => (
-                <SelectItem key={model} value={model}>
-                  {model}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         <Badge variant="outline">{totalCount} total</Badge>
-        </div>
-        </CardAction>
       </CardHeader>
 
       <CardContent>
@@ -333,8 +232,26 @@ export function RunsTable({ startDate, endDate, scope }: RunsTableProps) {
                         />
                       </TableCell>
                       <TableCell>
-                        <div className="max-w-28 truncate">
-                          <RunSessionTitle title={run.session_title} />
+                        <div className="flex items-center gap-1">
+                          <div className="max-w-28 truncate">
+                            <RunSessionTitle title={run.session_title} />
+                          </div>
+                          {run.can_open_session && run.session_id && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button asChild variant="ghost" size="icon-xs">
+                                  <Link
+                                    to={`/sessions/${encodeURIComponent(run.session_id)}`}
+                                    aria-label={`Open session: ${run.session_title || run.session_id}`}
+                                    onClick={(event) => event.stopPropagation()}
+                                  >
+                                    <ArrowUpRightIcon aria-hidden="true" />
+                                  </Link>
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Open session</TooltipContent>
+                            </Tooltip>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="hidden @5xl:table-cell">{run.agent_name ?? "--"}</TableCell>

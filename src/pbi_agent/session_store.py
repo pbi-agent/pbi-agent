@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -2700,22 +2701,14 @@ class SessionStore:
         directory: str | None = None,
         start_date: str | None = None,
         end_date: str | None = None,
+        status: str | None = None,
+        provider: str | None = None,
+        model: str | None = None,
     ) -> dict[str, object]:
         """Return aggregated overview, provider/model breakdown, and daily buckets."""
-        normalized_dir = _normalize_directory_key(directory) if directory else None
-
-        base_where = "WHERE 1=1"
-        params: list[object] = []
-        base_where += " AND rs.agent_type != 'web_session'"
-        if normalized_dir is not None:
-            base_where += " AND s.directory = ?"
-            params.append(normalized_dir)
-        if start_date is not None:
-            base_where += " AND rs.started_at >= ?"
-            params.append(start_date)
-        if end_date is not None:
-            base_where += " AND rs.started_at <= ?"
-            params.append(end_date)
+        base_where, params = _run_where(
+            directory, status, provider, model, start_date, end_date
+        )
 
         join_clause = (
             "FROM run_sessions rs JOIN sessions s ON rs.session_id = s.session_id"
@@ -2738,7 +2731,7 @@ class SessionStore:
                 "AVG(rs.total_duration_ms) AS avg_duration_ms, "
                 "COUNT(CASE WHEN rs.status = 'completed' THEN 1 END) AS completed_runs, "
                 "COUNT(CASE WHEN rs.status = 'failed' THEN 1 END) AS failed_runs "
-                f"{join_clause} {base_where}",
+                f"{join_clause} WHERE {base_where}",
                 params,
             ).fetchone()
 
@@ -2773,7 +2766,7 @@ class SessionStore:
                 "COALESCE(SUM(rs.error_count), 0) AS error_count, "
                 "COALESCE(SUM(rs.total_api_calls), 0) AS total_api_calls, "
                 "COALESCE(SUM(rs.total_tool_calls), 0) AS total_tool_calls "
-                f"{join_clause} {base_where} "
+                f"{join_clause} WHERE {base_where} "
                 "GROUP BY rs.provider, rs.model "
                 "ORDER BY total_tokens DESC",
                 params,
@@ -2783,17 +2776,45 @@ class SessionStore:
             # -- daily time-series buckets --
             daily_rows = self._conn.execute(
                 f"SELECT "
-                "DATE(rs.started_at) AS date, "
+                "DATE(rs.started_at) AS date, rs.model, "
                 "COUNT(*) AS runs, "
-                "COALESCE(SUM(rs.input_tokens + rs.output_tokens), 0) AS tokens, "
+                "SUM(rs.input_tokens) AS input_tokens, "
+                "SUM(rs.output_tokens) AS output_tokens, "
+                "SUM(MIN(rs.input_tokens, MAX(0, rs.cached_input_tokens))) AS cached_tokens, "
                 "COALESCE(SUM(rs.estimated_cost_usd), 0.0) AS cost, "
                 "COALESCE(SUM(rs.error_count), 0) AS errors "
-                f"{join_clause} {base_where} "
-                "GROUP BY DATE(rs.started_at) "
-                "ORDER BY date ASC",
+                f"{join_clause} WHERE {base_where} "
+                "GROUP BY DATE(rs.started_at), rs.model ORDER BY date, rs.model",
                 params,
             ).fetchall()
-            daily = [dict(row) for row in daily_rows]
+            daily: list[dict[str, object]] = []
+            for date, rows in groupby(daily_rows, key=lambda row: row["date"]):
+                models = list(rows)
+                totals = {
+                    key: sum(row[key] for row in models)
+                    for key in (
+                        "runs",
+                        "cost",
+                        "errors",
+                        "input_tokens",
+                        "output_tokens",
+                        "cached_tokens",
+                    )
+                }
+                daily.append(
+                    {
+                        "date": date,
+                        **totals,
+                        "tokens": totals["input_tokens"] + totals["output_tokens"],
+                        "models": [
+                            {
+                                "model": row["model"],
+                                "tokens": row["input_tokens"] + row["output_tokens"],
+                            }
+                            for row in models
+                        ],
+                    }
+                )
 
         return {
             "overview": overview,
@@ -2834,33 +2855,9 @@ class SessionStore:
         Each dict in the returned list has all run_sessions columns plus
         ``session_title`` (from the joined sessions table).
         """
-        normalized_dir = _normalize_directory_key(directory) if directory else None
-
-        where_clauses = ["1=1"]
-        params: list[object] = []
-        where_clauses.append("rs.agent_type != 'web_session'")
-        if normalized_dir is not None:
-            where_clauses.append("s.directory = ?")
-            params.append(normalized_dir)
-        if status is not None:
-            statuses = _storage_statuses_for_run_status(status)
-            placeholders = ", ".join("?" for _ in statuses)
-            where_clauses.append(f"rs.status IN ({placeholders})")
-            params.extend(statuses)
-        if provider is not None:
-            where_clauses.append("rs.provider = ?")
-            params.append(provider)
-        if model is not None:
-            where_clauses.append("rs.model = ?")
-            params.append(model)
-        if start_date is not None:
-            where_clauses.append("rs.started_at >= ?")
-            params.append(start_date)
-        if end_date is not None:
-            where_clauses.append("rs.started_at <= ?")
-            params.append(end_date)
-
-        where = " AND ".join(where_clauses)
+        where, params = _run_where(
+            directory, status, provider, model, start_date, end_date
+        )
         join = (
             "FROM run_sessions rs LEFT JOIN sessions s ON rs.session_id = s.session_id"
         )
@@ -2878,7 +2875,8 @@ class SessionStore:
             total_count: int = total_row["cnt"] if total_row else 0
 
             rows = self._conn.execute(
-                f"SELECT rs.*, s.title AS session_title {join} "
+                "SELECT rs.*, s.title AS session_title, "
+                f"s.directory AS session_directory {join} "
                 f"WHERE {where} "
                 f"ORDER BY rs.{sort_by} {direction}, rs.id DESC "
                 "LIMIT ? OFFSET ?",
@@ -3506,3 +3504,39 @@ class SessionStore:
         ).fetchone()
         if row is None:
             raise ValueError(f"unsupported kanban stage: {stage}")
+
+
+def _run_where(
+    directory: str | None,
+    status: str | None,
+    provider: str | None,
+    model: str | None,
+    start_date: str | None,
+    end_date: str | None,
+) -> tuple[str, list[object]]:
+    normalized_dir = _normalize_directory_key(directory) if directory else None
+    where_clauses = ["1=1"]
+    params: list[object] = []
+    where_clauses.append("rs.agent_type != 'web_session'")
+    if normalized_dir is not None:
+        where_clauses.append("s.directory = ?")
+        params.append(normalized_dir)
+    if status is not None:
+        statuses = _storage_statuses_for_run_status(status)
+        placeholders = ", ".join("?" for _ in statuses)
+        where_clauses.append(f"rs.status IN ({placeholders})")
+        params.extend(statuses)
+    if provider is not None:
+        where_clauses.append("rs.provider = ?")
+        params.append(provider)
+    if model is not None:
+        where_clauses.append("rs.model = ?")
+        params.append(model)
+    if start_date is not None:
+        where_clauses.append("rs.started_at >= ?")
+        params.append(start_date)
+    if end_date is not None:
+        where_clauses.append("rs.started_at <= ?")
+        params.append(end_date)
+    where = " AND ".join(where_clauses)
+    return where, params
