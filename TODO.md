@@ -1,3 +1,6 @@
-- [x] Add and validate off-screen session completion dots.
-- [x] Fix failed-delivery notifications and cross-tab acknowledgments; verify regressions.
-- [x] Separate turn activity from worker lifecycle and validate both paths.
+- [x] Share a zoomable viewer across pending and sent attachments.
+- [x] Use the same viewer for the read_media chat gallery.
+- [x] Verify zoom and navigation in Chromium and capture screenshots in preview-proof/.
+- [x] Rebuild the web app and check asset references.
+- [x] Resolve assistant Markdown images through workspace media and verify proof paths.
+- [x] Fix and verify focus at zoom limits and single-image keyboard panning.

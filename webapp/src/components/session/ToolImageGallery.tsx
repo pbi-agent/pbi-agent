@@ -1,9 +1,7 @@
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { workspaceImageUrl } from "../../api";
-import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
+import { ImageLightbox } from "./ImageLightbox";
 
 export type ToolImage = { key: string; path: string };
 
@@ -75,62 +73,13 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
       </div>
       {fullscreen !== null ? (
         <ImageLightbox
-          images={images}
+          images={images.map(({ path }) => ({ name: path, src: workspaceImageUrl(path) }))}
           index={fullscreen}
           onIndexChange={(next) => { setFullscreen(next); setActive(next); }}
           onClose={() => { setFullscreen(null); }}
         />
       ) : null}
     </div>
-  );
-}
-
-function ImageLightbox({
-  images,
-  index,
-  onIndexChange,
-  onClose,
-}: {
-  images: ToolImage[];
-  index: number;
-  onIndexChange: (index: number) => void;
-  onClose: () => void;
-}) {
-  const count = images.length;
-  const image = images[index];
-  const go = useCallback((delta: number) => onIndexChange((index + delta + count) % count), [count, index, onIndexChange]);
-
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "ArrowRight") { event.preventDefault(); go(1); }
-      else if (event.key === "ArrowLeft") { event.preventDefault(); go(-1); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [go]);
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent size="fullscreen">
-        <DialogTitle>{image.path}</DialogTitle>
-        <DialogDescription>
-          {count > 1 ? `Image ${index + 1} of ${count} · use ← → to navigate` : "Inspected image"}
-        </DialogDescription>
-        <div className="relative flex min-h-0 flex-1 items-center justify-center">
-          <img src={workspaceImageUrl(image.path)} alt={image.path} className="max-h-full max-w-full object-contain" />
-          {count > 1 ? (
-            <>
-              <Button type="button" variant="secondary" size="icon" className="absolute left-2" aria-label="Previous image" onClick={() => go(-1)}>
-                <ChevronLeftIcon />
-              </Button>
-              <Button type="button" variant="secondary" size="icon" className="absolute right-2" aria-label="Next image" onClick={() => go(1)}>
-                <ChevronRightIcon />
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 

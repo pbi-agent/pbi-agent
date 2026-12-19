@@ -306,6 +306,24 @@ describe("Composer", () => {
     expect(screen.queryByRole("button", { name: "Start dictation" })).not.toBeInTheDocument();
   });
 
+  it("previews pending images without submitting or removing them", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderComposer();
+    const files = ["first.png", "second.png"].map((name) => new File(["binary"], name, { type: "image/png" }));
+    await user.upload(document.querySelector('input[name="image-upload"]')!, files);
+    await user.click(screen.getByRole("button", { name: "Preview second.png" }));
+    const dialog = screen.getByRole("dialog", { name: "second.png" });
+    await user.keyboard("+");
+    expect(dialog).toHaveTextContent("150%");
+    await user.keyboard("{ArrowRight}");
+    expect(dialog).toHaveAccessibleName("first.png");
+    expect(dialog).toHaveTextContent("100%");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("2 images attached")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("keeps the mic for empty image attachments and does not submit image-only input", async () => {
     const user = userEvent.setup();
     const { onSubmit } = renderComposer();

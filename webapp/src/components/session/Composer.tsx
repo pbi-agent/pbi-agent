@@ -27,6 +27,7 @@ import {
   type PasteSnippet,
 } from "../../lib/pasteSnippets";
 import { getComposerDraft, setComposerDraft } from "../../lib/composerDraft";
+import { ImageLightbox } from "./ImageLightbox";
 import { ReplySnippetCard } from "./ReplySnippetCard";
 import { PasteSnippetCard } from "./PasteSnippetCard";
 import { createWavRecorder, type WavRecorder } from "../../lib/audioRecorder";
@@ -452,6 +453,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 }, ref) {
   const showStopButton = canInterrupt;
   const [input, setInput] = useState(getComposerDraft);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [replySnippets, setReplySnippets] = useState<ReplySnippet[]>([]);
   const [pasteSnippets, setPasteSnippets] = useState<PasteSnippet[]>([]);
@@ -1064,6 +1066,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   }, []);
 
   const clearPendingImages = useCallback(() => {
+    setPreviewIndex(null);
     setPendingImages((current) => {
       for (const image of current) {
         URL.revokeObjectURL(image.previewUrl);
@@ -1632,16 +1635,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
           aria-label="Pending image attachments"
         >
-          {pendingImages.map((image) => (
+          {pendingImages.map((image, index) => (
             <div
               key={image.id}
               className="flex items-center gap-2 rounded-md border bg-card p-2"
             >
-              <img
-                src={image.previewUrl}
-                alt={image.file.name}
-                className="size-13 shrink-0 rounded-sm bg-muted object-contain"
-              />
+              <button
+                type="button"
+                aria-label={`Preview ${image.file.name}`}
+                className="shrink-0 cursor-zoom-in rounded-sm"
+                onClick={() => setPreviewIndex(index)}
+              >
+                <img
+                  src={image.previewUrl}
+                  alt={image.file.name}
+                  className="size-13 rounded-sm bg-muted object-contain"
+                />
+              </button>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1669,6 +1679,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           ))}
         </div>
       ) : null}
+
+      {previewIndex !== null && (
+        <ImageLightbox
+          images={pendingImages.map(({ file, previewUrl }) => ({ name: file.name, src: previewUrl }))}
+          index={previewIndex}
+          onIndexChange={setPreviewIndex}
+          onClose={() => setPreviewIndex(null)}
+        />
+      )}
 
       {attachmentStatus ? (
         <div

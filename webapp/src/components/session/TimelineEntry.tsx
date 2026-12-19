@@ -11,6 +11,7 @@ import { CopyShortcut } from "../shared/CopyShortcut";
 import { MarkdownContent } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
 import { parsePasteMessage } from "../../lib/pasteSnippets";
+import { ImageLightbox } from "./ImageLightbox";
 import { ReplySnippetCard } from "./ReplySnippetCard";
 import { PasteSnippetCard } from "./PasteSnippetCard";
 import { Separator } from "../ui/separator";
@@ -20,7 +21,28 @@ import { ToolResult } from "./ToolResult";
 import { useSkillCatalog } from "../../hooks/useSkillCatalog";
 import { Spinner } from "../ui/spinner";
 import { cn } from "@/lib/utils";
-import { OpenWorkspaceFileLinkContext } from "./workspaceFileLinks";
+import { workspaceMediaUrl } from "../../api";
+import { workspaceMediaKind } from "./WorkspaceMediaPreview";
+import { OpenWorkspaceFileLinkContext, workspaceFileTargetForLink } from "./workspaceFileLinks";
+
+const emptyFiles = new Set<string>();
+
+function AssistantImage({ src, alt, title }: { src?: string; alt?: string; title?: string }) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const target = src && !src.startsWith("/")
+    ? workspaceFileTargetForLink(src, window.location.origin, emptyFiles)
+    : null;
+  if (!target || workspaceMediaKind(target.path) !== "image") {
+    return <img src={src} alt={alt} title={title} />;
+  }
+  const url = workspaceMediaUrl(target.path);
+  if (failedSrc === url) return <span>Image unavailable: {alt || target.path}</span>;
+  return (
+    <img src={url} alt={alt} title={title} className="h-auto max-w-full" onError={() => setFailedSrc(url)} />
+  );
+}
+
+const assistantComponents = { img: AssistantImage };
 
 type RoleClass = "user" | "error" | "notice" | "debug" | "assistant";
 
@@ -175,6 +197,7 @@ function UserMessageContent({
   const hasText = content.trim().length > 0;
   const canCollapse = collapsible && hasText && isLongUserContent(content);
   const [expanded, setExpanded] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const textId = useId();
   const nodes = hasText ? renderUserTextNodes(content, filePaths, skillNames) : [];
 
@@ -182,11 +205,17 @@ function UserMessageContent({
     <>
       {imageAttachments && imageAttachments.length > 0 ? (
         <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {imageAttachments.map((attachment) => (
+          {imageAttachments.map((attachment, index) => (
             <Tooltip key={attachment.upload_id}>
               <TooltipTrigger asChild>
                 <a
-                  className="flex min-w-0 flex-col gap-2 rounded-md border border-primary/30 bg-background p-2 text-inherit"
+                  className="flex min-w-0 cursor-zoom-in flex-col gap-2 rounded-md border border-primary/30 bg-background p-2 text-inherit"
+                  aria-label={`Preview ${attachment.name}`}
+                  onClick={(event) => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    setPreviewIndex(index);
+                  }}
                   href={attachment.preview_url}
                   target="_blank"
                   rel="noreferrer"
@@ -202,6 +231,14 @@ function UserMessageContent({
               <TooltipContent>{attachment.name}</TooltipContent>
             </Tooltip>
           ))}
+          {previewIndex !== null && (
+            <ImageLightbox
+              images={imageAttachments.map(({ name, preview_url }) => ({ name, src: preview_url }))}
+              index={previewIndex}
+              onIndexChange={setPreviewIndex}
+              onClose={() => setPreviewIndex(null)}
+            />
+          )}
         </div>
       ) : null}
       {parsedReply.snippets.length > 0 || parsedPaste.snippets.length > 0 ? (
@@ -403,7 +440,11 @@ export function TimelineEntry({
           onClick={item.role === "assistant" && openWorkspaceFileLink ? handleAssistantContentClick : undefined}
         >
           {item.markdown && roleClass !== "user" ? (
-            <MarkdownContent content={item.content} copyable={item.role === "assistant"} />
+            <MarkdownContent
+              content={item.content}
+              copyable={item.role === "assistant"}
+              components={item.role === "assistant" ? assistantComponents : undefined}
+            />
           ) : (
             <UserMessageContent
               content={item.content}

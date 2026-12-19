@@ -3049,7 +3049,13 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     );
 
     const gallery = screen.getByRole("listbox", { name: "Inspected images (1)" });
-    expect(within(gallery).getByRole("option", { name: /shot\.png/ })).toBeInTheDocument();
+    fireEvent.click(within(gallery).getByRole("option", { name: /shot\.png/ }));
+    const dialog = screen.getByRole("dialog", { name: "shot.png" });
+    expect(within(dialog).getByRole("img")).toHaveAttribute("src", "/api/files/image?path=shot.png");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zoom in" }));
+    expect(dialog).toHaveTextContent("150%");
+    fireEvent.keyDown(dialog, { key: "0" });
+    expect(dialog).toHaveTextContent("100%");
   });
 
   it("does not add explore_workspace text reads to the work-run gallery", () => {
