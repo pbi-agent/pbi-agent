@@ -63,6 +63,7 @@ const openFinished = () =>
   fireEvent.click(screen.getByRole("button", { name: /^Finished \(/ }));
 
 afterEach(() => {
+  vi.mocked(getBackgroundTaskOutput).mockReset();
   vi.useRealTimers();
 });
 
@@ -309,6 +310,140 @@ describe("BackgroundTasksPanel", () => {
     expect(await screen.findByText(/^hi/)).toBeInTheDocument();
     expect(screen.getByText("echo hi", { selector: "pre" })).toBeInTheDocument();
     expect(getBackgroundTaskOutput).toHaveBeenCalledWith("s", "fg-1");
+  });
+
+  it.each(["completed", "failed", "killed", "timed_out"] as const)(
+    "keeps the same focused card and output through %s until closed",
+    async (status) => {
+      const live = task({ task_id: "live" });
+      const other = task({ task_id: "other", command: "watch", last_activity_at: NOW + 1 });
+      const done = { ...live, status, last_activity_at: NOW + 2 };
+      const panel = (current: BackgroundTask) => (
+        <BackgroundTasksPanel sessionId="s" tasks={[current, other, finishedTask("old")]} />
+      );
+      vi.mocked(getBackgroundTaskOutput)
+        .mockResolvedValueOnce({ ...live, stdout: "progress", stderr: "" })
+        .mockResolvedValueOnce({ ...done, stdout: "final output", stderr: "" });
+      const { rerender } = render(panel(live));
+      const card = rowOf("live");
+      expect(card).toHaveAttribute("data-slot", "card");
+      const toggle = within(card).getByRole("button", { name: /^Toggle output/ });
+      toggle.focus();
+      fireEvent.click(toggle);
+      const output = await within(card).findByText("progress");
+      output.scrollTop = 42;
+      rerender(routes(panel(done)));
+      expect(await within(card).findByText("final output")).toBe(output);
+      expect(output.scrollTop).toBe(42);
+      expect(toggle).toHaveFocus();
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(within(card).queryByRole("button", { name: /^Stop/ })).toBeNull();
+      expect(rowOf("other").compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      fireEvent.click(toggle);
+      expect(card).not.toBeInTheDocument();
+      openFinished();
+      expect(renderedRowIds("finished")).toEqual(["live", "old"]);
+    },
+  );
+
+  it("retains output on transient polling errors and stops polling after completion", async () => {
+    vi.useFakeTimers();
+    const live = task();
+    const other = task({ task_id: "other", command: "watch" });
+    const done = finishedTask(live.task_id);
+    const request = vi.mocked(getBackgroundTaskOutput).mockClear()
+      .mockResolvedValueOnce({ ...live, stdout: "progress", stderr: "" })
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValueOnce({ ...done, stdout: "final", stderr: "" });
+    const { rerender } = render(<BackgroundTasksPanel sessionId="s" tasks={[live, other]} />);
+    fireEvent.click(within(rowOf(live.task_id)).getByRole("button", { name: /^Toggle/ }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const output = screen.getByText("progress");
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByRole("alert")).toHaveTextContent("Offline");
+    expect(output).toHaveTextContent("progress");
+    rerender(routes(<BackgroundTasksPanel sessionId="s" tasks={[done, other]} />));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(output).toHaveTextContent("final");
+  });
+
+  it("retries a failed final refresh in place and stops after success", async () => {
+    vi.useFakeTimers();
+    const live = task();
+    const done = finishedTask(live.task_id);
+    const request = vi.mocked(getBackgroundTaskOutput).mockClear()
+      .mockResolvedValueOnce({ ...live, stdout: "progress", stderr: "" })
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValueOnce({ ...done, stdout: "final", stderr: "" });
+    const { rerender } = render(<BackgroundTasksPanel sessionId="s" tasks={[live]} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Toggle output/ }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const output = screen.getByText("progress");
+    rerender(routes(<BackgroundTasksPanel sessionId="s" tasks={[done]} />));
+    await act(() => vi.advanceTimersByTimeAsync(999));
+    expect(screen.getByRole("alert")).toHaveTextContent("Offline");
+    expect(output).toHaveTextContent("progress");
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(output).toHaveTextContent("final");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(10000));
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
+  it("offers manual retry after bounded final output retries", async () => {
+    vi.useFakeTimers();
+    const done = finishedTask("old");
+    const request = vi.mocked(getBackgroundTaskOutput).mockClear();
+    for (let i = 0; i < 4; i++) request.mockRejectedValueOnce(new Error("Offline"));
+    request.mockResolvedValueOnce({ ...done, stdout: "recovered", stderr: "" });
+    render(<BackgroundTasksPanel sessionId="s" tasks={[done]} />);
+    openFinished();
+    fireEvent.click(screen.getByRole("button", { name: /^Toggle output/ }));
+    await act(() => vi.advanceTimersByTimeAsync(6999));
+    expect(request).toHaveBeenCalledTimes(3);
+    await act(() => vi.advanceTimersByTimeAsync(60000));
+    expect(request).toHaveBeenCalledTimes(4);
+    fireEvent.click(screen.getByRole("button", { name: "Retry output" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("recovered")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ignores a late running response after the final output arrives", async () => {
+    const live = task();
+    const done = finishedTask(live.task_id);
+    let resolveLate!: () => void;
+    vi.mocked(getBackgroundTaskOutput)
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveLate = () => resolve({ ...live, stdout: "stale", stderr: "" });
+      }))
+      .mockResolvedValueOnce({ ...done, stdout: "done", stderr: "" });
+    const { rerender } = render(<BackgroundTasksPanel sessionId="s" tasks={[live]} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Toggle output/ }));
+    rerender(routes(<BackgroundTasksPanel sessionId="s" tasks={[done]} />));
+    const output = await screen.findByText("done");
+    await act(async () => {
+      resolveLate();
+      await Promise.resolve();
+    });
+    expect(output).toHaveTextContent("done");
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+  });
+
+  it("keeps expanded history visible when newer results push it past Show more", async () => {
+    const old = finishedTask("old");
+    const recent = Array.from({ length: FINISHED_PAGE_SIZE }, (_, index) =>
+      finishedTask(String(index), { last_activity_at: NOW + index + 1 }),
+    );
+    vi.mocked(getBackgroundTaskOutput).mockResolvedValueOnce({ ...old, stdout: "old output", stderr: "" });
+    const { rerender } = render(<BackgroundTasksPanel sessionId="s" tasks={[old]} />);
+    openFinished();
+    fireEvent.click(screen.getByRole("button", { name: /^Toggle output/ }));
+    const output = await screen.findByText("old output");
+    rerender(routes(<BackgroundTasksPanel sessionId="s" tasks={[...recent, old]} />));
+    expect(output).toBeInTheDocument();
   });
 
   it("labels background sub-agents by intent and navigates to their session", () => {
