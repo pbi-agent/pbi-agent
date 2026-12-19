@@ -236,6 +236,7 @@ from pbi_agent.models.messages import (
 )
 from pbi_agent.observability import RunTracer
 from pbi_agent.providers import create_provider
+from pbi_agent.providers.retry import UsageLimitReached
 from pbi_agent.session_store import MessageImageAttachment, SessionStore
 from pbi_agent.tools.catalog import ToolCatalog
 from pbi_agent.tools.types import ParentContextSnapshot
@@ -2156,7 +2157,7 @@ def _run_tool_iterations(
                     metadata={"step": "tool_iteration"},
                 )
             request_count += 1
-        except SessionTurnInterrupted:
+        except (SessionTurnInterrupted, UsageLimitReached):
             raise
         except Exception:
             _log.exception("Follow-up request after tool execution failed")

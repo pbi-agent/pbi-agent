@@ -1,1 +1,2 @@
 - [x] Render Mermaid fences with Pele and verify reference session.
+- [x] Handle Codex usage limits and verify CLI reporting

@@ -43,6 +43,10 @@ def retry_after_seconds(exc: Any, attempt: int) -> float:
     return min(2.0 * (2**attempt), 30.0)
 
 
+class UsageLimitReached(RuntimeError):
+    """The provider usage window is exhausted; retrying now won't help."""
+
+
 def should_retry_rate_limit(error_payload: dict[str, Any]) -> bool:
     error = error_payload.get("error")
     if not isinstance(error, dict):
