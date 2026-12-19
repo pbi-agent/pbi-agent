@@ -9,6 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from pbi_agent.agent.session.runtime import _run_tool_iterations
 from pbi_agent.agent.tool_runtime import ToolExecutionBatch
 from pbi_agent.auth.models import OAuthSessionAuth
 from pbi_agent.auth.providers.openai_chatgpt import OPENAI_CHATGPT_RESPONSES_URL
@@ -52,6 +53,7 @@ from pbi_agent.providers.openai_provider import (
     _extract_retry_after,
     _parse_sse_response,
 )
+from pbi_agent.providers.retry import UsageLimitReached
 from pbi_agent.session_store import MessageImageAttachment, MessageRecord
 from pbi_agent.tools.catalog import ToolCatalog, ToolCatalogEntry
 from pbi_agent.tools.types import ToolResult, ToolSpec
@@ -3574,9 +3576,32 @@ def test_openai_chatgpt_websocket_server_error_event_retries(
     assert sleeps == [0.5]
 
 
+def test_http_usage_limit_without_reset_does_not_retry(
+    monkeypatch, display_spy, make_http_error
+):
+    error = make_http_error(
+        url=DEFAULT_RESPONSES_URL,
+        code=429,
+        body='{"error":{"code":"usage_limit_reached"}}',
+    )
+    urlopen = Mock(side_effect=error)
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr("pbi_agent.providers.openai_provider.time.sleep", Mock())
+    with pytest.raises(UsageLimitReached, match="Try again after your limit resets"):
+        OpenAIProvider(_make_settings()).request_turn(
+            user_message="hello",
+            display=display_spy,
+            session_usage=TokenUsage(),
+            turn_usage=TokenUsage(),
+        )
+    urlopen.assert_called_once()
+    assert display_spy.wait_stop_calls == 1
+
+
 def test_openai_chatgpt_websocket_usage_limit_429_does_not_retry(
     monkeypatch,
     display_spy,
+    caplog,
 ) -> None:
     requests: list[dict[str, object]] = []
 
@@ -3590,9 +3615,11 @@ def test_openai_chatgpt_websocket_usage_limit_429_does_not_retry(
             status=429,
             payload={
                 "error": {
-                    "code": "usage_limit_reached",
+                    "type": "usage_limit_reached",
+                    "resets_in_seconds": 5224,
                     "message": "usage limit",
-                }
+                },
+                "headers": {"X-Codex-Plan-Type": "plus"},
             },
             retryable=False,
         )
@@ -3615,15 +3642,27 @@ def test_openai_chatgpt_websocket_usage_limit_429_does_not_retry(
         )
     )
 
-    with pytest.raises(RuntimeError, match="usage_limit_reached"):
-        provider.request_turn(
-            user_input=UserTurnInput(text="Hello"),
-            session_id="session-123",
+    result = {"type": "function_call_output", "call_id": "call", "output": "ok"}
+    monkeypatch.setattr(
+        provider, "execute_tool_calls", Mock(return_value=([result], False))
+    )
+    monkeypatch.setattr(display_spy, "debug", Mock(), raising=False)
+    with pytest.raises(UsageLimitReached) as exc:
+        _run_tool_iterations(
+            provider=provider,
+            response=CompletedResponse(
+                response_id="resp",
+                text="",
+                function_calls=[ToolCall("call", "shell", {})],
+            ),
+            max_workers=1,
             display=display_spy,
             session_usage=TokenUsage(model=DEFAULT_MODEL),
             turn_usage=TokenUsage(model=DEFAULT_MODEL),
         )
 
+    assert str(exc.value) == "OpenAI usage limit reached. Try again in 1h 28m."
+    assert "Follow-up request after tool execution failed" not in caplog.text
     assert len(requests) == 1
     assert display_spy.retry_notices == []
     assert display_spy.rate_limit_notices == []

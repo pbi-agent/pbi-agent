@@ -570,6 +570,9 @@ class OpenAIProvider(Provider):
 
                 # Rate limiting
                 if exc.code == 429:
+                    if message := _usage_limit_message(error_payload):
+                        display.wait_stop()
+                        raise provider_retry.UsageLimitReached(message) from None
                     if not _should_retry_rate_limit(error_payload):
                         display.wait_stop()
                         raise RuntimeError(
@@ -1096,6 +1099,9 @@ class OpenAIProvider(Provider):
                     continue
 
                 if exc.status == 429:
+                    if message := _usage_limit_message(error_payload):
+                        display.wait_stop()
+                        raise provider_retry.UsageLimitReached(message) from None
                     if not exc.connection_limit:
                         display.wait_stop()
                         raise RuntimeError(last_error_message) from exc
@@ -2155,6 +2161,7 @@ def _normalize_http_error(
     error_type = _HTTP_ERROR_TYPES.get(exc.code)
     message = _HTTP_ERROR_MESSAGES.get(exc.code, f"HTTP {exc.code}")
     request_id = _request_id_from_headers(exc)
+    limit_details = {}
 
     if payload is not None:
         payload_request_id = payload.get("request_id")
@@ -2163,6 +2170,12 @@ def _normalize_http_error(
 
         error_value = payload.get("error")
         if isinstance(error_value, dict):
+            if exc.code == 429:
+                limit_details = {
+                    key: error_value[key]
+                    for key in ("code", "resets_in_seconds")
+                    if key in error_value
+                }
             payload_type = error_value.get("type")
             if isinstance(payload_type, str) and payload_type.strip():
                 error_type = payload_type.strip()
@@ -2184,6 +2197,7 @@ def _normalize_http_error(
         "error": {
             "type": error_type,
             "message": message,
+            **limit_details,
         },
         **({"request_id": request_id} if request_id else {}),
     }
@@ -2195,6 +2209,21 @@ def _request_id_from_headers(exc: urllib.error.HTTPError) -> str | None:
 
 def _format_error_message(prefix: str, error_payload: dict[str, Any]) -> str:
     return provider_retry.format_error_message(prefix, error_payload)
+
+
+def _usage_limit_message(payload: dict[str, Any]) -> str | None:
+    error = payload.get("error")
+    if not isinstance(error, dict) or "usage_limit_reached" not in (
+        error.get("type"),
+        error.get("code"),
+    ):
+        return None
+    seconds = error.get("resets_in_seconds")
+    if type(seconds) is not int or seconds <= 0:
+        return "OpenAI usage limit reached. Try again after your limit resets."
+    hours, minutes = divmod((seconds + 59) // 60, 60)
+    delay = f"{hours}h {minutes}m" if hours else f"{minutes}m"
+    return f"OpenAI usage limit reached. Try again in {delay}."
 
 
 def _should_retry_rate_limit(error_payload: dict[str, Any]) -> bool:
