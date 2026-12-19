@@ -1,2 +1,3 @@
-- [x] Render Mermaid fences with Pele and verify reference session.
-- [x] Handle Codex usage limits and verify CLI reporting
+- [x] Verify release range
+- [x] Prepare and validate release
+- [x] Merge and verify publication

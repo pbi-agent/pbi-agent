@@ -66,3 +66,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - All Runs links to sessions in the active workspace. Chromium desktop/mobile, 2,622 Python tests (11 skipped), static checks and build passed; 1,005 web tests passed on rerun after known SessionPage line-jump flake. [verified 2026-12-19]
 - Mermaid fences use lazy Pele with source fallback. Chromium rendered all nine reference diagrams at 375px without page overflow; 1,007 web tests, lint, types and build passed. [verified 2026-12-19]
 - OpenAI usage caps now report reset delays without follow-up tracebacks. Mock HTTP/WebSocket regressions, 1,061 targeted tests (2 skipped) and Python static checks passed. [verified 2026-12-19]
+- v0.74.0 (#514) merged and published. 2,623 tests passed (11 skipped), CI, PyPI, tag and GitHub notes verified; checkout cleanup warned about a missing .claude/worktrees submodule URL. [verified 2026-12-19]
