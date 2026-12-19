@@ -51,3 +51,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer, sent attachments and read_media share ImageLightbox. Chromium verified zoom, wraparound navigation, reset and Escape with a tool-event fixture; frontend tests and build passed. [verified 2026-12-19]
 - Assistant Markdown resolves relative images via workspace media. Chromium decoded all four proof PNGs; 985 web tests, lint, typecheck and build passed. [verified 2026-12-19]
 - ImageLightbox keeps focus at zoom limits and permits native single-image panning. Chromium, 987 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
+- Working ticker and generic tool results use per-tool icons. 992 web tests passed; after static lookup refinement, 122 targeted tests, lint, typecheck and build passed. [verified 2026-12-19]
+- Frontend recognizes only the six registered built-ins; Git preview no longer depends on file-edit tool metadata. 981 web tests, lint, typecheck and build passed. [verified 2026-12-19]

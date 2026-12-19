@@ -473,16 +473,12 @@ export function WorkspaceFileTreePanel({
                     <DiffErrorMessage error={diffQuery.data.error} />
                   ) : (
                     <div className="flex min-h-0 flex-1 flex-col *:min-h-0 *:flex-1">
-                    <GitDiffResult
-                      metadata={{
-                        tool_name: "apply_patch",
-                        path: selectedPath,
-                        diff: diffQuery.data?.diff ?? "",
-                        operation: operationForStatus(selectedGitStatus),
-                        success: true,
-                      }}
-                      layout={diffLayout}
-                    />
+                      <GitDiffResult
+                        path={selectedPath}
+                        diff={diffQuery.data?.diff ?? ""}
+                        operation={operationForStatus(selectedGitStatus)}
+                        layout={diffLayout}
+                      />
                     </div>
                   )
                 ) : mediaKind ? (

@@ -719,16 +719,10 @@ export type ToolCallStatus = "running" | "completed" | "failed";
 
 export type ToolGroupStatus = "running" | "completed";
 
-export type ApplyPatchToolMetadata = {
+export type ToolCallMetadata = Record<string, unknown> & {
   tool_name?: string;
   path?: string;
-  operation?: string;
   success?: boolean;
-  detail?: string;
-  diff?: string;
-  operation_count?: number | null;
-  affected_paths?: string[] | null;
-  diff_line_numbers?: Array<{ old: number | null; new: number | null }>;
   call_id?: string;
   status?: ToolCallStatus;
   arguments?: Record<string, unknown> | string | null;
@@ -741,11 +735,6 @@ export type ApplyPatchToolMetadata = {
   timed_out?: boolean;
   interrupted?: boolean;
 };
-
-export type ToolCallMetadata = Omit<
-  Record<string, unknown>,
-  keyof ApplyPatchToolMetadata
-> & ApplyPatchToolMetadata;
 
 export type TimelineToolGroupEntry = {
   text: string;

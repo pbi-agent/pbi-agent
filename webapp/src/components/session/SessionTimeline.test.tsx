@@ -5,8 +5,6 @@ import { SessionTimeline, parseBackgroundResult } from "./SessionTimeline";
 import type { TimelineItem, UsagePayload } from "../../types";
 import { projectMainTimelineItems } from "../../sessionTimelineProjection";
 
-const EMPTY_DIFF_TEXT = "No diff content was provided for this operation.";
-
 const navigateMock = vi.hoisted(() => vi.fn());
 
 vi.mock("react-router-dom", async (importOriginal) => {
@@ -353,7 +351,7 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-b",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
             subAgentId: "subagent-b",
             items: [{ text: "Designer inspected layout" }],
@@ -452,12 +450,12 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
             items: [
               {
                 text: "read file",
-                metadata: { tool_name: "explore_workspace", status: "completed" },
+                metadata: { tool_name: "read_media", status: "completed" },
               },
             ],
           },
@@ -534,12 +532,12 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
             items: [
               {
                 text: "read file",
-                metadata: { tool_name: "explore_workspace", status: "completed" },
+                metadata: { tool_name: "read_media", status: "completed" },
               },
             ],
           },
@@ -716,14 +714,14 @@ describe("SessionTimeline", () => {
       {
         kind: "tool_group",
         itemId: "tool-b",
-        label: "explore_workspace",
+        label: "read_media",
         status: "completed",
         subAgentId: "subagent-b",
         items: [
           {
             text: "Designer inspected layout",
             metadata: {
-              tool_name: "explore_workspace",
+              tool_name: "read_media",
               arguments: { path: "layout.md" },
             },
           },
@@ -876,13 +874,13 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "subagent-1-tool-2",
-            label: "explore_workspace",
+            label: "read_media",
             status: "running",
             subAgentId: "subagent-1",
             items: [
               {
                 text: "read file",
-                metadata: { tool_name: "explore_workspace", status: "running" },
+                metadata: { tool_name: "read_media", status: "running" },
               },
             ],
           },
@@ -953,14 +951,14 @@ describe("SessionTimeline", () => {
       itemId: "subagent-1-tool-2",
       createdAt: "2026-05-14T10:00:05.000Z",
       updatedAt: "2026-05-14T10:00:07.000Z",
-      label: "explore_workspace",
+      label: "read_media",
       status: "running",
       subAgentId: "subagent-1",
       items: [
         {
           text: "read file",
           metadata: {
-            tool_name: "explore_workspace",
+            tool_name: "read_media",
             status: "running",
             arguments: { path: "README.md" },
           },
@@ -974,7 +972,7 @@ describe("SessionTimeline", () => {
         {
           text: "read file",
           metadata: {
-            tool_name: "explore_workspace",
+            tool_name: "read_media",
             status: "completed",
             arguments: { path: "README.md" },
           },
@@ -1130,13 +1128,13 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "subagent-1-tool-2",
-            label: "explore_workspace",
+            label: "read_media",
             status: "running",
             subAgentId: "subagent-1",
             items: [
               {
                 text: "read file",
-                metadata: { tool_name: "explore_workspace", status: "running" },
+                metadata: { tool_name: "read_media", status: "running" },
               },
             ],
           },
@@ -1176,7 +1174,7 @@ describe("SessionTimeline", () => {
             items: [
               {
                 text: "file contents",
-                metadata: { tool_name: "explore_workspace", arguments: { path: "README.md" }, result: "file contents" },
+                metadata: { tool_name: "read_media", arguments: { path: "README.md" }, result: "file contents" },
               },
               {
                 text: "command output",
@@ -1202,15 +1200,15 @@ describe("SessionTimeline", () => {
     openWorking(0, false);
     expect(screen.getByRole("button", { name: /^Thinking$/i })).toBeInTheDocument();
     expect(screen.queryByText(/thinking block/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Explore.*README.md/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Read media.*README.md/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Command.*bun run typecheck/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Activity/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /In motion/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /explore_workspace/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /read_media/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /shell.*bun run typecheck/i })).not.toBeInTheDocument();
     expect(screen.queryByText("file contents")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Explore.*README.md/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Read media.*README.md/i }));
     expect(screen.getByText("file contents")).toBeInTheDocument();
     expect(screen.queryByText("ok")).not.toBeInTheDocument();
   });
@@ -1233,7 +1231,7 @@ describe("SessionTimeline", () => {
             items: Array.from({ length: 7 }, (_, index) => ({
               text: `file ${index + 1}`,
               metadata: {
-                tool_name: "explore_workspace",
+                tool_name: "read_media",
                 arguments: { path: `file-${index + 1}.txt` },
                 result: `file ${index + 1}`,
               },
@@ -1271,7 +1269,7 @@ describe("SessionTimeline", () => {
       toJSON: () => ({}),
     });
 
-    const sixthToolButton = screen.getByRole("button", { name: /Explore.*file-6\.txt/i });
+    const sixthToolButton = screen.getByRole("button", { name: /Read media.*file-6\.txt/i });
     const sixthToolItem = sixthToolButton.closest<HTMLElement>("[data-working-item]");
     expect(sixthToolItem).not.toBeNull();
     sixthToolItem!.getBoundingClientRect = () => ({
@@ -1313,7 +1311,7 @@ describe("SessionTimeline", () => {
             items: Array.from({ length: 7 }, (_, index) => ({
               text: `file ${index + 1}`,
               metadata: {
-                tool_name: "explore_workspace",
+                tool_name: "read_media",
                 arguments: { path: `file-${index + 1}.txt` },
                 result: `file ${index + 1}`,
               },
@@ -1335,7 +1333,7 @@ describe("SessionTimeline", () => {
     Object.defineProperty(scrollArea, "clientHeight", { configurable: true, value: 160 });
     Object.defineProperty(scrollArea, "scrollHeight", { configurable: true, value: 700 });
 
-    const sixthToolButton = screen.getByRole("button", { name: /Explore.*file-6\.txt/i });
+    const sixthToolButton = screen.getByRole("button", { name: /Read media.*file-6\.txt/i });
     const sixthToolItem = sixthToolButton.closest<HTMLElement>("[data-working-item]");
     expect(sixthToolItem).not.toBeNull();
     Object.defineProperty(sixthToolItem!, "scrollHeight", { configurable: true, value: 320 });
@@ -1360,7 +1358,7 @@ describe("SessionTimeline", () => {
             items: Array.from({ length: 7 }, (_, index) => ({
               text: `file ${index + 1}`,
               metadata: {
-                tool_name: "explore_workspace",
+                tool_name: "read_media",
                 arguments: { path: `file-${index + 1}.txt` },
                 result: `file ${index + 1}`,
               },
@@ -1929,9 +1927,9 @@ describe("SessionTimeline", () => {
             itemId: "tool-2",
             createdAt: "2026-05-14T10:00:06.000Z",
             updatedAt: "2026-05-14T10:00:08.000Z",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
-            items: [{ text: "second output", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
+            items: [{ text: "second output", metadata: { tool_name: "read_media", arguments: { path: "notes.md" } } }],
           },
         ]}
         subAgents={{}}
@@ -1985,9 +1983,9 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
-            items: [{ text: "second output", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
+            items: [{ text: "second output", metadata: { tool_name: "read_media", arguments: { path: "notes.md" } } }],
           },
           {
             kind: "message",
@@ -2056,9 +2054,9 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
-            items: [{ text: "second output", metadata: { tool_name: "explore_workspace", arguments: {} } }],
+            items: [{ text: "second output", metadata: { tool_name: "read_media", arguments: {} } }],
           },
           {
             kind: "message",
@@ -2207,10 +2205,10 @@ describe("SessionTimeline", () => {
         itemId: "subagent-a-tool-1",
         createdAt: "2026-05-14T10:00:01.000Z",
         updatedAt: "2026-05-14T10:00:04.000Z",
-        label: "explore_workspace",
+        label: "read_media",
         status: "completed",
         subAgentId: "subagent-a",
-        items: [{ text: "Read notes", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
+        items: [{ text: "Read notes", metadata: { tool_name: "read_media", arguments: { path: "notes.md" } } }],
       },
     ];
 
@@ -2252,10 +2250,10 @@ describe("SessionTimeline", () => {
         itemId: "subagent-a-tool-1",
         createdAt: "2026-05-14T10:00:02.000Z",
         updatedAt: "2026-05-14T10:00:04.000Z",
-        label: "explore_workspace",
+        label: "read_media",
         status: "completed",
         subAgentId: "subagent-a",
-        items: [{ text: "Read notes", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
+        items: [{ text: "Read notes", metadata: { tool_name: "read_media", arguments: { path: "notes.md" } } }],
       },
     ];
     const projection = projectMainTimelineItems(subAgentItems);
@@ -2298,9 +2296,9 @@ describe("SessionTimeline", () => {
             itemId: "tool-1",
             createdAt: "2026-05-14T10:00:01.000Z",
             updatedAt: "2026-05-14T10:00:04.000Z",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
-            items: [{ text: "Read notes", metadata: { tool_name: "explore_workspace", arguments: { path: "notes.md" } } }],
+            items: [{ text: "Read notes", metadata: { tool_name: "read_media", arguments: { path: "notes.md" } } }],
           },
           {
             kind: "message",
@@ -2376,14 +2374,11 @@ describe("SessionTimeline", () => {
             label: "Tool calls",
             status: "completed",
             items: [
-              { text: "explore_workspace README.md done", metadata: { tool_name: "explore_workspace", arguments: { path: "README.md" } } },
+              { text: "read_media README.md done", metadata: { tool_name: "read_media", arguments: { path: "README.md" } } },
               { text: "Fetched https://example.com", classes: "tool-call-read-web-url" },
               { text: "web_search pbi-agent done", metadata: { tool_name: "web_search" } },
               { text: "web_search UserService done", classes: "tool-call-web-search" },
               { text: "shell bun run typecheck done", metadata: { tool_name: "shell" } },
-              { text: "apply_patch done", metadata: { tool_name: "apply_patch" } },
-              { text: "replace_in_file done", metadata: { tool_name: "replace_in_file" } },
-              { text: "write_file done", metadata: { tool_name: "write_file" } },
               { text: "sub_agent done", metadata: { tool_name: "sub_agent" } },
               { text: "ask_user done", metadata: { tool_name: "ask_user" } },
               { text: "mcp__custom__lookup done", metadata: { tool_name: "mcp__custom__lookup" } },
@@ -2399,7 +2394,7 @@ describe("SessionTimeline", () => {
     );
 
     expect(screen.getByRole("button", {
-      name: "Working 2 reads, 2 searches, 1 shell, 3 edits, 1 agent, 1 question, 1 other",
+      name: "Working 2 reads, 2 searches, 1 shell, 1 agent, 1 question, 1 other",
     })).toBeInTheDocument();
   });
 
@@ -2417,7 +2412,7 @@ describe("SessionTimeline", () => {
           {
             kind: "tool_group",
             itemId: "tool-1",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
             subAgentId: "subagent-researcher",
             items: [{ text: "Read notes" }],
@@ -2452,7 +2447,7 @@ describe("SessionTimeline", () => {
         items: [
           {
             text: "first read",
-            metadata: { tool_name: "explore_workspace", arguments: { path: "README.md" } },
+            metadata: { tool_name: "read_media", arguments: { path: "README.md" } },
           },
         ],
       },
@@ -2486,7 +2481,7 @@ describe("SessionTimeline", () => {
               ...baseItems[0].items,
               {
                 text: "second read",
-                metadata: { tool_name: "explore_workspace", arguments: { path: "package.json" } },
+                metadata: { tool_name: "read_media", arguments: { path: "package.json" } },
               },
             ],
           },
@@ -2674,7 +2669,7 @@ describe("SessionTimeline", () => {
               "| System | Patch format | Fuzzy matching |",
               "| --- | --- | --- |",
               "| pbi-agent | V4A diff | No |",
-              "| Codex | apply_patch envelope | Yes |",
+              "| Codex | read_media envelope | Yes |",
             ].join("\n"),
             markdown: true,
           },
@@ -2691,189 +2686,6 @@ describe("SessionTimeline", () => {
     expect(screen.getByRole("columnheader", { name: "System" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "pbi-agent" })).toBeInTheDocument();
     expect(screen.queryByText(/\| System \| Patch format/)).not.toBeInTheDocument();
-  });
-
-  it("renders apply_patch tool results as a structured git diff", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "apply_patch",
-            items: [
-              {
-                text: "update_file TODO.md  done\ndiff:\n-[ ] Old\n+[X] New",
-                classes: "tool-call-apply-patch",
-                metadata: {
-                  tool_name: "apply_patch",
-                  path: "TODO.md",
-                  operation: "update_file",
-                  success: true,
-                  diff: "-[ ] Old\n+[X] New",
-                  call_id: "call_patch_1",
-                },
-              },
-            ],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    openWorking();
-
-    expect(screen.getAllByText("TODO.md")[0]).toBeInTheDocument();
-    expect(screen.getByText("Updated")).toBeInTheDocument();
-    expect(screen.getByText(/Old/).closest("code")?.textContent).toBe("[ ] Old");
-    expect(screen.getByText(/New/).closest("code")?.textContent).toBe("[X] New");
-    expect(screen.getByText("call_patch_1")).toBeInTheDocument();
-    expect(screen.queryByText(/update_file TODO.md/)).not.toBeInTheDocument();
-  });
-
-  it("renders real apply_patch diff line numbers from metadata", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "apply_patch",
-            items: [
-              {
-                text: "update_file src/config.ts done",
-                classes: "tool-call-apply-patch",
-                metadata: {
-                  tool_name: "apply_patch",
-                  path: "src/config.ts",
-                  operation: "update_file",
-                  success: true,
-                  diff: " before\n-old value\n+new value\n after",
-                  diff_line_numbers: [
-                    { old: 41, new: 41 },
-                    { old: 42, new: null },
-                    { old: null, new: 42 },
-                    { old: 43, new: 43 },
-                  ],
-                  call_id: "call_patch_numbers",
-                },
-              },
-            ],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    openWorking();
-
-    const rows = Array.from(document.querySelectorAll("[data-diff-line]"));
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "4141before",
-      "42-old value",
-      "42+new value",
-      "4343after",
-    ]);
-  });
-
-  it("renders successful apply_patch delete results as a compact deleted filename", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "apply_patch",
-            items: [
-              {
-                text: "delete_file TODO.md done",
-                classes: "tool-call-apply-patch",
-                metadata: {
-                  tool_name: "apply_patch",
-                  path: "TODO.md",
-                  operation: "delete_file",
-                  success: true,
-                  diff: "",
-                  call_id: "call_patch_delete",
-                },
-              },
-            ],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    openWorking();
-
-    const title = screen.getAllByText("TODO.md").find((element) =>
-      element.hasAttribute("data-deleted-title"),
-    );
-    expect(title).toBeDefined();
-    const card = title?.closest("[data-git-diff-result]");
-
-    expect(title).toHaveAttribute("data-deleted-title");
-    expect(card).toHaveAttribute("data-operation", "delete_file");
-    expect(card).toHaveAttribute("data-git-diff-result", "delete");
-    expect(screen.getByText("Done")).toBeInTheDocument();
-    expect(screen.queryByText("Deleted")).not.toBeInTheDocument();
-    expect(screen.queryByText(EMPTY_DIFF_TEXT)).not.toBeInTheDocument();
-    expect(screen.queryByText("call_patch_delete")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Diff summary")).not.toBeInTheDocument();
-  });
-
-  it("highlights only the edited span for paired apply_patch replacements", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "apply_patch",
-            items: [
-              {
-                text: "update_file src/config.ts done",
-                classes: "tool-call-apply-patch",
-                metadata: {
-                  tool_name: "apply_patch",
-                  path: "src/config.ts",
-                  operation: "update_file",
-                  success: true,
-                  diff: " const timeout = options.timeout ?? 30000;\n-const retries = oldValue;\n+const retries = newValue;\n return timeout;",
-                  call_id: "call_patch_2",
-                },
-              },
-            ],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    openWorking();
-
-    expect(screen.getByText("1 focused change")).toBeInTheDocument();
-    expect(screen.getByText("old")).toHaveAttribute("data-diff-token", "removed");
-    expect(screen.getByText("new")).toHaveAttribute("data-diff-token", "added");
-    expect(screen.getByText(/const timeout/)).not.toHaveAttribute(
-      "data-diff-token",
-    );
   });
 
   it("renders shell tool output as a structured terminal card", () => {
@@ -2915,7 +2727,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.getByText("call_shell_1")).toBeInTheDocument();
   });
 
-  it("renders explore_workspace (generic), read_web_url, web_search, sub_agent, and generic tool cards", () => {
+  it("renders read_media (generic), read_web_url, web_search, sub_agent, and generic tool cards", () => {
     render(
       <SessionTimeline
         items={[
@@ -2925,9 +2737,9 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
             label: "Tool calls",
             items: [
               {
-                text: "explore_workspace logo.jpg done",
+                text: "read_media logo.jpg done",
                 metadata: {
-                  tool_name: "explore_workspace",
+                  tool_name: "read_media",
                   status: "completed",
                   success: true,
                   result: { path: "logo.jpg", mime_type: "image/jpeg", byte_count: 2048 },
@@ -3014,26 +2826,23 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.getByText(/"value": "ok"/)).toBeInTheDocument();
   });
 
-  it.each([
-    { tool: "explore_workspace", args: { pattern: "shot.png", target: "read" } },
-    { tool: "read_media", args: { path: "shot.png" } },
-  ])("adds $tool image reads to the work-run gallery", ({ tool, args }) => {
+  it("adds read_media image reads to the work-run gallery", () => {
     render(
       <SessionTimeline
         items={[
           {
             kind: "tool_group",
-            itemId: "tool-explore-image",
-            label: tool,
+            itemId: "tool-media-image",
+            label: "read_media",
             status: "completed",
             items: [
               {
-                text: `${tool} shot.png done`,
+                text: "read_media shot.png done",
                 metadata: {
-                  tool_name: tool,
+                  tool_name: "read_media",
                   status: "completed",
                   success: true,
-                  arguments: args,
+                  arguments: { path: "shot.png" },
                   result: { path: "shot.png", mime_type: "image/png", byte_count: 512 },
                 },
               },
@@ -3058,24 +2867,24 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(dialog).toHaveTextContent("100%");
   });
 
-  it("does not add explore_workspace text reads to the work-run gallery", () => {
+  it("does not add failed read_media calls to the work-run gallery", () => {
     render(
       <SessionTimeline
         items={[
           {
             kind: "tool_group",
-            itemId: "tool-explore-text",
-            label: "explore_workspace",
+            itemId: "tool-media-failed",
+            label: "read_media",
             status: "completed",
             items: [
               {
-                text: "explore_workspace notes.txt done",
+                text: "read_media shot.png failed",
                 metadata: {
-                  tool_name: "explore_workspace",
-                  status: "completed",
-                  success: true,
-                  arguments: { pattern: "notes.txt", target: "read" },
-                  result: "1: hello\n2: world",
+                  tool_name: "read_media",
+                  status: "failed",
+                  success: false,
+                  arguments: { path: "shot.png" },
+                  error: "Image not found",
                 },
               },
             ],
@@ -3090,174 +2899,6 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     );
 
     expect(screen.queryByRole("listbox", { name: /Inspected images/ })).not.toBeInTheDocument();
-  });
-
-  it("pairs equal-count multi-line replacements for intraline highlights", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "apply_patch",
-            items: [
-              {
-                text: "update_file webapp/src/styles/session.css done",
-                classes: "tool-call-apply-patch",
-                metadata: {
-                  tool_name: "apply_patch",
-                  path: "webapp/src/styles/session.css",
-                  operation: "update_file",
-                  success: true,
-                  diff: "-.panel { padding: 48px; }\n-.panel { gap: var(--sp-5); }\n+.panel { padding: 32px; }\n+.panel { gap: var(--sp-4); }",
-                  call_id: "call_patch_multi",
-                },
-              },
-            ],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    openWorking();
-
-    expect(screen.getByText("1 focused change")).toBeInTheDocument();
-    expect(screen.getByText("48")).toHaveAttribute("data-diff-token", "removed");
-    expect(screen.getByText("32")).toHaveAttribute("data-diff-token", "added");
-    expect(screen.getByText("5")).toHaveAttribute("data-diff-token", "removed");
-    expect(screen.getByText("4")).toHaveAttribute("data-diff-token", "added");
-    expect(screen.getByText("48").closest("tr")?.nextElementSibling).toBe(
-      screen.getByText("32").closest("tr"),
-    );
-    expect(screen.getByText("5").closest("tr")?.nextElementSibling).toBe(
-      screen.getByText("4").closest("tr"),
-    );
-  });
-
-  it("does not pair ambiguous multi-line delete and insert blocks", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "apply_patch",
-            items: [
-              {
-                text: "update_file src/config.ts done",
-                classes: "tool-call-apply-patch",
-                metadata: {
-                  tool_name: "apply_patch",
-                  path: "src/config.ts",
-                  operation: "update_file",
-                  success: true,
-                  diff: "-const first = oldValue;\n-const second = oldOther;\n+const inserted = newValue;",
-                  call_id: "call_patch_ambiguous",
-                },
-              },
-            ],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    openWorking();
-
-    expect(screen.getByText(/const first/).closest("tr")).not.toHaveAttribute(
-      "data-focused",
-    );
-    expect(screen.getByText(/const inserted/).closest("tr")).not.toHaveAttribute(
-      "data-focused",
-    );
-    expect(screen.queryByText("old")).not.toBeInTheDocument();
-    expect(screen.queryByText("new")).not.toBeInTheDocument();
-  });
-
-  it("collapses large unchanged context in apply_patch diffs", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "apply_patch",
-            items: [
-              {
-                text: "update_file README.md done",
-                classes: "tool-call-apply-patch",
-                metadata: {
-                  tool_name: "apply_patch",
-                  path: "README.md",
-                  operation: "update_file",
-                  success: true,
-                  diff: Array.from({ length: 8 }, (_, index) => ` line ${index + 1}`).join("\n"),
-                  call_id: "call_patch_3",
-                },
-              },
-            ],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    openWorking();
-
-    expect(screen.getByText("2 unchanged lines")).toBeInTheDocument();
-  });
-
-  it("labels failed apply_patch cards without implying the update succeeded", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "apply_patch",
-            items: [
-              {
-                text: "update_file TODO.md failed",
-                classes: "tool-call-apply-patch",
-                metadata: {
-                  tool_name: "apply_patch",
-                  path: "TODO.md",
-                  operation: "update_file",
-                  success: false,
-                  detail: "Invalid context",
-                  diff: "-old\n+new",
-                  call_id: "call_patch_4",
-                },
-              },
-            ],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    openWorking();
-
-    expect(screen.getByText("Update failed")).toBeInTheDocument();
-    expect(screen.getByText("Failed")).toBeInTheDocument();
-    expect(screen.queryByText("Updated")).not.toBeInTheDocument();
   });
 
   it("animates the Working label while the session is active", () => {
@@ -3331,17 +2972,15 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
       {
         kind: "tool_group" as const,
         itemId: "tool-1",
-        label: "apply_patch",
+        label: "read_media",
         status: "completed" as const,
         items: [
           {
-            text: "update_file TODO.md done",
+            text: "read_media TODO.md done",
             metadata: {
-              tool_name: "apply_patch" as const,
+              tool_name: "read_media" as const,
               path: "TODO.md",
-              operation: "update_file",
               success: true,
-              diff: "-[ ] Old\n+[X] New",
             },
           },
         ],
@@ -3394,7 +3033,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
   });
 
-  it("keeps following updates after programmatically scrolling to the first apply_patch diff", async () => {
+  it("keeps following updates after programmatically scrolling to the first media result", async () => {
     vi.useFakeTimers();
 
     const firstItems = [
@@ -3402,29 +3041,27 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
         kind: "message" as const,
         itemId: "assistant-1",
         role: "assistant" as const,
-        content: "I will patch the file.",
+        content: "I will inspect the file.",
         markdown: false,
       },
     ];
 
-    const diffItems = [
+    const mediaItems = [
       ...firstItems,
       {
         kind: "tool_group" as const,
         itemId: "tool-1",
-        label: "apply_patch",
+        label: "read_media",
         status: "completed" as const,
         items: [
           {
-            text: "update_file TODO.md done",
-            classes: "tool-call-apply-patch",
+            text: "read_media TODO.md done",
+            classes: "tool-call-read-media",
             metadata: {
-              tool_name: "apply_patch" as const,
+              tool_name: "read_media" as const,
               path: "TODO.md",
-              operation: "update_file",
               success: true,
-              diff: "-[ ] Old\n+[X] New",
-              call_id: "call_patch_scroll",
+              call_id: "call_media_scroll",
             },
           },
         ],
@@ -3452,7 +3089,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
 
     rerender(
       <SessionTimeline
-        items={diffItems}
+        items={mediaItems}
         subAgents={{}}
         connection="connected"
         waitMessage={null}
@@ -3473,7 +3110,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
 
     rerender(
       <SessionTimeline
-        items={diffItems}
+        items={mediaItems}
         subAgents={{}}
         connection="connected"
         waitMessage={null}
@@ -4601,31 +4238,29 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     ).not.toBeNull();
   });
 
-  it("keeps a completed apply_patch Working block collapsed unless the user opened it", () => {
+  it("keeps a completed read_media Working block collapsed unless the user opened it", () => {
     const userMessage = {
       kind: "message" as const,
       itemId: "user-1",
       role: "user" as const,
-      content: "Apply the patch",
+      content: "Inspect the file",
       markdown: false,
     };
-    const applyPatchEntry = {
-      text: "update_file TODO.md",
-      classes: "tool-call-apply-patch",
+    const mediaEntry = {
+      text: "read_media TODO.md",
+      classes: "tool-call-read-media",
       metadata: {
-        tool_name: "apply_patch" as const,
+        tool_name: "read_media" as const,
         path: "TODO.md",
-        operation: "update_file" as const,
-        diff: "-[ ] Old\n+[X] New",
-        call_id: "call_patch_running",
+        call_id: "call_media_running",
       },
     };
     const runningTool = {
       kind: "tool_group" as const,
       itemId: "tool-1",
-      label: "apply_patch",
+      label: "read_media",
       status: "running" as const,
-      items: [applyPatchEntry],
+      items: [mediaEntry],
     };
     const runningItems = [userMessage, runningTool];
 
@@ -4652,9 +4287,9 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
         status: undefined,
         items: [
           {
-            ...applyPatchEntry,
+            ...mediaEntry,
             metadata: {
-              ...applyPatchEntry.metadata,
+              ...mediaEntry.metadata,
               success: true,
             },
           },
@@ -4673,7 +4308,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
       />,
     );
 
-    // Once the run completes, the apply_patch diff stays collapsed until the
+    // Once the run completes, the media result stays collapsed until the
     // user opens this specific block.
     fireEvent.click(screen.getByRole("button", { name: /Intermediate results/ }));
     workingButton = screen.getByRole("button", { name: /Working/ });
@@ -4684,37 +4319,34 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
 
     expect(workingButton).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByText("TODO.md")[0]).toBeInTheDocument();
-    expect(screen.getByText("Updated")).toBeInTheDocument();
   });
 
   it(
-    "keeps the apply_patch Working block collapsed when tool completion and"
+    "keeps the read_media Working block collapsed when tool completion and"
       + " the final assistant message arrive in the same update",
     async () => {
       const userMessage = {
         kind: "message" as const,
         itemId: "user-1",
         role: "user" as const,
-        content: "Apply the patch",
+        content: "Inspect the file",
         markdown: false,
       };
-      const applyPatchEntry = {
-        text: "update_file TODO.md",
-        classes: "tool-call-apply-patch",
+      const mediaEntry = {
+        text: "read_media TODO.md",
+        classes: "tool-call-read-media",
         metadata: {
-          tool_name: "apply_patch" as const,
+          tool_name: "read_media" as const,
           path: "TODO.md",
-          operation: "update_file" as const,
-          diff: "-[ ] Old\n+[X] New",
-          call_id: "call_patch_race",
+          call_id: "call_media_race",
         },
       };
       const runningTool = {
         kind: "tool_group" as const,
         itemId: "tool-1",
-        label: "apply_patch",
+        label: "read_media",
         status: "running" as const,
-        items: [applyPatchEntry],
+        items: [mediaEntry],
       };
 
       const { rerender } = render(
@@ -4738,16 +4370,16 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
       expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
 
       // Single render where the tool flips running -> completed AND the final
-      // assistant response is appended. Completed apply_patch blocks must not
+      // assistant response is appended. Completed read_media blocks must not
       // auto-open.
       const completedTool = {
         ...runningTool,
         status: undefined,
         items: [
           {
-            ...applyPatchEntry,
+            ...mediaEntry,
             metadata: {
-              ...applyPatchEntry.metadata,
+              ...mediaEntry.metadata,
               success: true,
             },
           },
@@ -4812,7 +4444,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
           {
             kind: "tool_group",
             itemId: "tool-2",
-            label: "explore_workspace",
+            label: "read_media",
             status: "completed",
             items: [{ text: "second output" }],
           },
@@ -4852,18 +4484,16 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     const secondTool = {
       kind: "tool_group" as const,
       itemId: "tool-2",
-      label: "apply_patch",
+      label: "read_media",
       status: "running" as const,
       items: [
         {
-          text: "update_file NEXT.md",
-          classes: "tool-call-apply-patch",
+          text: "read_media NEXT.md",
+          classes: "tool-call-read-media",
           metadata: {
-            tool_name: "apply_patch" as const,
+            tool_name: "read_media" as const,
             path: "NEXT.md",
-            operation: "update_file" as const,
-            diff: "-[ ] Old\n+[X] New",
-            call_id: "call_patch_next",
+            call_id: "call_media_next",
           },
         },
       ],
@@ -5016,15 +4646,43 @@ describe("SessionTimeline background task results", () => {
     expect(screen.queryByTestId("working-intent")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["ask_user", "message-circle-question-mark"],
+    ["read_media", "image"],
+    ["read_web_url", "globe"],
+    ["shell", "terminal"],
+    ["sub_agent", "bot"],
+    ["web_search", "search"],
+    ["custom_tool", "wrench"],
+  ])("shows the %s icon in the Working header", (toolName, icon) => {
+    render(
+      <SessionTimeline
+        items={[{
+          kind: "tool_group",
+          itemId: "tools-1",
+          label: toolName,
+          status: "running",
+          items: [{ text: "running", metadata: { tool_name: toolName, arguments: { intent: "Check files" } } }],
+        }]}
+        subAgents={{}}
+        connection="connected"
+        waitMessage={null}
+        processing={{ active: true, phase: "tool_execution", message: null }}
+        itemsVersion={1}
+      />,
+    );
+    expect(screen.getByTestId("working-intent").querySelector("svg")).toHaveClass(`lucide-${icon}`);
+  });
+
   it("labels non-shell tools in the Working header intent", () => {
     render(
       <SessionTimeline
         items={[{
           kind: "tool_group",
           itemId: "tools-1",
-          label: "apply_patch",
+          label: "read_media",
           status: "completed",
-          items: [{ text: "patched", metadata: { tool_name: "write_file", arguments: { path: "src/pbi_agent/tools/shell.py" } } }],
+          items: [{ text: "inspected", metadata: { tool_name: "read_media", arguments: { path: "assets/logo.png" } } }],
         }]}
         subAgents={{}}
         connection="connected"
@@ -5033,6 +4691,7 @@ describe("SessionTimeline background task results", () => {
         itemsVersion={1}
       />,
     );
-    expect(screen.getByTestId("working-intent")).toHaveTextContent(/shell\.py$/);
+    expect(screen.getByTestId("working-intent").querySelector("svg")).toHaveClass("lucide-image");
+    expect(screen.getByTestId("working-intent")).toHaveTextContent(/logo\.png$/);
   });
 });

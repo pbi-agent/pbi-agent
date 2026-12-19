@@ -1,7 +1,6 @@
 import {
   BotIcon,
   CheckCircle2Icon,
-  FileCode2Icon,
   GlobeIcon,
   SearchIcon,
   SquareIcon,
@@ -16,6 +15,7 @@ import type { ToolCallMetadata } from "../../types";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { isKnownTool, toolIcons } from "./toolIcons";
 import {
   Card,
   CardAction,
@@ -25,11 +25,6 @@ import {
   CardTitle,
 } from "../ui/card";
 import { CodeBlock } from "../ui/code-block";
-import {
-  FILE_EDIT_TOOL_NAMES,
-  GitDiffResult,
-  isApplyPatchToolMetadata,
-} from "./GitDiffResult";
 
 const SECTION_CLASSES = "overflow-hidden rounded-md border border-border bg-background";
 const SECTION_LABEL_CLASSES =
@@ -51,13 +46,6 @@ export function ToolResult({
   onInterrupt,
 }: ToolResultProps) {
   const toolName = toolNameFor(metadata);
-  if (metadata && isApplyPatchToolMetadata(metadata) && !running) {
-    return <GitDiffResult metadata={metadata} />;
-  }
-  if (metadata && isApplyPatchToolMetadata(metadata) && running) {
-    return <FileEditRunningToolResult metadata={metadata} text={text} running={running} />;
-  }
-
   if (toolName === "shell") {
     return (
       <ShellToolResult
@@ -80,27 +68,6 @@ export function ToolResult({
   }
 
   return <GenericToolResult metadata={metadata} text={text} running={running} />;
-}
-
-function FileEditRunningToolResult({ metadata, running }: ToolResultProps) {
-  const count = numberValue(metadata?.operation_count);
-  const countLabel = count && count > 1 ? `${count} files` : null;
-  const description = [
-    runningOperationLabel(metadata?.operation),
-    countLabel,
-  ].filter(Boolean).join(" · ");
-
-  return (
-    <ToolCard
-      metadata={metadata}
-      running={running}
-      icon={<FileCode2Icon />}
-      title={metadata?.path ?? "Editing file"}
-      description={description || "Editing file"}
-    >
-      {null}
-    </ToolCard>
-  );
 }
 
 function taskSummary(value: unknown): string {
@@ -253,8 +220,9 @@ function SubAgentToolResult({ metadata, text, running }: ToolResultProps) {
 
 function GenericToolResult({ metadata, text, running }: ToolResultProps) {
   const toolName = toolNameFor(metadata) || "tool";
+  const Icon = isKnownTool(toolName) ? toolIcons[toolName] : WrenchIcon;
   return (
-    <ToolCard metadata={metadata} running={running} icon={<WrenchIcon />} title={toolName} description="Tool call result">
+    <ToolCard metadata={metadata} running={running} icon={<Icon />} title={toolName} description="Tool call result">
       {metadata?.error ? <ToolNotice tone="error" label="Error" value={errorText(metadata.error)} /> : null}
       {metadata?.arguments ? <OutputBlock label="Arguments" value={formatJson(metadata.arguments)} /> : null}
       {metadata?.result ? <OutputBlock label="Result" value={formatJson(metadata.result)} /> : text ? <OutputBlock label="Summary" value={text} /> : null}
@@ -314,7 +282,7 @@ function ToolCard({ metadata, running, icon, title, description, statusLabel, he
             )}
             {label}
           </Badge>
-          {metadata?.tool_name && !FILE_EDIT_TOOL_NAMES.has(metadata.tool_name) ? (
+          {metadata?.tool_name ? (
             <Badge variant="outline" size="meta">{metadata.tool_name}</Badge>
           ) : null}
           </div>
@@ -404,13 +372,6 @@ function ToolNotice({ label, value, tone }: { label: string; value: string; tone
 
 function toolNameFor(metadata: ToolCallMetadata | undefined): string {
   return typeof metadata?.tool_name === "string" ? metadata.tool_name : "";
-}
-
-function runningOperationLabel(operation: unknown): string {
-  if (operation === "create_file") return "Creating";
-  if (operation === "update_file") return "Updating";
-  if (operation === "delete_file") return "Deleting";
-  return "Editing";
 }
 
 function objectValue(value: unknown): Record<string, unknown> | undefined {

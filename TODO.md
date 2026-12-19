@@ -4,3 +4,5 @@
 - [x] Rebuild the web app and check asset references.
 - [x] Resolve assistant Markdown images through workspace media and verify proof paths.
 - [x] Fix and verify focus at zoom limits and single-image keyboard panning.
+- [x] Map tool icons and verify Working row
+- [x] Remove retired frontend tools and verify Git preview

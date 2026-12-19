@@ -215,9 +215,9 @@ describe("useLiveSessionEvents", () => {
     });
 
     const socket = MockEventSource.instances[0];
-    const patchItem = (status: "running" | "completed") => ({
-      text: "apply_patch",
-      metadata: { tool_name: "apply_patch", call_id: "call-patch", status },
+    const shellItem = (status: "running" | "completed") => ({
+      text: "shell",
+      metadata: { tool_name: "shell", call_id: "call-command", status },
     });
     const fileTreeInvalidations = () =>
       invalidateQueries.mock.calls.filter(
@@ -227,14 +227,14 @@ describe("useLiveSessionEvents", () => {
     emit(socket, {
       seq: 1,
       type: "tool_group_added",
-      payload: { session_id: "session-1", item_id: "g1", label: "tools", status: "running", items: [patchItem("running")] },
+      payload: { session_id: "session-1", item_id: "g1", label: "tools", status: "running", items: [shellItem("running")] },
     });
     expect(fileTreeInvalidations()).toBe(0);
 
     emit(socket, {
       seq: 2,
       type: "tool_group_added",
-      payload: { session_id: "session-1", item_id: "g1", label: "tools", status: "running", items: [patchItem("completed")] },
+      payload: { session_id: "session-1", item_id: "g1", label: "tools", status: "running", items: [shellItem("completed")] },
     });
     expect(fileTreeInvalidations()).toBe(1);
 
@@ -248,8 +248,8 @@ describe("useLiveSessionEvents", () => {
         label: "tools",
         status: "completed",
         items: [
-          patchItem("completed"),
-          { text: "explore_workspace", metadata: { tool_name: "explore_workspace", call_id: "call-img", status: "completed" } },
+          shellItem("completed"),
+          { text: "read_media", metadata: { tool_name: "read_media", call_id: "call-img", status: "completed" } },
         ],
       },
     });

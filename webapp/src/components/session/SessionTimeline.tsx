@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { BotIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, TerminalIcon, WrenchIcon } from "lucide-react";
+import { BotIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, WrenchIcon } from "lucide-react";
 import { Accordion as AccordionPrimitive } from "radix-ui";
 import { useAutoScroll } from "../../hooks/useAutoScroll";
 import type { ConnectionState } from "../../store";
@@ -16,6 +16,7 @@ import type {
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
 import { Spinner } from "../ui/spinner";
+import { isKnownTool, toolIcons } from "./toolIcons";
 import {
   Collapsible,
   CollapsibleContent,
@@ -449,19 +450,6 @@ function stringValue(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-const KNOWN_TOOL_NAMES = new Set([
-  "apply_patch",
-  "ask_user",
-  "explore_workspace",
-  "read_media",
-  "read_web_url",
-  "replace_in_file",
-  "shell",
-  "sub_agent",
-  "web_search",
-  "write_file",
-]);
-
 function normalizeToolNameCandidate(value: string | undefined): string | undefined {
   if (!value) return undefined;
   return value.trim().toLowerCase().replace(/[\s-]+/g, "_");
@@ -482,7 +470,7 @@ function toolNameFromText(text: string): string | undefined {
 }
 
 function knownToolName(value: string | undefined): string | undefined {
-  return value && KNOWN_TOOL_NAMES.has(value) ? value : undefined;
+  return value && isKnownTool(value) ? value : undefined;
 }
 
 function toolNameFor(entry: TimelineToolGroupEntry, groupLabel: string) {
@@ -498,16 +486,12 @@ function toolNameFor(entry: TimelineToolGroupEntry, groupLabel: string) {
 
 function friendlyToolName(toolName: string) {
   const labels: Record<string, string> = {
-    apply_patch: "Edit",
     ask_user: "Ask user",
-    explore_workspace: "Explore",
     read_media: "Read media",
     read_web_url: "Read webpage",
-    replace_in_file: "Update",
     shell: "Command",
     sub_agent: "Ask agent",
     web_search: "Search web",
-    write_file: "Write",
   };
   const normalizedToolName = normalizeToolNameCandidate(toolName);
   return (normalizedToolName ? labels[normalizedToolName] : undefined) ?? labels[toolName] ?? (
@@ -526,14 +510,12 @@ function toolItemStatus(toolItem: TimelineToolGroupEntry): string | null {
   return null;
 }
 
-type ToolCategory = "read" | "search" | "list" | "shell" | "edit" | "sub-agent" | "question" | "other";
+type ToolCategory = "read" | "search" | "shell" | "sub-agent" | "question" | "other";
 
 function categorizeTool(toolName: string): ToolCategory {
-  if (["explore_workspace", "read_media", "read_web_url"].includes(toolName)) return "read";
-  if (["web_search", "grep", "glob", "search"].includes(toolName)) return "search";
-  if (["list", "ls"].includes(toolName)) return "list";
+  if (["read_media", "read_web_url"].includes(toolName)) return "read";
+  if (toolName === "web_search") return "search";
   if (toolName === "shell") return "shell";
-  if (["apply_patch", "write_file", "replace_in_file"].includes(toolName)) return "edit";
   if (toolName === "sub_agent") return "sub-agent";
   if (toolName === "ask_user") return "question";
   return "other";
@@ -543,14 +525,12 @@ function categoryCountItems(counts: Map<ToolCategory, number>): CountSummaryItem
   const labels: Record<ToolCategory, { singular: string; plural: string }> = {
     read: { singular: "read", plural: "reads" },
     search: { singular: "search", plural: "searches" },
-    list: { singular: "list", plural: "lists" },
     shell: { singular: "shell", plural: "shells" },
-    edit: { singular: "edit", plural: "edits" },
     "sub-agent": { singular: "agent", plural: "agents" },
     question: { singular: "question", plural: "questions" },
     other: { singular: "other", plural: "others" },
   };
-  return (["read", "search", "list", "shell", "edit", "sub-agent", "question", "other"] as ToolCategory[]).map((category) => ({
+  return (["read", "search", "shell", "sub-agent", "question", "other"] as ToolCategory[]).map((category) => ({
     key: category,
     count: counts.get(category) ?? 0,
     singular: labels[category].singular,
@@ -1042,7 +1022,7 @@ function inspectedImages(items: WorkItem[]): ToolImage[] {
     if (item.kind !== "tool_group") continue;
     for (const entry of toolEntriesForGroup(item)) {
       const name = normalizeToolNameCandidate(entry.label);
-      if (name !== "read_media" && name !== "explore_workspace") continue;
+      if (name !== "read_media") continue;
       const metadata = entry.entry.metadata;
       if (metadata?.success === false || entry.status === "failed") continue;
       const result = objectValue(metadata?.result);
@@ -1055,7 +1035,7 @@ function inspectedImages(items: WorkItem[]): ToolImage[] {
   return images;
 }
 
-export type LastWorkIntent = { text: string; isShell: boolean };
+export type LastWorkIntent = { text: string; toolName: string };
 
 function lastWorkIntent(items: WorkItem[]): LastWorkIntent | null {
   for (let i = items.length - 1; i >= 0; i -= 1) {
@@ -1064,25 +1044,25 @@ function lastWorkIntent(items: WorkItem[]): LastWorkIntent | null {
     const entries = toolEntriesForGroup(item);
     for (let j = entries.length - 1; j >= 0; j -= 1) {
       const entry = entries[j];
-      const isShell = normalizeToolNameCandidate(entry.label) === "shell";
+      const toolName = normalizeToolNameCandidate(entry.label) ?? entry.label;
       const args = objectValue(entry.entry.metadata?.arguments);
       const intent = (stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent))?.trim();
-      if (isShell) {
+      if (toolName === "shell") {
         const text = intent || stringValue(entry.entry.metadata?.command) || stringValue(args?.command);
-        if (text?.trim()) return { text: text.trim().split("\n")[0], isShell: true };
+        if (text?.trim()) return { text: text.trim().split("\n")[0], toolName };
         continue;
       }
-      if (intent) return { text: intent, isShell: false };
+      if (intent) return { text: intent, toolName };
       const subtitle = toolSubtitle(entry)?.split("\n")[0]?.trim();
       const target = subtitle ? (/[\\/]/.test(subtitle) && !/\s/.test(subtitle) ? baseName(subtitle) : subtitle) : "";
-      return { text: target ? `${entry.displayLabel} ${target}` : entry.displayLabel, isShell: false };
+      return { text: target ? `${entry.displayLabel} ${target}` : entry.displayLabel, toolName };
     }
   }
   return null;
 }
 
 function WorkingIntentTicker({ intent, faded }: { intent: LastWorkIntent; faded: boolean }) {
-  const Icon = intent.isShell ? TerminalIcon : WrenchIcon;
+  const Icon = isKnownTool(intent.toolName) ? toolIcons[intent.toolName] : WrenchIcon;
   return (
     <span
       className={cn(

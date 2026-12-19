@@ -3,7 +3,6 @@ import {
   FileCode2Icon,
   MinusIcon,
   PlusIcon,
-  XCircleIcon,
 } from "lucide-react";
 import {
   useCallback,
@@ -16,7 +15,6 @@ import {
   type UIEvent,
 } from "react";
 import { cn } from "@/lib/utils";
-import type { ApplyPatchToolMetadata } from "../../types";
 import { Badge } from "../ui/badge";
 import {
   Card,
@@ -90,8 +88,6 @@ type DiffLine = {
   newNumber: number | null;
 };
 
-type DiffLineNumber = { old: number | null; new: number | null };
-
 type ParsedDiff = {
   lines: DiffLine[];
   blocks: DiffBlock[];
@@ -134,46 +130,18 @@ type InlinePart = {
 const OPERATION_LABELS: Record<string, string> = {
   create_file: "Created",
   update_file: "Updated",
-  delete_file: "Deleted",
   move_file: "Moved",
 };
 
-const FAILED_OPERATION_LABELS: Record<string, string> = {
-  create_file: "Create failed",
-  update_file: "Update failed",
-  delete_file: "Delete failed",
-  move_file: "Move failed",
-};
-
-/**
- * Tools whose completed metadata is rendered with the git-diff layout. The
- * Python side (`agent/tool_display.py::_display_apply_patch_result`) routes
- * `apply_patch`, `replace_in_file`, and `write_file` through
- * `display.patch_result(...)`, which populates `path` + `diff` on the metadata
- * for all three. Callers should keep this set aligned with the Python
- * `_PATCH_DISPLAY_TOOL_NAMES` constant.
- */
-export const FILE_EDIT_TOOL_NAMES: ReadonlySet<string> = new Set([
-  "apply_patch",
-  "replace_in_file",
-  "write_file",
-]);
-
-export function isApplyPatchToolMetadata(
-  metadata: ApplyPatchToolMetadata | undefined,
-): metadata is ApplyPatchToolMetadata {
-  return Boolean(
-    metadata?.tool_name &&
-      FILE_EDIT_TOOL_NAMES.has(metadata.tool_name) &&
-      metadata.path,
-  );
-}
-
 export function GitDiffResult({
-  metadata,
+  path,
+  diff,
+  operation,
   layout = "stacked",
 }: {
-  metadata: ApplyPatchToolMetadata;
+  path: string;
+  diff: string;
+  operation: string;
   layout?: GitDiffLayout;
 }) {
   const oldSplitScrollRef = useRef<HTMLDivElement | null>(null);
@@ -227,7 +195,7 @@ export function GitDiffResult({
     return () => {
       window.removeEventListener("resize", measureSplitPaneWidth);
     };
-  }, [layout, metadata.diff, metadata.path]);
+  }, [layout, diff, path]);
 
   useEffect(() => {
     if (layout !== "split") return;
@@ -240,21 +208,9 @@ export function GitDiffResult({
       newSplitScrollRef.current.scrollLeft = 0;
       newSplitScrollRef.current.scrollTop = 0;
     }
-  }, [layout, metadata.diff, metadata.path]);
+  }, [layout, diff, path]);
 
-  if (isSuccessfulDeleteFile(metadata)) {
-    return <DeletedFileResult metadata={metadata} />;
-  }
-
-  const parsed = parseV4aDiff(
-    metadata.diff ?? "",
-    metadata.operation,
-    metadata.diff_line_numbers,
-  );
-  const operationLabel = operationLabelFor(metadata);
-  const statusLabel = metadata.success === false ? "Failed" : "Done";
-  const title = titleFor(metadata);
-  const fileCountLabel = fileCountDescription(metadata);
+  const parsed = parseGitDiff(diff);
   const contentBlocks = stripDiffHeaderBlocks(parsed.blocks);
   const visibleBlocks =
     contentBlocks.length > 0
@@ -267,7 +223,7 @@ export function GitDiffResult({
     <Card
       size="sm"
       data-git-diff-result
-      data-status={metadata.success === false ? "failed" : "done"}
+      data-status="done"
       data-layout={layout}
     >
       <CardHeader className="items-center">
@@ -277,51 +233,31 @@ export function GitDiffResult({
           </span>
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="truncate font-mono" data-git-diff-title>
-              <CardTitle>{title}</CardTitle>
+              <CardTitle>{path}</CardTitle>
             </div>
-            <CardDescription>
-              <span className="flex flex-wrap items-center gap-2 text-xs">
-                {[operationLabel, fileCountLabel, metadata.detail]
-                  .filter((part): part is string => Boolean(part))
-                  .map((part, index) => (
-                    <span key={`${index}-${part}`} className="inline-flex items-center gap-2">
-                      {index > 0 ? (
-                        <span aria-hidden="true" className="size-1 rounded-full bg-muted-foreground" />
-                      ) : null}
-                      <span>{part}</span>
-                    </span>
-                  ))}
-              </span>
-            </CardDescription>
+            <CardDescription>{OPERATION_LABELS[operation]}</CardDescription>
           </div>
         </div>
         <CardAction>
           <div className="flex items-center justify-end gap-2 font-mono">
-          <Badge
-            variant={metadata.success === false ? "destructive" : "secondary"}
-            size="meta"
-          >
-            {metadata.success === false ? (
-              <XCircleIcon data-icon="inline-start" />
-            ) : (
+            <Badge variant="secondary" size="meta">
               <CheckCircle2Icon data-icon="inline-start" />
-            )}
-            {statusLabel}
-          </Badge>
-          <div className="flex items-center gap-2" aria-label="Diff summary">
-            <span className="text-primary" data-diff-stat="added">
-              <Badge variant="outline" size="meta">
-                <PlusIcon data-icon="inline-start" />
-                {parsed.added}
-              </Badge>
-            </span>
-            <span className="text-destructive" data-diff-stat="removed">
-              <Badge variant="outline" size="meta">
-                <MinusIcon data-icon="inline-start" />
-                {parsed.removed}
-              </Badge>
-            </span>
-          </div>
+              Done
+            </Badge>
+            <div className="flex items-center gap-2" aria-label="Diff summary">
+              <span className="text-primary" data-diff-stat="added">
+                <Badge variant="outline" size="meta">
+                  <PlusIcon data-icon="inline-start" />
+                  {parsed.added}
+                </Badge>
+              </span>
+              <span className="text-destructive" data-diff-stat="removed">
+                <Badge variant="outline" size="meta">
+                  <MinusIcon data-icon="inline-start" />
+                  {parsed.removed}
+                </Badge>
+              </span>
+            </div>
           </div>
         </CardAction>
       </CardHeader>
@@ -334,7 +270,7 @@ export function GitDiffResult({
             layout === "split" ? "flex overflow-hidden" : "overflow-auto",
           )}
           role="region"
-          aria-label={`Diff for ${metadata.path ?? "file"}`}
+          aria-label={`Diff for ${path}`}
         >
           {layout === "split" ? (
             <div
@@ -371,13 +307,6 @@ export function GitDiffResult({
         </div>
         <div className="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted-foreground">
           <span>{footerLabel}</span>
-          {metadata.call_id ? (
-            <span className="max-w-64 truncate font-mono">
-              <Badge variant="ghost" size="meta">
-                {metadata.call_id}
-              </Badge>
-            </span>
-          ) : null}
         </div>
         </div>
       </CardContent>
@@ -385,121 +314,20 @@ export function GitDiffResult({
   );
 }
 
-function DeletedFileResult({ metadata }: { metadata: ApplyPatchToolMetadata }) {
-  const fileName = metadata.path ?? "Unknown file";
-
-  return (
-    <Card
-      size="sm"
-      data-git-diff-result="delete"
-      data-operation="delete_file"
-      data-status="done"
-    >
-      <CardContent>
-        <div className="flex min-h-11 items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            className={cn(FILE_ICON_CLASSES, "bg-destructive/10 text-destructive")}
-            aria-hidden="true"
-          >
-            <FileCode2Icon />
-          </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="truncate font-mono text-destructive line-through">
-              <CardTitle data-deleted-title>{fileName}</CardTitle>
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-none items-center justify-end gap-2 font-mono">
-          <Badge variant="secondary" size="meta">
-            <CheckCircle2Icon data-icon="inline-start" />
-            Done
-          </Badge>
-        </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function isSuccessfulDeleteFile(metadata: ApplyPatchToolMetadata): boolean {
-  const count =
-    typeof metadata.operation_count === "number" ? metadata.operation_count : 1;
-  return metadata.operation === "delete_file" && metadata.success !== false && count <= 1;
-}
-
-function operationLabelFor(metadata: ApplyPatchToolMetadata): string {
-  if (metadata.success === false) {
-    return FAILED_OPERATION_LABELS[metadata.operation ?? ""] ?? "Patch failed";
-  }
-  return OPERATION_LABELS[metadata.operation ?? ""] ?? metadata.operation ?? "Edited";
-}
-
-function titleFor(metadata: ApplyPatchToolMetadata): string {
-  const primaryPath = metadata.path ?? "Unknown file";
-  const affectedPaths = Array.isArray(metadata.affected_paths)
-    ? metadata.affected_paths.filter(
-        (path): path is string => typeof path === "string" && path.length > 0,
-      )
-    : [];
-  const paths = uniquePaths([primaryPath, ...affectedPaths]);
-  const count =
-    typeof metadata.operation_count === "number" &&
-    metadata.operation_count > paths.length
-      ? metadata.operation_count
-      : paths.length;
-  if (count <= 1 || paths.length <= 1) {
-    return primaryPath;
-  }
-  if (paths.length === 2 && count === 2) {
-    return `${paths[0]} + ${paths[1]}`;
-  }
-  const hiddenCount = Math.max(0, count - 2);
-  return `${paths[0]} + ${paths[1]}${
-    hiddenCount > 0 ? ` + ${hiddenCount} file${hiddenCount === 1 ? "" : "s"}` : ""
-  }`;
-}
-
-function fileCountDescription(metadata: ApplyPatchToolMetadata): string | null {
-  const count =
-    typeof metadata.operation_count === "number" ? metadata.operation_count : null;
-  return count && count > 1 ? `${count} files` : null;
-}
-
-function uniquePaths(paths: string[]): string[] {
-  const seen = new Set<string>();
-  const unique: string[] = [];
-  for (const path of paths) {
-    if (seen.has(path)) {
-      continue;
-    }
-    seen.add(path);
-    unique.push(path);
-  }
-  return unique;
-}
-
-function parseV4aDiff(
-  diff: string,
-  operation: string | undefined,
-  lineNumbers: DiffLineNumber[] | undefined,
-): ParsedDiff {
-  // The apply_patch tool uses V4A diffs rather than unified git patches. Map
-  // those compact +/-/context lines into a git-diff-like view.
+function parseGitDiff(diff: string): ParsedDiff {
   const lines = diff.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
   if (lines.length > 0 && lines.at(-1) === "") {
     lines.pop();
   }
 
   let oldNumber = 1;
-  let newNumber = operation === "delete_file" ? 0 : 1;
+  let newNumber = 1;
   let added = 0;
   let removed = 0;
   let hunks = 0;
 
   const parsedLines: DiffLine[] = lines.map((rawLine, index) => {
     const key = `${index}-${rawLine}`;
-    const metadataLineNumber = lineNumbers?.[index];
     if (rawLine.startsWith("@@")) {
       hunks += 1;
       const hunkMatch = rawLine.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
@@ -543,8 +371,8 @@ function parseV4aDiff(
         key,
         kind: "added",
         text: rawLine.slice(1),
-        oldNumber: metadataLineNumber?.old ?? null,
-        newNumber: metadataLineNumber?.new ?? (newNumber > 0 ? newNumber : null),
+        oldNumber: null,
+        newNumber: newNumber > 0 ? newNumber : null,
       };
       newNumber += 1;
       return line;
@@ -555,8 +383,8 @@ function parseV4aDiff(
         key,
         kind: "removed",
         text: rawLine.slice(1),
-        oldNumber: metadataLineNumber?.old ?? oldNumber,
-        newNumber: metadataLineNumber?.new ?? null,
+        oldNumber: oldNumber,
+        newNumber: null,
       };
       oldNumber += 1;
       return line;
@@ -566,8 +394,8 @@ function parseV4aDiff(
         key,
         kind: "context",
         text: rawLine.slice(1),
-        oldNumber: metadataLineNumber?.old ?? oldNumber,
-        newNumber: metadataLineNumber?.new ?? (newNumber > 0 ? newNumber : null),
+        oldNumber: oldNumber,
+        newNumber: newNumber > 0 ? newNumber : null,
       };
       oldNumber += 1;
       newNumber += 1;
