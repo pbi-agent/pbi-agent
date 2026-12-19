@@ -1,7 +1,1 @@
-- [x] Inspect usage data and dashboard controls
-- [x] Build token trends and separate tables
-- [x] Test and rebuild dashboard
-- [x] Add model and token stacks, shared filters and activity cards; validate API and web build.
-- [x] Separate token and model palettes.
-- [x] Add and validate chart bar tooltips.
-- [x] Add workspace-safe All Runs session shortcuts and verify navigation.
+- [x] Render Mermaid fences with Pele and verify reference session.

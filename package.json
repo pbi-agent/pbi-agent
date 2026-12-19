@@ -30,6 +30,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^1.11.0",
     "material-icon-theme": "^5.35.0",
+    "pele": "^1.13.0",
     "radix-ui": "^1.4.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",

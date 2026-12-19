@@ -64,3 +64,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Separated model and token palettes. Chromium verified six distinct rendered colors; 1,001 web tests passed, then 8 dashboard tests, lint, types and build after fallback refinement. [verified 2026-12-19]
 - Added dashboard bar hover/focus tooltips. Chromium verified edge positioning at 375/1100px; 1,003 web tests, lint, typecheck and build passed. [verified 2026-12-19]
 - All Runs links to sessions in the active workspace. Chromium desktop/mobile, 2,622 Python tests (11 skipped), static checks and build passed; 1,005 web tests passed on rerun after known SessionPage line-jump flake. [verified 2026-12-19]
+- Mermaid fences use lazy Pele with source fallback. Chromium rendered all nine reference diagrams at 375px without page overflow; 1,007 web tests, lint, types and build passed. [verified 2026-12-19]
