@@ -563,7 +563,16 @@ class RunSessionDetailResponse(BaseModel):
 # -- Dashboard / observability aggregation --------------------------------
 
 
+class DailyModelUsage(BaseModel):
+    model: str | None
+    tokens: int
+
+
 class DailyBucketModel(BaseModel):
+    models: list[DailyModelUsage]
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int
     date: str
     runs: int
     tokens: int
@@ -606,6 +615,7 @@ class DashboardStatsResponse(BaseModel):
 
 
 class AllRunsRunModel(RunSessionModel):
+    can_open_session: bool
     session_title: str | None = None
 
 

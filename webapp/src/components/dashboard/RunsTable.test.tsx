@@ -1,19 +1,18 @@
 import { screen } from "@testing-library/react";
+import { Route, Routes } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchAllRuns, fetchRunFilterValues } from "../../api";
+import { fetchAllRuns, fetchRunDetail } from "../../api";
 import { renderWithProviders } from "../../test/render";
 import type { AllRunsRun } from "../../types";
 import { RunsTable } from "./RunsTable";
 
 vi.mock("../../api", () => ({
   fetchAllRuns: vi.fn(),
-  fetchRunFilterValues: vi.fn(),
+  fetchRunDetail: vi.fn(),
 }));
 
 const fetchAllRunsMock = vi.mocked(fetchAllRuns);
-const fetchRunFilterValuesMock = vi.mocked(fetchRunFilterValues);
-
 function makeRun(overrides: Partial<AllRunsRun> = {}): AllRunsRun {
   return {
     run_session_id: "run-1",
@@ -43,20 +42,17 @@ function makeRun(overrides: Partial<AllRunsRun> = {}): AllRunsRun {
     error_count: 0,
     metadata: {},
     session_title: "Dashboard run",
+    can_open_session: true,
     ...overrides,
   };
 }
 
 describe("RunsTable", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     fetchAllRunsMock.mockResolvedValue({
       runs: [makeRun()],
       total_count: 1,
-    });
-    fetchRunFilterValuesMock.mockResolvedValue({
-      statuses: ["completed", "failed", "started"],
-      providers: ["anthropic", "openai"],
-      models: ["claude-4", "gpt-4.1"],
     });
   });
 
@@ -72,20 +68,50 @@ describe("RunsTable", () => {
     expect(status?.closest("[data-run-id]")).toHaveAttribute("data-run-id", "run-1");
   });
 
-  it("loads filter options from the distinct database values endpoint", async () => {
+  it("opens the linked session without triggering run details", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RunsTable startDate="2026-05-01" endDate="2026-05-14T23:59:59" scope="workspace" />);
-
-    await user.click(await screen.findByRole("combobox", { name: "Provider filter" }));
-    expect(await screen.findByRole("option", { name: "anthropic" })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-
-    await user.click(screen.getByRole("combobox", { name: "Model filter" }));
-    expect(await screen.findByRole("option", { name: "claude-4" })).toBeInTheDocument();
-    expect(fetchRunFilterValuesMock).toHaveBeenCalledWith({
-      start_date: "2026-05-01",
-      end_date: "2026-05-14T23:59:59",
-      scope: "workspace",
+    fetchAllRunsMock.mockResolvedValue({
+      runs: [makeRun({ session_id: "session #1" })],
+      total_count: 1,
     });
+    renderWithProviders(
+      <Routes>
+        <Route path="/dashboard" element={<RunsTable scope="workspace" />} />
+        <Route path="/sessions/:sessionId" element={<h1>Session page</h1>} />
+      </Routes>,
+      { route: "/dashboard" },
+    );
+    const link = await screen.findByRole("link", { name: "Open session: Dashboard run" });
+    expect(link).toHaveAttribute("href", "/sessions/session%20%231");
+    await user.click(link);
+    expect(await screen.findByRole("heading", { name: "Session page" })).toBeVisible();
+    expect(fetchRunDetail).not.toHaveBeenCalled();
   });
+
+  it("links untitled sessions but skips unavailable sessions in global results", async () => {
+    fetchAllRunsMock.mockResolvedValue({
+      runs: [
+        makeRun({ session_title: null }),
+        makeRun({ run_session_id: "run-2", can_open_session: false }),
+        makeRun({ run_session_id: "run-3", session_id: null }),
+      ],
+      total_count: 3,
+    });
+    renderWithProviders(<RunsTable scope="global" />);
+    expect(await screen.findByRole("link")).toHaveAccessibleName("Open session: session-1");
+  });
+
+  it("sorts by token count and opens the scoped run detail", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchRunDetail).mockResolvedValue({ run: makeRun(), events: [], child_runs: [] });
+    renderWithProviders(<RunsTable scope="global" />);
+    await user.click(await screen.findByRole("button", { name: "In tokens" }));
+    expect(fetchAllRunsMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort_by: "input_tokens", sort_dir: "desc" }),
+    );
+    await user.click(await screen.findByText("Dashboard run"));
+    expect(await screen.findByRole("dialog", { name: "Run Detail" })).toBeInTheDocument();
+    expect(fetchRunDetail).toHaveBeenCalledWith("run-1", "global");
+  });
+
 });

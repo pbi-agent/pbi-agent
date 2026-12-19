@@ -14148,6 +14148,16 @@ def test_dashboard_stats_returns_aggregated_overview(tmp_path, monkeypatch) -> N
 
     with TestClient(app) as client:
         response = client.get("/api/dashboard/stats")
+        assert client.get("/api/dashboard/stats?model=other").json()["daily"] == []
+        assert (
+            client.get("/api/dashboard/stats?provider=other").json()["breakdown"] == []
+        )
+        assert (
+            client.get("/api/dashboard/stats?status=failed").json()["overview"][
+                "total_runs"
+            ]
+            == 0
+        )
 
     assert response.status_code == 200
     payload = response.json()
@@ -14167,7 +14177,7 @@ def test_dashboard_stats_returns_aggregated_overview(tmp_path, monkeypatch) -> N
     assert payload["breakdown"][0]["model"] == "gpt-5.4"
     assert payload["breakdown"][0]["run_count"] == 1
 
-    assert len(payload["daily"]) >= 1
+    assert payload["daily"][0]["models"] == [{"model": "gpt-5.4", "tokens": 150}]
 
 
 def test_dashboard_stats_global_scope_includes_other_workspaces(
@@ -14205,6 +14215,9 @@ def test_dashboard_stats_global_scope_includes_other_workspaces(
         global_response = client.get("/api/dashboard/stats?scope=global")
         assert global_response.status_code == 200
         assert global_response.json()["overview"]["total_runs"] == 1
+        other_run = client.get("/api/runs?scope=global").json()["runs"][0]
+        assert other_run["can_open_session"] is False
+        assert "session_directory" not in other_run
 
 
 def test_list_all_runs_returns_paginated_runs(tmp_path, monkeypatch) -> None:
@@ -14244,6 +14257,11 @@ def test_list_all_runs_returns_paginated_runs(tmp_path, monkeypatch) -> None:
         assert payload["total_count"] == 5
         assert len(payload["runs"]) == 2
         assert payload["runs"][0]["session_title"] == "Paginated test"
+        assert payload["runs"][0]["can_open_session"] is True
+        assert (
+            client.get("/api/runs?scope=global").json()["runs"][0]["can_open_session"]
+            is True
+        )
         assert all(run["reasoning_effort"] == "high" for run in payload["runs"])
 
         response = client.get("/api/runs?status=completed")

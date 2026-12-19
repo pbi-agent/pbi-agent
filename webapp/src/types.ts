@@ -1,4 +1,5 @@
 import type {
+  DailyBucketModel,
   AgentCandidateViewModel,
   AgentCandidatesResponse,
   AgentInstallResponse,
@@ -864,13 +865,7 @@ export type RunDetail = {
 
 // -- Dashboard / Observability Aggregation --------------------------------
 
-export type DailyBucket = {
-  date: string;
-  runs: number;
-  tokens: number;
-  cost: number;
-  errors: number;
-};
+export type DailyBucket = DailyBucketModel;
 
 export type ProviderBreakdown = {
   provider: string | null;
@@ -907,6 +902,7 @@ export type DashboardStatsPayload = {
 };
 
 export type AllRunsRun = RunSession & {
+  can_open_session: boolean;
   session_title: string | null;
 };
 

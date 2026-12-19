@@ -431,6 +431,9 @@ class SavedSessionsMixin:
         *,
         start_date: str | None = None,
         end_date: str | None = None,
+        status: str | None = None,
+        provider: str | None = None,
+        model: str | None = None,
         global_scope: bool = False,
     ) -> dict[str, Any]:
         directory = None if global_scope else self._directory_key
@@ -439,6 +442,9 @@ class SavedSessionsMixin:
                 directory=directory,
                 start_date=start_date,
                 end_date=end_date,
+                status=status,
+                provider=provider,
+                model=model,
             )
 
     def list_all_runs(
@@ -474,7 +480,9 @@ class SavedSessionsMixin:
         runs: list[dict[str, Any]] = []
         for row in rows:
             run_dict = dict(row)
-            session_title = run_dict.pop("session_title", None)
+            run_dict["can_open_session"] = (
+                run_dict.pop("session_directory") == self._directory_key
+            )
             # Deserialise metadata_json → metadata
             raw_meta = cast(str | None, run_dict.pop("metadata_json", "{}"))
             metadata = _deserialize_json_field(raw_meta)
@@ -489,7 +497,6 @@ class SavedSessionsMixin:
                 )
             # Drop the autoincrement id; it's an internal detail.
             run_dict.pop("id", None)
-            run_dict["session_title"] = session_title
             runs.append(run_dict)
         return {"runs": runs, "total_count": total_count}
 
