@@ -274,7 +274,8 @@ def run_single_turn(
     settings = runtime.settings
     session_start = time.monotonic()
     prompt_text = prompt
-    active_command = _extract_active_command(prompt)
+    workspace = (workspace_root or Path.cwd()).resolve()
+    active_command = _extract_active_command(prompt, workspace)
     if active_command is not None:
         runtime = _runtime_for_active_command(runtime, active_command)
         settings = runtime.settings
@@ -287,7 +288,6 @@ def run_single_turn(
     active_command_sub_agent_names = (
         active_command.sub_agents if active_command is not None else None
     )
-    workspace = (workspace_root or Path.cwd()).resolve()
     explicit_skill_names = extract_explicit_skill_names(prompt_text)
     explicit_agent_names = extract_explicit_agent_names(prompt_text)
     turn_instructions = _turn_instructions(
@@ -853,7 +853,7 @@ def run_session_loop(
                     display.session_usage(session_usage)
                     provider_history_include_tool_history = False
                     continue
-                active_command = _extract_active_command(user_input)
+                active_command = _extract_active_command(user_input, workspace)
                 active_command_instructions = (
                     active_command.instructions if active_command is not None else None
                 )

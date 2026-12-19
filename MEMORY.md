@@ -70,3 +70,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Removed interactive clarification guidance from generated prompts without changing tool availability. Prompt/session tests and Python static checks passed. [verified 2026-12-19]
 - Web chat prompt mentions fenced Mermaid diagrams. 77 prompt tests and diff check passed. [verified 2026-12-19]
 - Restored reader context alongside Mermaid rendering; 77 prompt tests passed. [verified 2026-12-19]
+- Slash commands resolve in the session workspace for both runtimes. Both conflicting-directory regressions failed before the fix; 198 tests and Python static checks passed. [verified 2026-12-19]

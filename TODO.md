@@ -1,3 +1,2 @@
-- [x] Remove ask_user prompt guidance and verify interactive availability
-- [x] Mention Mermaid rendering in web chat prompt
-- [x] Restore explicit web chat reader context
+- [x] Investigate /commit prompt loading in current session
+- [x] Resolve slash commands against the session workspace and verify provider instructions

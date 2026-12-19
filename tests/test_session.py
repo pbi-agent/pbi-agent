@@ -1728,7 +1728,9 @@ def test_run_single_turn_uses_command_specific_instructions_for_full_turn(
     display = _DisplaySpy()
     settings = Settings(api_key="test-key", provider="openai", max_tool_workers=3)
     monotonic_values = iter([10.0, 13.5])
-    _write_command(tmp_path, "plan", "Plan before coding.")
+    _write_command(tmp_path, "plan", "Wrong workspace.")
+    workspace = tmp_path / "project"
+    _write_command(workspace, "plan", "Plan before coding.")
 
     monkeypatch.setattr(
         "pbi_agent.agent.session._open_runtime_provider",
@@ -1739,7 +1741,9 @@ def test_run_single_turn_uses_command_specific_instructions_for_full_turn(
         lambda: next(monotonic_values),
     )
 
-    run_single_turn("/plan inspect the workspace", settings, display)
+    run_single_turn(
+        "/plan inspect the workspace", settings, display, workspace_root=workspace
+    )
 
     assert provider.request_calls[0]["user_message"] == "/plan inspect the workspace"
     assert provider.request_calls[0]["instructions"] is not None
@@ -4574,14 +4578,16 @@ def test_run_session_loop_keeps_command_alias_and_uses_turn_specific_instruction
     provider = _ChatProviderStub()
     display = _SessionDisplaySpy(["/plan draft the approach", "quit"])
     settings = Settings(api_key="test-key", provider="openai", max_tool_workers=2)
-    _write_command(tmp_path, "plan", "Plan before coding.")
+    _write_command(tmp_path, "plan", "Wrong workspace.")
+    workspace = tmp_path / "project"
+    _write_command(workspace, "plan", "Plan before coding.")
 
     monkeypatch.setattr(
         "pbi_agent.agent.session._open_runtime_provider",
         _stub_runtime_provider(provider),
     )
 
-    exit_code = run_session_loop(settings, display)
+    exit_code = run_session_loop(settings, display, workspace_root=workspace)
 
     assert exit_code == 0
     assert provider.request_messages == ["/plan draft the approach"]

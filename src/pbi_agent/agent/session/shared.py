@@ -149,13 +149,13 @@ def _runtime_from_provider(provider: Provider) -> ResolvedRuntime:
     return _runtime_from_settings(provider.settings)
 
 
-def _extract_active_command(value: str) -> CommandConfig | None:
+def _extract_active_command(value: str, workspace: Path) -> CommandConfig | None:
     stripped = value.strip()
     if not stripped.startswith("/"):
         return None
     head = stripped.split(maxsplit=1)[0]
     try:
-        command = find_command_config_by_alias(head)
+        command = find_command_config_by_alias(head, workspace=workspace)
     except Exception:
         return None
     return command
