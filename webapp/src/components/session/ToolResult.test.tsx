@@ -164,7 +164,7 @@ describe("ToolResult", () => {
       expect(screen.getByText("Shell command is still running")).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Stop running shell command" }),
-      ).toHaveTextContent("Interrupt");
+      ).toHaveTextContent("Stop");
 
       await user.click(
         screen.getByRole("button", { name: "Stop running shell command" }),

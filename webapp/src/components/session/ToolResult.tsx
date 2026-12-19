@@ -165,7 +165,7 @@ function ShellToolResult({
             ) : (
               <SquareIcon data-icon="inline-start" aria-hidden="true" className="fill-current" />
             )}
-            {interrupting ? "Stopping…" : "Interrupt"}
+            {interrupting ? "Stopping…" : "Stop"}
           </Button>
         ) : null
       }

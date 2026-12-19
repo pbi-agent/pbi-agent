@@ -1,2 +1,1 @@
-- [x] Diagnose and fix macOS workspace picker crash
-- [x] Validate picker and server behavior
+- [x] Align background task button labels and validate.
