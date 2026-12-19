@@ -56,3 +56,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Working ticker and generic tool results use per-tool icons. 992 web tests passed; after static lookup refinement, 122 targeted tests, lint, typecheck and build passed. [verified 2026-12-19]
 - Frontend recognizes only the six registered built-ins; Git preview no longer depends on file-edit tool metadata. 981 web tests, lint, typecheck and build passed. [verified 2026-12-19]
 - Resolved #509 conflicts by rebuilding combined assets with Bun 1.4.4. Asset references, catalog comparison and 176 Python tests passed. [verified 2026-12-19]
+- Background task cards keep expanded output mounted through terminal states and guard against stale polling. Chromium focus, scroll and reduced motion, 993 web tests, lint, typecheck and build passed. [verified 2026-12-19]
+- Final task output retries after 1, 2 and 4 seconds, then offers manual retry. Reproduced both failures before fix; 995 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
+- Restored task card edits from session history after worktree deletion. 995 web tests, lint, typecheck, build and asset checks passed. [verified 2026-12-19]

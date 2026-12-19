@@ -12,6 +12,7 @@ import { getBackgroundTaskOutput } from "../../api";
 import type { BackgroundTask, BackgroundTaskOutput } from "../../types";
 import { cn } from "../../lib/utils";
 import { Badge } from "../ui/badge";
+import { Card } from "../ui/card";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
@@ -31,11 +32,12 @@ export const FINISHED_PAGE_SIZE = 10;
 const PRE_CLASS_NAME =
   "m-0 max-h-80 overflow-auto rounded-sm border border-border bg-muted px-3 py-2 font-mono text-xs leading-normal break-words whitespace-pre-wrap text-foreground";
 
-const ROW_CLASS_NAME =
-  "flex min-w-0 items-center gap-2 rounded-md bg-muted/50 px-2 py-1.5 transition-colors hover:bg-muted";
+const ENTER_CLASS_NAME = "motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200";
+
+const ROW_CLASS_NAME = "flex min-w-0 items-center gap-2 px-3";
 
 const ROW_BUTTON_CLASS_NAME =
-  "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default";
+  "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-sm text-left outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default";
 
 const OUTCOME_VARIANT = {
   failed: "failed",
@@ -101,10 +103,12 @@ function OutcomeBadge({ task }: { task: BackgroundTask }) {
       ? ` · exit ${task.exit_code}`
       : "";
   return (
-    <Badge variant={OUTCOME_VARIANT[task.status]} size="meta" data-task-outcome={task.status}>
-      {OUTCOME_LABEL[task.status]}
-      {exit}
-    </Badge>
+    <span className={ENTER_CLASS_NAME}>
+      <Badge variant={OUTCOME_VARIANT[task.status]} size="meta" data-task-outcome={task.status}>
+        {OUTCOME_LABEL[task.status]}
+        {exit}
+      </Badge>
+    </span>
   );
 }
 
@@ -114,6 +118,85 @@ function ModeBadge({ task }: { task: BackgroundTask }) {
     <Badge variant="outline" size="meta" data-task-mode-badge="">
       Background
     </Badge>
+  );
+}
+
+const FINAL_RETRY_DELAYS_MS = [1000, 2000, 4000];
+
+function TaskOutput({ sessionId, task }: { sessionId: string | null; task: BackgroundTask }) {
+  const [output, setOutput] = useState<BackgroundTaskOutput>();
+  const [error, setError] = useState<{ message: string; exhausted: boolean }>();
+  const [retry, setRetry] = useState(0);
+  const { task_id: taskId, status } = task;
+
+  useEffect(() => {
+    if (!sessionId) return;
+    let cancelled = false;
+    let attempts = 0;
+    let timer: number | undefined;
+    const refresh = async () => {
+      let delay: number | undefined = 1000;
+      try {
+        const result = await getBackgroundTaskOutput(sessionId, taskId);
+        if (cancelled) return;
+        setOutput(result);
+        setError(undefined);
+        if (status !== "running") return;
+      } catch (reason) {
+        if (cancelled) return;
+        if (status !== "running") delay = FINAL_RETRY_DELAYS_MS[attempts++];
+        setError({
+          message: reason instanceof Error ? reason.message : String(reason),
+          exhausted: delay === undefined,
+        });
+      }
+      if (delay !== undefined) timer = window.setTimeout(() => void refresh(), delay);
+    };
+    void refresh();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [sessionId, taskId, status, retry]);
+
+  return (
+    <>
+      <span className="text-xs font-medium text-muted-foreground">Input</span>
+      <pre className={cn(PRE_CLASS_NAME, "max-h-40")} data-stream="input">
+        {task.command}
+      </pre>
+      <span className="text-xs font-medium text-muted-foreground">Output</span>
+      {output ? (
+        <>
+          <pre className={PRE_CLASS_NAME} data-stream="stdout">{output.stdout || "(no stdout)"}</pre>
+          {output.stderr ? (
+            <pre className={cn(PRE_CLASS_NAME, "text-destructive")} data-stream="stderr">
+              {output.stderr}
+            </pre>
+          ) : null}
+        </>
+      ) : !error ? (
+        <span className="text-xs text-muted-foreground">Loading output…</span>
+      ) : null}
+      {error ? (
+        <div className="flex items-center gap-2">
+          <span role="alert" className="text-xs text-destructive">{error.message}</span>
+          {error.exhausted ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                setError(undefined);
+                setRetry((value) => value + 1);
+              }}
+            >
+              Retry output
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -140,7 +223,7 @@ function TaskGroup({
           >
             <ChevronRightIcon
               aria-hidden="true"
-              className="size-3 shrink-0 transition-transform data-[open=true]:rotate-90"
+              className="size-3 shrink-0 motion-safe:transition-transform data-[open=true]:rotate-90"
               data-open={open ? "true" : "false"}
             />
             <span>{label}</span>
@@ -149,8 +232,8 @@ function TaskGroup({
             </span>
           </button>
         </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="flex min-w-0 flex-col gap-1.5">{children}</div>
+        <CollapsibleContent animated>
+          <div className="flex min-w-0 flex-col gap-3 px-1 py-1">{children}</div>
         </CollapsibleContent>
       </section>
     </Collapsible>
@@ -168,50 +251,38 @@ export function BackgroundTasksPanel({
   const navigate = useNavigate();
   const { running, finished } = groupTasks(tasks);
   const now = useNow(running.length > 0);
-  const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
-  const [outputs, setOutputs] = useState<Record<string, BackgroundTaskOutput>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [openRows, setOpenRows] = useState<Map<string, "live" | "history">>(() => new Map());
+  const [liveOrder, setLiveOrder] = useState<Map<string, number>>(() => new Map());
   const [showAllFinished, setShowAllFinished] = useState(false);
+
+  // Keep the same keyed siblings while reading output. Reordering around a focused
+  // card can move its DOM node and drop focus even if its own index doesn't change.
+  const isPinned = (task: BackgroundTask) => openRows.get(task.task_id) === "live";
+  const pinned = finished.filter(isPinned);
+  const history = finished.filter((task) => !isPinned(task));
+  const active = [...running, ...pinned];
+  if (active.some(isPinned)) {
+    const position = (task: BackgroundTask) => liveOrder.get(task.task_id) ?? liveOrder.size;
+    active.sort((a, b) => position(a) - position(b));
+  }
+  const activeLabel = pinned.length === 0 ? "Running" : running.length ? "Running & open" : "Open";
 
   const elapsedFor = (task: BackgroundTask) =>
     task.status === "running"
       ? Math.max(task.elapsed_seconds, now / 1000 - task.started_at)
       : task.elapsed_seconds;
 
-  const loadOutput = async (taskId: string) => {
-    if (!sessionId) return;
-    try {
-      const result = await getBackgroundTaskOutput(sessionId, taskId);
-      setOutputs((prev) => ({ ...prev, [taskId]: result }));
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[taskId];
-        return next;
-      });
-    } catch (error) {
-      setErrors((prev) => ({
-        ...prev,
-        [taskId]: error instanceof Error ? error.message : String(error),
-      }));
+  const toggleRow = (task: BackgroundTask, next: boolean) => {
+    if (next && task.status === "running") {
+      setLiveOrder(new Map(active.map((row, index) => [row.task_id, index])));
     }
-  };
-
-  const toggleRow = (taskId: string, next: boolean) => {
     setOpenRows((prev) => {
-      const copy = new Set(prev);
-      if (next) copy.add(taskId);
-      else copy.delete(taskId);
+      const copy = new Map(prev);
+      if (next) copy.set(task.task_id, task.status === "running" ? "live" : "history");
+      else copy.delete(task.task_id);
       return copy;
     });
-    if (next) void loadOutput(taskId);
   };
-
-  // Refresh expanded outputs while tasks run or change status.
-  const statusKey = tasks.map((t) => `${t.task_id}:${t.status}`).join("|");
-  useEffect(() => {
-    openRows.forEach((taskId) => void loadOutput(taskId));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusKey, running.length > 0 ? now : 0]);
 
   const renderStop = (task: BackgroundTask) =>
     task.status === "running" ? (
@@ -234,132 +305,105 @@ export function BackgroundTasksPanel({
     </span>
   );
 
-  const renderSubAgentRow = (task: BackgroundTask, subAgentId: string) => {
+  const renderRow = (task: BackgroundTask) => {
+    const isOpen = openRows.has(task.task_id);
     const title = taskTitle(task);
-    return (
-      <div
-        key={task.task_id}
-        className={ROW_CLASS_NAME}
-        data-task-row={task.task_id}
-        data-task-mode={isBackgroundMode(task) ? "background" : "foreground"}
-      >
-        <button
-          type="button"
-          className={ROW_BUTTON_CLASS_NAME}
-          aria-label={`Open ${title} agent session`}
-          disabled={!sessionId}
-          data-background-sub-agent
-          onClick={() => {
-            if (sessionId) {
-              void navigate(
-                `/sessions/${encodeURIComponent(sessionId)}/sub-agents/${encodeURIComponent(subAgentId)}`,
-              );
-            }
-          }}
-        >
-          <BotIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate text-sm" title={task.command}>
-            {title}
-          </span>
-          <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+    const agentId = task.kind === "sub_agent" ? task.sub_agent_id : null;
+    const summary = (
+      <>
+        <span className="flex w-full min-w-0 items-center gap-2">
+          {agentId ? (
+            <BotIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : (
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform data-[open=true]:rotate-90"
+              data-open={isOpen ? "true" : "false"}
+            />
+          )}
+          {task.intent || agentId ? (
+            <span className="min-w-0 flex-1 truncate text-sm" title={task.command}>
+              {title}
+            </span>
+          ) : (
+            <code className="min-w-0 flex-1 truncate font-mono text-xs" title={task.command}>
+              {task.command}
+            </code>
+          )}
+          {renderDuration(task)}
+        </span>
+        <span className="flex flex-wrap items-center gap-1 pl-5 empty:hidden">
           <ModeBadge task={task} />
           <OutcomeBadge task={task} />
-          <span className="flex-1" />
-          {renderDuration(task)}
-        </button>
-        {renderStop(task)}
+          {isPinned(task) && task.status === "completed" ? (
+            <span className={ENTER_CLASS_NAME}>
+              <Badge variant="completed" size="meta">Completed</Badge>
+            </span>
+          ) : null}
+        </span>
+      </>
+    );
+    return (
+      <div key={task.task_id} className={ENTER_CLASS_NAME}>
+        <Card
+          size="sm"
+          className="min-w-0"
+          data-task-row={task.task_id}
+          data-task-mode={isBackgroundMode(task) ? "background" : "foreground"}
+        >
+          <Collapsible open={isOpen} onOpenChange={(next) => toggleRow(task, next)}>
+            <div className={ROW_CLASS_NAME}>
+              {agentId ? (
+                <button
+                  type="button"
+                  className={ROW_BUTTON_CLASS_NAME}
+                  aria-label={`Open ${title} agent session`}
+                  disabled={!sessionId}
+                  data-background-sub-agent
+                  onClick={() => {
+                    if (sessionId) {
+                      void navigate(
+                        `/sessions/${encodeURIComponent(sessionId)}/sub-agents/${encodeURIComponent(agentId)}`,
+                      );
+                    }
+                  }}
+                >
+                  {summary}
+                </button>
+              ) : (
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className={ROW_BUTTON_CLASS_NAME}
+                    aria-label={`Toggle output for ${title}`}
+                  >
+                    {summary}
+                  </button>
+                </CollapsibleTrigger>
+              )}
+              {renderStop(task)}
+            </div>
+            <CollapsibleContent animated>
+              <div className="mt-3 flex min-w-0 flex-col gap-2 border-t px-3 pt-3">
+                <span className="text-xs text-muted-foreground">
+                  <span className="font-mono">{task.task_id}</span>
+                  {typeof task.exit_code === "number" && task.status !== "running"
+                    ? ` · exit ${task.exit_code}`
+                    : ""}
+                </span>
+                <TaskOutput key={sessionId} sessionId={sessionId} task={task} />
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+        </Card>
       </div>
     );
   };
 
-  const renderShellRow = (task: BackgroundTask) => {
-    const isOpen = openRows.has(task.task_id);
-    const output = outputs[task.task_id];
-    const title = taskTitle(task);
-    return (
-      <Collapsible
-        key={task.task_id}
-        open={isOpen}
-        onOpenChange={(next) => toggleRow(task.task_id, next)}
-      >
-        <div
-          className="flex min-w-0 flex-col"
-          data-task-row={task.task_id}
-          data-task-mode={isBackgroundMode(task) ? "background" : "foreground"}
-        >
-          <div className={ROW_CLASS_NAME}>
-            <CollapsibleTrigger asChild>
-              <button
-                type="button"
-                className={ROW_BUTTON_CLASS_NAME}
-                aria-label={`Toggle output for ${title}`}
-              >
-                <ChevronRightIcon
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground transition-transform data-[open=true]:rotate-90"
-                  data-open={isOpen ? "true" : "false"}
-                />
-                {task.intent ? (
-                  <span className="min-w-0 flex-1 truncate text-sm" title={task.command}>
-                    {task.intent}
-                  </span>
-                ) : (
-                  <code className="min-w-0 flex-1 truncate font-mono text-xs" title={task.command}>
-                    {task.command}
-                  </code>
-                )}
-                <ModeBadge task={task} />
-                <OutcomeBadge task={task} />
-                {renderDuration(task)}
-              </button>
-            </CollapsibleTrigger>
-            {renderStop(task)}
-          </div>
-          <CollapsibleContent>
-            <div className="flex min-w-0 flex-col gap-2 px-2 pt-2 pb-3">
-              <span className="text-xs text-muted-foreground">
-                <span className="font-mono">{task.task_id}</span>
-                {" · "}
-                {isBackgroundMode(task) ? "background" : "foreground"}
-                {typeof task.exit_code === "number" && task.status !== "running"
-                  ? ` · exit ${task.exit_code}`
-                  : ""}
-              </span>
-              {errors[task.task_id] ? (
-                <span role="alert" className="text-xs text-destructive">
-                  {errors[task.task_id]}
-                </span>
-              ) : output ? (
-                <>
-                  <span className="text-xs font-medium text-muted-foreground">Input</span>
-                  <pre className={cn(PRE_CLASS_NAME, "max-h-40")} data-stream="input">
-                    {task.command}
-                  </pre>
-                  <span className="text-xs font-medium text-muted-foreground">Output</span>
-                  <pre className={PRE_CLASS_NAME}>{output.stdout || "(no stdout)"}</pre>
-                  {output.stderr ? (
-                    <pre className={cn(PRE_CLASS_NAME, "text-destructive")} data-stream="stderr">
-                      {output.stderr}
-                    </pre>
-                  ) : null}
-                </>
-              ) : (
-                <span className="text-xs text-muted-foreground">Loading output…</span>
-              )}
-            </div>
-          </CollapsibleContent>
-        </div>
-      </Collapsible>
-    );
-  };
-
-  const renderRow = (task: BackgroundTask) =>
-    task.kind === "sub_agent" && task.sub_agent_id
-      ? renderSubAgentRow(task, task.sub_agent_id)
-      : renderShellRow(task);
-
-  const visibleFinished = showAllFinished ? finished : finished.slice(0, FINISHED_PAGE_SIZE);
-  const hiddenFinishedCount = finished.length - visibleFinished.length;
+  const visibleFinished = showAllFinished
+    ? history
+    : history.filter((task, index) => index < FINISHED_PAGE_SIZE || openRows.has(task.task_id));
+  const hiddenFinishedCount = history.length - visibleFinished.length;
 
   return (
     <aside
@@ -409,13 +453,13 @@ export function BackgroundTasksPanel({
               </EmptyHeader>
             </Empty>
           ) : null}
-          {running.length > 0 ? (
-            <TaskGroup label="Running" count={running.length} defaultOpen>
-              {running.map(renderRow)}
+          {active.length > 0 ? (
+            <TaskGroup label={activeLabel} count={active.length} defaultOpen>
+              {active.map(renderRow)}
             </TaskGroup>
           ) : null}
-          {finished.length > 0 ? (
-            <TaskGroup label="Finished" count={finished.length} defaultOpen={false}>
+          {history.length > 0 ? (
+            <TaskGroup label="Finished" count={history.length} defaultOpen={false}>
               {visibleFinished.map(renderRow)}
               {hiddenFinishedCount > 0 ? (
                 <Button

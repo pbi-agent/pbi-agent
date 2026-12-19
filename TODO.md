@@ -9,3 +9,8 @@
 - [x] Map tool icons and verify Working row
 - [x] Remove retired frontend tools and verify Git preview
 - [x] Resolve #509 conflicts and verify rebuilt asset references.
+- [x] Display each background task and its output in a separate card.
+- [x] Preserve expanded cards, focus, and output scroll during state transitions.
+- [x] Verify motion and reduced motion in Chromium.
+- [x] Validate frontend tests, lint, typecheck, and bundle.
+- [x] Recover final output after transient request failures.
