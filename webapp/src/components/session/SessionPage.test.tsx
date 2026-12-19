@@ -2192,8 +2192,8 @@ describe("SessionPage", () => {
           {
             kind: "tool_group",
             itemId: "run-1:subagent-25-tool-group-2",
-            label: "explore_workspace",
-            items: [{ text: "explore_workspace" }],
+            label: "read_media",
+            items: [{ text: "read_media" }],
             status: "completed",
             sub_agent_id: "run-1:subagent-25",
           },

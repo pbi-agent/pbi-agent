@@ -300,13 +300,6 @@ export function useLiveSessionEvents(
   }, [applyEvent, queryClient, resetStreamState, sessionKey, liveSessionId, sessionId, setConnection]);
 }
 
-const FILE_MUTATING_TOOL_NAMES = new Set([
-  "apply_patch",
-  "replace_in_file",
-  "write_file",
-  "shell",
-]);
-
 /**
  * True when a tool-group update carries a finished file-mutating tool call we
  * have not seen yet. Tool-group updates republish every item in the group, so
@@ -324,7 +317,7 @@ export function hasNewCompletedFileMutation(
     const toolName = metadata.tool_name;
     const callId = metadata.call_id;
     const status = metadata.status;
-    if (typeof toolName !== "string" || !FILE_MUTATING_TOOL_NAMES.has(toolName)) continue;
+    if (toolName !== "shell") continue;
     if (status !== "completed" && status !== "failed") continue;
     if (typeof callId !== "string" || callId.length === 0) continue;
     if (seenCallIds.has(callId)) continue;
