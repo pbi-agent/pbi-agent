@@ -314,7 +314,9 @@ describe("Composer", () => {
 
     await user.upload(document.querySelector('input[name="image-upload"]')!, image);
 
-    expect(screen.getByText("diagram.png")).toBeInTheDocument();
+    const status = screen.getByText("1 image attached");
+    expect(screen.getByText("diagram.png")).toAppearBefore(status);
+    expect(status).toAppearBefore(textbox);
     expect(screen.getByRole("button", { name: "Start dictation" })).toBeInTheDocument();
 
     fireEvent.keyDown(textbox, { key: "Enter" });

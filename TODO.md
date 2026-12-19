@@ -1,3 +1,4 @@
 - [x] Align background task button labels and validate.
 - [x] Align Working header numbers with text and validate.
 - [x] Capture before/after Working screenshots.
+- [x] Move attachment previews above chat input and verify ordering.
