@@ -12,7 +12,8 @@ import {
   WorkspaceFileTreePanel,
 } from "./WorkspaceFileTreePanel";
 
-vi.mock("../../api", () => ({
+vi.mock("../../api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../api")>(),
   fetchWorkspaceFileDiff: vi.fn(),
   fetchWorkspaceFilePreview: vi.fn(),
   fetchWorkspaceFileTree: vi.fn(),
@@ -50,6 +51,45 @@ describe("WorkspaceFileTreePanel", () => {
       error: null,
     });
   });
+
+  it("highlights linked SVG source lines until the file is picked in the tree", async () => {
+    const path = "logo.svg";
+    const content = "<svg>\n<circle/>\n</svg>";
+    mockFetchTree.mockResolvedValue({ ...treePayload(), items: [{ path, kind: "file" }] });
+    mockFetchPreview.mockResolvedValue({ path, content, size_bytes: content.length, truncated: false, error: null });
+    renderWithProviders(
+      <WorkspaceFileTreePanel
+        workspaceKey="workspace"
+        fileReveal={{ workspaceKey: "workspace", path, lines: { start: 2, end: 2 } }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const preview = await screen.findByRole("region", { name: "File preview" });
+    await waitFor(() => expect(preview.querySelector("[data-line-highlight]")).toHaveTextContent("<circle/>"));
+    await userEvent.setup().click(await screen.findByRole("button", { name: path }));
+    expect(within(preview).getByRole("img", { name: path })).toBeInTheDocument();
+  });
+
+  it.each([["movie.mp4", "video"], ["sound.mp3", "audio"]])(
+    "opens changed %s with playback controls instead of a binary diff",
+    async (path, tag) => {
+      mockFetchTree.mockResolvedValue({
+        ...treePayload(),
+        items: [{ path, kind: "file", git_status: "M" }],
+      });
+      renderWithProviders(<WorkspaceFileTreePanel workspaceKey="workspace" onClose={vi.fn()} />);
+      await userEvent.setup().click(await screen.findByRole("button", { name: new RegExp(path) }));
+      const player = screen.getByLabelText(path);
+      expect(player.localName).toBe(tag);
+      expect(player).toHaveAttribute("controls");
+      expect(player).toHaveAttribute("src", `/api/files/media?path=${path}`);
+      expect(mockFetchPreview).not.toHaveBeenCalled();
+      expect(mockFetchDiff).not.toHaveBeenCalled();
+      fireEvent.error(player);
+      expect(screen.getByText(/Cannot preview this/)).toBeInTheDocument();
+    },
+  );
 
   it("renders git modifiers, folder dots, and opens diff first for changed files", async () => {
     const user = userEvent.setup();
