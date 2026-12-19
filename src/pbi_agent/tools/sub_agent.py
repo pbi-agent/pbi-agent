@@ -73,8 +73,8 @@ def build_spec(
         name="sub_agent",
         description="Delegate a self-contained task to an isolated child agent.",
         prompt_usage=(
-            "Use `sub_agent` only when user requests delegation or task "
-            "benefits from isolated specialist work."
+            "Use `sub_agent` only when explicitly requested by the user, "
+            "a workflow, a skill, or instructions."
         ),
         parameters_schema={
             "type": "object",

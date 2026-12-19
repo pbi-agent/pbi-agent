@@ -1,1 +1,1 @@
-- [x] Fit raw file previews to the resizable pane and verify scrolling
+- [x] Require explicit sub-agent delegation and verify prompt

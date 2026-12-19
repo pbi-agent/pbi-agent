@@ -727,7 +727,8 @@ def test_get_system_prompt_with_project_sub_agents(tmp_path, monkeypatch):
     assert "<available_sub_agents>" in prompt
     assert "<name>code-reviewer</name>" in prompt
     assert "<description>Review code changes before merging.</description>" in prompt
-    assert "call `sub_agent` with `agent`" in prompt
+    assert "Use `sub_agent` only when explicitly requested" in prompt
+    assert "If task matches a project sub-agent" not in prompt
 
 
 def test_get_system_prompt_scopes_available_sub_agents_to_command_names(tmp_path):

@@ -395,7 +395,7 @@ def _append_available_sub_agents(
 <sub_agent_loading_rules>
 `sub_agent` tool available for delegated work.
 {default_rule}
-- If task matches a project sub-agent below, call `sub_agent` with `agent` = its `name`.
+- For a requested project sub-agent, set `agent` to its `name`.
 - `@<agent-name> (agent)` or `@<agent-name>` in user input = explicit request to call that sub-agent.
 - Agents have isolated contexts. Give each a self-contained task.
 </sub_agent_loading_rules>
