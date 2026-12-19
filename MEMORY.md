@@ -51,3 +51,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer, sent attachments and read_media share ImageLightbox. Chromium verified zoom, wraparound navigation, reset and Escape with a tool-event fixture; frontend tests and build passed. [verified 2026-12-19]
 - Assistant Markdown resolves relative images via workspace media. Chromium decoded all four proof PNGs; 985 web tests, lint, typecheck and build passed. [verified 2026-12-19]
 - ImageLightbox keeps focus at zoom limits and permits native single-image panning. Chromium, 987 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
+- All 73 bundled models have explicit context windows (65 models.dev matches, 8 retained limits). Catalog integrity, 176 targeted tests and Python static checks passed. [verified 2026-12-19]

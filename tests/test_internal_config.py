@@ -1833,7 +1833,7 @@ def test_resolve_web_runtime_defaults_compact_threshold_to_auto(monkeypatch) -> 
     runtime = resolve_web_runtime()
 
     assert runtime.settings.compact_threshold is None
-    assert config_module.effective_compact_threshold(runtime.settings) == 244_800
+    assert config_module.effective_compact_threshold(runtime.settings) == 360_000
 
 
 _REMOVED_TOOL_NAMES = [

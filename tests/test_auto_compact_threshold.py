@@ -10,9 +10,9 @@ from pbi_agent.models.messages import TokenUsage
 @pytest.mark.parametrize(
     ("compact_threshold", "model", "override_model", "expected"),
     [
-        (None, "gpt-5.3-codex", None, 244_800),
+        (None, "gpt-5.3-codex", None, 360_000),
         (None, "unknown-model-for-tests", None, 180_000),
-        (None, "unknown-model-for-tests", "gpt-5.3-codex", 244_800),
+        (None, "unknown-model-for-tests", "gpt-5.3-codex", 360_000),
         (123_456, "gpt-5.3-codex", None, 123_456),
         (0, "gpt-5.3-codex", None, 0),
     ],
@@ -32,7 +32,7 @@ def test_effective_compact_threshold(
 
 @pytest.mark.parametrize(
     ("context_tokens", "expected"),
-    [(244_799, False), (244_800, True)],
+    [(359_999, False), (360_000, True)],
 )
 def test_should_auto_compact_triggers_at_ninety_percent_of_window(
     context_tokens: int,

@@ -1,6 +1,1 @@
-- [x] Share a zoomable viewer across pending and sent attachments.
-- [x] Use the same viewer for the read_media chat gallery.
-- [x] Verify zoom and navigation in Chromium and capture screenshots in preview-proof/.
-- [x] Rebuild the web app and check asset references.
-- [x] Resolve assistant Markdown images through workspace media and verify proof paths.
-- [x] Fix and verify focus at zoom limits and single-image keyboard panning.
+- [x] Verify and update existing model context windows from models.dev.
