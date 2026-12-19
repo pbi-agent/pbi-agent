@@ -1,11 +1,11 @@
 # MEMORY.md
 
-Index of durable project memory, preloaded into every main-agent session (first 200 lines / 25 KB only). Keep it short: goal, top rules, open follow-ups, links. Details live in `.agents/memory/*.md`. Conventions already in `AGENTS.md` or config are not repeated here.
+Index of durable project memory, read on demand. Keep it short: goal, top rules, open follow-ups, links. Details live in `.agents/memory/*.md`. Conventions already in `AGENTS.md` or config are not repeated here.
 
 Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverified]`. Untagged entries predate this convention (migrated 2026-11-07).
 
 ## Current Focus
-- Memory redesign (2026-11-07): index + topic pages, capped injection; memory rules and session-DB query guidance live only in `AGENTS.md`, never in the system prompt code (user decision). [verified 2026-11-07]
+- Memory design: index + topic pages, on-demand reading; memory rules and session-DB query guidance live only in `AGENTS.md`, never in the system prompt code (user decision). [verified 2026-12-19]
 
 ## Top Rules
 - No migrations or backward-compat shims unless asked.
@@ -73,3 +73,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Slash commands resolve in the session workspace for both runtimes. Both conflicting-directory regressions failed before the fix; 198 tests and Python static checks passed. [verified 2026-12-19]
 - Raw Files previews fill the resizable pane without the tool snippet height cap. Chromium layout fixture verified final-line scrolling at three heights; lint, types and build passed, as did all 1,007 web tests on rerun after the known line-jump flake. [verified 2026-12-19]
 - Sub-agent prompt requires explicit delegation; removed auto-match rule. 77 prompt tests and Python static checks passed. [verified 2026-12-19]
+- Removed automatic MEMORY.md inclusion from both prompt builders. 68 prompt/init tests and Python static checks passed. [verified 2026-12-19]

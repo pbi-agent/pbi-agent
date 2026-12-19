@@ -1,1 +1,1 @@
-- [x] Require explicit sub-agent delegation and verify prompt
+- [x] Remove automatic MEMORY.md prompt inclusion and verify

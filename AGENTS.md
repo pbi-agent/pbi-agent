@@ -14,7 +14,7 @@
 
 - Check relevant `MEMORY.md` entries first. Recheck stale or unverified claims. Only main agent edits memory.
 - Index: durable decisions, pitfalls and active follow-ups. Update in place when asked or useful. Tag `[verified YYYY-MM-DD]` or `[unverified]`.
-- Preload limit: 200 lines or 25,000 bytes. Link details in `.agents/memory/<topic>.md`.
+- Read memory on demand. Link details in `.agents/memory/<topic>.md`.
 - After each implementation, append one short change and validation note under `## Daily Log` → `### YYYY-MM-DD` at `MEMORY.md` end.
 - First substantive task each day: distill previous log into index or topic pages. Replace old entries with today’s heading.
 - Past sessions: `~/.pbi-agent/sessions.db` (`PBI_AGENT_SESSION_DB_PATH` overrides). Read-only: `sqlite3.connect("file:<path>?mode=ro", uri=True)`, bound parameters and `LIMIT`. `sessions.directory` stores lowercased workspace key, not necessarily a path.
