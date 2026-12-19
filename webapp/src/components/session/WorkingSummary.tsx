@@ -141,7 +141,7 @@ function AnimatedNumber({ value }: { value: number }) {
 
   return (
     <span data-component="animated-number">
-      <span className="text-transparent">{label}</span>
+      <span data-slot="animated-number-label">{label}</span>
       <span
         data-slot="animated-number-value"
         aria-hidden="true"
