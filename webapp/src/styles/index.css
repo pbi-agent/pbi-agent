@@ -133,3 +133,16 @@
     @apply h-screen overflow-hidden;
   }
 }
+
+.mermaid-diagram > svg.pele {
+    margin-inline: auto;
+    --pele-bg: var(--background);
+    --pele-fg: var(--foreground);
+    --pele-muted: var(--muted-foreground);
+    --pele-line: var(--foreground);
+    --pele-surface: var(--muted);
+    --pele-surface-alt: var(--secondary);
+    --pele-border: var(--muted-foreground);
+    --pele-accent: var(--primary);
+    --pele-font: var(--font-ui);
+}
