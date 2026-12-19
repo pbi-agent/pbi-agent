@@ -1,7 +1,9 @@
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../test/render";
+import { useTaskEvents } from "../hooks/useTaskEvents";
+import { SessionAttentionContext, useSessionAttention } from "../hooks/useSessionAttention";
 import { AppSessionsContextPanel } from "./AppSessionsContextPanel";
 import type { SessionRecord } from "../types";
 
@@ -65,6 +67,68 @@ describe("AppSessionsContextPanel", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("marks only unseen completions, clearing them on view, focus or resumed work", async () => {
+    const user = userEvent.setup();
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    let source: EventSource;
+    vi.stubGlobal("EventSource", class {
+      constructor() { source = this as unknown as EventSource; }
+      close() {}
+    });
+    function Panel() {
+      const { unread, onTurnActivity } = useSessionAttention("workspace");
+      useTaskEvents("workspace", undefined, onTurnActivity);
+      return (
+        <SessionAttentionContext value={unread}>
+          <AppSessionsContextPanel />
+        </SessionAttentionContext>
+      );
+    }
+    let seq = 0;
+    function emit(type: "turn_activity" | "live_session_updated", status: string) {
+      const session = { session_id: "session-1", live_session_id: "live" };
+      act(() => {
+        source.onmessage?.(new MessageEvent("message", { data: JSON.stringify({
+          seq: ++seq,
+          created_at: new Date().toISOString(),
+          type,
+          payload: type === "turn_activity"
+            ? { ...session, activity: status }
+            : { live_session: { ...session, status } },
+        }) }));
+      });
+    }
+    mocks.fetchSessions.mockResolvedValue([makeSession({ status: "waiting_for_input" })]);
+    renderWithProviders(<Panel />, { route: "/sessions/other" });
+    const dot = () => screen.queryByLabelText("Unread session completion");
+    await screen.findByText("Planning session");
+    expect(dot()).toBeNull();
+    emit("live_session_updated", "waiting_for_input");
+    expect(dot()).toBeNull();
+    emit("turn_activity", "completed");
+    expect(dot()).toBeInTheDocument();
+    emit("live_session_updated", "running");
+    expect(dot()).toBeInTheDocument();
+    emit("turn_activity", "running");
+    expect(dot()).toBeNull();
+    emit("turn_activity", "completed");
+    expect(dot()).toBeInTheDocument();
+    await user.click(screen.getByText("Planning session"));
+    expect(dot()).toBeNull();
+    emit("turn_activity", "completed");
+    expect(dot()).toBeNull();
+    focus.mockReturnValue(false);
+    emit("turn_activity", "completed");
+    expect(dot()).toBeInTheDocument();
+    focus.mockReturnValue(true);
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    expect(dot()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "New" }));
+    expect(dot()).toBeNull();
   });
 
   it("renders the sessions list with the Sessions section header", async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { eventStreamUrl } from "../api";
 import { parseSseEvent } from "../events";
@@ -8,6 +8,7 @@ import type {
   LiveSessionLifecycleEvent,
   LiveSessionLifecycleEventType,
   WebEvent,
+  WebEventOf,
 } from "../types";
 
 const INITIAL_DELAY = 1000;
@@ -69,8 +70,10 @@ function invalidateAppSnapshotQueries(client: ReturnType<typeof useQueryClient>)
 export function useTaskEvents(
   workspaceKey?: string,
   onWorkspaceSwitched?: () => void,
+  onTurnActivity?: (event: WebEventOf<"turn_activity">) => void,
 ): LiveSessionLifecycleEvent[] {
   const client = useQueryClient();
+  const notifyTurnActivity = useEffectEvent((event: WebEventOf<"turn_activity">) => onTurnActivity?.(event));
   const retryDelay = useRef(INITIAL_DELAY);
   const startedAtMs = useRef<number | null>(null);
   const latestHandledSeq = useRef(0);
@@ -169,6 +172,13 @@ export function useTaskEvents(
         if (event.seq > 0) {
           latestHandledSeq.current = Math.max(latestSeq, event.seq);
         }
+        if (event.type === "turn_activity") {
+          if (event.seq > latestSeq && eventCreatedAtOrAfter(event, hookStartedAtMs)) {
+            void client.invalidateQueries({ queryKey: ["sessions"] });
+            notifyTurnActivity(event);
+          }
+          return;
+        }
         if (event.type === "task_updated" || event.type === "task_deleted") {
           void client.invalidateQueries({ queryKey: ["tasks"] });
           return;
@@ -196,7 +206,6 @@ export function useTaskEvents(
         ) {
           void client.invalidateQueries({ queryKey: ["sessions"] });
           void client.invalidateQueries({ queryKey: ["bootstrap"] });
-          void client.invalidateQueries({ queryKey: ["sessions"] });
           if (
             event.seq <= latestSeq
             || !eventCreatedAtOrAfter(event, hookStartedAtMs)

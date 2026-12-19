@@ -242,6 +242,8 @@ class LiveSessionState:
     queued_follow_ups: list[QueuedFollowUpInput] = field(default_factory=list)
     background_tasks: Any = None
     background_auto_wakes: int = 0
+    turn_in_progress: bool = False
+    delivered_background_ids: set[str] = field(default_factory=set)
     event_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
 

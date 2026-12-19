@@ -28,6 +28,7 @@ const EVENT_TYPES = new Set([
   "board_stages_updated",
   "task_updated",
   "task_deleted",
+  "turn_activity",
   "live_session_started",
   "live_session_updated",
   "live_session_bound",
@@ -196,6 +197,10 @@ function isValidPayload(type: string, payload: Record<string, unknown>): boolean
       return isString(payload.sub_agent_id)
         && isString(payload.title)
         && isString(payload.status);
+    case "turn_activity":
+      return isString(payload.live_session_id)
+        && (payload.session_id === null || isString(payload.session_id))
+        && (payload.activity === "running" || payload.activity === "completed");
     case "session_state":
       return payload.state === "starting"
         || payload.state === "running"

@@ -115,6 +115,26 @@ describe("useTaskEvents", () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["session", "session-1"] });
   });
 
+  it("delivers fresh turn activity once without adding it to lifecycle history", () => {
+    const onTurnActivity = vi.fn();
+    const { result } = renderHook(() => useTaskEvents("workspace", undefined, onTurnActivity), {
+      wrapper: createWrapper(new QueryClient()),
+    });
+    const source = MockEventSource.instances[0];
+    const event = {
+      type: "turn_activity",
+      payload: { session_id: "session-1", live_session_id: "live-1", activity: "completed" },
+    };
+    act(() => {
+      emitAppEvent(source, { ...event, seq: 1, created_at: "2026-05-02T11:59:59.000Z" });
+      emitAppEvent(source, { ...event, seq: 2 });
+      emitAppEvent(source, { ...event, seq: 2 });
+    });
+    expect(onTurnActivity).toHaveBeenCalledTimes(1);
+    expect(onTurnActivity).toHaveBeenCalledWith(expect.objectContaining({ ...event, seq: 2 }));
+    expect(result.current).toEqual([]);
+  });
+
   it("returns fresh live-session lifecycle events for notification effects", () => {
     const queryClient = new QueryClient();
 

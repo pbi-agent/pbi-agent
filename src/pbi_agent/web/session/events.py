@@ -320,9 +320,56 @@ class EventsMixin:
                 live_session.event_stream.discard(event)
                 raise
             live_session.event_stream.deliver(event)
+            if live_session.kind == "session" and not payload.get("sub_agent_id"):
+                if event_type == "processing_state" and payload.get("active"):
+                    self._set_turn_in_progress(live_session, True)
+                elif event_type == "session_state" and payload.get("state") == "ended":
+                    # Finalization closes background tasks before ending the worker.
+                    self._set_turn_in_progress(live_session, False)
+                elif event_type == "input_state" and not any(
+                    item.auto_wake and not item.failed
+                    for item in live_session.queued_follow_ups
+                ):
+                    self._maybe_publish_turn_ready(live_session)
         if event_type == "input_state" and bool(payload.get("enabled")):
             self._maybe_submit_deferred_follow_up(live_session_id)
         return event
+
+    def _maybe_publish_turn_ready(self, live_session: LiveSessionState) -> None:
+        # Interactive workers stay alive between turns. Only announce readiness
+        # after actual work, never on initial input enable or a tool checkpoint.
+        snapshot = live_session.snapshot
+        if (
+            not live_session.turn_in_progress
+            or not snapshot.input_enabled
+            or snapshot.processing
+            or snapshot.pending_user_questions
+            # A task becomes terminal just before its result queues a wake.
+            # Wait for the handoff too, not just the process exit.
+            or any(
+                task["status"] == "running"
+                or task["task_id"] not in live_session.delivered_background_ids
+                for task in snapshot.background_tasks
+                if task.get("mode") != "foreground"
+            )
+        ):
+            return
+        self._set_turn_in_progress(live_session, False)
+
+    def _set_turn_in_progress(
+        self, live_session: LiveSessionState, active: bool
+    ) -> None:
+        if live_session.turn_in_progress == active:
+            return
+        live_session.turn_in_progress = active
+        self._app_stream.publish(
+            "turn_activity",
+            {
+                "live_session_id": live_session.live_session_id,
+                "session_id": live_session.bound_session_id,
+                "activity": "running" if active else "completed",
+            },
+        )
 
     def _apply_live_event(
         self,
