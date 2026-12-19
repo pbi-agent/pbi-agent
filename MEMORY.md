@@ -53,3 +53,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - ImageLightbox keeps focus at zoom limits and permits native single-image panning. Chromium, 987 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
 - All 73 bundled models have explicit context windows (65 models.dev matches, 8 retained limits). Catalog integrity, 176 targeted tests and Python static checks passed. [verified 2026-12-19]
 - Auto-compaction defaults to 80%; updated CLI, settings and docs. Full pytest (with skips), 987 web tests, static checks and both builds passed. [verified 2026-12-19]
+- Working ticker and generic tool results use per-tool icons. 992 web tests passed; after static lookup refinement, 122 targeted tests, lint, typecheck and build passed. [verified 2026-12-19]
+- Frontend recognizes only the six registered built-ins; Git preview no longer depends on file-edit tool metadata. 981 web tests, lint, typecheck and build passed. [verified 2026-12-19]
+- Resolved #509 conflicts by rebuilding combined assets with Bun 1.4.4. Asset references, catalog comparison and 176 Python tests passed. [verified 2026-12-19]

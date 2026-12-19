@@ -16,7 +16,6 @@ import { ReplySnippetCard } from "./ReplySnippetCard";
 import { PasteSnippetCard } from "./PasteSnippetCard";
 import { Separator } from "../ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { isApplyPatchToolMetadata } from "./GitDiffResult";
 import { ToolResult } from "./ToolResult";
 import { useSkillCatalog } from "../../hooks/useSkillCatalog";
 import { Spinner } from "../ui/spinner";
@@ -329,10 +328,6 @@ export function TimelineEntry({
     const href = anchor?.getAttribute("href");
     if (href && openWorkspaceFileLink?.(href)) event.preventDefault();
   };
-  const toolGroupDefaultOpen =
-    item.kind === "tool_group"
-    && item.status !== "running"
-    && item.items.some((toolItem) => isApplyPatchToolMetadata(toolItem.metadata));
   const [thinkingCollapsedState, setThinkingCollapsedState] = useState({
     collapsed: true,
     closeSignal,
@@ -342,7 +337,7 @@ export function TimelineEntry({
       ? thinkingCollapsedState.collapsed
       : true;
   const [toolGroupOpenState, setToolGroupOpenState] = useState({
-    open: toolGroupDefaultOpen,
+    open: false,
     closeSignal,
   });
   const toolGroupOpen =
