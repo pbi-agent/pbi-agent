@@ -19,7 +19,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - ChatGPT continuation: live-unverified recovered-ID reuse, delayed/encrypted-reasoning recovery, proactive replay. (`providers.md`)
 - Packaging: transitive security minima are lock-only, not in published runtime metadata. (`tooling.md`)
 - Unverified on real hosts: Windows self-update path; Linux GUI browser launch; NeMo-Speech.cpp STT on Windows x64/arm64 and Linux. (`tooling.md`)
-- Background tasks: Windows `tty` (ConPTY) unsupported; 46 catalog entries lack `context_window` (user adds them); single-turn end-of-turn wait has no time cap and wake turns are not persisted (open design calls). (`tools.md`)
+- Background tasks: Windows `tty` (ConPTY) unsupported; single-turn end-of-turn wait has no time cap and wake turns are not persisted (open design calls). (`tools.md`)
 - Web tests flaky under load: `SessionPage.test.tsx` "jumps to the linked line..." and one unhandled error, 2 of 6 full runs during gh-473, not reproduced after. [unverified]
 - Composer: dark shell-mode border (`chart-4`, 2.57:1) is fainter than the raised idle border after gh-473. (`web.md`)
 - Tests write to real `~/.pbi-agent/auth.json` (and a `sessions.db`): `tests/conftest.py` lacks `PBI_AGENT_AUTH_STORE_PATH` isolation. Until fixed run pytest with `HOME=<scratch>`. [verified 2026-11-28]
@@ -51,5 +51,8 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer, sent attachments and read_media share ImageLightbox. Chromium verified zoom, wraparound navigation, reset and Escape with a tool-event fixture; frontend tests and build passed. [verified 2026-12-19]
 - Assistant Markdown resolves relative images via workspace media. Chromium decoded all four proof PNGs; 985 web tests, lint, typecheck and build passed. [verified 2026-12-19]
 - ImageLightbox keeps focus at zoom limits and permits native single-image panning. Chromium, 987 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
+- All 73 bundled models have explicit context windows (65 models.dev matches, 8 retained limits). Catalog integrity, 176 targeted tests and Python static checks passed. [verified 2026-12-19]
+- Auto-compaction defaults to 80%; updated CLI, settings and docs. Full pytest (with skips), 987 web tests, static checks and both builds passed. [verified 2026-12-19]
 - Working ticker and generic tool results use per-tool icons. 992 web tests passed; after static lookup refinement, 122 targeted tests, lint, typecheck and build passed. [verified 2026-12-19]
 - Frontend recognizes only the six registered built-ins; Git preview no longer depends on file-edit tool metadata. 981 web tests, lint, typecheck and build passed. [verified 2026-12-19]
+- Resolved #509 conflicts by rebuilding combined assets with Bun 1.4.4. Asset references, catalog comparison and 176 Python tests passed. [verified 2026-12-19]

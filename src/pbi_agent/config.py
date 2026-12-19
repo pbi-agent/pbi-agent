@@ -1727,14 +1727,14 @@ def resolve_settings(args: argparse.Namespace) -> Settings:
     return resolve_runtime(args).settings
 
 
-AUTO_COMPACT_CONTEXT_RATIO = 0.9
+AUTO_COMPACT_CONTEXT_RATIO = 0.8
 
 
 def effective_compact_threshold(settings: Settings, model: str | None = None) -> int:
     """Return the auto-compaction token threshold for *settings*.
 
     An explicit ``compact_threshold`` wins (``0`` disables compaction). When it
-    is unset, the threshold is 90% of the context window of *model* (default:
+    is unset, the threshold is 80% of the context window of *model* (default:
     ``settings.model``) from the model catalog.
     """
     if settings.compact_threshold is not None:

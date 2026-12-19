@@ -130,19 +130,19 @@ def test_prefix_matching() -> None:
     assert pricing == (1.75, 1.75, 1.75, 0.175, 14.00)
 
     ctx = context_window_for_model("gpt-5.3-codex-some-variant")
-    assert ctx == 272_000
+    assert ctx == 400_000
 
     pricing = _pricing_for_model("gpt-5.5-2026-04-23")
     assert pricing == (5.00, 5.00, 5.00, 0.50, 30.00)
 
     ctx = context_window_for_model("gpt-5.5-2026-04-23")
-    assert ctx == 1_000_000
+    assert ctx == 1_050_000
 
     pricing = _pricing_for_model("gpt-5.5-pro-2026-04-23")
     assert pricing == (30.00, 30.00, 30.00, 0.00, 180.00)
 
     ctx = context_window_for_model("gpt-5.5-pro-2026-04-23")
-    assert ctx == 1_000_000
+    assert ctx == 1_050_000
 
 
 def test_model_matching_is_case_insensitive() -> None:
@@ -156,7 +156,7 @@ def test_model_matching_is_case_insensitive() -> None:
     assert pricing == (1.75, 1.75, 1.75, 0.175, 14.00)
 
     ctx = context_window_for_model("GPT-5.3-CODEX-SOME-VARIANT")
-    assert ctx == 272_000
+    assert ctx == 400_000
 
 
 def test_unknown_model_context_window_returns_default() -> None:
@@ -266,7 +266,7 @@ def test_format_context_tooltip_with_known_model() -> None:
     tip = format_context_tooltip(usage, model="gpt-5.3-codex")
     assert tip is not None
     assert "100,000" in tip
-    assert "272,000" in tip
+    assert "400,000" in tip
     assert "Utilization:" in tip
 
 
@@ -299,7 +299,7 @@ def test_format_session_subtitle_parts_extracts_context_label() -> None:
     assert "gpt-5.3-codex" in subtitle
     assert "11 tok" in subtitle
     assert "ctx" not in subtitle
-    assert context_label == "ctx 37%"
+    assert context_label == "ctx 25%"
 
 
 def test_format_session_subtitle_parts_uses_informal_workspace_path(
