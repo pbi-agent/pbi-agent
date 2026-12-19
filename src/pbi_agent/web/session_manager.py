@@ -5,6 +5,7 @@ import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -46,7 +47,16 @@ from pbi_agent.workspace_context import (
 _WEB_MANAGER_LEASE_STALE_SECS = 30.0
 _WEB_MANAGER_LEASE_BUSY_RETRY_SECS = 2.0
 _WEB_MANAGER_LEASE_BUSY_RETRY_DELAY_SECS = 0.1
-_WINDOWS_FOLDER_PICKER_TIMEOUT_SECS = 600.0
+_FOLDER_PICKER_TIMEOUT_SECS = 600.0
+_IS_MACOS = sys.platform == "darwin"
+_OSASCRIPT = "/usr/bin/osascript"
+_MACOS_FOLDER_PICKER_SCRIPT = """
+try
+    return POSIX path of (choose folder with prompt "Choose pbi-agent workspace")
+on error number -128
+    return ""
+end try
+"""
 _WSLPATH_TIMEOUT_SECS = 5.0
 _WINDOWS_FOLDER_PICKER_INITIAL_ENV = "PBI_AGENT_PICKER_INITIAL_DIR"
 _WINDOWS_FOLDER_PICKER_SCRIPT = r"""
@@ -113,6 +123,8 @@ def _wsl_windows_folder_picker_available() -> bool:
 
 
 def _native_folder_picker_available() -> bool:
+    if _IS_MACOS:
+        return os.access(_OSASCRIPT, os.X_OK)
     try:
         return (
             importlib.util.find_spec("tkinter") is not None
@@ -122,7 +134,33 @@ def _native_folder_picker_available() -> bool:
         return False
 
 
+def _choose_macos_workspace_folder() -> str | None:
+    # AppKit aborts the server if Tk creates a window on a request thread.
+    try:
+        result = subprocess.run(
+            [_OSASCRIPT, "-e", _MACOS_FOLDER_PICKER_SCRIPT],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=_FOLDER_PICKER_TIMEOUT_SECS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise _FolderPickerFailed("macOS folder picker timed out.") from exc
+    except OSError as exc:
+        raise _FolderPickerUnavailable(
+            f"macOS folder picker unavailable: {exc}"
+        ) from exc
+    if result.returncode:
+        raise _FolderPickerFailed(
+            f"macOS folder picker failed: {result.stderr.strip()}"
+        )
+    return result.stdout.removesuffix("\n") or None
+
+
 def _choose_native_workspace_folder() -> str | None:
+    if _IS_MACOS:
+        return _choose_macos_workspace_folder()
+
     try:
         import tkinter as tk
         from tkinter import filedialog
@@ -185,7 +223,7 @@ def _choose_wsl_windows_workspace_folder(
             env=env,
             capture_output=True,
             text=True,
-            timeout=_WINDOWS_FOLDER_PICKER_TIMEOUT_SECS,
+            timeout=_FOLDER_PICKER_TIMEOUT_SECS,
         )
     except FileNotFoundError as exc:
         raise _FolderPickerUnavailable(

@@ -1,3 +1,2 @@
-- [x] Prepare, validate and publish v0.72.0
-- [x] Transfer CLI welcome to master and clean up design worktree.
-- [x] Prepare, validate and publish v0.73.0.
+- [x] Diagnose and fix macOS workspace picker crash
+- [x] Validate picker and server behavior
