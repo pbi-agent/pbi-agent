@@ -14,6 +14,7 @@ import remarkGfm from "remark-gfm";
 
 import { CodeBlock } from "@/components/ui/code-block";
 import { cn } from "@/lib/utils";
+import { MermaidDiagram } from "./MermaidDiagram";
 import { CopyShortcut } from "./CopyShortcut";
 import { PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -270,6 +271,7 @@ function MarkdownCodeSnippet({
   language?: string;
   text: string;
 }) {
+  const source = <CodeBlock value={text} language={language} variant="markdown" />;
   const languageLabel = language ?? "text";
   const runnable = language !== undefined && SHELL_SNIPPET_LANGUAGES.has(language);
   return (
@@ -295,7 +297,7 @@ function MarkdownCodeSnippet({
             </div>
           ) : null}
         </div>
-        <CodeBlock value={text} language={language} variant="markdown" />
+        {language === "mermaid" ? <MermaidDiagram text={text}>{source}</MermaidDiagram> : source}
       </div>
     </CopyableSnippet>
   );
@@ -365,12 +367,13 @@ const baseMarkdownComponents: Components = {
     );
   },
   pre({ children }) {
-    const { text } = codeFenceFromPreChildren(children);
-    return (
+    const { language, text } = codeFenceFromPreChildren(children);
+    const source = (
       <pre className="my-3 overflow-x-auto rounded-md border border-border bg-muted p-4 font-mono text-xs leading-relaxed">
         <code>{text}</code>
       </pre>
     );
+    return language === "mermaid" ? <MermaidDiagram text={text}>{source}</MermaidDiagram> : source;
   },
   table({ children }) {
     return (

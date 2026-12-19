@@ -103,3 +103,24 @@ describe("MarkdownContent tables", () => {
     expect(wrapperClass).not.toMatch(/max-h-|overflow-y-/);
   });
 });
+
+describe("MarkdownContent Mermaid diagrams", () => {
+  it("renders a flowchart in a copyable snippet and disables diagram links", async () => {
+    const content = '```mermaid\nflowchart LR\n A[Desktop] --> B[Phone]\n click A "https://example.com"\n```';
+    render(<MarkdownContent copyable content={content} />);
+    const diagram = (await screen.findByText("Desktop")).closest("svg");
+    expect(diagram).toHaveClass("pele-flowchart");
+    expect(diagram?.querySelector("a")).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy snippet" })).toBeInTheDocument();
+  });
+
+  it("falls back to source on invalid input and recovers after a streaming update", async () => {
+    const { rerender } = render(<MarkdownContent content={"```mermaid\ninvalid\n```"} />);
+    expect(screen.getByText("invalid")).toBeInTheDocument();
+    rerender(<MarkdownContent content={"```mermaid\nsequenceDiagram\n A->>B: Hello\n```"} />);
+    expect((await screen.findByText("Hello")).closest("svg")).toBeInTheDocument();
+    rerender(<MarkdownContent content={"```mermaid\ninvalid\n```"} />);
+    expect(screen.queryByText("Hello")).toBeNull();
+    expect(screen.getByText("invalid")).toBeInTheDocument();
+  });
+});
