@@ -156,7 +156,7 @@ describe("Composer", () => {
     vi.mocked(searchSlashCommands).mockResolvedValue([]);
   });
 
-  it("opens the native image picker from the actions menu", async () => {
+  it("opens the native image picker directly from the plus button", async () => {
     const user = userEvent.setup();
     const showPicker = vi.fn();
     const originalShowPicker = inputPrototype.showPicker;
@@ -171,8 +171,8 @@ describe("Composer", () => {
         "image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif",
       );
 
-      await user.click(screen.getByRole("button", { name: "Actions" }));
-      await user.click(screen.getByRole("menuitem", { name: "Image" }));
+      await user.click(screen.getByRole("button", { name: "Attach images" }));
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
       await waitFor(() => expect(showPicker).toHaveBeenCalledTimes(1));
     } finally {
@@ -199,7 +199,8 @@ describe("Composer", () => {
     const user = userEvent.setup();
     const { container } = renderComposer();
 
-    await user.type(screen.getByRole("textbox", { name: "Message" }), "Use @src/main.py with $compress");
+    const message = "/commit @src/main.py  $compress";
+    await user.type(screen.getByRole("textbox", { name: "Message" }), message);
 
     await waitFor(() => {
       expect(container.querySelector('[data-highlight="skill"]')).toHaveTextContent(
@@ -211,6 +212,17 @@ describe("Composer", () => {
         "@src/main.py",
       );
     });
+    const tokens = Array.from(container.querySelectorAll("[data-highlight]"));
+    expect(tokens.map(token => token.className)).toEqual([
+      "text-usage-emerald", "text-usage-blue", "text-usage-violet",
+    ]);
+    expect(tokens[0].parentElement?.textContent).toBe(message);
+  });
+
+  it.each(["please /commit", "/src/main.py", "// comment"])("keeps non-command %s plain", (value) => {
+    const { container } = renderComposer();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+    expect(container.querySelector('[data-highlight="command"]')).toBeNull();
   });
 
   it("keeps unknown file and skill tags plain", async () => {
@@ -235,7 +247,7 @@ describe("Composer", () => {
     expect(container.querySelector('[data-highlight="skill"]')).not.toBeInTheDocument();
   });
 
-  it("renders no highlight chips in shell mode", async () => {
+  it("colors only the shell command, not shell arguments", async () => {
     vi.mocked(searchSkillMentions).mockResolvedValue({
       items: [{ name: "HOME", description: "Home", path: ".agents/skills/HOME/SKILL.md" }],
     });
@@ -252,7 +264,10 @@ describe("Composer", () => {
 
     await user.type(screen.getByRole("textbox", { name: "Message" }), "!ls $HOME @src/x.py");
 
-    expect(container.querySelector("[data-highlight]")).not.toBeInTheDocument();
+    expect(container.querySelectorAll("[data-highlight]")).toHaveLength(1);
+    const shell = container.querySelector('[data-highlight="shell"]');
+    expect(shell).toHaveTextContent("!ls");
+    expect(shell).toHaveClass("text-usage-amber");
     expect(searchFileMentions).not.toHaveBeenCalledWith("src/x.py", expect.anything(), expect.anything());
   });
 
@@ -263,7 +278,7 @@ describe("Composer", () => {
     });
 
     expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Actions" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Attach images" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Start dictation" })).toBeEnabled();
   });
 
@@ -304,6 +319,34 @@ describe("Composer", () => {
     expect(screen.getByRole("button", { name: "Enhance prompt" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send message" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start dictation" })).not.toBeInTheDocument();
+  });
+
+  it("places actions after the message and focuses the textarea from toolbar space", async () => {
+    const user = userEvent.setup();
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    const toolbar = screen.getByRole("group", { name: "Message actions" });
+    expect(toolbar).toHaveAttribute("data-align", "block-end");
+    expect(textbox.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(toolbar);
+    expect(textbox).toHaveFocus();
+    await user.keyboard("Review");
+    await user.tab();
+    expect(within(toolbar).getByRole("button", { name: "Attach images" })).toHaveFocus();
+    expect(within(toolbar).getByRole("button", { name: "Send message" })).toBeEnabled();
+  });
+
+  it("returns focus to the message after removing the last attachment", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderComposer();
+    await user.upload(document.querySelector('input[name="image-upload"]')!,
+      new File(["binary"], "diagram.png", { type: "image/png" }));
+    const header = screen.getByRole("group", { name: "Message attachments" });
+    expect(header).toHaveAttribute("data-align", "block-start");
+    await user.click(within(header).getByRole("button", { name: "Remove diagram.png" }));
+    expect(header).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("previews pending images without submitting or removing them", async () => {
@@ -467,7 +510,7 @@ describe("Composer", () => {
       "data-processing",
     );
     expect(screen.getByText("Enhancing prompt")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Actions" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Attach images" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Enhancing prompt" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
 
@@ -937,12 +980,9 @@ describe("Composer", () => {
     try {
       renderComposer({ supportsImageInputs: false });
 
-      await user.click(screen.getByRole("button", { name: "Actions" }));
+      await user.click(screen.getByRole("button", { name: "Attach images" }));
 
-      expect(screen.getByRole("menuitem", { name: "Image" })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
+      expect(screen.getByRole("button", { name: "Attach images" })).toBeDisabled();
       expect(showPicker).not.toHaveBeenCalled();
     } finally {
       if (originalShowPicker) {
@@ -982,7 +1022,7 @@ describe("Composer", () => {
       );
     }
 
-    expect(screen.getByLabelText("Shell command mode")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Shell command mode")).not.toBeInTheDocument();
     expect(
       screen.getByText("Enter will run this command in the workspace shell."),
     ).toBeInTheDocument();
@@ -990,7 +1030,7 @@ describe("Composer", () => {
     const runButton = screen.getByRole("button", { name: "Run command" });
     expect(runButton).not.toHaveAttribute("title");
 
-    const actionsButton = screen.getByRole("button", { name: "Actions" });
+    const actionsButton = screen.getByRole("button", { name: "Attach images" });
     expect(actionsButton).toBeDisabled();
     expect(actionsButton).not.toHaveAttribute("title");
     const actionsTooltipTrigger = actionsButton.closest("[data-action-tooltip-trigger]");
@@ -2144,8 +2184,8 @@ describe("Composer paste snippets", () => {
     expect(pasteCards()).toHaveLength(1);
     expect(row).toContainElement(pasteCards()[0]);
     const inputRow = container.querySelector("[data-composer-input-row]");
-    expect(inputRow).not.toBeNull();
-    expect(row.compareDocumentPosition(inputRow!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(inputRow).toContainElement(row);
+    expect(row.compareDocumentPosition(textbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("leaves a paste of 100 characters or less to the browser (AC2)", () => {

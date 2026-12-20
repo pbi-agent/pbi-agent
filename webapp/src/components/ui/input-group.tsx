@@ -84,7 +84,7 @@ function InputGroupAddon({
         if ((e.target as HTMLElement).closest("button")) {
           return
         }
-        e.currentTarget.parentElement?.querySelector("input")?.focus()
+        e.currentTarget.parentElement?.querySelector<HTMLElement>("input, textarea")?.focus()
       }}
       {...props}
     />
@@ -102,6 +102,7 @@ const inputGroupButtonVariants = cva(
           "size-6 rounded-[calc(var(--radius)-3px)] p-0 has-[>svg]:p-0",
         "icon-sm": "size-8 p-0 has-[>svg]:p-0",
       },
+      round: { true: "rounded-full" },
     },
     defaultVariants: {
       size: "xs",
@@ -114,6 +115,7 @@ function InputGroupButton({
   type = "button",
   variant = "ghost",
   size = "xs",
+  round,
   ...props
 }: Omit<React.ComponentProps<typeof Button>, "size"> &
   VariantProps<typeof inputGroupButtonVariants>) {
@@ -122,7 +124,7 @@ function InputGroupButton({
       type={type}
       data-size={size}
       variant={variant}
-      className={cn(inputGroupButtonVariants({ size }), className)}
+      className={cn(inputGroupButtonVariants({ size, round }), className)}
       {...props}
     />
   )

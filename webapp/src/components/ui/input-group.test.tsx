@@ -2,6 +2,15 @@ import { render, screen } from "@testing-library/react";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "./input-group";
 
 describe("InputGroup", () => {
+  it("rounds only opted-in icon buttons", () => {
+    render(<>
+      <InputGroupButton size="icon-sm">Default</InputGroupButton>
+      <InputGroupButton size="icon-sm" round>Round</InputGroupButton>
+    </>);
+    expect(screen.getByText("Default")).not.toHaveClass("rounded-full");
+    expect(screen.getByText("Round")).toHaveClass("rounded-full", "size-8");
+  });
+
   it("dims only when its control is disabled, not any descendant", () => {
     render(
       <InputGroup data-testid="group">

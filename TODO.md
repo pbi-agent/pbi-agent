@@ -1,1 +1,4 @@
 - [x] Align Bun installation and project pins with stable 1.5.0; verify frozen install, workflows and builds.
+- [x] Implement composer layout, attachments and responsive accessibility (exclude model selection)
+- [x] Color-code composer commands and tags without badges
+- [x] Open image picker directly from composer plus button

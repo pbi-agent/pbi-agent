@@ -11,10 +11,7 @@ import {
   type SyntheticEvent,
 } from "react";
 import {
-  ImageIcon,
   PlusIcon,
-  TerminalIcon,
-  XIcon,
 } from "lucide-react";
 import { searchSlashCommands } from "../../api";
 import type { AgentMentionItem, FileMentionItem, QueuedFollowUp, SkillMentionItem, SlashCommandItem } from "../../types";
@@ -27,6 +24,7 @@ import {
   type PasteSnippet,
 } from "../../lib/pasteSnippets";
 import { getComposerDraft, setComposerDraft } from "../../lib/composerDraft";
+import { Attachment, AttachmentRemove } from "../ui/attachment";
 import { ImageLightbox } from "./ImageLightbox";
 import { ReplySnippetCard } from "./ReplySnippetCard";
 import { PasteSnippetCard } from "./PasteSnippetCard";
@@ -47,15 +45,9 @@ import { useSkillCatalog, useSkillNamesByPath } from "../../hooks/useSkillCatalo
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupTextarea,
 } from "../ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
@@ -277,9 +269,19 @@ function escapeMentionPath(path: string): string {
   return path.replaceAll(" ", "\\ ");
 }
 
-type HighlightSegment =
-  | { kind: "text"; text: string }
-  | { kind: "mention" | "skill" | "agent"; text: string };
+// Only change color: the overlay must match the textarea's glyph positions.
+const HIGHLIGHT_COLORS = {
+  command: "text-usage-emerald",
+  shell: "text-usage-amber",
+  mention: "text-usage-blue",
+  skill: "text-usage-violet",
+  agent: "text-usage-cyan",
+};
+
+type HighlightSegment = {
+  kind: "text" | keyof typeof HIGHLIGHT_COLORS;
+  text: string;
+};
 
 type HighlightValidators = {
   skillNames: Set<string>;
@@ -350,10 +352,23 @@ function parseComposerHighlightSegments(
   text: string,
   { skillNames, isFileKnown, isShellMode: shellMode }: HighlightValidators,
 ): HighlightSegment[] {
-  if (shellMode) return [{ kind: "text", text }];
-
   const segments: HighlightSegment[] = [];
   let cursor = 0;
+  if (shellMode) {
+    // Shell arguments can contain $variables and @paths, not composer tags.
+    const start = text.indexOf("!");
+    const command = text.slice(start).match(/^![ \t]*\S*/)?.[0] ?? "!";
+    appendHighlightSegment(segments, { kind: "text", text: text.slice(0, start) });
+    segments.push({ kind: "shell", text: command });
+    appendHighlightSegment(segments, { kind: "text", text: text.slice(start + command.length) });
+    return segments;
+  }
+
+  const slash = text.match(/^\/[\w-][\w.:-]*(?=\s|$)/);
+  if (slash) {
+    segments.push({ kind: "command", text: slash[0] });
+    cursor = slash[0].length;
+  }
 
   while (cursor < text.length) {
     const candidate = findNextHighlightCandidate(text, cursor);
@@ -464,7 +479,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     [pasteSnippets, replySnippets],
   );
   const [attachmentMessage, setAttachmentMessage] = useState<string | null>(null);
-  const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [cursorIndex, setCursorIndex] = useState(() => getComposerDraft().length);
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
   const [historyDraft, setHistoryDraft] = useState<string | null>(null);
@@ -631,10 +645,22 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setComposerDraft(input);
   }, [input]);
 
-  // A draft restored on mount needs the textarea grown to fit it.
+  // Reflow restored drafts and wrapped lines when the chat pane changes width.
+  const recording = dictationState === "recording";
   useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
     autoResize();
-  }, [autoResize]);
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === el.clientWidth) return;
+      width = el.clientWidth;
+      autoResize();
+      syncHighlightScroll();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [autoResize, recording, syncHighlightScroll]);
 
   const applyInputState = useCallback(
     (nextInput: string, nextCursor: number) => {
@@ -819,8 +845,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     : showFollowUpReadyAnimation
       ? "Assistant is working. You can draft a follow-up."
       : "Assistant is processing";
-  const isActionMenuOpen =
-    composerInputAvailable && !isShellMode && actionMenuOpen;
+  const imagePickerRestriction = isShellMode
+    ? "Images cannot be attached to shell commands"
+    : !supportsImageInputs
+      ? "The current provider does not support image inputs."
+      : null;
 
   // While recording, the textarea (and its key-capture) is replaced by the
   // recording timeline, so the stop shortcut is handled at the document level instead.
@@ -1097,6 +1126,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   }, [canDraftFollowUp, followUpChoicesOpen]);
 
   const removePendingImage = useCallback((imageId: string) => {
+    textareaRef.current?.focus();
     setPendingImages((current) => {
       const target = current.find((image) => image.id === imageId);
       if (target) {
@@ -1107,16 +1137,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   }, []);
 
   const openImagePicker = useCallback(() => {
-    if (!composerInputAvailable || isShellMode) {
-      return;
-    }
-
-    if (!supportsImageInputs) {
-      setAttachmentMessage("The current provider does not support image inputs.");
-      return;
-    }
-
-    setActionMenuOpen(false);
+    if (!composerInputAvailable || imagePickerRestriction) return;
     const inputElement = fileInputRef.current;
     if (!inputElement) {
       return;
@@ -1128,7 +1149,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     }
 
     inputElement.click();
-  }, [composerInputAvailable, isShellMode, supportsImageInputs]);
+  }, [composerInputAvailable, imagePickerRestriction]);
 
   const submitValue = useCallback(
     async (textValue: string) => {
@@ -1497,7 +1518,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         ref={fileInputRef}
         type="file"
         name="image-upload"
-              accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
+        accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
         multiple
         hidden
         onChange={(event) => {
@@ -1506,29 +1527,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           event.target.value = "";
         }}
       />
-
-      {pasteSnippets.length > 0 ? (
-        <div
-          className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
-          role="group"
-          aria-label="Pasted snippets"
-        >
-          {pasteSnippets.map((snippet) => (
-            <PasteSnippetCard
-              key={snippet.id}
-              content={snippet.content}
-              onRemove={
-                composerInputAvailable
-                  ? () => {
-                    setPasteSnippets((current) => current.filter((item) => item.id !== snippet.id));
-                    textareaRef.current?.focus();
-                  }
-                  : undefined
-              }
-            />
-          ))}
-        </div>
-      ) : null}
 
       {displayedQueuedFollowUps.length > 0 ? (
         <div
@@ -1630,56 +1628,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         </div>
       ) : null}
 
-      {pendingImages.length > 0 ? (
-        <div
-          className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
-          aria-label="Pending image attachments"
-        >
-          {pendingImages.map((image, index) => (
-            <div
-              key={image.id}
-              className="flex items-center gap-2 rounded-md border bg-card p-2"
-            >
-              <button
-                type="button"
-                aria-label={`Preview ${image.file.name}`}
-                className="shrink-0 cursor-zoom-in rounded-sm"
-                onClick={() => setPreviewIndex(index)}
-              >
-                <img
-                  src={image.previewUrl}
-                  alt={image.file.name}
-                  className="size-13 rounded-sm bg-muted object-contain"
-                />
-              </button>
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="block max-w-full truncate text-xs text-foreground">
-                      {image.file.name}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{image.file.name}</TooltipContent>
-                </Tooltip>
-                <span className="text-xs text-muted-foreground">
-                  {Math.max(1, Math.round(image.file.size / 1024))} KB
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => removePendingImage(image.id)}
-                aria-label={`Remove ${image.file.name}`}
-                disabled={!composerInputAvailable}
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
       {previewIndex !== null && (
         <ImageLightbox
           images={pendingImages.map(({ file, previewUrl }) => ({ name: file.name, src: previewUrl }))}
@@ -1689,176 +1637,233 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         />
       )}
 
-      {attachmentStatus ? (
-        <div
-          className={cn(
-            "mb-2 px-2 text-xs",
-            attachmentMessage ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {attachmentStatus}
-        </div>
-      ) : null}
-
       <div
         data-composer-input-row=""
         data-shell={isShellMode ? "" : undefined}
         data-interactive={interactiveMode ? "" : undefined}
         data-processing={showProcessingAnimation ? "" : undefined}
         data-follow-up-ready={showFollowUpReadyAnimation ? "" : undefined}
-        data-recording={dictationState === "recording" ? "" : undefined}
+        data-recording={recording ? "" : undefined}
         className={cn(
           "relative rounded-lg",
           inputStateBorder && INPUT_STATE_BORDER_CLASS[inputStateBorder],
           showFollowUpReadyAnimation && "animate-pulse",
         )}
       >
-        <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto min-h-12 flex-wrap">
-        <InputGroupAddon align="inline-start">
-        <DropdownMenu
-          open={isActionMenuOpen}
-          onOpenChange={(open) => setActionMenuOpen(composerInputAvailable && !isShellMode && open)}
-        >
-          <div className="shrink-0">
+        <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto">
+          {hasSnippets || pendingImages.length > 0 ? (
+            <InputGroupAddon
+              align="block-start"
+              aria-label="Message attachments"
+              className="max-h-56 flex-wrap items-stretch overflow-y-auto select-text [&_[data-slot=attachment]]:basis-56 [&_[data-slot=attachment]]:grow"
+            >
+              {pasteSnippets.length > 0 ? (
+                <div
+                  className="contents"
+                  role="group"
+                  aria-label="Pasted snippets"
+                >
+                  {pasteSnippets.map((snippet) => (
+                    <PasteSnippetCard
+                      key={snippet.id}
+                      content={snippet.content}
+                      onRemove={
+                        composerInputAvailable
+                          ? () => {
+                            setPasteSnippets((current) => current.filter((item) => item.id !== snippet.id));
+                            textareaRef.current?.focus();
+                          }
+                          : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              ) : null}
+              {replySnippets.length > 0 ? (
+                <div
+                  className="contents"
+                  role="group"
+                  aria-label="Reply snippets"
+                >
+                  {replySnippets.map((snippet) => (
+                    <ReplySnippetCard
+                      key={snippet.id}
+                      quote={snippet.quote}
+                      comment={snippet.comment}
+                      onRemove={
+                        composerInputAvailable
+                          ? () => {
+                            setReplySnippets((current) => current.filter((item) => item.id !== snippet.id));
+                            textareaRef.current?.focus();
+                          }
+                          : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              ) : null}
+              {pendingImages.length > 0 ? (
+                <div
+                  className="contents"
+                  role="group"
+                  aria-label="Pending image attachments"
+                >
+                  {pendingImages.map((image, index) => (
+                    <Attachment key={image.id}>
+                      <button
+                        type="button"
+                        aria-label={`Preview ${image.file.name}`}
+                        className="shrink-0 cursor-zoom-in rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => setPreviewIndex(index)}
+                      >
+                        <img
+                          src={image.previewUrl}
+                          alt={image.file.name}
+                          className="size-10 rounded-sm bg-muted object-contain"
+                        />
+                      </button>
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="block max-w-full truncate text-xs text-foreground">
+                              {image.file.name}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{image.file.name}</TooltipContent>
+                        </Tooltip>
+                        <span className="text-xs text-muted-foreground">
+                          {Math.max(1, Math.round(image.file.size / 1024))} KB
+                        </span>
+                      </div>
+                      <AttachmentRemove
+                        onRemove={() => removePendingImage(image.id)}
+                        label={`Remove ${image.file.name}`}
+                        disabled={!composerInputAvailable}
+                      />
+                    </Attachment>
+                  ))}
+                </div>
+              ) : null}
+            </InputGroupAddon>
+          ) : null}
+          {attachmentStatus ? (
+            <div
+              role="status"
+              className={cn(
+                "w-full px-3 text-xs",
+                attachmentMessage ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {attachmentStatus}
+            </div>
+          ) : null}
+          {recording ? (
+            <DictationTimeline
+              className="w-full flex-none"
+              getFrequencyData={getDictationFrequencyData}
+              label="Recording audio… Ctrl+Space to stop"
+            />
+          ) : (
+            <div className="relative flex w-full min-w-0 [&_textarea]:text-transparent [&_textarea]:caret-foreground [&_textarea]:wrap-anywhere [&_textarea]:selection:bg-primary/25">
+              <div
+                ref={highlightRef}
+                className="pointer-events-none absolute inset-0 overflow-hidden px-2.5 py-2 text-base whitespace-pre-wrap wrap-anywhere text-foreground md:text-sm"
+                aria-hidden="true"
+              >
+                {highlightSegments.map((segment, index) => (
+                  <span
+                    key={`highlight-${index}`}
+                    data-highlight={segment.kind === "text" ? undefined : segment.kind}
+                    className={segment.kind === "text" ? undefined : HIGHLIGHT_COLORS[segment.kind]}
+                  >
+                    {segment.text}
+                  </span>
+                ))}
+              </div>
+              <InputGroupTextarea
+                ref={textareaRef}
+                name="message"
+                aria-label="Message"
+                className="relative z-10 max-h-50 min-h-5 field-sizing-fixed overflow-y-auto"
+                value={input}
+                onChange={(event) => {
+                  resetHistoryBrowsing();
+                  setInput(event.target.value);
+                  composerActions.clearPromptEnhancementError();
+                  setCursorIndex(event.target.selectionStart ?? event.target.value.length);
+                  autoResize();
+                }}
+                onClick={syncCursor}
+                onKeyDown={handleKeyDown}
+                onKeyUp={syncCursor}
+                onPaste={handleTextareaPaste}
+                onScroll={syncHighlightScroll}
+                onSelect={syncCursor}
+                placeholder={
+                  sessionEnded
+                    ? "Start a new session to continue..."
+                    : isShellMode
+                      ? "Run a shell command..."
+                      : isProcessing
+                        ? "Send a follow-up..."
+                        : "Send a message..."
+                }
+                rows={1}
+                disabled={!composerInputAvailable}
+              />
+            </div>
+          )}
+          {showProcessingAnimation || showFollowUpReadyAnimation ? (
+            <span className="sr-only" role="status" aria-live="polite">
+              {processingStatusLabel}
+            </span>
+          ) : null}
+          {recording ? (
+            <span className="sr-only" role="status" aria-live="polite">
+              Recording dictation
+            </span>
+          ) : dictationState === "transcribing" ? (
+            <span className="sr-only" role="status" aria-live="polite">
+              Transcribing dictation
+            </span>
+          ) : null}
+          <InputGroupAddon align="block-end" aria-label="Message actions" className="flex-wrap">
             <Tooltip>
               <TooltipTrigger asChild>
                 <span data-action-tooltip-trigger="" className="inline-flex shrink-0">
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      disabled={!composerInputAvailable || isShellMode}
-                      aria-label="Actions"
-                    >
-                      <PlusIcon />
-                    </Button>
-                  </DropdownMenuTrigger>
+                  <InputGroupButton
+                    type="button"
+                    variant="outline"
+                    round
+                    size="icon-sm"
+                    disabled={!composerInputAvailable || Boolean(imagePickerRestriction)}
+                    aria-label="Attach images"
+                    onClick={openImagePicker}
+                  >
+                    <PlusIcon />
+                  </InputGroupButton>
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top">
-                {isShellMode ? "Images cannot be attached to shell commands" : "Actions"}
+                {imagePickerRestriction ?? "Attach images"}
               </TooltipContent>
             </Tooltip>
-          </div>
-          <DropdownMenuContent className="min-w-40" align="start">
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onSelect={(event) => {
-                  event.preventDefault();
-                  openImagePicker();
-                }}
-                disabled={!supportsImageInputs}
-              >
-                <ImageIcon />
-                <span>Image</span>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {isShellMode ? (
-          <Badge variant="warning" aria-label="Shell command mode">
-            <TerminalIcon data-icon="inline-start" />
-            <span>Shell</span>
-          </Badge>
-        ) : null}
-        </InputGroupAddon>
-        {dictationState === "recording" ? (
-          <DictationTimeline
-            getFrequencyData={getDictationFrequencyData}
-            label="Recording audio… Ctrl+Space to stop"
-          />
-        ) : (
-        <div className="relative flex min-w-0 flex-1 self-center [&_textarea]:text-transparent [&_textarea]:caret-foreground [&_textarea]:wrap-anywhere [&_textarea]:selection:bg-primary/25">
-          <div
-            ref={highlightRef}
-            className="pointer-events-none absolute inset-0 overflow-hidden px-2.5 py-2 text-base whitespace-pre-wrap wrap-anywhere text-foreground md:text-sm"
-            aria-hidden="true"
-          >
-            {highlightSegments.map((segment, index) => (
-              segment.kind === "text" ? (
-                <span key={`highlight-${index}`}>{segment.text}</span>
-              ) : (
-                <span
-                  key={`highlight-${index}`}
-                  data-highlight={segment.kind}
-                  className={cn(
-                    // Same pill as timeline tags. The overlay must keep the
-                    // textarea's glyph positions, so padding and border are
-                    // painted outside the box (ring + offset outline).
-                    "rounded-full box-decoration-clone ring-2 outline outline-offset-2",
-                    segment.kind === "skill"
-                      ? "bg-usage-violet/10 text-usage-violet ring-usage-violet/10 outline-usage-violet/30"
-                      : "bg-primary/10 text-primary ring-primary/10 outline-primary/30",
-                  )}
-                >
-                  {segment.text}
-                </span>
-              )
-            ))}
-          </div>
-          <InputGroupTextarea
-            ref={textareaRef}
-            name="message"
-            aria-label="Message"
-            className="relative z-10 max-h-50 min-h-5 field-sizing-fixed overflow-y-auto"
-            value={input}
-            onChange={(event) => {
-              resetHistoryBrowsing();
-              setInput(event.target.value);
-              composerActions.clearPromptEnhancementError();
-              setCursorIndex(event.target.selectionStart ?? event.target.value.length);
-              autoResize();
-            }}
-            onClick={syncCursor}
-            onKeyDown={handleKeyDown}
-            onKeyUp={syncCursor}
-            onPaste={handleTextareaPaste}
-            onScroll={syncHighlightScroll}
-            onSelect={syncCursor}
-            placeholder={
-              sessionEnded
-                ? "Start a new session to continue..."
-                : isShellMode
-                  ? "Run a shell command..."
-                  : isProcessing
-                    ? "Send a follow-up..."
-                    : "Send a message..."
-            }
-            rows={1}
-            disabled={!composerInputAvailable}
-          />
-        </div>
-        )}
-        {showProcessingAnimation || showFollowUpReadyAnimation ? (
-          <span className="sr-only" role="status" aria-live="polite">
-            {processingStatusLabel}
-          </span>
-        ) : null}
-        {dictationState === "recording" ? (
-          <span className="sr-only" role="status" aria-live="polite">
-            Recording dictation
-          </span>
-        ) : dictationState === "transcribing" ? (
-          <span className="sr-only" role="status" aria-live="polite">
-            Transcribing dictation
-          </span>
-        ) : null}
-        <ComposerActionButtons
-          controller={composerActions}
-          showStopButton={showActionStopButton}
-          isInterrupting={isInterrupting}
-          onInterrupt={onInterrupt}
-          isShellMode={isShellMode}
-          dictationState={dictationState}
-          dictationUnavailableReason={dictationUnavailableReason}
-          toggleDictation={toggleDictation}
-        />
-        {branchIndicator && (
-          <div className="order-last flex min-w-0 basis-full px-3 pb-2 @5xl/chat:hidden">
-            {branchIndicator}
-          </div>
-        )}
+            <ComposerActionButtons
+              controller={composerActions}
+              showStopButton={showActionStopButton}
+              isInterrupting={isInterrupting}
+              onInterrupt={onInterrupt}
+              isShellMode={isShellMode}
+              dictationState={dictationState}
+              dictationUnavailableReason={dictationUnavailableReason}
+              toggleDictation={toggleDictation}
+            />
+          </InputGroupAddon>
+          {branchIndicator && (
+            <div className="order-last flex min-w-0 w-full px-3 pb-2 @5xl/chat:hidden">
+              {branchIndicator}
+            </div>
+          )}
         </InputGroup>
       </div>
 
@@ -1996,26 +2001,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 {option.badge}
               </Badge>
             </Button>
-          ))}
-        </div>
-      ) : null}
-
-      {replySnippets.length > 0 ? (
-        <div
-          className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
-          aria-label="Reply snippets"
-        >
-          {replySnippets.map((snippet) => (
-            <ReplySnippetCard
-              key={snippet.id}
-              quote={snippet.quote}
-              comment={snippet.comment}
-              onRemove={
-                composerInputAvailable
-                  ? () => setReplySnippets((current) => current.filter((item) => item.id !== snippet.id))
-                  : undefined
-              }
-            />
           ))}
         </div>
       ) : null}
