@@ -85,7 +85,7 @@ def test_google_gcp_anthropic_request_uses_vertex_url_bearer_auth_and_body(
     assert seen["url"] == (
         "https://us-east5-aiplatform.googleapis.com/v1/projects/"
         "demo-project/locations/us-east5/publishers/anthropic/models/"
-        "claude-sonnet-4-6:rawPredict"
+        "claude-sonnet-4-6:streamRawPredict"
     )
     headers = seen["headers"]
     assert headers["authorization"] == "Bearer adc-token"
@@ -96,7 +96,7 @@ def test_google_gcp_anthropic_request_uses_vertex_url_bearer_auth_and_body(
     assert seen["body"] == {
         "anthropic_version": "vertex-2023-10-16",
         "max_tokens": 123,
-        "stream": False,
+        "stream": True,
         "messages": [
             {
                 "role": "user",
@@ -135,7 +135,7 @@ def test_google_gcp_anthropic_endpoint_strips_anthropic_model_prefix(
 
     assert provider.endpoint_url == (
         "https://aiplatform.googleapis.com/v1/projects/demo-project/locations/"
-        "global/publishers/anthropic/models/claude-sonnet-4-6:rawPredict"
+        "global/publishers/anthropic/models/claude-sonnet-4-6:streamRawPredict"
     )
     assert "anthropic%2F" not in provider.endpoint_url
 

@@ -20,7 +20,7 @@ def test_google_build_request_body_uses_interactions_shape() -> None:
 
     assert body["model"] == DEFAULT_GOOGLE_MODEL
     assert body["input"] == "hello"
-    assert body["stream"] is False
+    assert body["stream"] is True
     assert body["store"] is True
     assert body["system_instruction"] == "be concise"
     assert body["tools"]
@@ -50,7 +50,7 @@ def test_google_build_request_body_omits_tools_without_tools() -> None:
     assert "tool_config" not in body
     assert body["model"] == DEFAULT_GOOGLE_MODEL
     assert body["input"] == "hello"
-    assert body["stream"] is False
+    assert body["stream"] is True
     assert body["store"] is True
     assert body["system_instruction"] == "rewrite only"
     assert body["generation_config"]["max_output_tokens"] == DEFAULT_MAX_TOKENS

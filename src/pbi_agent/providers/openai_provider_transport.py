@@ -16,6 +16,7 @@ from pbi_agent.display.protocol import DisplayProtocol
 from pbi_agent.models.messages import CompletedResponse
 from pbi_agent.providers import openai_provider as api
 from pbi_agent.providers import retry as provider_retry
+from pbi_agent.providers.streaming import read_response
 
 if TYPE_CHECKING:
     from pbi_agent.observability import RunTracer
@@ -270,6 +271,8 @@ def send_http(
             tracer=tracer,
             index=attempt,
         )
+        preview = getattr(display, "render_assistant_delta", None)
+        keep_preview = False
         try:
             req = urllib.request.Request(
                 trace.url,
@@ -278,11 +281,9 @@ def send_http(
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=api._REQUEST_TIMEOUT_SECS) as resp:
-                raw_body = resp.read().decode("utf-8")
                 provider._chatgpt_backend.capture_response_headers(resp)
-                response_json = provider._decode_response_body(
-                    raw_body,
-                    streamed=bool(request_body.get("stream")),
+                response_json = read_response(
+                    resp, provider._parse_http_stream, preview or (lambda _: None)
                 )
 
             try:
@@ -304,7 +305,9 @@ def send_http(
                     )
                 retry_notice_max_retries = max_retries
                 continue
-            return trace.complete(provider, response_json, display)
+            result = trace.complete(provider, response_json, display)
+            keep_preview = bool(result.assistant_messages)
+            return result
         except urllib.error.HTTPError as exc:
             error_body = api._read_error_body(exc)
             error_payload = api._normalize_http_error(exc, error_body)
@@ -413,6 +416,9 @@ def send_http(
                 metadata={"retryable": True},
             )
             continue
+        finally:
+            if preview and not keep_preview:
+                preview(None)
     display.wait_stop()
     if last_error is not None:
         raise RuntimeError(

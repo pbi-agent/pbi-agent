@@ -7,9 +7,8 @@ import json
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable
 from dataclasses import replace
-from itertools import chain
 from typing import TYPE_CHECKING, Any
 
 from pbi_agent import __version__
@@ -20,6 +19,7 @@ from pbi_agent.media import data_url_for_image
 from pbi_agent.models.messages import CompletedResponse, TokenUsage, UserTurnInput
 from pbi_agent.providers import retry as provider_retry
 from pbi_agent.providers.base import Provider
+from pbi_agent.providers.chat_stream import parse_chat_stream
 from pbi_agent.providers.chatgpt_codex_backend import (
     ResponsesConversationReplay,
     ResponsesRequestOptions,
@@ -32,6 +32,7 @@ from pbi_agent.providers.github_copilot_backend import (
 from pbi_agent.providers.openai_provider import OpenAIProvider
 from pbi_agent.providers.protocols.chat_completions import raise_if_content_filtered
 from pbi_agent.providers.runtime import record_failed_response_usage
+from pbi_agent.providers.streaming import read_response
 from pbi_agent.providers.transport import SemanticResponseError
 from pbi_agent.providers.wait_messages import waiting_message_for_input
 from pbi_agent.session_store import MessageRecord
@@ -259,13 +260,10 @@ class _GitHubCopilotResponsesProvider(OpenAIProvider):
             headers["session_id"] = session_id
         return headers
 
-    def _decode_response_body(
-        self,
-        raw_body: str,
-        *,
-        streamed: bool,
+    def _parse_http_stream(
+        self, events: Iterable[dict[str, Any]], on_text: Callable[[str], None]
     ) -> dict[str, Any]:
-        return _decode_copilot_responses_body(raw_body, streamed=streamed)
+        return _parse_copilot_sse_response(events, on_text)
 
 
 class _GitHubCopilotChatCompletionsProvider(GenericProvider):
@@ -351,8 +349,7 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
     ) -> CompletedResponse:
         display.wait_start(waiting_message_for_input(input_value))
 
-        body = self._protocol.build_request_body(instructions=instructions)
-        body["stream"] = False
+        body = self._protocol.build_request_body(instructions=instructions, stream=True)
         messages: list[dict[str, Any]] = body["messages"]
 
         request_data = json.dumps(body).encode("utf-8")
@@ -377,6 +374,8 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                 has_image_inputs=_messages_include_image_inputs(messages),
                 user_initiated=_messages_are_user_initiated(messages),
             )
+            preview = getattr(display, "render_assistant_delta", None)
+            keep_preview = False
             try:
                 req = urllib.request.Request(
                     request_auth.request_url,
@@ -385,9 +384,11 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=300) as resp:
-                    response_json = json.loads(resp.read().decode("utf-8"))
+                    response_json = read_response(
+                        resp, parse_chat_stream, preview or (lambda _: None)
+                    )
 
-                return self._handle_chat_response(
+                result = self._handle_chat_response(
                     response_json,
                     body=body,
                     url=request_auth.request_url,
@@ -396,6 +397,8 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                     display=display,
                     tracer=tracer,
                 )
+                keep_preview = bool(result.text)
+                return result
             except urllib.error.HTTPError as exc:
                 error_body, error_payload = self._trace_chat_http_error(
                     exc,
@@ -516,6 +519,9 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                     metadata={"retryable": True},
                 )
                 continue
+            finally:
+                if preview and not keep_preview:
+                    preview(None)
 
         display.wait_stop()
         if last_error is not None:
@@ -649,7 +655,7 @@ _PUBLIC_CODE_FILTER_HINT = (
 
 
 def _chat_completions_error_message(status_code: int, error_body: str) -> str:
-    # Copilot's non-streaming chat completions endpoint turns a content filter
+    # Copilot's chat completions endpoint turns a content filter
     # hit on the generated output into a bare "422 Unprocessable Entity".
     if status_code == 422 and error_body.strip() in {"", "Unprocessable Entity"}:
         return _PUBLIC_CODE_FILTER_HINT
@@ -695,7 +701,7 @@ def _github_copilot_chat_completions_headers(
     user_initiated: bool,
 ) -> dict[str, str]:
     headers = {
-        "Accept": "application/json",
+        "Accept": "text/event-stream",
         "Content-Type": "application/json",
         "User-Agent": f"pbi-agent/{__version__}",
         "Openai-Intent": "conversation-edits",
@@ -745,13 +751,6 @@ def _has_image_inputs(input_items: list[dict[str, Any]]) -> bool:
     return False
 
 
-def _decode_copilot_responses_body(raw_body: str, *, streamed: bool) -> dict[str, Any]:
-    normalized = raw_body.strip()
-    if not streamed or normalized.startswith("{"):
-        return json.loads(normalized)
-    return _parse_copilot_sse_response(normalized)
-
-
 def _apply_copilot_reasoning_event(
     event_type: str,
     payload: dict[str, Any],
@@ -776,33 +775,17 @@ def _apply_copilot_reasoning_event(
         )
 
 
-def _copilot_sse_events(raw_body: str) -> Iterator[tuple[str | None, dict[str, Any]]]:
-    event_name: str | None = None
-    data_lines: list[str] = []
-    for raw_line in chain(raw_body.splitlines(), ("",)):
-        line = raw_line.rstrip("\r")
-        if not line:
-            payload_text = "\n".join(data_lines).strip()
-            if payload_text:
-                payload = json.loads(payload_text)
-                yield event_name or payload.get("type"), payload
-            event_name = None
-            data_lines.clear()
-        elif line.startswith("event:"):
-            event_name = line[6:].strip()
-        elif line.startswith("data:"):
-            data_lines.append(line[5:].lstrip())
-
-
-def _parse_copilot_sse_response(raw_body: str) -> dict[str, Any]:
+def _parse_copilot_sse_response(
+    events: Iterable[dict[str, Any]], on_text: Callable[[str], None]
+) -> dict[str, Any]:
     last_response: dict[str, Any] | None = None
-    last_error: dict[str, Any] | None = None
     response_meta: dict[str, Any] = {}
     output_items: dict[int, dict[str, Any]] = {}
     current_text_output_index: int | None = None
     current_reasoning_output_index: int | None = None
 
-    for event_type, payload in _copilot_sse_events(raw_body):
+    for payload in events:
+        event_type = payload.get("type")
         if event_type == "response.created":
             response = payload.get("response")
             if isinstance(response, dict):
@@ -837,7 +820,8 @@ def _parse_copilot_sse_response(raw_body: str) -> dict[str, Any]:
         elif event_type == "response.output_text.delta":
             delta = payload.get("delta")
             item_id = payload.get("item_id")
-            if isinstance(delta, str):
+            if isinstance(delta, str) and delta:
+                on_text(delta)
                 current_text_output_index = _append_copilot_message_delta(
                     output_items=output_items,
                     output_index=current_text_output_index,
@@ -862,12 +846,15 @@ def _parse_copilot_sse_response(raw_body: str) -> dict[str, Any]:
             _apply_copilot_reasoning_event(
                 event_type, payload, output_items, current_reasoning_output_index
             )
-        if event_type in {"response.completed", "response.incomplete"}:
+        if event_type == "response.completed":
             response = payload.get("response")
             if isinstance(response, dict):
                 last_response = response
-        elif event_type == "response.failed":
-            last_error = payload
+                break
+        elif event_type in ("response.failed", "response.incomplete"):
+            return {**payload, "status": event_type.removeprefix("response.")}
+        elif event_type == "error":
+            return {"error": payload.get("error") or payload}
 
     if last_response is not None:
         merged_response = dict(response_meta)
@@ -880,9 +867,7 @@ def _parse_copilot_sse_response(raw_body: str) -> dict[str, Any]:
         if ordered_output and not merged_response.get("output"):
             merged_response["output"] = ordered_output
         return merged_response
-    if last_error is not None:
-        return last_error
-    raise ValueError("Stream ended without a response.completed event")
+    raise ConnectionError("Stream ended without a response.completed event")
 
 
 def _normalize_copilot_output_item(item: dict[str, Any]) -> dict[str, Any]:

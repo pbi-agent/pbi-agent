@@ -20,6 +20,7 @@ from pbi_agent.config import Settings
 from pbi_agent.display.protocol import DisplayProtocol
 from pbi_agent.models.messages import CompletedResponse
 from pbi_agent.providers import retry as provider_retry
+from pbi_agent.providers.streaming import StreamParser, read_response
 from pbi_agent.providers.wait_messages import waiting_message_for_input
 
 if TYPE_CHECKING:
@@ -73,6 +74,7 @@ class JsonRequestSpec:
     wait_input: str | list[dict[str, Any]]
     timeout: float
     error_policy: JsonErrorPolicy
+    stream_parser: StreamParser
     trace_request_payload: dict[str, Any] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     sleep: Callable[[float], None] = time.sleep
@@ -104,6 +106,8 @@ class JsonModelTransport:
             if attempt > 0:
                 display.retry_notice(attempt, retry_notice_max_retries)
 
+            preview = getattr(display, "render_assistant_delta", None)
+            keep_preview = False
             req_start = time.perf_counter()
             try:
                 req = urllib.request.Request(
@@ -113,7 +117,9 @@ class JsonModelTransport:
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=spec.timeout) as resp:
-                    response_json = json.loads(resp.read().decode("utf-8"))
+                    response_json = read_response(
+                        resp, spec.stream_parser, preview or (lambda _: None)
+                    )
 
                 if semantic_validator is not None:
                     try:
@@ -167,6 +173,7 @@ class JsonModelTransport:
                     metadata={"attempt": attempt + 1, **spec.metadata},
                 )
                 display.wait_stop()
+                keep_preview = bool(result.text or result.assistant_messages)
                 return result
             except urllib.error.HTTPError as exc:
                 error_body = provider_retry.read_error_body(exc)
@@ -256,6 +263,9 @@ class JsonModelTransport:
                     metadata={"retryable": True},
                 )
                 continue
+            finally:
+                if preview and not keep_preview:
+                    preview(None)
 
         display.wait_stop()
         if last_error is not None:

@@ -81,7 +81,8 @@ def test_google_gcp_openai_chat_request_uses_maas_url_auth_stream_and_body(
             {"role": "user", "content": "hello"},
         ],
         "max_tokens": 123,
-        "stream": False,
+        "stream": True,
+        "stream_options": {"include_usage": True},
     }
 
 

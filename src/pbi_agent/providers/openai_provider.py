@@ -577,7 +577,7 @@ class OpenAIProvider(Provider):
     ) -> dict[str, str]:
         del input_items
         headers = {
-            "Accept": "application/json",
+            "Accept": "text/event-stream",
             "Content-Type": "application/json",
             "User-Agent": f"pbi-agent/{__version__}",
             **request_auth.headers,
@@ -585,13 +585,10 @@ class OpenAIProvider(Provider):
         self._chatgpt_backend.apply_headers(headers, session_id=session_id)
         return headers
 
-    def _decode_response_body(
-        self,
-        raw_body: str,
-        *,
-        streamed: bool,
+    def _parse_http_stream(
+        self, events: Iterable[dict[str, Any]], on_text: Callable[[str], None]
     ) -> dict[str, Any]:
-        return _decode_responses_body(raw_body, streamed=streamed)
+        return parse_responses_stream(events, on_text)
 
     def _parse_response(self, response_json: dict[str, Any]) -> CompletedResponse:
         return output.parse_response(response_json)
@@ -716,50 +713,17 @@ def _history_item_to_input_item(item: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def _decode_responses_body(raw_body: str, *, streamed: bool) -> dict[str, Any]:
-    normalized = raw_body.strip()
-    if not streamed or normalized.startswith("{"):
-        return json.loads(normalized)
-    return _parse_sse_response(normalized)
-
-
-def _parse_sse_response(raw_body: str) -> dict[str, Any]:
-    event_name: str | None = None
-    data_lines: list[str] = []
-    events: list[dict[str, Any]] = []
-
-    def flush_event() -> None:
-        nonlocal event_name, data_lines
-        if not data_lines:
-            event_name = None
-            return
-        payload_text = "\n".join(data_lines).strip()
-        data_lines = []
-        if not payload_text:
-            event_name = None
-            return
-        payload = json.loads(payload_text)
-        if isinstance(payload, dict):
-            if event_name and "type" not in payload:
-                payload["type"] = event_name
-            events.append(payload)
-        event_name = None
-
-    for raw_line in raw_body.splitlines():
-        line = raw_line.rstrip("\r")
-        if not line:
-            flush_event()
-            continue
-        if line.startswith(":"):
-            continue
-        if line.startswith("event:"):
-            event_name = line[6:].strip()
-            continue
-        if line.startswith("data:"):
-            data_lines.append(line[5:].lstrip())
-
-    flush_event()
-    return _parse_stream_events(events)
+def parse_responses_stream(
+    events: Iterable[dict[str, Any]], on_text: Callable[[str], None]
+) -> dict[str, Any]:
+    try:
+        return _parse_stream_events(events, on_text=on_text)
+    except _ResponseIncompleteError as exc:
+        return {
+            **exc.payload,
+            "status": "incomplete",
+            "incomplete_details": {"reason": exc.reason},
+        }
 
 
 def _finish_stream_item(
@@ -860,6 +824,7 @@ def _parse_stream_events(
             response = payload.get("response")
             if isinstance(response, dict):
                 last_response = response
+                break
         elif event_type == "response.incomplete":
             response = payload.get("response")
             payload_for_error = response if isinstance(response, dict) else payload
@@ -869,6 +834,9 @@ def _parse_stream_events(
             )
         elif event_type == "response.failed":
             last_error = payload
+            break
+        elif event_type == "error":
+            return {"error": payload.get("error") or payload}
 
     if last_response is not None:
         merged_response = dict(response_meta)
@@ -883,7 +851,7 @@ def _parse_stream_events(
         return merged_response
     if last_error is not None:
         return last_error
-    raise ValueError("Stream ended without a response.completed event")
+    raise ConnectionError("Stream ended without a response.completed event")
 
 
 def _display_web_search_result(

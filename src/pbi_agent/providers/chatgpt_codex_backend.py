@@ -31,7 +31,7 @@ class ResponsesRequestOptions:
     store: bool = True
     include_prompt_cache_retention: bool = True
     include_context_management: bool = True
-    stream: bool = False
+    stream: bool = True
     verbosity: str | None = None
     tool_choice: str | None = None
     include: list[str] | None = None

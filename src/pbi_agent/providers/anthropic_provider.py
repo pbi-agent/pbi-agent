@@ -25,6 +25,7 @@ from pbi_agent.models.messages import (
     UserTurnInput,
     WebSearchSource,
 )
+from pbi_agent.providers.anthropic_stream import parse_anthropic_stream
 from pbi_agent.providers.auth_strategies import anthropic_headers
 from pbi_agent.providers.base import Provider
 from pbi_agent.providers.endpoints import anthropic_messages_url
@@ -268,6 +269,12 @@ class AnthropicProvider(Provider):
             messages=self._messages,
             system_prompt=system_prompt,
         )
+        body["stream"] = True
+        headers = anthropic_headers(
+            api_key=self._settings.api_key,
+            anthropic_version=ANTHROPIC_VERSION,
+        )
+        headers["Accept"] = "text/event-stream"
         response = self._transport.post(
             JsonRequestSpec(
                 provider=self._settings.provider,
@@ -276,10 +283,8 @@ class AnthropicProvider(Provider):
                     self._settings,
                     default_url=ANTHROPIC_API_URL,
                 ),
-                headers=anthropic_headers(
-                    api_key=self._settings.api_key,
-                    anthropic_version=ANTHROPIC_VERSION,
-                ),
+                headers=headers,
+                stream_parser=parse_anthropic_stream,
                 body=body,
                 request_config=self._settings.redacted(),
                 wait_input=input_value,

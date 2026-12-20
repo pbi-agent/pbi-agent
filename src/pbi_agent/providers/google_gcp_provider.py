@@ -1,7 +1,7 @@
 """Google Cloud Vertex AI provider wrapper.
 
 This provider introduces the Google Cloud runtime kind and routes to
-provider-shape boundaries. Gemini ``generateContent``, OpenAI-compatible
+provider-shape boundaries. Gemini ``streamGenerateContent``, OpenAI-compatible
 Chat Completions, OpenAI-compatible Responses, and Anthropic Messages are
 implemented here.
 """
@@ -24,15 +24,19 @@ from pbi_agent.models.messages import (
 )
 from pbi_agent.providers import google_gcp_payloads as payloads
 from pbi_agent.providers import google_gcp_shape as shape
+from pbi_agent.providers.anthropic_stream import parse_anthropic_stream
 from pbi_agent.providers.auth_strategies import (
     google_gcp_auth,
     json_model_headers,
 )
 from pbi_agent.providers.base import Provider
+from pbi_agent.providers.chat_stream import parse_chat_stream
 from pbi_agent.providers.endpoints import (
     google_gcp_endpoint_url,
     google_gcp_express_endpoint_url,
+    google_gcp_stream_url,
 )
+from pbi_agent.providers.gemini_stream import parse_gemini_stream
 from pbi_agent.providers.google_gcp_shape import GoogleGcpShapeName
 from pbi_agent.providers.protocols.anthropic_messages import (
     normalize_http_error as normalize_anthropic_http_error,
@@ -315,11 +319,16 @@ class _GoogleGcpShapeStub(shape.GoogleGcpShapeBase):
         self, *, require_project: bool, express: bool = False
     ) -> str:
         endpoint = _endpoint_shape(self.shape_name)
+        model = self._settings.model
+        if endpoint == "anthropic_messages":
+            model = _google_gcp_anthropic_endpoint_model(model)
         if express:
-            return google_gcp_express_endpoint_url(self._settings, endpoint)
-        return google_gcp_endpoint_url(
-            self._settings, endpoint, require_project=require_project
-        )
+            url = google_gcp_express_endpoint_url(self._settings, endpoint)
+        else:
+            url = google_gcp_endpoint_url(
+                self._settings, endpoint, model=model, require_project=require_project
+            )
+        return google_gcp_stream_url(url, endpoint)
 
     def _connect(self, *, allow_api_key: bool) -> None:
         auth = google_gcp_auth(
@@ -514,6 +523,7 @@ class _GeminiGenerateContentShape(_ProtocolShape[GeminiGenerateContentProtocol])
         return self._post_with_auth_refresh(
             self._transport,
             JsonRequestSpec(
+                stream_parser=parse_gemini_stream,
                 provider=self._settings.provider,
                 model=self._settings.model,
                 url=self._endpoint_url,
@@ -611,12 +621,12 @@ class _OpenAIChatCompletionsShape(_ProtocolShape[ChatCompletionsProtocol]):
         if not self._endpoint_url or not self._headers:
             self.connect()
 
-        body = self._protocol.build_request_body(instructions=instructions)
-        body["stream"] = False
+        body = self._protocol.build_request_body(instructions=instructions, stream=True)
 
         return self._post_with_auth_refresh(
             self._transport,
             JsonRequestSpec(
+                stream_parser=parse_chat_stream,
                 provider=self._settings.provider,
                 model=self._settings.model,
                 url=self._endpoint_url,
@@ -796,12 +806,15 @@ class _OpenAIResponsesShape(_ToolCallingShape):
         display: DisplayProtocol,
         tracer: RunTracer | None = None,
     ) -> CompletedResponse:
+        from pbi_agent.providers.openai_provider import parse_responses_stream
+
         if not self._endpoint_url or not self._headers:
             self.connect()
 
         return self._post_with_auth_refresh(
             self._transport,
             JsonRequestSpec(
+                stream_parser=parse_responses_stream,
                 provider=self._settings.provider,
                 model=self._settings.model,
                 url=self._endpoint_url,
@@ -851,7 +864,7 @@ class _OpenAIResponsesShape(_ToolCallingShape):
             "model": self._settings.model,
             "input": request_input,
             "max_output_tokens": self._settings.max_tokens,
-            "stream": False,
+            "stream": True,
             "store": False,
         }
         if instructions:
@@ -908,28 +921,7 @@ class _AnthropicMessagesShape(_ToolCallingShape):
         self._transport = JsonModelTransport()
         self._tools: list[dict[str, Any]] = []
         self._messages: list[dict[str, Any]] = []
-        self._endpoint_url = google_gcp_endpoint_url(
-            self._settings,
-            _endpoint_shape(self.shape_name),
-            model=_google_gcp_anthropic_endpoint_model(self._settings.model),
-            require_project=False,
-        )
         self.refresh_tools()
-
-    def connect(self) -> None:
-        auth = google_gcp_auth(
-            self._settings,
-            access_token_resolver=self._access_token_resolver,
-            allow_api_key=self._supports_api_key_auth(),
-        )
-        self._auth = auth
-        self._endpoint_url = self._endpoint_url_for_auth(
-            auth,
-            require_project=True,
-        )
-        headers = json_model_headers()
-        headers.update(auth.headers)
-        self._headers = headers
 
     def reset_conversation(self) -> None:
         super().reset_conversation()
@@ -1059,6 +1051,7 @@ class _AnthropicMessagesShape(_ToolCallingShape):
         return self._post_with_auth_refresh(
             self._transport,
             JsonRequestSpec(
+                stream_parser=parse_anthropic_stream,
                 provider=self._settings.provider,
                 model=self._settings.model,
                 url=self._endpoint_url,
@@ -1092,7 +1085,7 @@ class _AnthropicMessagesShape(_ToolCallingShape):
         body: dict[str, Any] = {
             "anthropic_version": _VERTEX_ANTHROPIC_VERSION,
             "max_tokens": self._settings.max_tokens,
-            "stream": False,
+            "stream": True,
             "messages": [_clone_json_dict(message) for message in self._messages],
         }
         if self._tools:
@@ -1100,14 +1093,6 @@ class _AnthropicMessagesShape(_ToolCallingShape):
         if system_prompt:
             body["system"] = system_prompt
         return body
-
-    def _endpoint_url_for_settings(self, *, require_project: bool) -> str:
-        return google_gcp_endpoint_url(
-            self._settings,
-            _endpoint_shape(self.shape_name),
-            model=_google_gcp_anthropic_endpoint_model(self._settings.model),
-            require_project=require_project,
-        )
 
     def _parse_response(self, response_json: dict[str, Any]) -> CompletedResponse:
         return payloads.parse_anthropic_response(response_json)

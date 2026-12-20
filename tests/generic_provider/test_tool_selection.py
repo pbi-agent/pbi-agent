@@ -55,9 +55,8 @@ def test_generic_request_turn_omits_empty_tools(
 
     def fake_urlopen(request: urllib.request.Request, timeout: float):
         del timeout
-        seen["body"] = json.loads(
-            request.data.decode("utf-8") if request.data else "{}"
-        )
+        assert isinstance(request.data, bytes)
+        seen["body"] = json.loads(request.data)
         return make_http_response(
             {
                 "id": "chatcmpl_no_tools",
@@ -89,4 +88,6 @@ def test_generic_request_turn_omits_empty_tools(
             {"role": "user", "content": "fix grammar"},
         ],
         "max_tokens": DEFAULT_MAX_TOKENS,
+        "stream": True,
+        "stream_options": {"include_usage": True},
     }

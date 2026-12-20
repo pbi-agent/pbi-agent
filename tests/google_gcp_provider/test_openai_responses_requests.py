@@ -79,7 +79,7 @@ def test_google_gcp_openai_responses_request_uses_vertex_url_auth_and_body(
         "model": "xai/grok-4.20-reasoning",
         "input": "hello",
         "max_output_tokens": 123,
-        "stream": False,
+        "stream": True,
         "store": False,
         "instructions": "be concise",
     }
@@ -224,7 +224,7 @@ def test_google_gcp_openai_responses_supports_grok_41_fast_and_sanitizes_tools(
     assert body["model"] == "xai/grok-4.1-fast-non-reasoning"
     assert body["input"] == "hello"
     assert body["max_output_tokens"] == 123
-    assert body["stream"] is False
+    assert body["stream"] is True
     assert body["tools"][0]["parameters"]["properties"]["target"] == {
         "description": (
             "Lookup target. Accepted value shapes: string, array of string."

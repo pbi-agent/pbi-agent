@@ -20,7 +20,7 @@ def test_openai_build_request_body_uses_http_responses_shape() -> None:
 
     assert body["model"] == "gpt-5.6-sol"
     assert body["max_output_tokens"] == DEFAULT_MAX_TOKENS
-    assert body["stream"] is False
+    assert body["stream"] is True
     assert body["store"] is True
     assert body["parallel_tool_calls"] is True
     assert body["tools"]

@@ -23,9 +23,9 @@ def create_provider(
     The ``settings.provider`` field selects the backend:
 
     - ``"openai"`` (default) → OpenAI Responses HTTP provider
-    - ``"azure"``     → Azure Responses HTTP provider
-    - ``"chatgpt"``          → ChatGPT account-backed Responses HTTP provider
-    - ``"github_copilot"``   → GitHub Copilot Responses HTTP provider
+    - ``"azure"``     → Azure Responses, Chat Completions or Messages provider
+    - ``"chatgpt"``          → ChatGPT account-backed Responses WebSocket provider
+    - ``"github_copilot"``   → GitHub Copilot Responses or Chat Completions provider
     - ``"xai"``              → xAI Responses HTTP provider
     - ``"google"``           → Google Gemini Interactions HTTP provider
     - ``"google_gcp"``       → Google Cloud Vertex AI provider wrapper

@@ -128,7 +128,9 @@ class ChatCompletionsProtocol(ResponseProtocol):
 
         raise ValueError("Either user_input or tool_result_items is required")
 
-    def build_request_body(self, *, instructions: str) -> dict[str, Any]:
+    def build_request_body(
+        self, *, instructions: str, stream: bool = False
+    ) -> dict[str, Any]:
         messages: list[dict[str, Any]] = [{"role": "system", "content": instructions}]
         messages.extend(self.messages)
 
@@ -136,6 +138,9 @@ class ChatCompletionsProtocol(ResponseProtocol):
             "messages": messages,
             "max_tokens": self.settings.max_tokens,
         }
+        if stream:
+            body["stream"] = True
+            body["stream_options"] = {"include_usage": True}
         if self.tools:
             body["tools"] = self.tools
             body["tool_choice"] = "auto"

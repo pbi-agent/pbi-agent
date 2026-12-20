@@ -59,7 +59,7 @@ def test_google_gcp_gemini_request_uses_vertex_url_auth_and_body(
 
     assert seen["url"] == (
         "https://aiplatform.googleapis.com/v1/projects/demo-project/locations/"
-        "global/publishers/google/models/gemini-2.5-flash:generateContent"
+        "global/publishers/google/models/gemini-2.5-flash:streamGenerateContent?alt=sse"
     )
     assert seen["authorization"] == "Bearer explicit-token"
     assert seen["content_type"] == "application/json"
@@ -116,7 +116,7 @@ def test_google_gcp_gemini_api_key_uses_express_url_and_header(
 
     assert seen["url"] == (
         "https://aiplatform.googleapis.com/v1beta1/publishers/google/models/"
-        "gemini-2.5-flash-lite:generateContent"
+        "gemini-2.5-flash-lite:streamGenerateContent?alt=sse"
     )
     assert seen["authorization"] is None
     assert seen["api_key"] == "AQ.test-api-key"
@@ -194,7 +194,7 @@ def test_google_gcp_gemini_api_key_auth_error_falls_back_to_adc_vertex(
         {
             "url": (
                 "https://aiplatform.googleapis.com/v1beta1/publishers/google/"
-                "models/gemini-3.5-flash:generateContent"
+                "models/gemini-3.5-flash:streamGenerateContent?alt=sse"
             ),
             "authorization": None,
             "api_key": "AQ.test-api-key",
@@ -203,7 +203,7 @@ def test_google_gcp_gemini_api_key_auth_error_falls_back_to_adc_vertex(
             "url": (
                 "https://aiplatform.googleapis.com/v1/projects/saved-project/"
                 "locations/global/publishers/google/models/"
-                "gemini-3.5-flash:generateContent"
+                "gemini-3.5-flash:streamGenerateContent?alt=sse"
             ),
             "authorization": "Bearer adc-token",
             "api_key": None,
@@ -265,7 +265,7 @@ def test_google_gcp_runtime_settings_preserve_same_shape_history(
 
     assert requests[1]["url"] == (
         "https://aiplatform.googleapis.com/v1/projects/demo-project/locations/"
-        "global/publishers/google/models/gemini-2.5-pro:generateContent"
+        "global/publishers/google/models/gemini-2.5-pro:streamGenerateContent?alt=sse"
     )
     assert requests[1]["body"]["contents"] == [
         {"role": "user", "parts": [{"text": "first"}]},

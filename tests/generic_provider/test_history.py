@@ -73,8 +73,8 @@ def test_generic_request_turn_preserves_history_and_tool_results(
         timeout: float,
     ):
         del timeout
-        payload = request.data.decode("utf-8") if request.data else "{}"
-        requests.append(json.loads(payload))
+        assert isinstance(request.data, bytes)
+        requests.append(json.loads(request.data))
         return make_http_response(next(responses))
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
@@ -113,6 +113,8 @@ def test_generic_request_turn_preserves_history_and_tool_results(
             {"role": "user", "content": "Where am I?"},
         ],
         "max_tokens": DEFAULT_MAX_TOKENS,
+        "stream": True,
+        "stream_options": {"include_usage": True},
         "tools": provider._tools,
         "tool_choice": "auto",
     }
@@ -141,6 +143,8 @@ def test_generic_request_turn_preserves_history_and_tool_results(
             },
         ],
         "max_tokens": DEFAULT_MAX_TOKENS,
+        "stream": True,
+        "stream_options": {"include_usage": True},
         "tools": provider._tools,
         "tool_choice": "auto",
     }
@@ -162,8 +166,8 @@ def test_generic_restore_messages_reuses_persisted_history(
         timeout: float,
     ):
         del timeout
-        payload = request.data.decode("utf-8") if request.data else "{}"
-        requests.append(json.loads(payload))
+        assert isinstance(request.data, bytes)
+        requests.append(json.loads(request.data))
         return make_http_response(
             {
                 "id": "chatcmpl_3",
@@ -221,6 +225,8 @@ def test_generic_restore_messages_reuses_persisted_history(
             {"role": "user", "content": "Follow-up question"},
         ],
         "max_tokens": DEFAULT_MAX_TOKENS,
+        "stream": True,
+        "stream_options": {"include_usage": True},
         "tools": provider._tools,
         "tool_choice": "auto",
     }

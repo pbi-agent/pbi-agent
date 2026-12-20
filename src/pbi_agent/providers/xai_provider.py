@@ -41,6 +41,7 @@ from pbi_agent.providers.transport import (
     JsonErrorPolicy,
     JsonModelTransport,
     JsonRequestSpec,
+    SemanticResponseError,
     json_error_message,
 )
 from pbi_agent.session_store import MessageRecord
@@ -262,6 +263,8 @@ class XAIProvider(Provider):
         display: DisplayProtocol,
         tracer: RunTracer | None = None,
     ) -> CompletedResponse:
+        from pbi_agent.providers.openai_provider import parse_responses_stream
+
         request_body = self._build_request_body(
             input_items=input_items,
             instructions=instructions,
@@ -288,12 +291,14 @@ class XAIProvider(Provider):
                     normalize_http_error=normalize_xai_http_error,
                     format_error=json_error_message,
                 ),
+                stream_parser=parse_responses_stream,
                 sleep=time.sleep,
             ),
             settings=self._settings,
             display=display,
             tracer=tracer,
             parse_response=self._parse_response,
+            semantic_validator=_validate_response,
         )
 
     def _request_auth(self, request_url: str) -> RequestAuthConfig:
@@ -330,7 +335,7 @@ class XAIProvider(Provider):
             "input": request_input_items,
             "tools": self._tools,
             "parallel_tool_calls": True,
-            "stream": False,
+            "stream": True,
         }
         if not self._tools:
             body.pop("tools")
@@ -510,6 +515,25 @@ class XAIProvider(Provider):
             web_search_sources=web_search_sources,
             had_web_search_call=had_web_search_call,
         )
+
+
+def _validate_response(payload: dict[str, Any]) -> None:
+    response = payload.get("response")
+    if not isinstance(response, dict):
+        response = payload
+    error = response.get("error") or payload.get("error")
+    if (
+        not error
+        and payload.get("type")
+        not in {"response.failed", "response.incomplete", "error"}
+        and response.get("status") not in {"failed", "incomplete"}
+    ):
+        return
+    detail = error or response.get("incomplete_details") or response.get("message")
+    raise SemanticResponseError(
+        f"xAI Responses API error: {detail or response.get('status') or payload.get('type')}",
+        payload,
+    )
 
 
 def _message_text_and_sources(

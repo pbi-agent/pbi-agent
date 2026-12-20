@@ -1,3 +1,4 @@
-- [x] Stream ChatGPT subscription replies to web chat and interactive terminal; compare Codex defaults.
-- [x] Test live deltas, completion and retries; run checks.
-- [x] Default ChatGPT subscription verbosity to low.
+- [x] Stream all 9 provider backends. Delegated per provider; finished interrupted assignments locally.
+- [x] Check provider previews, failures, retries, tool calls and usage; confirm incremental urllib delivery over loopback.
+- [x] Verify frontend tests, lint, types and build; Python static checks and both quality gates.
+- [x] Full Python rerun passed after transient web file-search test failure.

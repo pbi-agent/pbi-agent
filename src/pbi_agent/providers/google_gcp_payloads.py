@@ -103,6 +103,22 @@ def validate_google_gcp_openai_responses_response(
     response_json: dict[str, Any],
 ) -> None:
     """Raise for Grok Responses model errors returned as HTTP 200 payloads."""
+    from pbi_agent.providers.transport import SemanticResponseError
+
+    if response_json.get("type") in {
+        "response.failed",
+        "response.incomplete",
+    } or response_json.get("status") in {"failed", "incomplete"}:
+        response = response_json.get("response") or response_json
+        detail = (
+            response.get("error")
+            or response.get("incomplete_details")
+            or response_json.get("type")
+            or response_json.get("status")
+        )
+        raise SemanticResponseError(
+            f"Vertex Responses stream failed: {detail}", response_json
+        )
     error = response_json.get("error")
     if error in (None, "") and (
         "code" not in response_json or "output" in response_json
@@ -110,7 +126,6 @@ def validate_google_gcp_openai_responses_response(
         return
 
     message = google_gcp_openai_responses_error_message(response_json)
-    from pbi_agent.providers.transport import SemanticResponseError
 
     raise SemanticResponseError(message, response_json)
 

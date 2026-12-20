@@ -25,6 +25,7 @@ from pbi_agent.models.messages import (
 from pbi_agent.providers.auth_strategies import ApiKeyHeaderAuth, json_model_headers
 from pbi_agent.providers.base import Provider
 from pbi_agent.providers.endpoints import responses_url
+from pbi_agent.providers.google_stream import parse_interactions_stream
 from pbi_agent.providers.protocols.google_interactions import (
     normalize_http_error,
     render_interactions_response,
@@ -272,6 +273,7 @@ class GoogleProvider(Provider):
                     normalize_http_error=normalize_http_error,
                     format_error=json_error_message,
                 ),
+                stream_parser=parse_interactions_stream,
                 sleep=time.sleep,
             ),
             settings=self._settings,
@@ -297,7 +299,7 @@ class GoogleProvider(Provider):
             "model": self._settings.model,
             "input": request_input,
             "tools": self._tools,
-            "stream": False,
+            "stream": True,
             "store": True,
             "generation_config": {
                 "thinking_level": _THINKING_LEVEL_MAP.get(

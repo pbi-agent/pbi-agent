@@ -27,7 +27,7 @@ def test_google_gcp_provider_connect_resolves_endpoint_and_auth_headers(
 
     assert provider.endpoint_url == (
         "https://aiplatform.googleapis.com/v1/projects/demo-project/locations/"
-        "global/publishers/google/models/gemini-2.5-flash:generateContent"
+        "global/publishers/google/models/gemini-2.5-flash:streamGenerateContent?alt=sse"
     )
     assert provider.auth_headers["Authorization"] == "Bearer adc-token"
 

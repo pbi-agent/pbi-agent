@@ -1,10 +1,20 @@
 from __future__ import annotations
 
+import json
+import urllib.request
+from contextlib import nullcontext
+
 import pytest
 
-from pbi_agent.providers.openai_provider import OpenAIProvider, _parse_sse_response
+from pbi_agent.models.messages import TokenUsage
+from pbi_agent.providers.openai_provider import OpenAIProvider, _parse_stream_events
+from pbi_agent.providers.streaming import _events
 
-from .helpers import _make_settings
+from .helpers import _DisplayStub, _make_settings
+
+
+def _parse_sse_response(raw: str):
+    return _parse_stream_events(_events(raw.encode().splitlines(keepends=True)))
 
 
 def test_parse_sse_response_raises_for_incomplete_event() -> None:
@@ -147,3 +157,36 @@ data: {"type":"response.completed","response":{"id":"resp_chatgpt","status":"com
     ]
     parsed = OpenAIProvider(_make_settings())._parse_response(response)
     assert parsed.reasoning_content == "Thinking."
+
+
+def test_openai_live_response_replaces_abandoned_preview(monkeypatch):
+    previews = []
+    display = _DisplayStub()
+    display.render_assistant_delta = previews.append
+
+    def lines(text, complete):
+        yield b"event: response.output_text.delta\n"
+        yield f'data: {{"item_id":"msg","delta":"{text}"}}\n'.encode()
+        yield b"\n"
+        assert previews[-1] == text
+        if complete:
+            yield b'data: {"type":"response.completed","response":{"id":"resp"}}\n'
+            yield b"\n"
+            pytest.fail("read past terminal frame")
+
+    attempts = iter([lines("discard", False), lines("final", True)])
+
+    def urlopen(req, timeout):
+        assert req.get_header("Accept") == "text/event-stream"
+        assert json.loads(req.data)["stream"] is True
+        return nullcontext(next(attempts))
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    result = OpenAIProvider(_make_settings(max_retries=1)).request_turn(
+        user_message="Hi",
+        display=display,
+        session_usage=TokenUsage(),
+        turn_usage=TokenUsage(),
+    )
+    assert previews == ["discard", None, "final"]
+    assert result.text == display.markdown == "final"

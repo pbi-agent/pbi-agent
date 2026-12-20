@@ -105,7 +105,7 @@ def test_openai_request_turn_reuses_previous_response_id(monkeypatch) -> None:
         {"role": "user", "content": "What is the temperature in San Francisco?"},
     ]
     assert requests[0]["instructions"] == provider._instructions
-    assert requests[0]["stream"] is False
+    assert requests[0]["stream"] is True
     assert requests[0]["reasoning"] == {"effort": "xhigh", "summary": "auto"}
     assert "previous_response_id" not in requests[0]
     assert requests[1]["previous_response_id"] == "resp_1"
