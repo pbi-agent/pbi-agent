@@ -752,7 +752,7 @@ Backend tests if adding entry ids/display fields:
 Validation by touched surface:
 
 - Frontend-only: `bun run test:web`, `bun run lint`, `bun run typecheck`, `bun run web:build`.
-- Backend/schema: add `bun run web:api-types`, relevant `uv run pytest -q --tb=short -x tests/test_web_serve.py tests/test_session.py`, plus Ruff checks.
+- Backend/schema: add `bun run web:api-types`, relevant `uv run pytest -q --tb=short -x tests/web/ tests/session/`, plus Ruff checks.
 
 ## Implementation sequence
 
