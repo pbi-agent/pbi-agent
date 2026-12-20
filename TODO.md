@@ -1,2 +1,1 @@
-- [x] Replace context gauge with HoverCard and Progress; validate frontend
-- [x] Match compact context pill and token breakdown reference
+- [x] Replace TODO tab with Trace-based Plan and validate frontend

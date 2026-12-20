@@ -722,7 +722,7 @@ describe("SessionPage", () => {
     });
   });
 
-  it("shows a TODO shortcut only when the workspace has a TODO.md and opens it", async () => {
+  it("shows a Plan shortcut only when the workspace has a TODO.md and opens it", async () => {
     const user = userEvent.setup();
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
       items: [
@@ -749,32 +749,32 @@ describe("SessionPage", () => {
     renderSessionRoute("/sessions/session-1");
 
     const topbar = getSessionTopbar();
-    const toggle = await within(topbar).findByRole("button", { name: "Open TODO" });
+    const toggle = await within(topbar).findByRole("button", { name: "Open Plan" });
     expect(toggle).toHaveAttribute("data-topbar-control", "todo");
     expect(toggle).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+T");
 
     expect(getChangeDot(toggle)).toBeInTheDocument();
     await user.click(toggle);
 
-    const panel = await screen.findByRole("complementary", { name: "TODO" });
+    const panel = await screen.findByRole("complementary", { name: "Plan" });
     expect(await within(panel).findByText("Next item")).toBeInTheDocument();
     expect(getChangeDot(toggle)).toBeInTheDocument();
     expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("TODO.md");
-    expect(within(topbar).getByRole("button", { name: "Close TODO" })).toHaveAttribute(
+    expect(within(topbar).getByRole("button", { name: "Close Plan" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
-    // Opening another side panel replaces the TODO panel, like the other tabs.
+    // Opening another side panel replaces the Plan panel, like the other tabs.
     await user.click(within(topbar).getByRole("button", { name: "Open terminal" }));
-    expect(screen.queryByRole("complementary", { name: "TODO" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Plan" })).not.toBeInTheDocument();
 
     await user.keyboard("{Alt>}{Shift>}T{/Shift}{/Alt}");
-    expect(await screen.findByRole("complementary", { name: "TODO" })).toBeInTheDocument();
+    expect(await screen.findByRole("complementary", { name: "Plan" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Close TODO panel" }));
+    await user.click(screen.getByRole("button", { name: "Close Plan panel" }));
     await waitFor(() => {
-      expect(screen.queryByRole("complementary", { name: "TODO" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("complementary", { name: "Plan" })).not.toBeInTheDocument();
     });
   });
 
@@ -794,7 +794,7 @@ describe("SessionPage", () => {
     await waitFor(() => expect(screen.queryAllByText("Detached · abc1234")).toHaveLength(0));
   });
 
-  it("updates the TODO dot on tree refreshes while the explorer stays closed", async () => {
+  it("updates the Plan dot on tree refreshes while the explorer stays closed", async () => {
     const setStatus = (status: "M" | "A" | null) => {
       vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
         items: [
@@ -814,7 +814,7 @@ describe("SessionPage", () => {
     };
     setStatus(null);
     const { queryClient } = renderSessionRoute("/sessions/session-1");
-    const toggle = await screen.findByRole("button", { name: "Open TODO" });
+    const toggle = await screen.findByRole("button", { name: "Open Plan" });
     expect(getChangeDot(toggle)).not.toBeInTheDocument();
 
     for (const status of ["M", "A", null] as const) {
@@ -826,7 +826,7 @@ describe("SessionPage", () => {
     }
   });
 
-  it("hides the TODO shortcut when the workspace has no TODO.md", async () => {
+  it("hides the Plan shortcut when the workspace has no TODO.md", async () => {
     renderSessionRoute("/sessions/session-1");
 
     const topbar = getSessionTopbar();
@@ -834,7 +834,7 @@ describe("SessionPage", () => {
     await waitFor(() => {
       expect(fetchWorkspaceFileTree).toHaveBeenCalled();
     });
-    expect(within(topbar).queryByRole("button", { name: "Open TODO" })).not.toBeInTheDocument();
+    expect(within(topbar).queryByRole("button", { name: "Open Plan" })).not.toBeInTheDocument();
   });
 
   it("shows the workspace badge in the session topbar when the sidebar is collapsed", async () => {
