@@ -65,3 +65,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Replaced top-bar context gauge with percentage + HoverCard using the session compaction threshold; retained run history. Frontend tests (1,036), lint, typecheck and build passed. [verified 2026-12-20]
 - Styled context as a pill with compact input/output/reasoning counts and exact hover values. All 1,036 web tests, lint, typecheck and build passed. [verified 2026-12-20]
 - Replaced TODO view with collapsible Trace-based Plan, retaining live Markdown and filters. All 1,037 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Aligned local Bun, package.json and CI on 1.5.0. Workflow tests and frozen install passed; web and docs builds passed without tracked asset drift. [verified 2026-12-20]

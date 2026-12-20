@@ -1,1 +1,1 @@
-- [x] Replace TODO tab with Trace-based Plan and validate frontend
+- [x] Align Bun installation and project pins with stable 1.5.0; verify frozen install, workflows and builds.
