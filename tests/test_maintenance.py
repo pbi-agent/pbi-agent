@@ -112,7 +112,7 @@ def test_purge_old_session_run_events_leases_and_preserves_kanban(
 
 
 def test_purge_old_data_batches_large_id_lists(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr("pbi_agent.session_store._SQLITE_VARIABLE_BATCH_SIZE", 2)
+    monkeypatch.setattr("pbi_agent.storage.database._SQLITE_VARIABLE_BATCH_SIZE", 2)
     db_path = tmp_path / "sessions.db"
     with SessionStore(db_path) as store:
         old_session_ids: list[str] = []

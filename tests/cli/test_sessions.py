@@ -253,7 +253,7 @@ class SessionHistoryTests(unittest.TestCase):
 
     def test_search_limit_uses_original_message_time_after_fork(self) -> None:
         with SessionStore() as store:
-            with patch("pbi_agent.session_store._now_iso") as now:
+            with patch("pbi_agent.storage.messages.now_iso") as now:
                 now.return_value = "2026-01-01T00:00:00+00:00"
                 first = store.add_message(self.local, "user", "older match")
                 now.return_value = "2026-01-02T00:00:00+00:00"

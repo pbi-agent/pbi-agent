@@ -2,3 +2,11 @@
 - [x] Split session tests by feature and verify collection and behavior.
 - [x] Split OpenAI provider tests by feature and verify collection and behavior.
 - [x] Split seven remaining large Python test suites and verify preservation.
+- [x] 2.1 Extract SQLite connection and schema management.
+- [x] 2.2 Separate workspace, project and channel state.
+- [x] 2.3 Extract Kanban storage.
+- [x] 2.4 Extract observability and dashboard queries.
+- [x] 2.5 Extract run session storage.
+- [x] 2.6 Extract messages and conversation queries.
+- [x] 2.7 Separate sessions, search and forks.
+- [x] 2.8 Validate the compatibility facade and integration.

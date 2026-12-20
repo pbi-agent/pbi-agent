@@ -56,7 +56,7 @@ Strictness order is `docs` < `bug_fix` < `build`. When intake findings, plan or 
 - Provider request paths: `src/pbi_agent/providers/`
 - Shell tool, workspace confinement, file-tool path validation: `src/pbi_agent/tools/shell.py`, `src/pbi_agent/tools/workspace_access.py`
 - Hooks trust, sandbox
-- Session DB schema or persistence: `src/pbi_agent/session_store.py`
+- Session DB schema or persistence: `src/pbi_agent/storage/` (implementation), `src/pbi_agent/session_store.py` (public facade)
 - Web API contracts: routes, schemas, `webapp/src/api.ts`, `webapp/src/types.ts`
 - CI and release workflows, packaging, dependencies: `.github/workflows/`, `pyproject.toml`, `uv.lock`, `package.json`, `bun.lock`
 - Factory design: `.agents/**`, `AGENTS.md`

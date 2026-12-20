@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sqlite3
 
+import pytest
+
 from pbi_agent.session_store import (
     SessionStore,
 )
@@ -124,3 +126,21 @@ def test_delete_session_removes_observability_records(tmp_path) -> None:
 
         assert store.get_run_session(run_session_id) is None
         assert store.list_observability_events(run_session_id=run_session_id) == []
+
+
+def test_web_event_rolls_back_when_run_is_missing(tmp_path) -> None:
+    with SessionStore(tmp_path / "sessions.db") as store:
+        with pytest.raises(KeyError, match="missing-run"):
+            store.add_web_observability_event_and_update_run_session(
+                run_session_id="missing-run",
+                session_id=None,
+                step_index=0,
+                metadata={},
+                status="running",
+                ended_at=None,
+                last_event_seq=1,
+                snapshot={},
+                exit_code=None,
+                fatal_error=None,
+            )
+        assert store.list_observability_events(run_session_id="missing-run") == []
