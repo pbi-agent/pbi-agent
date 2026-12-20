@@ -4,7 +4,7 @@ from threading import Event
 import pytest
 
 from pbi_agent.models.forms import FormResponse, InteractionForm
-from pbi_agent.tools.ask_form import handle
+from pbi_agent.tools.interact import handle
 from pbi_agent.tools.types import ToolContext
 from pbi_agent.web.display import WebDisplay
 
@@ -100,4 +100,52 @@ def test_form_interrupt_clears_pending_prompt():
     with pytest.raises(RuntimeError, match="interrupted"):
         handle(FORM, ToolContext(display=display))
     assert events[-1] == "user_questions_resolved"
+    assert display.pending_question_prompt_payload() is None
+
+
+TABLE = dict(
+    id="coverage",
+    kind="table",
+    label="Coverage",
+    options=["File", "Percent"],
+    rows=[["api.py", "90"]],
+)
+
+
+def test_read_only_fields_are_not_answers():
+    form = InteractionForm.model_validate(
+        dict(title="Review", fields=[TABLE, FIELDS[2]])
+    )
+    form.validate_response(FormResponse(status="submitted", values={"docs": False}))
+    with pytest.raises(ValueError, match="Read-only"):
+        form.validate_response(
+            FormResponse(
+                status="submitted", values={"docs": False, "coverage": "forged"}
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        FIELDS[2],
+        dict(TABLE, rows=[["bad"]]),
+        dict(TABLE, rows=[]),
+        dict(TABLE, options=["File", "File"]),
+        dict(id="p", kind="progress", label="Progress", default=101),
+        dict(id="p", kind="metric", label="Tests"),
+    ],
+)
+def test_bad_display_component(field):
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(mode="display", title="Report", fields=[field])
+        )
+
+
+@pytest.mark.parametrize("topic", ["input", "display"])
+def test_help_returns_valid_examples_without_prompting(topic):
+    display = WebDisplay(publish_event=lambda *_: None)
+    result = handle({"help": topic}, ToolContext(display=display))
+    assert InteractionForm.model_validate(result["example"]).mode == topic
     assert display.pending_question_prompt_payload() is None

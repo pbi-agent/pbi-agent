@@ -4674,6 +4674,69 @@ describe("SessionTimeline background task results", () => {
     expect(screen.getByTestId("working-intent").querySelector("svg")).toHaveClass(`lucide-${icon}`);
   });
 
+  it.each([1, 3])("keeps %i display cards visible in order after shell calls and final text", (count) => {
+    const cards = ["CARD A", "CARD B", "CARD C"].slice(0, count);
+    const work = cards.flatMap((title, index) => [
+      {
+        kind: "tool_group" as const, itemId: `display-${index}`, label: "interact", status: "completed" as const,
+        items: [{ text: "Complete", metadata: {
+          tool_name: "interact", success: true, result: { status: "displayed" },
+          arguments: { mode: "display", title, fields: [{ id: "marker", kind: "metric", label: "Marker", default: index }] },
+        } }],
+      },
+      {
+        kind: "tool_group" as const, itemId: `shell-${index}`, label: "shell", status: "completed" as const,
+        items: [{ text: "Count files", metadata: { tool_name: "shell", success: true, arguments: { command: "git ls-files" } } }],
+      },
+    ]);
+    render(
+      <SessionTimeline
+        items={[
+          { kind: "message", itemId: "prompt", role: "user", content: "Analyze", markdown: false },
+          ...work,
+          { kind: "message", itemId: "final", role: "assistant", content: "Finished", markdown: true },
+        ]}
+        subAgents={{}} connection="connected" waitMessage={null} processing={null} itemsVersion={1}
+      />,
+    );
+    expect(screen.getByText("Finished")).toBeVisible();
+    const visible = screen.getAllByText(/^CARD [ABC]$/);
+    expect(visible.map((node) => node.textContent)).toEqual(cards);
+    visible.forEach((node) => expect(node).toBeVisible());
+  });
+
+  it.each([true, false])("renders only acknowledged presentations and filters locally (serialized: %s)", (serialized) => {
+    const metadata = {
+      tool_name: "interact", success: true, result: { status: "displayed" },
+      arguments: {
+        mode: "display", title: "Project report", fields: [
+          { id: "count", kind: "metric", label: "Tests", default: 42 },
+          { id: "percent", kind: "progress", label: "Total", default: 70 },
+          { id: "coverage", kind: "table", label: "Coverage", options: ["File", "Rate"], rows: [["api.py", "85%"], ["db.py", "50%"]] },
+        ],
+      },
+    };
+    render(
+      <SessionTimeline
+        items={[{
+          kind: "tool_group", itemId: "tools-1", label: "interact", status: "completed",
+          items: [
+            { text: "Complete", metadata: serialized ? { ...metadata, arguments: JSON.stringify(metadata.arguments) } : metadata },
+            { text: "Pending", metadata: { ...metadata, result: undefined } },
+            { text: "Failed", metadata: { ...metadata, success: false } },
+          ],
+        }]}
+        subAgents={{}} connection="connected" waitMessage={null} processing={null} itemsVersion={1}
+      />,
+    );
+    expect(screen.getByText("Project report")).toBeVisible();
+    expect(screen.getByRole("progressbar", { name: "Total" })).toHaveAttribute("aria-valuenow", "70");
+    expect(screen.getByText("db.py")).toBeVisible();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filter Coverage" }), { target: { value: "API" } });
+    expect(screen.queryByText("db.py")).toBeNull();
+    expect(screen.getByText("api.py")).toBeVisible();
+  });
+
   it("labels non-shell tools in the Working header intent", () => {
     render(
       <SessionTimeline

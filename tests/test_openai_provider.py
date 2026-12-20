@@ -1023,7 +1023,7 @@ def test_openai_no_shell_profile_has_no_file_fallbacks() -> None:
     assert {tool["name"] for tool in provider._tools} == {"read_media", "web_search"}
 
 
-def test_openai_provider_keeps_ask_user_ui_only_by_default() -> None:
+def test_openai_provider_keeps_interact_ui_only_by_default() -> None:
     provider = OpenAIProvider(_make_settings(allowed_tools=()))
 
     default_tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
@@ -1031,7 +1031,7 @@ def test_openai_provider_keeps_ask_user_ui_only_by_default() -> None:
     ui_tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
 
     assert not default_tool_names
-    assert ui_tool_names == {"ask_user", "ask_form"}
+    assert ui_tool_names == {"interact"}
 
 
 def test_openai_provider_hides_web_tools_when_not_selected() -> None:
@@ -1077,10 +1077,10 @@ def test_chatgpt_provider_advertises_shell_first_tools() -> None:
 def test_openai_provider_policy_exclusions_survive_set_excluded_tools() -> None:
     provider = OpenAIProvider(_make_settings())
 
-    provider.set_excluded_tools({"ask_user"})
+    provider.set_excluded_tools({"interact"})
 
     tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
-    assert "ask_user" not in tool_names
+    assert "interact" not in tool_names
     assert "apply_patch" not in tool_names
     assert "shell" in tool_names
     assert "replace_in_file" not in tool_names

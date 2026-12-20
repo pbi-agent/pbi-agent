@@ -15,9 +15,26 @@ The default built-ins are exactly `shell`, `read_media`, and `sub_agent`.
 Select tools by name in **Tool visibility**, `--allowed-tools`, or `allowed_tools`.
 An explicit list replaces the defaults. An empty list disables all configurable tools. `web_search` and `read_web_url` are independent opt-ins. MCP tools are configured separately.
 
-**Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `ask_user` for simple questions or `ask_form` for structured input even with an empty tool list. Click the toggle or press Shift+Tab to turn it off for the next turn. Your browser remembers your choice. Do not list either tool in profiles, flags, or frontmatter. One-shot runs and child agents cannot use them.
+**Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `interact` for questions, structured input and inline reports even with an empty tool list. Click the toggle or press Shift+Tab to turn it off for the next turn. Your browser remembers your choice. Do not list this tool in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
 
 For example, try “Use a form to ask me for the project name, which features to include, and whether to add tests.” A form can contain up to 12 fields: single or multiple choices, switches, numbers, short text, and multiline text. **Continue** sends your answers to the assistant. **Cancel** reports cancellation without sending draft answers; it does not stop the whole turn. Refreshing restores the pending form, not unsent edits. Never enter secrets.
+
+`interact` has two modes. **Input** waits for answers and may include read-only components for context. A short set of text questions with three suggestions each uses the quick questionnaire, including custom answers. **Display** shows a read-only card in the conversation without stopping the agent. Try “Show test results as a filterable table with a pass-rate progress bar.” Filtering stays in the browser.
+
+Both modes share a 12-component, 32 KiB limit. Use unique field IDs. The agent can request examples with `{"help":"input"}` or `{"help":"display"}` alone. A successful display returns `{"status":"displayed"}` through the normal tool-result path; it does not wait for a browser acknowledgement or send the report back to the model.
+
+```json
+{
+  "mode": "display",
+  "title": "Test results",
+  "fields": [
+    {"id": "total", "kind": "metric", "label": "Tests", "default": 20},
+    {"id": "rate", "kind": "progress", "label": "Pass rate", "default": 95},
+    {"id": "suites", "kind": "table", "label": "By suite", "options": ["Suite", "Passed"], "rows": [["Web", "9/10"], ["API", "10/10"]]},
+    {"id": "note", "kind": "note", "label": "Next step", "default": "Review the failed web test."}
+  ]
+}
+```
 
 ```bash
 pbi-agent run --allowed-tools shell,read_media,sub_agent -p "Explain this repository."
@@ -41,8 +58,7 @@ to the same tool visibility rules and the nested depth cap.
 | --- | --- | --- |
 | `shell` | yes | Run a shell command in the workspace and return stdout, stderr, and exit code. |
 | `read_media` | no | Attach a local image to the model context. |
-| `ask_user` | no | Ask an interactive user for clarification. |
-| `ask_form` | no | Collect structured settings or multiple selections in web chat. |
+| `interact` | no | Ask for input or show a report in interactive web chat. |
 | `sub_agent` | no | Delegate a self-contained task to an isolated child agent. |
 | `read_web_url` | no | Fetch a public web page through Firecrawl scrape, falling back to markdown.new, and return Markdown. |
 | `web_search` | no | Search the public web through Firecrawl and return source results. |

@@ -24,6 +24,8 @@ import {
 } from "../ui/collapsible";
 import { Badge } from "../ui/badge";
 import { MarkdownContent } from "../shared/MarkdownContent";
+import { InteractionSurface } from "./InteractionSurface";
+import { isInteractionForm } from "../../events";
 import { ToolResult } from "./ToolResult";
 import { ToolImageGallery, type ToolImage } from "./ToolImageGallery";
 import { TimelineEntry } from "./TimelineEntry";
@@ -486,6 +488,7 @@ function toolNameFor(entry: TimelineToolGroupEntry, groupLabel: string) {
 
 function friendlyToolName(toolName: string) {
   const labels: Record<string, string> = {
+    interact: "Interact",
     ask_form: "Ask form",
     ask_user: "Ask user",
     read_media: "Read media",
@@ -1015,6 +1018,22 @@ function baseName(value: string) {
   const trimmed = value.trim().replace(/[\\/]+$/, "");
   const parts = trimmed.split(/[\\/]/);
   return parts[parts.length - 1] || trimmed;
+}
+
+function DisplaySurfaces({ items }: { items: WorkItem[] }) {
+  return items.flatMap((item) => {
+    if (item.kind !== "tool_group") return [];
+    return item.items.map(({ metadata }, index) => {
+      if (metadata?.tool_name !== "interact" || metadata.success !== true
+        || objectValue(metadata.result)?.status !== "displayed") return null;
+      let form: unknown = metadata.arguments;
+      if (typeof form === "string") {
+        try { form = JSON.parse(form); } catch { return null; }
+      }
+      if (!isInteractionForm(form) || form.mode !== "display") return null;
+      return <InteractionSurface key={`${item.itemId}-${index}`} form={form} />;
+    });
+  });
 }
 
 function inspectedImages(items: WorkItem[]): ToolImage[] {
@@ -1676,7 +1695,7 @@ function WorkRun({
   showSubAgentCards,
   durationSeconds,
   subAgentItems,
-  showImageGallery = true,
+  showAttachments = true,
 }: {
   unit: Extract<RenderUnit, { kind: "work_run" }>;
   subAgents: Record<string, SubAgentSummary>;
@@ -1693,7 +1712,7 @@ function WorkRun({
   showSubAgentCards?: boolean;
   durationSeconds?: number | null;
   subAgentItems: Record<string, WorkItem[]>;
-  showImageGallery?: boolean;
+  showAttachments?: boolean;
 }) {
   const hasItems = unit.items.length > 0;
   const lastItemId = hasItems ? unit.items[unit.items.length - 1].itemId : undefined;
@@ -1859,7 +1878,8 @@ function WorkRun({
           </CollapsibleContent>
         ) : null}
       </Collapsible>
-      {showImageGallery && images.length > 0 ? <ToolImageGallery images={images} className="mt-1 ml-3.5" /> : null}
+      {showAttachments && <DisplaySurfaces items={unit.items} />}
+      {showAttachments && images.length > 0 ? <ToolImageGallery images={images} className="mt-1 ml-3.5" /> : null}
     </div>
   );
 }
@@ -1968,13 +1988,14 @@ function IntermediateResults({
                   showSubAgentCards={showSubAgentCards}
                   durationSeconds={workRunDurations.get(innerUnit.key) ?? null}
                   subAgentItems={subAgentItems}
-                  showImageGallery={false}
+                  showAttachments={false}
                 />
               );
             })}
           </div>
         </CollapsibleContent>
       </Collapsible>
+      <DisplaySurfaces items={workItems} />
       {images.length > 0 ? <ToolImageGallery images={images} className="mt-1 ml-3.5" /> : null}
     </div>
   );

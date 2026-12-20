@@ -570,7 +570,7 @@ def test_run_sub_agent_task_uses_child_prompt_and_aggregates_usage(
     assert parent_session_usage.sub_agent_total_tokens == 6
     assert parent_turn_usage.total_tokens == 6
     assert parent_turn_usage.sub_agent_total_tokens == 6
-    assert captured["excluded_tools"] == {"ask_form", "ask_user", "sub_agent"}
+    assert captured["excluded_tools"] == {"interact", "sub_agent"}
     assert captured["tool_catalog"] is not None
     assert "Delegated for main agent" in str(captured["system_prompt"])
     assert isinstance(captured["settings"], Settings)
@@ -768,7 +768,7 @@ def test_run_sub_agent_task_excludes_interact(monkeypatch) -> None:
     captured_settings = captured["settings"]
     assert isinstance(captured_settings, Settings)
     assert captured_settings.allowed_tools == ("sub_agent",)
-    assert "Use `ask_user`" not in str(captured["system_prompt"])
+    assert "Use `interact`" not in str(captured["system_prompt"])
 
 
 def test_run_sub_agent_task_falls_back_to_transcript_for_xai_context_inheritance(
@@ -1048,7 +1048,7 @@ def test_run_sub_agent_task_enables_scoped_nested_sub_agent_schema_and_prompt(
     )
 
     assert result["status"] == "completed"
-    assert captured["excluded_tools"] == {"ask_form", "ask_user"}
+    assert captured["excluded_tools"] == {"interact"}
     assert captured["enum"] == ["fixer"]
     assert "<available_sub_agents>" in str(captured["system_prompt"])
     assert "<name>fixer</name>" in str(captured["system_prompt"])

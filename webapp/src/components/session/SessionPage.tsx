@@ -1340,8 +1340,8 @@ export function SessionPage({
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="end">
                     {interactiveMode
-                      ? "Interactive mode on. The agent can ask questions and show forms. Shift+Tab to disable."
-                      : "Interactive mode off. Let the agent ask questions and show forms. Shift+Tab to enable."}
+                      ? "Interactive mode on. The agent can ask questions, show forms and display reports. Shift+Tab to disable."
+                      : "Interactive mode off. Let the agent ask questions, show forms and display reports. Shift+Tab to enable."}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>

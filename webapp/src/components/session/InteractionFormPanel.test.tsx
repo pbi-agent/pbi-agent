@@ -43,3 +43,14 @@ it("cancels without sending draft answers", async () => {
   await user.click(screen.getByText("Cancel"));
   expect(respond).toHaveBeenCalledWith({ status: "cancelled" });
 });
+
+it("combines display components with inputs without submitting report data", async () => {
+  const respond = vi.fn();
+  render(<InteractionFormPanel form={{ title: "Review", fields: [
+    { id: "context", kind: "note", label: "Context", default: "Two modules changed" },
+    { id: "test", kind: "toggle", label: "Test", default: true },
+  ] }} onRespond={respond} isSubmitting={false} />);
+  expect(screen.getByText("Two modules changed")).toBeVisible();
+  await userEvent.click(screen.getByText("Continue"));
+  expect(respond).toHaveBeenCalledWith({ status: "submitted", values: { test: true } });
+});

@@ -774,7 +774,7 @@ def test_get_system_prompt_filters_tool_rules_by_active_availability(
         allowed_tools=("read_media",),
     )
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "Use `explore_workspace`" not in prompt
     assert "Use `shell`" not in prompt
@@ -804,7 +804,7 @@ def test_get_system_prompt_omits_sub_agent_catalog_when_tool_disabled(
         allowed_tools=("read_media",),
     )
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "<available_sub_agents>" not in prompt
     assert "<sub_agent_loading_rules>" not in prompt
@@ -844,8 +844,8 @@ def test_get_system_prompt_omits_ask_user_guidance(tmp_path, monkeypatch):
         settings=Settings(allowed_tools=()), excluded_tools=set()
     )
 
-    assert "Use `ask_user`" not in default_prompt
-    assert "Use `ask_user`" not in ui_prompt
+    assert "Use `interact`" not in default_prompt
+    assert "Use `interact`" not in ui_prompt
 
 
 def test_get_sub_agent_system_prompt_uses_agent_override(tmp_path, monkeypatch):
@@ -956,7 +956,7 @@ def test_shell_only_prompt_tells_model_to_read_files_with_shell(tmp_path, monkey
     monkeypatch.chdir(tmp_path)
     settings = Settings(api_key="test-key", provider="openai", allowed_tools=("shell",))
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "`shell`" in prompt
     assert "prefer file edit tools" not in prompt
@@ -980,7 +980,7 @@ def test_shell_profiles_omit_specialized_tool_rules(
         api_key="test-key", provider="anthropic", allowed_tools=allowed_tools
     )
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "explore_workspace" not in prompt
     assert "background_task" not in prompt
@@ -993,7 +993,7 @@ def test_read_only_prompt_has_no_shell_rule_line(tmp_path, monkeypatch):
         api_key="test-key", provider="openai", allowed_tools=("read_media",)
     )
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "read/search files" not in prompt.lower()
     assert "pbi-task" not in prompt
@@ -1013,14 +1013,14 @@ def test_scoped_skills_without_shell_are_omitted(
     if builder == "main":
         prompt = get_system_prompt(
             settings=settings,
-            excluded_tools={"ask_user"},
+            excluded_tools={"interact"},
             cwd=tmp_path,
             visible_skill_names=("fastapi",),
         )
     else:
         prompt = get_sub_agent_system_prompt(
             settings=settings,
-            excluded_tools={"ask_user"},
+            excluded_tools={"interact"},
             cwd=tmp_path,
             visible_skill_names=("fastapi",),
         )
@@ -1040,14 +1040,14 @@ def test_scoped_skills_available_with_shell_alone(
     if builder == "main":
         prompt = get_system_prompt(
             settings=settings,
-            excluded_tools={"ask_user"},
+            excluded_tools={"interact"},
             cwd=tmp_path,
             visible_skill_names=("fastapi",),
         )
     else:
         prompt = get_sub_agent_system_prompt(
             settings=settings,
-            excluded_tools={"ask_user"},
+            excluded_tools={"interact"},
             cwd=tmp_path,
             visible_skill_names=("fastapi",),
         )

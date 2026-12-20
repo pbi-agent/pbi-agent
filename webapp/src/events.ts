@@ -80,12 +80,19 @@ function isReplayReason(value: unknown): boolean {
     || value === "subscriber_queue_overflow";
 }
 
+const displayKinds = ["note", "metric", "progress", "table"];
+const inputKinds = ["single", "multi", "text", "textarea", "number", "toggle"];
+
 export function isInteractionForm(value: unknown): value is InteractionForm {
   return isRecord(value) && isString(value.title)
     && (value.description == null || isString(value.description))
     && Array.isArray(value.fields) && value.fields.length > 0 && value.fields.length <= 12
+    && (value.mode === undefined || value.mode === "input" || value.mode === "display")
+    && (value.mode === "display" || value.fields.some((f) => isRecord(f) && isString(f.kind) && inputKinds.includes(f.kind)))
     && value.fields.every((field) => isRecord(field) && isString(field.id) && isString(field.label)
-      && isString(field.kind) && ["single", "multi", "text", "textarea", "number", "toggle"].includes(field.kind)
+      && isString(field.kind) && (displayKinds.includes(field.kind) || (value.mode !== "display" && inputKinds.includes(field.kind)))
+      && (field.kind !== "table" || (Array.isArray(field.rows) && field.rows.length <= 100
+        && field.rows.every((row) => Array.isArray(row) && row.every(isString))))
       && (field.options == null || (Array.isArray(field.options) && field.options.every(isString)))
       && (field.default == null || isString(field.default) || typeof field.default === "number"
         || typeof field.default === "boolean" || (Array.isArray(field.default) && field.default.every(isString))));
@@ -95,7 +102,7 @@ function isValidUserQuestionsRequestedPayload(payload: Record<string, unknown>):
   if (!isString(payload.prompt_id) || !Array.isArray(payload.questions)) {
     return false;
   }
-  if (payload.form != null) return payload.questions.length === 0 && isInteractionForm(payload.form);
+  if (payload.form != null) return payload.questions.length === 0 && isInteractionForm(payload.form) && payload.form.mode !== "display";
   return payload.questions.length > 0 && payload.questions.every((question) => {
     if (!isRecord(question)) return false;
     if (!isString(question.question_id) || !isString(question.question)) return false;

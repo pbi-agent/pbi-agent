@@ -4,7 +4,19 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-FieldKind = Literal["single", "multi", "toggle", "number", "text", "textarea"]
+FieldKind = Literal[
+    "single",
+    "multi",
+    "toggle",
+    "number",
+    "text",
+    "textarea",
+    "note",
+    "metric",
+    "progress",
+    "table",
+]
+DISPLAY_KINDS = frozenset({"note", "metric", "progress", "table"})
 
 FormValue = str | bool | int | float | list[str]
 Label = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
@@ -21,14 +33,47 @@ class FormField(FormModel):
     required: bool = True
     options: list[Label] | None = Field(default=None, min_length=1, max_length=30)
     default: FormValue | None = None
+    rows: list[list[Label]] | None = Field(default=None, min_length=1, max_length=100)
+
+    @property
+    def read_only(self) -> bool:
+        return self.kind in DISPLAY_KINDS
 
     @model_validator(mode="after")
     def check_definition(self) -> Self:
-        if (self.kind in ("single", "multi")) != bool(self.options):
-            raise ValueError("Only single and multi fields require options.")
+        if self.kind == "text" and self.options:
+            if len(self.options) != 3:
+                raise ValueError("Use exactly three suggestions for text fields.")
+        elif (self.kind in ("single", "multi", "table")) != bool(self.options):
+            raise ValueError("Only single, multi and table fields require options.")
         if self.options and len(set(self.options)) != len(self.options):
             raise ValueError("Options must be unique.")
-        if self.default is not None:
+        if self.kind == "table":
+            if (
+                not self.rows
+                or any(len(row) != len(self.options or []) for row in self.rows)
+                or self.default is not None
+            ):
+                raise ValueError(
+                    "Table requires rows matching column options and no default."
+                )
+        elif self.rows is not None:
+            raise ValueError("Only tables accept rows.")
+        elif self.read_only:
+            value = self.default
+            if (
+                not isinstance(value, (str, int, float))
+                or isinstance(value, bool)
+                or len(str(value)) > 4000
+            ):
+                raise ValueError(
+                    "Set default to a short string or number for display fields."
+                )
+            if self.kind == "progress" and (
+                isinstance(value, str) or not 0 <= value <= 100
+            ):
+                raise ValueError("Progress requires a percentage from 0 to 100.")
+        elif self.default is not None:
             self.validate_value(self.default, submitting=False)
         return self
 
@@ -61,17 +106,24 @@ class FormField(FormModel):
                         self.kind == "textarea" or not ("\n" in value or "\r" in value)
                     )
                 )
+            case _:
+                raise ValueError("Read-only fields cannot be submitted.")
         if not valid:
             raise ValueError(f"Invalid value for {self.label}.")
 
 
 class InteractionForm(FormModel):
+    mode: Literal["input", "display"] = "input"
     title: Label
     description: str | None = Field(default=None, max_length=500)
     fields: list[FormField] = Field(min_length=1, max_length=12)
 
     @model_validator(mode="after")
     def check_definition(self) -> Self:
+        if (self.mode == "display") != all(f.read_only for f in self.fields):
+            raise ValueError(
+                "Display accepts only read-only components; input requires at least one editable field."
+            )
         if len({f.id for f in self.fields}) != len(self.fields):
             raise ValueError("Field ids must be unique.")
         if len(self.model_dump_json().encode()) > 32768:
@@ -88,7 +140,7 @@ class InteractionForm(FormModel):
         for field in self.fields:
             if field.id in response.values:
                 field.validate_value(response.values[field.id])
-            elif field.required:
+            elif field.required and not field.read_only:
                 raise ValueError(f"{field.label} is required.")
 
 

@@ -1797,6 +1797,27 @@ class WebDisplay(_EventDisplayBase):
         return response
 
     def ask_form(self, form: InteractionForm) -> dict[str, Any]:
+        # Short suggested-answer prompts keep the keyboard-friendly questionnaire.
+        if (
+            len(form.fields) <= 3
+            and not form.description
+            and all(
+                f.kind == "text" and f.options and f.required and f.default is None
+                for f in form.fields
+            )
+        ):
+            answers = self.ask_user_questions(
+                [
+                    PendingUserQuestion(
+                        question_id=f.id, question=f.label, suggestions=f.options or []
+                    )
+                    for f in form.fields
+                ]
+            )
+            return {
+                "status": "submitted",
+                "values": {a.question_id: a.answer for a in answers},
+            }
         prompt = PendingInteraction(f"form-{uuid.uuid4().hex}", [], form)
         response = self._request_interaction(prompt)
         assert isinstance(response, FormResponse)

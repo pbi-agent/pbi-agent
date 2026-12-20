@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 
 import type { FormField, FormResponse, InteractionForm } from "../../api-types.generated";
+import { displayComponents } from "./InteractionSurface";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Checkbox } from "../ui/checkbox";
@@ -20,11 +21,13 @@ function initialValue(field: FormField): Value {
   return "";
 }
 
-function FormControl({ field, value, onChange }: {
+type ControlProps = {
   field: FormField;
   value: Value;
   onChange: (value: Value) => void;
-}) {
+};
+
+function FormControl({ field, value, onChange }: ControlProps) {
   const id = useId();
   const label = field.required === false ? `${field.label} (optional)` : field.label;
   if (field.kind === "toggle") {
@@ -80,11 +83,27 @@ function FormControl({ field, value, onChange }: {
       ) : field.kind === "textarea" ? (
         <Textarea {...input} onChange={(event) => onChange(event.target.value)} />
       ) : (
-        <Input {...input} type={field.kind} step={field.kind === "number" ? "any" : undefined}
-          onChange={(event) => onChange(event.target.value)} />
+        <>
+          <Input {...input} type={field.kind} step={field.kind === "number" ? "any" : undefined}
+            list={field.options ? `${id}-choices` : undefined} onChange={(event) => onChange(event.target.value)} />
+          {field.options && <datalist id={`${id}-choices`}>
+            {field.options.map((option) => <option key={option} value={option} />)}
+          </datalist>}
+        </>
       )}
     </Field>
   );
+}
+
+const components = {
+  single: FormControl, multi: FormControl, toggle: FormControl,
+  text: FormControl, textarea: FormControl, number: FormControl,
+  ...displayComponents,
+} satisfies Record<FormField["kind"], React.ComponentType<ControlProps>>;
+
+function InteractionControl(props: ControlProps) {
+  const Component = components[props.field.kind];
+  return <Component {...props} />;
 }
 
 export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespond }: {
@@ -102,6 +121,7 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
     if (isSubmitting) return;
     const values: Values = {};
     for (const field of form.fields) {
+      if (field.kind in displayComponents) continue;
       const value = draft[field.id];
       if ((typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length)) {
         if (field.required === false) continue;
@@ -128,7 +148,7 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
           <CardContent>
             <FieldGroup>
               {form.fields.map((field) => (
-                <FormControl key={field.id} field={field} value={draft[field.id]} onChange={(next) => {
+                <InteractionControl key={field.id} field={field} value={draft[field.id]} onChange={(next) => {
                   setError("");
                   setDraft((current) => ({ ...current, [field.id]: next }));
                 }} />

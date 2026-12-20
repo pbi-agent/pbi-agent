@@ -86,7 +86,7 @@ pbi-agent config profiles update analysis --allowed-tools shell,read_media,web_s
 pbi-agent config profiles update images --allowed-tools read_media
 ```
 
-Profiles default to `shell`, `read_media`, and `sub_agent`. Select individual tools by name, including optional `web_search` and `read_web_url`. An explicit list replaces the defaults; an empty list disables all configurable tools. Only Interactive mode in chat controls `ask_user` and `ask_form`. `shell` permits reading and writing files. Removing it does not add alternative file tools.
+Profiles default to `shell`, `read_media`, and `sub_agent`. Select individual tools by name, including optional `web_search` and `read_web_url`. An explicit list replaces the defaults; an empty list disables all configurable tools. Only Interactive mode in chat controls `interact`. `shell` permits reading and writing files. Removing it does not add alternative file tools.
 
 Run flags and project command or agent frontmatter replace this selection for the relevant turn or run. MCP tools are independent. See [Built-in tools](/tools#availability-controls).
 

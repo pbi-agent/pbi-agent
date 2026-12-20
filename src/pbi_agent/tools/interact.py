@@ -1,0 +1,134 @@
+from __future__ import annotations
+
+from typing import Any, Protocol, get_args, runtime_checkable
+
+from pbi_agent.models.forms import FieldKind, InteractionForm
+from pbi_agent.tools.types import ToolContext, ToolSpec
+
+
+@runtime_checkable
+class FormDisplay(Protocol):
+    def ask_form(self, form: InteractionForm) -> dict[str, Any]: ...
+
+
+_HELP = {
+    "input": {
+        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use single for one choice, multi for a list. A text field can suggest three options while accepting a custom answer.",
+        "example": {
+            "title": "Plan",
+            "fields": [
+                {
+                    "id": "scope",
+                    "kind": "multi",
+                    "label": "Include",
+                    "options": ["API", "Tests"],
+                    "default": ["Tests"],
+                }
+            ],
+        },
+    },
+    "display": {
+        "usage": "Use only note, metric, progress and table. Set default to text, a metric value or a percentage from 0 to 100. Tables take 1-30 unique headers in options and 1-100 rows of matching nonempty string cells. No table default. These components also work alongside input fields.",
+        "example": {
+            "mode": "display",
+            "title": "Results",
+            "fields": [
+                {
+                    "id": "tests",
+                    "kind": "table",
+                    "label": "Tests",
+                    "options": ["Suite", "Passed"],
+                    "rows": [["Unit", "20"]],
+                }
+            ],
+        },
+    },
+}
+
+
+SPEC = ToolSpec(
+    name="interact",
+    description=(
+        "Use input (default) when progress depends on user choices you cannot infer, "
+        "such as scope, configuration or selecting fixes. Group related questions. "
+        "Use display for requested dashboards or when metrics, progress bars or filterable tables "
+        "make results easier to explore. Prefer plain text for simple answers and routine updates. "
+        "Input waits for answers; fields required unless false. Never request secrets. "
+        "Display shows a read-only card without waiting. Do not repeat its contents in Markdown; "
+        "add only useful interpretation or next steps. Send title and fields. "
+        "For note/metric/progress set default to content/value/percent. Table: options are headers, rows are string cells."
+    ),
+    parameters_schema={
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "help": {
+                "type": "string",
+                "enum": list(_HELP),
+                "description": "Send alone for examples.",
+            },
+            "mode": {"type": "string", "enum": ["input", "display"]},
+            "title": {"type": "string"},
+            "description": {"type": "string"},
+            "fields": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["id", "kind", "label"],
+                    "properties": {
+                        "id": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,47}$",
+                        },
+                        "kind": {"type": "string", "enum": list(get_args(FieldKind))},
+                        "label": {"type": "string"},
+                        "required": {"type": "boolean"},
+                        "options": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "minItems": 1,
+                            "maxItems": 30,
+                            "description": "Single/multi choices, three optional text suggestions, or table headers.",
+                        },
+                        "rows": {
+                            "type": "array",
+                            "items": {"type": "array", "items": {"type": "string"}},
+                        },
+                        "default": {
+                            "anyOf": [
+                                {"type": "string"},
+                                {"type": "number"},
+                                {"type": "boolean"},
+                                {"type": "array", "items": {"type": "string"}},
+                            ]
+                        },
+                    },
+                },
+            },
+        },
+    },
+)
+
+
+def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
+    if not isinstance(context.display, FormDisplay):
+        return {
+            "error": {
+                "type": "unsupported_display",
+                "message": "interact requires interactive web chat.",
+            }
+        }
+    if arguments.keys() == {"help"}:
+        topic = arguments["help"]
+        if not isinstance(topic, str) or topic not in _HELP:
+            raise ValueError("Help topics: input, display.")
+        return _HELP[topic]
+    form = InteractionForm.model_validate(arguments)
+    if form.mode == "display":
+        # The timeline renders validated call arguments. Always return a real
+        # result so every provider closes the call before continuing the turn.
+        return {"status": "displayed"}
+    return context.display.ask_form(form)

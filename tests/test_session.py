@@ -2368,7 +2368,7 @@ class _ChatProviderStub:
         self.previous_response_id: str | None = None
         self.system_prompts: list[str] = []
         self.refresh_tools_calls = 0
-        self.excluded_tools = {"ask_user", "ask_form"}
+        self.excluded_tools = {"interact"}
 
     def __enter__(self) -> _ChatProviderStub:
         return self
@@ -2790,7 +2790,7 @@ def test_run_session_loop_reports_resume_reason_for_resume_command(
     assert reasons == ["resume"]
 
 
-def test_run_session_loop_interactive_mode_allows_ask_user_without_prompt_rules(
+def test_run_session_loop_interactive_mode_allows_interact_without_prompt_rules(
     monkeypatch,
 ) -> None:
     provider = _ChatProviderStub()
@@ -2818,7 +2818,7 @@ def test_run_session_loop_interactive_mode_allows_ask_user_without_prompt_rules(
     assert exit_code == 0
     assert provider.excluded_tools == set()
     assert provider.request_instructions
-    assert "Use `ask_user`" not in str(provider.request_instructions[0])
+    assert "Use `interact`" not in str(provider.request_instructions[0])
 
 
 def test_run_session_loop_explicit_disabled_skill_includes_skill_catalog(

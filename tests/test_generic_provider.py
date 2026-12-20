@@ -57,15 +57,15 @@ def test_generic_provider_includes_web_tools_when_selected() -> None:
 def test_generic_provider_set_excluded_tools_updates_advertised_tools() -> None:
     provider = GenericProvider(
         _make_settings(allowed_tools=("read_media", "shell")),
-        excluded_tools={"ask_user"},
+        excluded_tools={"interact"},
     )
-    assert "ask_user" not in {tool["function"]["name"] for tool in provider._tools}
+    assert "interact" not in {tool["function"]["name"] for tool in provider._tools}
 
     provider.set_excluded_tools(set())
-    assert "ask_user" in {tool["function"]["name"] for tool in provider._tools}
+    assert "interact" in {tool["function"]["name"] for tool in provider._tools}
 
-    provider.set_excluded_tools({"ask_user"})
-    assert "ask_user" not in {tool["function"]["name"] for tool in provider._tools}
+    provider.set_excluded_tools({"interact"})
+    assert "interact" not in {tool["function"]["name"] for tool in provider._tools}
 
 
 def test_generic_request_turn_omits_empty_tools(
@@ -1334,3 +1334,85 @@ def test_raise_if_content_filtered_includes_available_details() -> None:
     )
     assert "hate" not in message
     assert "Filtered prompt categories: jailbreak." in message
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_display_call_closed_before_next_user_turn(
+    monkeypatch, make_http_response, valid
+):
+    from pbi_agent.agent.session.runtime import _run_tool_iterations
+    from pbi_agent.web.display import WebDisplay
+
+    surface = {
+        "mode": "display",
+        "title": "Report",
+        "fields": [{"id": "tests", "kind": "metric", "label": "Passed", "default": 42}],
+    }
+    if not valid:
+        surface["fields"][0]["kind"] = "toggle"
+    requests = []
+    events = []
+
+    def respond(request, timeout):
+        requests.append(json.loads(request.data))
+        message = {"role": "assistant", "content": "Done"}
+        if len(requests) == 1:
+            message.update(
+                content=None,
+                tool_calls=[
+                    {
+                        "id": "display_1",
+                        "type": "function",
+                        "function": {
+                            "name": "interact",
+                            "arguments": json.dumps(surface),
+                        },
+                    }
+                ],
+            )
+        return make_http_response(
+            {
+                "id": "turn",
+                "model": "test",
+                "choices": [
+                    {
+                        "finish_reason": "tool_calls" if len(requests) == 1 else "stop",
+                        "message": message,
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", respond)
+    display = WebDisplay(
+        publish_event=lambda event, payload: events.append((event, payload))
+    )
+    provider = GenericProvider(_make_settings(), excluded_tools=set())
+    context = dict(display=display, session_usage=TokenUsage(), turn_usage=TokenUsage())
+    first = provider.request_turn(user_message="Show report", **context)
+    final_response, errors, count = _run_tool_iterations(
+        provider=provider, response=first, max_workers=2, **context
+    )
+    assert errors is not valid
+    assert count == 1 and not final_response.has_tool_calls
+    assert display.pending_question_prompt_payload() is None
+    provider.request_turn(user_message="What's next?", **context)
+    assert len(requests) == 3
+    for request in requests[1:]:
+        messages = request["messages"]
+        index = next(i for i, m in enumerate(messages) if m.get("tool_calls"))
+        assert messages[index + 1]["role"] == "tool"
+        assert messages[index + 1]["tool_call_id"] == "display_1"
+        assert messages[index + 1]["content"]
+        assert ("displayed" in messages[index + 1]["content"]) is valid
+    final = next(
+        payload
+        for event, payload in events
+        if event == "tool_group_added" and payload["status"] == "completed"
+    )
+    metadata = final["items"][0]["metadata"]
+    assert metadata["tool_name"] == "interact"
+    assert metadata["success"] is valid
+    assert metadata["arguments"] == surface
+    if valid:
+        assert metadata["result"] == {"status": "displayed"}

@@ -156,5 +156,5 @@ def test_create_provider_default_prompt_uses_active_tool_availability(
     assert "Use `replace_in_file`" not in prompt
     assert "Use `write_file`" not in prompt
     assert "Use `sub_agent`" not in prompt
-    assert "Use `ask_user`" not in prompt
+    assert "Use `interact`" not in prompt
     assert "Use provider-native web search" not in prompt

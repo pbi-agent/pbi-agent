@@ -4,6 +4,7 @@
 
 ## Workflow
 
+- Keep replies brief and compact. Lead with the outcome, avoid repetition, and expand only when requested.
 - Stop after local changes. Commit, push, merge or open PRs only on explicit request. GitHub: `gh`, not `curl`.
 - Use relative paths from workspace root and `python3`. Respect workspace boundaries: `shell` has host permissions, no sandbox.
 - Explain approach before non-trivial edits. Report changed files, checks (including skips and failures), risks and next steps.
