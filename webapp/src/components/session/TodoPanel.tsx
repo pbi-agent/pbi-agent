@@ -14,7 +14,7 @@ import {
   CircleDotIcon,
   CircleIcon,
   CircleSlashIcon,
-  RouteIcon,
+  ListChecksIcon,
   OctagonAlertIcon,
   XIcon,
   type LucideIcon,
@@ -31,7 +31,7 @@ import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import {
   Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger,
-  TraceDescription, TraceIcon, TraceLine, TraceTitle,
+  TraceIcon, TraceLine, TraceTitle,
 } from "../ui/trace";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { workspaceFilePreviewQueryKey } from "./workspaceFileTreeQueries";
@@ -309,31 +309,43 @@ function TodoFileView({ path, workspaceKey }: { path: string; workspaceKey: stri
       </Empty>
     );
   }
+  const status = counts.progress ? "running" : counts.blocked ? "error" : undefined;
+  const completed = counts.done > 0 && counts.done + counts.dropped === counts.total;
+  const title = status === "running" ? `Working on tasks in ${path}`
+    : status === "error" ? `Tasks blocked in ${path}`
+    : completed ? `Completed tasks in ${path}` : path;
+  return (
+    <Task title={title} status={status}>
+      <TodoCountBadges counts={counts} filter={filter} onFilterChange={setSelectedFilter} />
+      <div className="min-w-0 text-sm" data-todo-content="">
+        <TodoFilterContext.Provider value={filter}>
+          <MarkdownContent
+            content={content}
+            remarkPlugins={TODO_REMARK_PLUGINS}
+            components={TODO_MARKDOWN_COMPONENTS}
+          />
+        </TodoFilterContext.Provider>
+      </div>
+    </Task>
+  );
+}
+
+function Task({ title, status, children }: {
+  title: string;
+  status?: "running" | "error";
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
   return (
     <Trace>
-      <TraceCollapsible defaultOpen>
+      <TraceCollapsible open={open} onOpenChange={setOpen}>
         <TraceCollapsibleTrigger>
-          <TraceLine status={counts.progress ? "running" : undefined}>
-            <TraceIcon><RouteIcon /></TraceIcon>
-            <TraceTitle title={path}>{`Plan: ${path}`}</TraceTitle>{" "}
-            <TraceDescription aria-live="polite">
-              {`${counts.done} of ${counts.total - counts.dropped} done`}
-            </TraceDescription>
+          <TraceLine status={status}>
+            <TraceTitle aria-live="polite" title={title}>{title}</TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
-          <Trace>
-            <TodoCountBadges counts={counts} filter={filter} onFilterChange={setSelectedFilter} />
-            <div className="min-w-0 text-sm" data-todo-content="">
-              <TodoFilterContext.Provider value={filter}>
-                <MarkdownContent
-                  content={content}
-                  remarkPlugins={TODO_REMARK_PLUGINS}
-                  components={TODO_MARKDOWN_COMPONENTS}
-                />
-              </TodoFilterContext.Provider>
-            </div>
-          </Trace>
+        <TraceCollapsibleContent forceMount hidden={!open}>
+          <Trace>{children}</Trace>
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>
@@ -356,19 +368,19 @@ export function TodoPanel({
     <aside
       id="todo-panel"
       className="flex size-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
-      aria-label="Plan"
+      aria-label="Todo"
     >
       <header
         data-panel-header=""
         className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-sidebar px-3"
       >
-        <h2 className="truncate text-sm font-semibold">Plan</h2>
+        <h2 className="truncate text-sm font-semibold">Todo</h2>
         <div className="flex shrink-0 items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="Close Plan panel"
+            aria-label="Close Todo panel"
             onClick={onClose}
           >
             <XIcon aria-hidden="true" />
@@ -396,7 +408,7 @@ export function TodoPanel({
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <RouteIcon />
+                  <ListChecksIcon />
                 </EmptyMedia>
                 <EmptyTitle>No TODO.md</EmptyTitle>
                 <EmptyDescription>Add a TODO.md file to the workspace to track tasks here.</EmptyDescription>

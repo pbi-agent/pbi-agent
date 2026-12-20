@@ -66,18 +66,43 @@ describe("TodoPanel", () => {
     );
   });
 
-  it("collapses the steps and filters while keeping plan progress visible", async () => {
+  it("keeps task steps mounted when collapsed", async () => {
     const user = userEvent.setup();
     renderWithProviders(<TodoPanel paths={["TODO.md"]} workspaceKey="ws" />);
-    const trigger = await screen.findByRole("button", { name: "Plan: TODO.md 1 of 4 done" });
+    const trigger = await screen.findByRole("button", { name: "Working on tasks in TODO.md" });
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Review layout").closest('[data-slot="trace-line"]')).toHaveAttribute("data-status", "running");
     await user.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Write docs")).not.toBeInTheDocument();
+    expect(screen.getByText("Write docs")).not.toBeVisible();
     expect(screen.queryByRole("group", { name: "Filter by status" })).not.toBeInTheDocument();
     await user.click(trigger);
-    expect(screen.getByText("Write docs")).toBeInTheDocument();
+    expect(screen.getByText("Write docs")).toBeVisible();
+  });
+
+  it("opens completed lists by default", async () => {
+    mockFetchPreview.mockResolvedValue(preview("TODO.md", "- [x] Review layout"));
+    renderWithProviders(<TodoPanel paths={["TODO.md"]} workspaceKey="ws" />);
+    expect(await screen.findByText("Review layout")).toBeVisible();
+  });
+
+  it("preserves expansion and manual collapse across status updates", async () => {
+    const { queryClient } = renderWithProviders(<TodoPanel paths={["TODO.md"]} workspaceKey="ws" />);
+    const running = await screen.findByRole("button", { name: "Working on tasks in TODO.md" });
+    expect(running.querySelector('[data-slot="trace-line"]')).toHaveAttribute("data-status", "running");
+
+    mockFetchPreview.mockResolvedValue(preview("TODO.md", "- [x] Review layout\n- [-] Old idea"));
+    await queryClient.invalidateQueries();
+    const done = await screen.findByRole("button", { name: "Completed tasks in TODO.md" });
+    expect(done).toHaveAttribute("aria-expanded", "true");
+    await userEvent.setup().click(done);
+    expect(done.querySelector('[data-slot="trace-line"]')).not.toHaveAttribute("data-status");
+
+    mockFetchPreview.mockResolvedValue(preview("TODO.md", "- [!] Review layout"));
+    await queryClient.invalidateQueries();
+    const blocked = await screen.findByRole("button", { name: "Tasks blocked in TODO.md" });
+    expect(blocked).toHaveAttribute("aria-expanded", "false");
+    expect(blocked.querySelector('[data-slot="trace-line"]')).toHaveAttribute("data-status", "error");
   });
 
   it("renders TODO markdown with status icons and counts", async () => {
@@ -85,7 +110,7 @@ describe("TodoPanel", () => {
       <TodoPanel paths={["TODO.md"]} workspaceKey="ws" />,
     );
 
-    const panel = await screen.findByRole("complementary", { name: "Plan" });
+    const panel = await screen.findByRole("complementary", { name: "Todo" });
     expect(await within(panel).findByRole("heading", { name: "Tasks" })).toBeInTheDocument();
     expect(mockFetchPreview).toHaveBeenCalledWith("TODO.md");
 
@@ -103,7 +128,7 @@ describe("TodoPanel", () => {
     expect(within(panel).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(within(panel).getByRole("img", { name: "Blocked" })).toBeInTheDocument();
 
-    expect(within(panel).getByText("1 of 4 done")).toBeInTheDocument();
+    expect(within(panel).getByText("1 done")).toBeInTheDocument();
     expect(within(panel).getByText("1 blocked")).toBeInTheDocument();
   });
 
@@ -126,7 +151,7 @@ describe("TodoPanel", () => {
     );
     renderWithProviders(<TodoPanel paths={["TODO.md"]} workspaceKey="ws" />);
 
-    const panel = await screen.findByRole("complementary", { name: "Plan" });
+    const panel = await screen.findByRole("complementary", { name: "Todo" });
     await within(panel).findByText("Write docs");
     const blocked = within(panel).getByRole("button", { name: "2 blocked" });
     expect(blocked).toHaveAttribute("aria-pressed", "false");
@@ -160,7 +185,7 @@ describe("TodoPanel", () => {
       <TodoPanel paths={["TODO.md", "pkg/TODO.md"]} workspaceKey="ws" />,
     );
 
-    const panel = await screen.findByRole("complementary", { name: "Plan" });
+    const panel = await screen.findByRole("complementary", { name: "Todo" });
     await within(panel).findByText("Ship the button");
 
     await user.click(within(panel).getByRole("tab", { name: "pkg/TODO.md" }));
@@ -172,7 +197,7 @@ describe("TodoPanel", () => {
   it("shows an empty state when the workspace has no TODO.md", async () => {
     renderWithProviders(<TodoPanel paths={[]} workspaceKey="ws" />);
 
-    const panel = await screen.findByRole("complementary", { name: "Plan" });
+    const panel = await screen.findByRole("complementary", { name: "Todo" });
     expect(within(panel).getByText("No TODO.md")).toBeInTheDocument();
     expect(mockFetchPreview).not.toHaveBeenCalled();
   });

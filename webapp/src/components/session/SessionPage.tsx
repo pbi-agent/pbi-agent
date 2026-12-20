@@ -13,7 +13,7 @@ import {
   SquareTerminalIcon,
   LayersIcon,
   ChevronRightIcon,
-  RouteIcon,
+  ListChecksIcon,
 } from "lucide-react";
 import { AppSidebarLayout } from "../AppSidebar";
 import {
@@ -1425,21 +1425,21 @@ export function SessionPage({
                     data-topbar-control="todo"
                     className="relative"
                     pressed={todoPanelOpen}
-                    aria-label={todoPanelOpen ? "Close Plan" : "Open Plan"}
+                    aria-label={todoPanelOpen ? "Close Todo" : "Open Todo"}
                     aria-keyshortcuts={TODO_SHORTCUT}
                     aria-expanded={todoPanelOpen}
                     aria-controls="todo-panel"
                     onPressedChange={(pressed) =>
                       setSidePanel(pressed ? "todo" : null)}
                   >
-                    <RouteIcon aria-hidden="true" />
+                    <ListChecksIcon aria-hidden="true" />
                     {showTodoChangeDot ? (
                       <span aria-hidden="true" data-change-dot="" className={CHANGE_DOT_CLASS} />
                     ) : null}
                   </Toggle>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="end">
-                  {`Plan${todoFilePaths.length > 1 ? ` (${todoFilePaths.length} files)` : ""}. `
+                  {`Todo${todoFilePaths.length > 1 ? ` (${todoFilePaths.length} files)` : ""}. `
                     + `${todoShortcutLabel} to ${todoPanelOpen ? "close" : "open"}.`}
                 </TooltipContent>
               </Tooltip>

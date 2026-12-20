@@ -69,3 +69,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer now uses stacked Input Group addons and shared attachment cards; model profiler unchanged. 1,040 web tests, lint, typecheck, build and isolated Chrome layout checks passed. [verified 2026-12-20]
 - Composer uses color-only slash/shell, file, agent and skill highlighting. 1,043 web tests, lint, typecheck, build passed; Chrome text-width delta ≤0.032px at 320/1100px. [verified 2026-12-20]
 - Composer plus opens the native image picker directly. 1,043 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Todo now uses a Trace-based Task per file, auto-closing completed work. 1,044 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Todo lists now start expanded even when completed and preserve manual collapse on refresh. 1,045 web tests, lint, typecheck and build passed. [verified 2026-12-20]
