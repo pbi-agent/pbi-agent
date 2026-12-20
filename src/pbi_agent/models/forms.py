@@ -38,6 +38,7 @@ class FormField(FormModel):
     id: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_]{0,47}$")
     kind: FieldKind
     label: Label
+    group: Label | None = Field(default=None, max_length=60)
     required: bool = True
     options: list[Label] | None = Field(default=None, min_length=1, max_length=30)
     default: FormValue | None = None
@@ -192,6 +193,8 @@ class FormField(FormModel):
 class InteractionForm(FormModel):
     mode: Literal["input", "display"] = "input"
     title: Label
+    layout: Literal["sections", "tabs", "accordion"] | None = None
+    columns: int | None = Field(default=None, ge=1, le=3)
     description: str | None = Field(default=None, max_length=500)
     fields: list[FormField] = Field(min_length=1, max_length=12)
 
@@ -201,6 +204,18 @@ class InteractionForm(FormModel):
             raise ValueError(
                 "Display accepts only read-only components; input requires at least one editable field."
             )
+        groups = {f.group for f in self.fields}
+        if groups != {None} or self.layout is not None:
+            if (
+                None in groups
+                or len(groups) > 6
+                or any(not name or name != name.strip() for name in groups)
+            ):
+                raise ValueError(
+                    "Give every field a trimmed group name (up to six groups)."
+                )
+            if self.layout == "tabs" and len(groups) < 2:
+                raise ValueError("Tabs need at least two groups.")
         if len({f.id for f in self.fields}) != len(self.fields):
             raise ValueError("Field ids must be unique.")
         if len(self.model_dump_json().encode()) > 32768:

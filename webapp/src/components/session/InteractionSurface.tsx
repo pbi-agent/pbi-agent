@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { MinusIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import type { FormField, InteractionForm } from "../../api-types.generated";
 import { compactKpi } from "./interactionNumbers";
+import { InteractionLayout } from "./InteractionLayout";
 import { InteractionChart } from "./InteractionChart";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -161,17 +162,13 @@ export function InteractionSurface({ form }: { form: InteractionForm }) {
         {form.description && <CardDescription>{form.description}</CardDescription>}
       </CardHeader>
       <CardContent>
-        <div className="grid min-w-0 grid-cols-1 gap-4 @sm:grid-cols-2 @2xl:grid-cols-3">
-          {form.fields.map((field) => {
+        <InteractionLayout form={form}>
+          {(field) => {
             if (!(field.kind in displayComponents)) return null;
             const Component = displayComponents[field.kind as keyof typeof displayComponents];
-            return (
-              <div key={field.id} className={field.kind === "kpi" ? "min-w-0" : "col-span-full min-w-0"}>
-                <Component field={field} />
-              </div>
-            );
-          })}
-        </div>
+            return <Component field={field} />;
+          }}
+        </InteractionLayout>
       </CardContent>
     </Card>
   );

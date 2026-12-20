@@ -109,7 +109,7 @@ export type FileMentionSearchResponse = { items: FileMentionItemModel[]; scan_st
 
 export type ForkSessionRequest = { message_id: string };
 
-export type FormField = { id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "bar" | "line" | "donut"; label: string; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
+export type FormField = { id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
 
 export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
 
@@ -131,7 +131,7 @@ export type InputStateSseEventModel = { seq: number; created_at: string; type: "
 
 export type InputStateSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; enabled: boolean; sub_agent_id?: string | null };
 
-export type InteractionForm = { mode?: "input" | "display"; title: string; description?: string | null; fields: FormField[] };
+export type InteractionForm = { mode?: "input" | "display"; title: string; layout?: "sections" | "tabs" | "accordion" | null; columns?: number | null; description?: string | null; fields: FormField[] };
 
 export type KitCatalogResponse = { kits: KitSummaryView[] };
 

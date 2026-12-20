@@ -12,6 +12,23 @@ class FormDisplay(Protocol):
 
 
 _HELP = {
+    "layout": {
+        "usage": "For input or display, group every field by name (up to six groups, first appearance order). Choose sections (default), tabs (at least two groups) or accordion. Optional columns 1-3 works with or without groups and stacks on narrow screens.",
+        "example": {
+            "title": "Project",
+            "layout": "tabs",
+            "columns": 2,
+            "fields": [
+                {"id": "name", "kind": "text", "label": "Name", "group": "Basics"},
+                {
+                    "id": "tests",
+                    "kind": "toggle",
+                    "label": "Run tests",
+                    "group": "Checks",
+                },
+            ],
+        },
+    },
     "input": {
         "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use single for one choice, multi for a list. A text field can suggest three options while accepting a custom answer. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
         "example": {
@@ -75,6 +92,8 @@ SPEC = ToolSpec(
                 "enum": list(_HELP),
                 "description": "Send alone for examples.",
             },
+            "layout": {"type": "string", "enum": ["sections", "tabs", "accordion"]},
+            "columns": {"type": "integer", "minimum": 1, "maximum": 3},
             "mode": {"type": "string", "enum": ["input", "display"]},
             "title": {"type": "string"},
             "description": {"type": "string"},
@@ -93,6 +112,10 @@ SPEC = ToolSpec(
                         },
                         "kind": {"type": "string", "enum": list(get_args(FieldKind))},
                         "label": {"type": "string"},
+                        "group": {
+                            "type": "string",
+                            "description": "Layout group name on every field or none.",
+                        },
                         "required": {"type": "boolean"},
                         "options": {
                             "type": "array",
@@ -145,7 +168,7 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     if arguments.keys() == {"help"}:
         topic = arguments["help"]
         if not isinstance(topic, str) or topic not in _HELP:
-            raise ValueError("Help topics: input, display.")
+            raise ValueError("Help topics: input, display, layout.")
         return _HELP[topic]
     form = InteractionForm.model_validate(arguments)
     if form.mode == "display":

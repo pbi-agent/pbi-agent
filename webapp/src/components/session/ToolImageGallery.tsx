@@ -5,8 +5,6 @@ import { ImageLightbox } from "./ImageLightbox";
 
 export type ToolImage = { key: string; path: string };
 
-export const TOOL_IMAGE_GALLERY_VISIBLE = 5;
-
 export function ToolImageGallery({ images, className }: { images: ToolImage[]; className?: string }) {
   const [active, setActive] = useState(0);
   const [fullscreen, setFullscreen] = useState<number | null>(null);
@@ -33,7 +31,6 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
   }, [current, focusIndex]);
 
   if (count === 0) return null;
-  const scrollable = count > TOOL_IMAGE_GALLERY_VISIBLE;
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)} data-tool-image-gallery>
@@ -41,7 +38,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
         role="listbox"
         aria-label={`Inspected images (${count})`}
         aria-orientation="horizontal"
-        className={cn("-mx-1 flex pb-1", scrollable && "snap-x overflow-x-auto")}
+        className="-mx-1 flex snap-x overflow-x-auto pb-1"
         onKeyDown={handleKeyDown}
       >
         {images.map((image, index) => (

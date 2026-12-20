@@ -1,11 +1,12 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 
 import type { FormField, FormResponse, InteractionForm } from "../../api-types.generated";
+import { InteractionLayout, type LayoutHandle } from "./InteractionLayout";
 import { displayComponents } from "./InteractionSurface";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Checkbox } from "../ui/checkbox";
-import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -115,6 +116,7 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
   const [draft, setDraft] = useState<Values>(() => Object.fromEntries(
     form.fields.map((field) => [field.id, initialValue(field)]),
   ));
+  const layout = useRef<LayoutHandle>(null);
   const [error, setError] = useState("");
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -125,10 +127,12 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
       const value = draft[field.id];
       if ((typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length)) {
         if (field.required === false) continue;
+        layout.current?.reveal(field);
         setError(`${field.label} is required.`);
         return;
       }
       if (field.kind === "number" && (!Number.isFinite(Number(value)) || Math.abs(Number(value)) > Number.MAX_SAFE_INTEGER)) {
+        layout.current?.reveal(field);
         setError(`Enter a valid number for ${field.label}.`);
         return;
       }
@@ -137,7 +141,7 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
     onRespond({ status: "submitted", values });
   };
   return (
-    <form aria-label="Assistant form" autoComplete="off" onSubmit={submit} className="flex max-h-3/5 shrink-0 flex-col px-5 py-3" data-user-questions-panel>
+    <form noValidate={!!form.fields[0]?.group} aria-label="Assistant form" autoComplete="off" onSubmit={submit} className="flex max-h-3/5 shrink-0 flex-col px-5 py-3" data-user-questions-panel>
       <Card className="mx-auto min-h-0 w-full max-w-3xl wrap-anywhere">
         <div className="min-h-0 overflow-y-auto">
           <CardHeader className="mb-5">
@@ -146,14 +150,14 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
             <CardDescription>Answers go to the assistant. Don’t include passwords or other secrets.</CardDescription>
           </CardHeader>
           <CardContent>
-            <FieldGroup>
-              {form.fields.map((field) => (
+            <InteractionLayout form={form} ref={layout}>
+              {(field) => (
                 <InteractionControl key={field.id} field={field} value={draft[field.id]} onChange={(next) => {
                   setError("");
                   setDraft((current) => ({ ...current, [field.id]: next }));
                 }} />
-              ))}
-            </FieldGroup>
+              )}
+            </InteractionLayout>
           </CardContent>
         </div>
         <CardFooter>

@@ -104,10 +104,20 @@ function editableField(field: unknown): boolean {
     && (inputKinds.includes(field.kind) || (field.selectable === true && (field.kind === "table" || field.kind === "cards")));
 }
 
+function validLayout(value: Record<string, unknown>, fields: unknown[]): boolean {
+  if (value.columns != null && ![1, 2, 3].some((n) => n === value.columns)) return false;
+  if (value.layout != null && !["sections", "tabs", "accordion"].some((kind) => kind === value.layout)) return false;
+  const groups = new Set(fields.map((f) => isRecord(f) ? f.group ?? null : null));
+  if (groups.has(null)) return groups.size === 1 && value.layout == null;
+  return groups.size <= 6 && (value.layout !== "tabs" || groups.size >= 2)
+    && Array.from(groups).every((name) => isString(name) && name.length > 0 && name.trim() === name);
+}
+
 export function isInteractionForm(value: unknown): value is InteractionForm {
   return isRecord(value) && isString(value.title)
     && (value.description == null || isString(value.description))
     && Array.isArray(value.fields) && value.fields.length > 0 && value.fields.length <= 12
+    && validLayout(value, value.fields)
     && (value.mode === undefined || value.mode === "input" || value.mode === "display")
     && (value.mode === "display" || value.fields.some(editableField))
     && value.fields.every((field) => isRecord(field) && isString(field.id) && isString(field.label)

@@ -302,3 +302,40 @@ def test_invalid_kpi(bad):
         InteractionForm.model_validate(
             dict(mode="display", title="Build", fields=[{**field, **bad}])
         )
+
+
+@pytest.mark.parametrize("layout", ["tabs", "accordion", "sections", None])
+def test_group_layouts(layout):
+    fields = [dict(FIELDS[0], group="Basics"), dict(FIELDS[2], group="Advanced")]
+    form = InteractionForm.model_validate(
+        dict(title="Plan", layout=layout, columns=2, fields=fields)
+    )
+    form.validate_response(
+        FormResponse(status="submitted", values={"lang": "TS", "docs": True})
+    )
+    assert InteractionForm.model_validate(form.model_dump(exclude_none=True)) == form
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        dict(columns=True),
+        dict(columns=4),
+        dict(columns=0),
+        dict(layout="tabs"),
+        dict(layout="grid"),
+        dict(fields=[FIELDS[0], dict(FIELDS[2], group="Extra")]),
+        dict(fields=[dict(FIELDS[2], group=" A")]),
+        dict(layout="tabs", fields=[dict(FIELDS[2], group="One")]),
+        dict(fields=[dict(FIELDS[2], id=f"x{i}", group=str(i)) for i in range(7)]),
+    ],
+)
+def test_invalid_layout(bad):
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate({**FORM, **bad})
+
+
+def test_layout_help_example():
+    display = WebDisplay(publish_event=lambda *_: None)
+    result = handle({"help": "layout"}, ToolContext(display=display))
+    assert InteractionForm.model_validate(result["example"]).layout == "tabs"

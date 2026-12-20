@@ -50,3 +50,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Added read-only bar/line/donut fields and KPI cards with optional signed percentage trend. Python 2,678 passed/11 skipped; Chrome 375/1050px verified labels, local data views, optional badges and no overflow. [verified 2026-12-20]
 - Fixed interact SVG scaling, compact values, KPI trend badges and optional donut selection. Chart tests, lint, typecheck, build and Chromium checks at 375/1124px passed. [verified 2026-12-20]
 - Moved donut values beside legend labels; 10 chart tests, lint, typecheck and web build passed. [verified 2026-12-20]
+- Added shared interact sections, columns, tabs and accordion. Chrome verified 375/1050px responsive tracks and invalid-tab recovery; 3 focused layout tests passed. [verified 2026-12-20]
+- Fixed default tab underline overflow and contained thumbnail scrolling. Chrome verified 375/1200px session widths, tabs and isolated mobile gallery scrolling. [verified 2026-12-20]

@@ -1801,6 +1801,8 @@ class WebDisplay(_EventDisplayBase):
         if (
             len(form.fields) <= 3
             and not form.description
+            and not form.columns
+            and not form.fields[0].group
             and all(
                 f.kind == "text" and f.options and f.required and f.default is None
                 for f in form.fields

@@ -51,7 +51,22 @@ For **charts**, use `bar` to compare amounts, `line` for ordered trends, or `don
 }
 ```
 
-Both modes share a 12-component, 32 KiB limit. Use unique field IDs. The agent can request examples with `{"help":"input"}` or `{"help":"display"}` alone. A successful display returns `{"status":"displayed"}` through the normal tool-result path; it does not wait for a browser acknowledgement or send the report back to the model.
+**Layouts** work in both modes. Set `columns` to 1, 2 or 3 for a responsive grid. Fields stack on narrow screens. To organize fields, give every field a `group` name. Groups appear in first-seen order, with up to six per interaction. Use `layout` to choose `sections` (default), `tabs` (at least two groups), or `accordion` (collapsible groups). You can combine grouping with columns. Switching groups preserves form answers, and submitting reveals missing required fields.
+
+```json
+{
+  "title": "Configure project",
+  "layout": "tabs",
+  "columns": 2,
+  "fields": [
+    {"id": "name", "group": "Basics", "kind": "text", "label": "Project name"},
+    {"id": "owner", "group": "Basics", "kind": "text", "label": "Owner"},
+    {"id": "tests", "group": "Checks", "kind": "toggle", "label": "Run tests"}
+  ]
+}
+```
+
+Both modes share a 12-component, 32 KiB limit. Use unique field IDs. The agent can request examples with `{"help":"input"}`, `{"help":"display"}` or `{"help":"layout"}` alone. A successful display returns `{"status":"displayed"}` through the normal tool-result path; it does not wait for a browser acknowledgement or send the report back to the model.
 
 ```json
 {
