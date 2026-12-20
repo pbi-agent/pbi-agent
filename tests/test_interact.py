@@ -228,3 +228,77 @@ def test_invalid_card_definitions(bad):
         InteractionForm.model_validate(
             dict(title="Compare", fields=[dict(CARDS, **bad), FIELDS[2]])
         )
+
+
+@pytest.mark.parametrize("kind", ["bar", "line", "donut"])
+def test_chart_is_read_only(kind):
+    chart = dict(id="stats", kind=kind, label="Stats", rows=[["A", "0"], ["B", "1.5"]])
+    display = WebDisplay(publish_event=lambda *_: None)
+    assert handle(
+        dict(mode="display", title="Stats", fields=[chart]),
+        ToolContext(display=display),
+    ) == {"status": "displayed"}
+    assert display.pending_question_prompt_payload() is None
+    form = InteractionForm.model_validate(
+        dict(title="Review", fields=[chart, FIELDS[2]])
+    )
+    form.validate_response(FormResponse(status="submitted", values={"docs": True}))
+    with pytest.raises(ValueError):
+        form.validate_response(
+            FormResponse(status="submitted", values={"docs": True, "stats": "fake"})
+        )
+
+
+@pytest.mark.parametrize(
+    "kind,rows",
+    [
+        ("bar", [["A", "1"]]),
+        ("line", [["A", "1"], ["A", "2"]]),
+        ("line", [["A", "NaN"], ["B", "1"]]),
+        ("bar", [["A", "2%"], ["B", "1"]]),
+        ("line", [["A", "1"], ["B"]]),
+        ("donut", [["A", "-1"], ["B", "2"]]),
+        ("donut", [["A", "0"], ["B", "0"]]),
+        ("donut", [[str(i), "1"] for i in range(7)]),
+        ("bar", [[str(i), "1"] for i in range(31)]),
+    ],
+)
+def test_invalid_chart(kind, rows):
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(
+                mode="display",
+                title="Stats",
+                fields=[dict(id="stats", kind=kind, label="Stats", rows=rows)],
+            )
+        )
+
+
+@pytest.mark.parametrize("extra", [{}, {"trend": 0}, {"trend": -2.5}, {"trend": 20}])
+def test_kpi_optional_trend(extra):
+    field = dict(id="duration", kind="kpi", label="Duration", default="26 s", **extra)
+    form = InteractionForm.model_validate(
+        dict(mode="display", title="Build", fields=[field])
+    )
+    assert form.fields[0].trend == extra.get("trend")
+    assert form.fields[0].read_only
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"trend": True},
+        {"trend": "12%"},
+        {"trend": float("inf")},
+        {"trend": float("nan")},
+        {"default": " "},
+        {"default": False},
+        {"kind": "metric", "trend": 3},
+    ],
+)
+def test_invalid_kpi(bad):
+    field = dict(id="duration", kind="kpi", label="Duration", default=0)
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(mode="display", title="Build", fields=[{**field, **bad}])
+        )

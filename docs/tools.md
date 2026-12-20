@@ -36,6 +36,21 @@ For **comparison cards**, use `"kind": "cards"` with 2–6 rows of `[unique ID, 
 }
 ```
 
+Use `"kind": "kpi"` for a headline value. Put a number or formatted string in `default`. Optional `trend` is the signed percentage change: `-2.5` shows a 2.5% decrease, `0` shows no change, and omitting it hides the trend. Name the comparison period in the label. The browser does not infer a trend from chart data.
+
+For **charts**, use `bar` to compare amounts, `line` for ordered trends, or `donut` for shares of a total. Use 2–30 `[unique label, decimal string]` rows in display order. Donuts take 2–6 nonnegative values with a positive total. Put units in the field label, not the values. Charts are read-only, including alongside input fields. Hover or focus a point to inspect it, or switch to the data table locally.
+
+```json
+{
+  "mode": "display",
+  "title": "Build times",
+  "fields": [
+    {"id": "latest", "kind": "kpi", "label": "Latest vs Tuesday", "default": "26 s", "trend": -8.8},
+    {"id": "build", "kind": "line", "label": "Duration (s)", "rows": [["Mon", "35"], ["Tue", "28.5"], ["Wed", "26"]]}
+  ]
+}
+```
+
 Both modes share a 12-component, 32 KiB limit. Use unique field IDs. The agent can request examples with `{"help":"input"}` or `{"help":"display"}` alone. A successful display returns `{"status":"displayed"}` through the normal tool-result path; it does not wait for a browser acknowledgement or send the report back to the model.
 
 ```json

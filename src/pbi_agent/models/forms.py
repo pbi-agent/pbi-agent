@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -13,11 +15,16 @@ FieldKind = Literal[
     "textarea",
     "note",
     "metric",
+    "kpi",
     "progress",
     "table",
     "cards",
+    "bar",
+    "line",
+    "donut",
 ]
-DISPLAY_KINDS = frozenset({"note", "metric", "progress", "table", "cards"})
+CHART_KINDS = frozenset({"bar", "line", "donut"})
+DISPLAY_KINDS = CHART_KINDS | {"note", "metric", "kpi", "progress", "table", "cards"}
 
 FormValue = str | bool | int | float | list[str]
 Label = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
@@ -34,6 +41,7 @@ class FormField(FormModel):
     required: bool = True
     options: list[Label] | None = Field(default=None, min_length=1, max_length=30)
     default: FormValue | None = None
+    trend: float | None = None
     selectable: bool = False
     recommended: Label | None = None
     rows: list[list[Label]] | None = Field(default=None, min_length=1, max_length=100)
@@ -44,6 +52,14 @@ class FormField(FormModel):
 
     @model_validator(mode="after")
     def check_definition(self) -> Self:
+        if self.trend is not None and self.kind != "kpi":
+            raise ValueError("Only KPIs support a percentage trend.")
+        if (
+            self.kind == "kpi"
+            and isinstance(self.default, str)
+            and not self.default.strip()
+        ):
+            raise ValueError("A KPI requires a nonempty value.")
         if self.selectable and self.kind not in ("table", "cards"):
             raise ValueError("Only tables and cards support selectable.")
         if self.recommended is not None and self.kind != "cards":
@@ -85,8 +101,10 @@ class FormField(FormModel):
                 raise ValueError("Recommended card ID is unknown.")
             if self.default is not None:
                 self.validate_value(self.default, submitting=False)
+        elif self.kind in CHART_KINDS:
+            self._validate_chart()
         elif self.rows is not None:
-            raise ValueError("Only tables and cards accept rows.")
+            raise ValueError("Only tables, cards and charts accept rows.")
         elif self.read_only:
             value = self.default
             if (
@@ -104,6 +122,30 @@ class FormField(FormModel):
         elif self.default is not None:
             self.validate_value(self.default, submitting=False)
         return self
+
+    def _validate_chart(self) -> None:
+        limit = 6 if self.kind == "donut" else 30
+        if (
+            self.default is not None
+            or not self.rows
+            or not 2 <= len(self.rows) <= limit
+            or any(len(row) != 2 for row in self.rows)
+        ):
+            raise ValueError(
+                f"{self.kind} needs 2-{limit} [label, numeric string] rows and no default."
+            )
+        if len({row[0] for row in self.rows}) != len(self.rows):
+            raise ValueError("Chart labels must be unique.")
+        values = []
+        for _, raw in self.rows:
+            if not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", raw):
+                raise ValueError("Chart values must be decimal strings without units.")
+            value = float(raw)
+            if not math.isfinite(value) or abs(value) > 2**53 - 1:
+                raise ValueError("Chart value outside supported range.")
+            values.append(value)
+        if self.kind == "donut" and (min(values) < 0 or max(values) == 0):
+            raise ValueError("Donut values must be nonnegative with a positive total.")
 
     def validate_value(self, value: FormValue, *, submitting: bool = True) -> None:
         required = submitting and self.required

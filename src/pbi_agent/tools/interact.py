@@ -30,18 +30,24 @@ _HELP = {
         },
     },
     "display": {
-        "usage": "Use only note, metric, progress, cards and table. Cards take 2-6 rows of [unique ID, title, description]. Optional recommended ID shows a badge. Set default to text, a metric value or a percentage from 0 to 100. Tables take 1-30 unique headers in options and 1-100 rows of matching nonempty string cells. No table default. These components also work alongside input fields.",
+        "usage": "Use note, metric, kpi, progress, cards, table, bar, line or donut. For KPI set default to the value; trend is an optional signed percentage change, not a fraction. Omit trend when unknown. Charts take [unique label, decimal string] rows without units or headers; put units in the field label. Use 2-30 rows for bar/line and 2-6 nonnegative rows with a positive total for donut. Cards take 2-6 rows of [unique ID, title, description]. Optional recommended ID shows a badge. Set default to text, a metric value or a percentage from 0 to 100. Tables take 1-30 unique headers in options and 1-100 rows of matching nonempty string cells. No table default. These components also work alongside input fields.",
         "example": {
             "mode": "display",
             "title": "Results",
             "fields": [
                 {
+                    "id": "passed",
+                    "kind": "kpi",
+                    "label": "Passed vs last run",
+                    "default": 30,
+                    "trend": 20,
+                },
+                {
                     "id": "tests",
-                    "kind": "table",
-                    "label": "Tests",
-                    "options": ["Suite", "Passed"],
-                    "rows": [["Unit", "20"]],
-                }
+                    "kind": "bar",
+                    "label": "Tests passed",
+                    "rows": [["Unit", "20"], ["API", "10"]],
+                },
             ],
         },
     },
@@ -58,7 +64,7 @@ SPEC = ToolSpec(
         "Input waits for answers; fields required unless false. Never request secrets. "
         "Display shows a read-only card without waiting. Do not repeat its contents in Markdown; "
         "add only useful interpretation or next steps. Send title and fields. "
-        "For note/metric/progress set default to content/value/percent. Table: options are headers, rows are string cells."
+        "For note/metric or kpi/progress set default to content/value/percent. Table: options are headers, rows are string cells."
     ),
     parameters_schema={
         "type": "object",
@@ -95,6 +101,10 @@ SPEC = ToolSpec(
                             "maxItems": 30,
                             "description": "Single/multi choices, three optional text suggestions, or table headers.",
                         },
+                        "trend": {
+                            "type": "number",
+                            "description": "KPI: signed percent change, e.g. -2.5.",
+                        },
                         "selectable": {
                             "type": "boolean",
                             "description": "Input only: pick one card ID or multiple first-column table IDs.",
@@ -104,6 +114,7 @@ SPEC = ToolSpec(
                             "description": "Cards: badge this ID. Use 2-6 rows of [unique ID,title,description].",
                         },
                         "rows": {
+                            "description": "Bar/line/donut: [unique label, decimal string] pairs. Donut: 2-6 nonnegative slices.",
                             "type": "array",
                             "items": {"type": "array", "items": {"type": "string"}},
                         },

@@ -1,5 +1,8 @@
 import { useId, useState } from "react";
+import { MinusIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import type { FormField, InteractionForm } from "../../api-types.generated";
+import { compactKpi } from "./interactionNumbers";
+import { InteractionChart } from "./InteractionChart";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
@@ -109,8 +112,36 @@ function ComparisonCards({ field, value, onChange }: {
   );
 }
 
+function KpiCard({ field }: { field: FormField }) {
+  const { trend } = field;
+  const Icon = !trend ? MinusIcon : trend > 0 ? TrendingUpIcon : TrendingDownIcon;
+  return (
+    <Card size="sm">
+      <CardContent>
+        <dl>
+          <dt className="text-sm text-muted-foreground">{field.label}</dt>
+          <dd className="mt-1 flex flex-wrap items-center gap-2">
+            <strong className="min-w-0 text-xl tabular-nums" title={String(field.default)}>{compactKpi(String(field.default))}</strong>
+            {trend != null && (
+              <Badge variant={trend === 0 ? "secondary" : trend > 0 ? "success" : "destructive"}>
+                <Icon aria-hidden="true" />
+                <span className="sr-only">{trend === 0 ? "Unchanged" : trend > 0 ? "Increase" : "Decrease"}</span>
+                {trend > 0 ? "+" : ""}{trend}%
+              </Badge>
+            )}
+          </dd>
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
 export const displayComponents = {
+  kpi: KpiCard,
   cards: ComparisonCards,
+  bar: InteractionChart,
+  line: InteractionChart,
+  donut: InteractionChart,
   note: ({ field }: { field: FormField }) => <div><strong>{field.label}</strong><p className="whitespace-pre-wrap">{String(field.default)}</p></div>,
   metric: ({ field }: { field: FormField }) => <dl><dt>{field.label}</dt><dd><strong>{String(field.default)}</strong></dd></dl>,
   progress: ({ field }: { field: FormField }) => (
@@ -124,17 +155,21 @@ export const displayComponents = {
 
 export function InteractionSurface({ form }: { form: InteractionForm }) {
   return (
-    <Card className="my-2 min-w-0 wrap-anywhere">
+    <Card className="@container my-2 min-w-0 wrap-anywhere">
       <CardHeader>
         <CardTitle>{form.title}</CardTitle>
         {form.description && <CardDescription>{form.description}</CardDescription>}
       </CardHeader>
       <CardContent>
-        <div className="grid min-w-0 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-4 @sm:grid-cols-2 @2xl:grid-cols-3">
           {form.fields.map((field) => {
             if (!(field.kind in displayComponents)) return null;
             const Component = displayComponents[field.kind as keyof typeof displayComponents];
-            return <Component key={field.id} field={field} />;
+            return (
+              <div key={field.id} className={field.kind === "kpi" ? "min-w-0" : "col-span-full min-w-0"}>
+                <Component field={field} />
+              </div>
+            );
           })}
         </div>
       </CardContent>

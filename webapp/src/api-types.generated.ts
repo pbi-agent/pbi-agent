@@ -109,7 +109,7 @@ export type FileMentionSearchResponse = { items: FileMentionItemModel[]; scan_st
 
 export type ForkSessionRequest = { message_id: string };
 
-export type FormField = { id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "progress" | "table" | "cards"; label: string; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
+export type FormField = { id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "bar" | "line" | "donut"; label: string; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
 
 export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
 

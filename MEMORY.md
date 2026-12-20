@@ -47,3 +47,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Added interact selection rules to the model-facing description; 41 interaction tests and Python static checks passed. [verified 2026-12-20]
 - Selectable input tables use unique first-column IDs and preserve hidden selections on filtering. Python 2,647 passed/11 skipped; live event regression, static checks and production bundle references passed. [verified 2026-12-20]
 - Added interact comparison cards; recommendation is independent of the selected ID. Python 2,655 passed/11 skipped, static checks passed, Chrome verified 375/1050px layouts and selection. [verified 2026-12-20]
+- Added read-only bar/line/donut fields and KPI cards with optional signed percentage trend. Python 2,678 passed/11 skipped; Chrome 375/1050px verified labels, local data views, optional badges and no overflow. [verified 2026-12-20]
+- Fixed interact SVG scaling, compact values, KPI trend badges and optional donut selection. Chart tests, lint, typecheck, build and Chromium checks at 375/1124px passed. [verified 2026-12-20]
+- Moved donut values beside legend labels; 10 chart tests, lint, typecheck and web build passed. [verified 2026-12-20]

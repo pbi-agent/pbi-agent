@@ -80,8 +80,24 @@ function isReplayReason(value: unknown): boolean {
     || value === "subscriber_queue_overflow";
 }
 
-const displayKinds = ["note", "metric", "progress", "table", "cards"];
+const chartKinds = ["bar", "line", "donut"];
+const displayKinds = [...chartKinds, "note", "metric", "kpi", "progress", "table", "cards"];
 const inputKinds = ["single", "multi", "text", "textarea", "number", "toggle"];
+
+function validChartRows(kind: string, rows: unknown): boolean {
+  if (!Array.isArray(rows) || rows.length < 2 || rows.length > (kind === "donut" ? 6 : 30)) return false;
+  const labels = new Set<string>();
+  let positive = false;
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== 2 || !row.every(isString) || labels.has(row[0])) return false;
+    labels.add(row[0]);
+    const value = Number(row[1]);
+    if (!/^-?[0-9]+(?:\.[0-9]+)?$/.test(row[1]) || Math.abs(value) > Number.MAX_SAFE_INTEGER) return false;
+    if (kind === "donut" && value < 0) return false;
+    if (value > 0) positive = true;
+  }
+  return kind !== "donut" || positive;
+}
 
 function editableField(field: unknown): boolean {
   return isRecord(field) && isString(field.kind)
@@ -98,6 +114,9 @@ export function isInteractionForm(value: unknown): value is InteractionForm {
       && isString(field.kind) && (displayKinds.includes(field.kind) || (value.mode !== "display" && inputKinds.includes(field.kind)))
       && (field.selectable === undefined || field.selectable === false
         || (field.selectable === true && (field.kind === "table" || field.kind === "cards") && value.mode !== "display"))
+      && (field.trend == null || (field.kind === "kpi" && Number.isFinite(field.trend)))
+      && (field.kind !== "kpi" || Number.isFinite(field.default) || (isString(field.default) && field.default.trim() !== ""))
+      && (!chartKinds.includes(field.kind) || validChartRows(field.kind, field.rows))
       && (field.kind !== "cards" || (Array.isArray(field.rows) && field.rows.length >= 2 && field.rows.length <= 6
         && field.rows.every((row) => Array.isArray(row) && row.length === 3 && row.every(isString))))
       && (field.kind !== "table" || (Array.isArray(field.rows) && field.rows.length <= 100
