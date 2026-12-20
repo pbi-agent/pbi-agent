@@ -116,3 +116,45 @@ def test_git_comparison(tmp_path, monkeypatch):
     assert base and renames == {"tests/old name.py": "tests/new.py"}
     assert old == {"tests/old name.py": "x=1\n", "tests/deleted.py": ""}
     assert new == {"tests/new.py": "x=1\n", "tests/untracked.py": ""}
+
+
+@pytest.mark.parametrize(
+    "ci,before,after,gate",
+    [
+        (True, None, 26, "failed"),
+        (True, 25, 26, "failed"),
+        (True, 10, 25, "passed"),
+        (True, 26, None, "passed"),
+        (False, None, 26, "advisory"),
+    ],
+)
+def test_critical_gate(monkeypatch, tmp_path, capsys, ci, before, after, gate):
+    from scripts.maintainability import __main__ as cli
+
+    def metrics(value):
+        return [] if value is None else [Metric("a.py", "fn", 1, "complexity", value)]
+
+    def snapshots(sources, ref):
+        assert ref == ("HEAD" if ci else None)
+        return ref, {"a.py": before}, {"a.py": after}, {}
+
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("QUALITY_BASE", "HEAD")
+    monkeypatch.setattr(cli, "snapshots", snapshots)
+    monkeypatch.setattr(cli, "measure", lambda files, sources: metrics(files["a.py"]))
+    monkeypatch.setattr(
+        "sys.argv",
+        ["quality", "--format", "json", "--limit", "0"] + (["--ci"] if ci else []),
+    )
+    if gate == "failed":
+        with pytest.raises(SystemExit) as exc:
+            cli.main()
+        assert exc.value.code == 1
+    else:
+        cli.main()
+    assert json.loads(capsys.readouterr().out)["gate"] == gate
+    if ci:
+        assert f"critical gate {gate}" in summary.read_text()
+    else:
+        assert not summary.exists()

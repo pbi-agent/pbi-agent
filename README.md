@@ -93,5 +93,5 @@ pbi-agent agents add --agent code-reviewer
 ## Maintainability reports
 
 Run `bun run quality:changed` for local edits or `bun run quality` for the
-full repository after installing the development dependencies. Reports are
-[advisory](scripts/maintainability/README.md); findings never block a merge.
+full repository after installing the development dependencies. The [CI check](scripts/maintainability/README.md) fails on critical findings in changed files.
+High and review findings remain advisory.

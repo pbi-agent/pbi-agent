@@ -100,3 +100,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Deferred terminal and explorer panels; session chunk 278 kB. Fixed React test updates and synchronized the pending-question snapshot with event_lock. Build, static checks, 1,118 web and 2,738 Python tests passed (11 skipped); removed clean .worktrees checkout. [verified 2026-12-20]
 - Added non-blocking bun run quality reports (full, changed, diff, JSON and CI); 22 focused tests passed, 762 files scanned in 1.33s, historical Markdown/JSON parity verified. [verified 2026-12-20]
 - Refactored Python runtime, providers, CLI, web, React state/UI and split three Vitest suites. Unchanged quality rules: 71 → 0 critical, 0 classified regressions; 2,760 Python passed/11 skipped, 1,118 web passed, static checks and builds passed. [verified 2026-12-20]
+- quality:ci now fails the test job on current critical findings or analyzer errors. Verified 27 tests, static checks, full clean scan and temporary failing diff. [verified 2026-12-20]
+- Added post-edit quality gate instructions to AGENTS.md; local gate and whitespace checks passed. [verified 2026-12-20]

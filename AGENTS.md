@@ -31,6 +31,7 @@
 
 ## Validation
 
+- After each batch of edits, run `bun run quality:ci --base HEAD` in addition to the checks below. For broad changes, also run `bun run quality:ci` across the repository. Fix critical findings and analyzer errors, then rerun the gate before reporting completion. High and review findings are advisory.
 - Python: `uv run ruff check .`, `uv run ruff format --check .`, `uv run basedpyright` and relevant pytest tests. Update tests for changed providers and tools.
 - Protect credentials with fresh scratch `HOME` for every pytest run: `HOME="$(mktemp -d)" uv run pytest tests/cli/`. Omit path for full suite. Pytest stops at first failure.
 - Frontend: `bun run test:web`, `bun run lint`, `bun run typecheck`, `bun run web:build`. Use Bun pinned in `package.json`. Include tracked bundle changes under `src/pbi_agent/web/static/app/`.

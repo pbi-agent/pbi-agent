@@ -10,9 +10,7 @@ from .sources import config, snapshots
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Advisory source maintainability metrics"
-    )
+    parser = argparse.ArgumentParser(description="Source maintainability metrics")
     parser.add_argument(
         "--base", help="Only changes since the merge base with this ref"
     )
@@ -20,7 +18,11 @@ def main():
         "--format", choices=("terminal", "markdown", "json"), default="terminal"
     )
     parser.add_argument("--limit", type=int, default=30)
-    parser.add_argument("--ci", action="store_true")
+    parser.add_argument(
+        "--ci",
+        action="store_true",
+        help="Use QUALITY_BASE, write the Actions summary and fail on critical findings",
+    )
     args = parser.parse_args()
     settings = config()
     sources = settings["sources"]
@@ -31,7 +33,12 @@ def main():
     findings = compare(
         measure(old, sources), measure(new, sources), renames, settings, bool(base)
     )
+    blocked = args.ci and any(row["severity"] == "critical" for row in findings)
+    if blocked:
+        # Show blockers first even when the summary is truncated.
+        findings.sort(key=lambda row: row["severity"] != "critical")
     report = {
+        "gate": ("failed" if blocked else "passed") if args.ci else "advisory",
         "base": base,
         "files": len(set(new) | {renames.get(p, p) for p in old}),
         "by_status": dict(Counter(row["status"] for row in findings)),
@@ -41,6 +48,8 @@ def main():
     if args.ci and (summary := os.getenv("GITHUB_STEP_SUMMARY")):
         with Path(summary).open("a", encoding="utf8") as out:
             print(render(report, "markdown", args.limit), file=out)
+    if blocked:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

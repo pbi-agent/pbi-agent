@@ -11,7 +11,12 @@ def render(report, fmt, limit):
     md = fmt == "markdown"
     findings = report["findings"]
     totals = Counter(row["status"] for row in findings)
-    title = "Maintainability (advisory)"
+    gate = report.get("gate", "advisory")
+    title = (
+        "Maintainability (advisory)"
+        if gate == "advisory"
+        else f"Maintainability — critical gate {gate}"
+    )
     lines = [
         ("## " if md else "") + title,
         "",

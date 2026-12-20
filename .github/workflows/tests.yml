@@ -41,8 +41,7 @@ jobs:
           uv sync --group dev
           bun install --frozen-lockfile
 
-      - name: Report maintainability changes (advisory)
-        continue-on-error: true
+      - name: Check for critical maintainability findings
         env:
           QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bun run quality:ci

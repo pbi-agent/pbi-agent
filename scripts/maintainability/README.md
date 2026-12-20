@@ -18,8 +18,13 @@ Text reports show 30 rows by default. Use `--limit 100` for more or
 `bun run quality --base HEAD --format json` for all changed findings.
 A diff counts only changed eligible paths, including deletions. CI compares
 with the PR base or the previous push tip; manual runs default to full scans.
-No finding changes the exit code. Analyzer failures (such as invalid syntax or
-missing Git history) return nonzero locally and are non-blocking in Actions.
+Only `bun run quality:ci` (`--ci`) enforces the zero-critical baseline. It fails
+if any current metric in scope is critical, including tests and ambiguous matches.
+Resolved or deleted findings, high and review findings do not fail the check.
+The row limit affects display only. Analyzer errors also fail the Actions `test` job.
+Run `bun run quality:ci --base HEAD` to check local edits, or `bun run quality:ci`
+without `QUALITY_BASE` to enforce the full scan. To prevent merging on failure,
+require the `test` check in the target branch ruleset.
 
 ## Interpreting results
 
@@ -47,5 +52,4 @@ untracked files, generated API types, declarations and built assets are omitted.
   module during a split can appear as resolution plus addition. Anonymous or duplicate matches are **uncertain**.
   Review them manually. Deleted rows refer to the old source location.
 
-Use trends over several changes to evaluate thresholds before considering
-any enforcement. A large file alone is not a reason to split cohesive code.
+A large file alone is not a reason to split cohesive code.
