@@ -30,7 +30,7 @@ _HELP = {
         },
     },
     "input": {
-        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use single for one choice, multi for a list. A text field can suggest three options while accepting a custom answer. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
+        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use 1-30 unique options for single or multi. A text field can suggest three options while accepting a custom answer. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
         "example": {
             "title": "Plan",
             "fields": [
@@ -47,25 +47,56 @@ _HELP = {
         },
     },
     "display": {
-        "usage": "Use note, metric, kpi, progress, cards, table, changes, preview, bar, line or donut. For KPI set default to the value; trend is an optional signed percentage change, not a fraction. Omit trend when unknown. Charts take [unique label, decimal string] rows without units or headers; put units in the field label. Use 2-30 rows for bar/line and 2-6 nonnegative rows with a positive total for donut. Cards take 2-6 rows of [unique ID, title, description]. Optional recommended ID shows a badge. Set default to text, a metric value or a percentage from 0 to 100. Tables take 1-30 unique headers in options and 1-100 rows of matching nonempty string cells. No table default. For changes use items with title, before and after (added needs only after, removed only before), optional status and impact. Preview shows paired miniature layouts over time: rows are [step, before, after], newline-separated blocks with blank lines for space. These components also work alongside input fields.",
+        "usage": "Read-only fields also work alongside inputs. Set default to note text, metric/KPI value or progress (0-100). KPI trend is signed percent. Tables: options = 1-30 unique headers, rows = 1-100 matching string rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,decimal string] rows, units in label; donut needs 2-6 nonnegative values with positive total. See help changes or preview for comparisons.",
         "example": {
             "mode": "display",
-            "title": "Results",
+            "title": "Tests",
             "fields": [
                 {
-                    "id": "behavior",
+                    "id": "n",
+                    "kind": "kpi",
+                    "label": "Passed",
+                    "default": 30,
+                    "trend": 20,
+                },
+                {
+                    "id": "by",
+                    "kind": "bar",
+                    "label": "By suite",
+                    "rows": [["Unit", "20"], ["API", "10"]],
+                },
+            ],
+        },
+    },
+    "changes": {
+        "usage": "Use 1-30 items with title, before and after (added needs only after, removed only before). Include status and impact when supported. Max 200 characters per string. Optional before_label/after_label rename the states.",
+        "example": {
+            "mode": "display",
+            "title": "Scrolling",
+            "fields": [
+                {
+                    "id": "diff",
                     "kind": "changes",
-                    "label": "Scrolling",
+                    "label": "New reply",
                     "items": [
                         {
-                            "title": "New reply",
-                            "before": "Prompt moves up",
-                            "after": "Prompt stays anchored",
+                            "title": "Prompt",
+                            "before": "Moves up",
+                            "after": "Stays anchored",
                             "status": "improvement",
                             "impact": "Easier to keep reading",
                         }
                     ],
-                },
+                }
+            ],
+        },
+    },
+    "preview": {
+        "usage": "Use 2-12 [step,before,after] rows. Newlines separate blocks; blank lines reserve space. Max 8 lines and 200 characters per cell. Optional before_label/after_label rename the states.",
+        "example": {
+            "mode": "display",
+            "title": "Scrolling",
+            "fields": [
                 {
                     "id": "demo",
                     "kind": "preview",
@@ -74,20 +105,7 @@ _HELP = {
                         ["Send", "History\nHistory\nPrompt", "Prompt\n\n"],
                         ["Stream", "History\nPrompt\nReply", "Prompt\nReply\n"],
                     ],
-                },
-                {
-                    "id": "passed",
-                    "kind": "kpi",
-                    "label": "Passed vs last run",
-                    "default": 30,
-                    "trend": 20,
-                },
-                {
-                    "id": "tests",
-                    "kind": "bar",
-                    "label": "Tests passed",
-                    "rows": [["Unit", "20"], ["API", "10"]],
-                },
+                }
             ],
         },
     },
@@ -97,22 +115,15 @@ _HELP = {
 SPEC = ToolSpec(
     name="interact",
     prompt_usage=(
-        'Use `interact` with `mode="display"` for data-rich reports, comparisons and '
-        "breakdowns, even when the user doesn't explicitly request visuals. Prefer "
-        "KPI cards, charts and filterable tables over Markdown tables or ASCII charts. "
-        "Use changes for before/after impacts, cards for alternatives, tables for records. "
-        'Use `mode="input"` for choices you need from the user. Keep simple answers in text.'
+        'Use `interact` with `mode="display"` for rich reports; '
+        '`mode="input"` for necessary user choices. Keep simple answers plain.'
     ),
     description=(
-        "Use input (default) when progress depends on user choices you cannot infer, "
-        "such as scope, configuration or selecting fixes. Group related questions. "
-        "Use display for requested dashboards or when metrics, progress bars or filterable tables "
-        "make results easier to explore. Prefer plain text for simple answers and routine updates. "
-        "Input waits for answers; fields required unless false. Never request secrets. "
-        "Display shows a read-only card without waiting. Do not repeat its contents in Markdown; "
-        "add only useful interpretation or next steps. Send title and fields. "
-        "For note/metric or kpi/progress set default to content/value/percent. Table: options are headers, rows are string cells. "
-        "Use table for scanning/filtering records, cards for competing alternatives. Prefer changes over tables for behavioral differences or migrations; include status and impact when supported. Use preview for illustrative step-by-step layout changes."
+        "Send help alone or compact JSON with title and fields. "
+        "Input (default) waits; group questions, required unless false. Never request secrets. "
+        "Display is read-only; don't repeat it. Use tables for records, cards for alternatives, "
+        "changes items for before/after impacts, preview for layout steps. "
+        "default: note text, metric/KPI value, progress percent. Trend: signed %."
     ),
     parameters_schema={
         "type": "object",
@@ -121,7 +132,6 @@ SPEC = ToolSpec(
             "help": {
                 "type": "string",
                 "enum": list(_HELP),
-                "description": "Send alone for examples.",
             },
             "layout": {"type": "string", "enum": ["sections", "tabs", "accordion"]},
             "columns": {"type": "integer", "minimum": 1, "maximum": 3},
@@ -145,53 +155,32 @@ SPEC = ToolSpec(
                         "label": {"type": "string"},
                         "group": {
                             "type": "string",
-                            "description": "Layout group name on every field or none.",
+                            "description": "All fields or none.",
                         },
                         "required": {"type": "boolean"},
                         "options": {
+                            "description": "Choices, 3 text suggestions or table headers.",
                             "type": "array",
                             "items": {"type": "string"},
-                            "minItems": 1,
-                            "maxItems": 30,
-                            "description": "Single/multi choices, three optional text suggestions, or table headers.",
                         },
-                        "trend": {
-                            "type": "number",
-                            "description": "KPI: signed percent change, e.g. -2.5.",
-                        },
-                        "selectable": {
-                            "type": "boolean",
-                            "description": "Input only: pick one card ID or multiple first-column table IDs.",
-                        },
-                        "recommended": {
-                            "type": "string",
-                            "description": "Cards: badge this ID. Use 2-6 rows of [unique ID,title,description].",
-                        },
+                        "trend": {"type": "number"},
+                        "selectable": {"type": "boolean"},
+                        "recommended": {"type": "string"},
                         "presentation": {
                             "type": "string",
                             "enum": ["auto", "table", "cards"],
-                            "description": "Table initial view; auto adapts to width.",
                         },
-                        "before_label": {
-                            "type": "string",
-                            "description": "Changes/preview left state label.",
-                        },
-                        "after_label": {
-                            "type": "string",
-                            "description": "Changes/preview right state label.",
-                        },
+                        "before_label": {"type": "string"},
+                        "after_label": {"type": "string"},
                         "items": {
                             "type": "array",
-                            "minItems": 1,
-                            "maxItems": 30,
-                            "description": "Changes: include before and after unless added (after only) or removed (before only).",
                             "items": {
                                 "type": "object",
                                 "additionalProperties": False,
                                 "required": ["title"],
                                 "properties": {
                                     **{
-                                        key: {"type": "string", "maxLength": 200}
+                                        key: {"type": "string"}
                                         for key in (
                                             "title",
                                             "before",
@@ -207,7 +196,7 @@ SPEC = ToolSpec(
                             },
                         },
                         "rows": {
-                            "description": "Preview: 2-12 [step,before,after] frames; newline-separated blocks, blank lines reserve space, max 8 lines and 200 characters per cell. Bar/line/donut: [unique label, decimal string] pairs. Donut: 2-6 nonnegative slices.",
+                            "description": "Cards: 2-6 [id,title,description]. Charts: [label,decimal string]. Preview: 2-12 [step,before,after] frames.",
                             "type": "array",
                             "items": {"type": "array", "items": {"type": "string"}},
                         },
@@ -238,7 +227,7 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     if arguments.keys() == {"help"}:
         topic = arguments["help"]
         if not isinstance(topic, str) or topic not in _HELP:
-            raise ValueError("Help topics: input, display, layout.")
+            raise ValueError(f"Help topics: {', '.join(_HELP)}.")
         return _HELP[topic]
     form = InteractionForm.model_validate(arguments)
     if form.mode == "display":

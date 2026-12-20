@@ -4,7 +4,7 @@ from threading import Event
 import pytest
 
 from pbi_agent.models.forms import FormResponse, InteractionForm
-from pbi_agent.tools.interact import handle
+from pbi_agent.tools.interact import SPEC, handle
 from pbi_agent.tools.types import ToolContext
 from pbi_agent.web.display import WebDisplay
 
@@ -143,11 +143,16 @@ def test_bad_display_component(field):
         )
 
 
-@pytest.mark.parametrize("topic", ["input", "display"])
+@pytest.mark.parametrize("topic", SPEC.parameters_schema["properties"]["help"]["enum"])
 def test_help_returns_valid_examples_without_prompting(topic):
     display = WebDisplay(publish_event=lambda *_: None)
     result = handle({"help": topic}, ToolContext(display=display))
-    assert InteractionForm.model_validate(result["example"]).mode == topic
+    form = InteractionForm.model_validate(result["example"])
+    assert form.mode == ("input" if topic in ("layout", "input") else "display")
+    if topic in ("changes", "preview"):
+        assert [field.kind for field in form.fields] == [topic]
+    if topic == "layout":
+        assert form.layout == "tabs"
     assert display.pending_question_prompt_payload() is None
 
 
@@ -333,12 +338,6 @@ def test_group_layouts(layout):
 def test_invalid_layout(bad):
     with pytest.raises(ValueError):
         InteractionForm.model_validate({**FORM, **bad})
-
-
-def test_layout_help_example():
-    display = WebDisplay(publish_event=lambda *_: None)
-    result = handle({"help": "layout"}, ToolContext(display=display))
-    assert InteractionForm.model_validate(result["example"]).layout == "tabs"
 
 
 @pytest.mark.parametrize(

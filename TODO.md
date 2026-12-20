@@ -1,3 +1,2 @@
-- [x] Review interact table and recommend a reusable comparison presentation.
-- [x] Implement responsive tables, changes, guidance and replayable previews.
-- [x] Validate interaction contracts, rendering and bundle.
+- [x] Reduce interact overhead and measure savings; preserve validation and replay.
+- [x] Verify static checks and full Python suite.
