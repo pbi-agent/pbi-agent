@@ -61,3 +61,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Run Detail uses CodeBlock for highlighted, indented JSON including serialized objects and arrays; original copy behavior preserved. 1,038 web tests, lint, typecheck and build passed. [verified 2026-12-20]
 - Run Detail JSON now uses RunJson with high-contrast tokens, line numbers and indentation guides. Verified dark rendering and long-line wrapping in Chrome. [verified 2026-12-20]
 - Moved Run Detail copy buttons to section headers. Confirmed rebuilt payload panels omit the reserved right column. [verified 2026-12-20]
+- Added focus-ring clearance and prevented horizontal scrolling in FormDialog and agent, command and skill catalog dialogs. Chrome checked shared form at 375/820px; 1,038 web tests, lint, typecheck and build passed. [verified 2026-12-20]
