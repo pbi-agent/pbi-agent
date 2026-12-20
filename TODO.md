@@ -1,2 +1,7 @@
-- [x] Replace Todo Plan with Task and validate frontend
-- [x] Open Todo lists by default
+- [x] Review and summarize shadcn Chat documentation
+- [x] Evaluate standalone MessageScroller adoption
+- [x] Integrate and validate standalone MessageScroller
+- [x] Jump to messages and reopen saved conversations at last question
+- [x] Move message navigation into chat with subtle hover and focus controls
+- [x] Fix new prompt anchoring in existing threads
+- [x] Clear scrollbar from message navigator

@@ -71,3 +71,8 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer plus opens the native image picker directly. 1,043 web tests, lint, typecheck and build passed. [verified 2026-12-20]
 - Todo now uses a Trace-based Task per file, auto-closing completed work. 1,044 web tests, lint, typecheck and build passed. [verified 2026-12-20]
 - Todo lists now start expanded even when completed and preserve manual collapse on refresh. 1,045 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- SessionTimeline uses @shadcn/react MessageScroller for text-turn anchoring and live following. Chrome checked anchoring, pause and unread return; 1,046 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Added timeline header message jumps and last-question opening. Chrome verified 375/500px menus and jump positions; 1,048 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Moved jump menu from header to transcript edge. Chrome checked hover, focus, open menu and 375px layout; 1,048 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Only newest prompt anchors; group following Working activity in the same row to avoid index drift. Chrome: three follow-ups at 52px; 1,051 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Inset transcript navigation 20px; Chrome layout fixture at 375/900px showed 5px clearance beside a 15px scrollbar. Build passed. [verified 2026-12-20]

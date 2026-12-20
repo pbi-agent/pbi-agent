@@ -1,8 +1,8 @@
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { BotIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, WrenchIcon } from "lucide-react";
+import { AlignRightIcon, BotIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, WrenchIcon } from "lucide-react";
 import { Accordion as AccordionPrimitive } from "radix-ui";
-import { useAutoScroll } from "../../hooks/useAutoScroll";
+import { MessageScroller, useMessageScroller, useMessageScrollerScrollable } from "@shadcn/react/message-scroller";
 import type { ConnectionState } from "../../store";
 import type {
   ProcessingPhase,
@@ -14,6 +14,13 @@ import type {
   TimelineToolGroupEntry,
 } from "../../types";
 import { Button } from "../ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { Spinner } from "../ui/spinner";
 import { isKnownTool, toolIcons } from "./toolIcons";
@@ -36,8 +43,6 @@ import {
   type CountSummaryItem,
 } from "./WorkingSummary";
 
-const USER_MESSAGE_TOP_OFFSET = 8;
-const ASSISTANT_MESSAGE_TOP_OFFSET = 8;
 const WORKING_ITEMS_MAX_VISIBLE = 5;
 const WORKING_ITEMS_OPEN_GUTTER_PX = 16;
 const WORKING_ITEMS_OPEN_MAX_VH = 0.7;
@@ -1541,7 +1546,7 @@ function WorkingItemsPanel({
 
 /**
  * Wait for all images inside `container` to finish loading so that
- * offsetTop calculations account for the final layout.  Resolves
+ * alignment accounts for the final layout. Resolves
  * immediately when there are no pending images.
  */
 function waitForImages(container: HTMLElement): Promise<void> {
@@ -1563,10 +1568,6 @@ function waitForNextAnimationFrame(): Promise<void> {
   return new Promise((resolve) => {
     requestAnimationFrame(() => resolve());
   });
-}
-
-function isWorkRunTimelineTarget(target: HTMLElement): boolean {
-  return target.dataset.timelineEntry === "work-run";
 }
 
 type WorkRunPhase = ProcessingPhase | "active";
@@ -2104,7 +2105,93 @@ function areSessionTimelinePropsEqual(
     && subAgentSummariesEqual(previous.subAgents, next.subAgents);
 }
 
-export const SessionTimeline = memo(function SessionTimeline({
+function MessageJumpMenu({ units }: { units: DisplayRenderUnit[] }) {
+  const { scrollToMessage, scrollToEnd } = useMessageScroller();
+  const [open, setOpen] = useState(false);
+  if (!units.some((unit) => unit.kind === "message")) return null;
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <div
+        className={cn(
+          "absolute end-5 top-3 z-10 transition-opacity duration-150 motion-reduce:transition-none",
+          !open && "opacity-70 pointer-fine:opacity-0 pointer-fine:group-hover/transcript:opacity-60 hover:opacity-100! has-focus-visible:opacity-100!",
+        )}
+      >
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Jump to message" title="Jump to message">
+            <AlignRightIcon aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+      </div>
+      <DropdownMenuContent
+        align="end"
+        aria-label="Jump to message"
+        className="w-80 max-w-(--radix-dropdown-menu-content-available-width)"
+      >
+        <DropdownMenuItem onSelect={() => scrollToEnd()}>
+          Jump to latest
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {open && units.map((unit) => {
+          if (unit.kind !== "message") return null;
+          const { item } = unit;
+          const sender = item.role === "user" ? "You" : item.role === "assistant" ? "Assistant" : item.role;
+          const preview = item.content.trim().slice(0, 120) || item.imageAttachments?.[0]?.name || "Attachment";
+          return (
+            <DropdownMenuItem
+              key={item.itemId}
+              aria-label={`${sender}: ${preview}`}
+              textValue={preview}
+              onSelect={() => scrollToMessage(item.itemId, { align: "start" })}
+            >
+              <span className="shrink-0 capitalize text-muted-foreground">{sender}</span>
+              <span className="truncate">{preview}</span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function NewMessagesButton({ changeKey, sent }: { changeKey: string; sent: boolean }) {
+  const { end: awayFromLatest } = useMessageScrollerScrollable();
+  const { scrollToEnd } = useMessageScroller();
+  // Scrolling into history alone isn't an unread event. Remember what was
+  // visible at the live edge, ignoring hidden retries and timer ticks.
+  const [seen, setSeen] = useState(changeKey);
+  if (!awayFromLatest || sent) {
+    if (seen !== changeKey) setSeen(changeKey);
+    return null;
+  }
+  if (seen === changeKey) return null;
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      className="absolute bottom-2 left-1/2 z-10 -translate-x-1/2"
+      data-new-messages
+      onClick={() => scrollToEnd({ behavior: "smooth" })}
+    >
+      New messages below
+    </Button>
+  );
+}
+
+export const SessionTimeline = memo(function SessionTimeline(props: SessionTimelineProps) {
+  // Freeze the opening policy: ending a live turn must not reopen the thread.
+  const [position] = useState<"end" | "last-anchor">(
+    () => props.processing?.active || props.waitMessage ? "end" : "last-anchor",
+  );
+  return (
+    <MessageScroller.Provider autoScroll defaultScrollPosition={position} scrollPreviousItemPeek={32}>
+      <TimelineTranscript {...props} />
+    </MessageScroller.Provider>
+  );
+}, areSessionTimelinePropsEqual);
+
+function TimelineTranscript({
   items,
   subAgents,
   subAgentItems = {},
@@ -2113,17 +2200,14 @@ export const SessionTimeline = memo(function SessionTimeline({
   connection,
   waitMessage,
   processing,
-  itemsVersion,
   parentSessionId,
   showSubAgentCards = true,
   onForkMessage,
   interruptingShellCallId,
   onInterruptShellTool,
 }: SessionTimelineProps) {
-  const previousLengthRef = useRef<number | undefined>(undefined);
-  const previousItemsVersionRef = useRef<number | string | undefined>(undefined);
-  const previousVisibleItemsChangeKeyRef = useRef<string | undefined>(undefined);
-  const scrollRequestRef = useRef(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { scrollToEnd } = useMessageScroller();
   const [openWorkRunState, setOpenWorkRunState] = useState<{
     key: string | null;
     closeSignal: string | null;
@@ -2131,7 +2215,6 @@ export const SessionTimeline = memo(function SessionTimeline({
     key: null,
     closeSignal: null,
   });
-  const latestRawItem = items.at(-1);
   const visibleItems = useMemo(
     () => items.filter((item) => !isGenericRetryMessageItem(item)),
     [items],
@@ -2238,16 +2321,6 @@ export const SessionTimeline = memo(function SessionTimeline({
     ),
     [renderUnits, selectedSubAgentStillRunning, sessionIsActive, subAgents],
   );
-  const {
-    containerRef,
-    showNewMessages,
-    setShowNewMessages,
-    scrollToBottom,
-    userScrolledRef,
-    markProgrammaticScroll,
-  } =
-    useAutoScroll(visibleItemsChangeKey, { followOnChange: false });
-
   const closeCollapsiblesSignal =
     latestItem?.kind === "message" && latestItem.role === "assistant"
       ? latestItem.itemId
@@ -2271,42 +2344,37 @@ export const SessionTimeline = memo(function SessionTimeline({
     });
   }, [closeCollapsiblesSignal]);
 
-  const scrollToTarget = useCallback(
-    (container: HTMLElement, target: HTMLElement, offset: number) => {
-      markProgrammaticScroll();
-      container.scrollTo({
-        top: Math.max(target.offsetTop - offset, 0),
-        behavior: "instant",
-      });
-    },
-    [markProgrammaticScroll],
-  );
-
-  const scrollToTargetBottom = useCallback(
-    (container: HTMLElement, target: HTMLElement) => {
-      if (!container.isConnected || !target.isConnected) return;
-      const containerRect = container.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      const delta = targetRect.bottom - containerRect.bottom;
-      const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
-      markProgrammaticScroll();
-      container.scrollTo({
-        top: Math.min(Math.max(container.scrollTop + delta, 0), maxScrollTop),
-        behavior: "instant",
-      });
-    },
-    [markProgrammaticScroll],
-  );
+  // Image turns need their bottom visible rather than a top anchor. Account
+  // for cached previews whose layout settles a frame after decode.
+  const imageTurn = latestUserMessageHasImages ? timelineItemChangeKey(latestItem) : null;
+  const imageId = latestUserMessageHasImages ? latestItem.itemId : null;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !imageId) return;
+    const target = container.querySelector<HTMLElement>(`[data-timeline-item-id="${CSS.escape(imageId)}"]`);
+    if (!target) return;
+    scrollToEnd({ behavior: "instant" });
+    let cancelled = false;
+    void waitForImages(target).then(waitForNextAnimationFrame).then(() => {
+      // A slow preview must not pull a reader back from history.
+      if (cancelled || !target.isConnected || container.matches('[data-scrollable~="end"]')) return;
+      const delta = target.getBoundingClientRect().bottom - container.getBoundingClientRect().bottom;
+      if (delta > 0) {
+        container.scrollTo({
+          top: Math.min(container.scrollTop + delta, container.scrollHeight - container.clientHeight),
+          behavior: "instant",
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [imageId, imageTurn, scrollToEnd]);
 
   const handleUserOpenCollapsible = useCallback(
     (contentEl: HTMLElement | null) => {
       const container = containerRef.current;
       if (!container) return;
-      // Treat a user-initiated open like fresh "follow the latest output"
-      // intent: keep autoscroll glued to the bottom and dismiss any pending
-      // "new messages" badge once we've scrolled.
-      userScrolledRef.current = false;
-      setShowNewMessages(false);
       const align = () => {
         if (!container.isConnected) return;
         if (contentEl && !contentEl.isConnected) return;
@@ -2321,24 +2389,11 @@ export const SessionTimeline = memo(function SessionTimeline({
             containerRect.bottom - WORK_RUN_OPEN_BOTTOM_GUTTER_PX
           );
           if (delta > 0) {
-            const maxScrollTop = Math.max(
-              0,
-              container.scrollHeight - container.clientHeight,
-            );
-            markProgrammaticScroll();
-            container.scrollTo({
-              top: Math.min(container.scrollTop + delta, maxScrollTop),
-              behavior: "instant",
-            });
+            scrollToEnd({ behavior: "instant" });
           }
           return;
         }
-        // Fallback: stick to the very bottom of the timeline.
-        markProgrammaticScroll();
-        container.scrollTo({
-          top: container.scrollHeight,
-          behavior: "instant",
-        });
+        scrollToEnd({ behavior: "instant" });
       };
       // Wait for the open content to mount and then re-check after layout has
       // settled. The first open can grow in multiple phases (Radix presence,
@@ -2359,220 +2414,124 @@ export const SessionTimeline = memo(function SessionTimeline({
         }, WORK_RUN_OPEN_LAYOUT_SETTLE_MS);
       }
     },
-    [containerRef, markProgrammaticScroll, setShowNewMessages, userScrolledRef],
+    [scrollToEnd],
   );
 
-  useEffect(() => {
-    const previousLength = previousLengthRef.current;
-    const previousItemsVersion = previousItemsVersionRef.current;
-    const previousVisibleItemsChangeKey = previousVisibleItemsChangeKeyRef.current;
-    previousLengthRef.current = visibleItems.length;
-    previousItemsVersionRef.current = itemsVersion;
-    previousVisibleItemsChangeKeyRef.current = visibleItemsChangeKey;
-
-    if (
-      previousVisibleItemsChangeKey !== undefined
-      && previousVisibleItemsChangeKey === visibleItemsChangeKey
-      && previousItemsVersion === itemsVersion
-    ) {
-      return;
-    }
-
-    if (
-      previousVisibleItemsChangeKey !== undefined
-      && previousVisibleItemsChangeKey === visibleItemsChangeKey
-      && latestRawItem
-      && isGenericRetryMessageItem(latestRawItem)
-    ) {
-      return;
-    }
-
-    const container = containerRef.current;
-    if (!container) return;
-
-    const isNewItem =
-      previousLength !== undefined && visibleItems.length > previousLength;
-    const latestUserMessageChanged =
-      previousVisibleItemsChangeKey !== undefined
-      && latestItemIsUserMessage
-      && previousVisibleItemsChangeKey !== visibleItemsChangeKey;
-    const scrollRequestId = scrollRequestRef.current + 1;
-
-    if ((isNewItem || latestUserMessageChanged) && latestItem) {
-      scrollRequestRef.current = scrollRequestId;
-      // New item added — scroll to the top of that item
-      // querySelectorAll + last picks the innermost match: when the new item
-      // is rendered inside an expanded WorkRun the inner TimelineEntry shares
-      // a data-timeline-item-id with the WorkRun wrapper, and a depth-first
-      // querySelector would otherwise return the wrapper and scroll the user
-      // away from the new content.
-      const matches = container.querySelectorAll<HTMLElement>(
-        `[data-timeline-item-id="${CSS.escape(latestItem.itemId)}"]`,
-      );
-      const target = matches.length > 0 ? matches.item(matches.length - 1) : null;
-
-      if (latestItemIsUserMessage) {
-        // Always scroll to user messages
-        setShowNewMessages(false);
-        if (target) {
-          void waitForImages(target).then(async () => {
-            if (latestUserMessageHasImages) {
-              // Cached images can report complete before the new attachment
-              // has taken its final layout height. Give the browser one paint
-              // after decode/load before anchoring the message bottom.
-              await waitForNextAnimationFrame();
-            }
-            if (scrollRequestRef.current !== scrollRequestId) return;
-            if (latestUserMessageHasImages) {
-              scrollToTargetBottom(container, target);
-            } else {
-              scrollToTarget(container, target, USER_MESSAGE_TOP_OFFSET);
-            }
-          });
-        }
-        userScrolledRef.current = false;
-      } else if (!userScrolledRef.current) {
-        // Collapsed Working runs only expose the outer run wrapper as the
-        // target for a newly appended tool/thinking item.  Scrolling to that
-        // wrapper's top is especially noisy in sub-agent routes, where one
-        // active child transcript can contain many tool groups; keep following
-        // the bottom instead of jumping back to the start of the run.
-        if (target && isWorkRunTimelineTarget(target)) {
-          markProgrammaticScroll();
-          container.scrollTo({ top: container.scrollHeight, behavior: "instant" });
-          return;
-        }
-        // Scroll to top of new assistant item or expanded inner activity row.
-        if (target) {
-          void waitForImages(container).then(() => {
-            if (scrollRequestRef.current !== scrollRequestId) return;
-            scrollToTarget(container, target, ASSISTANT_MESSAGE_TOP_OFFSET);
-          });
-        }
-      } else {
-        setShowNewMessages(true);
-      }
-    } else if (!isNewItem) {
-      scrollRequestRef.current = scrollRequestId;
-      // Existing item content updated — stick to bottom
-      if (!userScrolledRef.current) {
-        markProgrammaticScroll();
-        container.scrollTo({ top: container.scrollHeight, behavior: "instant" });
-      } else {
-        setShowNewMessages(true);
-      }
-    }
-  }, [containerRef, itemsVersion, latestRawItem, visibleItemsChangeKey, visibleItems.length, latestItem, latestItemIsUserMessage, latestUserMessageHasImages, userScrolledRef, setShowNewMessages, scrollToTarget, scrollToTargetBottom, markProgrammaticScroll]);
-
-  const shouldShowNewMessages = showNewMessages && !latestItemIsUserMessage;
-
-  if (visibleItems.length === 0 && connection === "connected" && !sessionIsActive) {
+  // The scroller detects appended anchors by row index. Keep a message and
+  // its following activity in one row so a transient Working placeholder
+  // cannot occupy the index of the next prompt. Only the newest prompt is
+  // eligible when a snapshot replaces rows without changing their count.
+  const latestPrompt = displayRenderUnits.findLast((unit) =>
+    unit.kind === "message" && unit.item.role === "user",
+  );
+  function renderWorkRun(unit: Extract<RenderUnit, { kind: "work_run" }>) {
+    const isActiveUnit = unit.key === activeWorkRunKey;
+    const workRunDurationSeconds = workRunDurations.get(unit.key) ?? null;
     return (
-      <div className={SCROLL_AREA_CLASSES} data-session-scroll-area ref={containerRef}>
-        <div className={TIMELINE_CLASSES}>
-          <SessionWelcome />
-        </div>
-      </div>
+      <WorkRun
+        key={unit.key}
+        unit={unit}
+        subAgents={subAgents}
+        active={isActiveUnit}
+        sessionIsActive={sessionIsActive}
+        phase={isActiveUnit ? visibleActivePhase : null}
+        open={openWorkRunKey === unit.key}
+        closeSignal={closeCollapsiblesSignal}
+        onOpenChange={(nextOpen) => setWorkRunOpen(unit.key, nextOpen)}
+        onUserOpen={
+          isActiveUnit ? handleUserOpenCollapsible : undefined
+        }
+        parentSessionId={parentSessionId}
+        interruptingShellCallId={interruptingShellCallId}
+        onInterruptShellTool={onInterruptShellTool}
+        showSubAgentCards={showSubAgentCards}
+        durationSeconds={workRunDurationSeconds}
+        subAgentItems={subAgentItems}
+      />
     );
   }
 
+  function renderSummary(unitKey: string) {
+    const turnSummary = turnSummaries.get(unitKey);
+    return turnSummary ? (
+      <TurnSummaryBlock
+        key={turnSummary.key}
+        items={turnSummary.items}
+        durationSeconds={turnSummary.durationSeconds}
+        costUsd={turnSummary.costUsd}
+      />
+    ) : null;
+  }
+
+  const welcome = visibleItems.length === 0 && connection === "connected" && !sessionIsActive;
   return (
-    <div className={SCROLL_AREA_CLASSES} data-session-scroll-area ref={containerRef}>
-      <div className={TIMELINE_CLASSES}>
-        {displayRenderUnits.map((unit) => {
-          const unitKey = unit.kind === "intermediate_results" ? unit.key : renderUnitKey(unit);
-          const turnSummary = turnSummaries.get(unitKey);
-          const summaryNode = turnSummary ? (
-            <TurnSummaryBlock
-              key={turnSummary.key}
-              items={turnSummary.items}
-              durationSeconds={turnSummary.durationSeconds}
-              costUsd={turnSummary.costUsd}
-            />
-          ) : null;
-          if (unit.kind === "message") {
+    <MessageScroller.Root className="group/transcript relative flex min-h-0 flex-1 flex-col">
+      <MessageJumpMenu units={displayRenderUnits} />
+      <MessageScroller.Viewport className={SCROLL_AREA_CLASSES} data-session-scroll-area ref={containerRef}>
+        {welcome && <div className={TIMELINE_CLASSES}><SessionWelcome /></div>}
+        <MessageScroller.Content className={welcome ? "hidden" : cn(TIMELINE_CLASSES, "pe-14 md:pe-14")} aria-busy={sessionIsActive}>
+          {displayRenderUnits.map((unit, index) => {
+            const unitKey = unit.kind === "intermediate_results" ? unit.key : renderUnitKey(unit);
+            if (unit.kind === "message") {
+              const next = displayRenderUnits[index + 1];
+              return (
+                <MessageScroller.Item
+                  key={unitKey}
+                  messageId={unitKey}
+                  scrollAnchor={unit === latestPrompt && unit.item.itemId !== imageId}
+                  className="flex min-w-0 flex-col gap-4"
+                >
+                  <TimelineEntry
+                    item={unit.item}
+                    subAgentTitle={
+                      unit.item.subAgentId
+                        ? subAgents[unit.item.subAgentId]?.title
+                        : undefined
+                    }
+                    subAgentStatus={
+                      unit.item.subAgentId
+                        ? subAgents[unit.item.subAgentId]?.status
+                        : undefined
+                    }
+                    closeSignal={closeCollapsiblesSignal}
+                    onForkMessage={onForkMessage}
+                  />
+                  {renderSummary(unitKey)}
+                  {next?.kind === "work_run" && renderWorkRun(next)}
+                  {next?.kind === "work_run" && renderSummary(next.key)}
+                </MessageScroller.Item>
+              );
+            }
+            if (unit.kind === "intermediate_results") {
+              return (
+                <MessageScroller.Item key={unitKey} messageId={unitKey}>
+                  <IntermediateResults
+                    unit={unit}
+                    subAgents={subAgents}
+                    closeSignal={closeCollapsiblesSignal}
+                    setWorkRunOpen={setWorkRunOpen}
+                    openWorkRunKey={openWorkRunKey}
+                    parentSessionId={parentSessionId}
+                    showSubAgentCards={showSubAgentCards}
+                    workRunDurations={workRunDurations}
+                    subAgentItems={subAgentItems}
+                    onForkMessage={onForkMessage}
+                  />
+                </MessageScroller.Item>
+              );
+            }
+            const previous = displayRenderUnits[index - 1];
+            if (previous?.kind === "message") return null;
             return (
-              <Fragment key={unitKey}>
-                <TimelineEntry
-                  item={unit.item}
-                  subAgentTitle={
-                    unit.item.subAgentId
-                      ? subAgents[unit.item.subAgentId]?.title
-                      : undefined
-                  }
-                  subAgentStatus={
-                    unit.item.subAgentId
-                      ? subAgents[unit.item.subAgentId]?.status
-                      : undefined
-                  }
-                  closeSignal={closeCollapsiblesSignal}
-                  onForkMessage={onForkMessage}
-                />
-                {summaryNode}
-              </Fragment>
+              <MessageScroller.Item key={unitKey} messageId={unitKey} className="flex min-w-0 flex-col gap-4">
+                {renderWorkRun(unit)}
+                {renderSummary(unitKey)}
+              </MessageScroller.Item>
             );
-          }
-          if (unit.kind === "intermediate_results") {
-            return (
-              <IntermediateResults
-                key={unitKey}
-                unit={unit}
-                subAgents={subAgents}
-                closeSignal={closeCollapsiblesSignal}
-                setWorkRunOpen={setWorkRunOpen}
-                openWorkRunKey={openWorkRunKey}
-                parentSessionId={parentSessionId}
-                showSubAgentCards={showSubAgentCards}
-                workRunDurations={workRunDurations}
-                subAgentItems={subAgentItems}
-                onForkMessage={onForkMessage}
-              />
-            );
-          }
-          const isActiveUnit = unit.key === activeWorkRunKey;
-          const workRunDurationSeconds = workRunDurations.get(unit.key) ?? null;
-          // Only the currently active WorkRun should treat user-opens as a
-          // "follow the latest output" intent. An active block can be between
-          // tool phases (for example model_wait/finalizing) even when none of
-          // its tool groups currently reports `running`.
-          return (
-            <Fragment key={unitKey}>
-              <WorkRun
-                unit={unit}
-                subAgents={subAgents}
-                active={isActiveUnit}
-                sessionIsActive={sessionIsActive}
-                phase={isActiveUnit ? visibleActivePhase : null}
-                open={openWorkRunKey === unit.key}
-                closeSignal={closeCollapsiblesSignal}
-                onOpenChange={(nextOpen) => setWorkRunOpen(unit.key, nextOpen)}
-                onUserOpen={
-                  isActiveUnit ? handleUserOpenCollapsible : undefined
-                }
-                parentSessionId={parentSessionId}
-                interruptingShellCallId={interruptingShellCallId}
-                onInterruptShellTool={onInterruptShellTool}
-                showSubAgentCards={showSubAgentCards}
-                durationSeconds={workRunDurationSeconds}
-                subAgentItems={subAgentItems}
-              />
-              {summaryNode}
-            </Fragment>
-          );
-        })}
-        {shouldShowNewMessages ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="sticky bottom-0 z-10 self-center"
-            data-new-messages
-            onClick={scrollToBottom}
-          >
-            New messages below
-          </Button>
-        ) : null}
-      </div>
-    </div>
+          })}
+        </MessageScroller.Content>
+      </MessageScroller.Viewport>
+      <NewMessagesButton changeKey={visibleItemsChangeKey} sent={latestItemIsUserMessage} />
+    </MessageScroller.Root>
   );
-}, areSessionTimelinePropsEqual);
+}

@@ -1624,6 +1624,7 @@ export function SessionPage({
           ) : null}
           <OpenWorkspaceFileLinkContext.Provider value={openWorkspaceFileLink}>
             <SessionTimeline
+              key={JSON.stringify([selectedRouteSessionKey, routeSubAgentId])}
               items={displayedItems}
               itemsVersion={displayedItemsVersion}
               subAgents={displayedSubAgents}

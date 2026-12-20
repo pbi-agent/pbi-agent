@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { TooltipProvider } from "../ui/tooltip";
@@ -14,6 +15,20 @@ vi.mock("react-router-dom", async (importOriginal) => {
     useNavigate: () => navigateMock,
   };
 });
+
+// The test DOM does not perform layout or deliver ResizeObserver entries.
+function observeTranscriptResize() {
+  const callbacks = new Map<Element, () => void>();
+  vi.stubGlobal("ResizeObserver", class extends ResizeObserver {
+    constructor(private callback: ResizeObserverCallback) {
+      super(callback);
+    }
+    override observe(target: Element) {
+      callbacks.set(target, () => this.callback([], this));
+    }
+  });
+  return () => callbacks.get(screen.getByRole("log"))!();
+}
 
 function openWorking(index = 0, expandInner = true) {
   const workingButton = screen.getAllByRole("button", { name: /Working/ })[index];
@@ -1043,7 +1058,9 @@ describe("SessionTimeline", () => {
     })).toBeInTheDocument();
   });
 
-  it("follows the bottom when a tool group appends to a collapsed active Working block", async () => {
+  it("follows the bottom when a tool group appends to a collapsed active Working block", async ({ onTestFinished }) => {
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const resize = observeTranscriptResize();
     const scrollTo = vi.fn();
     HTMLElement.prototype.scrollTo = scrollTo;
     const { container, rerender } = render(
@@ -1148,10 +1165,11 @@ describe("SessionTimeline", () => {
       />,
     );
 
+    resize();
     await waitFor(() => {
       expect(scrollTo).toHaveBeenCalledWith({
         top: 2000,
-        behavior: "instant",
+        behavior: "auto",
       });
     });
   });
@@ -3037,7 +3055,9 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
   });
 
-  it("keeps following updates after programmatically scrolling to the first media result", async () => {
+  it("keeps following updates after programmatically scrolling to the first media result", async ({ onTestFinished }) => {
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const resize = observeTranscriptResize();
     vi.useFakeTimers();
 
     const firstItems = [
@@ -3123,10 +3143,15 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
       />,
     );
 
+    vi.mocked(HTMLElement.prototype).scrollTo.mockClear();
+    await act(async () => {
+      resize();
+      await vi.advanceTimersByTimeAsync(32);
+    });
     const scrollCalls = vi.mocked(HTMLElement.prototype).scrollTo.mock.calls;
     expect(scrollCalls.at(-1)?.[0]).toMatchObject({
-      top: 1200,
-      behavior: "instant",
+      top: 800,
+      behavior: "auto",
     });
     expect(screen.queryByText("New messages below")).not.toBeInTheDocument();
   });
@@ -3189,17 +3214,135 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
 
     const userEntry = container.querySelector<HTMLElement>('[data-timeline-item-id="user-1"]');
     expect(userEntry).not.toBeNull();
-    Object.defineProperty(userEntry!, "offsetTop", {
-      configurable: true,
-      value: 650,
-    });
-
+    const anchor = userEntry!.closest<HTMLElement>('[data-scroll-anchor="true"]')!;
+    expect(anchor).toHaveAttribute("data-message-id", "user-1");
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 150, 320, 40));
     await waitFor(() => {
-      expect(scrollSpy).toHaveBeenCalledWith({
-        top: 642,
-        behavior: "instant",
-      });
+      expect(scrollSpy).toHaveBeenCalledWith({ top: 618, behavior: "auto" });
     });
+    expect(container.querySelector("[data-message-scroller-spacer]")).not.toHaveAttribute("hidden");
+  });
+
+  it.each([
+    { active: false, replace: false },
+    { active: true, replace: false },
+    { active: true, replace: true },
+  ])("anchors the newest prompt after pending activity ($active, replace: $replace)", async ({ active, replace }) => {
+    const history: TimelineItem[] = [
+      { kind: "message", role: "user", itemId: "first", content: "Earlier", markdown: false },
+      { kind: "message", role: "assistant", itemId: "reply", content: "Earlier reply", markdown: false },
+    ];
+    const timeline = (items: TimelineItem[], pending: boolean) => (
+      <SessionTimeline items={items} itemsVersion={items.at(-1)!.itemId} subAgents={{}}
+        connection="connected" waitMessage={pending ? "Working" : null} processing={null} />
+    );
+    const { rerender } = render(timeline(history, true));
+    const viewport = screen.getByRole("region", { name: "Messages" });
+    Object.defineProperties(viewport, {
+      clientHeight: { configurable: true, value: 400 },
+      scrollHeight: { configurable: true, value: 1600 },
+      scrollTop: { configurable: true, writable: true, value: 1000 },
+    });
+    const scroll = vi.spyOn(viewport, "scrollTo");
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.messageId === "first") return new DOMRect(0, -1000, 320, 40);
+      if (this.dataset.messageId === "latest") return new DOMRect(0, 320, 320, 40);
+      return new DOMRect();
+    });
+    const retained = replace ? history.slice(0, 1) : history;
+    rerender(timeline([...retained, {
+      kind: "message", role: "user", itemId: "latest", content: "New question", markdown: false,
+    }], active));
+    await waitFor(() => expect(scroll).toHaveBeenLastCalledWith({ top: 1288, behavior: "auto" }));
+  });
+
+  it("opens hydrated history at the last question when its reply exceeds the viewport", async () => {
+    const history: TimelineItem[] = [
+      { kind: "message", role: "user", itemId: "first", content: "Earlier", markdown: false },
+      { kind: "message", role: "user", itemId: "last", content: "Latest question", markdown: false },
+      { kind: "message", role: "assistant", itemId: "reply", content: "Long reply", markdown: false },
+    ];
+    const timeline = (items: TimelineItem[]) => (
+      <SessionTimeline items={items} itemsVersion={items.length} subAgents={{}}
+        connection="connected" waitMessage={null} processing={null} />
+    );
+    const { rerender } = render(timeline([]));
+    const viewport = screen.getByRole("region", { name: "Messages" });
+    const scroll = vi.spyOn(viewport, "scrollTo");
+    Object.defineProperties(viewport, {
+      clientHeight: { configurable: true, value: 400 },
+      scrollHeight: { configurable: true, value: 1600 },
+    });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.messageId === "last") return new DOMRect(0, 600, 320, 40);
+      if (this.dataset.messageId === "reply") return new DOMRect(0, 640, 320, 960);
+      return new DOMRect();
+    });
+    rerender(timeline(history));
+    await waitFor(() => expect(scroll).toHaveBeenLastCalledWith({ top: 568, behavior: "auto" }));
+  });
+
+  it("jumps to a selected message and resumes following from the menu", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <SessionTimeline
+        items={[
+          { kind: "message", role: "user", itemId: "first", content: "Question", markdown: false },
+          { kind: "message", role: "assistant", itemId: "reply", content: "Answer", markdown: false },
+        ]}
+        itemsVersion={1} subAgents={{}} connection="connected" waitMessage={null} processing={null}
+      />,
+    );
+    const viewport = screen.getByRole("region", { name: "Messages" });
+    const scroll = vi.spyOn(viewport, "scrollTo");
+    Object.defineProperties(viewport, {
+      clientHeight: { configurable: true, value: 400 },
+      scrollHeight: { configurable: true, value: 1600 },
+    });
+    const reply = container.querySelector<HTMLElement>('[data-message-id="reply"]')!;
+    vi.spyOn(reply, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 600, 320, 1000));
+    const trigger = within(viewport.parentElement!).getByRole("button", { name: "Jump to message" });
+    // Keep navigation stationary while the transcript scrolls.
+    expect(viewport).not.toContainElement(trigger);
+    await user.click(trigger);
+    expect(screen.getByRole("menuitem", { name: "You: Question" })).toBeVisible();
+    await user.click(screen.getByRole("menuitem", { name: "Assistant: Answer" }));
+    expect(scroll).toHaveBeenLastCalledWith({ top: 600, behavior: "auto" });
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: "Jump to latest" }));
+    expect(scroll).toHaveBeenLastCalledWith({ top: 1200, behavior: "auto" });
+  });
+
+  it("shows the unread button only after a visible update while reading history", async () => {
+    const timeline = (content: string) => (
+      <SessionTimeline
+        items={[{ kind: "message", role: "assistant", itemId: "reply", content, markdown: false }]}
+        itemsVersion={content}
+        subAgents={{}}
+        connection="connected"
+        waitMessage={null}
+        processing={null}
+      />
+    );
+    const { rerender } = render(timeline("First"));
+    const viewport = screen.getByRole("region", { name: "Messages" });
+    Object.defineProperties(viewport, {
+      clientHeight: { configurable: true, value: 400 },
+      scrollHeight: { configurable: true, value: 1000 },
+    });
+    const row = screen.getByRole("log").firstElementChild!;
+    vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 1000));
+    fireEvent.wheel(viewport, { deltaY: -100 });
+    fireEvent.scroll(viewport);
+    expect(screen.queryByText("New messages below")).not.toBeInTheDocument();
+    const scroll = vi.spyOn(viewport, "scrollTo");
+    scroll.mockClear();
+    rerender(timeline("First and second"));
+    const button = await screen.findByText("New messages below");
+    expect(scroll).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(scroll).toHaveBeenCalledWith({ top: 600, behavior: "smooth" });
+    await waitFor(() => expect(button).not.toBeInTheDocument());
   });
 
   it("keeps the bottom of newly sent image user messages visible without jumping upward", async () => {
