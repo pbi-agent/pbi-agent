@@ -53,3 +53,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Added shared interact sections, columns, tabs and accordion. Chrome verified 375/1050px responsive tracks and invalid-tab recovery; 3 focused layout tests passed. [verified 2026-12-20]
 - Fixed default tab underline overflow and contained thumbnail scrolling. Chrome verified 375/1200px session widths, tabs and isolated mobile gallery scrolling. [verified 2026-12-20]
 - Web read_media previews now retain exact image bytes via upload IDs in timeline snapshots. Deleted-source session API replay passed; Python 2,693 passed/11 skipped, web 1,036 passed, static checks and bundle build passed. [verified 2026-12-20]
+- Compacted `/review`: optional task context, flexible output, caller verdicts retained. Checked factory requirements and `git diff --check`. [verified 2026-12-20]
+- Updated `/fix-review` to accept free-form and structured findings. Checked against `/review`; `git diff --check` passed. [verified 2026-12-20]

@@ -1,1 +1,2 @@
-- [x] Diagnose and fix read_media images after session reopen
+- [x] Compact review command and remove fixed output schema
+- [x] Align /fix-review with flexible review output
