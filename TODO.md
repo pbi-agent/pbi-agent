@@ -1,3 +1,4 @@
 - [x] Split web server tests by feature and verify collection and behavior.
 - [x] Split session tests by feature and verify collection and behavior.
 - [x] Split OpenAI provider tests by feature and verify collection and behavior.
+- [x] Split seven remaining large Python test suites and verify preservation.

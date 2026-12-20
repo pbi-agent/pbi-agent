@@ -94,3 +94,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Split tests/test_web_serve.py into 31 tests/web/ feature modules with shared helpers. All 252 cases passed; definition parity, Ruff and basedpyright passed. [verified 2026-12-20]
 - Split tests/test_session.py into 20 tests/session/ modules. All 121 cases passed; definition parity, Ruff, basedpyright and docs build passed. [verified 2026-12-20]
 - Split tests/test_openai_provider.py into 22 tests/openai_provider/ modules. All 111 cases passed in both orders; definition parity, Ruff and basedpyright passed. [verified 2026-12-20]
+- Split seven remaining Python suites into 62 feature modules. All 463 cases passed in both orders; definition parity, Ruff and basedpyright passed. [verified 2026-12-20]
