@@ -1,4 +1,5 @@
-- [x] Review streaming commit b63ecc85.
-- [x] Close ChatGPT WebSocket when a response stream is abandoned mid-response; run checks.
-- [x] Skip Kanban summary updates for live-only previews; add test.
-- [x] Trim TTY streaming preview to terminal height; add test.
+- [x] Review streaming commit be80bbe4.
+- [x] Keep streamed tool calls without `index` separate; merge `reasoning_details` fragments.
+- [x] Classify streamed errors: transient retry, permanent fail once (Chat, Anthropic, Gemini).
+- [x] Return truncated xAI/Vertex Responses output instead of failing the turn.
+- [x] Add regression tests; run Ruff, basedpyright, full pytest and diff quality gate.

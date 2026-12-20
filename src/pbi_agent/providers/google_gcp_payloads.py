@@ -105,10 +105,15 @@ def validate_google_gcp_openai_responses_response(
     """Raise for Grok Responses model errors returned as HTTP 200 payloads."""
     from pbi_agent.providers.transport import SemanticResponseError
 
-    if response_json.get("type") in {
-        "response.failed",
-        "response.incomplete",
-    } or response_json.get("status") in {"failed", "incomplete"}:
+    # A truncated response that still carries output is returned as is.
+    if (
+        response_json.get("type") == "response.failed"
+        or response_json.get("status") == "failed"
+        or (
+            response_json.get("status") == "incomplete"
+            and not response_json.get("output")
+        )
+    ):
         response = response_json.get("response") or response_json
         detail = (
             response.get("error")

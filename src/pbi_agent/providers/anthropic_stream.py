@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterable
 
-from pbi_agent.providers.streaming import Event
+from pbi_agent.providers.streaming import Event, stream_error
 
 
 def _apply_delta(
@@ -40,10 +40,7 @@ def parse_anthropic_stream(
     for event in events:
         kind = event.get("type")
         if kind == "error":
-            error = event.get("error") or {}
-            raise ConnectionError(
-                f"Anthropic stream error: {error.get('message', error)}"
-            )
+            raise stream_error("Anthropic", event.get("error") or {})
         if kind == "message_start":
             message = dict(event["message"])
             content = list(message.get("content", []))

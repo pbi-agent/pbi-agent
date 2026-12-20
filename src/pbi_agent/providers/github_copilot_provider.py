@@ -32,7 +32,7 @@ from pbi_agent.providers.github_copilot_backend import (
 from pbi_agent.providers.openai_provider import OpenAIProvider
 from pbi_agent.providers.protocols.chat_completions import raise_if_content_filtered
 from pbi_agent.providers.runtime import record_failed_response_usage
-from pbi_agent.providers.streaming import read_response
+from pbi_agent.providers.streaming import StreamError, read_response
 from pbi_agent.providers.transport import SemanticResponseError
 from pbi_agent.providers.wait_messages import waiting_message_for_input
 from pbi_agent.session_store import MessageRecord
@@ -519,6 +519,9 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                     metadata={"retryable": True},
                 )
                 continue
+            except StreamError:
+                display.wait_stop()
+                raise
             finally:
                 if preview and not keep_preview:
                     preview(None)

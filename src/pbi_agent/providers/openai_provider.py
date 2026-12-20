@@ -719,8 +719,9 @@ def parse_responses_stream(
     try:
         return _parse_stream_events(events, on_text=on_text)
     except _ResponseIncompleteError as exc:
+        response = exc.payload.get("response")
         return {
-            **exc.payload,
+            **(response if isinstance(response, dict) else exc.payload),
             "status": "incomplete",
             "incomplete_details": {"reason": exc.reason},
         }

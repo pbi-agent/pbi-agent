@@ -522,11 +522,12 @@ def _validate_response(payload: dict[str, Any]) -> None:
     if not isinstance(response, dict):
         response = payload
     error = response.get("error") or payload.get("error")
+    # A truncated response that still carries output is returned as is.
     if (
         not error
-        and payload.get("type")
-        not in {"response.failed", "response.incomplete", "error"}
-        and response.get("status") not in {"failed", "incomplete"}
+        and payload.get("type") not in {"response.failed", "error"}
+        and response.get("status") != "failed"
+        and (response.get("status") != "incomplete" or response.get("output"))
     ):
         return
     detail = error or response.get("incomplete_details") or response.get("message")

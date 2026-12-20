@@ -9,7 +9,7 @@ import pytest
 from pbi_agent.models.messages import TokenUsage, ToolCall
 from pbi_agent.providers.chat_stream import parse_chat_stream
 from pbi_agent.providers.generic_provider import GenericProvider
-from pbi_agent.providers.streaming import read_response
+from pbi_agent.providers.streaming import StreamError, read_response
 
 from .helpers import _make_settings
 
@@ -140,9 +140,73 @@ def test_done_without_finished_choices_is_truncated(events):
         read_response(BytesIO(_sse(*events)), parse_chat_stream, lambda _: None)
 
 
-def test_stream_error_is_not_a_successful_completion():
-    with pytest.raises(RuntimeError, match="overloaded"):
-        parse_chat_stream([{"error": {"message": "overloaded"}}], pytest.fail)
+@pytest.mark.parametrize(
+    "error", [{"message": "overloaded"}, {"code": 529, "message": "overloaded"}]
+)
+def test_transient_stream_error_is_retried_as_a_dropped_connection(error):
+    with pytest.raises(ConnectionError, match="overloaded"):
+        parse_chat_stream([{"error": error}], pytest.fail)
+
+
+def test_permanent_stream_error_fails_without_retry(monkeypatch, display_spy):
+    calls = []
+
+    def urlopen(request, timeout):
+        calls.append(request)
+        return BytesIO(
+            _sse(
+                _chunk(content="partial"),
+                {"error": {"code": 400, "message": "bad request"}},
+            )
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    provider = GenericProvider(_make_settings(max_retries=3))
+    with pytest.raises(StreamError, match="bad request"):
+        provider.request_turn(
+            user_message="Hi",
+            display=display_spy,
+            session_usage=TokenUsage(),
+            turn_usage=TokenUsage(),
+        )
+    assert len(calls) == 1
+
+
+def test_tool_calls_without_index_stay_separate():
+    def call(call_id, name, arguments):
+        function = {"name": name, "arguments": arguments}
+        return _chunk(tool_calls=[{"id": call_id, "function": function}])
+
+    payload = parse_chat_stream(
+        [
+            call("a", "read_file", '{"path":'),
+            _chunk(tool_calls=[{"function": {"arguments": '"x"}'}}]),
+            call("b", "list_files", "{}"),
+            _finish("tool_calls"),
+        ],
+        pytest.fail,
+    )
+    result = GenericProvider(_make_settings())._parse_response(payload)
+    assert result.function_calls == [
+        ToolCall(call_id="a", name="read_file", arguments={"path": "x"}),
+        ToolCall(call_id="b", name="list_files", arguments={}),
+    ]
+
+
+def test_reasoning_detail_fragments_are_joined():
+    def detail(text):
+        fragment = {"type": "reasoning.text", "text": text, "index": 0}
+        return _chunk(reasoning=text, reasoning_details=[fragment])
+
+    payload = parse_chat_stream(
+        [detail("The"), detail(" user"), detail(" asks"), _finish()], pytest.fail
+    )
+    message = payload["choices"][0]["message"]
+    assert message["reasoning_details"] == [
+        {"type": "reasoning.text", "text": "The user asks", "index": 0}
+    ]
+    result = GenericProvider(_make_settings())._parse_response(payload)
+    assert result.reasoning_content == "The user asks"
 
 
 def test_truncated_preview_retries_without_recording_partial_history(

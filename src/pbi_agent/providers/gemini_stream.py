@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from pbi_agent.providers.streaming import Event
+from pbi_agent.providers.streaming import Event, stream_error
 
 
 def _append_part(
@@ -34,7 +34,7 @@ def parse_gemini_stream(
     candidates: dict[int, Event] = {}
     for event in events:
         if event.get("error") or event.get("type") == "error":
-            raise ConnectionError(f"Gemini stream error: {event.get('error', event)}")
+            raise stream_error("Gemini", event.get("error") or event)
         for key, value in event.items():
             if key == "usageMetadata":
                 response.setdefault(key, {}).update(value)

@@ -22,6 +22,7 @@ from pbi_agent.models.messages import (
 from pbi_agent.providers.anthropic_provider import ANTHROPIC_API_URL, AnthropicProvider
 from pbi_agent.providers.anthropic_stream import parse_anthropic_stream
 from pbi_agent.providers.protocols.anthropic_messages import build_messages_body
+from pbi_agent.providers.streaming import StreamError
 from pbi_agent.session_store import MessageImageAttachment, MessageRecord
 from pbi_agent.tools.catalog import ToolCatalog
 from pbi_agent.tools.types import ToolResult
@@ -1417,3 +1418,14 @@ def test_anthropic_stream_rejects_incomplete_messages(tail) -> None:
     ]
     with pytest.raises(ConnectionError):
         parse_anthropic_stream(events, Mock())
+
+
+def test_anthropic_stream_classifies_errors() -> None:
+    def parse(error_type: str) -> None:
+        error = {"type": error_type, "message": "nope"}
+        parse_anthropic_stream([{"type": "error", "error": error}], Mock())
+
+    with pytest.raises(ConnectionError):
+        parse("overloaded_error")
+    with pytest.raises(StreamError, match="nope"):
+        parse("invalid_request_error")

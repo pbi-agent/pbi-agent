@@ -6,8 +6,9 @@ import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
-from pbi_agent.providers.streaming import Event
+from pbi_agent.providers.streaming import Event, stream_error
 
 _THINK_TAG = re.compile(r"<(think(?:\s+[^>]*)?|/think\s*)>", re.IGNORECASE)
 
@@ -65,12 +66,14 @@ class _Choice:
                 if key == "content":
                     self.preview(value, on_text)
             elif isinstance(value, list):
-                self.message.setdefault(key, []).extend(value)
+                merged = self.message.setdefault(key, [])
+                for item in value:
+                    _merge_fragment(merged, item)
             elif isinstance(value, dict):
                 self.message[key] = value
-        for position, part in enumerate(delta.get("tool_calls") or []):
+        for part in delta.get("tool_calls") or []:
             call = self.calls.setdefault(
-                part.get("index", position), {"type": "function", "function": {}}
+                self._call_index(part), {"type": "function", "function": {}}
             )
             if part.get("id"):
                 call["id"] = part["id"]
@@ -80,6 +83,23 @@ class _Choice:
                     function[key] = function.get(key, "") + value
                 elif value is not None:
                     function[key] = value
+
+    def _call_index(self, part: Event) -> int:
+        index = part.get("index")
+        if isinstance(index, int):
+            return index
+        # Without an index, a new id or a second name starts another call.
+        if not self.calls:
+            return 0
+        last = max(self.calls)
+        call = self.calls[last]
+        new_id = part.get("id")
+        new_name = (part.get("function") or {}).get("name")
+        if (new_id and call.get("id") not in (None, new_id)) or (
+            new_name and call["function"].get("name")
+        ):
+            return last + 1
+        return last
 
     def finish(self, on_text: Callable[[str], None]) -> Event:
         if not self.fields.get("finish_reason"):
@@ -93,15 +113,35 @@ class _Choice:
         return {**self.fields, "message": self.message}
 
 
+def _merge_fragment(items: list[Any], item: Any) -> None:
+    """Join streamed reasoning detail fragments that share an index and type."""
+    if isinstance(item, dict) and item.get("index") is not None:
+        for existing in items:
+            if (
+                isinstance(existing, dict)
+                and existing.get("index") == item["index"]
+                and existing.get("type") == item.get("type")
+            ):
+                for key, value in item.items():
+                    if key in ("text", "summary", "data") and isinstance(value, str):
+                        previous = existing.get(key)
+                        existing[key] = (
+                            previous if isinstance(previous, str) else ""
+                        ) + value
+                    elif value is not None:
+                        existing[key] = value
+                return
+        item = dict(item)
+    items.append(item)
+
+
 def parse_chat_stream(events: Iterable[Event], on_text: Callable[[str], None]) -> Event:
     """Preview text immediately, but drain usage chunks after finish_reason."""
     response: Event = {}
     choices: dict[int, _Choice] = defaultdict(_Choice)
     for event in events:
         if event.get("error") or event.get("type") == "error":
-            raise RuntimeError(
-                f"Chat Completions stream error: {event.get('error', event)}"
-            )
+            raise stream_error("Chat Completions", event.get("error") or event)
         for key in ("id", "model", "usage", "prompt_filter_results"):
             if event.get(key) is not None:
                 response[key] = event[key]

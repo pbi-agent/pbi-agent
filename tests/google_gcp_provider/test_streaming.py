@@ -9,6 +9,7 @@ import pytest
 from pbi_agent.models.messages import TokenUsage
 from pbi_agent.providers.gemini_stream import parse_gemini_stream
 from pbi_agent.providers.google_gcp_provider import GoogleGcpProvider
+from pbi_agent.providers.streaming import StreamError
 from pbi_agent.tools.catalog import ToolCatalog
 
 from .helpers import _make_settings
@@ -197,6 +198,49 @@ def test_gemini_error_after_partial_output_is_not_success():
         parse_gemini_stream(
             [next(_gemini()), {"error": {"message": "unavailable"}}], lambda _: None
         )
+
+
+def test_gemini_permanent_error_is_not_retryable():
+    error = {"code": 400, "status": "INVALID_ARGUMENT", "message": "bad schema"}
+    with pytest.raises(StreamError, match="bad schema"):
+        parse_gemini_stream([{"error": error}], pytest.fail)
+
+
+def test_vertex_responses_returns_truncated_output(monkeypatch, display_spy):
+    message = {
+        "type": "message",
+        "role": "assistant",
+        "content": [{"type": "output_text", "text": "partial"}],
+    }
+    event = {
+        "type": "response.incomplete",
+        "response": {
+            "status": "incomplete",
+            "incomplete_details": {"reason": "max_output_tokens"},
+            "output": [message],
+        },
+    }
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda *args, **kwargs: nullcontext(
+            [f"data: {json.dumps(event)}\n".encode(), b"\n"]
+        ),
+    )
+    provider = GoogleGcpProvider(
+        _make_settings(
+            model="xai/grok-4.20-reasoning",
+            api_key="explicit-token",
+            google_cloud_project="demo",
+        )
+    )
+    result = provider.request_turn(
+        user_message="hi",
+        display=display_spy,
+        session_usage=TokenUsage(),
+        turn_usage=TokenUsage(),
+    )
+    assert result.text == "partial"
 
 
 def test_gemini_blocked_prompt_is_terminal():

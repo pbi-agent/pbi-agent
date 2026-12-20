@@ -20,7 +20,7 @@ from pbi_agent.config import Settings
 from pbi_agent.display.protocol import DisplayProtocol
 from pbi_agent.models.messages import CompletedResponse
 from pbi_agent.providers import retry as provider_retry
-from pbi_agent.providers.streaming import StreamParser, read_response
+from pbi_agent.providers.streaming import StreamError, StreamParser, read_response
 from pbi_agent.providers.wait_messages import waiting_message_for_input
 
 if TYPE_CHECKING:
@@ -263,6 +263,9 @@ class JsonModelTransport:
                     metadata={"retryable": True},
                 )
                 continue
+            except StreamError:
+                display.wait_stop()
+                raise
             finally:
                 if preview and not keep_preview:
                     preview(None)

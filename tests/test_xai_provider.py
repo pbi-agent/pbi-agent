@@ -448,6 +448,37 @@ def test_xai_streams_text_and_preserves_completed_response(monkeypatch) -> None:
     assert provider.get_conversation_checkpoint() == "resp_1"
 
 
+def test_xai_incomplete_stream_returns_truncated_output(monkeypatch) -> None:
+    response = _sse_response(
+        {"type": "response.output_text.delta", "item_id": "msg_1", "delta": "Hel"},
+        {
+            "type": "response.incomplete",
+            "response": {
+                "id": "resp_cut",
+                "status": "incomplete",
+                "incomplete_details": {"reason": "max_output_tokens"},
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": "Hel"}],
+                    }
+                ],
+            },
+        },
+    )
+    monkeypatch.setattr(urllib.request, "urlopen", Mock(return_value=response))
+    display = Mock()
+    result = XAIProvider(_make_settings()).request_turn(
+        user_message="Hi",
+        display=display,
+        session_usage=TokenUsage(),
+        turn_usage=TokenUsage(),
+    )
+    assert result.text == "Hel"
+    display.render_markdown.assert_called_once_with("Hel")
+
+
 def test_xai_failed_stream_discards_preview_and_preserves_checkpoint(
     monkeypatch,
 ) -> None:
