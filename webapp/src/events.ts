@@ -106,17 +106,21 @@ function validReport(field: Record<string, unknown>): boolean {
       && (item.after == null ? item.status === "removed" : reportText(item.after)));
 }
 
-function validChartRows(kind: string, rows: unknown): boolean {
+function validChartRows(kind: string, rows: unknown, options: unknown): boolean {
+  if (options != null && (kind === "donut" || !Array.isArray(options) || options.length !== 2
+    || !options.every(name => isString(name) && name.trim() && name.length <= 200) || options[0] === options[1])) return false;
   if (!Array.isArray(rows) || rows.length < 2 || rows.length > (kind === "donut" ? 6 : 30)) return false;
   const labels = new Set<string>();
   let positive = false;
   for (const row of rows) {
-    if (!Array.isArray(row) || row.length !== 2 || !row.every(isString) || labels.has(row[0])) return false;
+    if (!Array.isArray(row) || row.length !== (options ? 3 : 2) || !row.every(isString) || labels.has(row[0])) return false;
     labels.add(row[0]);
-    const value = Number(row[1]);
-    if (!/^-?[0-9]+(?:\.[0-9]+)?$/.test(row[1]) || Math.abs(value) > Number.MAX_SAFE_INTEGER) return false;
-    if (kind === "donut" && value < 0) return false;
-    if (value > 0) positive = true;
+    for (const raw of row.slice(1)) {
+      const value = Number(raw);
+      if (!/^-?[0-9]+(?:\.[0-9]+)?$/.test(raw) || Math.abs(value) > Number.MAX_SAFE_INTEGER) return false;
+      if (kind === "donut" && value < 0) return false;
+      if (value > 0) positive = true;
+    }
   }
   return kind !== "donut" || positive;
 }
@@ -149,7 +153,7 @@ export function isInteractionForm(value: unknown): value is InteractionForm {
       && validReport(field)
       && (field.trend == null || (field.kind === "kpi" && Number.isFinite(field.trend)))
       && (field.kind !== "kpi" || Number.isFinite(field.default) || (isString(field.default) && field.default.trim() !== ""))
-      && (!chartKinds.includes(field.kind) || validChartRows(field.kind, field.rows))
+      && (!chartKinds.includes(field.kind) || validChartRows(field.kind, field.rows, field.options))
       && (field.kind !== "cards" || (Array.isArray(field.rows) && field.rows.length >= 2 && field.rows.length <= 6
         && field.rows.every((row) => Array.isArray(row) && row.length === 3 && row.every(isString))))
       && (field.kind !== "table" || (Array.isArray(field.rows) && field.rows.length <= 100

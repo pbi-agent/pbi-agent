@@ -51,7 +51,7 @@ When clearer than prose, embed read-only JSON:
 ```
 One field (kind,label) or {"columns":2,"fields":[...]}; omit IDs/mode.
 value: note/metric/kpi (trend %)/progress (0-100).
-rows: bar/line/donut [[label,number],...], table string rows + headers, cards [[id,title,description],...], preview [[step,before,after],...].
+rows: bar/line/donut [[label,number],...] (two lines/grouped bars: options=[name1,name2], rows [[label,n1,n2],...]), table string rows + headers, cards [[id,title,description],...], preview [[step,before,after],...].
 changes: items [{title,before,after,impact,status}].
 </visual_markdown>
 """.strip().replace("{example}", json.dumps(EXAMPLES["prompt"], separators=(",", ":")))

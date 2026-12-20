@@ -1,4 +1,5 @@
 import examples from "../../../../src/pbi_agent/models/visual_examples.json";
+import { isInteractionForm } from "../../events";
 import { parseVisual } from "./visualSchema";
 
 const metric = { kind: "metric", label: "Size", default: 4 };
@@ -57,4 +58,20 @@ it.each([
   { kind: "line", label: "Bad", rows: [["A", Number.MAX_SAFE_INTEGER + 1], ["B", 2]] },
 ])("rejects ambiguous or invalid aliases %#", payload => {
   expect(parseVisual(JSON.stringify(payload))).toBeNull();
+});
+
+it.each(["line", "bar"])("normalizes paired %s rows", kind => {
+  const field = { kind, label: "Sales", options: ["Actual", "Plan"], rows: [["A", 1, -2], ["B", 3, 4]] };
+  expect(parseVisual(JSON.stringify(field))?.fields[0].rows).toEqual([["A", "1", "-2"], ["B", "3", "4"]]);
+});
+
+it.each([
+  { options: undefined }, { options: ["A", "A"] }, { options: ["A"] }, { kind: "donut" },
+  { rows: [["Mon", "1", "2"], ["Tue", "3"]] },
+  { rows: [["Mon", "1", "2"], ["Tue", "3", "4%"]] },
+])("rejects malformed comparison %# in both visual formats", changes => {
+  const field = { id: "sales", kind: "bar", label: "Sales", options: ["A", "B"],
+    rows: [["Mon", "1", "2"], ["Tue", "3", "4"]], ...changes };
+  expect(parseVisual(JSON.stringify(field))).toBeNull();
+  expect(isInteractionForm({ mode: "display", title: "Report", fields: [field] })).toBe(false);
 });

@@ -115,6 +115,9 @@ class FormField(FormModel):
         if self.kind == "text" and self.options:
             if len(self.options) != 3:
                 raise ValueError("Use exactly three suggestions for text fields.")
+        elif self.kind in ("bar", "line") and self.options:
+            if len(self.options) != 2:
+                raise ValueError("Comparison charts need two series names in options.")
         elif (self.kind in ("single", "multi", "table")) != bool(self.options):
             raise ValueError("Only single, multi and table fields require options.")
         if self.options and len(set(self.options)) != len(self.options):
@@ -193,15 +196,15 @@ class FormField(FormModel):
             self.default is not None
             or not self.rows
             or not 2 <= len(self.rows) <= limit
-            or any(len(row) != 2 for row in self.rows)
+            or any(len(row) != (3 if self.options else 2) for row in self.rows)
         ):
             raise ValueError(
-                f"{self.kind} needs 2-{limit} [label, numeric string] rows and no default."
+                f"{self.kind} needs 2-{limit} rows with a label and one decimal string (two with series options), and no default."
             )
         if len({row[0] for row in self.rows}) != len(self.rows):
             raise ValueError("Chart labels must be unique.")
         values = []
-        for _, raw in self.rows:
+        for raw in (cell for row in self.rows for cell in row[1:]):
             if not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", raw):
                 raise ValueError("Chart values must be decimal strings without units.")
             value = float(raw)

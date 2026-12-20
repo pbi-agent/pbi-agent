@@ -76,8 +76,12 @@ function PlotLabels({ children }: { children: React.ReactNode }) {
   return <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 text-xs [&>span]:left-(--label-x)">{children}</div>;
 }
 
-function Cartesian({ points, active, inspect, line }: PlotProps & { line: boolean }) {
-  const values = points.map((point) => point.value);
+type Series = { name: string; points: Point[] };
+
+function Cartesian({ series, active, inspect, line }: Omit<PlotProps, "points"> & { series: Series[]; line: boolean }) {
+  const points = series[0].points;
+  const paired = series.length === 2;
+  const values = series.flatMap(({ points }) => points.map(point => point.value));
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values) || (low === 0 ? 1 : 0);
   const step = 100 / points.length;
@@ -94,17 +98,21 @@ function Cartesian({ points, active, inspect, line }: PlotProps & { line: boolea
           <svg className="h-40 w-full overflow-visible" aria-hidden="true">
             {["5%", "50%", "95%"].map((tick) => <line key={tick} x2="100%" y1={tick} y2={tick} stroke="var(--border)" />)}
             <line x2="100%" y1={y(0)} y2={y(0)} stroke="var(--muted-foreground)" />
-            {line && values.slice(1).map((v, i) => (
-              <line key={i} x1={x(i)} y1={y(values[i])} x2={x(i + 1)} y2={y(v)}
-                stroke={colors[0]} strokeWidth="2" strokeLinecap="round" />
+            {series.map(({ name, points }, column) => (
+              <g key={name} fill={colors[column]}>
+                {line && points.slice(1).map(({ value }, i) => (
+                  <line key={i} x1={x(i)} y1={y(points[i].value)} x2={x(i + 1)} y2={y(value)}
+                    stroke={colors[column]} strokeWidth="2" strokeLinecap="round" strokeDasharray={column ? "5 4" : undefined} />
+                ))}
+                {points.map(({ value }, i) => line
+                  ? <circle key={i} cx={x(i)} cy={y(value)} r={(i === active ? 6 : 3) - column} />
+                  : <rect key={i} x={`${step * (i + (paired ? 0.14 + column * 0.38 : 0.18))}%`}
+                      width={`${step * (paired ? 0.34 : 0.64)}%`} rx="2"
+                      y={y(Math.max(value, 0))} height={`${height(value)}%`} opacity={i === active ? 1 : 0.65} />)}
+              </g>
             ))}
-            {values.map((v, i) => line
-              ? <circle key={i} cx={x(i)} cy={y(v)} r={i === active ? 6 : 3} fill={colors[0]} />
-              : <rect key={i} x={`${step * (i + 0.18)}%`} width={`${step * 0.64}%`} rx="2"
-                  y={y(Math.max(v, 0))} height={`${height(v)}%`}
-                  fill={colors[0]} opacity={i === active ? 1 : 0.65} />)}
           </svg>
-          {!line && <PlotLabels>
+          {!line && !paired && <PlotLabels>
             {points.map(({ label, value, raw }) => {
               const inside = height(value) >= 16;
               const above = value === 0 ? high >= -low : value < 0 ? inside : !inside;
@@ -119,7 +127,7 @@ function Cartesian({ points, active, inspect, line }: PlotProps & { line: boolea
           <div className="absolute inset-0 flex">
             {points.map(({ label, raw }, i) => (
               <button type="button" key={label} className="min-w-0 flex-1 focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={`${label}: ${raw}`} aria-pressed={active === i}
+                aria-label={`${label}: ${paired ? series.map(s => `${s.name} ${s.points[i].raw}`).join(", ") : raw}`} aria-pressed={active === i}
                 onPointerEnter={() => inspect(i)} onFocus={() => inspect(i)} onClick={() => inspect(i)} />
             ))}
           </div>
@@ -142,7 +150,11 @@ export function InteractionChart({ field }: { field: FormField }) {
     inspect(-1);
     setPinned(pinned === i ? -1 : i);
   }
-  const points = (field.rows ?? []).map(([label, raw]) => ({ label, raw, value: Number(raw) }));
+  const series = (field.options ?? ["Value"]).map((name, column) => ({
+    name,
+    points: (field.rows ?? []).map(row => ({ label: row[0], raw: row[column + 1], value: Number(row[column + 1]) })),
+  }));
+  const points = series[0].points;
   const active = Math.min(index < 0 ? pinned : index, points.length - 1);
   if (!points.length) return null;
   const point = points[active];
@@ -157,17 +169,35 @@ export function InteractionChart({ field }: { field: FormField }) {
       </figcaption>
       {table ? (
         <Table aria-label={field.label}>
-          <TableHeader><TableRow><TableHead>Label</TableHead><TableHead>Value</TableHead></TableRow></TableHeader>
-          <TableBody>{points.map(({ label, raw }) => (
-            <TableRow key={label}><TableCell>{label}</TableCell><TableCell>{raw}</TableCell></TableRow>
+          <TableHeader><TableRow><TableHead>Label</TableHead>{series.map(s => <TableHead key={s.name}>{s.name}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{points.map(({ label }, i) => (
+            <TableRow key={label}><TableCell>{label}</TableCell>{series.map(s => <TableCell key={s.name}>{s.points[i].raw}</TableCell>)}</TableRow>
           ))}</TableBody>
         </Table>
       ) : (
         <>
-          <p aria-live="polite">
-            {point ? <>{point.label}: <strong title={point.raw}>{compactValue(point.value, point.raw)}</strong></> : "All categories"}
+          <p aria-live="polite" className="flex flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere">
+            {point ? <>
+              <span>{point.label}: </span>
+              {series.map(({ name, points }, column) => {
+                const { raw, value } = points[active];
+                return (
+                  <span key={name} className="inline-flex min-w-0 flex-wrap items-center gap-1">
+                    {series.length > 1 && <>
+                      <svg aria-hidden="true" width="18" height="12">
+                        {field.kind === "line"
+                          ? <line y1="6" y2="6" x2="18" stroke={colors[column]} strokeWidth="3" strokeDasharray={column ? "5 4" : undefined} />
+                          : <rect x="3" width="12" height="12" rx="2" fill={colors[column]} />}
+                      </svg>
+                      <span>{name}</span>
+                    </>}
+                    <strong title={raw}>{compactValue(value, raw)}</strong>
+                  </span>
+                );
+              })}
+            </> : "All categories"}
           </p>
-          {field.kind === "donut" ? <Donut {...plot} pinned={pinned} toggle={toggle} /> : <Cartesian {...plot} line={field.kind === "line"} />}
+          {field.kind === "donut" ? <Donut {...plot} pinned={pinned} toggle={toggle} /> : <Cartesian active={active} inspect={inspect} series={series} line={field.kind === "line"} />}
         </>
       )}
     </figure>

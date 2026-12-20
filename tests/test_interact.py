@@ -236,6 +236,32 @@ def test_invalid_card_definitions(bad):
         )
 
 
+@pytest.mark.parametrize("kind", ["bar", "line"])
+def test_chart_comparison(kind):
+    chart = dict(
+        id="sales",
+        kind=kind,
+        label="Sales",
+        options=["Actual", "Plan"],
+        rows=[["Mon", "1", "-2.5"], ["Tue", "0", "3"]],
+    )
+
+    def display(**changes):
+        return InteractionForm.model_validate(
+            dict(mode="display", title="Sales", fields=[dict(chart, **changes)])
+        )
+
+    assert display().fields[0].read_only
+    for names in (None, ["A"], ["A", "A"], ["A", "B", "C"]):
+        with pytest.raises(ValueError):
+            display(options=names)
+    with pytest.raises(ValueError):
+        display(kind="donut")
+    for row in (["Tue", "3"], ["Tue", "3", "NaN"], ["Tue", "3", "9007199254740992"]):
+        with pytest.raises(ValueError):
+            display(rows=[["Mon", "1", "2"], row])
+
+
 @pytest.mark.parametrize("kind", ["bar", "line", "donut"])
 def test_chart_is_read_only(kind):
     chart = dict(id="stats", kind=kind, label="Stats", rows=[["A", "0"], ["B", "1.5"]])

@@ -1,4 +1,1 @@
-- [x] Add assistant-only inline visuals and guidance
-- [x] Verify streaming, fallback, replay and rebuild bundle
-- [x] Independent visual prompt, syntax aliases, shared examples and token checks
-- [x] Gate visual prompt on Interactive mode
+- [x] Add and validate two-series line and grouped bar charts

@@ -35,7 +35,7 @@ _HELP = {
         },
     },
     "display": {
-        "usage": "Inline visual JSON: one labeled field or 1-12 fields; title adds a dashboard card. No mode, IDs or selection. Use value for note, metric, kpi (trend signed %) or progress (0-100). Tables: headers = 1-30 unique names, rows = 1-100 matching string rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,number] rows; donut needs 2-6 nonnegative values with positive total. For interact calls use title, field IDs, default instead of value, options instead of headers and string cells.",
+        "usage": 'Inline visual JSON: one labeled field or 1-12 fields; title adds a dashboard card. No mode, IDs or selection. Use value for note, metric, kpi (trend signed %) or progress (0-100). Tables: headers = 1-30 unique names, rows = 1-100 matching string rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,number] rows. For two lines or grouped bars use options=["Actual","Plan"] and [label,actual,plan] rows. Donut needs 2-6 nonnegative values with positive total. For interact calls use title, field IDs, default instead of value, options instead of headers and string cells.',
         "example": EXAMPLES["display"],
     },
     "changes": {
@@ -127,7 +127,7 @@ SPEC = ToolSpec(
                             },
                         },
                         "rows": {
-                            "description": "Cards: 2-6 [id,title,description]. Charts: [label,decimal string]. Preview: 2-12 [step,before,after] frames.",
+                            "description": "Cards: 2-6 [id,title,description]. Charts: [label,decimal string]. Two lines/grouped bars: options=[series1,series2], rows [label,value1,value2]. Preview: 2-12 [step,before,after] frames.",
                             "type": "array",
                             "items": {"type": "array", "items": {"type": "string"}},
                         },

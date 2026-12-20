@@ -34,10 +34,15 @@ const field = z.discriminatedUnion("kind", [
     rows: z.array(z.tuple([label, label, label])).min(2).max(6).refine(uniqueKeys),
   }).refine(f => !f.recommended || f.rows.some(([id]) => id === f.recommended)),
   z.strictObject({
-    ...common, kind: z.enum(["bar", "line", "donut"]),
-    rows: z.array(z.tuple([label, chartValue])).min(2).max(30).refine(uniqueKeys),
-  }).refine(f => f.kind !== "donut" || (f.rows.length <= 6 && f.rows.every(([, n]) => Number(n) >= 0)
-    && f.rows.some(([, n]) => Number(n) > 0))),
+    ...common, kind: z.enum(["bar", "line"]),
+    options: z.array(label).length(2).refine(unique).optional(),
+    rows: z.array(z.tuple([label, chartValue]).rest(chartValue)).min(2).max(30).refine(uniqueKeys),
+  }).refine(f => f.rows.every(row => row.length === (f.options ? 3 : 2))),
+  z.strictObject({
+    ...common, kind: z.literal("donut"),
+    rows: z.array(z.tuple([label, chartValue])).min(2).max(6).refine(uniqueKeys),
+  }).refine(f => f.rows.every(([, n]) => Number(n) >= 0)
+    && f.rows.some(([, n]) => Number(n) > 0)),
 ]);
 // Normalize only inline shorthand. Conflicting keys remain for strict rejection.
 function normalizeField(input: unknown) {

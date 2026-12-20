@@ -125,3 +125,30 @@ it("compacts large values without changing free text or exact table data", async
   await user.click(screen.getByRole("button", { name: "Show data" }));
   expect(screen.getByRole("cell", { name: "124500" })).toBeVisible();
 });
+
+it.each(["line", "bar"] as const)("compares two %s series on one scale and shows both exact values", async kind => {
+  const user = userEvent.setup();
+  const options = ["Actual", "Plan"];
+  const rows = [["Mon", "10", "20"], ["Tue", "0", "-20.00"]];
+  const field = { ...chart, kind, options, rows };
+  const form: InteractionForm = { mode: "display", title: "Report", fields: [field] };
+  expect(isInteractionForm(form)).toBe(true);
+  render(<InteractionSurface form={form} />);
+  const groups = screen.getByRole("figure").querySelectorAll("svg g");
+  expect(groups).toHaveLength(2);
+  expect(groups[0].getAttribute("fill")).not.toBe(groups[1].getAttribute("fill"));
+  if (kind === "bar") {
+    const first = groups[0].querySelector("rect")!;
+    const second = groups[1].querySelector("rect")!;
+    expect(first.getAttribute("x")).not.toBe(second.getAttribute("x"));
+    expect(first).toHaveAttribute("height", "22.5%");
+    expect(second).toHaveAttribute("height", "45%");
+  } else {
+    expect(groups[0].querySelector("line")).toHaveAttribute("y1", "27.5%");
+    expect(groups[1].querySelector("line")).toHaveAttribute("y1", "5%");
+  }
+  await user.click(screen.getByRole("button", { name: "Tue: Actual 0, Plan -20.00" }));
+  expect(screen.getByTitle("-20.00")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Show data" }));
+  expect(screen.getByRole("table")).toHaveTextContent("LabelActualPlanMon1020Tue0-20.00");
+});
