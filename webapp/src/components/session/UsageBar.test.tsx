@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/render";
 import { UsageBar } from "./UsageBar";
@@ -30,152 +30,56 @@ function makeUsage(overrides: Partial<UsagePayload> = {}): UsagePayload {
 }
 
 describe("UsageBar", () => {
-  it("renders a donut gauge without text labels", () => {
+  it("shows the rounded context percentage and reveals token counts on hover", async () => {
+    const user = userEvent.setup();
     renderWithProviders(
       <UsageBar
-        compactThreshold={200000}
+        compactThreshold={128000}
         usage={makeUsage({
-          context_tokens: 85000,
-          total_tokens: 999,
-          estimated_cost_usd: 12.34,
+          context_tokens: 10700,
+          input_tokens: 8400,
+          output_tokens: 1300,
+          reasoning_tokens: 980,
         })}
       />,
     );
-
-    expect(screen.queryByText("Context")).not.toBeInTheDocument();
-    expect(screen.queryByText("85.0k / 200.0k")).not.toBeInTheDocument();
-    expect(screen.queryByText("$12.34")).not.toBeInTheDocument();
-
-    const gauge = screen.getByRole("progressbar", { name: "Context window usage" });
-    expect(gauge).toHaveAttribute("aria-valuenow", "43");
-    expect(gauge.querySelector("svg")).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: /8% context/ });
+    expect(button).toHaveTextContent("8% context");
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    await user.hover(button);
+    const progress = await screen.findByRole("progressbar", { name: "Context used" });
+    expect(progress).toHaveAttribute("aria-valuenow", "8");
+    expect(screen.getByText("10.7k / 128k")).toBeInTheDocument();
+    expect(button).toHaveClass("rounded-full");
+    expect(progress).toHaveClass("h-2");
+    expect(progress.closest('[data-slot="hover-card-content"]')).toHaveClass("rounded-3xl");
+    expect(screen.getByText("Input").nextElementSibling).toHaveTextContent("8.4k");
+    expect(screen.getByText("Output").nextElementSibling).toHaveTextContent("1.3k");
+    expect(screen.getByText("Reasoning").nextElementSibling).toHaveTextContent("980");
   });
 
-  it("handles missing usage with an empty gauge", () => {
-    renderWithProviders(<UsageBar compactThreshold={200000} usage={null} />);
-
-    const gauge = screen.getByRole("progressbar", { name: "Context window usage" });
-    expect(gauge).toHaveAttribute("aria-valuenow", "0");
-    expect(gauge).toHaveAttribute(
-      "aria-valuetext",
-      "Context window usage unavailable",
-    );
-  });
-
-  it("treats initial zero context usage as unavailable", async () => {
+  it("clamps the bar but preserves over-limit usage on keyboard focus", async () => {
     const user = userEvent.setup();
     renderWithProviders(
-      <UsageBar compactThreshold={200000} usage={makeUsage({ context_tokens: 0 })} />,
+      <UsageBar compactThreshold={1000} usage={makeUsage({ context_tokens: 1250 })} />,
     );
-
-    const gauge = screen.getByRole("progressbar", { name: "Context window usage" });
-    expect(gauge).toHaveAttribute("aria-valuenow", "0");
-    expect(gauge).toHaveAttribute(
-      "aria-valuetext",
-      "Context window usage unavailable",
-    );
-
-    await user.hover(gauge);
-    await waitFor(() => {
-      expect(screen.getByText("No response usage yet")).toBeInTheDocument();
-    });
+    await user.tab();
+    expect(screen.getByRole("button")).toHaveTextContent("125% context");
+    expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.getByText("1.3k / 1k")).toHaveAttribute("title", "1,250 / 1,000 tokens before compaction");
   });
 
-  it("clamps visual progress at 100 while preserving real values in the tooltip", async () => {
+  it.each([
+    [null, 1000, "No response usage yet"],
+    [makeUsage(), 1000, "No response usage yet"],
+    [makeUsage({ context_tokens: 500 }), 0, "Compaction threshold unavailable"],
+  ] as const)("avoids misleading percentages when data is missing (%#)", async (usage, limit, message) => {
     const user = userEvent.setup();
-    renderWithProviders(
-      <UsageBar
-        compactThreshold={1000}
-        usage={makeUsage({ context_tokens: 1250 })}
-      />,
-    );
-
-    const gauge = screen.getByRole("progressbar", { name: "Context window usage" });
-    expect(gauge).toHaveAttribute("aria-valuenow", "100");
-    expect(gauge).toHaveAttribute(
-      "aria-valuetext",
-      "1,250 of 1,000 context tokens used",
-    );
-
-    await user.hover(gauge);
-    await waitFor(() => {
-      expect(screen.getAllByText("1,250").length).toBeGreaterThan(0);
-    });
-    expect(screen.getAllByText("1,000").length).toBeGreaterThan(0);
-    const metaNodes = screen.getAllByText(
-      (_, node) =>
-        node?.hasAttribute("data-tooltip-meta") === true &&
-        node?.textContent === "125.0% of compaction threshold",
-    );
-    expect(metaNodes.length).toBeGreaterThan(0);
-  });
-
-  it("shows current usage and threshold in the tooltip on hover", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(
-      <UsageBar
-        compactThreshold={200000}
-        usage={makeUsage({ context_tokens: 85000 })}
-      />,
-    );
-
-    const gauge = screen.getByRole("progressbar", { name: "Context window usage" });
-    await user.hover(gauge);
-
-    await waitFor(() => {
-      expect(screen.getAllByText("85,000").length).toBeGreaterThan(0);
-    });
-    const tooltip = screen.getByRole("tooltip");
-    expect(tooltip).toHaveClass("fixed");
-    expect(tooltip).toHaveAttribute("data-app-tooltip");
-    expect(tooltip).toHaveAttribute("data-placement", "bottom");
-    expect(screen.getAllByText("200,000").length).toBeGreaterThan(0);
-    const metaNodes = screen.getAllByText(
-      (_, node) =>
-        node?.hasAttribute("data-tooltip-meta") === true &&
-        node?.textContent === "42.5% of compaction threshold",
-    );
-    expect(metaNodes.length).toBeGreaterThan(0);
-  });
-
-  it("renders as a run-history trigger when interactive and still shows the usage tooltip", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(
-      <UsageBar
-        interactive
-        compactThreshold={200000}
-        usage={makeUsage({ context_tokens: 85000 })}
-      />,
-    );
-
-    expect(
-      screen.queryByRole("progressbar", { name: "Context window usage" }),
-    ).not.toBeInTheDocument();
-    const trigger = screen.getByRole("button", {
-      name: "Run history. Context usage 42.5% (85,000 of 200,000 tokens).",
-    });
-    expect(trigger).toHaveAttribute("data-context-gauge");
-    expect(trigger).toHaveAttribute("data-interactive");
-
+    renderWithProviders(<UsageBar compactThreshold={limit} usage={usage} />);
+    const trigger = screen.getByRole("button");
+    expect(trigger).toHaveTextContent(/^Context$/);
     await user.hover(trigger);
-    await waitFor(() => {
-      expect(screen.getAllByText("85,000").length).toBeGreaterThan(0);
-    });
-  });
-
-  it("suppresses the hover tooltip while tooltipSuppressed is set", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(
-      <UsageBar
-        interactive
-        tooltipSuppressed
-        compactThreshold={200000}
-        usage={makeUsage({ context_tokens: 85000 })}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /run history/i });
-    await user.hover(trigger);
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 });

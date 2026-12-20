@@ -5,14 +5,17 @@ import { cn } from "@/lib/utils"
 
 function Progress({
   className,
+  size = "default",
   value,
   ...props
-}: React.ComponentProps<typeof ProgressPrimitive.Root>) {
+}: React.ComponentProps<typeof ProgressPrimitive.Root> & { size?: "default" | "lg" }) {
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
+      value={value}
       className={cn(
         "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
+        size === "lg" && "h-2",
         className
       )}
       {...props}

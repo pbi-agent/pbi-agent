@@ -1,1 +1,2 @@
-- [x] Fix clipped field focus and horizontal scrolling across dialogs
+- [x] Replace context gauge with HoverCard and Progress; validate frontend
+- [x] Match compact context pill and token breakdown reference
