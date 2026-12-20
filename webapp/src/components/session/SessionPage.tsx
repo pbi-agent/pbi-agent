@@ -1713,11 +1713,14 @@ export function SessionPage({
             </div>
           ) : (
             <>
-            {tree && !fileTreeOpen && (
-              <WorkspaceChanges files={changedFiles} onReview={path => setSidePanel({
-                path, lines: null, workspaceKey: workspaceQueryKey, mode: "diff",
-              })} />
-            )}
+            {/* Reserve the compact changes row during a run, before the first edit arrives. */}
+            <div className={composerIsProcessing && !fileTreeOpen ? "min-h-6 shrink-0" : undefined}>
+              {tree && !fileTreeOpen && (
+                <WorkspaceChanges files={changedFiles} onReview={path => setSidePanel({
+                  path, lines: null, workspaceKey: workspaceQueryKey, mode: "diff",
+                })} />
+              )}
+            </div>
             <Composer
               ref={composerRef}
               branchIndicator={branchIndicator}

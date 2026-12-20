@@ -9,7 +9,8 @@ import {
 } from "lucide-react";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { CommandDiagnostics } from "./CommandDiagnostics";
-import { useState, type ReactNode } from "react";
+import { ActivityFollow } from "./activityFollow";
+import { useContext, useState, type ReactNode } from "react";
 import { inferShellOutputLanguage } from "@/lib/code-language";
 import { cn } from "@/lib/utils";
 import type { ToolCallMetadata } from "../../types";
@@ -313,6 +314,7 @@ function CodeOutputBlock({
   path?: string;
   tone?: "stderr";
 }) {
+  const { paused } = useContext(ActivityFollow);
   const [collapsed, setCollapsed] = useState(false);
   const longOutput = label !== "Input" && (value.length > 1500 || value.split("\n", 13).length > 12);
   const displayValue = value && value.length > 0 ? value : empty;
@@ -339,7 +341,7 @@ function CodeOutputBlock({
         {value && <CopyShortcut text={value} size="icon-xs" variant="ghost" className="ml-auto" ariaLabel={`Copy ${label.toLowerCase()}`} />}
       </div>
       {(!longOutput || !collapsed) && (
-        <CodeBlock value={displayValue} language={effectiveLanguage} path={effectivePath} followOutput={follow} />
+        <CodeBlock value={displayValue} language={effectiveLanguage} path={effectivePath} followOutput={follow && !paused} />
       )}
     </div>
   );

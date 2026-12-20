@@ -81,3 +81,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Added terminal diagnostics, workspace change review, patch-only turn files and source previews for matching links. Chrome 320/960px, Python 2,694 passed/11 skipped, web 1,065 passed, static checks and build passed. [verified 2026-12-20]
 
 - Matched session right panels to the app sidebar transition; frontend suite, reopen regression, lint, typecheck and bundle build passed. [verified 2026-12-20]
+- Release prompt spacer once per live turn; position Trace to contain absolute status labels. Chrome 375/1205px: 24px bottom gutter through 12 tools, manual scroll held. 1,067 web tests, lint, types and build passed. [verified 2026-12-20]
+- Coordinated Working and transcript follow pauses; bounded five rows, reserved changes strip, added Latest activity. Chrome 375/990px stream fixtures, 1,069 web tests, lint, types and build passed. [verified 2026-12-20]

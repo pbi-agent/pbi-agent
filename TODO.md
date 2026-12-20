@@ -1,1 +1,3 @@
-- [x] Match right sidebar transitions to left sidebar and validate
+- [x] Check live tool stream positioning of Working and chat input
+- [x] Keep live Working at the transcript bottom without interrupting manual scroll
+- [x] Stabilize live activity scrolling and verify interaction rules

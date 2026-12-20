@@ -285,3 +285,12 @@
     }
   }
 }
+
+/* Constrain the five-row trace to the space left by the composer and panels. */
+[data-session-scroll-area] {
+  container-type: size;
+}
+
+[data-working-items]:not([data-fully-expanded]) {
+  max-height: min(11rem, 60cqh);
+}

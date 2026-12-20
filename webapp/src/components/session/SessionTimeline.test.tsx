@@ -1255,137 +1255,102 @@ describe("SessionTimeline", () => {
     expect(screen.queryByText("ok")).not.toBeInTheDocument();
   });
 
-  it("shows long Working tool lists in a five-row scroll area and centers opened tools", async () => {
-    const scrollTo = vi.fn();
-    HTMLElement.prototype.scrollTo = scrollTo;
-    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      callback(0);
-      return 0;
-    });
-    const { container } = render(
+  function renderLiveTools() {
+    const view = (count: number) => (
       <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tools-1",
-            label: "Tools",
-            status: "completed",
-            items: Array.from({ length: 7 }, (_, index) => ({
-              text: `file ${index + 1}`,
-              metadata: {
-                tool_name: "read_media",
-                arguments: { path: `file-${index + 1}.txt` },
-                result: `file ${index + 1}`,
-              },
-            })),
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
+        items={[{
+          kind: "tool_group", itemId: "tools", label: "Tools", status: "running",
+          items: Array.from({ length: count }, (_, index) => ({
+            text: `file ${index}`, metadata: { tool_name: "read_media", path: `file-${index}.txt` },
+          })),
+        }]}
+        subAgents={{}} connection="connected" waitMessage={null}
+        processing={{ active: true, phase: "tool_execution", message: null }} itemsVersion={count}
+      />
     );
-
+    const { container, rerender } = render(view(7));
     openWorking(0, false);
-    const scrollArea = container.querySelector<HTMLElement>('[data-working-items][data-scrollable="true"]');
-    expect(scrollArea).toBeInTheDocument();
-    if (!scrollArea) throw new Error("Expected scrollable Working items area");
-    expect(screen.getAllByRole("button").filter((button) =>
-      button.getAttribute("data-working-trigger") === "tool",
-    )).toHaveLength(7);
-
-    Object.defineProperty(scrollArea, "clientHeight", { configurable: true, value: 200 });
-    Object.defineProperty(scrollArea, "scrollHeight", { configurable: true, value: 600 });
-    scrollArea.scrollTop = 100;
-    scrollArea.getBoundingClientRect = () => ({
-      x: 0,
-      y: 0,
-      top: 0,
-      right: 300,
-      bottom: 200,
-      left: 0,
-      width: 300,
-      height: 200,
-      toJSON: () => ({}),
+    const panel = container.querySelector<HTMLElement>("[data-working-items]")!;
+    const viewport = container.querySelector<HTMLElement>("[data-session-scroll-area]")!;
+    let height = 252;
+    let top = 76;
+    Object.defineProperties(panel, {
+      clientHeight: { value: 176 }, scrollHeight: { get: () => height },
+      scrollTop: { get: () => top, set: (value: number) => { top = Math.min(value, height - 176); } },
     });
+    function append(count: number) {
+      height = count * 36;
+      rerender(view(count));
+    }
+    append(8);
+    expect(panel.scrollTop).toBe(112);
+    return { panel, viewport, append };
+  }
 
-    const sixthToolButton = screen.getByRole("button", { name: /Read media.*file-6\.txt/i });
-    const sixthToolItem = sixthToolButton.closest<HTMLElement>("[data-working-item]");
-    expect(sixthToolItem).not.toBeNull();
-    sixthToolItem!.getBoundingClientRect = () => ({
-      x: 0,
-      y: 300,
-      top: 300,
-      right: 300,
-      bottom: 340,
-      left: 0,
-      width: 300,
-      height: 40,
-      toJSON: () => ({}),
-    });
-
-    fireEvent.click(sixthToolButton);
-
-    await waitFor(() => {
-      expect(scrollTo).toHaveBeenCalledWith({
-        top: 320,
-        behavior: "smooth",
-      });
-    });
-    rafSpy.mockRestore();
+  it("holds an earlier row through arrivals and resumes at the manual bottom", () => {
+    const { panel, append } = renderLiveTools();
+    panel.scrollTop = 12;
+    fireEvent.scroll(panel);
+    append(9);
+    expect(panel.scrollTop).toBe(12);
+    expect(screen.getByText("Latest activity")).toBeInTheDocument();
+    panel.scrollTop = panel.scrollHeight;
+    fireEvent.scroll(panel);
+    append(10);
+    expect(panel.scrollTop).toBe(184);
+    expect(screen.queryByText("Latest activity")).toBeNull();
   });
 
-  it("grows the long Working scroll area enough to fit an opened tool card", async () => {
-    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      callback(0);
-      return 0;
-    });
-    const { container } = render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tools-1",
-            label: "Tools",
-            status: "completed",
-            items: Array.from({ length: 7 }, (_, index) => ({
-              text: `file ${index + 1}`,
-              metadata: {
-                tool_name: "read_media",
-                arguments: { path: `file-${index + 1}.txt` },
-                result: `file ${index + 1}`,
-              },
-            })),
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
+  it("does not jump over history when only the nested tool list reaches its end", () => {
+    const { viewport, panel, append } = renderLiveTools();
+    Object.defineProperties(viewport, { clientHeight: { value: 400 }, scrollHeight: { value: 1000 } });
+    viewport.scrollTop = 200;
+    panel.scrollTop = 0;
+    fireEvent.scroll(panel);
+    panel.scrollTop = panel.scrollHeight;
+    fireEvent.scroll(panel);
+    append(10);
+    expect(screen.getByText("Latest activity")).toBeInTheDocument();
+    expect(panel.scrollTop).toBe(112);
+    expect(viewport.scrollTop).toBe(200);
+  });
 
-    openWorking(0, false);
-    const scrollArea = container.querySelector<HTMLElement>('[data-working-items][data-scrollable="true"]');
-    expect(scrollArea).toBeInTheDocument();
-    if (!scrollArea) throw new Error("Expected scrollable Working items area");
-    Object.defineProperty(scrollArea, "clientHeight", { configurable: true, value: 160 });
-    Object.defineProperty(scrollArea, "scrollHeight", { configurable: true, value: 700 });
+  it("keeps an inspected tool open until Latest activity restores the live edge", () => {
+    const { panel, append } = renderLiveTools();
+    const trigger = screen.getByRole("button", { name: /Read media.*file-4.txt/ });
+    fireEvent.click(trigger);
+    const before = panel.scrollTop;
+    append(12);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(panel.scrollTop).toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Latest activity" }));
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(panel.scrollTop).toBe(256);
+  });
 
-    const sixthToolButton = screen.getByRole("button", { name: /Read media.*file-6\.txt/i });
-    const sixthToolItem = sixthToolButton.closest<HTMLElement>("[data-working-item]");
-    expect(sixthToolItem).not.toBeNull();
-    Object.defineProperty(sixthToolItem!, "scrollHeight", { configurable: true, value: 320 });
+  it("preserves follow-up focus and position when new tools arrive", () => {
+    const { panel, append } = renderLiveTools();
+    render(<form data-composer><textarea aria-label="Draft" /></form>);
+    const input = screen.getByLabelText("Draft");
+    input.focus();
+    fireEvent.input(input, { target: { value: "More details" } });
+    append(10);
+    expect(input).toHaveFocus();
+    expect(panel.scrollTop).toBe(112);
+  });
 
-    fireEvent.click(sixthToolButton);
-
-    await waitFor(() => {
-      expect(scrollArea.style.getPropertyValue("--working-items-max-height")).toBe("336px");
-    });
-    rafSpy.mockRestore();
+  it("pauses for selection and copying, including after clearing the selection", () => {
+    const { panel, append } = renderLiveTools();
+    const selection = document.getSelection()!;
+    selection.selectAllChildren(panel);
+    fireEvent(document, new Event("selectionchange"));
+    selection.removeAllRanges();
+    append(10);
+    expect(panel.scrollTop).toBe(112);
+    fireEvent.click(screen.getByText("Latest activity"));
+    fireEvent.copy(panel);
+    append(12);
+    expect(panel.scrollTop).toBe(184);
   });
 
   it("offers a shortcut button to fully expand long Working tool lists", async () => {
@@ -3079,7 +3044,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
   });
 
-  it("keeps following updates after programmatically scrolling to the first media result", async ({ onTestFinished }) => {
+  it("resumes following updates after returning from an inspected media result", async ({ onTestFinished }) => {
     onTestFinished(() => { vi.unstubAllGlobals(); });
     const resize = observeTranscriptResize();
     vi.useFakeTimers();
@@ -3167,6 +3132,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
       />,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Latest activity" }));
     vi.mocked(HTMLElement.prototype).scrollTo.mockClear();
     await act(async () => {
       resize();
@@ -3251,7 +3217,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     { active: false, replace: false },
     { active: true, replace: false },
     { active: true, replace: true },
-  ])("anchors the newest prompt after pending activity ($active, replace: $replace)", async ({ active, replace }) => {
+  ])("positions the newest prompt after pending activity ($active, replace: $replace)", async ({ active, replace }) => {
     const history: TimelineItem[] = [
       { kind: "message", role: "user", itemId: "first", content: "Earlier", markdown: false },
       { kind: "message", role: "assistant", itemId: "reply", content: "Earlier reply", markdown: false },
@@ -3277,7 +3243,40 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     rerender(timeline([...retained, {
       kind: "message", role: "user", itemId: "latest", content: "New question", markdown: false,
     }], active));
-    await waitFor(() => expect(scroll).toHaveBeenLastCalledWith({ top: 1288, behavior: "auto" }));
+    if (active) {
+      await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 1200, behavior: "instant" }));
+      expect(viewport.querySelector("[data-message-scroller-spacer]")).toHaveAttribute("hidden");
+    } else {
+      await waitFor(() => expect(scroll).toHaveBeenLastCalledWith({ top: 1288, behavior: "auto" }));
+    }
+  });
+
+  it("releases a pending question once and stays unanchored through tool updates and completion", () => {
+    const prompt: TimelineItem = { kind: "message", role: "user", itemId: "question", content: "Check", markdown: false };
+    const view = (active: boolean, count: number) => (
+      <SessionTimeline items={[prompt, ...Array.from({ length: count }, (_, i): TimelineItem => ({
+        kind: "tool_group", itemId: `tool-${i}`, label: "shell", status: "completed", items: [{ text: "ok" }],
+      }))]} itemsVersion={count} subAgents={{}} connection="connected" waitMessage={active ? "Working" : null} processing={null} />
+    );
+    const { rerender } = render(view(false, 0));
+    const viewport = screen.getByRole("region", { name: "Messages" });
+    Object.defineProperties(viewport, {
+      clientHeight: { configurable: true, value: 400 },
+      scrollHeight: { configurable: true, value: 1200 },
+    });
+    const scroll = vi.spyOn(viewport, "scrollTo");
+    expect(viewport.querySelector('[data-scroll-anchor="true"]')).toBeInTheDocument();
+    rerender(view(true, 0));
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ behavior: "instant" }));
+    scroll.mockClear();
+    rerender(view(true, 6));
+    fireEvent.click(screen.getByRole("button", { name: /Working/ }));
+    // Absolute screen-reader labels must scroll inside the trace, not the transcript.
+    expect(viewport.querySelector("[data-working-items]")).toHaveClass("relative");
+    rerender(view(true, 7));
+    rerender(view(false, 7));
+    expect(viewport.querySelector('[data-scroll-anchor="true"]')).toBeNull();
+    expect(scroll).not.toHaveBeenCalledWith(expect.objectContaining({ behavior: "instant" }));
   });
 
   it("opens hydrated history at the last question when its reply exceeds the viewport", async () => {
@@ -4078,249 +4077,21 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.queryByText("ls -la", { selector: ":not([data-working-intent-label])" })).not.toBeInTheDocument();
   });
 
-  it("scrolls the timeline to the end of the expanded content on the first open of a running Working block", async () => {
-    const items = [
-      {
-        kind: "message" as const,
-        itemId: "user-1",
-        role: "user" as const,
-        content: "Run a long task",
-        markdown: false,
-      },
-      {
-        kind: "tool_group" as const,
-        itemId: "tool-1",
-        label: "shell",
-        status: "running" as const,
-        items: [
-          {
-            text: "tail -f /var/log/syslog\nstreaming line 1\nstreaming line 2",
-            metadata: {
-              tool_name: "shell",
-              status: "running" as const,
-              command: "tail -f /var/log/syslog",
-            },
-          },
-        ],
-      },
-    ];
-
-    const { container } = render(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running shell..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const scrollArea = container.querySelector<HTMLElement>("[data-session-scroll-area]");
-    expect(scrollArea).not.toBeNull();
-    let scrollHeight = 700;
-    Object.defineProperties(scrollArea!, {
-      clientHeight: { configurable: true, value: 400 },
-      scrollHeight: {
-        configurable: true,
-        get: () => scrollHeight,
-      },
-      scrollTop: { configurable: true, writable: true, value: 100 },
-    });
-
-    const scrollSpy = vi.spyOn(scrollArea!, "scrollTo");
-    scrollSpy.mockImplementation((options?: ScrollToOptions | number) => {
-      const top = typeof options === "number" ? options : options?.top;
-      if (typeof top === "number") {
-        scrollArea!.scrollTop = top;
-      }
-      scrollHeight = 1000;
-    });
-    scrollSpy.mockClear();
-    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
-    rectSpy.mockImplementation(function getMockRect(this: HTMLElement) {
-      if (this === scrollArea) {
-        return {
-          x: 0,
-          y: 0,
-          top: 0,
-          right: 400,
-          bottom: 400,
-          left: 0,
-          width: 400,
-          height: 400,
-          toJSON: () => ({}),
-        };
-      }
-      if (this.hasAttribute("data-work-run-body")) {
-        return {
-          x: 0,
-          y: 0,
-          top: 120,
-          right: 400,
-          bottom: 950,
-          left: 0,
-          width: 400,
-          height: 830,
-          toJSON: () => ({}),
-        };
-      }
-      return {
-        x: 0,
-        y: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0,
-        width: 0,
-        height: 0,
-        toJSON: () => ({}),
-      };
-    });
-
-    try {
-      const workingButton = screen.getByRole("button", { name: /Working/ });
-      expect(workingButton).toHaveAttribute("aria-expanded", "false");
-
-      await act(async () => {
-        fireEvent.click(workingButton);
-        // Flush the requestAnimationFrames inside the open handler. The first
-        // frame can still see the pre-open scrollHeight; the second verifies
-        // that we retry after the layout has settled.
-        await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-        await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-      });
-
-      expect(workingButton).toHaveAttribute("aria-expanded", "true");
-      expect(scrollSpy).toHaveBeenCalledWith({
-        top: 300,
-        behavior: "instant",
-      });
-      expect(scrollSpy).toHaveBeenCalledWith({
-        top: 600,
-        behavior: "instant",
-      });
-      expect(scrollSpy).not.toHaveBeenCalledWith({
-        top: 1000,
-        behavior: "instant",
-      });
-    } finally {
-      rectSpy.mockRestore();
-    }
-  });
-
-  it("scrolls the active Working block on first open while the run is between tool phases", async () => {
-    const items = [
-      {
-        kind: "message" as const,
-        itemId: "user-1",
-        role: "user" as const,
-        content: "Run a long task",
-        markdown: false,
-      },
-      {
-        kind: "thinking" as const,
-        itemId: "thinking-1",
-        title: "Thinking",
-        content: "Checking the next step.",
-      },
-      {
-        kind: "tool_group" as const,
-        itemId: "tool-1",
-        label: "shell",
-        status: "completed" as const,
-        items: [
-          {
-            text: "echo done",
-            metadata: {
-              tool_name: "shell",
-              status: "completed" as const,
-              command: "echo done",
-            },
-          },
-        ],
-      },
-    ];
-
-    const { container } = render(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "model_wait", message: "Thinking..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const scrollArea = container.querySelector<HTMLElement>("[data-session-scroll-area]");
-    expect(scrollArea).not.toBeNull();
-    Object.defineProperties(scrollArea!, {
-      clientHeight: { configurable: true, value: 400 },
-      scrollHeight: { configurable: true, value: 1000 },
-      scrollTop: { configurable: true, writable: true, value: 100 },
-    });
-    const scrollSpy = vi.spyOn(scrollArea!, "scrollTo");
-    scrollSpy.mockClear();
-    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
-    rectSpy.mockImplementation(function getMockRect(this: HTMLElement) {
-      if (this === scrollArea) {
-        return {
-          x: 0,
-          y: 0,
-          top: 0,
-          right: 400,
-          bottom: 400,
-          left: 0,
-          width: 400,
-          height: 400,
-          toJSON: () => ({}),
-        };
-      }
-      if (this.hasAttribute("data-work-run-body")) {
-        return {
-          x: 0,
-          y: 0,
-          top: 120,
-          right: 400,
-          bottom: 950,
-          left: 0,
-          width: 400,
-          height: 830,
-          toJSON: () => ({}),
-        };
-      }
-      return {
-        x: 0,
-        y: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0,
-        width: 0,
-        height: 0,
-        toJSON: () => ({}),
-      };
-    });
-
-    try {
-      const workingButton = screen.getByRole("button", { name: /Working/ });
-      expect(workingButton).toHaveAttribute("data-phase", "model_wait");
-
-      await act(async () => {
-        fireEvent.click(workingButton);
-        await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-        await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-      });
-
-      expect(workingButton).toHaveAttribute("aria-expanded", "true");
-      expect(scrollSpy).toHaveBeenCalledWith({
-        top: 600,
-        behavior: "instant",
-      });
-    } finally {
-      rectSpy.mockRestore();
-    }
+  it("does not repeatedly align an opened Working block after the reader scrolls away", async () => {
+    vi.useFakeTimers();
+    const { viewport, append } = renderLiveTools();
+    Object.defineProperties(viewport, { clientHeight: { value: 400 }, scrollHeight: { value: 1000 } });
+    viewport.scrollTop = 600;
+    fireEvent.scroll(viewport);
+    viewport.scrollTop = 200;
+    fireEvent.scroll(viewport);
+    const scroll = vi.spyOn(viewport, "scrollTo");
+    scroll.mockClear();
+    append(12);
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(scroll).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(200);
+    vi.useRealTimers();
   });
 
   it("does not jump the viewport when the user opens a completed historical Working block", async () => {

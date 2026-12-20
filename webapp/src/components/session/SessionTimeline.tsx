@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { useContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
+import { ActivityFollow } from "./activityFollow";
 import { useNavigate } from "react-router-dom";
 import { AlignRightIcon, BotIcon, BrainIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, WrenchIcon } from "lucide-react";
 import { Accordion as AccordionPrimitive } from "radix-ui";
@@ -48,10 +49,10 @@ import {
 } from "./WorkingSummary";
 
 const WORKING_ITEMS_MAX_VISIBLE = 5;
-const WORKING_ITEMS_OPEN_GUTTER_PX = 16;
-const WORKING_ITEMS_OPEN_MAX_VH = 0.7;
-const WORK_RUN_OPEN_BOTTOM_GUTTER_PX = 16;
-const WORK_RUN_OPEN_LAYOUT_SETTLE_MS = 260;
+function atBottom(element: HTMLElement) {
+  return element.scrollHeight - element.scrollTop - element.clientHeight <= 2;
+}
+
 const WORK_RUN_PHASE_MIN_VISIBLE_MS = 600;
 const WORK_RUN_PHASE_TRANSITION_MS = 300;
 const WORK_RUN_PHASE_HOLD_MS =
@@ -101,8 +102,7 @@ const STEP_TRIGGER_CLASSES =
   "group/trigger flex min-h-8 w-full min-w-0 cursor-pointer items-center rounded-md px-1 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const CHEVRON_CLASSES = "transition-transform group-data-[state=open]/trigger:rotate-90";
 const COLLAPSIBLE_CHEVRON_CLASSES = CHEVRON_CLASSES;
-const ACCORDION_CONTENT_CLASSES =
-  "overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down";
+const ACCORDION_CONTENT_CLASSES = "overflow-hidden";
 const WORK_RUN_BODY_CLASSES = "flex flex-col gap-3 pt-2 pb-2";
 const TURN_SUMMARY_RULE_CLASSES = "h-px flex-1 bg-linear-to-r from-transparent via-border to-transparent";
 const WORK_RUN_PHASE_CLASSES: Record<string, string> = {
@@ -1241,158 +1241,75 @@ function WorkingItemsPanel({
 }) {
   const groups = useMemo(() => buildWorkingGroups(items, showSubAgentCards), [items, showSubAgentCards]);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const groupRefs = useRef(new Map<string, HTMLDivElement>());
-  const lastAutoScrolledGroupKeyRef = useRef<string | null>(null);
+  const follow = useContext(ActivityFollow);
+  const previousTop = useRef(0);
   const needsScroll = groups.length > WORKING_ITEMS_MAX_VISIBLE;
-  const [dynamicMaxHeight, setDynamicMaxHeight] = useState<number | null>(null);
   // Single open value: opening one item automatically closes any other,
   // courtesy of the Radix Accordion type="single" semantics.
   const [openValueState, setOpenValueState] = useState<{
     closeSignal: string | null;
     value: string;
-  }>({ closeSignal, value: "" });
-  const openValue = openValueState.closeSignal === closeSignal
+    jump: number;
+  }>({ closeSignal, value: "", jump: follow.jump });
+  const openValue = openValueState.closeSignal === closeSignal && openValueState.jump === follow.jump
     ? openValueState.value
     : "";
 
   const lastGroupKey = groups.at(-1)?.key ?? null;
-  const hasOpenItem = openValue !== "";
+  // Reveal the chosen row once, never on a later output resize or tool arrival.
+  const revealAtEdge = useRef(false);
+  useLayoutEffect(() => {
+    const panel = scrollRef.current;
+    if (!panel || !openValue || fullExpanded) return;
+    const row = panel.querySelector<HTMLElement>('[data-working-item][data-state="open"]');
+    if (!row) return;
+    const offset = row.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    if (offset < 0 || offset > panel.clientHeight / 2) panel.scrollTop += offset;
+    previousTop.current = panel.scrollTop;
+    // Expanding a short list can expose new space below the viewport.
+    const viewport = panel.closest<HTMLElement>("[data-session-scroll-area]");
+    if (revealAtEdge.current && viewport) viewport.scrollTop = viewport.scrollHeight;
+    revealAtEdge.current = false;
+  }, [openValue, fullExpanded]);
 
-  const scheduleScrollToLatestGroup = useCallback(() => {
-    if (!needsScroll || fullExpanded || !lastGroupKey) return;
-    if (lastAutoScrolledGroupKeyRef.current === lastGroupKey) return;
-    lastAutoScrolledGroupKeyRef.current = lastGroupKey;
-    requestAnimationFrame(() => {
-      const scrollEl = scrollRef.current;
-      if (!scrollEl) return;
-      scrollEl.scrollTop = scrollEl.scrollHeight;
-    });
-  }, [fullExpanded, lastGroupKey, needsScroll]);
+  useLayoutEffect(() => {
+    const panel = scrollRef.current;
+    if (!panel || follow.paused || openValue || fullExpanded) return;
+    panel.scrollTop = panel.scrollHeight;
+    previousTop.current = panel.scrollTop;
+  }, [follow, lastGroupKey, fullExpanded, openValue]);
 
-  const setScrollRef = useCallback((node: HTMLDivElement | null) => {
-    scrollRef.current = node;
-    if (node) scheduleScrollToLatestGroup();
-  }, [scheduleScrollToLatestGroup]);
-
-  // Stable ref-bridge so the ResizeObserver callback (created once per group node)
-  // always reads the current measurement function without resubscribing.
-  const syncDynamicMaxHeightRef = useRef<(preferredKey?: string) => void>(() => {});
-
-  const setGroupRef = useCallback((key: string) => (node: HTMLDivElement | null): (() => void) | void => {
-    if (!node) {
-      groupRefs.current.delete(key);
-      return;
+  function handlePanelScroll() {
+    const panel = scrollRef.current;
+    if (!panel || fullExpanded) return;
+    const before = previousTop.current;
+    previousTop.current = panel.scrollTop;
+    if (panel.scrollTop < before && !atBottom(panel)) follow.pause();
+    if (follow.paused && panel.scrollTop > before && atBottom(panel)) {
+      // Reading to the end of a historical trace is not a request to jump
+      // over the rest of the conversation.
+      const viewport = panel.closest<HTMLElement>("[data-session-scroll-area]");
+      if (viewport && atBottom(viewport)) follow.resume();
     }
-    groupRefs.current.set(key, node);
-    if (key === lastGroupKey) scheduleScrollToLatestGroup();
+  }
 
-    // React 19 ref-callback cleanup — no useEffect needed.
-    // Observe size changes so async-rendered tool content (Shiki, markdown,
-    // images) re-trigger height measurement once layout settles.
-    if (typeof ResizeObserver === "undefined") {
-      return () => {
-        groupRefs.current.delete(key);
-      };
+  function handleAccordionValueChange(value: string) {
+    setOpenValueState({ closeSignal, value, jump: follow.jump });
+    if (value) {
+      const viewport = scrollRef.current?.closest<HTMLElement>("[data-session-scroll-area]");
+      revealAtEdge.current = Boolean(viewport && !follow.paused && atBottom(viewport));
+      follow.pause();
     }
-    const observer = new ResizeObserver(() => {
-      syncDynamicMaxHeightRef.current(key);
-    });
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-      groupRefs.current.delete(key);
-    };
-  }, [lastGroupKey, scheduleScrollToLatestGroup]);
-
-  const syncDynamicMaxHeight = useCallback((preferredKey?: string) => {
-    if (!needsScroll || fullExpanded) {
-      setDynamicMaxHeight((current) => (current === null ? current : null));
-      return;
-    }
-    const scrollEl = scrollRef.current;
-    if (!scrollEl) return;
-
-    // Use scrollHeight directly: closed Collapsibles unmount their content
-    // (Presence pattern), so the group's scrollHeight is naturally small when
-    // closed and equals the trigger + natural content height when open.
-    // The ResizeObserver attached in setGroupRef keeps this in sync as
-    // async-rendered content (markdown, syntax highlighting, images) settles.
-    const preferredGroup = preferredKey ? groupRefs.current.get(preferredKey) : null;
-    let tallestOpenGroup = preferredGroup?.scrollHeight ?? 0;
-    for (const groupEl of groupRefs.current.values()) {
-      const openContent = groupEl.querySelector('[data-slot="accordion-content"][data-state="open"]');
-      if (!openContent) continue;
-      tallestOpenGroup = Math.max(tallestOpenGroup, groupEl.scrollHeight);
-    }
-
-    if (tallestOpenGroup === 0) {
-      setDynamicMaxHeight((current) => (current === null ? current : null));
-      return;
-    }
-
-    const viewportCap = typeof window !== "undefined"
-      ? Math.floor(window.innerHeight * WORKING_ITEMS_OPEN_MAX_VH)
-      : Number.POSITIVE_INFINITY;
-    const desired = Math.ceil(tallestOpenGroup + WORKING_ITEMS_OPEN_GUTTER_PX);
-    const capped = Math.min(desired, viewportCap);
-    setDynamicMaxHeight((current) => {
-      // Initial growth: only set when the natural height exceeds the default
-      // scroll constraint.  Once grown, only allow further growth so async
-      // content settling doesn't visually pop the panel smaller mid-load.
-      if (current === null) return capped > scrollEl.clientHeight ? capped : null;
-      return Math.max(current, capped);
-    });
-  }, [fullExpanded, needsScroll]);
-
-  // "Latest ref" pattern: keep ResizeObserver callbacks pointing at the
-  // current syncDynamicMaxHeight without resubscribing on every render.
-  useEffect(() => {
-    syncDynamicMaxHeightRef.current = syncDynamicMaxHeight;
-  }, [syncDynamicMaxHeight]);
-
-  const scrollGroupToCenter = useCallback((key: string) => {
-    if (!needsScroll) return;
-    const scrollEl = scrollRef.current;
-    const groupEl = groupRefs.current.get(key);
-    if (!scrollEl || !groupEl) return;
-    const scrollRect = scrollEl.getBoundingClientRect();
-    const groupRect = groupEl.getBoundingClientRect();
-    const centeredOffset = (scrollEl.clientHeight - Math.min(groupRect.height, scrollEl.clientHeight)) / 2;
-    const targetTop = scrollEl.scrollTop + groupRect.top - scrollRect.top - centeredOffset;
-    const maxTop = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
-    scrollEl.scrollTo({
-      top: Math.min(Math.max(0, targetTop), maxTop),
-      behavior: "smooth",
-    });
-  }, [needsScroll]);
-
-  const scheduleScrollGroupToCenter = useCallback((key: string) => {
-    requestAnimationFrame(() => {
-      syncDynamicMaxHeight(key);
-      requestAnimationFrame(() => scrollGroupToCenter(key));
-    });
-  }, [scrollGroupToCenter, syncDynamicMaxHeight]);
-
-  const panelStyle = {
-    "--working-items-max-height":
-      needsScroll && !fullExpanded && hasOpenItem && dynamicMaxHeight !== null
-        ? `${dynamicMaxHeight}px`
-        : "12rem",
-  } as CSSProperties;
-
-  const handleAccordionValueChange = useCallback((nextValue: string) => {
-    setOpenValueState({ closeSignal, value: nextValue });
-    if (nextValue) scheduleScrollGroupToCenter(nextValue);
-  }, [closeSignal, scheduleScrollGroupToCenter]);
+  }
 
   return (
     <Trace
-      className={cn(needsScroll && !fullExpanded && "max-h-(--working-items-max-height) scroll-smooth overflow-y-auto")}
+      className={cn("relative", !fullExpanded && "overflow-y-auto")}
       data-working-items
       data-scrollable={needsScroll ? "true" : undefined}
       data-fully-expanded={fullExpanded ? "true" : undefined}
-      ref={setScrollRef}
-      style={panelStyle}
+      ref={scrollRef}
+      onScroll={handlePanelScroll}
     >
       <AccordionPrimitive.Root
         data-slot="accordion"
@@ -1405,7 +1322,7 @@ function WorkingItemsPanel({
         {groups.map((group) => {
           if (group.kind === "sub_agent") {
             return (
-              <div key={group.key} ref={setGroupRef(group.key)} className="min-w-0" data-working-item>
+              <div key={group.key} className="min-w-0" data-working-item>
                 <SubAgentCard
                   group={group}
                   subAgents={subAgents}
@@ -1422,7 +1339,6 @@ function WorkingItemsPanel({
                 data-slot="accordion-item"
                 key={group.key}
                 value={group.key}
-                ref={setGroupRef(group.key)}
                 className="min-w-0"
                 data-working-item
               >
@@ -1461,7 +1377,6 @@ function WorkingItemsPanel({
                 data-slot="accordion-item"
                 key={group.key}
                 value={group.key}
-                ref={setGroupRef(group.key)}
                 className="min-w-0"
                 data-working-item
               >
@@ -1499,7 +1414,6 @@ function WorkingItemsPanel({
               data-slot="accordion-item"
               key={group.key}
               value={group.key}
-              ref={setGroupRef(group.key)}
               className="min-w-0"
               data-working-item
             >
@@ -1675,7 +1589,6 @@ function WorkRun({
   open,
   closeSignal,
   onOpenChange,
-  onUserOpen,
   parentSessionId,
   interruptingShellCallId,
   onInterruptShellTool,
@@ -1692,7 +1605,6 @@ function WorkRun({
   open: boolean;
   closeSignal: string | null;
   onOpenChange: (nextOpen: boolean) => void;
-  onUserOpen?: (contentEl: HTMLElement | null) => void;
   parentSessionId?: string;
   interruptingShellCallId?: string | null;
   onInterruptShellTool?: (callId: string) => void;
@@ -1703,14 +1615,15 @@ function WorkRun({
 }) {
   const hasItems = unit.items.length > 0;
   const lastItemId = hasItems ? unit.items[unit.items.length - 1].itemId : undefined;
+  const follow = useContext(ActivityFollow);
   const [fullExpandedState, setFullExpandedState] = useState({
     expanded: false,
+    jump: follow.jump,
     closeSignal,
   });
-  const rawFullExpanded = fullExpandedState.closeSignal === closeSignal
+  const rawFullExpanded = fullExpandedState.closeSignal === closeSignal && fullExpandedState.jump === follow.jump
     ? fullExpandedState.expanded
     : false;
-  const contentRef = useRef<HTMLDivElement>(null);
   const workRunSummaryItems = useMemo(
     () => workRunCountItems(unit.items, showSubAgentCards ?? true),
     [showSubAgentCards, unit.items],
@@ -1739,32 +1652,12 @@ function WorkRun({
   );
   const canFullExpand = workRunGroupCount > WORKING_ITEMS_MAX_VISIBLE;
   const fullExpanded = canFullExpand && rawFullExpanded;
-  const pendingUserOpenScrollRef = useRef(false);
-
-  const setOpenFromUser = useCallback((nextOpen: boolean) => {
-    pendingUserOpenScrollRef.current = nextOpen;
-    onOpenChange(nextOpen);
-  }, [onOpenChange]);
-
   const toggleFullExpanded = useCallback(() => {
     if (!canFullExpand) return;
-    pendingUserOpenScrollRef.current = true;
+    if (!fullExpanded) follow.pause();
     onOpenChange(true);
-    setFullExpandedState((current) => ({
-      closeSignal,
-      expanded: current.closeSignal === closeSignal ? !current.expanded : true,
-    }));
-  }, [canFullExpand, closeSignal, onOpenChange]);
-
-  useLayoutEffect(() => {
-    if (!open || !pendingUserOpenScrollRef.current) return;
-    const contentEl = contentRef.current;
-    if (!contentEl) return;
-    // The first open mounts CollapsibleContent after the click handler, so
-    // wait until the committed layout before measuring and aligning it.
-    pendingUserOpenScrollRef.current = false;
-    onUserOpen?.(contentEl);
-  });
+    setFullExpandedState({ closeSignal, expanded: !fullExpanded, jump: follow.jump });
+  }, [canFullExpand, closeSignal, onOpenChange, follow, fullExpanded]);
 
   const handleWorkRunHeaderKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
     if (!canFullExpand || !event.altKey || event.key !== "Enter") return;
@@ -1788,7 +1681,7 @@ function WorkRun({
     >
       <Collapsible
         open={open}
-        onOpenChange={setOpenFromUser}
+        onOpenChange={onOpenChange}
       >
         <div
           className={cn("inline-flex max-w-full items-center gap-1", WORK_RUN_PHASE_CLASSES[phase ?? ""])}
@@ -1820,10 +1713,36 @@ function WorkRun({
               ) : null}
             </Button>
           </CollapsibleTrigger>
+          {open && canFullExpand ? (
+            <button
+              type="button"
+              className="inline-flex shrink-0 items-center gap-1 self-center rounded-full border border-dashed border-border bg-muted/60 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors outline-none hover:border-primary/35 hover:bg-primary/10 hover:text-foreground focus-visible:border-primary/35 focus-visible:bg-primary/10 focus-visible:text-foreground aria-pressed:border-solid"
+              aria-label={fullExpanded ? "Limit Working tool list to five rows" : "Fully expand Working tool list"}
+              aria-pressed={fullExpanded}
+              aria-keyshortcuts="Alt+Enter"
+              onClick={toggleFullExpanded}
+            >
+              {fullExpanded ? (
+                <>
+                  <ChevronUpIcon className="size-3.5 shrink-0" />
+                  <span>
+                    Show recent {WORKING_ITEMS_MAX_VISIBLE}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <ChevronDownIcon className="size-3.5 shrink-0" />
+                  <span>
+                    +{Math.max(0, workRunGroupCount - WORKING_ITEMS_MAX_VISIBLE)} more
+                  </span>
+                </>
+              )}
+            </button>
+          ) : null}
         </div>
         {hasItems ? (
           <CollapsibleContent>
-            <div className={WORK_RUN_BODY_CLASSES} data-work-run-body ref={contentRef}>
+            <div className={WORK_RUN_BODY_CLASSES} data-work-run-body>
               <WorkingItemsPanel
                 items={unit.items}
                 subAgents={subAgents}
@@ -1836,32 +1755,6 @@ function WorkRun({
                 reasoningActive={active && phase === "model_wait"}
                 subAgentItems={subAgentItems}
               />
-              {canFullExpand ? (
-                <button
-                  type="button"
-                  className="ml-3.5 inline-flex items-center gap-1 self-center rounded-full border border-dashed border-border bg-muted/60 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors outline-none hover:border-primary/35 hover:bg-primary/10 hover:text-foreground focus-visible:border-primary/35 focus-visible:bg-primary/10 focus-visible:text-foreground aria-pressed:border-solid"
-                  aria-label={fullExpanded ? "Limit Working tool list to five rows" : "Fully expand Working tool list"}
-                  aria-pressed={fullExpanded}
-                  aria-keyshortcuts="Alt+Enter"
-                  onClick={toggleFullExpanded}
-                >
-                  {fullExpanded ? (
-                    <>
-                      <ChevronUpIcon className="size-3.5 shrink-0" />
-                      <span>
-                        Show recent {WORKING_ITEMS_MAX_VISIBLE}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDownIcon className="size-3.5 shrink-0" />
-                      <span>
-                        +{Math.max(0, workRunGroupCount - WORKING_ITEMS_MAX_VISIBLE)} more
-                      </span>
-                    </>
-                  )}
-                </button>
-              ) : null}
             </div>
           </CollapsibleContent>
         ) : null}
@@ -2095,6 +1988,7 @@ function areSessionTimelinePropsEqual(
 }
 
 function MessageJumpMenu({ units }: { units: DisplayRenderUnit[] }) {
+  const follow = useContext(ActivityFollow);
   const { scrollToMessage, scrollToEnd } = useMessageScroller();
   const [open, setOpen] = useState(false);
   if (!units.some((unit) => unit.kind === "message")) return null;
@@ -2117,7 +2011,7 @@ function MessageJumpMenu({ units }: { units: DisplayRenderUnit[] }) {
         aria-label="Jump to message"
         className="w-80 max-w-(--radix-dropdown-menu-content-available-width)"
       >
-        <DropdownMenuItem onSelect={() => scrollToEnd()}>
+        <DropdownMenuItem onSelect={() => follow.paused ? follow.resume() : scrollToEnd()}>
           Jump to latest
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -2173,10 +2067,30 @@ export const SessionTimeline = memo(function SessionTimeline(props: SessionTimel
   const [position] = useState<"end" | "last-anchor">(
     () => props.processing?.active || props.waitMessage ? "end" : "last-anchor",
   );
+  const [paused, setPaused] = useState(false);
+  const prompt = props.items.findLast(item =>
+    item.kind === "message" && item.role === "user" && !parseBackgroundResult(item),
+  );
+  const [lastPrompt, setLastPrompt] = useState(prompt?.itemId);
+  // A submitted prompt starts a new interaction; synthetic task results do not.
+  if (lastPrompt !== prompt?.itemId) {
+    setLastPrompt(prompt?.itemId);
+    setPaused(false);
+  }
+  // Invalidate expanded detail state only on a deliberate return to live activity.
+  const [jump, setJump] = useState(0);
+  const pause = useCallback(() => setPaused(true), []);
+  const resume = useCallback(() => {
+    setPaused(false);
+    setJump(value => value + 1);
+  }, []);
+  const follow = useMemo(() => ({ paused, pause, resume, jump }), [paused, pause, resume, jump]);
   return (
-    <MessageScroller.Provider autoScroll defaultScrollPosition={position} scrollPreviousItemPeek={32}>
-      <TimelineTranscript {...props} />
-    </MessageScroller.Provider>
+    <ActivityFollow.Provider value={follow}>
+      <MessageScroller.Provider autoScroll={!paused} defaultScrollPosition={position} scrollPreviousItemPeek={32}>
+        <TimelineTranscript {...props} />
+      </MessageScroller.Provider>
+    </ActivityFollow.Provider>
   );
 }, areSessionTimelinePropsEqual);
 
@@ -2197,6 +2111,7 @@ function TimelineTranscript({
   onInterruptShellTool,
 }: SessionTimelineProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const follow = useContext(ActivityFollow);
   const { scrollToEnd } = useMessageScroller();
   const [openWorkRunState, setOpenWorkRunState] = useState<{
     key: string | null;
@@ -2253,6 +2168,50 @@ function TimelineTranscript({
       },
     ];
   }, [baseRenderUnits, latestItem, sessionIsActive]);
+  const { pause, resume, jump, paused } = follow;
+  useEffect(() => {
+    const viewport = containerRef.current;
+    if (!viewport || !sessionIsActive) return;
+    const selection = () => {
+      const range = document.getSelection();
+      if (range && !range.isCollapsed && viewport.contains(range.anchorNode)) pause();
+    };
+    const typing = (event: Event) => {
+      if (event.target instanceof HTMLTextAreaElement && event.target.closest("[data-composer]")) pause();
+    };
+    document.addEventListener("input", typing);
+    document.addEventListener("selectionchange", selection);
+    const copyButton = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest("[data-copy-status]")) pause();
+    };
+    viewport.addEventListener("click", copyButton, true);
+    viewport.addEventListener("copy", pause);
+    return () => {
+      document.removeEventListener("input", typing);
+      document.removeEventListener("selectionchange", selection);
+      viewport.removeEventListener("click", copyButton, true);
+      viewport.removeEventListener("copy", pause);
+    };
+  }, [pause, sessionIsActive]);
+
+  const previousTop = useRef(0);
+  // A short trace can grow on open. Its one-time reveal is not the user
+  // returning to the live edge; record that layout before scroll events fire.
+  useLayoutEffect(() => {
+    previousTop.current = containerRef.current?.scrollTop ?? 0;
+  }, [paused]);
+  function handleTranscriptScroll() {
+    const viewport = containerRef.current;
+    if (!viewport) return;
+    const before = previousTop.current;
+    previousTop.current = viewport.scrollTop;
+    if (sessionIsActive && viewport.scrollTop < before && !atBottom(viewport)) pause();
+    if (paused && viewport.scrollTop > before && atBottom(viewport)) resume();
+  }
+  useLayoutEffect(() => {
+    if (jump) scrollToEnd({ behavior: "instant" });
+  }, [jump, scrollToEnd]);
+
   const latestRenderUnit = renderUnits[renderUnits.length - 1];
   const activeWorkRunKey =
     sessionIsActive && latestRenderUnit?.kind === "work_run"
@@ -2313,7 +2272,7 @@ function TimelineTranscript({
     [renderUnits, selectedSubAgentStillRunning, sessionIsActive, subAgents],
   );
   const closeCollapsiblesSignal =
-    latestItem?.kind === "message" && latestItem.role === "assistant"
+    !(paused && sessionIsActive) && latestItem?.kind === "message" && latestItem.role === "assistant"
       ? latestItem.itemId
       : null;
   const openWorkRunKey = openWorkRunState.closeSignal === closeCollapsiblesSignal
@@ -2362,52 +2321,6 @@ function TimelineTranscript({
     };
   }, [imageId, imageTurn, scrollToEnd]);
 
-  const handleUserOpenCollapsible = useCallback(
-    (contentEl: HTMLElement | null) => {
-      const container = containerRef.current;
-      if (!container) return;
-      const align = () => {
-        if (!container.isConnected) return;
-        if (contentEl && !contentEl.isConnected) return;
-        if (contentEl) {
-          // Bring the bottom of the freshly expanded panel into view so the
-          // latest tool output is visible without ever jumping the viewport
-          // upward. Keep a small gutter so the panel does not sit underneath
-          // the composer shadow/edge when it is the last conversation item.
-          const containerRect = container.getBoundingClientRect();
-          const contentRect = contentEl.getBoundingClientRect();
-          const delta = contentRect.bottom - (
-            containerRect.bottom - WORK_RUN_OPEN_BOTTOM_GUTTER_PX
-          );
-          if (delta > 0) {
-            scrollToEnd({ behavior: "instant" });
-          }
-          return;
-        }
-        scrollToEnd({ behavior: "instant" });
-      };
-      // Wait for the open content to mount and then re-check after layout has
-      // settled. The first open can grow in multiple phases (Radix presence,
-      // measured scroll constraints, syntax/markdown rendering), and a single
-      // early frame can still see the old scrollHeight.
-      requestAnimationFrame(() => {
-        align();
-        requestAnimationFrame(align);
-      });
-      window.setTimeout(align, WORK_RUN_OPEN_LAYOUT_SETTLE_MS);
-      if (contentEl && typeof ResizeObserver !== "undefined") {
-        const observer = new ResizeObserver(() => {
-          requestAnimationFrame(align);
-        });
-        observer.observe(contentEl);
-        window.setTimeout(() => {
-          observer.disconnect();
-        }, WORK_RUN_OPEN_LAYOUT_SETTLE_MS);
-      }
-    },
-    [scrollToEnd],
-  );
-
   // The scroller detects appended anchors by row index. Keep a message and
   // its following activity in one row so a transient Working placeholder
   // cannot occupy the index of the next prompt. Only the newest prompt is
@@ -2415,6 +2328,17 @@ function TimelineTranscript({
   const latestPrompt = displayRenderUnits.findLast((unit) =>
     unit.kind === "message" && unit.item.role === "user",
   );
+  // Top anchoring creates a viewport-sized spacer beneath short turns. Once
+  // work starts, release it and let MessageScroller follow the real bottom.
+  // Don't re-anchor on completion or resume following on every tool update.
+  const promptId = latestPrompt?.kind === "message" ? latestPrompt.item.itemId : null;
+  const [releasedPrompt, setReleasedPrompt] = useState<string | null>(null);
+  const livePrompt = sessionIsActive ? promptId : null;
+  if (livePrompt && livePrompt !== releasedPrompt) setReleasedPrompt(livePrompt);
+  useLayoutEffect(() => {
+    if (releasedPrompt) scrollToEnd({ behavior: "instant" });
+  }, [releasedPrompt, scrollToEnd]);
+
   function renderWorkRun(unit: Extract<RenderUnit, { kind: "work_run" }>) {
     const isActiveUnit = unit.key === activeWorkRunKey;
     const workRunDurationSeconds = workRunDurations.get(unit.key) ?? null;
@@ -2429,9 +2353,6 @@ function TimelineTranscript({
         open={openWorkRunKey === unit.key}
         closeSignal={closeCollapsiblesSignal}
         onOpenChange={(nextOpen) => setWorkRunOpen(unit.key, nextOpen)}
-        onUserOpen={
-          isActiveUnit ? handleUserOpenCollapsible : undefined
-        }
         parentSessionId={parentSessionId}
         interruptingShellCallId={interruptingShellCallId}
         onInterruptShellTool={onInterruptShellTool}
@@ -2458,7 +2379,7 @@ function TimelineTranscript({
   return (
     <MessageScroller.Root className="group/transcript relative flex min-h-0 flex-1 flex-col">
       <MessageJumpMenu units={displayRenderUnits} />
-      <MessageScroller.Viewport className={SCROLL_AREA_CLASSES} data-session-scroll-area ref={containerRef}>
+      <MessageScroller.Viewport className={SCROLL_AREA_CLASSES} data-session-scroll-area ref={containerRef} onScroll={handleTranscriptScroll}>
         {welcome && <div className={TIMELINE_CLASSES}><SessionWelcome /></div>}
         <MessageScroller.Content className={welcome ? "hidden" : cn(TIMELINE_CLASSES, "pe-14 md:pe-14")} aria-busy={sessionIsActive}>
           {displayRenderUnits.map((unit, index) => {
@@ -2469,7 +2390,7 @@ function TimelineTranscript({
                 <MessageScroller.Item
                   key={unitKey}
                   messageId={unitKey}
-                  scrollAnchor={unit === latestPrompt && unit.item.itemId !== imageId}
+                  scrollAnchor={unit === latestPrompt && unit.item.itemId !== imageId && unit.item.itemId !== releasedPrompt}
                   className="flex min-w-0 flex-col gap-4"
                 >
                   <TimelineEntry
@@ -2523,7 +2444,18 @@ function TimelineTranscript({
           })}
         </MessageScroller.Content>
       </MessageScroller.Viewport>
-      <NewMessagesButton changeKey={visibleItemsChangeKey} sent={latestItemIsUserMessage} />
+      {paused ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="absolute top-2 left-1/2 z-10 -translate-x-1/2"
+          onMouseDown={event => event.preventDefault()}
+          onClick={resume}
+        >
+          <ChevronDownIcon aria-hidden="true" /> Latest activity
+        </Button>
+      ) : <NewMessagesButton changeKey={visibleItemsChangeKey} sent={latestItemIsUserMessage} />}
     </MessageScroller.Root>
   );
 }
