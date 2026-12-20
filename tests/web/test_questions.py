@@ -85,7 +85,12 @@ def test_saved_session_pending_questions_survive_refresh_and_answer_submission(
                 == live_session_id
             )
 
-            with SessionStore(db_path=tmp_path / "sessions.db") as store:
+            # Live state becomes visible before the event transaction commits.
+            live_session = app.state.manager._live_sessions[live_session_id]
+            with (
+                live_session.event_lock,
+                SessionStore(db_path=tmp_path / "sessions.db") as store,
+            ):
                 run = store.get_run_session(live_session_id)
             assert run is not None
             snapshot = json.loads(run.snapshot_json or "{}")
@@ -112,7 +117,6 @@ def test_saved_session_pending_questions_survive_refresh_and_answer_submission(
             assert answer_response.status_code == 200
             assert answer_received.wait(timeout=2)
 
-            live_session = app.state.manager._live_sessions[live_session_id]
             if live_session.worker is not None:
                 live_session.worker.join(timeout=2)
 

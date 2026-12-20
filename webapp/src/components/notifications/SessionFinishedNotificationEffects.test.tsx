@@ -136,7 +136,6 @@ describe("SessionFinishedNotificationEffects", () => {
       writable: true,
       value: originalAudioContext,
     });
-    useSessionStore.getState().resetAllSessions();
     vi.restoreAllMocks();
   });
 

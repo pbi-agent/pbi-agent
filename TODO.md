@@ -15,3 +15,7 @@
 - [x] 3.6 Separate page orchestration and projection.
 - [x] 3.7 Separate composer interaction logic and presentation.
 - [x] 3.8 Validate behavior and bundle.
+
+- [x] Remove clean detached worktree and .worktrees directory.
+- [x] Defer optional session panel bundles and validate build.
+- [x] Stabilize React updates and pending question persistence test.

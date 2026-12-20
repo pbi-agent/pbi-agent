@@ -933,7 +933,7 @@ describe("SessionPage", () => {
 
     await user.click(toggle);
 
-    const fileTreePanel = await screen.findByRole("complementary", { name: "Workspace explorer" });
+    const fileTreePanel = await screen.findByRole("complementary", { name: "Workspace explorer" }, { timeout: 5000 });
     expect(fileTreePanel).toBeInTheDocument();
     const fileTreeHeader = fileTreePanel.querySelector("[data-panel-header]");
     expect(fileTreeHeader).not.toBeNull();
@@ -1092,6 +1092,8 @@ describe("SessionPage", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       renderSessionRoute("/sessions/session-1");
+      // Flush the initial query notifications and hydration before measuring polling.
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
       await screen.findByRole("button", { name: "Open workspace explorer" });
       await waitFor(() => expect(fetchWorkspaceFileTree).toHaveBeenCalledTimes(1));
 
@@ -1114,6 +1116,8 @@ describe("SessionPage", () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       renderSessionRoute("/sessions/session-1");
+      // Flush the initial query notifications and hydration before measuring polling.
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
       await user.click(await screen.findByRole("button", { name: "Open workspace explorer" }));
       await screen.findByRole("button", { name: "src" });
       const callsAfterOpen = vi.mocked(fetchWorkspaceFileTree).mock.calls.length;
@@ -1294,7 +1298,7 @@ describe("SessionPage", () => {
     expect(fireEvent.click(webLink)).toBe(true);
     expect(screen.queryByRole("complementary", { name: "Workspace explorer" })).not.toBeInTheDocument();
     expect(fireEvent.click(link)).toBe(false);
-    const explorer = screen.getByRole("complementary", { name: "Workspace explorer" });
+    const explorer = await screen.findByRole("complementary", { name: "Workspace explorer" }, { timeout: 5000 });
     const preview = within(explorer).getByRole("region", { name: "File preview" });
     expect(await within(preview).findByRole("heading", { name: "Pilot criteria overview" })).toBeInTheDocument();
     expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith(path);
@@ -1305,7 +1309,7 @@ describe("SessionPage", () => {
     const search = within(explorer).getByRole("searchbox", { name: "Search files" });
     await user.type(search, "no-match");
     const absoluteLink = screen.getByRole("link", { name: "Full link" });
-    absoluteLink.focus();
+    act(() => absoluteLink.focus());
     await user.keyboard("{Enter}");
     expect(search).toHaveValue("");
     expect(within(explorer).getByRole("region", { name: "File preview" })).toHaveTextContent(path);
@@ -1365,7 +1369,7 @@ describe("SessionPage", () => {
     renderSessionRoute("/sessions/session-1");
 
     expect(fireEvent.click(await screen.findByRole("link", { name: "scope" }))).toBe(false);
-    const explorer = screen.getByRole("complementary", { name: "Workspace explorer" });
+    const explorer = await screen.findByRole("complementary", { name: "Workspace explorer" }, { timeout: 5000 });
     const preview = within(explorer).getByRole("region", { name: "File preview" });
     await waitFor(() => expect(preview.querySelectorAll("[data-line-highlight]")).toHaveLength(2));
     expect(preview).toHaveTextContent(`${path}:2-3`);

@@ -10,7 +10,7 @@ import {
   PanelRightIcon,
   SquareTerminalIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
@@ -33,7 +33,6 @@ import { AppSidebarLayout } from "../AppSidebar";
 import { TruncatedText } from "../TruncatedText";
 import { WorkspaceBadge } from "../WorkspaceBadge";
 import { EmptyState } from "../shared/EmptyState";
-import { TerminalPanel } from "../terminal/TerminalPanel";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../ui/resizable";
@@ -54,7 +53,6 @@ import { TodoPanel, findTodoFilePaths } from "./TodoPanel";
 import { UsageBar } from "./UsageBar";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
 import { WorkspaceChanges } from "./WorkspaceChanges";
-import { WorkspaceFileTreePanel } from "./WorkspaceFileTreePanel";
 import { SessionActionsContext } from "./sessionActions";
 import { useSessionDisplay } from "./useSessionDisplay";
 import { useSessionHydration } from "./useSessionHydration";
@@ -71,6 +69,13 @@ import {
   workspaceFileTreeQueryKey,
   workspaceFileTreeRefetchInterval,
 } from "./workspaceFileTreeQueries";
+
+const TerminalPanel = lazy(() =>
+  import("../terminal/TerminalPanel").then((module) => ({ default: module.TerminalPanel })),
+);
+const WorkspaceFileTreePanel = lazy(() =>
+  import("./WorkspaceFileTreePanel").then((module) => ({ default: module.WorkspaceFileTreePanel })),
+);
 
 const TOOL_HISTORY_SHORTCUT = "Alt+Shift+H";
 const WORKSPACE_EXPLORER_SHORTCUT = "Alt+Shift+E";
@@ -1206,14 +1211,18 @@ export function SessionPage({
               minSize="25%"
             >
               {isFilesSidePanel(renderedPanel) ? (
-                <WorkspaceFileTreePanel
-                  key={workspaceQueryKey}
-                  workspaceKey={workspaceQueryKey}
-                  fileReveal={fileReveal?.workspaceKey === workspaceQueryKey ? fileReveal : null}
-                  onClose={() => setFileTreeOpen(false)}
-                />
+                <Suspense fallback={<div role="status">Loading workspace explorer…</div>}>
+                  <WorkspaceFileTreePanel
+                    key={workspaceQueryKey}
+                    workspaceKey={workspaceQueryKey}
+                    fileReveal={fileReveal?.workspaceKey === workspaceQueryKey ? fileReveal : null}
+                    onClose={() => setFileTreeOpen(false)}
+                  />
+                </Suspense>
               ) : renderedPanel === "terminal" ? (
-                <TerminalPanel onClose={() => setSidePanel(null)} />
+                <Suspense fallback={<div role="status">Loading terminal…</div>}>
+                  <TerminalPanel onClose={() => setSidePanel(null)} />
+                </Suspense>
               ) : renderedPanel === "todo" ? (
                 <TodoPanel
                   paths={todoFilePaths}
