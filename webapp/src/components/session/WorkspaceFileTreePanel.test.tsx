@@ -52,6 +52,13 @@ describe("WorkspaceFileTreePanel", () => {
     });
   });
 
+  it("opens a workspace change directly in diff mode", async () => {
+    mockFetchTree.mockResolvedValue(treePayload());
+    renderWithProviders(<WorkspaceFileTreePanel workspaceKey="workspace" onClose={vi.fn()}
+      fileReveal={{ workspaceKey: "workspace", path: "src/app.py", lines: null, mode: "diff" }} />);
+    await waitFor(() => expect(mockFetchDiff).toHaveBeenCalledWith("src/app.py"));
+  });
+
   it("highlights linked SVG source lines until the file is picked in the tree", async () => {
     const path = "logo.svg";
     const content = "<svg>\n<circle/>\n</svg>";

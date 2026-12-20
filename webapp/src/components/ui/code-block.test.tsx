@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { highlightCodeMock } = vi.hoisted(() => ({
@@ -19,6 +19,19 @@ describe("CodeBlock", () => {
 
   afterEach(() => {
     highlightCodeMock.mockReset();
+  });
+
+  it("follows output only while the reader stays at the end", () => {
+    const { rerender } = render(<CodeBlock value="first" followOutput />);
+    const block = screen.getByText("first");
+    const scrollTo = vi.fn();
+    Object.defineProperties(block, { scrollHeight: { value: 500 }, clientHeight: { value: 100 }, scrollTo: { value: scrollTo } });
+    fireEvent.scroll(block, { target: { scrollTop: 10 } });
+    rerender(<CodeBlock value="second" followOutput />);
+    expect(scrollTo).not.toHaveBeenCalled();
+    fireEvent.scroll(block, { target: { scrollTop: 400 } });
+    rerender(<CodeBlock value="third" followOutput />);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 500 });
   });
 
   it("renders plain text without invoking the highlighter when no language is known", () => {

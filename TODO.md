@@ -7,3 +7,4 @@
 - [x] Clear scrollbar from message navigator
 - [x] Implement message consistency, suggestions and Trace execution timeline
 - [x] Fit command metadata, status and controls into a single row
+- [x] Implement developer results, change summary and attributed research sources

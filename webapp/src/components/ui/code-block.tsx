@@ -5,6 +5,7 @@ import { highlightCode } from "@/lib/shiki-highlighter";
 
 type CodeBlockProps = {
   value: string;
+  followOutput?: boolean;
   /** Explicit Shiki language id. Wins over `path`-derived detection. */
   language?: string;
   /** Workspace path used to derive a language when `language` is omitted. */
@@ -62,6 +63,7 @@ export function CodeBlock({
   className,
   variant = "tool",
   highlightLines = null,
+  followOutput = false,
 }: CodeBlockProps) {
   const resolvedLanguage = language ?? languageForPath(path);
   const currentKey = resolvedLanguage ? `${resolvedLanguage}::${value}` : null;
@@ -86,6 +88,17 @@ export function CodeBlock({
 
   const highlightedHtml = state && state.key === currentKey ? state.html : null;
   const [container, setContainer] = useState<HTMLElement | null>(null);
+
+  const atEnd = useRef(true);
+  useLayoutEffect(() => {
+    if (!container || !followOutput) return;
+    if (atEnd.current) container.scrollTo?.({ top: container.scrollHeight });
+    const trackEnd = () => {
+      atEnd.current = container.scrollHeight - container.scrollTop - container.clientHeight < 16;
+    };
+    container.addEventListener("scroll", trackEnd);
+    return () => container.removeEventListener("scroll", trackEnd);
+  }, [container, followOutput, highlightedHtml, value]);
 
   // Shiki renders one `span.line` per source line; the plain fallback mirrors
   // that when a range is requested. Re-run after Shiki swaps in its markup.

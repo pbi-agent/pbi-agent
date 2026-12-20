@@ -84,7 +84,7 @@ export function WorkspaceFileTreePanel({
     setLineTarget(fileReveal.lines ? fileReveal : null);
     setSelectedPath(fileReveal.path);
     setSelectedPathRevision((revision) => revision + 1);
-    setPreviewMode("raw");
+    setPreviewMode(fileReveal.mode ?? "raw");
     setSearchTerm("");
     setShowChangedOnly(false);
     setCollapsedChangedPaths(new Set());

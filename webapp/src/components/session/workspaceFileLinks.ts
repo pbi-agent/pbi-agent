@@ -1,10 +1,11 @@
 import { createContext } from "react";
 
-export const OpenWorkspaceFileLinkContext = createContext<((href: string) => boolean) | null>(null);
+export const WorkspaceRootContext = createContext<string | null>(null);
+export const OpenWorkspaceFileLinkContext = createContext<((href: string, mode?: "diff" | "raw") => boolean) | null>(null);
 
 export type WorkspaceFileLineRange = { start: number; end: number };
 export type WorkspaceFileTarget = { path: string; lines: WorkspaceFileLineRange | null };
-export type WorkspaceFileReveal = WorkspaceFileTarget & { workspaceKey: string | null };
+export type WorkspaceFileReveal = WorkspaceFileTarget & { workspaceKey: string | null; mode?: "diff" | "raw" };
 
 // `file.ts:42`, `file.ts:42:7` (column ignored), `file.ts:42-50`.
 const LINE_SUFFIX = /:(\d+)(?:-(\d+)|:\d+)?$/;

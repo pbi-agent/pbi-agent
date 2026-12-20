@@ -1388,7 +1388,17 @@ class _EventDisplayBase(DisplayProtocol):
             {
                 "item_id": self._next_id("tool-group"),
                 "label": "web search",
-                "items": [{"text": text, "classes": tool_item_class("web_search")}],
+                "items": [
+                    {
+                        "text": text,
+                        "classes": tool_item_class("web_search"),
+                        "metadata": {
+                            "tool_name": "web_search",
+                            "status": "completed",
+                            "result": {"sources": source_dicts},
+                        },
+                    }
+                ],
             },
         )
 

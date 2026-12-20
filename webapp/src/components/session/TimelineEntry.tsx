@@ -10,7 +10,9 @@ import {
 import { HIGHLIGHT_COLORS, parsePromptHighlights } from "./promptHighlights";
 import { SessionActionsContext } from "./sessionActions";
 import { CopyShortcut } from "../shared/CopyShortcut";
-import { MarkdownContent } from "../shared/MarkdownContent";
+import { sourceKey, type TurnEvidence } from "./turnEvidence";
+import { AnswerEvidence, SourcePreview } from "./AnswerEvidence";
+import { MarkdownContent, MarkdownLink } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
 import { parsePasteMessage } from "../../lib/pasteSnippets";
 import { ImageLightbox } from "./ImageLightbox";
@@ -260,7 +262,9 @@ export function TimelineEntry({
   bare = false,
   closeSignal = null,
   onForkMessage,
+  evidence,
 }: {
+  evidence?: TurnEvidence;
   item: TimelineItem;
   subAgentTitle?: string;
   subAgentStatus?: string;
@@ -276,6 +280,19 @@ export function TimelineEntry({
 }) {
   const skillNames = useSkillCatalog();
   const actions = useContext(SessionActionsContext);
+  const answerComponents = evidence?.sources.size ? {
+    ...assistantComponents,
+    a({ href, children, title }: { href?: string; children?: ReactNode; title?: string }) {
+      const source = evidence.sources.get(sourceKey(href) ?? "");
+      if (!source) return <MarkdownLink href={href} title={title}>{children}</MarkdownLink>;
+      return (
+        <SourcePreview source={source}>
+          <a href={href} title={title} target="_blank" rel="noopener noreferrer" data-inline-citation
+            className="text-usage-blue underline decoration-dotted underline-offset-4 hover:decoration-solid">{children}</a>
+        </SourcePreview>
+      );
+    },
+  } : assistantComponents;
   const openWorkspaceFileLink = useContext(OpenWorkspaceFileLinkContext);
   const handleAssistantContentClick = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0
@@ -411,7 +428,7 @@ export function TimelineEntry({
             <MarkdownContent
               content={item.content}
               copyable={item.role === "assistant"}
-              components={item.role === "assistant" ? assistantComponents : undefined}
+              components={item.role === "assistant" ? answerComponents : undefined}
             />
           ) : (
             <UserMessageContent
@@ -423,6 +440,7 @@ export function TimelineEntry({
             />
           )}
         </div>
+        {evidence && <AnswerEvidence evidence={evidence} />}
         {turnActions}
       </div>
     );

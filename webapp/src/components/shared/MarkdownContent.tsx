@@ -313,6 +313,17 @@ function markdownUrlTransform(url: string): string {
   return FILE_LINE_HREF.test(url) ? url : defaultUrlTransform(url);
 }
 
+export function MarkdownLink({ children, href, title }: { children?: ReactNode; href?: string; title?: string }) {
+  const external = href !== undefined && /^(?:https?:)?\/\//i.test(href);
+  return (
+    <a href={href} title={title} target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer" : undefined}
+      className="text-primary underline underline-offset-2 transition-colors hover:text-primary/80">
+      {children}
+    </a>
+  );
+}
+
 const baseMarkdownComponents: Components = {
   p({ children }) {
     return <p className="mb-3 leading-relaxed last:mb-0">{children}</p>;
@@ -329,20 +340,7 @@ const baseMarkdownComponents: Components = {
   h4({ children }) {
     return <h4 className="mt-4 mb-2 text-sm font-semibold first:mt-0">{children}</h4>;
   },
-  a({ children, href, title }) {
-    const opensNewTab = href !== undefined && /^(?:https?:)?\/\//i.test(href);
-    return (
-      <a
-        href={href}
-        title={title}
-        target={opensNewTab ? "_blank" : undefined}
-        rel={opensNewTab ? "noopener noreferrer" : undefined}
-        className="text-primary underline underline-offset-2 transition-colors hover:text-primary/80"
-      >
-        {children}
-      </a>
-    );
-  },
+  a: MarkdownLink,
   ul({ children }) {
     return <ul className="mt-2 mb-3 list-disc pl-5">{children}</ul>;
   },

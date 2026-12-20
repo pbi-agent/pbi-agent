@@ -88,10 +88,12 @@ import { InteractionFormPanel } from "./InteractionFormPanel";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
 import { BranchIndicator } from "./BranchIndicator";
 import { Composer, type ComposerHandle } from "./Composer";
+import { WorkspaceChanges } from "./WorkspaceChanges";
 import { SessionActionsContext } from "./sessionActions";
 import { ReplySelectionPopover, type ReplyPopoverHandle } from "./ReplySelectionPopover";
 import { WorkspaceFileTreePanel } from "./WorkspaceFileTreePanel";
 import {
+  WorkspaceRootContext,
   OpenWorkspaceFileLinkContext,
   workspaceFileTargetForLink,
   type WorkspaceFileReveal,
@@ -379,21 +381,20 @@ export function SessionPage({
 
   // Read the tree from the cache on click so file-tree refreshes don't change the
   // context value and re-render every timeline entry.
-  const openWorkspaceFileLink = useCallback((href: string) => {
+  const openWorkspaceFileLink = useCallback((href: string, mode?: "diff" | "raw") => {
     const tree = client.getQueryData<WorkspaceFileTreePayload>(workspaceFileTreeKey);
     const knownFiles = new Set(tree?.items.map((item) => item.path));
     const target = workspaceFileTargetForLink(href, window.location.origin, knownFiles, workspaceRoot);
     if (target === null) return false;
-    setSidePanel({ ...target, workspaceKey: workspaceQueryKey });
+    setSidePanel({ ...target, mode, workspaceKey: workspaceQueryKey });
     return true;
   }, [client, workspaceFileTreeKey, workspaceQueryKey, workspaceRoot]);
 
-  const changedWorkspaceFileCount = useMemo(
-    () =>
-      workspaceFileTreeSummaryQuery.data?.items.filter((item) => item.git_status != null).length
-      ?? 0,
+  const changedFiles = useMemo(
+    () => workspaceFileTreeSummaryQuery.data?.items.filter(item => item.git_status != null) ?? [],
     [workspaceFileTreeSummaryQuery.data?.items],
   );
+  const changedWorkspaceFileCount = changedFiles.length;
   const todoFilePaths = useMemo(
     () =>
       findTodoFilePaths(
@@ -1629,34 +1630,36 @@ export function SessionPage({
               onAddReply={(quote, comment) => composerRef.current?.addReplySnippet(quote, comment)}
             />
           ) : null}
-          <SessionActionsContext.Provider value={composerInputEnabled && !sessionState?.sessionEnded ? sessionActions : null}>
-            <OpenWorkspaceFileLinkContext.Provider value={openWorkspaceFileLink}>
-              <SessionTimeline
-                key={JSON.stringify([selectedRouteSessionKey, routeSubAgentId])}
-                newSession={!routeSessionId && composerInputEnabled}
-                items={displayedItems}
-                itemsVersion={displayedItemsVersion}
-                subAgents={displayedSubAgents}
-                subAgentItems={subAgentItems}
-                turnElapsedSeconds={displayedTurnElapsedSeconds}
-                turnCostUsd={displayedTurnCostUsd}
-                connection={sessionState?.connection ?? "disconnected"}
-                waitMessage={displayedWaitMessage}
-                processing={displayedProcessing}
-                parentSessionId={routeSessionId ?? sessionState?.sessionId ?? undefined}
-                showSubAgentCards={!isSubAgentRoute}
-                onForkMessage={!isSubAgentRoute ? handleForkMessage : undefined}
-                interruptingShellCallId={
-                  interruptShellToolMutation.isPending
-                    ? interruptShellToolMutation.variables
-                    : null
-                }
-                onInterruptShellTool={
-                  requestShellToolInterrupt
-                }
-              />
-            </OpenWorkspaceFileLinkContext.Provider>
-          </SessionActionsContext.Provider>
+          <WorkspaceRootContext.Provider value={workspaceRoot ?? null}>
+            <SessionActionsContext.Provider value={composerInputEnabled && !sessionState?.sessionEnded ? sessionActions : null}>
+              <OpenWorkspaceFileLinkContext.Provider value={openWorkspaceFileLink}>
+                <SessionTimeline
+                  key={JSON.stringify([selectedRouteSessionKey, routeSubAgentId])}
+                  newSession={!routeSessionId && composerInputEnabled}
+                  items={displayedItems}
+                  itemsVersion={displayedItemsVersion}
+                  subAgents={displayedSubAgents}
+                  subAgentItems={subAgentItems}
+                  turnElapsedSeconds={displayedTurnElapsedSeconds}
+                  turnCostUsd={displayedTurnCostUsd}
+                  connection={sessionState?.connection ?? "disconnected"}
+                  waitMessage={displayedWaitMessage}
+                  processing={displayedProcessing}
+                  parentSessionId={routeSessionId ?? sessionState?.sessionId ?? undefined}
+                  showSubAgentCards={!isSubAgentRoute}
+                  onForkMessage={!isSubAgentRoute ? handleForkMessage : undefined}
+                  interruptingShellCallId={
+                    interruptShellToolMutation.isPending
+                      ? interruptShellToolMutation.variables
+                      : null
+                  }
+                  onInterruptShellTool={
+                    requestShellToolInterrupt
+                  }
+                />
+              </OpenWorkspaceFileLinkContext.Provider>
+            </SessionActionsContext.Provider>
+          </WorkspaceRootContext.Provider>
           {!isSubAgentRoute && sessionState?.pendingUserQuestions?.form ? (
             <InteractionFormPanel
               key={sessionState.pendingUserQuestions.prompt_id}
@@ -1690,6 +1693,11 @@ export function SessionPage({
             </div>
           ) : (
             <>
+            {tree && !fileTreeOpen && (
+              <WorkspaceChanges files={changedFiles} onReview={path => setSidePanel({
+                path, lines: null, workspaceKey: workspaceQueryKey, mode: "diff",
+              })} />
+            )}
             <Composer
               ref={composerRef}
               branchIndicator={branchIndicator}

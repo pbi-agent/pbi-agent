@@ -8728,6 +8728,27 @@ def test_run_task_backlog_setup_failure_marks_moved_task_failed(
     assert event["payload"]["task"]["run_status"] == "failed"
 
 
+def test_web_display_keeps_native_sources_for_answer_previews() -> None:
+    from pbi_agent.models.messages import WebSearchSource
+
+    published: list[tuple[str, dict]] = []
+    display = WebDisplay(
+        publish_event=lambda event_type, payload: published.append(
+            (event_type, payload)
+        )
+    )
+    display.web_search_sources(
+        [WebSearchSource("Docs", "https://example.org", "Intro")]
+    )
+    event, payload = published[-1]
+    assert event == "tool_group_added"
+    item = payload["items"][0]
+    assert item["text"]
+    assert item["metadata"]["result"]["sources"] == [
+        {"title": "Docs", "url": "https://example.org", "snippet": "Intro"}
+    ]
+
+
 def test_web_display_wait_stop_clears_model_wait_processing() -> None:
     published: list[tuple[str, dict]] = []
     display = WebDisplay(

@@ -1,15 +1,19 @@
 import {
   BotIcon,
+  ChevronRightIcon,
   GlobeIcon,
   SearchIcon,
   SquareIcon,
   TerminalIcon,
   WrenchIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { CopyShortcut } from "../shared/CopyShortcut";
+import { CommandDiagnostics } from "./CommandDiagnostics";
+import { useState, type ReactNode } from "react";
 import { inferShellOutputLanguage } from "@/lib/code-language";
 import { cn } from "@/lib/utils";
 import type { ToolCallMetadata } from "../../types";
+import { sourceKey } from "./turnEvidence";
 import { toolFailed } from "./toolStatus";
 import { ExecutionIcon } from "./ExecutionTrace";
 import { Button } from "../ui/button";
@@ -129,27 +133,34 @@ function ShellToolResult({
       }
     >
       {error ? <ToolNotice tone="error" label="Error" value={error} /> : null}
-      <CodeOutputBlock label="Input" value={command} />
-      {tasks ? (
-        <CodeOutputBlock label="Tasks" value={tasks.map(taskSummary).join("\n")} empty="No background tasks" />
-      ) : (
-        <>
-          <CodeOutputBlock
-            label="Stdout"
-            value={stdout}
-            empty="(empty)"
-            truncated={Boolean(result?.stdout_truncated)}
-            language={stdoutLanguage}
-          />
-          <CodeOutputBlock
-            label="Stderr"
-            value={stderr}
-            empty="(empty)"
-            truncated={Boolean(result?.stderr_truncated)}
-            tone="stderr"
-          />
-        </>
+      {!tasks && !running && (stdout || stderr) && (
+        <CommandDiagnostics output={`${stdout}\n${stderr}`} cwd={cwd} failed={toolFailed(metadata)} />
       )}
+      <div data-terminal-output className="min-w-0 divide-y overflow-hidden rounded-md border bg-background">
+        <CodeOutputBlock label="Input" value={command} />
+        {tasks ? (
+          <CodeOutputBlock label="Tasks" value={tasks.map(taskSummary).join("\n")} empty="No background tasks" />
+        ) : (
+          <>
+            <CodeOutputBlock
+              label="Stdout"
+              follow={running}
+              value={stdout}
+              empty="(empty)"
+              truncated={Boolean(result?.stdout_truncated)}
+              language={stdoutLanguage}
+            />
+            <CodeOutputBlock
+              label="Stderr"
+              follow={running}
+              value={stderr}
+              empty="(empty)"
+              truncated={Boolean(result?.stderr_truncated)}
+              tone="stderr"
+            />
+          </>
+        )}
+      </div>
     </ToolCard>
   );
 }
@@ -183,7 +194,7 @@ function WebSearchToolResult({ metadata, text, running }: ToolResultProps) {
             const url = stringValue(record?.url);
             return (
               <div key={`${url ?? title}-${index}`} className="flex min-w-0 flex-col gap-0.5 rounded-md border border-border bg-background p-3 text-sm text-muted-foreground">
-                {url ? <a href={url} target="_blank" rel="noreferrer" className="truncate font-semibold text-foreground hover:text-primary">{title}</a> : <strong className="truncate font-semibold text-foreground">{title}</strong>}
+                {url && sourceKey(url) ? <a href={url} target="_blank" rel="noreferrer" className="truncate font-semibold text-foreground hover:text-primary">{title}</a> : <strong className="truncate font-semibold text-foreground">{title}</strong>}
                 {stringValue(record?.snippet) ? <span>{stringValue(record?.snippet)}</span> : null}
               </div>
             );
@@ -284,6 +295,7 @@ function OutputBlock({ label, value, empty, truncated, tone }: { label: string; 
 }
 
 function CodeOutputBlock({
+  follow,
   label,
   value,
   empty,
@@ -293,6 +305,7 @@ function CodeOutputBlock({
   tone,
 }: {
   label: string;
+  follow?: boolean;
   value: string;
   empty?: string;
   truncated?: boolean;
@@ -300,6 +313,8 @@ function CodeOutputBlock({
   path?: string;
   tone?: "stderr";
 }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const longOutput = label !== "Input" && (value.length > 1500 || value.split("\n", 13).length > 12);
   const displayValue = value && value.length > 0 ? value : empty;
   if (!displayValue) return null;
   // Skip syntax highlighting on the placeholder string so we don't request a
@@ -307,9 +322,25 @@ function CodeOutputBlock({
   const effectiveLanguage = value && value.length > 0 ? language : undefined;
   const effectivePath = value && value.length > 0 ? path : undefined;
   return (
-    <div className={cn(SECTION_CLASSES, tone === "stderr" && "border-destructive/30")} data-tool-section data-tone={tone}>
-      <span className={SECTION_LABEL_CLASSES} data-tool-section-label>{label}{truncated ? " · truncated" : ""}</span>
-      <CodeBlock value={displayValue} language={effectiveLanguage} path={effectivePath} />
+    <div data-tool-section data-tone={tone}>
+      <div className="flex min-h-7 items-center gap-2 bg-muted/40 px-2 font-mono text-xs text-muted-foreground">
+        {label === "Input" && <span aria-hidden="true" className="text-usage-emerald">$</span>}
+        {longOutput ? (
+          <button type="button" data-tool-section-label aria-expanded={!collapsed}
+            onClick={() => setCollapsed(!collapsed)} className="flex cursor-pointer items-center gap-1">
+            <ChevronRightIcon className={cn("size-3", !collapsed && "rotate-90")} aria-hidden="true" />
+            {label}{truncated ? " · truncated" : ""}
+          </button>
+        ) : (
+          <span data-tool-section-label className={tone === "stderr" && value ? "text-usage-amber" : undefined}>
+            {label}{truncated ? " · truncated" : ""}
+          </span>
+        )}
+        {value && <CopyShortcut text={value} size="icon-xs" variant="ghost" className="ml-auto" ariaLabel={`Copy ${label.toLowerCase()}`} />}
+      </div>
+      {(!longOutput || !collapsed) && (
+        <CodeBlock value={displayValue} language={effectiveLanguage} path={effectivePath} followOutput={follow} />
+      )}
     </div>
   );
 }

@@ -33,9 +33,12 @@ import {
 import { MarkdownContent } from "../shared/MarkdownContent";
 import { InteractionSurface } from "./InteractionSurface";
 import { isInteractionForm } from "../../events";
+import { CommandDiagnostics } from "./CommandDiagnostics";
+import { CopyShortcut } from "../shared/CopyShortcut";
 import { ToolResult } from "./ToolResult";
 import { toolItemStatus } from "./toolStatus";
 import { ToolImageGallery, type ToolImage } from "./ToolImageGallery";
+import { evidenceByAnswer } from "./turnEvidence";
 import { TimelineEntry } from "./TimelineEntry";
 import { SessionWelcome } from "./SessionWelcome";
 import {
@@ -1436,7 +1439,12 @@ function WorkingItemsPanel({
                   data-slot="accordion-content"
                   className={ACCORDION_CONTENT_CLASSES}
                 >
-                  <div className="pt-2 pl-4">
+                  <div className="flex min-w-0 flex-col gap-2 pt-2 pl-4">
+                    <CommandDiagnostics output={info.body} failed={backgroundStatus(info.status) === "failed"} />
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>Output</span>
+                      {info.body && <CopyShortcut text={info.body} ariaLabel="Copy background output" variant="ghost" size="icon-xs" />}
+                    </div>
                     <pre className="max-h-80 overflow-auto whitespace-pre-wrap text-xs text-muted-foreground">
                       {info.body || "(no output)"}
                     </pre>
@@ -2201,6 +2209,7 @@ function TimelineTranscript({
     () => items.filter((item) => !isGenericRetryMessageItem(item)),
     [items],
   );
+  const evidence = useMemo(() => evidenceByAnswer(visibleItems), [visibleItems]);
   const visibleItemsChangeKey = useMemo(
     () => visibleItems.map(timelineItemChangeKey).join("\n"),
     [visibleItems],
@@ -2465,6 +2474,7 @@ function TimelineTranscript({
                 >
                   <TimelineEntry
                     item={unit.item}
+                    evidence={evidence.get(unit.item.itemId)}
                     subAgentTitle={
                       unit.item.subAgentId
                         ? subAgents[unit.item.subAgentId]?.title
