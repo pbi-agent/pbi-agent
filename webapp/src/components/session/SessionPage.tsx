@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -249,6 +249,27 @@ const CHANGE_DOT_CLASS =
 
 type SidePanel = "files" | WorkspaceFileReveal | "background" | "terminal" | "todo" | null;
 
+// Keep the outgoing view mounted only while its width is transitioning.
+function useSidePanelTransition(visiblePanel: SidePanel) {
+  const elementRef = useRef<HTMLDivElement>(null);
+  const [renderedPanel, setRenderedPanel] = useState(visiblePanel);
+  if (visiblePanel !== null && visiblePanel !== renderedPanel) {
+    setRenderedPanel(visiblePanel);
+  }
+
+  useLayoutEffect(() => {
+    if (visiblePanel !== null || renderedPanel === null) return;
+    const animations = elementRef.current?.getAnimations?.() ?? [];
+    let cancelled = false;
+    void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+      if (!cancelled) setRenderedPanel(null);
+    });
+    return () => { cancelled = true; };
+  }, [visiblePanel, renderedPanel]);
+
+  return { renderedPanel, elementRef };
+}
+
 function isFilesSidePanel(panel: SidePanel): boolean {
   return panel === "files" || (panel !== null && typeof panel === "object");
 }
@@ -289,7 +310,6 @@ export function SessionPage({
   const [sidePanel, setSidePanel] = useState<SidePanel>(
     () => (useTerminalStore.getState().open ? "terminal" : null),
   );
-  const fileReveal = typeof sidePanel === "object" ? sidePanel : null;
   const fileTreeOpen = isFilesSidePanel(sidePanel);
   const backgroundPanelOpen = sidePanel === "background";
   const terminalPanelOpen = sidePanel === "terminal";
@@ -1761,9 +1781,10 @@ export function SessionPage({
   const sidePanelVisible =
     sidePanel !== null
     && (fileTreeOpen || terminalPanelOpen || todoPanelOpen || !isSubAgentRoute);
-  const sidePanelExpansion = useExpandableSidePanel<SidePanel>(
-    sidePanelVisible ? sidePanel : null,
-  );
+  const visiblePanel = sidePanelVisible ? sidePanel : null;
+  const sidePanelExpansion = useExpandableSidePanel(visiblePanel);
+  const { renderedPanel, elementRef } = useSidePanelTransition(visiblePanel);
+  const fileReveal = typeof renderedPanel === "object" ? renderedPanel : null;
 
   return (
     <AppSidebarLayout>
@@ -1780,6 +1801,7 @@ export function SessionPage({
             side panel never remounts it (which would drop composer state). */}
         <ResizablePanelGroup
           direction="horizontal"
+          data-session-split={sidePanelVisible ? "open" : "closed"}
           className="min-h-0 flex-1 overflow-hidden"
         >
           <ResizablePanel
@@ -1791,25 +1813,27 @@ export function SessionPage({
           >
             {sessionPanel}
           </ResizablePanel>
-          {sidePanelVisible ? (
+          {renderedPanel !== null ? (
             <>
-            <ResizableHandle withHandle />
+            <ResizableHandle withHandle disabled={!sidePanelVisible} />
             <ResizablePanel
               id="session-files"
+              elementRef={elementRef}
+              inert={!sidePanelVisible}
               panelRef={sidePanelExpansion.panelRef}
               defaultSize="50%"
               minSize="25%"
             >
-              {fileTreeOpen ? (
+              {isFilesSidePanel(renderedPanel) ? (
                 <WorkspaceFileTreePanel
                   key={workspaceQueryKey}
                   workspaceKey={workspaceQueryKey}
                   fileReveal={fileReveal?.workspaceKey === workspaceQueryKey ? fileReveal : null}
                   onClose={() => setFileTreeOpen(false)}
                 />
-              ) : terminalPanelOpen ? (
+              ) : renderedPanel === "terminal" ? (
                 <TerminalPanel onClose={() => setSidePanel(null)} />
-              ) : todoPanelOpen ? (
+              ) : renderedPanel === "todo" ? (
                 <TodoPanel
                   paths={todoFilePaths}
                   workspaceKey={workspaceQueryKey}

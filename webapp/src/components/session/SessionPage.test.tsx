@@ -982,6 +982,30 @@ describe("SessionPage", () => {
     }
   });
 
+  it("keeps the right panel through exit and cancels cleanup on reopen", async () => {
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions/session-1");
+    await user.click(await screen.findByRole("button", { name: "Open background tasks" }));
+    const panel = screen.getByTestId("session-files");
+    let finish!: () => void;
+    const finished = new Promise<void>(resolve => { finish = resolve; });
+    Object.defineProperty(panel, "getAnimations", { value: () => [{ finished }] });
+
+    await user.click(screen.getByRole("button", { name: "Close background tasks" }));
+    expect(panel).toBeInTheDocument();
+    expect(panel).toHaveAttribute("inert");
+    expect(panel.parentElement).toHaveAttribute("data-session-split", "closed");
+
+    await user.click(screen.getByRole("button", { name: "Open terminal" }));
+    await act(async () => {
+      finish();
+      await finished;
+    });
+    expect(panel).toBeInTheDocument();
+    expect(panel).not.toHaveAttribute("inert");
+    expect(panel.parentElement).toHaveAttribute("data-session-split", "open");
+  });
+
   it("expands and restores the background tasks panel without remounting the chat", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");

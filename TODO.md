@@ -1,10 +1,1 @@
-- [x] Review and summarize shadcn Chat documentation
-- [x] Evaluate standalone MessageScroller adoption
-- [x] Integrate and validate standalone MessageScroller
-- [x] Jump to messages and reopen saved conversations at last question
-- [x] Move message navigation into chat with subtle hover and focus controls
-- [x] Fix new prompt anchoring in existing threads
-- [x] Clear scrollbar from message navigator
-- [x] Implement message consistency, suggestions and Trace execution timeline
-- [x] Fit command metadata, status and controls into a single row
-- [x] Implement developer results, change summary and attributed research sources
+- [x] Match right sidebar transitions to left sidebar and validate

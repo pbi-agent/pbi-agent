@@ -263,3 +263,25 @@
   }
 }
 
+
+/* The split library sizes siblings with complementary flex-grow percentages.
+   Match the app sidebar's Tailwind transition, except during manual resizing. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-session-split]:not(:has(> [data-separator="active"])) > [data-panel] {
+    transition: flex-grow var(--default-transition-duration) var(--default-transition-timing-function);
+  }
+
+  [data-session-split="closed"] > #session-main {
+    flex-grow: 100 !important;
+  }
+
+  [data-session-split="closed"] > #session-files {
+    flex-grow: 0 !important;
+  }
+
+  @starting-style {
+    [data-session-split] > #session-files {
+      flex-grow: 0 !important;
+    }
+  }
+}

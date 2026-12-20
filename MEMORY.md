@@ -79,3 +79,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Shared composer/sent token colors, added draft suggestions and turn replies, and unified execution rows on Trace. Chrome fixture checked 375/990px; 1,055 web tests, lint, typecheck and build passed. [verified 2026-12-20]
 - Command headers omit default cwd and keep parameters, status and Stop inline. Chrome verified 250/375/1100px, 1,056 web tests, lint, typecheck and build passed. [verified 2026-12-20]
 - Added terminal diagnostics, workspace change review, patch-only turn files and source previews for matching links. Chrome 320/960px, Python 2,694 passed/11 skipped, web 1,065 passed, static checks and build passed. [verified 2026-12-20]
+
+- Matched session right panels to the app sidebar transition; frontend suite, reopen regression, lint, typecheck and bundle build passed. [verified 2026-12-20]
