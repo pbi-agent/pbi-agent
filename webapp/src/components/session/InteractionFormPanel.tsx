@@ -17,7 +17,7 @@ type Value = Values[string];
 function initialValue(field: FormField): Value {
   if (field.default != null) return field.default;
   if (field.kind === "toggle") return false;
-  if (field.kind === "multi") return [];
+  if (field.kind === "multi" || field.selectable) return [];
   return "";
 }
 
@@ -121,7 +121,7 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
     if (isSubmitting) return;
     const values: Values = {};
     for (const field of form.fields) {
-      if (field.kind in displayComponents) continue;
+      if (field.kind in displayComponents && !field.selectable) continue;
       const value = draft[field.id];
       if ((typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length)) {
         if (field.required === false) continue;

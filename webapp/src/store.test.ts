@@ -1613,3 +1613,17 @@ it("retains structured forms from live session events", () => {
   expect(parseSseEvent(JSON.stringify(event))).toEqual(event);
   expect(reduceSessionEvent(createEmptySessionState("session-1"), event).state.pendingUserQuestions).toEqual(payload);
 });
+
+it("accepts a selectable table as the only input but not as a display", () => {
+  const field = {
+    id: "fixes", kind: "table", selectable: true, label: "Fixes",
+    options: ["ID", "File"], rows: [["A", "app.py"]],
+  };
+  const form = { title: "Review", fields: [field] };
+  const payload = { prompt_id: "table-1", questions: [], form };
+  const event = makeEvent({ type: "user_questions_requested", payload });
+  expect(parseSseEvent(JSON.stringify(event))).toEqual(event);
+  expect(reduceSessionEvent(createEmptySessionState("session-1"), event).state.pendingUserQuestions).toEqual(payload);
+  const invalid = { ...event, payload: { ...payload, form: { ...form, mode: "display" } } };
+  expect(parseSseEvent(JSON.stringify(invalid))).toBeNull();
+});

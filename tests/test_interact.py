@@ -149,3 +149,35 @@ def test_help_returns_valid_examples_without_prompting(topic):
     result = handle({"help": topic}, ToolContext(display=display))
     assert InteractionForm.model_validate(result["example"]).mode == topic
     assert display.pending_question_prompt_payload() is None
+
+
+@pytest.mark.parametrize("bad", [[], ["unknown"], ["api.py", "api.py"], "api.py"])
+def test_selectable_table_validates_ids(bad):
+    table = dict(TABLE, selectable=True, default=["api.py"])
+    form = InteractionForm.model_validate(dict(title="Review", fields=[table]))
+    form.validate_response(
+        FormResponse(status="submitted", values={"coverage": ["api.py"]})
+    )
+    with pytest.raises(ValueError):
+        form.validate_response(
+            FormResponse(status="submitted", values={"coverage": bad})
+        )
+
+
+def test_table_selection_contract():
+    table = dict(TABLE, selectable=True)
+    for field in [
+        dict(table, rows=[["a", "10"], ["a", "20"]]),
+        dict(table, default=["unknown"]),
+        dict(FIELDS[0], selectable=True),
+    ]:
+        with pytest.raises(ValueError):
+            InteractionForm.model_validate(dict(title="Bad", fields=[field]))
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(title="Bad", mode="display", fields=[table])
+        )
+    form = InteractionForm.model_validate(
+        dict(title="Review", fields=[dict(table, required=False)])
+    )
+    form.validate_response(FormResponse(status="submitted", values={}))

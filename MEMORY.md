@@ -45,3 +45,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Unified web input and display in `interact`; display returns an immediate result. Mock session replay tested success and failure across turns; Python 2,642 passed/11 skipped, web 1,014 passed, static checks and both builds passed. [verified 2026-12-20]
 - Added concise reply and display guidance; interleaved shell/card timeline cases passed (100 frontend tests, 2 provider replay tests, static checks). [verified 2026-12-20]
 - Added interact selection rules to the model-facing description; 41 interaction tests and Python static checks passed. [verified 2026-12-20]
+- Selectable input tables use unique first-column IDs and preserve hidden selections on filtering. Python 2,647 passed/11 skipped; live event regression, static checks and production bundle references passed. [verified 2026-12-20]

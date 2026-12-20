@@ -33,14 +33,17 @@ class FormField(FormModel):
     required: bool = True
     options: list[Label] | None = Field(default=None, min_length=1, max_length=30)
     default: FormValue | None = None
+    selectable: bool = False
     rows: list[list[Label]] | None = Field(default=None, min_length=1, max_length=100)
 
     @property
     def read_only(self) -> bool:
-        return self.kind in DISPLAY_KINDS
+        return self.kind in DISPLAY_KINDS and not self.selectable
 
     @model_validator(mode="after")
     def check_definition(self) -> Self:
+        if self.selectable and self.kind != "table":
+            raise ValueError("Only tables support selectable.")
         if self.kind == "text" and self.options:
             if len(self.options) != 3:
                 raise ValueError("Use exactly three suggestions for text fields.")
@@ -52,11 +55,18 @@ class FormField(FormModel):
             if (
                 not self.rows
                 or any(len(row) != len(self.options or []) for row in self.rows)
-                or self.default is not None
+                or (not self.selectable and self.default is not None)
             ):
                 raise ValueError(
-                    "Table requires rows matching column options and no default."
+                    "Table rows must match headers; only selectable tables accept defaults."
                 )
+            if self.selectable:
+                if len({row[0] for row in self.rows}) != len(self.rows):
+                    raise ValueError(
+                        "Selectable table first-column IDs must be unique."
+                    )
+                if self.default is not None:
+                    self.validate_value(self.default, submitting=False)
         elif self.rows is not None:
             raise ValueError("Only tables accept rows.")
         elif self.read_only:
@@ -82,12 +92,15 @@ class FormField(FormModel):
         match self.kind:
             case "single":
                 valid = isinstance(value, str) and value in (self.options or [])
-            case "multi":
+            case "multi" | "table" if not self.read_only:
+                choices = (
+                    [row[0] for row in self.rows] if self.rows else self.options or []
+                )
                 valid = (
                     isinstance(value, list)
                     and (not required or bool(value))
                     and len(value) == len(set(value))
-                    and set(value).issubset(self.options or [])
+                    and set(value).issubset(choices)
                 )
             case "toggle":
                 valid = isinstance(value, bool)

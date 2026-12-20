@@ -83,16 +83,23 @@ function isReplayReason(value: unknown): boolean {
 const displayKinds = ["note", "metric", "progress", "table"];
 const inputKinds = ["single", "multi", "text", "textarea", "number", "toggle"];
 
+function editableField(field: unknown): boolean {
+  return isRecord(field) && isString(field.kind)
+    && (inputKinds.includes(field.kind) || (field.kind === "table" && field.selectable === true));
+}
+
 export function isInteractionForm(value: unknown): value is InteractionForm {
   return isRecord(value) && isString(value.title)
     && (value.description == null || isString(value.description))
     && Array.isArray(value.fields) && value.fields.length > 0 && value.fields.length <= 12
     && (value.mode === undefined || value.mode === "input" || value.mode === "display")
-    && (value.mode === "display" || value.fields.some((f) => isRecord(f) && isString(f.kind) && inputKinds.includes(f.kind)))
+    && (value.mode === "display" || value.fields.some(editableField))
     && value.fields.every((field) => isRecord(field) && isString(field.id) && isString(field.label)
       && isString(field.kind) && (displayKinds.includes(field.kind) || (value.mode !== "display" && inputKinds.includes(field.kind)))
+      && (field.selectable === undefined || field.selectable === false
+        || (field.selectable === true && field.kind === "table" && value.mode !== "display"))
       && (field.kind !== "table" || (Array.isArray(field.rows) && field.rows.length <= 100
-        && field.rows.every((row) => Array.isArray(row) && row.every(isString))))
+        && field.rows.every((row) => Array.isArray(row) && row.length > 0 && row.every(isString))))
       && (field.options == null || (Array.isArray(field.options) && field.options.every(isString)))
       && (field.default == null || isString(field.default) || typeof field.default === "number"
         || typeof field.default === "boolean" || (Array.isArray(field.default) && field.default.every(isString))));

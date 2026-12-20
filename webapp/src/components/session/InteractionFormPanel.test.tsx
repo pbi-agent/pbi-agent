@@ -54,3 +54,25 @@ it("combines display components with inputs without submitting report data", asy
   await userEvent.click(screen.getByText("Continue"));
   expect(respond).toHaveBeenCalledWith({ status: "submitted", values: { test: true } });
 });
+
+it("selects visible rows without losing filtered defaults and submits IDs only", async () => {
+  const respond = vi.fn();
+  const user = userEvent.setup();
+  render(<InteractionFormPanel form={{ title: "Review", fields: [
+    { id: "fixes", kind: "table", selectable: true, label: "Findings", options: ["ID", "Severity"],
+      rows: [["A", "High"], ["B", "Low"], ["C", "High"]], default: ["B"] },
+  ] }} onRespond={respond} isSubmitting={false} />);
+  const filter = screen.getByRole("searchbox");
+  await user.type(filter, "high{enter}");
+  expect(respond).not.toHaveBeenCalled();
+  expect(screen.queryByText("B")).toBeNull();
+  const bulk = screen.getByRole("checkbox", { name: /Select visible/ });
+  await user.click(bulk);
+  expect(screen.getByText("3 of 3 selected")).toBeVisible();
+  await user.click(bulk);
+  await user.click(screen.getByRole("checkbox", { name: "Select A" }));
+  await user.clear(filter);
+  expect(screen.getByRole("checkbox", { name: "Select B" })).toBeChecked();
+  await user.click(screen.getByText("Continue"));
+  expect(respond).toHaveBeenCalledWith({ status: "submitted", values: { fixes: ["A", "B"] } });
+});

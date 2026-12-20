@@ -13,15 +13,17 @@ class FormDisplay(Protocol):
 
 _HELP = {
     "input": {
-        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use single for one choice, multi for a list. A text field can suggest three options while accepting a custom answer.",
+        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use single for one choice, multi for a list. A text field can suggest three options while accepting a custom answer. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs.",
         "example": {
             "title": "Plan",
             "fields": [
                 {
                     "id": "scope",
-                    "kind": "multi",
+                    "kind": "table",
+                    "selectable": True,
                     "label": "Include",
-                    "options": ["API", "Tests"],
+                    "options": ["Task", "Effort"],
+                    "rows": [["API", "Medium"], ["Tests", "Low"]],
                     "default": ["Tests"],
                 }
             ],
@@ -92,6 +94,10 @@ SPEC = ToolSpec(
                             "minItems": 1,
                             "maxItems": 30,
                             "description": "Single/multi choices, three optional text suggestions, or table headers.",
+                        },
+                        "selectable": {
+                            "type": "boolean",
+                            "description": "Input tables only: select multiple unique first-column IDs.",
                         },
                         "rows": {
                             "type": "array",

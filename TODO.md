@@ -5,3 +5,4 @@
 - [x] Evaluate showcase session and verify display tool replay
 - [x] Add brevity and display guidance; test single and repeated displays across shell calls
 - [x] Explain when to choose input, display or plain text in interact description
+- [x] Add selectable tables to interact input and verify selection across filters
