@@ -1,1 +1,3 @@
-- [x] Make chart categories and bar values responsive
+- [x] Pretty-print Run Detail JSON and validate web UI
+- [x] Improve Run Detail JSON contrast
+- [x] Give Run Detail payloads full width

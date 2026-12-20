@@ -14,6 +14,9 @@ import {
 import { fetchRunDetail, fetchRunEvent } from "../../api";
 import type { ObservabilityEventSummary, RunDetail, RunSession } from "../../types";
 import { Button } from "../ui/button";
+import jsonStyles from "./RunJson.module.css";
+import { RunJson } from "./RunJson";
+import { CodeBlock } from "../ui/code-block";
 import { Separator } from "../ui/separator";
 import { FormDialog } from "../ui/form-dialog";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
@@ -467,6 +470,22 @@ function hasContent(value: unknown): boolean {
   return typeof value !== "object" || Object.keys(value).length > 0;
 }
 
+function formatPayload(value: unknown) {
+  if (typeof value !== "string") {
+    const text = JSON.stringify(value, null, 2);
+    return { text, copyText: text, language: "json" };
+  }
+  if (/^\s*[{[]/.test(value)) {
+    try {
+      const text = JSON.stringify(JSON.parse(value), null, 2);
+      return { text, copyText: value, language: "json" };
+    } catch {
+      // Tool output can start with a bracket or contain truncated JSON.
+    }
+  }
+  return { text: value, copyText: value, language: undefined };
+}
+
 function PayloadSection({
   label,
   value,
@@ -476,18 +495,16 @@ function PayloadSection({
   value: unknown;
   variant?: "error";
 }) {
-  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  const { text, copyText, language } = useMemo(() => formatPayload(value), [value]);
 
   return (
     <div data-variant={variant} className="group/payload flex min-w-0 flex-col gap-1">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <div className="relative min-w-0 rounded-md border border-border bg-muted group-data-[variant=error]/payload:border-destructive/40 group-data-[variant=error]/payload:bg-destructive/10">
-        <pre className="max-h-80 overflow-auto p-3 pr-12 font-mono text-xs leading-normal break-words whitespace-pre-wrap text-foreground">
-          {text}
-        </pre>
-        <div className="absolute top-2 right-2">
-          <CopyShortcut text={text} ariaLabel={`Copy ${label}`} />
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <CopyShortcut text={copyText} ariaLabel={`Copy ${label}`} />
+      </div>
+      <div className={`min-w-0 rounded-md border border-border ${language ? jsonStyles.panel : "bg-muted"} group-data-[variant=error]/payload:border-destructive/40 group-data-[variant=error]/payload:bg-destructive/10`}>
+        {language ? <RunJson text={text} /> : <CodeBlock value={text} className="max-h-80" />}
       </div>
     </div>
   );

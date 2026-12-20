@@ -342,7 +342,8 @@ describe("RunDetailModal", () => {
   it("loads a span's payloads on demand and copies them", async () => {
     const user = userEvent.setup();
     const writeText = mockClipboardWrite();
-    const toolInput = { command: "echo hi" };
+    const toolInput = { command: 'echo "hi": 42', retries: 3 };
+    const output = '[{"ok":true}]';
     const toolEvent = makeEvent({
       step_index: 4,
       event_type: "tool_call",
@@ -355,7 +356,7 @@ describe("RunDetailModal", () => {
       events: [toolEvent],
     });
     mockFetchRunEvent.mockResolvedValue(
-      withPayloads(toolEvent, { tool_input: toolInput, tool_output: "done", metadata: {} }),
+      withPayloads(toolEvent, { tool_input: toolInput, tool_output: output, response_payload: "[partial", metadata: {} }),
     );
 
     renderWithProviders(<RunDetailModal runSessionId="run-1" onClose={vi.fn()} scope="global" />);
@@ -369,6 +370,14 @@ describe("RunDetailModal", () => {
     expect(mockFetchRunEvent).toHaveBeenCalledWith("run-1", 4, "global");
     expect(screen.queryByText("Metadata")).not.toBeInTheDocument();
 
+    const blocks = document.querySelectorAll('[data-language="json"]');
+    expect(blocks[0].textContent).toBe(JSON.stringify(toolInput, null, 2));
+    expect(blocks[1].textContent).toBe(JSON.stringify([{ ok: true }], null, 2));
+    expect(blocks[0].querySelector('[data-token="key"]')).toHaveTextContent('"command"');
+    expect(blocks[0].querySelector('[data-token="string"]')?.textContent).toBe(JSON.stringify(toolInput.command));
+    expect(blocks[0].querySelector('[data-token="literal"]')).toHaveTextContent("3");
+    expect(blocks[1].querySelector('[data-token="literal"]')).toHaveTextContent("true");
+    expect(screen.getByText("[partial")).toBeInTheDocument();
     expect(copyInput).toHaveAttribute("data-copy-status", "idle");
     expect(copyOutput).toHaveAttribute("data-copy-status", "idle");
 
@@ -377,7 +386,7 @@ describe("RunDetailModal", () => {
 
     await waitFor(() => {
       expect(writeText).toHaveBeenNthCalledWith(1, JSON.stringify(toolInput, null, 2));
-      expect(writeText).toHaveBeenNthCalledWith(2, "done");
+      expect(writeText).toHaveBeenNthCalledWith(2, output);
     });
   });
 

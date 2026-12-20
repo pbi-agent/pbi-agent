@@ -58,3 +58,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Interactive mode now uses a dashboard toggle and `interact.prompt_usage` for visual reports. Verified on/off prompts, 321 focused Python tests, 1,036 web tests, static checks and bundle build. [verified 2026-12-20]
 - Simplified interactive mode tooltip to explain tailored forms and visuals. Toggle test and web build passed. [verified 2026-12-20]
 - Added responsive bar/line categories and bar values. Chromium resize checks, 1,038 web tests, final chart tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Run Detail uses CodeBlock for highlighted, indented JSON including serialized objects and arrays; original copy behavior preserved. 1,038 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Run Detail JSON now uses RunJson with high-contrast tokens, line numbers and indentation guides. Verified dark rendering and long-line wrapping in Chrome. [verified 2026-12-20]
+- Moved Run Detail copy buttons to section headers. Confirmed rebuilt payload panels omit the reserved right column. [verified 2026-12-20]
