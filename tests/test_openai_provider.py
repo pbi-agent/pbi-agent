@@ -1031,7 +1031,7 @@ def test_openai_provider_keeps_ask_user_ui_only_by_default() -> None:
     ui_tool_names = {tool["name"] for tool in provider._tools if "name" in tool}
 
     assert not default_tool_names
-    assert ui_tool_names == {"ask_user"}
+    assert ui_tool_names == {"ask_user", "ask_form"}
 
 
 def test_openai_provider_hides_web_tools_when_not_selected() -> None:

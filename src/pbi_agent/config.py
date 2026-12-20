@@ -33,6 +33,7 @@ from pbi_agent.models.capabilities import reasoning_capabilities_for_model
 from pbi_agent.models.messages import context_window_for_model
 from pbi_agent.tools.availability import (
     CONFIGURABLE_TOOL_NAMES,
+    UI_ONLY_TOOL_NAMES,
 )
 
 DEFAULT_RESPONSES_URL = "https://api.openai.com/v1/responses"
@@ -602,9 +603,10 @@ def validate_allowed_tools(
     unknown_tools = sorted(set(allowed_tools or ()) - CONFIGURABLE_TOOL_NAMES)
     if unknown_tools:
         allowed = ", ".join(sorted(CONFIGURABLE_TOOL_NAMES))
+        interactive = sorted(UI_ONLY_TOOL_NAMES.intersection(unknown_tools))
         hint = (
-            " Remove ask_user and use Interactive mode in chat instead."
-            if "ask_user" in unknown_tools
+            f" Remove {', '.join(interactive)} and use Interactive mode in chat instead."
+            if interactive
             else ""
         )
         raise ConfigError(

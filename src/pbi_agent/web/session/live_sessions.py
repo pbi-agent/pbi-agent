@@ -22,6 +22,7 @@ from pbi_agent.config import (
 from pbi_agent.display.protocol import QueuedInput, UserQuestionAnswer
 from pbi_agent.extensions import find_extension_for_slash
 from pbi_agent.media import load_workspace_image
+from pbi_agent.models.forms import FormResponse
 from pbi_agent.models.messages import ImageAttachment
 from pbi_agent.session_store import (
     KANBAN_RUN_STATUS_RUNNING,
@@ -548,6 +549,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         *,
         prompt_id: str,
         answers: list[dict[str, Any]],
+        form_response: FormResponse | None = None,
     ) -> dict[str, Any]:
         live_session = self._require_live_session(live_session_id)
         if live_session.status == "ended":
@@ -609,6 +611,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         live_session.display.submit_question_response(
             prompt_id=prompt_id,
             answers=parsed_answers,
+            form_response=form_response,
         )
         return self._serialize_live_session(live_session)
 
@@ -618,6 +621,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         *,
         prompt_id: str,
         answers: list[dict[str, Any]],
+        form_response: FormResponse | None = None,
     ) -> dict[str, Any]:
         live_session = self._find_live_session_for_saved_session(session_id)
         if live_session is None:
@@ -626,6 +630,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
             live_session.live_session_id,
             prompt_id=prompt_id,
             answers=answers,
+            form_response=form_response,
         )
 
     def interrupt_live_session(self, live_session_id: str) -> dict[str, Any]:

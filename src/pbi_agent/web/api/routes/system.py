@@ -391,6 +391,7 @@ def submit_session_question_response(
         session = manager.submit_saved_session_question_response(
             session_id,
             prompt_id=request.prompt_id,
+            form_response=request.form_response,
             answers=[answer.model_dump() for answer in request.answers],
         )
     except KeyError as exc:

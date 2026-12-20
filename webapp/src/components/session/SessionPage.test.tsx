@@ -1785,7 +1785,7 @@ describe("SessionPage", () => {
 
     const tooltip = await screen.findByRole("tooltip");
     expect(tooltip).toHaveTextContent(
-      "Interactive mode off. Let the agent ask questions and offer choices. Shift+Tab to enable.",
+      "Interactive mode off. Let the agent ask questions and show forms. Shift+Tab to enable.",
     );
     expect(tooltip.closest("[data-app-tooltip]")).not.toBeNull();
 
@@ -1798,7 +1798,7 @@ describe("SessionPage", () => {
     await user.unhover(toggle);
     await user.hover(enabledToggle);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Interactive mode on. The agent can ask questions and offer choices. Shift+Tab to disable.",
+      "Interactive mode on. The agent can ask questions and show forms. Shift+Tab to disable.",
     );
   });
 
@@ -4870,7 +4870,7 @@ describe("SessionPage", () => {
     });
   });
 
-  it("submits hydrated pending questions through the saved-session endpoint", async () => {
+  it.each(["questions", "form"])("submits hydrated pending %s through the saved-session endpoint", async (kind) => {
     const user = userEvent.setup();
 
     vi.mocked(fetchSessionDetail).mockResolvedValue({
@@ -4892,7 +4892,11 @@ describe("SessionPage", () => {
         turn_usage: null,
         session_ended: false,
         fatal_error: null,
-        pending_user_questions: {
+        pending_user_questions: kind === "form" ? {
+          prompt_id: "form-1",
+          questions: [],
+          form: { title: "Configure", fields: [{ id: "docs", kind: "toggle", label: "Include docs" }] },
+        } : {
           prompt_id: "ask-1",
           questions: [
             {
@@ -4911,6 +4915,14 @@ describe("SessionPage", () => {
 
     renderSessionRoute("/sessions/session-1");
 
+    if (kind === "form") {
+      await user.click(await screen.findByRole("switch", { name: "Include docs" }));
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+      await waitFor(() => expect(submitSessionQuestionResponse).toHaveBeenCalledWith("session-1", {
+        prompt_id: "form-1", answers: [], form_response: { status: "submitted", values: { docs: true } },
+      }));
+      return;
+    }
     expect(await screen.findByText("Assistant needs your input")).toBeInTheDocument();
     expect(screen.getByText("Which API style should I use?")).toBeInTheDocument();
 

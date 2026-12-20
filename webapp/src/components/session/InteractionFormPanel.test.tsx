@@ -1,0 +1,45 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+
+import type { InteractionForm } from "../../api-types.generated";
+import { InteractionFormPanel } from "./InteractionFormPanel";
+
+const form: InteractionForm = {
+  title: "Configure project",
+  fields: [
+    { id: "lang", kind: "single", label: "Language", options: ["Python", "TS"], default: "TS" },
+    { id: "tests", kind: "multi", label: "Tests", options: ["Unit", "E2E"] },
+    { id: "docs", kind: "toggle", label: "Docs", default: true },
+    { id: "count", kind: "number", label: "Count" },
+    { id: "name", kind: "text", label: "Name" },
+    { id: "notes", kind: "textarea", label: "Notes", required: false },
+  ],
+};
+
+it("requires a selection and preserves numeric zero and false in submitted values", async () => {
+  const user = userEvent.setup();
+  const respond = vi.fn();
+  render(<InteractionFormPanel form={form} onRespond={respond} isSubmitting={false} />);
+  expect(screen.getByRole("combobox")).toHaveTextContent("TS");
+  await user.type(screen.getByLabelText("Count"), "0");
+  await user.type(screen.getByLabelText("Name"), "Demo");
+  await user.click(screen.getByRole("switch"));
+  await user.click(screen.getByText("Continue"));
+  expect(screen.getByRole("alert")).toHaveTextContent("Tests is required");
+  expect(respond).not.toHaveBeenCalled();
+  await user.click(screen.getByLabelText("Unit"));
+  await user.click(screen.getByText("Continue"));
+  expect(respond).toHaveBeenCalledWith({
+    status: "submitted", values: { lang: "TS", tests: ["Unit"], docs: false, count: 0, name: "Demo" },
+  });
+});
+
+it("cancels without sending draft answers", async () => {
+  const user = userEvent.setup();
+  const respond = vi.fn();
+  render(<InteractionFormPanel form={form} onRespond={respond} isSubmitting={false} />);
+  await user.type(screen.getByLabelText(/Notes/), "draft");
+  await user.click(screen.getByText("Cancel"));
+  expect(respond).toHaveBeenCalledWith({ status: "cancelled" });
+});

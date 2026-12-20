@@ -1,5 +1,7 @@
 import { create } from "zustand";
 
+import { isInteractionForm } from "./events";
+
 import type {
   ImageAttachment,
   LiveSession,
@@ -186,6 +188,7 @@ function readPendingUserQuestions(value: unknown): PendingUserQuestions | null {
   const record = value as Record<string, unknown>;
   const promptId = readString(record.prompt_id);
   if (!promptId || !Array.isArray(record.questions)) return null;
+  if (isInteractionForm(record.form)) return { prompt_id: promptId, questions: [], form: record.form };
   const questions = record.questions.flatMap((rawQuestion) => {
     if (!rawQuestion || typeof rawQuestion !== "object") return [];
     const questionRecord = rawQuestion as Record<string, unknown>;

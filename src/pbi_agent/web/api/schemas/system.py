@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from pbi_agent.models.forms import FormResponse, InteractionForm
 from pbi_agent.web.api.deps import NonEmptyString
 from pbi_agent.web.api.schemas.common import ImageAttachmentModel, RuntimeSummaryModel
 from pbi_agent.web.api.schemas.tasks import BoardStageModel, TaskRecordModel
@@ -277,6 +278,7 @@ class PendingUserQuestionModel(BaseModel):
 class PendingUserQuestionsModel(BaseModel):
     prompt_id: str
     questions: list[PendingUserQuestionModel]
+    form: InteractionForm | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class UsageSnapshotModel(BaseModel):
@@ -398,6 +400,7 @@ class QuestionAnswerRequest(BaseModel):
 
 class SubmitQuestionResponseRequest(BaseModel):
     prompt_id: str
+    form_response: FormResponse | None = None
     answers: list[QuestionAnswerRequest] = Field(default_factory=list)
 
 

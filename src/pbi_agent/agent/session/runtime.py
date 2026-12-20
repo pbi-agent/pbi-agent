@@ -2007,7 +2007,10 @@ def _run_tool_iterations(
                 )
             effective_max_workers = (
                 1
-                if any(call.name == "ask_user" for call in response.function_calls)
+                if any(
+                    call.name in INTERACTIVE_ONLY_TOOLS
+                    for call in response.function_calls
+                )
                 else max_workers
             )
             tool_result_items, loop_errors = provider.execute_tool_calls(

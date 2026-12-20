@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import queue
 import threading
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -29,6 +30,7 @@ from pbi_agent.display.protocol import (
     QueuedRuntimeChange,
     UserQuestionAnswer,
 )
+from pbi_agent.models.forms import FormResponse, InteractionForm
 from pbi_agent.models.messages import TokenUsage, WebSearchSource
 from pbi_agent.session_store import MessageRecord
 
@@ -469,13 +471,16 @@ class _SubAgentContext:
 
 
 @dataclass(slots=True)
-class PendingUserQuestionsPrompt:
+class PendingInteraction:
     prompt_id: str
     questions: list[PendingUserQuestion]
+    form: InteractionForm | None = None
+    response: list[UserQuestionAnswer] | FormResponse | None = None
 
     def to_payload(self) -> dict[str, Any]:
         return {
             "prompt_id": self.prompt_id,
+            **({"form": self.form.model_dump(exclude_none=True)} if self.form else {}),
             "questions": [
                 {
                     "question_id": question.question_id,
@@ -1405,11 +1410,9 @@ class WebDisplay(_EventDisplayBase):
         )
         self._checkpoint_follow_up_queue: queue.Queue[QueuedInput] = queue.Queue()
         self._input_event = threading.Event()
-        self._question_response_queue: queue.Queue[list[UserQuestionAnswer]] = (
-            queue.Queue()
-        )
+        self._prompt_lock = threading.Lock()
         self._question_response_event = threading.Event()
-        self._pending_question_prompt: PendingUserQuestionsPrompt | None = None
+        self._pending_question_prompt: PendingInteraction | None = None
         self._prompt_counter = 0
         self._shutdown = threading.Event()
         self._interrupt = threading.Event()
@@ -1785,33 +1788,43 @@ class WebDisplay(_EventDisplayBase):
         if not questions:
             raise ValueError("ask_user requires at least one question.")
         self._prompt_counter += 1
-        prompt = PendingUserQuestionsPrompt(
+        prompt = PendingInteraction(
             prompt_id=f"ask-{self._prompt_counter}",
             questions=list(questions),
         )
-        self._pending_question_prompt = prompt
-        self._publish("user_questions_requested", prompt.to_payload())
+        response = self._request_interaction(prompt)
+        assert isinstance(response, list)
+        return response
+
+    def ask_form(self, form: InteractionForm) -> dict[str, Any]:
+        prompt = PendingInteraction(f"form-{uuid.uuid4().hex}", [], form)
+        response = self._request_interaction(prompt)
+        assert isinstance(response, FormResponse)
+        return response.model_dump(exclude_unset=True)
+
+    def _request_interaction(
+        self, prompt: PendingInteraction
+    ) -> list[UserQuestionAnswer] | FormResponse:
+        with self._prompt_lock:
+            if self._pending_question_prompt is not None:
+                raise RuntimeError("Another interaction is pending.")
+            self._pending_question_prompt = prompt
         try:
-            while True:
-                try:
-                    answers = self._question_response_queue.get_nowait()
-                except queue.Empty:
-                    if self._shutdown.is_set():
-                        raise RuntimeError(
-                            "Session shut down while waiting for user answers."
-                        ) from None
-                    if self._interrupt.is_set():
-                        raise RuntimeError(
-                            "Assistant turn interrupted while waiting for user answers."
-                        ) from None
-                    self._question_response_event.wait(timeout=0.5)
-                    self._question_response_event.clear()
-                    continue
-                if self._question_response_queue.empty():
-                    self._question_response_event.clear()
-                return answers
+            self._publish("user_questions_requested", prompt.to_payload())
+            while prompt.response is None:
+                if self._shutdown.is_set():
+                    raise RuntimeError(
+                        "Session shut down while waiting for user answers."
+                    )
+                if self._interrupt.is_set():
+                    raise RuntimeError(
+                        "Assistant turn interrupted while waiting for user answers."
+                    )
+                self._question_response_event.wait(timeout=0.5)
+                self._question_response_event.clear()
+            return prompt.response
         finally:
-            if self._pending_question_prompt is prompt:
+            with self._prompt_lock:
                 self._pending_question_prompt = None
             self._publish("user_questions_resolved", {"prompt_id": prompt.prompt_id})
 
@@ -1820,16 +1833,33 @@ class WebDisplay(_EventDisplayBase):
         *,
         prompt_id: str,
         answers: list[UserQuestionAnswer],
+        form_response: FormResponse | None = None,
     ) -> None:
-        prompt = self._pending_question_prompt
-        if prompt is None or prompt.prompt_id != prompt_id:
-            raise RuntimeError("No matching pending user question prompt.")
-        expected_ids = {question.question_id for question in prompt.questions}
-        answer_ids = {answer.question_id for answer in answers}
-        if answer_ids != expected_ids:
-            raise ValueError("All pending questions must be answered exactly once.")
-        self._question_response_queue.put(list(answers))
-        self._question_response_event.set()
+        with self._prompt_lock:
+            prompt = self._pending_question_prompt
+            if (
+                prompt is None
+                or prompt.prompt_id != prompt_id
+                or prompt.response is not None
+            ):
+                raise RuntimeError("No matching pending user question prompt.")
+            if prompt.form is not None:
+                if answers or form_response is None:
+                    raise ValueError("Expected only a form response.")
+                prompt.form.validate_response(form_response)
+                prompt.response = form_response
+            else:
+                expected_ids = {question.question_id for question in prompt.questions}
+                if (
+                    form_response is not None
+                    or len(answers) != len(expected_ids)
+                    or {a.question_id for a in answers} != expected_ids
+                ):
+                    raise ValueError(
+                        "All pending questions must be answered exactly once."
+                    )
+                prompt.response = list(answers)
+            self._question_response_event.set()
 
     def pending_question_prompt_payload(self) -> dict[str, Any] | None:
         prompt = self._pending_question_prompt

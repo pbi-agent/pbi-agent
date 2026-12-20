@@ -85,7 +85,7 @@ export function NotificationsSettingsSection() {
                   Desktop notifications
                 </FieldLabel>
                 <FieldDescription>
-                  Show a browser notification when an ask_user question arrives or a session
+                  Show a browser notification when the agent requests input or a session
                   finishes while this tab is hidden or unfocused. {notificationPermissionLabel(permission, desktopChecked)}
                 </FieldDescription>
               </FieldContent>

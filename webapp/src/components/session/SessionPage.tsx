@@ -83,6 +83,8 @@ import { SessionStatusDialog } from "./SessionStatusDialog";
 import { RunHistory } from "./RunHistory";
 import { SessionTimeline } from "./SessionTimeline";
 import { UsageBar } from "./UsageBar";
+import type { FormResponse } from "../../api-types.generated";
+import { InteractionFormPanel } from "./InteractionFormPanel";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
 import { BranchIndicator } from "./BranchIndicator";
 import { Composer, type ComposerHandle } from "./Composer";
@@ -459,14 +461,15 @@ export function SessionPage({
   });
 
   const questionResponseMutation = useMutation({
-    mutationFn: (answers: UserQuestionAnswer[]) => {
+    mutationFn: (response: UserQuestionAnswer[] | FormResponse) => {
       const sessionId = routeSessionId ?? sessionState?.sessionId;
       if (!sessionId || !sessionState?.pendingUserQuestions) {
         throw new Error("No pending assistant questions.");
       }
       const payload = {
         prompt_id: sessionState.pendingUserQuestions.prompt_id,
-        answers,
+        answers: Array.isArray(response) ? response : [],
+        form_response: Array.isArray(response) ? undefined : response,
       };
       return submitSessionQuestionResponse(sessionId, payload);
     },
@@ -1337,8 +1340,8 @@ export function SessionPage({
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="end">
                     {interactiveMode
-                      ? "Interactive mode on. The agent can ask questions and offer choices. Shift+Tab to disable."
-                      : "Interactive mode off. Let the agent ask questions and offer choices. Shift+Tab to enable."}
+                      ? "Interactive mode on. The agent can ask questions and show forms. Shift+Tab to disable."
+                      : "Interactive mode off. Let the agent ask questions and show forms. Shift+Tab to enable."}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -1643,7 +1646,15 @@ export function SessionPage({
               }
             />
           </OpenWorkspaceFileLinkContext.Provider>
-          {!isSubAgentRoute && sessionState?.pendingUserQuestions ? (
+          {!isSubAgentRoute && sessionState?.pendingUserQuestions?.form ? (
+            <InteractionFormPanel
+              key={sessionState.pendingUserQuestions.prompt_id}
+              form={sessionState.pendingUserQuestions.form}
+              isSubmitting={questionResponseMutation.isPending}
+              errorMessage={questionResponseMutation.error?.message}
+              onRespond={(response) => questionResponseMutation.mutate(response)}
+            />
+          ) : !isSubAgentRoute && sessionState?.pendingUserQuestions ? (
             <UserQuestionsPanel
               prompt={sessionState.pendingUserQuestions}
               isSubmitting={questionResponseMutation.isPending}

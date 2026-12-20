@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from pbi_agent.config import Settings
 
 CORE_TOOL_NAMES = frozenset({"shell", "read_media", "sub_agent"})
-UI_ONLY_TOOL_NAMES = frozenset({"ask_user"})
+UI_ONLY_TOOL_NAMES = frozenset({"ask_user", "ask_form"})
 CONFIGURABLE_TOOL_NAMES = CORE_TOOL_NAMES | {"read_web_url", "web_search"}
 BUILTIN_TOOL_NAMES = CONFIGURABLE_TOOL_NAMES | UI_ONLY_TOOL_NAMES
 

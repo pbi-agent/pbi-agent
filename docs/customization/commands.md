@@ -83,7 +83,7 @@ visibility. If it is present, it replaces the selected profile's allow-list for
 that command turn only; later non-command turns keep the session's selected
 profile.
 
-Use Interactive mode in chat for clarification. Do not include `ask_user` in frontmatter. MCP tools are independent.
+Use Interactive mode in chat for clarification. Do not include `ask_user` or `ask_form` in frontmatter. MCP tools are independent.
 
 See [Built-in Tools](/tools#availability-controls) for full availability
 semantics and precedence.

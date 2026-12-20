@@ -1,0 +1,149 @@
+import { useId, useState, type FormEvent } from "react";
+
+import type { FormField, FormResponse, InteractionForm } from "../../api-types.generated";
+import { Button } from "../ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
+import { Checkbox } from "../ui/checkbox";
+import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field";
+import { Input } from "../ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Switch } from "../ui/switch";
+import { Textarea } from "../ui/textarea";
+
+type Values = NonNullable<FormResponse["values"]>;
+type Value = Values[string];
+
+function initialValue(field: FormField): Value {
+  if (field.default != null) return field.default;
+  if (field.kind === "toggle") return false;
+  if (field.kind === "multi") return [];
+  return "";
+}
+
+function FormControl({ field, value, onChange }: {
+  field: FormField;
+  value: Value;
+  onChange: (value: Value) => void;
+}) {
+  const id = useId();
+  const label = field.required === false ? `${field.label} (optional)` : field.label;
+  if (field.kind === "toggle") {
+    return (
+      <Field orientation="horizontal">
+        <Switch id={id} checked={value === true} onCheckedChange={onChange} />
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      </Field>
+    );
+  }
+  if (field.kind === "multi") {
+    const selected = Array.isArray(value) ? value : [];
+    return (
+      <FieldSet>
+        <FieldLegend>{label}</FieldLegend>
+        {field.options?.map((option, index) => (
+          <Field key={option} orientation="horizontal">
+            <Checkbox
+              id={`${id}-${index}`}
+              checked={selected.includes(option)}
+              onCheckedChange={(checked) => onChange(checked
+                ? [...selected, option]
+                : selected.filter((item) => item !== option))}
+            />
+            <FieldLabel htmlFor={`${id}-${index}`}>{option}</FieldLabel>
+          </Field>
+        ))}
+      </FieldSet>
+    );
+  }
+  const input = {
+    id,
+    value: String(value),
+    required: field.required !== false,
+    autoComplete: "off",
+    maxLength: 4000,
+  };
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {field.kind === "single" ? (
+        <div className="flex items-center gap-2">
+          <Select value={String(value)} onValueChange={onChange}>
+            <SelectTrigger id={id} className="min-w-0 flex-1">
+              <SelectValue placeholder="Choose an option" />
+            </SelectTrigger>
+            <SelectContent>
+              {field.options?.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {!input.required && value && <Button type="button" variant="ghost" onClick={() => onChange("")}>Clear</Button>}
+        </div>
+      ) : field.kind === "textarea" ? (
+        <Textarea {...input} onChange={(event) => onChange(event.target.value)} />
+      ) : (
+        <Input {...input} type={field.kind} step={field.kind === "number" ? "any" : undefined}
+          onChange={(event) => onChange(event.target.value)} />
+      )}
+    </Field>
+  );
+}
+
+export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespond }: {
+  form: InteractionForm;
+  isSubmitting: boolean;
+  errorMessage?: string;
+  onRespond: (response: FormResponse) => void;
+}) {
+  const [draft, setDraft] = useState<Values>(() => Object.fromEntries(
+    form.fields.map((field) => [field.id, initialValue(field)]),
+  ));
+  const [error, setError] = useState("");
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting) return;
+    const values: Values = {};
+    for (const field of form.fields) {
+      const value = draft[field.id];
+      if ((typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length)) {
+        if (field.required === false) continue;
+        setError(`${field.label} is required.`);
+        return;
+      }
+      if (field.kind === "number" && (!Number.isFinite(Number(value)) || Math.abs(Number(value)) > Number.MAX_SAFE_INTEGER)) {
+        setError(`Enter a valid number for ${field.label}.`);
+        return;
+      }
+      values[field.id] = field.kind === "number" ? Number(value) : value;
+    }
+    onRespond({ status: "submitted", values });
+  };
+  return (
+    <form aria-label="Assistant form" autoComplete="off" onSubmit={submit} className="flex max-h-3/5 shrink-0 flex-col px-5 py-3" data-user-questions-panel>
+      <Card className="mx-auto min-h-0 w-full max-w-3xl wrap-anywhere">
+        <div className="min-h-0 overflow-y-auto">
+          <CardHeader className="mb-5">
+            <CardTitle>{form.title}</CardTitle>
+            {form.description && <CardDescription>{form.description}</CardDescription>}
+            <CardDescription>Answers go to the assistant. Don’t include passwords or other secrets.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              {form.fields.map((field) => (
+                <FormControl key={field.id} field={field} value={draft[field.id]} onChange={(next) => {
+                  setError("");
+                  setDraft((current) => ({ ...current, [field.id]: next }));
+                }} />
+              ))}
+            </FieldGroup>
+          </CardContent>
+        </div>
+        <CardFooter>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <FieldError className="mr-auto">{error || errorMessage}</FieldError>
+            <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => onRespond({ status: "cancelled" })}>Cancel</Button>
+            <Button type="submit" disabled={isSubmitting}>Continue</Button>
+          </div>
+        </CardFooter>
+      </Card>
+    </form>
+  );
+}

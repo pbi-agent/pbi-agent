@@ -1,3 +1,4 @@
+import type { InteractionForm } from "./api-types.generated";
 import type { WebEvent } from "./types";
 
 const EVENT_TYPES = new Set([
@@ -79,11 +80,23 @@ function isReplayReason(value: unknown): boolean {
     || value === "subscriber_queue_overflow";
 }
 
+export function isInteractionForm(value: unknown): value is InteractionForm {
+  return isRecord(value) && isString(value.title)
+    && (value.description == null || isString(value.description))
+    && Array.isArray(value.fields) && value.fields.length > 0 && value.fields.length <= 12
+    && value.fields.every((field) => isRecord(field) && isString(field.id) && isString(field.label)
+      && isString(field.kind) && ["single", "multi", "text", "textarea", "number", "toggle"].includes(field.kind)
+      && (field.options == null || (Array.isArray(field.options) && field.options.every(isString)))
+      && (field.default == null || isString(field.default) || typeof field.default === "number"
+        || typeof field.default === "boolean" || (Array.isArray(field.default) && field.default.every(isString))));
+}
+
 function isValidUserQuestionsRequestedPayload(payload: Record<string, unknown>): boolean {
-  if (!isString(payload.prompt_id) || !Array.isArray(payload.questions) || payload.questions.length === 0) {
+  if (!isString(payload.prompt_id) || !Array.isArray(payload.questions)) {
     return false;
   }
-  return payload.questions.every((question) => {
+  if (payload.form != null) return payload.questions.length === 0 && isInteractionForm(payload.form);
+  return payload.questions.length > 0 && payload.questions.every((question) => {
     if (!isRecord(question)) return false;
     if (!isString(question.question_id) || !isString(question.question)) return false;
     if (

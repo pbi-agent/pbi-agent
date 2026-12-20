@@ -14605,3 +14605,63 @@ def test_foreground_shell_task_in_panel_listing_output_and_kill(
                 for follow_up in live_session.queued_follow_ups
             )
             real_kill(bg_task.task_id)
+
+
+def test_saved_session_form_refresh_and_submission(tmp_path, monkeypatch):
+    from pbi_agent.models.forms import InteractionForm
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    with SessionStore(db_path=tmp_path / "sessions.db") as store:
+        session_id = store.create_session(str(tmp_path), "openai", "gpt-5.4", "Form")
+    result = {}
+    received = threading.Event()
+
+    def run(_settings, display, **kwargs):
+        display.user_prompt()
+        result.update(
+            display.ask_form(
+                InteractionForm.model_validate(
+                    {
+                        "title": "Plan",
+                        "fields": [
+                            {
+                                "id": "steps",
+                                "kind": "multi",
+                                "label": "Steps",
+                                "options": ["A", "B"],
+                            }
+                        ],
+                    }
+                )
+            )
+        )
+        received.set()
+        return 0
+
+    monkeypatch.setattr("pbi_agent.web.session.workers.run_session_loop", run)
+    base = f"/api/sessions/{session_id}"
+    with TestClient(create_app(_settings())) as client:
+        assert client.post(base + "/runs", json={"text": "Plan"}).status_code == 200
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            pending = client.get(base).json()["timeline"]["pending_user_questions"]
+            if pending:
+                break
+            time.sleep(0.01)
+        assert pending["form"]["fields"][0]["options"] == ["A", "B"]
+
+        def submit(values):
+            return client.post(
+                base + "/question-response",
+                json={
+                    "prompt_id": pending["prompt_id"],
+                    "form_response": {"status": "submitted", "values": values},
+                },
+            )
+
+        assert submit({}).status_code == 400
+        assert submit({"steps": ["C"]}).status_code == 400
+        assert submit({"steps": ["B"]}).status_code == 200
+        assert received.wait(2)
+        assert result == {"status": "submitted", "values": {"steps": ["B"]}}

@@ -486,6 +486,7 @@ function toolNameFor(entry: TimelineToolGroupEntry, groupLabel: string) {
 
 function friendlyToolName(toolName: string) {
   const labels: Record<string, string> = {
+    ask_form: "Ask form",
     ask_user: "Ask user",
     read_media: "Read media",
     read_web_url: "Read webpage",
@@ -517,7 +518,7 @@ function categorizeTool(toolName: string): ToolCategory {
   if (toolName === "web_search") return "search";
   if (toolName === "shell") return "shell";
   if (toolName === "sub_agent") return "sub-agent";
-  if (toolName === "ask_user") return "question";
+  if (toolName === "ask_user" || toolName === "ask_form") return "question";
   return "other";
 }
 

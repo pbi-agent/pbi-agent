@@ -1,3 +1,4 @@
+import { parseSseEvent } from "./events";
 import {
   createEmptySessionState,
   getLiveSessionKey,
@@ -1600,4 +1601,15 @@ describe("session store", () => {
         compact_threshold: 90000,
       }));
   });
+});
+
+
+it("retains structured forms from live session events", () => {
+  const payload = {
+    prompt_id: "form-1", questions: [],
+    form: { title: "Project", fields: [{ id: "name", kind: "text", label: "Name" }] },
+  };
+  const event = makeEvent({ type: "user_questions_requested", payload });
+  expect(parseSseEvent(JSON.stringify(event))).toEqual(event);
+  expect(reduceSessionEvent(createEmptySessionState("session-1"), event).state.pendingUserQuestions).toEqual(payload);
 });

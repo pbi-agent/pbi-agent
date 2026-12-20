@@ -2368,7 +2368,7 @@ class _ChatProviderStub:
         self.previous_response_id: str | None = None
         self.system_prompts: list[str] = []
         self.refresh_tools_calls = 0
-        self.excluded_tools = {"ask_user"}
+        self.excluded_tools = {"ask_user", "ask_form"}
 
     def __enter__(self) -> _ChatProviderStub:
         return self

@@ -394,11 +394,12 @@ def test_parse_command_markdown_rejects_unknown_allowed_tool() -> None:
         )
 
 
-def test_parse_command_markdown_rejects_chat_only_ask_user() -> None:
+@pytest.mark.parametrize("tool", ["ask_user", "ask_form"])
+def test_parse_command_markdown_rejects_chat_only_tool(tool: str) -> None:
     with pytest.raises(CommandManifestError, match="Interactive mode in chat"):
         parse_command_markdown(
             "---\nname: review\ndescription: Review safely.\n"
-            "allowed_tools: ask_user\n---\n\nReview only."
+            f"allowed_tools: {tool}\n---\n\nReview only."
         )
 
 

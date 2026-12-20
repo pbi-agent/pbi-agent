@@ -121,7 +121,7 @@ specialists such as image reviewers (`allowed_tools: read_media`).
 Including `sub_agent` in a child allow-list does not enable recursive
 delegation by itself. The sub-agent must also declare a scoped `sub_agents`
 list. MCP and extension tools are not affected by this allow-list, and the
-interactive `ask_user` tool is unavailable to child agents.
+interactive `ask_user` and `ask_form` tools are unavailable to child agents.
 
 See [Built-in Tools](/tools#availability-controls) for full availability
 semantics and precedence.

@@ -1,4 +1,5 @@
 import type {
+  InteractionForm,
   DailyBucketModel,
   AgentCandidateViewModel,
   AgentCandidatesResponse,
@@ -148,6 +149,7 @@ export type PendingUserQuestion = {
 export type PendingUserQuestions = {
   prompt_id: string;
   questions: PendingUserQuestion[];
+  form?: InteractionForm | null;
 };
 
 export type QueuedFollowUp = QueuedFollowUpModel;

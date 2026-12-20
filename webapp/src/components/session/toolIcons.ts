@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 export const toolIcons = {
+  ask_form: MessageCircleQuestionMarkIcon,
   ask_user: MessageCircleQuestionMarkIcon,
   read_media: ImageIcon,
   read_web_url: GlobeIcon,

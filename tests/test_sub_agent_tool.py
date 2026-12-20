@@ -570,7 +570,7 @@ def test_run_sub_agent_task_uses_child_prompt_and_aggregates_usage(
     assert parent_session_usage.sub_agent_total_tokens == 6
     assert parent_turn_usage.total_tokens == 6
     assert parent_turn_usage.sub_agent_total_tokens == 6
-    assert captured["excluded_tools"] == {"ask_user", "sub_agent"}
+    assert captured["excluded_tools"] == {"ask_form", "ask_user", "sub_agent"}
     assert captured["tool_catalog"] is not None
     assert "Delegated for main agent" in str(captured["system_prompt"])
     assert isinstance(captured["settings"], Settings)
@@ -732,7 +732,7 @@ def test_run_sub_agent_task_uses_parent_checkpoint_for_openai_context_inheritanc
     assert child_provider.request_messages == ["Summarize the repo structure"]
 
 
-def test_run_sub_agent_task_excludes_ask_user(monkeypatch) -> None:
+def test_run_sub_agent_task_excludes_interact(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     def fake_create_provider(
@@ -1048,7 +1048,7 @@ def test_run_sub_agent_task_enables_scoped_nested_sub_agent_schema_and_prompt(
     )
 
     assert result["status"] == "completed"
-    assert captured["excluded_tools"] == {"ask_user"}
+    assert captured["excluded_tools"] == {"ask_form", "ask_user"}
     assert captured["enum"] == ["fixer"]
     assert "<available_sub_agents>" in str(captured["system_prompt"])
     assert "<name>fixer</name>" in str(captured["system_prompt"])

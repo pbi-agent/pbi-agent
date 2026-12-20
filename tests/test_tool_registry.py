@@ -36,6 +36,7 @@ def test_registry_exposes_only_core_and_optional_tools() -> None:
             "web_search",
             "read_web_url",
             "ask_user",
+            "ask_form",
         }
     )
     for name in (
@@ -62,14 +63,15 @@ def test_raw_selection_never_adds_other_tools() -> None:
             settings.allowed_tools = (name,)
             assert BUILTIN_TOOL_NAMES - effective_excluded_tool_names(
                 settings, set()
-            ) == {name, "ask_user"}
+            ) == {name, "ask_user", "ask_form"}
             assert not BUILTIN_TOOL_NAMES - effective_excluded_tool_names(
-                settings, {name, "ask_user"}
+                settings, {name, "ask_user", "ask_form"}
             )
         settings.allowed_tools = ()
         assert not BUILTIN_TOOL_NAMES - effective_excluded_tool_names(settings)
         assert BUILTIN_TOOL_NAMES - effective_excluded_tool_names(settings, set()) == {
-            "ask_user"
+            "ask_user",
+            "ask_form",
         }
 
 

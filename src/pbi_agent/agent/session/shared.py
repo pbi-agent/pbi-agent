@@ -25,6 +25,7 @@ from pbi_agent.providers.base import Provider
 from pbi_agent.providers.github_copilot_backend import (
     github_copilot_backend_for_model,
 )
+from pbi_agent.tools.availability import UI_ONLY_TOOL_NAMES
 
 _log = logging.getLogger("pbi_agent.agent.session")
 _ACTIVE_MCP_TOOL_NAMES: ContextVar[frozenset[str]] = ContextVar(
@@ -39,7 +40,7 @@ RESUME_SESSION_PREFIX = "__resume_session__:"
 SUB_AGENT_MAX_REQUESTS = 400
 SUB_AGENT_MAX_ELAPSED_SECONDS = 1800.0
 SUB_AGENT_MAX_DEPTH = 2
-INTERACTIVE_ONLY_TOOLS = {"ask_user"}
+INTERACTIVE_ONLY_TOOLS = set(UI_ONLY_TOOL_NAMES)
 SUB_AGENT_DISABLED_TOOLS = {"sub_agent"} | INTERACTIVE_ONLY_TOOLS
 SKILLS_COMMAND = "/skills"
 MCP_COMMAND = "/mcp"

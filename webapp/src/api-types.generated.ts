@@ -109,6 +109,10 @@ export type FileMentionSearchResponse = { items: FileMentionItemModel[]; scan_st
 
 export type ForkSessionRequest = { message_id: string };
 
+export type FormField = { id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea"; label: string; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; };
+
+export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
+
 export type HTTPValidationError = { detail?: ValidationError[] };
 
 export type HistoryItemModel = { item_id: string; message_id: string; part_ids: MessagePartIdsModel; role: string; content: string; file_paths?: string[]; image_attachments?: ImageAttachmentModel[]; markdown: boolean; historical: boolean; created_at: string };
@@ -126,6 +130,8 @@ export type ImageAttachmentModel = { upload_id: string; name: string; mime_type:
 export type InputStateSseEventModel = { seq: number; created_at: string; type: "input_state"; payload: InputStateSseEventPayloadModel };
 
 export type InputStateSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; enabled: boolean; sub_agent_id?: string | null };
+
+export type InteractionForm = { title: string; description?: string | null; fields: FormField[] };
 
 export type KitCatalogResponse = { kits: KitSummaryView[] };
 
@@ -199,7 +205,7 @@ export type ObservabilityEventSummaryModel = { run_session_id: string; session_i
 
 export type PendingUserQuestionModel = { question_id: string; question: string; suggestions: string[]; recommended_suggestion_index?: 0 };
 
-export type PendingUserQuestionsModel = { prompt_id: string; questions: PendingUserQuestionModel[] };
+export type PendingUserQuestionsModel = { prompt_id: string; questions: PendingUserQuestionModel[]; form?: InteractionForm | null };
 
 export type ProcessingStateModel = { active: boolean; phase?: "starting" | "model_wait" | "tool_execution" | "finalizing" | "interrupting" | "retry_wait" | null; message?: string | null; active_tool_count?: number | null };
 
@@ -353,7 +359,7 @@ export type SubAgentStateSseEventModel = { seq: number; created_at: string; type
 
 export type SubAgentStateSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; sub_agent_id: string; title: string; status: string; intent?: string | null };
 
-export type SubmitQuestionResponseRequest = { prompt_id: string; answers?: QuestionAnswerRequest[] };
+export type SubmitQuestionResponseRequest = { prompt_id: string; form_response?: FormResponse | null; answers?: QuestionAnswerRequest[] };
 
 export type TaskDeletedSseEventModel = { seq: number; created_at: string; type: "task_deleted"; payload: TaskDeletedSseEventPayloadModel };
 

@@ -74,3 +74,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Raw Files previews fill the resizable pane without the tool snippet height cap. Chromium layout fixture verified final-line scrolling at three heights; lint, types and build passed, as did all 1,007 web tests on rerun after the known line-jump flake. [verified 2026-12-19]
 - Sub-agent prompt requires explicit delegation; removed auto-match rule. 77 prompt tests and Python static checks passed. [verified 2026-12-19]
 - Removed automatic MEMORY.md inclusion from both prompt builders. 68 prompt/init tests and Python static checks passed. [verified 2026-12-19]
+- Added interactive web-only `ask_form` on shared single-use prompts. Isolated A2UI v1 custom binding worked; no runtime added. Python 2,632 passed/11 skipped, web 1,011 passed, static checks, builds and Chrome form fixture passed. [verified 2026-12-19]

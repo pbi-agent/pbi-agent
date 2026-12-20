@@ -1,1 +1,2 @@
-- [x] Remove automatic MEMORY.md prompt inclusion and verify
+- [x] Evaluate A2UI fit, costs and implementation design
+- [x] Implement and validate native structured forms; assess isolated renderer
