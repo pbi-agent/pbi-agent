@@ -24,6 +24,39 @@ it.each(["line", "bar", "donut"] as const)("inspects a %s locally and toggles ex
   expect(figure).toHaveTextContent("Tue: 30");
 });
 
+it.each(["line", "bar"] as const)("fits intermediate %s categories as the plot grows", (kind) => {
+  const rows = [["Mon", "50"], ["Tue", "12"], ["Wed", "1"]];
+  let width = 60;
+  const track = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+  const label = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(24);
+  const callbacks: (() => void)[] = [];
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { callbacks.push(callback); }
+    observe() {}
+    disconnect() {}
+  });
+  try {
+    const form: InteractionForm = { title: "Report", fields: [{ ...chart, kind, rows }] };
+    render(<InteractionSurface form={form} />);
+    expect(screen.getByText("Mon")).toBeVisible();
+    expect(screen.getByText("Tue")).not.toBeVisible();
+    expect(screen.getByText("Wed")).toBeVisible();
+    width = 240;
+    callbacks.forEach((resize) => resize());
+    expect(screen.getByText("Tue")).toBeVisible();
+    if (kind === "bar") {
+      expect(screen.getByText("12")).toHaveClass("mt-1");
+      expect(screen.getByText("1")).toHaveClass("-translate-y-full -mt-1");
+    } else {
+      expect(screen.queryByText("12")).toBeNull();
+    }
+  } finally {
+    track.mockRestore();
+    label.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each([["0", "0"], ["-5", "3.5"], ["-2", "-12"]])("scales signed and flat values %s, %s", (a, b) => {
   const rows = [["Mon", a], ["Tue", b]];
   render(<InteractionSurface form={{ title: "Report", fields: [{ ...chart, kind: "line", rows }] }} />);

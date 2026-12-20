@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { FormField } from "../../api-types.generated";
 import { compactValue } from "./interactionNumbers";
 import { Button } from "../ui/button";
@@ -42,20 +42,55 @@ function Donut({ points, active, inspect, pinned, toggle }: PlotProps & { pinned
   );
 }
 
+// Keep labels measurable even when hidden so they return as the plot grows.
+function PlotLabels({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const track = ref.current!;
+    const labels = Array.from(track.querySelectorAll("span"));
+    function layout() {
+      const width = track.clientWidth;
+      const step = width / labels.length;
+      const bounds = labels.map((label, i) => {
+        const size = label.offsetWidth;
+        const left = Math.max(0, Math.min(width - size, step * (i + 0.5) - size / 2));
+        return { left, right: left + size };
+      });
+      // Reserve the final category before fitting intermediate labels.
+      let end = -Infinity;
+      labels.forEach((label, i) => {
+        const { left, right } = bounds[i];
+        const intermediate = i > 0 && i < labels.length - 1;
+        const fits = left >= end + 4 && (!intermediate || right + 4 <= bounds[labels.length - 1].left);
+        label.style.setProperty("--label-x", `${left}px`);
+        label.style.visibility = fits ? "visible" : "hidden";
+        if (fits) end = right;
+      });
+    }
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(track);
+    labels.forEach((label) => observer.observe(label));
+    return () => observer.disconnect();
+  }, [children]);
+  return <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 text-xs [&>span]:left-(--label-x)">{children}</div>;
+}
+
 function Cartesian({ points, active, inspect, line }: PlotProps & { line: boolean }) {
   const values = points.map((point) => point.value);
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values) || (low === 0 ? 1 : 0);
   const step = 100 / points.length;
   const x = (i: number) => `${step * (i + 0.5)}%`;
+  const height = (value: number) => 90 * Math.abs(value) / (high - low);
   const y = (value: number) => `${5 + 90 * (high - value) / (high - low)}%`;
   return (
     <div className="flex gap-2">
       <div className="flex h-40 shrink-0 flex-col justify-between text-xs text-muted-foreground">
         <span>{compactValue(high)}</span><span>{compactValue(low)}</span>
       </div>
-      <div className="min-w-0 flex-1">
-        <div className={line ? "relative mx-1.5" : "relative"}>
+      <div className={line ? "mx-1.5 min-w-0 flex-1" : "min-w-0 flex-1"}>
+        <div className="relative">
           <svg className="h-40 w-full overflow-visible" aria-hidden="true">
             {["5%", "50%", "95%"].map((tick) => <line key={tick} x2="100%" y1={tick} y2={tick} stroke="var(--border)" />)}
             <line x2="100%" y1={y(0)} y2={y(0)} stroke="var(--muted-foreground)" />
@@ -66,9 +101,21 @@ function Cartesian({ points, active, inspect, line }: PlotProps & { line: boolea
             {values.map((v, i) => line
               ? <circle key={i} cx={x(i)} cy={y(v)} r={i === active ? 6 : 3} fill={colors[0]} />
               : <rect key={i} x={`${step * (i + 0.18)}%`} width={`${step * 0.64}%`} rx="2"
-                  y={y(Math.max(v, 0))} height={`${90 * Math.abs(v) / (high - low)}%`}
+                  y={y(Math.max(v, 0))} height={`${height(v)}%`}
                   fill={colors[0]} opacity={i === active ? 1 : 0.65} />)}
           </svg>
+          {!line && <PlotLabels>
+            {points.map(({ label, value, raw }) => {
+              const inside = height(value) >= 16;
+              const above = value === 0 ? high >= -low : value < 0 ? inside : !inside;
+              return (
+                <span key={label} className={`absolute top-(--bar-end) w-max max-w-full truncate rounded bg-background/90 px-1 font-medium ${above ? "-translate-y-full -mt-1" : "mt-1"}`}
+                  style={{ "--bar-end": y(value) } as React.CSSProperties}>
+                  {compactValue(value, raw)}
+                </span>
+              );
+            })}
+          </PlotLabels>}
           <div className="absolute inset-0 flex">
             {points.map(({ label, raw }, i) => (
               <button type="button" key={label} className="min-w-0 flex-1 focus-visible:ring-2 focus-visible:ring-ring"
@@ -77,8 +124,10 @@ function Cartesian({ points, active, inspect, line }: PlotProps & { line: boolea
             ))}
           </div>
         </div>
-        <div className="flex min-w-0 justify-between gap-2 text-xs text-muted-foreground">
-          <span className="truncate">{points[0].label}</span><span className="truncate">{points.at(-1)?.label}</span>
+        <div className="relative h-4 text-muted-foreground">
+          <PlotLabels>
+            {points.map(({ label }) => <span key={label} className="absolute w-max max-w-full truncate">{label}</span>)}
+          </PlotLabels>
         </div>
       </div>
     </div>

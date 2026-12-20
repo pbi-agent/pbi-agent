@@ -1,2 +1,1 @@
-- [x] Update interactive mode toggle and prompt guidance; validate both states
-- [x] Simplify generative UI tooltip
+- [x] Make chart categories and bar values responsive

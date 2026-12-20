@@ -57,3 +57,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Updated `/fix-review` to accept free-form and structured findings. Checked against `/review`; `git diff --check` passed. [verified 2026-12-20]
 - Interactive mode now uses a dashboard toggle and `interact.prompt_usage` for visual reports. Verified on/off prompts, 321 focused Python tests, 1,036 web tests, static checks and bundle build. [verified 2026-12-20]
 - Simplified interactive mode tooltip to explain tailored forms and visuals. Toggle test and web build passed. [verified 2026-12-20]
+- Added responsive bar/line categories and bar values. Chromium resize checks, 1,038 web tests, final chart tests, lint, typecheck and build passed. [verified 2026-12-20]
