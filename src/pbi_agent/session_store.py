@@ -2135,6 +2135,46 @@ class SessionStore:
             ).fetchall()
         return [_message_record_from_row(row) for row in rows]
 
+    def iter_conversation_messages(
+        self,
+        *,
+        directory: str | None = None,
+        session_id: str | None = None,
+        newest_first: bool = False,
+    ) -> Iterator[dict[str, str]]:
+        """Stream message text without loading attachments or provider payloads."""
+        sql = (
+            "SELECT m.session_id, s.title, m.role, m.content, m.created_at "
+            "FROM messages m JOIN sessions s ON s.session_id = m.session_id "
+            "WHERE m.role IN ('user', 'assistant') AND m.is_local_command = 0"
+        )
+        params: list[str] = []
+        if directory is not None:
+            sql += " AND s.directory = ?"
+            params.append(_normalize_directory_key(directory))
+        if session_id is not None:
+            sql += " AND m.session_id = ?"
+            params.append(session_id)
+        sql += (
+            " ORDER BY m.created_at DESC, m.id DESC"
+            if newest_first
+            else " ORDER BY m.id ASC"
+        )
+        with self._lock:
+            for row in self._conn.execute(sql, params):
+                yield dict(row)
+
+    def list_session_tools(self, session_id: str) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT timestamp AS created_at, tool_name, tool_call_id, "
+                "tool_input_json, tool_output_json, error_message "
+                "FROM observability_events WHERE session_id = ? AND event_type = 'tool_call' "
+                "ORDER BY timestamp, id",
+                (session_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def create_run_session(
         self,
         *,

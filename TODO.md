@@ -1,2 +1,3 @@
-- [x] Reduce interact overhead and measure savings; preserve validation and replay.
-- [x] Verify static checks and full Python suite.
+- [x] Add sessions list, show, search and JSON
+- [x] Document and validate CLI
+- [x] Fix forked session search ordering and test limited results

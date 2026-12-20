@@ -85,3 +85,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Coordinated Working and transcript follow pauses; bounded five rows, reserved changes strip, added Latest activity. Chrome 375/990px stream fixtures, 1,069 web tests, lint, types and build passed. [verified 2026-12-20]
 - Added adaptive interact tables, changes with status/impact, paired preview frames and guidance. Chrome 375/940px fixtures, Python 2,705 passed/11 skipped, web 1,073 passed, static checks and bundle passed. [verified 2026-12-20]
 - Reduced interact definition + guidance from 923 to 594 o200k_base tokens; split changes/preview help. Validated all five examples and runtime limits; Python suite and static checks passed. [verified 2026-12-20]
+- Added sessions list/show/search with JSON and optional recorded tools; CLI and session store tests 673 passed, 2 skipped. Ruff and basedpyright passed. [verified 2026-12-20]
+- Fixed search ordering after forks; regression reproduced then passed. CLI/store tests 674 passed, 2 skipped; Ruff and basedpyright passed. [verified 2026-12-20]

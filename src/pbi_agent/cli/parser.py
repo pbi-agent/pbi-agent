@@ -500,19 +500,64 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     sessions_parser = add_command_parser(
-        "sessions", "List past sessions for the current directory."
+        "sessions", "List, read or search saved sessions."
     )
-    sessions_parser.add_argument(
-        "--limit",
-        type=int,
-        default=20,
-        help="Maximum number of sessions to show (default: 20).",
+    sessions_parser.set_defaults(limit=20, all_dirs=False, json_output=False)
+    session_actions = sessions_parser.add_subparsers(
+        dest="sessions_action", metavar="<action>"
     )
-    sessions_parser.add_argument(
-        "--all-dirs",
-        action="store_true",
-        help="Show sessions from all directories, not just the current one.",
-    )
+    for action, description in (
+        (None, ""),
+        ("list", "List session IDs and full titles."),
+        ("show", "Read a saved conversation."),
+        ("search", "Find messages containing literal text."),
+    ):
+        command = (
+            sessions_parser
+            if action is None
+            else session_actions.add_parser(
+                action,
+                prog=f"pbi-agent sessions {action}",
+                description=description,
+                help=description,
+                formatter_class=CleanHelpFormatter,
+            )
+        )
+        if action == "show":
+            command.add_argument("session_id", metavar="ID", help="Saved session ID.")
+            command.add_argument(
+                "--include-tools",
+                action="store_true",
+                help="Include recorded tool calls and results.",
+            )
+        else:
+            command.add_argument(
+                "--limit",
+                type=int,
+                default=argparse.SUPPRESS,
+                help="Maximum results (default: 20; -1 for all).",
+            )
+            command.add_argument(
+                "--all-dirs",
+                action="store_true",
+                default=argparse.SUPPRESS,
+                help="Include all workspaces.",
+            )
+        if action == "search":
+            command.add_argument(
+                "query", metavar="TEXT", help="Case-insensitive text to find."
+            )
+            command.add_argument(
+                "--session-id",
+                help="Search only this session, regardless of workspace.",
+            )
+        command.add_argument(
+            "--json",
+            dest="json_output",
+            action="store_true",
+            default=argparse.SUPPRESS,
+            help="Print a JSON array.",
+        )
 
     hooks_parser = add_command_parser(
         "hooks",

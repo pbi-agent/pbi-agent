@@ -81,7 +81,10 @@ Agent runtime:
 - `pbi-agent sandbox`: run pbi-agent inside a Docker Desktop sandbox (defaults to `sandbox web`).
   - `pbi-agent sandbox web`: serve the browser UI from the sandbox.
   - `pbi-agent sandbox run`: run one prompt turn in the sandbox.
-- `pbi-agent sessions`: list past sessions for the current directory.
+- `pbi-agent sessions`: review session metadata and usage.
+- `pbi-agent sessions list`: list IDs and full titles.
+- `pbi-agent sessions show`: read a saved conversation.
+- `pbi-agent sessions search`: find text in conversation messages.
 
 Workspace setup:
 - `pbi-agent init`: create a starter `AGENTS.md`.
