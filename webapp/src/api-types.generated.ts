@@ -57,6 +57,8 @@ export type Body_upload_task_images_api_tasks_images_post = { files: string[] };
 
 export type BootstrapResponse = { workspace_root: string; workspace_key: string; workspace_display_path: string; is_sandbox: boolean; provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; supports_image_inputs: boolean; sessions: SessionRecordModel[]; tasks: TaskRecordModel[]; live_sessions: LiveSessionModel[]; board_stages: BoardStageModel[]; hook_warnings?: string[] };
 
+export type ChangeItem = { title: string; before?: string | null; after?: string | null; impact?: string | null; status?: "improvement" | "regression" | "attention" | "unchanged" | "neutral" | "added" | "removed" | null };
+
 export type ChannelListResponse = { telegram: TelegramChannelConfigView };
 
 export type ChannelRuntimeStatusModel = { state: string; error?: string | null };
@@ -109,7 +111,7 @@ export type FileMentionSearchResponse = { items: FileMentionItemModel[]; scan_st
 
 export type ForkSessionRequest = { message_id: string };
 
-export type FormField = { id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
+export type FormField = { presentation?: "auto" | "table" | "cards" | null; before_label?: string | null; after_label?: string | null; items?: ChangeItem[] | null; id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "changes" | "preview" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
 
 export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
 

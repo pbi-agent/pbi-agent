@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol, get_args, runtime_checkable
 
-from pbi_agent.models.forms import FieldKind, InteractionForm
+from pbi_agent.models.forms import ChangeStatus, FieldKind, InteractionForm
 from pbi_agent.tools.types import ToolContext, ToolSpec
 
 
@@ -47,11 +47,34 @@ _HELP = {
         },
     },
     "display": {
-        "usage": "Use note, metric, kpi, progress, cards, table, bar, line or donut. For KPI set default to the value; trend is an optional signed percentage change, not a fraction. Omit trend when unknown. Charts take [unique label, decimal string] rows without units or headers; put units in the field label. Use 2-30 rows for bar/line and 2-6 nonnegative rows with a positive total for donut. Cards take 2-6 rows of [unique ID, title, description]. Optional recommended ID shows a badge. Set default to text, a metric value or a percentage from 0 to 100. Tables take 1-30 unique headers in options and 1-100 rows of matching nonempty string cells. No table default. These components also work alongside input fields.",
+        "usage": "Use note, metric, kpi, progress, cards, table, changes, preview, bar, line or donut. For KPI set default to the value; trend is an optional signed percentage change, not a fraction. Omit trend when unknown. Charts take [unique label, decimal string] rows without units or headers; put units in the field label. Use 2-30 rows for bar/line and 2-6 nonnegative rows with a positive total for donut. Cards take 2-6 rows of [unique ID, title, description]. Optional recommended ID shows a badge. Set default to text, a metric value or a percentage from 0 to 100. Tables take 1-30 unique headers in options and 1-100 rows of matching nonempty string cells. No table default. For changes use items with title, before and after (added needs only after, removed only before), optional status and impact. Preview shows paired miniature layouts over time: rows are [step, before, after], newline-separated blocks with blank lines for space. These components also work alongside input fields.",
         "example": {
             "mode": "display",
             "title": "Results",
             "fields": [
+                {
+                    "id": "behavior",
+                    "kind": "changes",
+                    "label": "Scrolling",
+                    "items": [
+                        {
+                            "title": "New reply",
+                            "before": "Prompt moves up",
+                            "after": "Prompt stays anchored",
+                            "status": "improvement",
+                            "impact": "Easier to keep reading",
+                        }
+                    ],
+                },
+                {
+                    "id": "demo",
+                    "kind": "preview",
+                    "label": "Reply arrives",
+                    "rows": [
+                        ["Send", "History\nHistory\nPrompt", "Prompt\n\n"],
+                        ["Stream", "History\nPrompt\nReply", "Prompt\nReply\n"],
+                    ],
+                },
                 {
                     "id": "passed",
                     "kind": "kpi",
@@ -77,6 +100,7 @@ SPEC = ToolSpec(
         'Use `interact` with `mode="display"` for data-rich reports, comparisons and '
         "breakdowns, even when the user doesn't explicitly request visuals. Prefer "
         "KPI cards, charts and filterable tables over Markdown tables or ASCII charts. "
+        "Use changes for before/after impacts, cards for alternatives, tables for records. "
         'Use `mode="input"` for choices you need from the user. Keep simple answers in text.'
     ),
     description=(
@@ -87,7 +111,8 @@ SPEC = ToolSpec(
         "Input waits for answers; fields required unless false. Never request secrets. "
         "Display shows a read-only card without waiting. Do not repeat its contents in Markdown; "
         "add only useful interpretation or next steps. Send title and fields. "
-        "For note/metric or kpi/progress set default to content/value/percent. Table: options are headers, rows are string cells."
+        "For note/metric or kpi/progress set default to content/value/percent. Table: options are headers, rows are string cells. "
+        "Use table for scanning/filtering records, cards for competing alternatives. Prefer changes over tables for behavioral differences or migrations; include status and impact when supported. Use preview for illustrative step-by-step layout changes."
     ),
     parameters_schema={
         "type": "object",
@@ -142,8 +167,47 @@ SPEC = ToolSpec(
                             "type": "string",
                             "description": "Cards: badge this ID. Use 2-6 rows of [unique ID,title,description].",
                         },
+                        "presentation": {
+                            "type": "string",
+                            "enum": ["auto", "table", "cards"],
+                            "description": "Table initial view; auto adapts to width.",
+                        },
+                        "before_label": {
+                            "type": "string",
+                            "description": "Changes/preview left state label.",
+                        },
+                        "after_label": {
+                            "type": "string",
+                            "description": "Changes/preview right state label.",
+                        },
+                        "items": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 30,
+                            "description": "Changes: include before and after unless added (after only) or removed (before only).",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "required": ["title"],
+                                "properties": {
+                                    **{
+                                        key: {"type": "string", "maxLength": 200}
+                                        for key in (
+                                            "title",
+                                            "before",
+                                            "after",
+                                            "impact",
+                                        )
+                                    },
+                                    "status": {
+                                        "type": "string",
+                                        "enum": list(get_args(ChangeStatus)),
+                                    },
+                                },
+                            },
+                        },
                         "rows": {
-                            "description": "Bar/line/donut: [unique label, decimal string] pairs. Donut: 2-6 nonnegative slices.",
+                            "description": "Preview: 2-12 [step,before,after] frames; newline-separated blocks, blank lines reserve space, max 8 lines and 200 characters per cell. Bar/line/donut: [unique label, decimal string] pairs. Donut: 2-6 nonnegative slices.",
                             "type": "array",
                             "items": {"type": "array", "items": {"type": "string"}},
                         },

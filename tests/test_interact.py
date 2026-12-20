@@ -339,3 +339,73 @@ def test_layout_help_example():
     display = WebDisplay(publish_event=lambda *_: None)
     result = handle({"help": "layout"}, ToolContext(display=display))
     assert InteractionForm.model_validate(result["example"]).layout == "tabs"
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        dict(
+            kind="changes",
+            before_label="Now",
+            after_label="Next",
+            items=[
+                dict(
+                    title="Scrolling",
+                    before="Bottom",
+                    after="Top",
+                    status="attention",
+                    impact="Check images",
+                ),
+                dict(title="Badge", status="added", after="Visible"),
+                dict(title="Filter", status="removed", before="Always shown"),
+            ],
+        ),
+        dict(
+            kind="preview",
+            rows=[
+                ["Send", "Old\nPrompt", "Prompt\n"],
+                ["Reply", "Prompt", "Prompt\nReply"],
+            ],
+        ),
+        dict(kind="table", presentation="cards", options=["Key"], rows=[["A"]]),
+    ],
+)
+def test_read_only_reports(field):
+    report = InteractionForm.model_validate(
+        dict(
+            mode="display",
+            title="Report",
+            fields=[dict(field, id="demo", label="Demo")],
+        )
+    )
+    assert report.fields[0].read_only
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        dict(kind="changes", items=[]),
+        dict(kind="changes", items=[dict(title="Missing", before="Before")]),
+        dict(
+            kind="changes",
+            items=[dict(title="Missing", before="Before", status="added")],
+        ),
+        dict(
+            kind="changes",
+            items=[dict(title="Missing", after="After", status="removed")],
+        ),
+        dict(kind="preview", rows=[["One", "A", "B"]]),
+        dict(kind="preview", rows=[["One", "A"], ["Two", "A", "B"]]),
+        dict(kind="preview", rows=[["One", "A", "B"]] * 13),
+        dict(kind="note", default="Demo", presentation="cards"),
+    ],
+)
+def test_invalid_reports(field):
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(
+                mode="display",
+                title="Report",
+                fields=[dict(field, id="demo", label="Demo")],
+            )
+        )

@@ -4674,8 +4674,9 @@ describe("SessionTimeline background task results", () => {
     expect(screen.getByText("Project report")).toBeVisible();
     expect(screen.getByRole("progressbar", { name: "Total" })).toHaveAttribute("aria-valuenow", "70");
     expect(screen.getByText("db.py")).toBeVisible();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Filter Coverage" }), { target: { value: "API" } });
-    expect(screen.queryByText("db.py")).toBeNull();
+    expect(screen.queryByRole("searchbox", { name: "Filter Coverage" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Card view" }));
+    expect(screen.getByRole("list", { name: "Coverage" })).toBeVisible();
     expect(screen.getByText("api.py")).toBeVisible();
   });
 

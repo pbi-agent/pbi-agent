@@ -81,8 +81,30 @@ function isReplayReason(value: unknown): boolean {
 }
 
 const chartKinds = ["bar", "line", "donut"];
-const displayKinds = [...chartKinds, "note", "metric", "kpi", "progress", "table", "cards"];
+const displayKinds = [...chartKinds, "note", "metric", "kpi", "progress", "table", "cards", "changes", "preview"];
 const inputKinds = ["single", "multi", "text", "textarea", "number", "toggle"];
+
+function reportText(value: unknown): value is string {
+  return isString(value) && !!value.trim() && Array.from(value).length <= 200;
+}
+
+function validReport(field: Record<string, unknown>): boolean {
+  if (field.presentation != null && (field.kind !== "table" || !["table", "cards", "auto"].some((v) => v === field.presentation))) return false;
+  if (field.kind !== "changes" && field.items != null) return false;
+  if (field.kind !== "changes" && field.kind !== "preview") return field.before_label == null && field.after_label == null;
+  if (field.default != null || ![field.before_label, field.after_label].every((label) => label == null || reportText(label))) return false;
+  if (field.kind === "preview") {
+    return Array.isArray(field.rows) && field.rows.length >= 2 && field.rows.length <= 12
+      && field.rows.every((row) => Array.isArray(row) && row.length === 3
+        && row.every((cell) => reportText(cell) && cell.split("\n").length <= 8));
+  }
+  return field.rows == null && Array.isArray(field.items) && field.items.length > 0 && field.items.length <= 30
+    && field.items.every((item) => isRecord(item) && reportText(item.title)
+      && (item.status == null || (isString(item.status) && ["improvement", "regression", "attention", "unchanged", "neutral", "added", "removed"].includes(item.status)))
+      && (item.impact == null || reportText(item.impact))
+      && (item.before == null ? item.status === "added" : reportText(item.before))
+      && (item.after == null ? item.status === "removed" : reportText(item.after)));
+}
 
 function validChartRows(kind: string, rows: unknown): boolean {
   if (!Array.isArray(rows) || rows.length < 2 || rows.length > (kind === "donut" ? 6 : 30)) return false;
@@ -124,6 +146,7 @@ export function isInteractionForm(value: unknown): value is InteractionForm {
       && isString(field.kind) && (displayKinds.includes(field.kind) || (value.mode !== "display" && inputKinds.includes(field.kind)))
       && (field.selectable === undefined || field.selectable === false
         || (field.selectable === true && (field.kind === "table" || field.kind === "cards") && value.mode !== "display"))
+      && validReport(field)
       && (field.trend == null || (field.kind === "kpi" && Number.isFinite(field.trend)))
       && (field.kind !== "kpi" || Number.isFinite(field.default) || (isString(field.default) && field.default.trim() !== ""))
       && (!chartKinds.includes(field.kind) || validChartRows(field.kind, field.rows))

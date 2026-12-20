@@ -19,12 +19,23 @@ FieldKind = Literal[
     "progress",
     "table",
     "cards",
+    "changes",
+    "preview",
     "bar",
     "line",
     "donut",
 ]
 CHART_KINDS = frozenset({"bar", "line", "donut"})
-DISPLAY_KINDS = CHART_KINDS | {"note", "metric", "kpi", "progress", "table", "cards"}
+DISPLAY_KINDS = CHART_KINDS | {
+    "note",
+    "metric",
+    "kpi",
+    "progress",
+    "table",
+    "cards",
+    "changes",
+    "preview",
+}
 
 FormValue = str | bool | int | float | list[str]
 Label = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
@@ -34,7 +45,34 @@ class FormModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
 
 
+ChangeStatus = Literal[
+    "improvement", "regression", "attention", "unchanged", "neutral", "added", "removed"
+]
+
+
+class ChangeItem(FormModel):
+    title: Label
+    before: Label | None = None
+    after: Label | None = None
+    impact: Label | None = None
+    status: ChangeStatus | None = None
+
+    @model_validator(mode="after")
+    def check_states(self) -> Self:
+        if (not self.before and self.status != "added") or (
+            not self.after and self.status != "removed"
+        ):
+            raise ValueError(
+                "Provide before and after except for added (after) or removed (before)."
+            )
+        return self
+
+
 class FormField(FormModel):
+    presentation: Literal["auto", "table", "cards"] | None = None
+    before_label: Label | None = None
+    after_label: Label | None = None
+    items: list[ChangeItem] | None = Field(default=None, min_length=1, max_length=30)
     id: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_]{0,47}$")
     kind: FieldKind
     label: Label
@@ -53,6 +91,15 @@ class FormField(FormModel):
 
     @model_validator(mode="after")
     def check_definition(self) -> Self:
+        if self.presentation and self.kind != "table":
+            raise ValueError("Only tables support presentation.")
+        if (self.before_label or self.after_label) and self.kind not in (
+            "changes",
+            "preview",
+        ):
+            raise ValueError("State labels require changes or preview.")
+        if (self.kind == "changes") != bool(self.items):
+            raise ValueError("Only changes require items.")
         if self.trend is not None and self.kind != "kpi":
             raise ValueError("Only KPIs support a percentage trend.")
         if (
@@ -102,10 +149,26 @@ class FormField(FormModel):
                 raise ValueError("Recommended card ID is unknown.")
             if self.default is not None:
                 self.validate_value(self.default, submitting=False)
+        elif self.kind == "changes":
+            if self.rows or self.default is not None:
+                raise ValueError("Changes take items, not rows or default.")
+        elif self.kind == "preview":
+            if (
+                self.default is not None
+                or not self.rows
+                or not 2 <= len(self.rows) <= 12
+                or any(
+                    len(row) != 3 or any(cell.count("\n") >= 8 for cell in row)
+                    for row in self.rows
+                )
+            ):
+                raise ValueError(
+                    "Preview needs 2-12 [step, before, after] frames, up to 8 lines per cell and no default."
+                )
         elif self.kind in CHART_KINDS:
             self._validate_chart()
         elif self.rows is not None:
-            raise ValueError("Only tables, cards and charts accept rows.")
+            raise ValueError("Only tables, cards, previews and charts accept rows.")
         elif self.read_only:
             value = self.default
             if (

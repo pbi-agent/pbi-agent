@@ -1,8 +1,9 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MinusIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import type { FormField, InteractionForm } from "../../api-types.generated";
 import { compactKpi } from "./interactionNumbers";
 import { InteractionLayout } from "./InteractionLayout";
+import { InteractionChanges, InteractionPreview } from "./InteractionChanges";
 import { InteractionChart } from "./InteractionChart";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -18,7 +19,20 @@ function ReportTable({ field, value, onChange }: {
   value?: FormField["default"];
   onChange?: (ids: string[]) => void;
 }) {
-  const id = useId();
+  const container = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState(field.presentation ?? "auto");
+  const [narrow, setNarrow] = useState(false);
+  const columns = field.options?.length ?? 0;
+  useEffect(() => {
+    const node = container.current;
+    if (!node || view !== "auto" || columns < 3) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setNarrow(entry.contentRect.width < Math.min(columns * 144, 640));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [columns, view]);
+  const cards = view === "cards" || (view === "auto" && narrow);
   const [query, setQuery] = useState("");
   const filter = query.trim().toLowerCase();
   const allRows = field.rows ?? [];
@@ -34,37 +48,67 @@ function ReportTable({ field, value, onChange }: {
     }
     onChange?.(allRows.map(([key]) => key).filter((key) => next.has(key)));
   }
+  const bulk = selectable && <Checkbox aria-label={`Select visible rows in ${field.label}`}
+    disabled={!rows.length}
+    checked={visibleCount === 0 ? false : visibleCount === rows.length ? true : "indeterminate"}
+    onCheckedChange={(checked) => update(rows.map(([key]) => key), checked === true)} />;
+  function selection(key: string) {
+    return <Checkbox aria-label={`Select ${key}`} checked={selected.has(key)}
+      onCheckedChange={(checked) => update([key], checked === true)} />;
+  }
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{field.label}{selectable && field.required === false ? " (optional)" : ""}</FieldLabel>
-      {selectable && <span role="status">{selected.size} of {allRows.length} selected</span>}
-      <Input id={id} type="search" aria-label={`Filter ${field.label}`} placeholder="Filter rows" value={query}
-        onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
-        onChange={(event) => setQuery(event.target.value)} />
-      <div className="max-h-80 overflow-auto">
-        <Table aria-label={field.label}>
-          <TableHeader><TableRow>
-            {selectable && <TableHead>
-              <Checkbox aria-label={`Select visible rows in ${field.label}`}
-                disabled={!rows.length}
-                checked={visibleCount === 0 ? false : visibleCount === rows.length ? true : "indeterminate"}
-                onCheckedChange={(checked) => update(rows.map(([key]) => key), checked === true)} />
-            </TableHead>}
-            {field.options?.map((header) => <TableHead key={header}>{header}</TableHead>)}
-          </TableRow></TableHeader>
-          <TableBody>
-            {rows.map((row, i) => <TableRow key={selectable ? row[0] : i}>
-              {selectable && <TableCell>
-                <Checkbox aria-label={`Select ${row[0]}`} checked={selected.has(row[0])}
-                  onCheckedChange={(checked) => update([row[0]], checked === true)} />
-              </TableCell>}
-              {row.map((cell, j) => <TableCell key={j}>{cell}</TableCell>)}
-            </TableRow>)}
-          </TableBody>
-        </Table>
+    <div ref={container} className="min-w-0 wrap-anywhere">
+      <Field>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <FieldTitle>{field.label}{selectable && field.required === false ? " (optional)" : ""}</FieldTitle>
+          <Button type="button" size="xs" variant="outline" onClick={() => setView(cards ? "table" : "cards")}>
+            {cards ? "Table view" : "Card view"}
+          </Button>
+        </div>
+        {selectable && <span role="status">{selected.size} of {allRows.length} selected</span>}
+        {(selectable || allRows.length > 8) && <Input type="search" aria-label={`Filter ${field.label}`} placeholder="Filter rows" value={query}
+          onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
+          onChange={(event) => setQuery(event.target.value)} />}
+        {cards ? (
+          <>
+            {selectable && <FieldLabel>{bulk} Select visible rows</FieldLabel>}
+            <ul aria-label={field.label} className="grid max-h-128 gap-3 overflow-auto p-1">
+              {rows.map((row, i) => <li key={selectable ? row[0] : i}>
+                <Card size="sm">
+                  <CardContent>
+                    <div className="flex items-start gap-3">
+                      {selectable && selection(row[0])}
+                      <dl className="grid min-w-0 gap-2 text-sm">
+                        {row.map((cell, j) => <div key={j}>
+                          <dt className="text-xs text-muted-foreground">{field.options?.[j]}</dt>
+                          <dd>{cell}</dd>
+                        </div>)}
+                      </dl>
+                    </div>
+                  </CardContent>
+                </Card>
+              </li>)}
+            </ul>
+          </>
+        ) : (
+          <div className="min-w-0 [&>[data-slot=table-container]]:max-h-128 [&_thead]:bg-card">
+            <Table aria-label={field.label}>
+              <TableHeader className="sticky top-0 z-10"><TableRow>
+                {selectable && <TableHead>{bulk}</TableHead>}
+                {field.options?.map((header) => <TableHead className="whitespace-normal" key={header}>{header}</TableHead>)}
+              </TableRow></TableHeader>
+              <TableBody>
+                {rows.map((row, i) => <TableRow key={selectable ? row[0] : i}>
+                  {selectable && <TableCell>{selection(row[0])}</TableCell>}
+                  {row.map((cell, j) => <TableCell key={j} className={cell.length <= 16 && !/\s/.test(cell) ? "align-top" : "min-w-24 align-top whitespace-normal"}>{cell}</TableCell>)}
+                </TableRow>)}
+              </TableBody>
+            </Table>
+          </div>
+        )}
         {!rows.length && <p role="status">No matching rows</p>}
-      </div>
-    </Field>
+      </Field>
+    </div>
   );
 }
 
@@ -138,6 +182,8 @@ function KpiCard({ field }: { field: FormField }) {
 }
 
 export const displayComponents = {
+  changes: InteractionChanges,
+  preview: InteractionPreview,
   kpi: KpiCard,
   cards: ComparisonCards,
   bar: InteractionChart,

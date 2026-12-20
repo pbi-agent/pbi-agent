@@ -83,3 +83,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Matched session right panels to the app sidebar transition; frontend suite, reopen regression, lint, typecheck and bundle build passed. [verified 2026-12-20]
 - Release prompt spacer once per live turn; position Trace to contain absolute status labels. Chrome 375/1205px: 24px bottom gutter through 12 tools, manual scroll held. 1,067 web tests, lint, types and build passed. [verified 2026-12-20]
 - Coordinated Working and transcript follow pauses; bounded five rows, reserved changes strip, added Latest activity. Chrome 375/990px stream fixtures, 1,069 web tests, lint, types and build passed. [verified 2026-12-20]
+- Added adaptive interact tables, changes with status/impact, paired preview frames and guidance. Chrome 375/940px fixtures, Python 2,705 passed/11 skipped, web 1,073 passed, static checks and bundle passed. [verified 2026-12-20]

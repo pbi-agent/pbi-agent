@@ -1,3 +1,3 @@
-- [x] Check live tool stream positioning of Working and chat input
-- [x] Keep live Working at the transcript bottom without interrupting manual scroll
-- [x] Stabilize live activity scrolling and verify interaction rules
+- [x] Review interact table and recommend a reusable comparison presentation.
+- [x] Implement responsive tables, changes, guidance and replayable previews.
+- [x] Validate interaction contracts, rendering and bundle.

@@ -73,6 +73,9 @@ it("selects visible rows without losing filtered defaults and submits IDs only",
   expect(screen.getByText("3 of 3 selected")).toBeVisible();
   await user.click(bulk);
   await user.click(screen.getByRole("checkbox", { name: "Select A" }));
+  await user.click(screen.getByRole("button", { name: "Card view" }));
+  expect(screen.getByRole("checkbox", { name: "Select A" })).toBeChecked();
+  expect(screen.queryByText("B")).toBeNull();
   await user.clear(filter);
   expect(screen.getByRole("checkbox", { name: "Select B" })).toBeChecked();
   await user.click(screen.getByText("Continue"));
