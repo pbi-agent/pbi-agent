@@ -3,7 +3,11 @@ import { cn } from "@/lib/utils";
 import { workspaceImageUrl } from "../../api";
 import { ImageLightbox } from "./ImageLightbox";
 
-export type ToolImage = { key: string; path: string };
+export type ToolImage = { key: string; path: string; uploadId?: string };
+
+function imageUrl({ path, uploadId }: ToolImage) {
+  return uploadId ? `/api/uploads/${encodeURIComponent(uploadId)}` : workspaceImageUrl(path);
+}
 
 export function ToolImageGallery({ images, className }: { images: ToolImage[]; className?: string }) {
   const [active, setActive] = useState(0);
@@ -58,7 +62,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
             onClick={() => { setActive(index); setFullscreen(index); }}
           >
             <img
-              src={workspaceImageUrl(image.path)}
+              src={imageUrl(image)}
               alt={image.path}
               loading="lazy"
               className="aspect-square w-full rounded-sm bg-muted object-cover"
@@ -70,7 +74,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
       </div>
       {fullscreen !== null ? (
         <ImageLightbox
-          images={images.map(({ path }) => ({ name: path, src: workspaceImageUrl(path) }))}
+          images={images.map((image) => ({ name: image.path, src: imageUrl(image) }))}
           index={fullscreen}
           onIndexChange={(next) => { setFullscreen(next); setActive(next); }}
           onClose={() => { setFullscreen(null); }}

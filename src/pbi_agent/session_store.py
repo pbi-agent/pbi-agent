@@ -1604,6 +1604,16 @@ class SessionStore:
                 "SELECT image_attachments_json FROM messages "
                 "UNION ALL SELECT image_attachments_json FROM kanban_tasks"
             ).fetchall()
+            # Tool images live in the web timeline, not in message attachments.
+            upload_ids.update(
+                row[0]
+                for row in self._conn.execute(
+                    "SELECT image.atom FROM run_sessions AS run, "
+                    "json_tree(run.snapshot_json, '$.items') AS image "
+                    "WHERE run.snapshot_json LIKE '%tool_image_upload_id%' "
+                    "AND image.key = 'tool_image_upload_id' AND image.type = 'text'"
+                )
+            )
         for row in rows:
             upload_ids.update(_upload_ids_from_attachments_json(row[0]))
         return upload_ids

@@ -2826,7 +2826,10 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.getByText(/"value": "ok"/)).toBeInTheDocument();
   });
 
-  it("adds read_media image reads to the work-run gallery", () => {
+  it.each([
+    [undefined, "/api/files/image?path=shot.png"],
+    ["saved-shot", "/api/uploads/saved-shot"],
+  ])("renders read_media thumbnails and lightbox with upload %s", (uploadId, src) => {
     render(
       <SessionTimeline
         items={[
@@ -2843,7 +2846,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
                   status: "completed",
                   success: true,
                   arguments: { path: "shot.png" },
-                  result: { path: "shot.png", mime_type: "image/png", byte_count: 512 },
+                  result: { path: "shot.png", mime_type: "image/png", byte_count: 512, tool_image_upload_id: uploadId },
                 },
               },
             ],
@@ -2858,9 +2861,10 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     );
 
     const gallery = screen.getByRole("listbox", { name: "Inspected images (1)" });
+    expect(within(gallery).getByRole("img")).toHaveAttribute("src", src);
     fireEvent.click(within(gallery).getByRole("option", { name: /shot\.png/ }));
     const dialog = screen.getByRole("dialog", { name: "shot.png" });
-    expect(within(dialog).getByRole("img")).toHaveAttribute("src", "/api/files/image?path=shot.png");
+    expect(within(dialog).getByRole("img")).toHaveAttribute("src", src);
     fireEvent.click(within(dialog).getByRole("button", { name: "Zoom in" }));
     expect(dialog).toHaveTextContent("150%");
     fireEvent.keyDown(dialog, { key: "0" });

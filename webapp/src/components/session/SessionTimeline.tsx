@@ -1049,7 +1049,7 @@ function inspectedImages(items: WorkItem[]): ToolImage[] {
       if (!stringValue(result?.mime_type)?.startsWith("image/")) continue;
       const path = stringValue(result?.path) ?? stringValue(objectValue(metadata?.arguments)?.path);
       if (!path) continue;
-      images.push({ key: entry.key, path });
+      images.push({ key: entry.key, path, uploadId: stringValue(result?.tool_image_upload_id) });
     }
   }
   return images;

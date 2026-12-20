@@ -1,4 +1,1 @@
-- [x] Fix chart rendering, trend colors, compact numbers and donut selection; validate with browser-use.
-- [x] Place donut legend values next to labels.
-- [x] Add shared responsive layouts to interact input and display
-- [x] Fix and verify tab and gallery overflow in the mobile session.
+- [x] Diagnose and fix read_media images after session reopen

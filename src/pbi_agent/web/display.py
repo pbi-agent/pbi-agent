@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import uuid
@@ -31,8 +32,9 @@ from pbi_agent.display.protocol import (
     UserQuestionAnswer,
 )
 from pbi_agent.models.forms import FormResponse, InteractionForm
-from pbi_agent.models.messages import TokenUsage, WebSearchSource
+from pbi_agent.models.messages import ImageAttachment, TokenUsage, WebSearchSource
 from pbi_agent.session_store import MessageRecord
+from pbi_agent.web.uploads import store_image_attachment
 
 EventPublisher = Callable[[str, dict[str, Any]], None]
 SummaryPublisher = Callable[[str], None]
@@ -1164,6 +1166,15 @@ class _EventDisplayBase(DisplayProtocol):
             f"Tool call{'s' if count != 1 else ''}",
             function_count=count,
         )
+
+    def save_tool_image(self, image: ImageAttachment) -> str | None:
+        try:
+            return store_image_attachment(image).upload_id
+        except OSError:
+            logging.getLogger(__name__).warning(
+                "Could not save tool image", exc_info=True
+            )
+            return None
 
     def function_result(
         self,

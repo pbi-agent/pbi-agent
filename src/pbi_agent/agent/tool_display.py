@@ -72,6 +72,21 @@ def _display_function_result(
     result: ToolResult,
 ) -> None:
     payload = result.payload
+    if (
+        call
+        and call.name == "read_media"
+        and not result.is_error
+        and result.attachments
+    ):
+        save_image = getattr(display, "save_tool_image", None)
+        body = payload.get("result")
+        if callable(save_image) and isinstance(body, dict):
+            upload_id = save_image(result.attachments[0])
+            if upload_id:
+                payload = {
+                    **payload,
+                    "result": {**body, "tool_image_upload_id": upload_id},
+                }
     display.function_result(
         name=call.name if call else "unknown",
         success=not result.is_error,

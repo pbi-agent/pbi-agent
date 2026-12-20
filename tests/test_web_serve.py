@@ -14457,6 +14457,69 @@ def test_sse_iterator_stops_when_server_shutdown_event_is_set() -> None:
     assert stream.subscriber_count() == 0
 
 
+def test_read_media_image_survives_session_reopen(monkeypatch, tmp_path: Path) -> None:
+    from dataclasses import asdict
+
+    from pbi_agent.agent.tool_display import display_tool_result
+    from pbi_agent.models.messages import ToolCall
+    from pbi_agent.tools import read_media
+    from pbi_agent.tools.types import ToolContext, ToolResult
+    from pbi_agent.web.session.state import LiveSessionSnapshot
+
+    monkeypatch.chdir(tmp_path)
+    db = tmp_path / "sessions.db"
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(db))
+    monkeypatch.setattr("pbi_agent.web.uploads._UPLOADS_ROOT", tmp_path / "uploads")
+    source = tmp_path / "shot.png"
+    png = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
+    source.write_bytes(png)
+    args = {"path": source.name}
+    output = read_media.handle(args, ToolContext(workspace_root=tmp_path))
+    source.unlink()
+    groups = []
+    display = WebDisplay(
+        publish_event=lambda kind, data: (
+            groups.append(data) if kind == "tool_group_added" else None
+        )
+    )
+    result = ToolResult(
+        call_id="read",
+        output="ok",
+        payload={"ok": True, "result": output.result},
+        attachments=output.attachments,
+    )
+    display_tool_result(display, ToolCall("read", "read_media", args), result)
+    display.tool_group_end()
+    assert "tool_image_upload_id" not in result.payload["result"]
+    with SessionStore(db) as store:
+        session_id = store.create_session(str(tmp_path), "openai", "gpt")
+        store.create_run_session(
+            session_id=session_id,
+            agent_name=None,
+            agent_type="web_session",
+            provider=None,
+            provider_id=None,
+            profile_id=None,
+            model=None,
+            kind="web",
+            status="completed",
+            snapshot={
+                **asdict(
+                    LiveSessionSnapshot(session_id=session_id, session_ended=True)
+                ),
+                "live_session_id": "run",
+                "items": [{"kind": "tool_group", **groups[-1]}],
+            },
+        )
+    with TestClient(create_app(_settings())) as client:
+        timeline = client.get(f"/api/sessions/{session_id}").json()["timeline"]
+        saved = timeline["items"][0]["items"][0]["metadata"]["result"]
+        upload_id = saved["tool_image_upload_id"]
+        assert client.get(f"/api/uploads/{upload_id}").content == png
+    with SessionStore(db) as store:
+        assert store.referenced_upload_ids() == {upload_id}
+
+
 def test_workspace_image_endpoint(monkeypatch, tmp_path: Path) -> None:
     workspace = tmp_path / "workspace"
     workspace.mkdir()
