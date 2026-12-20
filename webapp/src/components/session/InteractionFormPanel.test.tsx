@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
 import type { InteractionForm } from "../../api-types.generated";
+import { isInteractionForm } from "../../events";
+import { InteractionSurface } from "./InteractionSurface";
 import { InteractionFormPanel } from "./InteractionFormPanel";
 
 const form: InteractionForm = {
@@ -75,4 +77,48 @@ it("selects visible rows without losing filtered defaults and submits IDs only",
   expect(screen.getByRole("checkbox", { name: "Select B" })).toBeChecked();
   await user.click(screen.getByText("Continue"));
   expect(respond).toHaveBeenCalledWith({ status: "submitted", values: { fixes: ["A", "B"] } });
+});
+
+const cards: InteractionForm = {
+  title: "Compare", fields: [{
+    id: "db", kind: "cards", label: "Database", selectable: true, recommended: "local",
+    rows: [["local", "SQLite", "Embedded"], ["server", "Postgres", "Concurrent"]],
+  }],
+};
+
+it("distinguishes recommendations from selections and sends only the chosen ID", async () => {
+  const user = userEvent.setup();
+  const respond = vi.fn();
+  render(<InteractionFormPanel form={cards} onRespond={respond} isSubmitting={false} />);
+  expect(screen.getByRole("radio", { name: /Recommended.*SQLite/ })).not.toBeChecked();
+  await user.click(screen.getByText("Continue"));
+  expect(screen.getByRole("alert")).toHaveTextContent("Database is required");
+  await user.click(screen.getByText("SQLite"));
+  await user.keyboard("{ArrowRight}");
+  expect(screen.getByRole("radio", { name: /Postgres/ })).toBeChecked();
+  await user.click(screen.getByText("Continue"));
+  expect(respond).toHaveBeenCalledWith({ status: "submitted", values: { db: "server" } });
+});
+
+it("allows clearing an optional default card", async () => {
+  const user = userEvent.setup();
+  const respond = vi.fn();
+  const form = { ...cards, fields: [{ ...cards.fields[0], required: false, default: "server" }] };
+  render(<InteractionFormPanel form={form} onRespond={respond} isSubmitting={false} />);
+  expect(screen.getByRole("radio", { name: /Postgres/ })).toBeChecked();
+  await user.click(screen.getByText("Clear selection"));
+  await user.click(screen.getByText("Continue"));
+  expect(respond).toHaveBeenCalledWith({ status: "submitted", values: {} });
+});
+
+it("renders display comparisons without answer controls and rejects selectable displays", () => {
+  expect(isInteractionForm(cards)).toBe(true);
+  expect(isInteractionForm({ ...cards, mode: "display" })).toBe(false);
+  const form: InteractionForm = { ...cards, mode: "display", fields: [{ ...cards.fields[0], selectable: false }] };
+  expect(isInteractionForm(form)).toBe(true);
+  render(<InteractionSurface form={form} />);
+  expect(screen.getByText("Recommended")).toBeVisible();
+  expect(screen.getByText("Embedded")).toBeVisible();
+  expect(screen.getByText("Postgres")).toBeVisible();
+  expect(screen.queryByRole("radio")).toBeNull();
 });

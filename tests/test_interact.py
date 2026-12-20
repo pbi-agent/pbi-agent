@@ -181,3 +181,50 @@ def test_table_selection_contract():
         dict(title="Review", fields=[dict(table, required=False)])
     )
     form.validate_response(FormResponse(status="submitted", values={}))
+
+
+CARDS = dict(
+    id="db",
+    kind="cards",
+    label="Database",
+    rows=[["local", "SQLite", "Embedded"], ["server", "Postgres", "Concurrent"]],
+    recommended="local",
+)
+
+
+def test_card_selection_and_display_are_separate():
+    display = WebDisplay(publish_event=lambda *_: None)
+    assert handle(
+        dict(mode="display", title="Compare", fields=[CARDS]),
+        ToolContext(display=display),
+    ) == {"status": "displayed"}
+    assert display.pending_question_prompt_payload() is None
+    field = dict(CARDS, selectable=True, default="server")
+    form = InteractionForm.model_validate(dict(title="Compare", fields=[field]))
+    form.validate_response(FormResponse(status="submitted", values={"db": "local"}))
+    for values in [{}, {"db": "unknown"}, {"db": ["local"]}]:
+        with pytest.raises(ValueError):
+            form.validate_response(FormResponse(status="submitted", values=values))
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(mode="display", title="Compare", fields=[field])
+        )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        dict(default="local"),
+        dict(recommended="bad"),
+        dict(selectable=True, default="bad"),
+        dict(rows=[["x", "A", "a"], ["x", "B", "b"]]),
+        dict(rows=[["a"], ["b"]]),
+        dict(rows=[["a", "A", "a"]]),
+        dict(rows=[[str(i), "Title", "Detail"] for i in range(7)]),
+    ],
+)
+def test_invalid_card_definitions(bad):
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(title="Compare", fields=[dict(CARDS, **bad), FIELDS[2]])
+        )

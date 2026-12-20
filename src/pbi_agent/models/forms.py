@@ -15,8 +15,9 @@ FieldKind = Literal[
     "metric",
     "progress",
     "table",
+    "cards",
 ]
-DISPLAY_KINDS = frozenset({"note", "metric", "progress", "table"})
+DISPLAY_KINDS = frozenset({"note", "metric", "progress", "table", "cards"})
 
 FormValue = str | bool | int | float | list[str]
 Label = Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
@@ -34,6 +35,7 @@ class FormField(FormModel):
     options: list[Label] | None = Field(default=None, min_length=1, max_length=30)
     default: FormValue | None = None
     selectable: bool = False
+    recommended: Label | None = None
     rows: list[list[Label]] | None = Field(default=None, min_length=1, max_length=100)
 
     @property
@@ -42,8 +44,10 @@ class FormField(FormModel):
 
     @model_validator(mode="after")
     def check_definition(self) -> Self:
-        if self.selectable and self.kind != "table":
-            raise ValueError("Only tables support selectable.")
+        if self.selectable and self.kind not in ("table", "cards"):
+            raise ValueError("Only tables and cards support selectable.")
+        if self.recommended is not None and self.kind != "cards":
+            raise ValueError("Only cards support recommended.")
         if self.kind == "text" and self.options:
             if len(self.options) != 3:
                 raise ValueError("Use exactly three suggestions for text fields.")
@@ -67,8 +71,22 @@ class FormField(FormModel):
                     )
                 if self.default is not None:
                     self.validate_value(self.default, submitting=False)
+        elif self.kind == "cards":
+            if (
+                not self.rows
+                or not 2 <= len(self.rows) <= 6
+                or any(len(row) != 3 for row in self.rows)
+            ):
+                raise ValueError("Cards require 2-6 rows of [id, title, description].")
+            ids = {row[0] for row in self.rows}
+            if len(ids) != len(self.rows):
+                raise ValueError("Card IDs must be unique.")
+            if self.recommended is not None and self.recommended not in ids:
+                raise ValueError("Recommended card ID is unknown.")
+            if self.default is not None:
+                self.validate_value(self.default, submitting=False)
         elif self.rows is not None:
-            raise ValueError("Only tables accept rows.")
+            raise ValueError("Only tables and cards accept rows.")
         elif self.read_only:
             value = self.default
             if (
@@ -90,6 +108,10 @@ class FormField(FormModel):
     def validate_value(self, value: FormValue, *, submitting: bool = True) -> None:
         required = submitting and self.required
         match self.kind:
+            case "cards" if self.selectable:
+                valid = isinstance(value, str) and any(
+                    row[0] == value for row in self.rows or []
+                )
             case "single":
                 valid = isinstance(value, str) and value in (self.options or [])
             case "multi" | "table" if not self.read_only:

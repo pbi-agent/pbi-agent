@@ -1,8 +1,10 @@
 import { useId, useState } from "react";
 import type { FormField, InteractionForm } from "../../api-types.generated";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Checkbox } from "../ui/checkbox";
-import { Field, FieldLabel } from "../ui/field";
+import { Field, FieldContent, FieldDescription, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "../ui/field";
 import { Input } from "../ui/input";
 import { Progress } from "../ui/progress";
 import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from "../ui/table";
@@ -62,7 +64,53 @@ function ReportTable({ field, value, onChange }: {
   );
 }
 
+function ComparisonCards({ field, value, onChange }: {
+  field: FormField;
+  value?: FormField["default"];
+  onChange?: (id: string) => void;
+}) {
+  const name = useId();
+  const selectable = field.selectable && !!onChange;
+  const optional = selectable && field.required === false;
+  return (
+    <FieldSet className="@container min-w-0">
+      <FieldLegend>{field.label}{optional ? " (optional)" : ""}</FieldLegend>
+      <div className="grid gap-3 @md:grid-cols-2">
+        {field.rows?.map(([id, title, description]) => {
+          const badge = id === field.recommended ? <Badge variant="secondary">Recommended</Badge> : null;
+          if (!selectable) {
+            return (
+              <Card key={id} size="sm">
+                <CardHeader>
+                  {badge}
+                  <CardTitle>{title}</CardTitle>
+                  <CardDescription>{description}</CardDescription>
+                </CardHeader>
+              </Card>
+            );
+          }
+          return (
+            <FieldLabel key={id}>
+              <Field orientation="horizontal" className="h-full">
+                <input type="radio" name={name} value={id} checked={value === id}
+                  data-checked={value === id ? "" : undefined} onChange={() => onChange(id)} />
+                <FieldContent className="min-w-0">
+                  {badge}
+                  <FieldTitle>{title}</FieldTitle>
+                  <FieldDescription>{description}</FieldDescription>
+                </FieldContent>
+              </Field>
+            </FieldLabel>
+          );
+        })}
+      </div>
+      {optional && value && <Button type="button" variant="ghost" onClick={() => onChange("")}>Clear selection</Button>}
+    </FieldSet>
+  );
+}
+
 export const displayComponents = {
+  cards: ComparisonCards,
   note: ({ field }: { field: FormField }) => <div><strong>{field.label}</strong><p className="whitespace-pre-wrap">{String(field.default)}</p></div>,
   metric: ({ field }: { field: FormField }) => <dl><dt>{field.label}</dt><dd><strong>{String(field.default)}</strong></dd></dl>,
   progress: ({ field }: { field: FormField }) => (

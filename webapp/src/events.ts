@@ -80,12 +80,12 @@ function isReplayReason(value: unknown): boolean {
     || value === "subscriber_queue_overflow";
 }
 
-const displayKinds = ["note", "metric", "progress", "table"];
+const displayKinds = ["note", "metric", "progress", "table", "cards"];
 const inputKinds = ["single", "multi", "text", "textarea", "number", "toggle"];
 
 function editableField(field: unknown): boolean {
   return isRecord(field) && isString(field.kind)
-    && (inputKinds.includes(field.kind) || (field.kind === "table" && field.selectable === true));
+    && (inputKinds.includes(field.kind) || (field.selectable === true && (field.kind === "table" || field.kind === "cards")));
 }
 
 export function isInteractionForm(value: unknown): value is InteractionForm {
@@ -97,7 +97,9 @@ export function isInteractionForm(value: unknown): value is InteractionForm {
     && value.fields.every((field) => isRecord(field) && isString(field.id) && isString(field.label)
       && isString(field.kind) && (displayKinds.includes(field.kind) || (value.mode !== "display" && inputKinds.includes(field.kind)))
       && (field.selectable === undefined || field.selectable === false
-        || (field.selectable === true && field.kind === "table" && value.mode !== "display"))
+        || (field.selectable === true && (field.kind === "table" || field.kind === "cards") && value.mode !== "display"))
+      && (field.kind !== "cards" || (Array.isArray(field.rows) && field.rows.length >= 2 && field.rows.length <= 6
+        && field.rows.every((row) => Array.isArray(row) && row.length === 3 && row.every(isString))))
       && (field.kind !== "table" || (Array.isArray(field.rows) && field.rows.length <= 100
         && field.rows.every((row) => Array.isArray(row) && row.length > 0 && row.every(isString))))
       && (field.options == null || (Array.isArray(field.options) && field.options.every(isString)))

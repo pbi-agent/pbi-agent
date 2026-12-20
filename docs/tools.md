@@ -23,6 +23,19 @@ For example, try “Use a form to ask me for the project name, which features to
 
 For row selection, use an **input** table with `"selectable": true`. The first column must contain unique string IDs. For example, `"options": ["File", "Coverage"]` with `"rows": [["api.py", "90%"], ["db.py", "80%"]]` returns `["api.py"]` if you select the first row. Set `default` to an array of IDs to preselect rows. Filtering does not clear hidden selections. Tables are read-only unless explicitly selectable.
 
+For **comparison cards**, use `"kind": "cards"` with 2–6 rows of `[unique ID, title, description]`. Set `recommended` to an ID to show a badge without choosing for the user. Cards are read-only by default. In input mode, set `selectable` to `true` to collect one ID, and optionally set `default` to preselect one.
+
+```json
+{
+  "title": "Choose storage",
+  "fields": [{
+    "id": "database", "kind": "cards", "label": "Database",
+    "selectable": true, "recommended": "local",
+    "rows": [["local", "SQLite", "No server to manage"], ["server", "PostgreSQL", "Supports concurrent writers"]]
+  }]
+}
+```
+
 Both modes share a 12-component, 32 KiB limit. Use unique field IDs. The agent can request examples with `{"help":"input"}` or `{"help":"display"}` alone. A successful display returns `{"status":"displayed"}` through the normal tool-result path; it does not wait for a browser acknowledgement or send the report back to the model.
 
 ```json

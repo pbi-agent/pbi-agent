@@ -46,3 +46,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Added concise reply and display guidance; interleaved shell/card timeline cases passed (100 frontend tests, 2 provider replay tests, static checks). [verified 2026-12-20]
 - Added interact selection rules to the model-facing description; 41 interaction tests and Python static checks passed. [verified 2026-12-20]
 - Selectable input tables use unique first-column IDs and preserve hidden selections on filtering. Python 2,647 passed/11 skipped; live event regression, static checks and production bundle references passed. [verified 2026-12-20]
+- Added interact comparison cards; recommendation is independent of the selected ID. Python 2,655 passed/11 skipped, static checks passed, Chrome verified 375/1050px layouts and selection. [verified 2026-12-20]

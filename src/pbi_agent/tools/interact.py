@@ -13,7 +13,7 @@ class FormDisplay(Protocol):
 
 _HELP = {
     "input": {
-        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use single for one choice, multi for a list. A text field can suggest three options while accepting a custom answer. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs.",
+        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use single for one choice, multi for a list. A text field can suggest three options while accepting a custom answer. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
         "example": {
             "title": "Plan",
             "fields": [
@@ -30,7 +30,7 @@ _HELP = {
         },
     },
     "display": {
-        "usage": "Use only note, metric, progress and table. Set default to text, a metric value or a percentage from 0 to 100. Tables take 1-30 unique headers in options and 1-100 rows of matching nonempty string cells. No table default. These components also work alongside input fields.",
+        "usage": "Use only note, metric, progress, cards and table. Cards take 2-6 rows of [unique ID, title, description]. Optional recommended ID shows a badge. Set default to text, a metric value or a percentage from 0 to 100. Tables take 1-30 unique headers in options and 1-100 rows of matching nonempty string cells. No table default. These components also work alongside input fields.",
         "example": {
             "mode": "display",
             "title": "Results",
@@ -97,7 +97,11 @@ SPEC = ToolSpec(
                         },
                         "selectable": {
                             "type": "boolean",
-                            "description": "Input tables only: select multiple unique first-column IDs.",
+                            "description": "Input only: pick one card ID or multiple first-column table IDs.",
+                        },
+                        "recommended": {
+                            "type": "string",
+                            "description": "Cards: badge this ID. Use 2-6 rows of [unique ID,title,description].",
                         },
                         "rows": {
                             "type": "array",

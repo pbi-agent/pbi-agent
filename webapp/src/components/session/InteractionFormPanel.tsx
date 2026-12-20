@@ -17,7 +17,7 @@ type Value = Values[string];
 function initialValue(field: FormField): Value {
   if (field.default != null) return field.default;
   if (field.kind === "toggle") return false;
-  if (field.kind === "multi" || field.selectable) return [];
+  if (field.kind === "multi" || (field.kind === "table" && field.selectable)) return [];
   return "";
 }
 
