@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlparse, urlunparse
@@ -31,6 +32,7 @@ class ResponsesRequestOptions:
     include_prompt_cache_retention: bool = True
     include_context_management: bool = True
     stream: bool = False
+    verbosity: str | None = None
     tool_choice: str | None = None
     include: list[str] | None = None
     use_session_prompt_cache_key: bool = False
@@ -115,7 +117,7 @@ class ChatGPTCodexBackendProtocol(Protocol):
         connect_timeout: float,
         idle_timeout: float,
         request_timeout: float,
-    ) -> list[dict[str, Any]]: ...
+    ) -> Iterator[dict[str, Any]]: ...
 
     def tool_result_items_for_response(
         self,
@@ -197,7 +199,7 @@ class _NullChatGPTCodexBackend:
         connect_timeout: float,
         idle_timeout: float,
         request_timeout: float,
-    ) -> list[dict[str, Any]]:
+    ) -> Iterator[dict[str, Any]]:
         del request_body, headers, connect_timeout, idle_timeout, request_timeout
         raise RuntimeError("ChatGPT Codex WebSocket backend is not enabled")
 
@@ -287,6 +289,7 @@ class _EnabledChatGPTCodexBackend:
             include_prompt_cache_retention=False,
             include_context_management=True,
             stream=True,
+            verbosity="low",
             tool_choice="auto",
             include=["reasoning.encrypted_content"],
             use_session_prompt_cache_key=True,
@@ -311,14 +314,14 @@ class _EnabledChatGPTCodexBackend:
         connect_timeout: float,
         idle_timeout: float,
         request_timeout: float,
-    ) -> list[dict[str, Any]]:
+    ) -> Iterator[dict[str, Any]]:
         websocket = self._ensure_websocket(
             headers=headers,
             connect_timeout=connect_timeout,
             idle_timeout=idle_timeout,
         )
         try:
-            return websocket.send_response_create(
+            yield from websocket.send_response_create(
                 request_body,
                 idle_timeout=idle_timeout,
                 request_timeout=request_timeout,

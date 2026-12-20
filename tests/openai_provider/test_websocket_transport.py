@@ -115,14 +115,16 @@ def test_chatgpt_codex_websocket_sends_response_create_body_at_top_level() -> No
         ]
     )
 
-    events = websocket.send_response_create(
-        {
-            "model": "gpt-5",
-            "input": [{"role": "user", "content": "Hello"}],
-            "stream": True,
-        },
-        idle_timeout=30,
-        request_timeout=30,
+    events = list(
+        websocket.send_response_create(
+            {
+                "model": "gpt-5",
+                "input": [{"role": "user", "content": "Hello"}],
+                "stream": True,
+            },
+            idle_timeout=30,
+            request_timeout=30,
+        )
     )
 
     assert events == [
@@ -160,10 +162,12 @@ def test_chatgpt_codex_websocket_write_and_first_read_use_short_timeouts() -> No
         ]
     )
 
-    websocket.send_response_create(
-        {"model": "gpt-5", "input": [], "stream": True},
-        idle_timeout=300,
-        request_timeout=3600,
+    list(
+        websocket.send_response_create(
+            {"model": "gpt-5", "input": [], "stream": True},
+            idle_timeout=300,
+            request_timeout=3600,
+        )
     )
 
     assert websocket._sock.settimeout.call_args_list[0].args == (
@@ -181,10 +185,12 @@ def test_chatgpt_codex_websocket_send_failure_is_retryable() -> None:
     websocket._recv_frame = Mock()
 
     with pytest.raises(ChatGPTCodexWebSocketError) as exc_info:
-        websocket.send_response_create(
-            {"model": "gpt-5", "input": [], "stream": True},
-            idle_timeout=30,
-            request_timeout=30,
+        list(
+            websocket.send_response_create(
+                {"model": "gpt-5", "input": [], "stream": True},
+                idle_timeout=30,
+                request_timeout=30,
+            )
         )
 
     error = exc_info.value
@@ -203,10 +209,12 @@ def test_chatgpt_codex_websocket_request_timeout_is_retryable() -> None:
     websocket._recv_frame = Mock()
 
     with pytest.raises(ChatGPTCodexWebSocketError) as exc_info:
-        websocket.send_response_create(
-            {"model": "gpt-5", "input": [], "stream": True},
-            idle_timeout=30,
-            request_timeout=-1,
+        list(
+            websocket.send_response_create(
+                {"model": "gpt-5", "input": [], "stream": True},
+                idle_timeout=30,
+                request_timeout=-1,
+            )
         )
 
     error = exc_info.value
@@ -226,10 +234,12 @@ def test_chatgpt_codex_websocket_ping_pong_send_failure_is_retryable() -> None:
     websocket._send_frame = Mock(side_effect=send_error)
 
     with pytest.raises(ChatGPTCodexWebSocketError) as exc_info:
-        websocket.send_response_create(
-            {"model": "gpt-5", "input": [], "stream": True},
-            idle_timeout=30,
-            request_timeout=30,
+        list(
+            websocket.send_response_create(
+                {"model": "gpt-5", "input": [], "stream": True},
+                idle_timeout=30,
+                request_timeout=30,
+            )
         )
 
     error = exc_info.value
@@ -263,10 +273,12 @@ def test_chatgpt_codex_websocket_server_error_without_status_is_retryable() -> N
     )
 
     with pytest.raises(ChatGPTCodexWebSocketError) as exc_info:
-        websocket.send_response_create(
-            {"model": "gpt-5", "input": [], "stream": True},
-            idle_timeout=30,
-            request_timeout=30,
+        list(
+            websocket.send_response_create(
+                {"model": "gpt-5", "input": [], "stream": True},
+                idle_timeout=30,
+                request_timeout=30,
+            )
         )
 
     error = exc_info.value
@@ -302,10 +314,12 @@ def test_chatgpt_codex_websocket_reads_buffered_upgrade_frame() -> None:
     sent_payloads: list[str] = []
     websocket._send_text = sent_payloads.append
 
-    events = websocket.send_response_create(
-        {"model": "gpt-5", "input": [], "stream": True},
-        idle_timeout=30,
-        request_timeout=30,
+    events = list(
+        websocket.send_response_create(
+            {"model": "gpt-5", "input": [], "stream": True},
+            idle_timeout=30,
+            request_timeout=30,
+        )
     )
 
     assert events == [buffered_event]

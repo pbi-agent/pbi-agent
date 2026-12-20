@@ -10,6 +10,7 @@ import http as http
 import json
 import time
 import urllib as urllib
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
 from pbi_agent import __version__
@@ -475,6 +476,8 @@ class OpenAIProvider(Provider):
         }
         if self._settings.provider == "openai" and self._settings.reasoning_mode:
             body["reasoning"]["mode"] = self._settings.reasoning_mode
+        if request_options.verbosity is not None:
+            body["text"] = {"verbosity": request_options.verbosity}
         if not self._tools:
             # Tool-less calls (prompt enhancement, compaction) send no tool fields.
             body.pop("tools")
@@ -814,7 +817,9 @@ def _append_stream_delta(
             )
 
 
-def _parse_stream_events(events: list[dict[str, Any]]) -> dict[str, Any]:
+def _parse_stream_events(
+    events: Iterable[dict[str, Any]], *, on_text: Callable[[str], None] | None = None
+) -> dict[str, Any]:
     last_response: dict[str, Any] | None = None
     last_error: dict[str, Any] | None = None
     response_meta: dict[str, Any] = {}
@@ -844,6 +849,8 @@ def _parse_stream_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         elif event_type == "response.output_text.delta":
             item_id = payload.get("item_id") or current_text_item_id
             delta = payload.get("delta")
+            if on_text and isinstance(delta, str) and delta:
+                on_text(delta)
             if isinstance(item_id, str) and isinstance(delta, str):
                 current_text_item_id = item_id
                 _append_sse_message_delta(output_items, item_indexes, item_id, delta)

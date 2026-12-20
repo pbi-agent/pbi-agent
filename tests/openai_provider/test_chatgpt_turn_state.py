@@ -82,6 +82,7 @@ def test_openai_request_turn_uses_chatgpt_account_auth_headers(monkeypatch) -> N
     assert response.text == "Done."
     assert request_details["headers"]["Authorization"] == "Bearer access-token"
     assert request_details["body"]["stream"] is True
+    assert request_details["body"]["text"] == {"verbosity": "low"}
     assert request_details["headers"]["ChatGPT-Account-Id"] == "acct_123"
     assert request_details["headers"]["Accept"] == "application/json"
     assert request_details["headers"]["originator"] == CHATGPT_ORIGINATOR

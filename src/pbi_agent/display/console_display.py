@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, TextIO
 
 from rich.console import Console
+from rich.live import Live
 from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.text import Text
@@ -65,12 +66,14 @@ class ConsoleDisplay(DisplayProtocol):
         self._usage_section_open = False
         self._turn_count = 0
         self._status: Any = None
+        self._preview = ""
 
     def _stop_spinner(self) -> None:
         """Stop the wait spinner if one is currently active."""
         if self._status is not None:
             self._status.stop()
             self._status = None
+            self._preview = ""
 
     def _start_tool_group(
         self,
@@ -268,6 +271,22 @@ class ConsoleDisplay(DisplayProtocol):
 
     def render_user_message(self, text: str) -> None:
         del text
+
+    def render_assistant_delta(self, delta: str | None) -> None:
+        # Pipes and final-only mode must never receive partial or retried text.
+        if self.final_response_only or not self._console.is_terminal:
+            return
+        if delta is None:
+            self._stop_spinner()
+            return
+        if not self._preview:
+            self._stop_spinner()
+            self._status = Live(
+                console=self._console, transient=True, refresh_per_second=12
+            )
+            self._status.start()
+        self._preview = (self._preview + delta)[-1200:]
+        self._status.update(Text(self._preview))
 
     def render_markdown(self, text: str) -> None:
         self._stop_spinner()

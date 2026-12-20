@@ -19,6 +19,7 @@ from pbi_agent.web.session.state import (
     LiveSessionState,
 )
 
+LIVE_ONLY_WEB_EVENT_KEY = "__pbi_live_only"
 TRANSIENT_WEB_EVENT_KEY = "__pbi_transient"
 
 
@@ -301,6 +302,10 @@ class EventsMixin:
             if live_session.bound_session_id is not None:
                 enriched_payload["session_id"] = live_session.bound_session_id
                 enriched_payload["resume_session_id"] = live_session.bound_session_id
+            if enriched_payload.pop(LIVE_ONLY_WEB_EVENT_KEY, False):
+                return live_session.event_stream.deliver_transient(
+                    event_type, enriched_payload
+                )
             if transient:
                 return live_session.event_stream.publish_transient(
                     event_type,

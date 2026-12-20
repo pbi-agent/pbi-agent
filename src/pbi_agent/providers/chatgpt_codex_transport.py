@@ -7,6 +7,7 @@ import socket
 import ssl
 import struct
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
@@ -159,7 +160,7 @@ class ResponsesWebSocket:
         *,
         idle_timeout: float,
         request_timeout: float,
-    ) -> list[dict[str, Any]]:
+    ) -> Iterator[dict[str, Any]]:
         if self.closed:
             raise ChatGPTCodexWebSocketError(
                 "websocket connection is closed", retryable=True
@@ -174,12 +175,12 @@ class ResponsesWebSocket:
             raise ChatGPTCodexWebSocketError(
                 f"WebSocket send failed: {exc}", retryable=True
             ) from exc
-        events: list[dict[str, Any]] = []
+        received_event = False
         while True:
             try:
                 read_timeout = (
                     idle_timeout
-                    if events
+                    if received_event
                     else min(idle_timeout, _WS_RESPONSE_START_TIMEOUT_SECS)
                 )
                 self._set_phase_timeout(deadline, read_timeout)
@@ -224,11 +225,14 @@ class ResponsesWebSocket:
             if error is not None:
                 self.close()
                 raise _websocket_error_from_payload(error)
-            events.append(event)
-            if event.get("type") in {"response.completed", "response.incomplete"}:
-                return events
-            if event.get("type") == "response.failed":
-                return events
+            received_event = True
+            yield event
+            if event.get("type") in {
+                "response.completed",
+                "response.incomplete",
+                "response.failed",
+            }:
+                return
 
     def _set_phase_timeout(self, deadline: float, idle_timeout: float) -> None:
         remaining = deadline - time.monotonic()

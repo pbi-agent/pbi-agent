@@ -445,7 +445,7 @@ export function reduceSessionEvent(
   } = {},
 ): ReduceSessionEventResult {
   const eventLiveId = options.eventLiveSessionId ?? eventLiveSessionId(event);
-  const transient = event.type === "message_added"
+  const transient = (event.type === "message_added" || event.type === "message_removed")
     && (event.payload as Record<string, unknown>).transient === true;
   if (eventLiveId && current.liveSessionId && current.liveSessionId !== eventLiveId) {
     return { state: current, applied: false, reason: "stale-live-session" };

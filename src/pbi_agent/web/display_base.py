@@ -463,7 +463,9 @@ class EventDisplayBase(DisplayProtocol):
         )
 
     def render_markdown(self, text: str) -> None:
-        item_id = self._next_id("message")
+        self._publish_markdown(self._next_id("message"), text)
+
+    def _publish_markdown(self, item_id: str, text: str) -> None:
         self._remember_message_item_id(
             item_id=item_id,
             role="assistant",

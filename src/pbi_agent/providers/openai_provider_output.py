@@ -363,7 +363,12 @@ def _merge_sse_indexed_list(existing: list[Any], new_values: list[Any]) -> list[
     for index, value in enumerate(new_values):
         if index >= len(merged):
             merged.append(value)
-        elif not merged[index]:
+        elif not merged[index] or (
+            isinstance(value, dict)
+            and value.get("type") == "output_text"
+            and value.get("text")
+        ):
+            # A completed text part supersedes its preview, including citations.
             merged[index] = value
     return merged
 

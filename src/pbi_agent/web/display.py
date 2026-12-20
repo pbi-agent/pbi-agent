@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import queue
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -130,6 +131,9 @@ class WebDisplay(_EventDisplayBase):
         # Every timeline item published during a turn (including sub-agent
         # items, which share this publisher) is recorded so an interrupted
         # turn can be removed from the timeline as a whole.
+        self._preview_id: str | None = None
+        self._preview_parts: list[str] = []
+        self._preview_next_update = 0.0
         self._raw_publish_event = publish_event
         self._publish_event = self._publish_and_record_turn_item
         self._turn_item_ids_lock = threading.Lock()
@@ -366,6 +370,7 @@ class WebDisplay(_EventDisplayBase):
         )
 
     def assistant_stop(self) -> None:
+        self.render_assistant_delta(None)
         with self._input_state_lock:
             self._assistant_active = False
             self._processing_phase = None
@@ -381,6 +386,44 @@ class WebDisplay(_EventDisplayBase):
                 raise RuntimeError("No shell command is currently running.")
             if self._direct_shell_command_running:
                 self._interrupt.set()
+
+    def _take_preview(self) -> str | None:
+        item_id = self._preview_id
+        self._preview_id = None
+        self._preview_parts.clear()
+        return item_id
+
+    def render_assistant_delta(self, delta: str | None) -> None:
+        from pbi_agent.web.session.events import LIVE_ONLY_WEB_EVENT_KEY
+
+        if delta is None:
+            if item_id := self._take_preview():
+                self._raw_publish_event(
+                    "message_removed",
+                    {LIVE_ONLY_WEB_EVENT_KEY: True, "item_id": item_id},
+                )
+            return
+        self._preview_parts.append(delta)
+        now = time.monotonic()
+        if self._preview_id is None:
+            self._preview_id = self._next_id("message")
+        elif now < self._preview_next_update:
+            return
+        # Send cumulative snapshots so late subscribers need no delta replay.
+        self._preview_next_update = now + 0.05
+        self._raw_publish_event(
+            "message_added",
+            {
+                LIVE_ONLY_WEB_EVENT_KEY: True,
+                "item_id": self._preview_id,
+                "role": "assistant",
+                "content": "".join(self._preview_parts),
+                "markdown": True,
+            },
+        )
+
+    def render_markdown(self, text: str) -> None:
+        self._publish_markdown(self._take_preview() or self._next_id("message"), text)
 
     def render_transient_markdown(self, text: str) -> None:
         from pbi_agent.web.session.events import TRANSIENT_WEB_EVENT_KEY

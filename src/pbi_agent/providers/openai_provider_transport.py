@@ -7,7 +7,7 @@ import json
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -422,6 +422,27 @@ def send_http(
     raise RuntimeError("OpenAI request failed after retries.")
 
 
+def _read_websocket_response(
+    events: Iterable[dict[str, Any]],
+    display: DisplayProtocol,
+    trace: _Attempt,
+    provider: api.OpenAIProvider,
+) -> CompletedResponse:
+    preview = getattr(display, "render_assistant_delta", None)
+    try:
+        response = api._parse_stream_events(events, on_text=preview)
+        api._raise_if_response_failed(response)
+        result = trace.complete(provider, response, display)
+        if preview is not None and not result.assistant_messages:
+            preview(None)
+        return result
+    except BaseException:
+        # A retry starts a new response, never append to an abandoned preview.
+        if preview is not None:
+            preview(None)
+        raise
+
+
 def send_websocket(
     provider: api.OpenAIProvider,
     *,
@@ -477,8 +498,7 @@ def send_websocket(
                 request_timeout=api._CHATGPT_WEBSOCKET_REQUEST_TIMEOUT_SECS,
             )
             try:
-                response_json = api._parse_stream_events(events)
-                api._raise_if_response_failed(response_json)
+                return _read_websocket_response(events, display, trace, provider)
             except (api._ResponseIncompleteError, api._ResponseFailedError) as exc:
                 last_error = exc
                 last_error_message = str(exc)
@@ -496,7 +516,6 @@ def send_websocket(
                     )
                 retry_notice_max_retries = max_retries
                 continue
-            return trace.complete(provider, response_json, display)
         except api.ChatGPTCodexWebSocketError as exc:
             last_error = exc
             error_payload = exc.payload or {"error": {"message": str(exc)}}

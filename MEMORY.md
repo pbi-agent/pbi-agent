@@ -102,3 +102,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Refactored Python runtime, providers, CLI, web, React state/UI and split three Vitest suites. Unchanged quality rules: 71 → 0 critical, 0 classified regressions; 2,760 Python passed/11 skipped, 1,118 web passed, static checks and builds passed. [verified 2026-12-20]
 - quality:ci now fails the test job on current critical findings or analyzer errors. Verified 27 tests, static checks, full clean scan and temporary failing diff. [verified 2026-12-20]
 - Added post-edit quality gate instructions to AGENTS.md; local gate and whitespace checks passed. [verified 2026-12-20]
+- Streamed ChatGPT WebSocket text to live-only web previews and TTY, preserving final output on retries. Mocked frames and live-event replay isolation verified; 2,767 Python passed/11 skipped, 1,119 web passed, static checks, quality gates and web build passed. [verified 2026-12-20]
+- ChatGPT subscription requests default to low text verbosity. Provider tests, Ruff, basedpyright and diff quality gate passed. [verified 2026-12-20]

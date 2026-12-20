@@ -1,2 +1,3 @@
-- [x] Enable and verify critical-only CI maintainability gate.
-- [x] Require post-edit quality validation in AGENTS.md.
+- [x] Stream ChatGPT subscription replies to web chat and interactive terminal; compare Codex defaults.
+- [x] Test live deltas, completion and retries; run checks.
+- [x] Default ChatGPT subscription verbosity to low.
