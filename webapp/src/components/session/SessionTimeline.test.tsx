@@ -69,6 +69,30 @@ describe("SessionTimeline", () => {
     expect(screen.getByText("Send any prompt to begin")).toBeInTheDocument();
   });
 
+  it("exposes a failed command before opening its trace and keeps successful stderr neutral", () => {
+    const { container } = render(
+      <SessionTimeline
+        items={[{
+          kind: "tool_group", itemId: "checks", label: "Tools", status: "completed",
+          items: [1, 0].map(exit_code => ({
+            text: "shell", metadata: { tool_name: "shell", command: `check ${exit_code}`, status: "completed",
+              result: { exit_code, stderr: "diagnostic" } },
+          })),
+        }]}
+        subAgents={{}} connection="connected" waitMessage={null} processing={null} itemsVersion={1}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Working 1 failed, 2 shells/ }));
+    const rows = container.querySelectorAll('[data-slot="trace"] [data-slot="trace-line"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute("data-status", "error");
+    expect(rows[1]).not.toHaveAttribute("data-status", "error");
+    expect(screen.queryByText("diagnostic")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /failed.*check 1/ }));
+    expect(screen.getByText("Exit 1")).toBeInTheDocument();
+    expect(screen.getByText("diagnostic")).toBeInTheDocument();
+  });
+
   it("hides generic retry notice and error messages while preserving other timeline messages", () => {
     render(
       <SessionTimeline

@@ -1,7 +1,9 @@
 import userEvent from "@testing-library/user-event";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
-import { Composer } from "./Composer";
+import { createRef, useState } from "react";
+import { Composer, type ComposerHandle } from "./Composer";
+import { SessionActionsContext } from "./sessionActions";
+import { SessionWelcome } from "./SessionWelcome";
 import { searchFileMentions, searchMentions, searchSkillMentions, searchSlashCommands } from "../../api";
 import { renderWithProviders } from "../../test/render";
 import { resetFileExistenceForTest } from "../../hooks/useFileExistence";
@@ -154,6 +156,29 @@ describe("Composer", () => {
     });
     vi.mocked(searchSkillMentions).mockResolvedValue({ items: [] });
     vi.mocked(searchSlashCommands).mockResolvedValue([]);
+  });
+
+  it("inserts welcome suggestions without sending or converting a draft into a command", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const ref = createRef<ComposerHandle>();
+    renderWithProviders(
+      <SessionActionsContext.Provider value={{ suggest: text => ref.current?.suggest(text), reply: vi.fn() }}>
+        <SessionWelcome />
+        <Composer ref={ref} inputEnabled canCreateSession sessionEnded={false} liveSessionId={null}
+          supportsImageInputs interactiveMode={false} isSubmitting={false} onSubmit={onSubmit} />
+      </SessionActionsContext.Provider>,
+    );
+    const input = screen.getByRole("textbox", { name: "Message" });
+    await user.click(screen.getByRole("button", { name: "Review changes" }));
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input).toHaveValue("Review the current changes for bugs and missing tests.");
+    await user.click(screen.getByRole("button", { name: /Run a shell command/ }));
+    expect(input).toHaveValue("Review the current changes for bugs and missing tests.");
+    await user.clear(input);
+    await user.click(screen.getByRole("button", { name: /Use a skill/ }));
+    expect(input).toHaveValue("$");
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("opens the native image picker directly from the plus button", async () => {

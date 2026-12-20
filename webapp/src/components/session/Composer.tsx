@@ -23,6 +23,7 @@ import {
   shouldConvertPaste,
   type PasteSnippet,
 } from "../../lib/pasteSnippets";
+import { collectComposerFileTokens, HIGHLIGHT_COLORS, parsePromptHighlights, TOKEN_BOUNDARY_PATTERN } from "./promptHighlights";
 import { getComposerDraft, setComposerDraft } from "../../lib/composerDraft";
 import { Attachment, AttachmentRemove } from "../ui/attachment";
 import { ImageLightbox } from "./ImageLightbox";
@@ -53,6 +54,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 export interface ComposerHandle {
+  suggest: (text: string) => void;
   focus: () => void;
   addReplySnippet: (quote: string, comment: string) => void;
 }
@@ -162,9 +164,9 @@ const SUPPORTED_IMAGE_EXTENSIONS = [
   ".heic",
   ".heif",
 ];
-const TOKEN_BOUNDARY_PATTERN = /[\s()[\]{}'"`,;]/;
 const SLASH_COMMAND_COMPLETION_LIMIT = 200;
 const PLAIN_PASTE_WINDOW_MS = 1000;
+const DRAFT_CONFLICT = "Clear the current draft before starting another command.";
 
 function slashCommandKindLabel(kind: SlashCommandItem["kind"]): string {
   switch (kind) {
@@ -269,131 +271,6 @@ function escapeMentionPath(path: string): string {
   return path.replaceAll(" ", "\\ ");
 }
 
-// Only change color: the overlay must match the textarea's glyph positions.
-const HIGHLIGHT_COLORS = {
-  command: "text-usage-emerald",
-  shell: "text-usage-amber",
-  mention: "text-usage-blue",
-  skill: "text-usage-violet",
-  agent: "text-usage-cyan",
-};
-
-type HighlightSegment = {
-  kind: "text" | keyof typeof HIGHLIGHT_COLORS;
-  text: string;
-};
-
-type HighlightValidators = {
-  skillNames: Set<string>;
-  isFileKnown: (token: string) => boolean;
-  isShellMode: boolean;
-};
-
-function findNextHighlightCandidate(
-  text: string,
-  cursor: number,
-): { start: number; kind: "mention" | "skill" | "agent"; end: number } | null {
-  for (let index = cursor; index < text.length; index += 1) {
-    const character = text[index];
-    if (character !== "@" && character !== "$") continue;
-    const previous = index > 0 ? text[index - 1] : " ";
-    if (index > 0 && !TOKEN_BOUNDARY_PATTERN.test(previous)) continue;
-    const next = text[index + 1] ?? "";
-    if (character === "@") {
-      if (next === "/" || next === "") continue;
-      let end = index + 1;
-      while (end < text.length) {
-        if (text[end] === "\\" && text[end + 1] === " ") {
-          end += 2;
-          continue;
-        }
-        if (TOKEN_BOUNDARY_PATTERN.test(text[end])) break;
-        end += 1;
-      }
-      if (text.slice(end, end + 8) === " (agent)") {
-        return { start: index, kind: "agent", end: end + 8 };
-      }
-      return { start: index, kind: "mention", end };
-    }
-    if (next === "" || next === "(" || next === "{" || /\d/.test(next)) continue;
-    let end = index + 1;
-    while (end < text.length && /[A-Za-z0-9_-]/.test(text[end])) end += 1;
-    return { start: index, kind: "skill", end };
-  }
-  return null;
-}
-
-function appendHighlightSegment(segments: HighlightSegment[], segment: HighlightSegment): void {
-  if (segment.kind === "text" && segment.text.length === 0) return;
-  const previous = segments.at(-1);
-  if (previous?.kind === "text" && segment.kind === "text") {
-    previous.text += segment.text;
-    return;
-  }
-  segments.push(segment);
-}
-
-function collectComposerFileTokens(text: string, shellMode: boolean): string[] {
-  if (shellMode) return [];
-  const tokens = new Set<string>();
-  let cursor = 0;
-  while (cursor < text.length) {
-    const candidate = findNextHighlightCandidate(text, cursor);
-    if (!candidate) break;
-    if (candidate.kind === "mention") {
-      tokens.add(text.slice(candidate.start + 1, candidate.end).replaceAll("\\ ", " "));
-    }
-    cursor = candidate.end;
-  }
-  return Array.from(tokens);
-}
-
-function parseComposerHighlightSegments(
-  text: string,
-  { skillNames, isFileKnown, isShellMode: shellMode }: HighlightValidators,
-): HighlightSegment[] {
-  const segments: HighlightSegment[] = [];
-  let cursor = 0;
-  if (shellMode) {
-    // Shell arguments can contain $variables and @paths, not composer tags.
-    const start = text.indexOf("!");
-    const command = text.slice(start).match(/^![ \t]*\S*/)?.[0] ?? "!";
-    appendHighlightSegment(segments, { kind: "text", text: text.slice(0, start) });
-    segments.push({ kind: "shell", text: command });
-    appendHighlightSegment(segments, { kind: "text", text: text.slice(start + command.length) });
-    return segments;
-  }
-
-  const slash = text.match(/^\/[\w-][\w.:-]*(?=\s|$)/);
-  if (slash) {
-    segments.push({ kind: "command", text: slash[0] });
-    cursor = slash[0].length;
-  }
-
-  while (cursor < text.length) {
-    const candidate = findNextHighlightCandidate(text, cursor);
-    if (!candidate) {
-      appendHighlightSegment(segments, { kind: "text", text: text.slice(cursor) });
-      break;
-    }
-    appendHighlightSegment(segments, { kind: "text", text: text.slice(cursor, candidate.start) });
-
-    const tokenText = text.slice(candidate.start, candidate.end);
-    const shouldHighlight = candidate.kind === "agent" || (
-      candidate.kind === "skill"
-        ? skillNames.has(tokenText.slice(1))
-        : isFileKnown(tokenText.slice(1).replaceAll("\\ ", " "))
-    );
-    appendHighlightSegment(segments, {
-      kind: shouldHighlight ? candidate.kind : "text",
-      text: tokenText,
-    });
-    cursor = candidate.end;
-  }
-
-  return segments.length > 0 ? segments : [{ kind: "text", text }];
-}
-
 function replaceTextRange(
   text: string,
   start: number,
@@ -493,17 +370,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<ImageFileInput>(null);
-
-  useImperativeHandle(ref, () => ({
-    focus: () => textareaRef.current?.focus(),
-    addReplySnippet: (quote: string, comment: string) => {
-      setReplySnippets((current) => [
-        ...current,
-        { id: `reply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, quote, comment },
-      ]);
-      textareaRef.current?.focus();
-    },
-  }));
 
   const autoResize = useCallback(() => {
     const el = textareaRef.current;
@@ -616,7 +482,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     indexRevision: effectiveFileIndexRevision,
   });
   const shellCommandPreview = shellInput.slice(1).trim();
-  const highlightSegments = parseComposerHighlightSegments(input, {
+  const highlightSegments = parsePromptHighlights(input, {
     skillNames,
     isFileKnown,
     isShellMode,
@@ -679,6 +545,33 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     },
     [autoResize, closeCompletions],
   );
+
+  useImperativeHandle(ref, () => ({
+    suggest: (text: string) => {
+      const el = textareaRef.current;
+      if (!el || el.disabled || dictationState !== "idle") return;
+      // Never reinterpret an existing draft as a command or append to a shell command.
+      const startsCommand = text === "!" || text === "/";
+      if ((input.trim() && startsCommand) || isShellMode) {
+        setAttachmentMessage(DRAFT_CONFLICT);
+        el.focus();
+        return;
+      }
+      const prefix = input && !/\s$/.test(input) ? `${input} ` : input;
+      const next = startsCommand ? text : prefix + text;
+      resetHistoryBrowsing();
+      setAttachmentMessage(null);
+      applyInputState(next, next.length);
+    },
+    focus: () => textareaRef.current?.focus(),
+    addReplySnippet: (quote: string, comment: string) => {
+      setReplySnippets((current) => [
+        ...current,
+        { id: `reply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, quote, comment },
+      ]);
+      textareaRef.current?.focus();
+    },
+  }));
 
   const applyHistoryInput = useCallback(
     (nextInput: string, shouldExitHistory = false) => {
@@ -1788,6 +1681,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 value={input}
                 onChange={(event) => {
                   resetHistoryBrowsing();
+                  if (attachmentMessage === DRAFT_CONFLICT) setAttachmentMessage(null);
                   setInput(event.target.value);
                   composerActions.clearPromptEnhancementError();
                   setCursorIndex(event.target.selectionStart ?? event.target.value.length);

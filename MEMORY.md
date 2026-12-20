@@ -76,3 +76,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Moved jump menu from header to transcript edge. Chrome checked hover, focus, open menu and 375px layout; 1,048 web tests, lint, typecheck and build passed. [verified 2026-12-20]
 - Only newest prompt anchors; group following Working activity in the same row to avoid index drift. Chrome: three follow-ups at 52px; 1,051 web tests, lint, typecheck and build passed. [verified 2026-12-20]
 - Inset transcript navigation 20px; Chrome layout fixture at 375/900px showed 5px clearance beside a 15px scrollbar. Build passed. [verified 2026-12-20]
+- Shared composer/sent token colors, added draft suggestions and turn replies, and unified execution rows on Trace. Chrome fixture checked 375/990px; 1,055 web tests, lint, typecheck and build passed. [verified 2026-12-20]
+- Command headers omit default cwd and keep parameters, status and Stop inline. Chrome verified 250/375/1100px, 1,056 web tests, lint, typecheck and build passed. [verified 2026-12-20]

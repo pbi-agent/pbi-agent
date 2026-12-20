@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlignRightIcon, BotIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, WrenchIcon } from "lucide-react";
+import { AlignRightIcon, BotIcon, BrainIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, WrenchIcon } from "lucide-react";
 import { Accordion as AccordionPrimitive } from "radix-ui";
 import { MessageScroller, useMessageScroller, useMessageScrollerScrollable } from "@shadcn/react/message-scroller";
 import type { ConnectionState } from "../../store";
@@ -22,18 +22,19 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { Spinner } from "../ui/spinner";
+import { Trace } from "../ui/trace";
+import { ExecutionIcon, ExecutionTraceLine, executionStatus } from "./ExecutionTrace";
 import { isKnownTool, toolIcons } from "./toolIcons";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "../ui/collapsible";
-import { Badge } from "../ui/badge";
 import { MarkdownContent } from "../shared/MarkdownContent";
 import { InteractionSurface } from "./InteractionSurface";
 import { isInteractionForm } from "../../events";
 import { ToolResult } from "./ToolResult";
+import { toolItemStatus } from "./toolStatus";
 import { ToolImageGallery, type ToolImage } from "./ToolImageGallery";
 import { TimelineEntry } from "./TimelineEntry";
 import { SessionWelcome } from "./SessionWelcome";
@@ -93,8 +94,8 @@ let liveTickNowMs = Date.now();
 const SCROLL_AREA_CLASSES = "relative min-h-0 flex-1 overflow-y-auto";
 const TIMELINE_CLASSES = "mx-auto flex min-h-full w-full max-w-6xl flex-col gap-4 px-3 py-5 md:px-8";
 const SUMMARY_CLASSES = "min-w-0 truncate text-muted-foreground";
-const TOOL_TITLE_CLASSES = "flex-none font-medium text-foreground";
-const TOOL_SUBTITLE_CLASSES = "min-w-0 flex-auto truncate text-left font-normal text-muted-foreground";
+const STEP_TRIGGER_CLASSES =
+  "group/trigger flex min-h-8 w-full min-w-0 cursor-pointer items-center rounded-md px-1 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const CHEVRON_CLASSES = "transition-transform group-data-[state=open]/trigger:rotate-90";
 const COLLAPSIBLE_CHEVRON_CLASSES = CHEVRON_CLASSES;
 const ACCORDION_CONTENT_CLASSES =
@@ -512,13 +513,6 @@ function friendlyToolName(toolName: string) {
   );
 }
 
-function toolItemStatus(toolItem: TimelineToolGroupEntry): string | null {
-  if (toolItem.metadata?.status) return toolItem.metadata.status;
-  if (toolItem.metadata?.success === true) return "completed";
-  if (toolItem.metadata?.success === false) return "failed";
-  return null;
-}
-
 type ToolCategory = "read" | "search" | "shell" | "sub-agent" | "question" | "other";
 
 function categorizeTool(toolName: string): ToolCategory {
@@ -564,9 +558,16 @@ function toolEntriesForGroup(item: TimelineToolGroupItem): ToolListEntry[] {
   });
 }
 
+function backgroundStatus(status: string) {
+  if (/^exit 0\b/.test(status)) return "completed";
+  if (/^(exit -?\d+|killed|timeout|failed)\b/.test(status)) return "failed";
+  return executionStatus(status);
+}
+
 function workRunCountItems(items: WorkItem[], showSubAgentCards: boolean): CountSummaryItem[] {
   let thinkingCount = 0;
   let backgroundCount = 0;
+  let failureCount = 0;
   const categoryCounts = new Map<ToolCategory, number>();
   const subAgentIds = new Set<string>();
 
@@ -579,12 +580,15 @@ function workRunCountItems(items: WorkItem[], showSubAgentCards: boolean): Count
       thinkingCount += 1;
       continue;
     }
-    if (parseBackgroundResult(item)) {
+    const background = parseBackgroundResult(item);
+    if (background) {
+      if (backgroundStatus(background.status) === "failed") failureCount += 1;
       backgroundCount += 1;
       continue;
     }
     if (item.kind !== "tool_group") continue;
     for (const entry of toolEntriesForGroup(item)) {
+      if (entry.status === "failed") failureCount += 1;
       categoryCounts.set(entry.category, (categoryCounts.get(entry.category) ?? 0) + 1);
     }
   }
@@ -594,6 +598,7 @@ function workRunCountItems(items: WorkItem[], showSubAgentCards: boolean): Count
   }
 
   return [
+    { key: "failed", count: failureCount, singular: "failed", plural: "failed" },
     { key: "thought", count: thinkingCount, singular: "thought", plural: "thoughts" },
     ...categoryCountItems(categoryCounts),
     {
@@ -1117,13 +1122,6 @@ function subAgentDisplayName(title: string | undefined, fallback: string): strin
   return title?.split("·", 1)[0]?.trim() || title || fallback;
 }
 
-function subAgentStatusModifier(status: string): "completed" | "failed" | "idle" | "running" {
-  if (status === "running" || status === "starting") return "running";
-  if (status === "failed" || status === "error") return "failed";
-  if (status === "completed") return "completed";
-  return "idle";
-}
-
 function TextShimmer({
   text,
   active = true,
@@ -1172,7 +1170,7 @@ function SubAgentCard({
   const name = subAgentDisplayName(agent?.title, group.subAgentId);
   const intent = agent?.intent?.trim() || null;
   const label = intent ?? name;
-  const statusModifier = subAgentStatusModifier(status);
+  const statusModifier = executionStatus(status);
   const subAgentIsActive = status === "running" || status === "starting";
   const summaryItems = useMemo(() => workRunCountItems(subAgentItems, false), [subAgentItems]);
   const reportedDurationSeconds = useMemo(
@@ -1193,7 +1191,7 @@ function SubAgentCard({
   return (
     <button
       type="button"
-      className="flex min-h-8 w-full cursor-pointer items-center justify-start gap-2 rounded-sm border border-border bg-card px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted disabled:cursor-default disabled:opacity-70 *:[svg]:size-3.5 *:[svg]:flex-none"
+      className={cn(STEP_TRIGGER_CLASSES, "disabled:cursor-default disabled:opacity-70")}
       data-sub-agent-card
       title={intent ? `${name} · ${intent}` : undefined}
       aria-label={`Open ${label} agent session${ariaDetail ? `, ${ariaDetail}` : ""}`}
@@ -1204,22 +1202,13 @@ function SubAgentCard({
       }}
       disabled={!parentSessionId}
     >
-      <BotIcon aria-hidden="true" />
-      <span className="flex min-w-0 flex-auto items-baseline gap-2">
-        <span className="min-w-0 flex-initial truncate font-medium text-foreground" data-sub-agent-label>{label}</span>
-        <WorkingSummary
-          items={summaryItems}
-          durationSeconds={summaryDurationSeconds}
-          className={cn(SUMMARY_CLASSES, "max-w-full flex-auto")}
-        />
-      </span>
-      <Badge
-        variant={statusModifier === "idle" ? "secondary" : statusModifier}
-        size="meta"
-        className="ml-auto"
-      >
-        {status}
-      </Badge>
+      <ExecutionTraceLine
+        icon={<BotIcon />}
+        title={label}
+        status={statusModifier}
+        detail={<WorkingSummary items={summaryItems} durationSeconds={summaryDurationSeconds} className={SUMMARY_CLASSES} />}
+        trailing={<><ExecutionIcon status={statusModifier} />{status}</>}
+      />
     </button>
   );
 }
@@ -1234,6 +1223,7 @@ function WorkingItemsPanel({
   onInterruptShellTool,
   showSubAgentCards = true,
   fullExpanded = false,
+  reasoningActive = false,
 }: {
   items: WorkItem[];
   subAgents: Record<string, SubAgentSummary>;
@@ -1244,6 +1234,7 @@ function WorkingItemsPanel({
   onInterruptShellTool?: (callId: string) => void;
   showSubAgentCards?: boolean;
   fullExpanded?: boolean;
+  reasoningActive?: boolean;
 }) {
   const groups = useMemo(() => buildWorkingGroups(items, showSubAgentCards), [items, showSubAgentCards]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -1392,12 +1383,8 @@ function WorkingItemsPanel({
   }, [closeSignal, scheduleScrollGroupToCenter]);
 
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-2 border-l border-dashed border-border pl-3",
-        needsScroll && !fullExpanded
-          && "max-h-(--working-items-max-height) scroll-smooth overflow-y-auto pr-1",
-      )}
+    <Trace
+      className={cn(needsScroll && !fullExpanded && "max-h-(--working-items-max-height) scroll-smooth overflow-y-auto")}
       data-working-items
       data-scrollable={needsScroll ? "true" : undefined}
       data-fully-expanded={fullExpanded ? "true" : undefined}
@@ -1410,7 +1397,7 @@ function WorkingItemsPanel({
         collapsible
         value={openValue}
         onValueChange={handleAccordionValueChange}
-        className="flex w-full flex-col gap-2"
+        className="flex w-full min-w-0 flex-col gap-1 border-l pr-1 pl-2"
       >
         {groups.map((group) => {
           if (group.kind === "sub_agent") {
@@ -1437,14 +1424,12 @@ function WorkingItemsPanel({
                 data-working-item
               >
                 <AccordionPrimitive.Header className="flex w-full">
-                  <AccordionPrimitive.Trigger asChild>
-                    <Button type="button" variant="outline" size="sm" className="group/trigger w-full justify-start" data-working-trigger="tool" data-timeline-item-id={group.itemId}>
-                      <ChevronRightIcon data-icon="inline-start" className={CHEVRON_CLASSES} />
-                      <span className={TOOL_TITLE_CLASSES}>Background task</span>
-                      <span className={TOOL_SUBTITLE_CLASSES}>
-                        {`${info.intent ?? info.taskId} · ${info.status}`}
-                      </span>
-                    </Button>
+                  <AccordionPrimitive.Trigger className={STEP_TRIGGER_CLASSES} data-working-trigger="tool" data-timeline-item-id={group.itemId}>
+                    <ExecutionTraceLine
+                      title="Background task"
+                      detail={`${info.intent ?? info.taskId} · ${info.status}`}
+                      status={backgroundStatus(info.status)}
+                    />
                   </AccordionPrimitive.Trigger>
                 </AccordionPrimitive.Header>
                 <AccordionPrimitive.Content
@@ -1473,13 +1458,12 @@ function WorkingItemsPanel({
                 data-working-item
               >
                 <AccordionPrimitive.Header className="flex w-full">
-                  <AccordionPrimitive.Trigger asChild>
-                    <Button type="button" variant="outline" size="sm" className="group/trigger w-full justify-start" data-working-trigger="tool" data-timeline-item-id={entry.itemId}>
-                      <ChevronRightIcon data-icon="inline-start" className={CHEVRON_CLASSES} />
-                      <span className={TOOL_TITLE_CLASSES}>{entry.displayLabel}</span>
-                      {subtitle ? <span className={TOOL_SUBTITLE_CLASSES}>{subtitle}</span> : null}
-                      {entry.status === "running" ? <Spinner className="ml-auto" aria-label="running" /> : null}
-                    </Button>
+                  <AccordionPrimitive.Trigger className={STEP_TRIGGER_CLASSES} data-working-trigger="tool" data-timeline-item-id={entry.itemId}>
+                    <ExecutionTraceLine
+                      title={entry.displayLabel}
+                      detail={subtitle}
+                      status={executionStatus(entry.status)}
+                    />
                   </AccordionPrimitive.Trigger>
                 </AccordionPrimitive.Header>
                 <AccordionPrimitive.Content
@@ -1512,18 +1496,12 @@ function WorkingItemsPanel({
               data-working-item
             >
               <AccordionPrimitive.Header className="flex w-full">
-                <AccordionPrimitive.Trigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="group/trigger w-full justify-start"
-                    data-working-trigger="group"
-                    aria-label={groupLabel}
-                  >
-                    <ChevronRightIcon data-icon="inline-start" className={CHEVRON_CLASSES} />
-                    <span>{groupLabel}</span>
-                  </Button>
+                <AccordionPrimitive.Trigger className={STEP_TRIGGER_CLASSES} data-working-trigger="group" aria-label={groupLabel}>
+                  <ExecutionTraceLine
+                    icon={<BrainIcon />}
+                    title={groupLabel}
+                    status={reasoningActive && lastGroupKey === group.key ? "running" : "idle"}
+                  />
                 </AccordionPrimitive.Trigger>
               </AccordionPrimitive.Header>
               <AccordionPrimitive.Content
@@ -1540,7 +1518,7 @@ function WorkingItemsPanel({
           );
         })}
       </AccordionPrimitive.Root>
-    </div>
+    </Trace>
   );
 }
 
@@ -1796,7 +1774,7 @@ function WorkRun({
 
   return (
     <div
-      className="my-1 animate-in fade-in"
+      className="@container/work my-1 animate-in fade-in"
       data-timeline-entry="work-run"
       data-timeline-item-id={lastItemId}
     >
@@ -1847,6 +1825,7 @@ function WorkRun({
                 onInterruptShellTool={onInterruptShellTool}
                 showSubAgentCards={showSubAgentCards}
                 fullExpanded={fullExpanded}
+                reasoningActive={active && phase === "model_wait"}
                 subAgentItems={subAgentItems}
               />
               {canFullExpand ? (
@@ -2012,6 +1991,7 @@ function TurnSummaryBlock({
   costUsd?: number | null;
 }) {
   const summaryText = workingSummaryText(items, durationSeconds, costUsd);
+  const hadFailures = items.some(item => item.key === "failed" && item.count > 0);
   if (!summaryText) return null;
 
   return (
@@ -2023,11 +2003,10 @@ function TurnSummaryBlock({
     >
       <div className="flex w-full items-center gap-3 text-muted-foreground">
         <span className={TURN_SUMMARY_RULE_CLASSES} aria-hidden="true" />
-        <span className="inline-flex max-w-full flex-none items-center gap-2 text-xs tracking-wide tabular-nums">
-          <CheckIcon
-            className="size-3 flex-none text-primary/75"
-            aria-hidden="true"
-          />
+        <span className="inline-flex min-w-0 max-w-full items-center gap-2 text-xs tracking-wide tabular-nums">
+          <span className="shrink-0 *:size-3.5" aria-hidden="true">
+            <ExecutionIcon status={hadFailures ? "failed" : "completed"} />
+          </span>
           <WorkingSummary
             items={items}
             durationSeconds={durationSeconds}
@@ -2042,6 +2021,7 @@ function TurnSummaryBlock({
 }
 
 type SessionTimelineProps = {
+  newSession?: boolean;
   items: TimelineItem[];
   subAgents: Record<string, SubAgentSummary>;
   subAgentItems?: Record<string, TimelineItem[]>;
@@ -2091,6 +2071,7 @@ function areSessionTimelinePropsEqual(
   next: SessionTimelineProps,
 ): boolean {
   return previous.itemsVersion === next.itemsVersion
+    && previous.newSession === next.newSession
     && previous.connection === next.connection
     && previous.waitMessage === next.waitMessage
     && processingStatesEqual(previous.processing, next.processing)
@@ -2192,6 +2173,7 @@ export const SessionTimeline = memo(function SessionTimeline(props: SessionTimel
 }, areSessionTimelinePropsEqual);
 
 function TimelineTranscript({
+  newSession = false,
   items,
   subAgents,
   subAgentItems = {},
@@ -2463,7 +2445,7 @@ function TimelineTranscript({
     ) : null;
   }
 
-  const welcome = visibleItems.length === 0 && connection === "connected" && !sessionIsActive;
+  const welcome = visibleItems.length === 0 && (connection === "connected" || newSession) && !sessionIsActive;
   return (
     <MessageScroller.Root className="group/transcript relative flex min-h-0 flex-1 flex-col">
       <MessageJumpMenu units={displayRenderUnits} />

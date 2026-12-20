@@ -88,7 +88,8 @@ import { InteractionFormPanel } from "./InteractionFormPanel";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
 import { BranchIndicator } from "./BranchIndicator";
 import { Composer, type ComposerHandle } from "./Composer";
-import { ReplySelectionPopover } from "./ReplySelectionPopover";
+import { SessionActionsContext } from "./sessionActions";
+import { ReplySelectionPopover, type ReplyPopoverHandle } from "./ReplySelectionPopover";
 import { WorkspaceFileTreePanel } from "./WorkspaceFileTreePanel";
 import {
   OpenWorkspaceFileLinkContext,
@@ -276,6 +277,11 @@ export function SessionPage({
     window.localStorage.getItem("pbi-agent.include-tool-history") === "true",
   );
   const composerRef = useRef<ComposerHandle>(null);
+  const replyRef = useRef<ReplyPopoverHandle>(null);
+  const sessionActions = useMemo(() => ({
+    suggest: (text: string) => composerRef.current?.suggest(text),
+    reply: (quote: string, trigger: HTMLElement) => replyRef.current?.open(quote, trigger),
+  }), []);
   const submitInFlightRef = useRef(false);
   const [directSubmitPending, setDirectSubmitPending] = useState(false);
   const [sidePanel, setSidePanel] = useState<SidePanel>(
@@ -1619,34 +1625,38 @@ export function SessionPage({
         <>
           {!isSubAgentRoute ? (
             <ReplySelectionPopover
+              ref={replyRef}
               onAddReply={(quote, comment) => composerRef.current?.addReplySnippet(quote, comment)}
             />
           ) : null}
-          <OpenWorkspaceFileLinkContext.Provider value={openWorkspaceFileLink}>
-            <SessionTimeline
-              key={JSON.stringify([selectedRouteSessionKey, routeSubAgentId])}
-              items={displayedItems}
-              itemsVersion={displayedItemsVersion}
-              subAgents={displayedSubAgents}
-              subAgentItems={subAgentItems}
-              turnElapsedSeconds={displayedTurnElapsedSeconds}
-              turnCostUsd={displayedTurnCostUsd}
-              connection={sessionState?.connection ?? "disconnected"}
-              waitMessage={displayedWaitMessage}
-              processing={displayedProcessing}
-              parentSessionId={routeSessionId ?? sessionState?.sessionId ?? undefined}
-              showSubAgentCards={!isSubAgentRoute}
-              onForkMessage={!isSubAgentRoute ? handleForkMessage : undefined}
-              interruptingShellCallId={
-                interruptShellToolMutation.isPending
-                  ? interruptShellToolMutation.variables
-                  : null
-              }
-              onInterruptShellTool={
-                requestShellToolInterrupt
-              }
-            />
-          </OpenWorkspaceFileLinkContext.Provider>
+          <SessionActionsContext.Provider value={composerInputEnabled && !sessionState?.sessionEnded ? sessionActions : null}>
+            <OpenWorkspaceFileLinkContext.Provider value={openWorkspaceFileLink}>
+              <SessionTimeline
+                key={JSON.stringify([selectedRouteSessionKey, routeSubAgentId])}
+                newSession={!routeSessionId && composerInputEnabled}
+                items={displayedItems}
+                itemsVersion={displayedItemsVersion}
+                subAgents={displayedSubAgents}
+                subAgentItems={subAgentItems}
+                turnElapsedSeconds={displayedTurnElapsedSeconds}
+                turnCostUsd={displayedTurnCostUsd}
+                connection={sessionState?.connection ?? "disconnected"}
+                waitMessage={displayedWaitMessage}
+                processing={displayedProcessing}
+                parentSessionId={routeSessionId ?? sessionState?.sessionId ?? undefined}
+                showSubAgentCards={!isSubAgentRoute}
+                onForkMessage={!isSubAgentRoute ? handleForkMessage : undefined}
+                interruptingShellCallId={
+                  interruptShellToolMutation.isPending
+                    ? interruptShellToolMutation.variables
+                    : null
+                }
+                onInterruptShellTool={
+                  requestShellToolInterrupt
+                }
+              />
+            </OpenWorkspaceFileLinkContext.Provider>
+          </SessionActionsContext.Provider>
           {!isSubAgentRoute && sessionState?.pendingUserQuestions?.form ? (
             <InteractionFormPanel
               key={sessionState.pendingUserQuestions.prompt_id}

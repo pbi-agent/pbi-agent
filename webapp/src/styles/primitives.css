@@ -8,7 +8,7 @@
   --text-shimmer-angle: 90deg;
   --text-shimmer-spread: 5.2ch;
   --text-shimmer-size: 360%;
-  --text-shimmer-base-color: currentColor;
+  --text-shimmer-base-color: var(--muted-foreground);
   --text-shimmer-peak-color: var(--foreground);
   --text-shimmer-sweep: linear-gradient(
     var(--text-shimmer-angle),
@@ -101,14 +101,30 @@
   }
 }
 
-[data-component="tool-count-summary"] {
+[data-component="tool-count-summary"],
+[data-component="working-summary"] {
   display: inline-flex;
   align-items: baseline;
 }
 
-[data-component="working-summary"] {
-  display: inline-flex;
-  align-items: baseline;
+/* Use plain inline counts in narrow headers so the ellipsis hides entire digits. */
+@container work (width < 28rem) {
+  [data-work-run-header] [data-component="working-summary"] {
+    display: block;
+  }
+
+  [data-work-run-header] :is([data-component="tool-count-summary"], [data-slot="tool-count-summary-item"], [data-component="tool-count-label"], [data-component="animated-number"], [data-slot="tool-count-label-space"]) {
+    display: inline;
+    position: static;
+  }
+
+  [data-work-run-header] [data-slot="animated-number-value"] {
+    display: none;
+  }
+
+  [data-work-run-header] [data-component="animated-number"]:has([data-animating="true"]) > [data-slot="animated-number-label"] {
+    color: inherit;
+  }
 }
 
 [data-slot="tool-count-summary-item"],

@@ -1,5 +1,5 @@
 import { useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
-import { ChevronRightIcon, SplitIcon } from "lucide-react";
+import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
 import type { ImageAttachment, TimelineItem, TimelineMessageItem } from "../../types";
 import { Button } from "../ui/button";
 import {
@@ -7,6 +7,8 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "../ui/collapsible";
+import { HIGHLIGHT_COLORS, parsePromptHighlights } from "./promptHighlights";
+import { SessionActionsContext } from "./sessionActions";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { MarkdownContent } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
@@ -17,6 +19,7 @@ import { PasteSnippetCard } from "./PasteSnippetCard";
 import { Separator } from "../ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ToolResult } from "./ToolResult";
+import { toolItemStatus } from "./toolStatus";
 import { useSkillCatalog } from "../../hooks/useSkillCatalog";
 import { Spinner } from "../ui/spinner";
 import { cn } from "@/lib/utils";
@@ -56,7 +59,7 @@ const ENTRY_ROLE_CLASSES: Record<RoleClass, string> = {
 const CONTENT_ROLE_CLASSES: Record<RoleClass, string> = {
   user: "rounded-lg rounded-br-sm border border-primary/30 bg-primary/10 px-5 py-3 text-sm leading-relaxed",
   assistant:
-    "overflow-x-auto rounded-lg rounded-tl-sm border border-border bg-card px-5 py-4 text-sm leading-relaxed text-card-foreground",
+    "overflow-x-auto text-sm leading-relaxed text-foreground",
   error: "rounded-sm border-l-4 border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive",
   notice: "px-3 py-1 text-center text-xs text-muted-foreground",
   debug: "rounded-sm bg-muted px-3 py-2 font-mono text-xs text-muted-foreground",
@@ -65,108 +68,64 @@ const CONTENT_ROLE_CLASSES: Record<RoleClass, string> = {
 const THINKING_BODY_CLASSES =
   "rounded-sm bg-muted/50 px-5 py-4 text-sm leading-relaxed text-muted-foreground";
 
-const SPECIAL_TAG_BOUNDARY_PATTERN = /[\s()[\]{}'"`,;]/;
 const USER_TEXT_COLLAPSE_CHARACTER_THRESHOLD = 700;
 const USER_TEXT_COLLAPSE_LINE_THRESHOLD = 8;
-
-function findSkillTag(content: string, cursor: number): { index: number; tag: string } | undefined {
-  for (let index = cursor; index < content.length; index += 1) {
-    if (content[index] !== "$") continue;
-    const previous = index > 0 ? content[index - 1] : " ";
-    if (index > 0 && !SPECIAL_TAG_BOUNDARY_PATTERN.test(previous)) continue;
-    const next = content[index + 1] ?? "";
-    if (next === "" || next === "(" || next === "{" || /\d/.test(next)) continue;
-
-    let end = index + 1;
-    while (end < content.length && /[A-Za-z0-9_-]/.test(content[end])) {
-      end += 1;
-    }
-    return { index, tag: content.slice(index, end) };
-  }
-  return undefined;
-}
-
-function findKnownSkillTag(
-  content: string,
-  cursor: number,
-  skillNames: Set<string>,
-): { index: number; tag: string } | undefined {
-  let nextCursor = cursor;
-  while (nextCursor < content.length) {
-    const match = findSkillTag(content, nextCursor);
-    if (!match) return undefined;
-    if (skillNames.has(match.tag.slice(1))) return match;
-    nextCursor = match.index + match.tag.length;
-  }
-  return undefined;
-}
 
 function renderUserTextNodes(
   content: string,
   filePaths: string[] | undefined,
   skillNames: Set<string>,
+  openFile: ((path: string) => boolean) | null,
 ): ReactNode[] {
-  const uniquePaths = filePaths
-    ? Array.from(new Set(filePaths)).sort((left, right) => right.length - left.length)
-    : [];
+  const paths = new Set(filePaths?.filter(Boolean));
+  const isShellMode = content.trimStart().startsWith("!");
+  const segments = parsePromptHighlights(content, {
+    skillNames, isFileKnown: path => paths.has(path), isShellMode,
+  });
   const nodes: ReactNode[] = [];
-  let cursor = 0;
-  let partIndex = 0;
-
-  while (cursor < content.length) {
-    const skillMatch = findKnownSkillTag(content, cursor, skillNames);
-    let nextMatch:
-      | {
-          index: number;
-          text: string;
-          kind: "file" | "skill";
-        }
-      | undefined = skillMatch
-        ? {
-            index: skillMatch.index,
-            text: skillMatch.tag,
-            kind: "skill",
+  function file(text: string, path: string) {
+    const props = { "data-special-tag": "file", title: path };
+    return openFile ? (
+      <button
+        {...props}
+        key={nodes.length}
+        type="button"
+        className={cn(HIGHLIGHT_COLORS.mention, "inline cursor-pointer text-left hover:underline focus-visible:underline")}
+        onClick={() => openFile(path.split("/").map(encodeURIComponent).join("/"))}
+      >
+        {text}
+      </button>
+    ) : (
+      <span {...props} key={nodes.length} className={HIGHLIGHT_COLORS.mention}>{text}</span>
+    );
+  }
+  // Saved messages can contain resolved paths without the original @ prefix.
+  const sortedPaths = Array.from(paths).sort((a, b) => b.length - a.length);
+  for (const { kind, text } of segments) {
+    if (kind === "mention") {
+      nodes.push(file(text, text.slice(1).replaceAll("\\ ", " ")));
+    } else if (kind !== "text") {
+      nodes.push(<span key={nodes.length} data-special-tag={kind} className={HIGHLIGHT_COLORS[kind]}>{text}</span>);
+    } else if (isShellMode || !paths.size) {
+      nodes.push(text);
+    } else {
+      let cursor = 0;
+      while (cursor < text.length) {
+        let next = text.length;
+        let match = "";
+        for (const path of sortedPaths) {
+          const index = text.indexOf(path, cursor);
+          if (index >= 0 && index < next) {
+            next = index;
+            match = path;
           }
-        : undefined;
-
-    for (const path of uniquePaths) {
-      const index = content.indexOf(path, cursor);
-      if (index < 0) continue;
-      if (
-        !nextMatch ||
-        index < nextMatch.index ||
-        (index === nextMatch.index && path.length > nextMatch.text.length)
-      ) {
-        nextMatch = { index, text: path, kind: "file" };
+        }
+        nodes.push(text.slice(cursor, next));
+        if (match) nodes.push(file(match, match));
+        cursor = next + match.length;
       }
     }
-
-    if (!nextMatch) {
-      nodes.push(content.slice(cursor));
-      break;
-    }
-
-    if (nextMatch.index > cursor) {
-      nodes.push(content.slice(cursor, nextMatch.index));
-    }
-    nodes.push(
-      <span
-        key={`special-tag-${partIndex}`}
-        className={cn(
-          "mx-0.5 inline-flex items-center rounded-full border px-2 py-px align-baseline font-mono text-xs",
-          nextMatch.kind === "file"
-            ? "border-primary/30 bg-primary/10 text-primary"
-            : "border-usage-violet/30 bg-usage-violet/10 text-usage-violet",
-        )}
-        data-special-tag={nextMatch.kind}
-      >
-        {nextMatch.text}
-      </span>,
-    );
-    partIndex += 1;
-    cursor = nextMatch.index + nextMatch.text.length;
   }
-
   return nodes;
 }
 
@@ -198,7 +157,10 @@ function UserMessageContent({
   const [expanded, setExpanded] = useState(false);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const textId = useId();
-  const nodes = hasText ? renderUserTextNodes(content, filePaths, skillNames) : [];
+  const openFile = useContext(OpenWorkspaceFileLinkContext);
+  const nodes = collapsible && hasText
+    ? renderUserTextNodes(content, filePaths, skillNames, canCollapse && !expanded ? null : openFile)
+    : content;
 
   return (
     <>
@@ -282,13 +244,6 @@ function UserMessageContent({
   );
 }
 
-function toolItemStatus(toolItem: { metadata?: { status?: string; success?: boolean } }): string | null {
-  if (toolItem.metadata?.status) return toolItem.metadata.status;
-  if (toolItem.metadata?.success === true) return "completed";
-  if (toolItem.metadata?.success === false) return "failed";
-  return null;
-}
-
 function subAgentHeaderName(title: string | undefined): string | undefined {
   return title?.split("·", 1)[0]?.trim() || title;
 }
@@ -320,6 +275,7 @@ export function TimelineEntry({
   onForkMessage?: (messageId: string) => void;
 }) {
   const skillNames = useSkillCatalog();
+  const actions = useContext(SessionActionsContext);
   const openWorkspaceFileLink = useContext(OpenWorkspaceFileLinkContext);
   const handleAssistantContentClick = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0
@@ -390,6 +346,7 @@ export function TimelineEntry({
     const turnCopyAction = canCopyTurn ? (
       <CopyShortcut
         text={item.content}
+        variant="ghost"
         ariaLabel="Copy turn"
       />
     ) : null;
@@ -398,7 +355,7 @@ export function TimelineEntry({
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon-sm"
             aria-label="Fork conversation"
             onClick={() => onForkMessage(item.messageId!)}
@@ -412,12 +369,28 @@ export function TimelineEntry({
     const turnActions = turnCopyAction || forkAction ? (
       <div
         className={cn(
-          "pointer-events-none mt-1 flex gap-1 opacity-0 transition-opacity group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
+          "mt-1 flex gap-1 text-muted-foreground transition-opacity pointer-fine:pointer-events-none pointer-fine:opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
           roleClass === "user" ? "justify-end" : "justify-start",
         )}
         data-timeline-actions
       >
         {turnCopyAction}
+        {actions && roleClass === "assistant" && item.content.trim() ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Reply to turn"
+                onClick={event => actions.reply(item.content, event.currentTarget)}
+              >
+                <ReplyIcon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Reply to turn</TooltipContent>
+          </Tooltip>
+        ) : null}
         {forkAction}
       </div>
     ) : null;

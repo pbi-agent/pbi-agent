@@ -19,8 +19,10 @@ export function CopyShortcut({
   ariaLabel = "Copy",
   className,
   size = "icon-sm",
+  variant = "outline",
 }: {
   text: string;
+  variant?: "outline" | "ghost";
   size?: "icon-xs" | "icon-sm";
   ariaLabel?: string;
   className?: string;
@@ -58,7 +60,7 @@ export function CopyShortcut({
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant={variant}
             size={size}
             className={className}
             aria-label={buttonLabel}

@@ -16,8 +16,8 @@ describe("SessionWelcome", () => {
     const tips = within(tipsList).getAllByRole("listitem");
     expect(tips).toHaveLength(4);
 
-    expect(within(tips[0]).getByText("Send any prompt to begin")).toBeInTheDocument();
-    expect(within(tips[0]).queryByRole("note")).toBeNull();
+    expect(screen.getByText("Send any prompt to begin")).toBeInTheDocument();
+    expect(within(tips[0]).getByText("Use a skill")).toBeInTheDocument();
 
     const slashTip = tips.find((tip) =>
       within(tip).queryByText("Insert a saved command"),

@@ -5,3 +5,5 @@
 - [x] Move message navigation into chat with subtle hover and focus controls
 - [x] Fix new prompt anchoring in existing threads
 - [x] Clear scrollbar from message navigator
+- [x] Implement message consistency, suggestions and Trace execution timeline
+- [x] Fit command metadata, status and controls into a single row

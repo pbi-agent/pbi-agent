@@ -1,29 +1,20 @@
 import {
   BotIcon,
-  CheckCircle2Icon,
   GlobeIcon,
   SearchIcon,
   SquareIcon,
   TerminalIcon,
   WrenchIcon,
-  XCircleIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { inferShellOutputLanguage } from "@/lib/code-language";
 import { cn } from "@/lib/utils";
 import type { ToolCallMetadata } from "../../types";
-import { Badge } from "../ui/badge";
+import { toolFailed } from "./toolStatus";
+import { ExecutionIcon } from "./ExecutionTrace";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { isKnownTool, toolIcons } from "./toolIcons";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
 import { CodeBlock } from "../ui/code-block";
 
 const SECTION_CLASSES = "overflow-hidden rounded-md border border-border bg-background";
@@ -115,7 +106,7 @@ function ShellToolResult({
       running={running}
       icon={<TerminalIcon />}
       title={intent?.trim() || command}
-      description={[cwd, timing].filter(Boolean).join(" · ")}
+      parameters={[cwd === "." ? null : cwd, timing].filter(Boolean).join(" · ")}
       statusLabel={interrupted ? "Interrupted" : timedOut ? "Timed out" : !running && exitCode ? `Exit ${exitCode}` : undefined}
       headerAction={
         running && callId && onInterrupt ? (
@@ -230,83 +221,54 @@ function GenericToolResult({ metadata, text, running }: ToolResultProps) {
   );
 }
 
-function ToolCard({ metadata, running, icon, title, description, statusLabel, headerAction, children }: {
+function ToolCard({ metadata, running, icon, title, description, parameters, statusLabel, headerAction, children }: {
   metadata?: ToolCallMetadata;
   running?: boolean;
   icon: ReactNode;
   title: string;
   description?: string;
+  parameters?: string;
   statusLabel?: string;
   headerAction?: ReactNode;
   children: ReactNode;
 }) {
-  const failed = metadata?.success === false || metadata?.status === "failed";
+  const failed = !running && toolFailed(metadata);
   const label = statusLabel ?? (running ? "Running" : failed ? "Failed" : "Done");
   return (
-    <Card
-      size="sm"
+    <div
+      className="flex min-w-0 flex-col gap-2 border-l pl-3 text-sm"
       data-tool-result-card="default"
       data-status={failed ? "failed" : running ? "running" : "done"}
     >
-      <CardHeader className="items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            className={cn(
-              "inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary *:size-4",
-              failed && "bg-destructive/10 text-destructive",
-            )}
-            aria-hidden="true"
-          >
-            {icon}
-          </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="truncate font-mono">
-              <CardTitle>{title}</CardTitle>
-            </div>
-            {description ? (
-              <div className="truncate text-xs">
-                <CardDescription>{description}</CardDescription>
-              </div>
-            ) : null}
+      <div className="@container/header flex min-w-0 items-center gap-2 text-xs text-muted-foreground" data-tool-header>
+        <span aria-hidden="true" className="shrink-0 *:size-4">{icon}</span>
+        {parameters !== undefined ? (
+          <div className="flex min-w-0 flex-1 items-baseline gap-2" title={parameters ? `${title} · ${parameters}` : title}>
+            <span className="truncate font-mono text-foreground">{title}</span>
+            {parameters && <span className="max-w-2/5 shrink-0 truncate">{parameters}</span>}
           </div>
-        </div>
-        <CardAction>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-          <Badge variant={failed ? "destructive" : "secondary"} size="meta">
-            {failed ? (
-              <XCircleIcon data-icon="inline-start" />
-            ) : running ? (
-              <Spinner data-icon="inline-start" aria-hidden="true" />
-            ) : (
-              <CheckCircle2Icon data-icon="inline-start" />
-            )}
-            {label}
-          </Badge>
-          {metadata?.tool_name ? (
-            <Badge variant="outline" size="meta">{metadata.tool_name}</Badge>
-          ) : null}
+        ) : (
+          <div className="min-w-0 flex-1">
+            <div className="font-mono wrap-anywhere text-foreground">{title}</div>
+            {description && <div className="wrap-anywhere">{description}</div>}
           </div>
-        </CardAction>
-      </CardHeader>
-      {headerAction ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border bg-muted/40 px-4 py-1.5">
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="relative flex size-2" aria-hidden="true">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60" />
-              <span className="relative inline-flex size-2 rounded-full bg-primary" />
-            </span>
-            Shell command is still running
+        )}
+        <span className={cn("flex shrink-0 items-center gap-1 whitespace-nowrap", failed && "text-destructive")}>
+          <span aria-hidden="true" className="inline-flex *:size-4">
+            <ExecutionIcon status={failed ? "failed" : running ? "running" : "completed"} />
           </span>
-          {headerAction}
+          <span className={headerAction ? "@max-sm/header:sr-only" : undefined}>{label}</span>
+        </span>
+        {headerAction}
+      </div>
+      {children}
+      {(metadata?.tool_name || metadata?.call_id) && (
+        <div className="flex flex-wrap gap-2 font-mono text-xs wrap-anywhere text-muted-foreground">
+          <span>{metadata.tool_name}</span>
+          {metadata.call_id && <span>{metadata.call_id}</span>}
         </div>
-      ) : null}
-      <CardContent>
-        <div className="flex flex-col gap-2">
-          {children}
-          {metadata?.call_id ? <Badge variant="ghost" size="meta">{metadata.call_id}</Badge> : null}
-        </div>
-      </CardContent>
-    </Card>
+      )}
+    </div>
   );
 }
 

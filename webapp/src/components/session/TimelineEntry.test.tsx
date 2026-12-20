@@ -20,6 +20,10 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
+import { createRef } from "react";
+import { SessionActionsContext } from "./sessionActions";
+import { OpenWorkspaceFileLinkContext } from "./workspaceFileLinks";
+import { ReplySelectionPopover, type ReplyPopoverHandle } from "./ReplySelectionPopover";
 import { TimelineEntry } from "./TimelineEntry";
 import { searchSkillMentions } from "../../api";
 import { resetSkillCatalogForTest } from "../../hooks/useSkillCatalog";
@@ -188,6 +192,45 @@ it("hides fork conversation for user messages", () => {
   renderTimelineEntry(item, { onForkMessage: vi.fn() });
 
   expect(screen.queryByRole("button", { name: "Fork conversation" })).not.toBeInTheDocument();
+});
+
+it("keeps sent commands and links in the original text flow and opens workspace paths", async () => {
+  const user = userEvent.setup();
+  const open = vi.fn(() => true);
+  const content = "/commit @LICENSE  @reviewer (agent)";
+  const { container } = render(
+    <OpenWorkspaceFileLinkContext.Provider value={open}>
+      <TimelineEntry item={{ kind: "message", itemId: "user", role: "user", content, filePaths: ["LICENSE"], markdown: false }} />
+    </OpenWorkspaceFileLinkContext.Provider>, { wrapper: TooltipProvider },
+  );
+  expect(container.querySelector("[data-user-text]")?.textContent).toBe(content);
+  expect(screen.getByText("/commit")).toHaveClass("text-usage-emerald");
+  expect(screen.getByText("@reviewer (agent)")).toHaveClass("text-usage-cyan");
+  const link = screen.getByRole("button", { name: "@LICENSE" });
+  expect(link).toHaveClass("text-usage-blue");
+  await user.click(link);
+  expect(open).toHaveBeenCalledWith("LICENSE");
+});
+
+it("opens a whole-turn reply, returns focus on Escape and attaches only after confirmation", async () => {
+  const user = userEvent.setup();
+  const ref = createRef<ReplyPopoverHandle>();
+  const add = vi.fn();
+  render(
+    <SessionActionsContext.Provider value={{ suggest: vi.fn(), reply: (quote, button) => ref.current?.open(quote, button) }}>
+      <ReplySelectionPopover ref={ref} onAddReply={add} />
+      <TimelineEntry item={{ kind: "message", itemId: "a", role: "assistant", content: "An answer", markdown: true }} />
+    </SessionActionsContext.Provider>, { wrapper: TooltipProvider },
+  );
+  const trigger = screen.getByRole("button", { name: "Reply to turn" });
+  await user.click(trigger);
+  expect(screen.getByLabelText("Reply comment")).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(add).not.toHaveBeenCalled();
+  await user.keyboard("{Enter}");
+  await user.type(screen.getByLabelText("Reply comment"), "More details{Enter}");
+  expect(add).toHaveBeenCalledWith("An answer", "More details");
 });
 
 it("highlights file and installed skill tags in user turn content", async () => {

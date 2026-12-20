@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent, type RefObject, type CSSProperties } from "react";
+import { useImperativeHandle, type Ref, useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent, type RefObject, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { MessageSquareQuoteIcon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
@@ -41,10 +41,14 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, Math.max(min, max)));
 }
 
+export type ReplyPopoverHandle = { open: (quote: string, trigger: HTMLElement) => void };
+
 export function ReplySelectionPopover({
+  ref,
   containerRef,
   onAddReply,
 }: {
+  ref?: Ref<ReplyPopoverHandle>;
   containerRef?: RefObject<HTMLElement | null>;
   onAddReply: (quote: string, comment: string) => void;
 }): JSX.Element | null {
@@ -52,12 +56,22 @@ export function ReplySelectionPopover({
   const [comment, setComment] = useState("");
   const [size, setSize] = useState({ width: 0, height: 0 });
   const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  useImperativeHandle(ref, () => ({
+    open(quote, trigger) {
+      const rect = trigger.getBoundingClientRect();
+      triggerRef.current = trigger;
+      setComment("");
+      setState({ mode: "compose", quote, anchor: { top: rect.top, bottom: rect.bottom, left: rect.left + rect.width / 2 } });
+    },
+  }));
   const stateRef = useRef<PopoverState | null>(null);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
   const close = useCallback(() => {
+    triggerRef.current = null;
     setState(null);
     setComment("");
   }, []);
@@ -68,6 +82,7 @@ export function ReplySelectionPopover({
       if (stateRef.current?.mode === "compose") return;
       // Wait for the browser to finalize the selection.
       window.setTimeout(() => {
+        if (stateRef.current?.mode === "compose" || triggerRef.current) return;
         const next = assistantSelection(containerRef?.current ?? null);
         setState(next ? { mode: "shortcut", ...next } : null);
       }, 0);
@@ -116,10 +131,15 @@ export function ReplySelectionPopover({
     close();
   };
 
+  const cancel = () => {
+    triggerRef.current?.focus();
+    close();
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      close();
+      cancel();
       return;
     }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -146,10 +166,14 @@ export function ReplySelectionPopover({
       ref={popoverRef}
       className={cn(
         "fixed top-(--reply-top) left-(--reply-left) z-50 isolate rounded-md border border-border bg-popover text-popover-foreground",
-        state.mode === "compose" ? "w-sm max-w-full p-3 shadow-md" : "p-0.5 shadow-lg",
+        state.mode === "compose" ? "w-sm max-w-(--reply-max-width) p-3 shadow-md" : "p-0.5 shadow-lg",
       )}
       data-reply-selection={state.mode}
-      style={{ "--reply-top": `${top}px`, "--reply-left": `${left}px` } as CSSProperties}
+      style={{
+        "--reply-max-width": `${viewportWidth - 2 * VIEWPORT_GUTTER}px`,
+        "--reply-top": `${top}px`,
+        "--reply-left": `${left}px`,
+      } as CSSProperties}
       role={state.mode === "compose" ? "dialog" : undefined}
       aria-label={state.mode === "compose" ? "Reply to selection" : undefined}
     >
@@ -180,7 +204,7 @@ export function ReplySelectionPopover({
           />
           <div className="flex items-center justify-end gap-1">
             <span className="mr-auto min-w-0 flex-1 text-xs text-muted-foreground">Enter to add · Shift+Enter for newline</span>
-            <Button type="button" size="sm" variant="ghost" onClick={close}>
+            <Button type="button" size="sm" variant="ghost" onClick={cancel}>
               <XIcon data-icon="inline-start" aria-hidden="true" />
               Cancel
             </Button>
