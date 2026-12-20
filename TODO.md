@@ -1,5 +1,3 @@
-- [x] Review streaming commit be80bbe4.
-- [x] Keep streamed tool calls without `index` separate; merge `reasoning_details` fragments.
-- [x] Classify streamed errors: transient retry, permanent fail once (Chat, Anthropic, Gemini).
-- [x] Return truncated xAI/Vertex Responses output instead of failing the turn.
-- [x] Add regression tests; run Ruff, basedpyright, full pytest and diff quality gate.
+- [x] Install and verify HyperFrames via pbi-agent CLI
+- [x] Verify HyperFrames rendering with v0.74.0 Trends animation
+- [x] Remove telemetry instructions from workspace skills
