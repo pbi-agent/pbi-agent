@@ -315,3 +315,13 @@ def test_stream_only_previews_on_terminal() -> None:
     display.render_markdown("Final")
     assert "Final" in stdout.getvalue()
     assert display._status is None
+
+
+def test_stream_preview_keeps_newest_lines_within_terminal_height() -> None:
+    display, stdout, _ = _display()
+    display._console = Console(file=stdout, force_terminal=True, width=20, height=5)
+    display.render_assistant_delta("\n".join(f"line{n}" for n in range(10)))
+    display._status.refresh()
+    display.wait_stop()
+    assert "line9" in stdout.getvalue()
+    assert "line5" not in stdout.getvalue()

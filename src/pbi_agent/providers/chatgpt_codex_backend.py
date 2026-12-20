@@ -320,14 +320,23 @@ class _EnabledChatGPTCodexBackend:
             connect_timeout=connect_timeout,
             idle_timeout=idle_timeout,
         )
+        finished = False
         try:
-            yield from websocket.send_response_create(
+            for event in websocket.send_response_create(
                 request_body,
                 idle_timeout=idle_timeout,
                 request_timeout=request_timeout,
-            )
-        except Exception:
-            self.close_websocket()
+            ):
+                finished = event.get("type") in {
+                    "response.completed",
+                    "response.incomplete",
+                    "response.failed",
+                }
+                yield event
+        except BaseException:
+            # An abandoned stream leaves unread frames: never reuse that socket.
+            if not finished:
+                self.close_websocket()
             raise
 
     def _ensure_websocket(

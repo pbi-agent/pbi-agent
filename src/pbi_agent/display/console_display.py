@@ -286,7 +286,10 @@ class ConsoleDisplay(DisplayProtocol):
             )
             self._status.start()
         self._preview = (self._preview + delta)[-1200:]
-        self._status.update(Text(self._preview))
+        # Live crops the bottom of tall output: show only the newest lines.
+        lines = Text(self._preview).wrap(self._console, self._console.width)
+        visible = lines[-max(self._console.height - 1, 1) :]
+        self._status.update(Text("\n").join(visible))
 
     def render_markdown(self, text: str) -> None:
         self._stop_spinner()

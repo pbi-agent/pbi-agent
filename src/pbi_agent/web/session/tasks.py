@@ -20,6 +20,7 @@ from pbi_agent.session_store import (
     SessionStore,
 )
 from pbi_agent.web.display import WebDisplay, _plain_text
+from pbi_agent.web.session.events import LIVE_ONLY_WEB_EVENT_KEY
 from pbi_agent.web.session.serializers import (
     _runtime_summary,
     _serialize_board_stage,
@@ -683,8 +684,9 @@ class TasksMixin:
         payload: dict[str, Any],
     ) -> dict[str, Any] | None:
         event = self._publish_live_event(live_session_id, event_type, payload)
-        if event is None:
-            return None
+        if event is None or payload.get(LIVE_ONLY_WEB_EVENT_KEY):
+            # Streaming previews are not results: keep them off the task card.
+            return event
         summary = self._summary_for_task_live_event(event_type, payload)
         if summary is not None:
             with SessionStore() as store:

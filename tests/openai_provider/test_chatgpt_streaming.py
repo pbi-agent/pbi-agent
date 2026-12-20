@@ -100,3 +100,41 @@ def test_subscription_streams_before_reading_next_frame_and_replaces_retry(monke
     assert LIVE_ONLY_WEB_EVENT_KEY not in messages[-1][1]
     assert messages[-1][1]["content"] == result.text
     assert messages[-1][1]["item_id"] == messages[-2][1]["item_id"]
+
+
+def test_abandoned_stream_closes_websocket_but_finished_stream_keeps_it(monkeypatch):
+    from pbi_agent.providers.chatgpt_codex_backend import _EnabledChatGPTCodexBackend
+
+    def frames(*kinds):
+        return [
+            (_WS_OPCODE_TEXT, json.dumps({"type": "response." + kind}).encode())
+            for kind in kinds
+        ]
+
+    def stream(kinds):
+        websocket = ResponsesWebSocket(Mock(), response_headers={})
+        websocket._recv_frame = Mock(side_effect=frames(*kinds))
+        monkeypatch.setattr(ResponsesWebSocket, "connect", Mock(return_value=websocket))
+        backend = _EnabledChatGPTCodexBackend(
+            responses_url=OPENAI_CHATGPT_RESPONSES_URL
+        )
+        events = backend.send_websocket_request(
+            request_body={},
+            headers={},
+            connect_timeout=1,
+            idle_timeout=1,
+            request_timeout=1,
+        )
+        return websocket, events
+
+    # Unread frames remain: the socket must not serve the next request.
+    websocket, events = stream(["output_text.delta", "completed"])
+    next(events)
+    events.close()
+    assert websocket.closed
+
+    # The terminal event was read: the socket stays reusable.
+    websocket, events = stream(["incomplete"])
+    next(events)
+    events.close()
+    assert not websocket.closed
