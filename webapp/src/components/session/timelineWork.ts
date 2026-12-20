@@ -269,6 +269,10 @@ export function toolSubtitle(entry: ToolListEntry) {
   const intent = stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent);
   if (intent?.trim()) return intent.trim();
 
+  return toolTarget(entry, args);
+}
+
+function toolTarget(entry: ToolListEntry, args: Record<string, unknown> | undefined) {
   const result = objectValue(entry.entry.metadata?.result);
   return (
     stringValue(entry.entry.metadata?.path)

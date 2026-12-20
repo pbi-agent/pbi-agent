@@ -21,3 +21,6 @@
 - [x] Stabilize React updates and pending question persistence test.
 
 - [x] 4.1–4.8 Build and validate advisory maintainability reports and CI integration.
+
+- [x] Resolve 71 critical findings across scoped Python, UI and test modules without relaxing rules.
+- [x] Validate integrated build, types, test parity and full advisory scan.

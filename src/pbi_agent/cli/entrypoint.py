@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import logging
 import sys
 from pathlib import Path
@@ -54,106 +55,18 @@ def main(argv: list[str] | None = None) -> int:
         check_updates=args.command not in UPGRADE_COMMANDS,
     )
 
-    # ---- commands that don't need settings ----
+    result = _dispatch_without_settings(args)
+    if result is not None:
+        return result
 
-    if args.mcp:
-        return _handle_mcp_flag(args)
-    if args.agents:
-        return _handle_agents_flag(args)
-
-    if args.command in UPGRADE_COMMANDS:
-        return _handle_upgrade_command(args)
-
-    if args.command == "skills":
-        return _handle_skills_command(args)
-
-    if args.command == "commands":
-        return _handle_commands_command(args)
-
-    if args.command == "kits":
-        return _handle_kits_command(args)
-
-    if args.command == "init":
-        result = init_agents_file(force=args.force)
-        print(format_init_agents_result(result))
-        return 0
-
-    if args.command == "agents":
-        return _handle_agents_command(args)
-
-    if args.command == "sessions":
-        return _handle_sessions_command(args)
-
-    if args.command == "hooks":
-        action = getattr(args, "hooks_action", None)
-        if action == "trust":
-            return _handle_hooks_trust_command(args)
-        if action == "enable":
-            return _handle_hooks_enable_command(args, enabled=True)
-        if action == "disable":
-            return _handle_hooks_enable_command(args, enabled=False)
-        return _handle_hooks_command(args)
-
-    if args.command == "kanban":
-        return _handle_kanban_command(args)
-
-    if args.command == "channels":
-        return _handle_channels_command(args)
-
-    if args.command == "config":
-        try:
-            return _handle_config_command(args)
-        except ConfigError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 2
-
-    if args.command == "sandbox":
-        configure_logging(args.verbose)
-        return _handle_sandbox_command(args)
+    if args.command == "web":
+        return _start_web(args, raw_argv, maintenance_result.update_notice)
 
     if args.command == "run" and args.session_id:
         session_directory = _load_session_directory(args.session_id)
         if session_directory is None:
             return 1
         args.project_dir = session_directory
-
-    if args.command == "web":
-        if _web_runtime_flags_in_args(raw_argv):
-            print(
-                "Error: runtime provider/model flags are no longer supported with "
-                "`pbi-agent web`. Configure the web UI in Settings and use "
-                "`--profile-id` or explicit runtime flags only with `run`.",
-                file=sys.stderr,
-            )
-            return 2
-        configure_logging(args.verbose)
-        try:
-            runtime: Settings | ResolvedRuntime = resolve_web_runtime(
-                verbose=args.verbose
-            )
-            runtime.settings.dangerously_bypass_hook_trust = (
-                bool(getattr(args, "dangerously_bypass_hook_trust", False))
-                or runtime.settings.dangerously_bypass_hook_trust
-            )
-            runtime.settings.validate()
-        except ConfigError as exc:
-            LOGGER.debug("Starting web UI without an active web profile: %s", exc)
-            runtime = Settings(
-                api_key="",
-                provider="openai",
-                model="gpt-5.4",
-                verbose=args.verbose,
-                dangerously_bypass_hook_trust=bool(
-                    getattr(args, "dangerously_bypass_hook_trust", False)
-                ),
-            )
-        _warn_unreviewed_hooks(
-            current_workspace_context().execution_root,
-            runtime.settings if isinstance(runtime, ResolvedRuntime) else runtime,
-        )
-        return _handle_web_command(
-            args, runtime, update_notice=maintenance_result.update_notice
-        )
 
     # ---- resolve settings for commands that need a provider ----
 
@@ -174,6 +87,90 @@ def main(argv: list[str] | None = None) -> int:
 
     parser.error("Unknown command.")
     return 1
+
+
+def _dispatch_without_settings(args: argparse.Namespace) -> int | None:
+    if args.mcp:
+        return _handle_mcp_flag(args)
+    if args.agents:
+        return _handle_agents_flag(args)
+
+    if args.command in UPGRADE_COMMANDS:
+        return _handle_upgrade_command(args)
+
+    if args.command == "init":
+        result = init_agents_file(force=args.force)
+        print(format_init_agents_result(result))
+        return 0
+
+    if args.command == "hooks":
+        action = getattr(args, "hooks_action", None)
+        if action == "trust":
+            return _handle_hooks_trust_command(args)
+        if action == "enable":
+            return _handle_hooks_enable_command(args, enabled=True)
+        if action == "disable":
+            return _handle_hooks_enable_command(args, enabled=False)
+        return _handle_hooks_command(args)
+
+    if args.command == "config":
+        try:
+            return _handle_config_command(args)
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+
+    if args.command == "sandbox":
+        configure_logging(args.verbose)
+        return _handle_sandbox_command(args)
+
+    handler = {
+        "skills": _handle_skills_command,
+        "commands": _handle_commands_command,
+        "kits": _handle_kits_command,
+        "agents": _handle_agents_command,
+        "sessions": _handle_sessions_command,
+        "kanban": _handle_kanban_command,
+        "channels": _handle_channels_command,
+    }.get(args.command)
+    return handler(args) if handler is not None else None
+
+
+def _start_web(
+    args: argparse.Namespace, raw_argv: list[str], update_notice: str | None
+) -> int:
+    if _web_runtime_flags_in_args(raw_argv):
+        print(
+            "Error: runtime provider/model flags are no longer supported with "
+            "`pbi-agent web`. Configure the web UI in Settings and use "
+            "`--profile-id` or explicit runtime flags only with `run`.",
+            file=sys.stderr,
+        )
+        return 2
+    configure_logging(args.verbose)
+    try:
+        runtime: Settings | ResolvedRuntime = resolve_web_runtime(verbose=args.verbose)
+        runtime.settings.dangerously_bypass_hook_trust = (
+            bool(getattr(args, "dangerously_bypass_hook_trust", False))
+            or runtime.settings.dangerously_bypass_hook_trust
+        )
+        runtime.settings.validate()
+    except ConfigError as exc:
+        LOGGER.debug("Starting web UI without an active web profile: %s", exc)
+        runtime = Settings(
+            api_key="",
+            provider="openai",
+            model="gpt-5.4",
+            verbose=args.verbose,
+            dangerously_bypass_hook_trust=bool(
+                getattr(args, "dangerously_bypass_hook_trust", False)
+            ),
+        )
+    _warn_unreviewed_hooks(
+        current_workspace_context().execution_root,
+        runtime.settings if isinstance(runtime, ResolvedRuntime) else runtime,
+    )
+    return _handle_web_command(args, runtime, update_notice=update_notice)
 
 
 def _warn_unreviewed_hooks(workspace, settings: Settings) -> None:

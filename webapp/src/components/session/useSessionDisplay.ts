@@ -80,22 +80,26 @@ function useSubAgentItemMap(items: TimelineItem[]): Record<string, TimelineItem[
   }, [items]);
 }
 
+function showAgentActivity(agent: SubAgentState | null, latest?: TimelineItem): boolean {
+  const hasFinalResponse = latest?.kind === "message" && latest.role === "assistant";
+  return agent?.status === "running" && !hasFinalResponse;
+}
+
 export function useSessionDisplay(
   sessionState: SessionRuntimeState | null,
   routeSubAgentId: string | undefined,
 ) {
-  const isSubAgentRoute = Boolean(routeSubAgentId);
-  const selectedSubAgent = isSubAgentRoute && routeSubAgentId
-    ? sessionState?.subAgents[routeSubAgentId] ?? null
+  const agentId = routeSubAgentId || null;
+  const selectedSubAgent = agentId
+    ? sessionState?.subAgents[agentId] ?? null
     : null;
-  const selectedSubAgentIsRunning = selectedSubAgent?.status === "running";
   const rawTimelineItems = sessionState?.items ?? EMPTY_TIMELINE_ITEMS;
   const {
     items: displayedItems,
     itemsVersion: displayedItemsVersion,
   } = useTimelineDisplayProjection(
     rawTimelineItems,
-    isSubAgentRoute ? routeSubAgentId ?? null : null,
+    agentId,
   );
   const subAgentItems = useSubAgentItemMap(rawTimelineItems);
   const composerInputHistory = useMemo(
@@ -117,36 +121,26 @@ export function useSessionDisplay(
   );
   const displayedSubAgents = useSubAgentDisplayMap(
     sessionState?.subAgents ?? {},
-    isSubAgentRoute ? routeSubAgentId ?? null : null,
+    agentId,
   );
-  const latestDisplayedItem = displayedItems.at(-1);
-  const selectedSubAgentHasFinalResponse =
-    latestDisplayedItem?.kind === "message" && latestDisplayedItem.role === "assistant";
-  const showSelectedSubAgentProcessing =
-    selectedSubAgentIsRunning && !selectedSubAgentHasFinalResponse;
-  const displayedProcessing: ProcessingState | null = isSubAgentRoute
-    ? showSelectedSubAgentProcessing
-      ? selectedSubAgent?.processing ?? null
-      : null
-    : sessionState?.processing ?? null;
-  const displayedWaitMessage = isSubAgentRoute
-    ? showSelectedSubAgentProcessing
-      ? selectedSubAgent?.waitMessage ?? null
-      : null
-    : sessionState?.waitMessage ?? null;
-  const displayedTurnElapsedSeconds = isSubAgentRoute
-    ? selectedSubAgent?.turnUsage?.elapsedSeconds ?? null
-    : sessionState?.turnUsage?.elapsedSeconds ?? null;
-  const displayedTurnCostUsd = isSubAgentRoute
-    ? selectedSubAgent?.turnUsage?.usage?.estimated_cost_usd ?? null
-    : sessionState?.turnUsage?.usage?.estimated_cost_usd ?? null;
-  const displayedUsage = isSubAgentRoute
-    ? selectedSubAgent?.sessionUsage ?? selectedSubAgent?.turnUsage?.usage ?? null
-    : sessionState?.sessionUsage ?? sessionState?.turnUsage?.usage ?? null;
+  const displayState = agentId ? selectedSubAgent : sessionState;
+  const activity = agentId && !showAgentActivity(selectedSubAgent, displayedItems.at(-1))
+    ? null
+    : displayState;
+  const displayedProcessing: ProcessingState | null = activity?.processing ?? null;
+  const displayedWaitMessage = activity?.waitMessage ?? null;
 
   return {
     selectedSubAgent, displayedItems, displayedItemsVersion, subAgentItems, composerInputHistory,
-    displayedSubAgents, displayedProcessing, displayedWaitMessage, displayedTurnElapsedSeconds,
-    displayedTurnCostUsd, displayedUsage,
+    displayedSubAgents, displayedProcessing, displayedWaitMessage,
+    ...displayUsage(displayState),
   };
+}
+
+function displayUsage(displayState: SessionRuntimeState | SubAgentState | null) {
+  const turnUsage = displayState?.turnUsage;
+  const displayedTurnElapsedSeconds = turnUsage?.elapsedSeconds ?? null;
+  const displayedTurnCostUsd = turnUsage?.usage?.estimated_cost_usd ?? null;
+  const displayedUsage = displayState?.sessionUsage ?? turnUsage?.usage ?? null;
+  return { displayedTurnElapsedSeconds, displayedTurnCostUsd, displayedUsage };
 }

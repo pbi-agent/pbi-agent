@@ -42,6 +42,45 @@ const WORK_RUN_PHASE_CLASSES: Record<string, string> = {
   retry_wait: "text-destructive",
 };
 
+function useWorkRunExpansion(
+  canFullExpand: boolean,
+  closeSignal: string | null,
+  onOpenChange: (open: boolean) => void,
+) {
+  const follow = useContext(ActivityFollow);
+  const [fullExpandedState, setFullExpandedState] = useState({
+    expanded: false,
+    jump: follow.jump,
+    closeSignal,
+  });
+  const rawFullExpanded = fullExpandedState.closeSignal === closeSignal && fullExpandedState.jump === follow.jump
+    ? fullExpandedState.expanded
+    : false;
+  const fullExpanded = canFullExpand && rawFullExpanded;
+  const toggleFullExpanded = useCallback(() => {
+    if (!canFullExpand) return;
+    if (!fullExpanded) follow.pause();
+    onOpenChange(true);
+    setFullExpandedState({ closeSignal, expanded: !fullExpanded, jump: follow.jump });
+  }, [canFullExpand, closeSignal, onOpenChange, follow, fullExpanded]);
+
+  const handleWorkRunHeaderKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!canFullExpand || !event.altKey || event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggleFullExpanded();
+  }, [canFullExpand, toggleFullExpanded]);
+
+  const handleWorkRunHeaderClickCapture = useCallback((event: MouseEvent<HTMLButtonElement>) => {
+    if (!canFullExpand || !event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggleFullExpanded();
+  }, [canFullExpand, toggleFullExpanded]);
+
+  return { fullExpanded, toggleFullExpanded, handleWorkRunHeaderKeyDown, handleWorkRunHeaderClickCapture };
+}
+
 export function WorkRun({
   unit,
   subAgents,
@@ -77,15 +116,6 @@ export function WorkRun({
 }) {
   const hasItems = unit.items.length > 0;
   const lastItemId = hasItems ? unit.items[unit.items.length - 1].itemId : undefined;
-  const follow = useContext(ActivityFollow);
-  const [fullExpandedState, setFullExpandedState] = useState({
-    expanded: false,
-    jump: follow.jump,
-    closeSignal,
-  });
-  const rawFullExpanded = fullExpandedState.closeSignal === closeSignal && fullExpandedState.jump === follow.jump
-    ? fullExpandedState.expanded
-    : false;
   const workRunSummaryItems = useMemo(
     () => workRunCountItems(unit.items, showSubAgentCards ?? true),
     [showSubAgentCards, unit.items],
@@ -113,27 +143,9 @@ export function WorkRun({
     [showSubAgentCards, unit.items],
   );
   const canFullExpand = workRunGroupCount > WORKING_ITEMS_MAX_VISIBLE;
-  const fullExpanded = canFullExpand && rawFullExpanded;
-  const toggleFullExpanded = useCallback(() => {
-    if (!canFullExpand) return;
-    if (!fullExpanded) follow.pause();
-    onOpenChange(true);
-    setFullExpandedState({ closeSignal, expanded: !fullExpanded, jump: follow.jump });
-  }, [canFullExpand, closeSignal, onOpenChange, follow, fullExpanded]);
-
-  const handleWorkRunHeaderKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!canFullExpand || !event.altKey || event.key !== "Enter") return;
-    event.preventDefault();
-    event.stopPropagation();
-    toggleFullExpanded();
-  }, [canFullExpand, toggleFullExpanded]);
-
-  const handleWorkRunHeaderClickCapture = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-    if (!canFullExpand || !event.altKey) return;
-    event.preventDefault();
-    event.stopPropagation();
-    toggleFullExpanded();
-  }, [canFullExpand, toggleFullExpanded]);
+  const {
+    fullExpanded, toggleFullExpanded, handleWorkRunHeaderKeyDown, handleWorkRunHeaderClickCapture,
+  } = useWorkRunExpansion(canFullExpand, closeSignal, onOpenChange);
 
   return (
     <div

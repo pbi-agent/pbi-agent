@@ -24,6 +24,23 @@ function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function collectSources(rows: unknown, sources: TurnEvidence["sources"]) {
+  if (!Array.isArray(rows)) return;
+  for (const row of rows) {
+    const source = record(row);
+    const url = text(source.url);
+    const key = sourceKey(url);
+    if (!key) continue;
+    const prev = sources.get(key);
+    const domain = new URL(key).hostname;
+    sources.set(key, {
+      domain, url: prev?.url ?? url,
+      title: text(source.title) || prev?.title || domain,
+      snippet: prev?.snippet || text(source.snippet),
+    });
+  }
+}
+
 function collect(metadata: ToolCallMetadata, { sources, files }: TurnEvidence) {
   if (metadata.status === "running" || toolFailed(metadata) || metadata.error) return;
   const result = record(metadata.result);
@@ -35,20 +52,7 @@ function collect(metadata: ToolCallMetadata, { sources, files }: TurnEvidence) {
       url: result.url ?? args.url, title: result.title,
       snippet: text(result.markdown).slice(0, 320),
     }];
-    if (!Array.isArray(rows)) return;
-    for (const row of rows) {
-      const source = record(row);
-      const url = text(source.url);
-      const key = sourceKey(url);
-      if (!key) continue;
-      const prev = sources.get(key);
-      const domain = new URL(key).hostname;
-      sources.set(key, {
-        domain, url: prev?.url ?? url,
-        title: text(source.title) || prev?.title || domain,
-        snippet: prev?.snippet || text(source.snippet),
-      });
-    }
+    collectSources(rows, sources);
   } else if (tool === "apply_patch" && (metadata.success === true || metadata.status === "completed")) {
     const paths = metadata.affected_paths ?? [metadata.path];
     if (Array.isArray(paths)) {

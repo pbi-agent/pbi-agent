@@ -523,34 +523,42 @@ class TasksMixin:
                     self._running_task_ids.discard(task_id)
                 failure_record = running_record or mutated_record
                 if failure_record is not None:
-                    message = shorten(format_user_facing_error(exc), 200)
-                    with SessionStore() as store:
-                        updated = store.set_kanban_task_result(
-                            task_id,
-                            run_status=KANBAN_RUN_STATUS_FAILED,
-                            summary=message,
-                        )
-                    live_sessions = []
-                    if live_session is not None:
-                        live_sessions.append(live_session)
-                    else:
-                        with self._lock:
-                            live_sessions.extend(
-                                candidate
-                                for candidate in self._live_sessions.values()
-                                if candidate.task_id == task_id
-                                and candidate.worker is None
-                                and candidate.status != "ended"
-                            )
-                    for current_live_session in live_sessions:
-                        current_live_session.exit_code = 1
-                        current_live_session.fatal_error = format_user_facing_error(exc)
-                        with self._lock:
-                            self._finalize_live_session_locked(current_live_session)
-                    if updated is not None:
-                        self._publish_task_updated(updated)
+                    self._record_task_start_failure(task_id, live_session, exc)
                 self._finalize_shutdown_if_idle()
             raise
+
+    def _record_task_start_failure(
+        self,
+        task_id: str,
+        live_session: LiveSessionState | None,
+        exc: Exception,
+    ) -> None:
+        message = shorten(format_user_facing_error(exc), 200)
+        with SessionStore() as store:
+            updated = store.set_kanban_task_result(
+                task_id,
+                run_status=KANBAN_RUN_STATUS_FAILED,
+                summary=message,
+            )
+        live_sessions = []
+        if live_session is not None:
+            live_sessions.append(live_session)
+        else:
+            with self._lock:
+                live_sessions.extend(
+                    candidate
+                    for candidate in self._live_sessions.values()
+                    if candidate.task_id == task_id
+                    and candidate.worker is None
+                    and candidate.status != "ended"
+                )
+        for current_live_session in live_sessions:
+            current_live_session.exit_code = 1
+            current_live_session.fatal_error = format_user_facing_error(exc)
+            with self._lock:
+                self._finalize_live_session_locked(current_live_session)
+        if updated is not None:
+            self._publish_task_updated(updated)
 
     def _create_task_live_session(
         self,

@@ -139,6 +139,43 @@ function validLayout(value: Record<string, unknown>, fields: unknown[]): boolean
     && Array.from(groups).every((name) => isString(name) && name.length > 0 && name.trim() === name);
 }
 
+function validFieldRows(kind: string, rows: unknown): boolean {
+  if (kind === "cards") {
+    return Array.isArray(rows) && rows.length >= 2 && rows.length <= 6
+      && rows.every((row) => Array.isArray(row) && row.length === 3 && row.every(isString));
+  }
+  if (kind === "table") {
+    return Array.isArray(rows) && rows.length <= 100
+      && rows.every((row) => Array.isArray(row) && row.length > 0 && row.every(isString));
+  }
+  return true;
+}
+
+function validFieldDefault(value: unknown): boolean {
+  return value == null || isString(value) || typeof value === "number"
+    || typeof value === "boolean" || (Array.isArray(value) && value.every(isString));
+}
+
+function validFieldKind(
+  field: Record<string, unknown>,
+  display: boolean,
+): field is Record<string, unknown> & { kind: string } {
+  return isString(field.kind) && (displayKinds.includes(field.kind) || (!display && inputKinds.includes(field.kind)))
+    && (field.selectable === undefined || field.selectable === false
+      || (field.selectable === true && (field.kind === "table" || field.kind === "cards") && !display));
+}
+
+function validInteractionField(field: unknown, display: boolean): boolean {
+  return isRecord(field) && isString(field.id) && isString(field.label)
+    && validFieldKind(field, display) && validReport(field)
+    && (field.trend == null || (field.kind === "kpi" && Number.isFinite(field.trend)))
+    && (field.kind !== "kpi" || Number.isFinite(field.default) || (isString(field.default) && field.default.trim() !== ""))
+    && (!chartKinds.includes(field.kind) || validChartRows(field.kind, field.rows, field.options))
+    && validFieldRows(field.kind, field.rows)
+    && (field.options == null || (Array.isArray(field.options) && field.options.every(isString)))
+    && validFieldDefault(field.default);
+}
+
 export function isInteractionForm(value: unknown): value is InteractionForm {
   return isRecord(value) && isString(value.title)
     && (value.description == null || isString(value.description))
@@ -146,21 +183,7 @@ export function isInteractionForm(value: unknown): value is InteractionForm {
     && validLayout(value, value.fields)
     && (value.mode === undefined || value.mode === "input" || value.mode === "display")
     && (value.mode === "display" || value.fields.some(editableField))
-    && value.fields.every((field) => isRecord(field) && isString(field.id) && isString(field.label)
-      && isString(field.kind) && (displayKinds.includes(field.kind) || (value.mode !== "display" && inputKinds.includes(field.kind)))
-      && (field.selectable === undefined || field.selectable === false
-        || (field.selectable === true && (field.kind === "table" || field.kind === "cards") && value.mode !== "display"))
-      && validReport(field)
-      && (field.trend == null || (field.kind === "kpi" && Number.isFinite(field.trend)))
-      && (field.kind !== "kpi" || Number.isFinite(field.default) || (isString(field.default) && field.default.trim() !== ""))
-      && (!chartKinds.includes(field.kind) || validChartRows(field.kind, field.rows, field.options))
-      && (field.kind !== "cards" || (Array.isArray(field.rows) && field.rows.length >= 2 && field.rows.length <= 6
-        && field.rows.every((row) => Array.isArray(row) && row.length === 3 && row.every(isString))))
-      && (field.kind !== "table" || (Array.isArray(field.rows) && field.rows.length <= 100
-        && field.rows.every((row) => Array.isArray(row) && row.length > 0 && row.every(isString))))
-      && (field.options == null || (Array.isArray(field.options) && field.options.every(isString)))
-      && (field.default == null || isString(field.default) || typeof field.default === "number"
-        || typeof field.default === "boolean" || (Array.isArray(field.default) && field.default.every(isString))));
+    && value.fields.every((field) => validInteractionField(field, value.mode === "display"));
 }
 
 function isValidUserQuestionsRequestedPayload(payload: Record<string, unknown>): boolean {
@@ -234,77 +257,61 @@ function isValidOptionalMessagePartIds(value: unknown): boolean {
     && isValidOptionalStringArray(value, "image_attachments");
 }
 
+type PayloadValidator = (payload: Record<string, unknown>) => boolean;
+
+const payloadValidators: Partial<Record<string, PayloadValidator>> = {
+  "server.replay_incomplete": (payload) => isReplayReason(payload.reason)
+    && Number.isInteger(payload.requested_since)
+    && Number.isInteger(payload.resolved_since)
+    && Number.isInteger(payload.latest_seq)
+    && (!("oldest_available_seq" in payload)
+      || payload.oldest_available_seq === null
+      || Number.isInteger(payload.oldest_available_seq))
+    && typeof payload.snapshot_required === "boolean",
+  input_state: (payload) => typeof payload.enabled === "boolean",
+  wait_state: (payload) => typeof payload.active === "boolean",
+  processing_state: (payload) => typeof payload.active === "boolean",
+  user_questions_requested: isValidUserQuestionsRequestedPayload,
+  user_questions_resolved: (payload) => isString(payload.prompt_id),
+  queued_follow_ups_updated: isValidQueuedFollowUpsPayload,
+  background_tasks_updated: (payload) => Array.isArray(payload.background_tasks)
+    && payload.background_tasks.every(
+      (task) => isRecord(task) && isString(task.task_id) && isString(task.status),
+    ),
+  usage_updated: (payload) => (payload.scope === "session" || payload.scope === "turn")
+    && isRecord(payload.usage),
+  message_added: isValidMessageItemPayload,
+  message_rekeyed: (payload) => isString(payload.old_item_id)
+    && isRecord(payload.item)
+    && isValidMessageItemPayload(payload.item),
+  message_removed: (payload) => isString(payload.item_id),
+  thinking_updated: (payload) => isString(payload.item_id)
+    && isString(payload.title)
+    && isString(payload.content),
+  tool_group_added: (payload) => isString(payload.item_id) && isString(payload.label),
+  sub_agent_state: (payload) => isString(payload.sub_agent_id)
+    && isString(payload.title)
+    && isString(payload.status),
+  turn_activity: (payload) => isString(payload.live_session_id)
+    && (payload.session_id === null || isString(payload.session_id))
+    && (payload.activity === "running" || payload.activity === "completed"),
+  session_state: (payload) => payload.state === "starting"
+    || payload.state === "running"
+    || payload.state === "ended",
+  session_runtime_updated: (payload) => isString(payload.provider)
+    && isString(payload.model)
+    && isString(payload.reasoning_effort)
+    && typeof payload.compact_threshold === "number",
+  welcome: (payload) => typeof payload.interactive === "boolean"
+    && (!("model" in payload) || payload.model === null || isString(payload.model))
+    && (!("reasoning_effort" in payload)
+      || payload.reasoning_effort === null
+      || isString(payload.reasoning_effort))
+    && (!("single_turn_hint" in payload)
+      || payload.single_turn_hint === null
+      || isString(payload.single_turn_hint)),
+};
+
 function isValidPayload(type: string, payload: Record<string, unknown>): boolean {
-  switch (type) {
-    case "server.replay_incomplete":
-      return isReplayReason(payload.reason)
-        && Number.isInteger(payload.requested_since)
-        && Number.isInteger(payload.resolved_since)
-        && Number.isInteger(payload.latest_seq)
-        && (!("oldest_available_seq" in payload)
-          || payload.oldest_available_seq === null
-          || Number.isInteger(payload.oldest_available_seq))
-        && typeof payload.snapshot_required === "boolean";
-    case "input_state":
-      return typeof payload.enabled === "boolean";
-    case "wait_state":
-    case "processing_state":
-      return typeof payload.active === "boolean";
-    case "user_questions_requested":
-      return isValidUserQuestionsRequestedPayload(payload);
-    case "user_questions_resolved":
-      return isString(payload.prompt_id);
-    case "queued_follow_ups_updated":
-      return isValidQueuedFollowUpsPayload(payload);
-    case "background_tasks_updated":
-      return Array.isArray(payload.background_tasks)
-        && payload.background_tasks.every(
-          (task) => isRecord(task) && isString(task.task_id) && isString(task.status),
-        );
-    case "usage_updated":
-      return (payload.scope === "session" || payload.scope === "turn")
-        && isRecord(payload.usage);
-    case "message_added":
-      return isValidMessageItemPayload(payload);
-    case "message_rekeyed":
-      return isString(payload.old_item_id)
-        && isRecord(payload.item)
-        && isValidMessageItemPayload(payload.item);
-    case "message_removed":
-      return isString(payload.item_id);
-    case "thinking_updated":
-      return isString(payload.item_id)
-        && isString(payload.title)
-        && isString(payload.content);
-    case "tool_group_added":
-      return isString(payload.item_id) && isString(payload.label);
-    case "sub_agent_state":
-      return isString(payload.sub_agent_id)
-        && isString(payload.title)
-        && isString(payload.status);
-    case "turn_activity":
-      return isString(payload.live_session_id)
-        && (payload.session_id === null || isString(payload.session_id))
-        && (payload.activity === "running" || payload.activity === "completed");
-    case "session_state":
-      return payload.state === "starting"
-        || payload.state === "running"
-        || payload.state === "ended";
-    case "session_runtime_updated":
-      return isString(payload.provider)
-        && isString(payload.model)
-        && isString(payload.reasoning_effort)
-        && typeof payload.compact_threshold === "number";
-    case "welcome":
-      return typeof payload.interactive === "boolean"
-        && (!("model" in payload) || payload.model === null || isString(payload.model))
-        && (!("reasoning_effort" in payload)
-          || payload.reasoning_effort === null
-          || isString(payload.reasoning_effort))
-        && (!("single_turn_hint" in payload)
-          || payload.single_turn_hint === null
-          || isString(payload.single_turn_hint));
-    default:
-      return true;
-  }
+  return payloadValidators[type]?.(payload) ?? true;
 }

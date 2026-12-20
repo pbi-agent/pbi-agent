@@ -77,31 +77,60 @@ function taskSummary(value: unknown): string {
   ].filter(Boolean).join(" · ");
 }
 
+function shellTiming(metadata: ToolCallMetadata | undefined, args: Record<string, unknown> | undefined) {
+  const asyncAfter = timeoutValue(metadata?.async_after_ms) ?? timeoutValue(args?.async_after_ms);
+  const yieldTime = timeoutValue(metadata?.yield_time_ms) ?? timeoutValue(args?.yield_time_ms);
+  return asyncAfter !== undefined
+    ? `background after ${asyncAfter}ms`
+    : yieldTime ? `yield ${yieldTime}ms` : null;
+}
+
+function shellRequest(metadata?: ToolCallMetadata) {
+  const args = objectValue(metadata?.arguments);
+  const command = stringValue(metadata?.command) ?? stringValue(args?.command) ?? "<missing command>";
+  const intent = stringValue(metadata?.intent) ?? stringValue(args?.intent);
+  const cwd = stringValue(metadata?.working_directory) ?? stringValue(args?.working_directory) ?? ".";
+  const timing = shellTiming(metadata, args);
+  return {
+    command,
+    cwd,
+    title: intent?.trim() || command,
+    parameters: [cwd === "." ? null : cwd, timing].filter(Boolean).join(" · "),
+  };
+}
+
+function shellStatus(
+  metadata: ToolCallMetadata | undefined,
+  result: Record<string, unknown> | undefined,
+  running?: boolean,
+) {
+  const exitCode = typeof metadata?.exit_code === "number" || metadata?.exit_code === null
+    ? metadata.exit_code
+    : numberOrNull(result?.exit_code);
+  const timedOut = Boolean(metadata?.timed_out ?? result?.timed_out);
+  const interrupted = Boolean(metadata?.interrupted ?? result?.interrupted);
+  if (interrupted) return "Interrupted";
+  if (timedOut) return "Timed out";
+  return !running && exitCode ? `Exit ${exitCode}` : undefined;
+}
+
+function shellOutput(metadata?: ToolCallMetadata) {
+  const result = objectValue(metadata?.result);
+  const tasks = Array.isArray(result?.tasks) ? result.tasks : undefined;
+  const stdout = stringValue(result?.stdout) ?? "";
+  const stderr = stringValue(result?.stderr) ?? "";
+  const error = errorText(metadata?.error ?? result?.error);
+  return { result, tasks, stdout, stderr, error };
+}
+
 function ShellToolResult({
   metadata,
   running,
   interrupting,
   onInterrupt,
 }: ToolResultProps) {
-  const args = objectValue(metadata?.arguments);
-  const result = objectValue(metadata?.result);
-  const command = stringValue(metadata?.command) ?? stringValue(args?.command) ?? "<missing command>";
-  const intent = stringValue(metadata?.intent) ?? stringValue(args?.intent);
-  const cwd = stringValue(metadata?.working_directory) ?? stringValue(args?.working_directory) ?? ".";
-  const asyncAfter = timeoutValue(metadata?.async_after_ms) ?? timeoutValue(args?.async_after_ms);
-  const yieldTime = timeoutValue(metadata?.yield_time_ms) ?? timeoutValue(args?.yield_time_ms);
-  const timing = asyncAfter !== undefined
-    ? `background after ${asyncAfter}ms`
-    : yieldTime ? `yield ${yieldTime}ms` : null;
-  const exitCode = typeof metadata?.exit_code === "number" || metadata?.exit_code === null
-    ? metadata.exit_code
-    : numberOrNull(result?.exit_code);
-  const timedOut = Boolean(metadata?.timed_out ?? result?.timed_out);
-  const interrupted = Boolean(metadata?.interrupted ?? result?.interrupted);
-  const tasks = Array.isArray(result?.tasks) ? result.tasks : undefined;
-  const stdout = stringValue(result?.stdout) ?? "";
-  const stderr = stringValue(result?.stderr) ?? "";
-  const error = errorText(metadata?.error ?? result?.error);
+  const { command, cwd, title, parameters } = shellRequest(metadata);
+  const { result, tasks, stdout, stderr, error } = shellOutput(metadata);
   const stdoutLanguage = inferShellOutputLanguage(command);
   const callId = metadata?.call_id;
 
@@ -110,9 +139,9 @@ function ShellToolResult({
       metadata={metadata}
       running={running}
       icon={<TerminalIcon />}
-      title={intent?.trim() || command}
-      parameters={[cwd === "." ? null : cwd, timing].filter(Boolean).join(" · ")}
-      statusLabel={interrupted ? "Interrupted" : timedOut ? "Timed out" : !running && exitCode ? `Exit ${exitCode}` : undefined}
+      title={title}
+      parameters={parameters}
+      statusLabel={shellStatus(metadata, result, running)}
       headerAction={
         running && callId && onInterrupt ? (
           <Button
@@ -206,12 +235,17 @@ function WebSearchToolResult({ metadata, text, running }: ToolResultProps) {
   );
 }
 
-function SubAgentToolResult({ metadata, text, running }: ToolResultProps) {
-  const result = objectValue(metadata?.result);
+function subAgentRequest(metadata?: ToolCallMetadata) {
   const args = objectValue(metadata?.arguments);
   const task = stringValue(args?.task)?.trim() || stringValue(args?.intent)?.trim() || stringValue(args?.task_instruction) || "Delegated task";
   const agentType = stringValue(args?.agent) ?? stringValue(args?.agent_type) ?? "default";
   const description = `Agent · ${agentType}${args?.background === true ? " · Background" : ""}`;
+  return { task, description };
+}
+
+function SubAgentToolResult({ metadata, text, running }: ToolResultProps) {
+  const result = objectValue(metadata?.result);
+  const { task, description } = subAgentRequest(metadata);
   const output = stringValue(result?.output) ?? stringValue(result?.message) ?? stringValue(result?.summary);
   return (
     <ToolCard metadata={metadata} running={running} icon={<BotIcon />} title={task} description={description}>

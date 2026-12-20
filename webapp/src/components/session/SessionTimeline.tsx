@@ -136,29 +136,12 @@ export const SessionTimeline = memo(function SessionTimeline(props: SessionTimel
   );
 }, areSessionTimelinePropsEqual);
 
-function TimelineTranscript({
-  newSession = false,
-  items,
-  subAgents,
-  subAgentItems = {},
-  turnElapsedSeconds,
-  turnCostUsd,
-  connection,
-  waitMessage,
-  processing,
-  parentSessionId,
-  showSubAgentCards = true,
-  onForkMessage,
-  interruptingShellCallId,
-  onInterruptShellTool,
-}: SessionTimelineProps) {
-  const [openWorkRunState, setOpenWorkRunState] = useState<{
-    key: string | null;
-    closeSignal: string | null;
-  }>({
-    key: null,
-    closeSignal: null,
-  });
+function useTranscriptUnits(
+  items: TimelineItem[],
+  showSubAgentCards: boolean,
+  processing: ProcessingState | null,
+  waitMessage: string | null,
+) {
   const visibleItems = useMemo(
     () => items.filter((item) => !isGenericRetryMessageItem(item)),
     [items],
@@ -209,6 +192,66 @@ function TimelineTranscript({
   }, [baseRenderUnits, latestItem, sessionIsActive]);
   const imageTurn = latestUserMessageHasImages ? timelineItemChangeKey(latestItem) : null;
   const imageId = latestUserMessageHasImages ? latestItem.itemId : null;
+  return {
+    visibleItems, evidence, visibleItemsChangeKey, latestItem, latestItemIsUserMessage,
+    sessionIsActive, visibleActivePhase, renderUnits, imageTurn, imageId,
+  };
+}
+
+function useWorkRunDisclosure(latestItem: TimelineItem | undefined, paused: boolean, sessionIsActive: boolean) {
+  const [openWorkRunState, setOpenWorkRunState] = useState<{
+    key: string | null;
+    closeSignal: string | null;
+  }>({
+    key: null,
+    closeSignal: null,
+  });
+  const closeCollapsiblesSignal =
+    !(paused && sessionIsActive) && latestItem?.kind === "message" && latestItem.role === "assistant"
+      ? latestItem.itemId
+      : null;
+  const openWorkRunKey = openWorkRunState.closeSignal === closeCollapsiblesSignal
+    ? openWorkRunState.key
+    : null;
+
+  const setWorkRunOpen = useCallback((unitKey: string, nextOpen: boolean) => {
+    setOpenWorkRunState((current) => {
+      if (nextOpen) {
+        return { key: unitKey, closeSignal: closeCollapsiblesSignal };
+      }
+      if (
+        current.closeSignal !== closeCollapsiblesSignal
+        || current.key !== unitKey
+      ) {
+        return current;
+      }
+      return { key: null, closeSignal: closeCollapsiblesSignal };
+    });
+  }, [closeCollapsiblesSignal]);
+
+  return { closeCollapsiblesSignal, openWorkRunKey, setWorkRunOpen };
+}
+
+function TimelineTranscript({
+  newSession = false,
+  items,
+  subAgents,
+  subAgentItems = {},
+  turnElapsedSeconds,
+  turnCostUsd,
+  connection,
+  waitMessage,
+  processing,
+  parentSessionId,
+  showSubAgentCards = true,
+  onForkMessage,
+  interruptingShellCallId,
+  onInterruptShellTool,
+}: SessionTimelineProps) {
+  const {
+    visibleItems, evidence, visibleItemsChangeKey, latestItem, latestItemIsUserMessage,
+    sessionIsActive, visibleActivePhase, renderUnits, imageTurn, imageId,
+  } = useTranscriptUnits(items, showSubAgentCards, processing, waitMessage);
   const { containerRef, handleTranscriptScroll, paused, resume, scrollToEnd } =
     useTimelineScroll(sessionIsActive, imageId, imageTurn);
 
@@ -271,28 +314,8 @@ function TimelineTranscript({
     ),
     [renderUnits, selectedSubAgentStillRunning, sessionIsActive, subAgents],
   );
-  const closeCollapsiblesSignal =
-    !(paused && sessionIsActive) && latestItem?.kind === "message" && latestItem.role === "assistant"
-      ? latestItem.itemId
-      : null;
-  const openWorkRunKey = openWorkRunState.closeSignal === closeCollapsiblesSignal
-    ? openWorkRunState.key
-    : null;
-
-  const setWorkRunOpen = useCallback((unitKey: string, nextOpen: boolean) => {
-    setOpenWorkRunState((current) => {
-      if (nextOpen) {
-        return { key: unitKey, closeSignal: closeCollapsiblesSignal };
-      }
-      if (
-        current.closeSignal !== closeCollapsiblesSignal
-        || current.key !== unitKey
-      ) {
-        return current;
-      }
-      return { key: null, closeSignal: closeCollapsiblesSignal };
-    });
-  }, [closeCollapsiblesSignal]);
+  const { closeCollapsiblesSignal, openWorkRunKey, setWorkRunOpen } =
+    useWorkRunDisclosure(latestItem, paused, sessionIsActive);
 
   // The scroller detects appended anchors by row index. Keep a message and
   // its following activity in one row so a transient Working placeholder

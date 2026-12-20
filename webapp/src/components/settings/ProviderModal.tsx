@@ -159,6 +159,84 @@ interface Props {
   onClose: () => void;
 }
 
+function ProviderCredentials({ form, set, isEdit, accountAuthLabel }: {
+  form: FormState;
+  set: (updates: Partial<FormState>) => void;
+  isEdit: boolean;
+  accountAuthLabel?: string | null;
+}) {
+  const isApiKeyAuth = form.auth_mode === "api_key";
+  const secretModes: { value: SecretMode; label: string }[] = [
+    { value: "env_var", label: "Env var" },
+    { value: "plaintext", label: "API key" },
+    { value: "none", label: "None" },
+  ];
+
+  return (
+    <>
+      {isApiKeyAuth ? (
+        <Field>
+          <FieldLabel>Credential source</FieldLabel>
+          <ToggleGroup
+            type="single"
+            value={form.secretMode}
+            onValueChange={(value) => {
+              if (value) set({ secretMode: value as SecretMode });
+            }}
+            data-settings-secret-mode-tabs=""
+            spacing={1}
+            variant="outline"
+          >
+            {secretModes.map(({ value, label }) => (
+              <ToggleGroupItem key={value} value={value}>
+                {label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </Field>
+      ) : (
+        <Alert>
+          <AlertDescription>
+            Save this provider to continue directly into sign-in for
+            your {accountAuthLabel ?? "account"}.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {isApiKeyAuth && form.secretMode === "env_var" && (
+        <Field>
+          <FieldLabel>Environment variable name</FieldLabel>
+          <Input
+            name="api-key-env"
+            data-settings-input=""
+            value={form.api_key_env}
+            onChange={(e) => set({ api_key_env: e.target.value })}
+            placeholder="e.g. OPENAI_API_KEY"
+          />
+        </Field>
+      )}
+
+      {isApiKeyAuth && form.secretMode === "plaintext" && (
+        <Field>
+          <FieldLabel>
+            API key
+            {isEdit ? " (leave blank to keep current)" : ""}
+          </FieldLabel>
+          <Input
+            name="api-key"
+            data-settings-input=""
+            type="password"
+            value={form.api_key}
+            onChange={(e) => set({ api_key: e.target.value })}
+            placeholder={isEdit ? "Enter new key to update" : "sk-…"}
+            autoComplete="new-password"
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+
 export function ProviderModal({ provider, options, onSave, onClose }: Props) {
   const isEdit = !!provider;
   const [form, setForm] = useState<FormState>(() =>
@@ -252,12 +330,6 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
       setIsPending(false);
     }
   }
-
-  const secretModes: { value: SecretMode; label: string }[] = [
-    { value: "env_var", label: "Env var" },
-    { value: "plaintext", label: "API key" },
-    { value: "none", label: "None" },
-  ];
 
   const authModeMetadata = kindMeta?.auth_mode_metadata ?? {};
   const selectedAuthModeMetadata = authModeMetadata[form.auth_mode];
@@ -362,65 +434,12 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                 </Field>
               )}
 
-              {isApiKeyAuth ? (
-                <Field>
-                  <FieldLabel>Credential source</FieldLabel>
-                  <ToggleGroup
-                    type="single"
-                    value={form.secretMode}
-                    onValueChange={(value) => {
-                      if (value) set({ secretMode: value as SecretMode });
-                    }}
-                    data-settings-secret-mode-tabs=""
-                    spacing={1}
-                    variant="outline"
-                  >
-                    {secretModes.map(({ value, label }) => (
-                      <ToggleGroupItem key={value} value={value}>
-                        {label}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </Field>
-              ) : (
-                <Alert>
-                  <AlertDescription>
-                    Save this provider to continue directly into sign-in for
-                    your {accountAuthLabel ?? "account"}.
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {isApiKeyAuth && form.secretMode === "env_var" && (
-                <Field>
-                  <FieldLabel>Environment variable name</FieldLabel>
-                  <Input
-                    name="api-key-env"
-                    data-settings-input=""
-                    value={form.api_key_env}
-                    onChange={(e) => set({ api_key_env: e.target.value })}
-                    placeholder="e.g. OPENAI_API_KEY"
-                  />
-                </Field>
-              )}
-
-              {isApiKeyAuth && form.secretMode === "plaintext" && (
-                <Field>
-                  <FieldLabel>
-                    API key
-                    {isEdit ? " (leave blank to keep current)" : ""}
-                  </FieldLabel>
-                  <Input
-                    name="api-key"
-                    data-settings-input=""
-                    type="password"
-                    value={form.api_key}
-                    onChange={(e) => set({ api_key: e.target.value })}
-                    placeholder={isEdit ? "Enter new key to update" : "sk-…"}
-                    autoComplete="new-password"
-                  />
-                </Field>
-              )}
+              <ProviderCredentials
+                form={form}
+                set={set}
+                isEdit={isEdit}
+                accountAuthLabel={accountAuthLabel}
+              />
 
               {kindMeta?.supports_responses_url && (
                 <Field>

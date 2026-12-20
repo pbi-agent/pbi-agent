@@ -16,7 +16,7 @@ from pbi_agent.session_store import (
 )
 from pbi_agent.task_runner import run_single_turn_in_directory
 from pbi_agent.web.display import WebDisplay
-from pbi_agent.web.session.state import _now_iso
+from pbi_agent.web.session.state import LiveSessionState, _now_iso
 from pbi_agent.web.uploads import load_uploaded_image
 
 _WEB_MANAGER_LEASE_HEARTBEAT_SECS = 5.0
@@ -365,57 +365,8 @@ class WorkersMixin:
                 if rerunning is None:
                     break
                 self._publish_task_updated(rerunning)
-        except SessionTurnInterrupted as exc:
-            message = shorten(format_user_facing_error(exc), 200)
-            with SessionStore() as store:
-                updated = store.set_kanban_task_result(
-                    task_id,
-                    run_status=KANBAN_RUN_STATUS_FAILED,
-                    summary=message,
-                )
-            if live_session is not None:
-                live_session.exit_code = 130
-                live_session.terminal_status = "interrupted"
-                live_session.fatal_error = format_user_facing_error(exc)
-                self._publish_live_event(
-                    live_session.live_session_id,
-                    "message_added",
-                    {
-                        "item_id": f"interrupted-{uuid.uuid4().hex}",
-                        "role": "error",
-                        "content": live_session.fatal_error,
-                        "markdown": False,
-                    },
-                )
-                with self._lock:
-                    self._finalize_live_session_locked(live_session)
-            if updated is not None:
-                self._publish_task_updated(updated)
         except Exception as exc:
-            message = shorten(format_user_facing_error(exc), 200)
-            with SessionStore() as store:
-                updated = store.set_kanban_task_result(
-                    task_id,
-                    run_status=KANBAN_RUN_STATUS_FAILED,
-                    summary=message,
-                )
-            if live_session is not None:
-                live_session.exit_code = 1
-                live_session.fatal_error = format_user_facing_error(exc)
-                self._publish_live_event(
-                    live_session.live_session_id,
-                    "message_added",
-                    {
-                        "item_id": f"fatal-{uuid.uuid4().hex}",
-                        "role": "error",
-                        "content": live_session.fatal_error,
-                        "markdown": False,
-                    },
-                )
-                with self._lock:
-                    self._finalize_live_session_locked(live_session)
-            if updated is not None:
-                self._publish_task_updated(updated)
+            self._record_task_worker_failure(task_id, live_session, exc)
         finally:
             if live_session is not None and not task_result_finalization_failed:
                 with self._lock:
@@ -424,6 +375,41 @@ class WorkersMixin:
                 self._running_task_ids.discard(task_id)
                 self._task_workers.pop(task_id, None)
             self._finalize_shutdown_if_idle()
+
+    def _record_task_worker_failure(
+        self,
+        task_id: str,
+        live_session: LiveSessionState | None,
+        exc: Exception,
+    ) -> None:
+        message = shorten(format_user_facing_error(exc), 200)
+        with SessionStore() as store:
+            updated = store.set_kanban_task_result(
+                task_id,
+                run_status=KANBAN_RUN_STATUS_FAILED,
+                summary=message,
+            )
+        if live_session is not None:
+            interrupted = isinstance(exc, SessionTurnInterrupted)
+            live_session.exit_code = 130 if interrupted else 1
+            if interrupted:
+                live_session.terminal_status = "interrupted"
+            prefix = "interrupted" if interrupted else "fatal"
+            live_session.fatal_error = format_user_facing_error(exc)
+            self._publish_live_event(
+                live_session.live_session_id,
+                "message_added",
+                {
+                    "item_id": f"{prefix}-{uuid.uuid4().hex}",
+                    "role": "error",
+                    "content": live_session.fatal_error,
+                    "markdown": False,
+                },
+            )
+            with self._lock:
+                self._finalize_live_session_locked(live_session)
+        if updated is not None:
+            self._publish_task_updated(updated)
 
     def _renew_manager_lease_loop(self) -> None:
         if self._lease_stop.wait(_WEB_MANAGER_LEASE_HEARTBEAT_SECS):

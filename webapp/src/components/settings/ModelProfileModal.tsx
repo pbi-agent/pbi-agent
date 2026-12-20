@@ -334,19 +334,17 @@ function SelectOrCustomValueControl({
   );
 }
 
-export function ModelProfileModal({
-  profile,
-  providers,
-  options,
-  onSave,
-  onClose,
-}: Props) {
-  const isEdit = !!profile;
-  const [form, setForm] = useState<FormState>(() =>
-    initForm(profile, providers),
-  );
-  const [isPending, setIsPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function modelChoices(value: string, providerModels: ProviderModelListPayload | null) {
+  if (!providerModels) return [];
+  const choices = providerModels.models.map((model) => ({
+    value: model.id,
+    label: formatModelLabel(model),
+  }));
+  const current = currentModelOption(value, providerModels);
+  return current ? [current, ...choices] : choices;
+}
+
+function useModelDiscovery(form: FormState, options: ConfigOptions) {
   const [providerModels, setProviderModels] =
     useState<ProviderModelListPayload | null>(null);
   const [providerModelsPending, setProviderModelsPending] = useState(false);
@@ -366,67 +364,20 @@ export function ModelProfileModal({
     formRef.current = form;
   }, [form]);
 
-  function set(updates: Partial<FormState>) {
-    setForm((prev) => ({ ...prev, ...updates }));
-  }
-
-  function toggleToolName(name: ToolName, checked: boolean) {
-    setForm((prev) => {
-      const selected = new Set(prev.allowed_tools);
-      if (checked) {
-        selected.add(name);
-      } else {
-        selected.delete(name);
-      }
-      return {
-        ...prev,
-        allowed_tools: TOOL_VISIBILITY_OPTIONS.filter((item) =>
-          selected.has(item.id),
-        ).map((item) => item.id),
-      };
-    });
-  }
-
-  const selectedProvider = providers.find((p) => p.id === form.provider_id);
-  const kindMeta = selectedProvider
-    ? options.provider_metadata[selectedProvider.kind]
-    : null;
   const discoveredModelsAvailable = Boolean(
     providerModels &&
     providerModels.discovery_supported &&
     !providerModels.error &&
     providerModels.models.length > 0,
   );
-  const modelOptions = useMemo(() => {
-    if (!providerModels) {
-      return [];
-    }
-    const options = providerModels.models.map((model) => ({
-      value: model.id,
-      label: formatModelLabel(model),
-    }));
-    const extraOptions = [
-      currentModelOption(form.model, providerModels),
-    ].filter(
-      (option): option is { value: string; label: string } => option !== null,
-    );
-    return [...extraOptions, ...options];
-  }, [form.model, providerModels]);
-  const subAgentModelOptions = useMemo(() => {
-    if (!providerModels) {
-      return [];
-    }
-    const options = providerModels.models.map((model) => ({
-      value: model.id,
-      label: formatModelLabel(model),
-    }));
-    const extraOptions = [
-      currentModelOption(form.sub_agent_model, providerModels),
-    ].filter(
-      (option): option is { value: string; label: string } => option !== null,
-    );
-    return [...extraOptions, ...options];
-  }, [form.sub_agent_model, providerModels]);
+  const modelOptions = useMemo(
+    () => modelChoices(form.model, providerModels),
+    [form.model, providerModels],
+  );
+  const subAgentModelOptions = useMemo(
+    () => modelChoices(form.sub_agent_model, providerModels),
+    [form.sub_agent_model, providerModels],
+  );
   const reasoningEfforts = useMemo(
     () =>
       compatibleReasoningValuesForModels(
@@ -468,15 +419,6 @@ export function ModelProfileModal({
       ),
     [form.model, form.sub_agent_model, providerModels],
   );
-  const reasoningModeAvailable =
-    selectedProvider?.kind === "openai" && reasoningModes.length > 0;
-  const reasoningModeTargetUnchanged =
-    selectedProvider?.kind === "openai" &&
-    Boolean(profile?.reasoning_mode) &&
-    form.provider_id === profile?.provider_id &&
-    form.model.trim() === (profile?.model ?? "").trim() &&
-    form.sub_agent_model.trim() ===
-      (profile?.sub_agent_model ?? "").trim();
 
   useEffect(() => {
     let cancelled = false;
@@ -555,6 +497,107 @@ export function ModelProfileModal({
     };
   }, [form.provider_id, options.reasoning_efforts]);
 
+  const discoveryMessage =
+    providerModelsError ??
+    providerModels?.error?.message ??
+    (providerModels?.manual_entry_required
+      ? "Manual model entry is required for this provider."
+      : null);
+
+  return {
+    modelMode,
+    setModelMode,
+    subAgentModelMode,
+    setSubAgentModelMode,
+    reasoningEffortMode,
+    setReasoningEffortMode,
+    providerModelsPending,
+    discoveryMessage,
+    discoveredModelsAvailable,
+    modelOptions,
+    subAgentModelOptions,
+    reasoningEffortOptions,
+    reasoningModes,
+  };
+}
+
+function hasUnchangedReasoningTarget(
+  selectedProvider: ProviderView | undefined,
+  profile: ModelProfileView | undefined,
+  form: FormState,
+) {
+  return (
+    selectedProvider?.kind === "openai" &&
+    Boolean(profile?.reasoning_mode) &&
+    form.provider_id === profile?.provider_id &&
+    form.model.trim() === (profile?.model ?? "").trim() &&
+    form.sub_agent_model.trim() ===
+      (profile?.sub_agent_model ?? "").trim()
+  );
+}
+
+export function ModelProfileModal({
+  profile,
+  providers,
+  options,
+  onSave,
+  onClose,
+}: Props) {
+  const isEdit = !!profile;
+  const [form, setForm] = useState<FormState>(() =>
+    initForm(profile, providers),
+  );
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const {
+    modelMode,
+    setModelMode,
+    subAgentModelMode,
+    setSubAgentModelMode,
+    reasoningEffortMode,
+    setReasoningEffortMode,
+    providerModelsPending,
+    discoveryMessage,
+    discoveredModelsAvailable,
+    modelOptions,
+    subAgentModelOptions,
+    reasoningEffortOptions,
+    reasoningModes,
+  } = useModelDiscovery(form, options);
+
+  function set(updates: Partial<FormState>) {
+    setForm((prev) => ({ ...prev, ...updates }));
+  }
+
+  function toggleToolName(name: ToolName, checked: boolean) {
+    setForm((prev) => {
+      const selected = new Set(prev.allowed_tools);
+      if (checked) {
+        selected.add(name);
+      } else {
+        selected.delete(name);
+      }
+      return {
+        ...prev,
+        allowed_tools: TOOL_VISIBILITY_OPTIONS.filter((item) =>
+          selected.has(item.id),
+        ).map((item) => item.id),
+      };
+    });
+  }
+
+  const selectedProvider = providers.find((p) => p.id === form.provider_id);
+  const kindMeta = selectedProvider
+    ? options.provider_metadata[selectedProvider.kind]
+    : null;
+  const reasoningModeAvailable =
+    selectedProvider?.kind === "openai" && reasoningModes.length > 0;
+  const reasoningModeTargetUnchanged = hasUnchangedReasoningTarget(
+    selectedProvider,
+    profile,
+    form,
+  );
+
   function providerKindLabel(providerKind: string): string {
     return options.provider_metadata[providerKind]?.label ?? providerKind;
   }
@@ -574,12 +617,6 @@ export function ModelProfileModal({
     set(updates);
   }
 
-  const discoveryMessage =
-    providerModelsError ??
-    providerModels?.error?.message ??
-    (providerModels?.manual_entry_required
-      ? "Manual model entry is required for this provider."
-      : null);
   const modelFieldHint =
     selectedProvider?.kind === "azure"
       ? "Enter your Azure deployment name. Model discovery is not available for Azure — use a custom value."

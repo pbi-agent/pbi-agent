@@ -95,19 +95,19 @@ function isHistoricalSnapshotMessage(item: Record<string, unknown>): boolean {
     && (item.historical === true || snapshotItemId(item).startsWith("history-"));
 }
 
-export function timelineForDisplay(
-  detail: SessionDetailPayload,
-  timeline: LiveSessionSnapshot,
-): LiveSessionSnapshot {
-  const activeTimeline = Boolean(
-    !timeline.session_ended && (detail.active_live_session || detail.active_run),
-  );
-  const dormantTimeline = !activeTimeline;
-  if ((!activeTimeline && !dormantTimeline) || detail.history_items.length === 0) {
-    return timeline;
-  }
+function createdAtTime(item: Record<string, unknown>): number | null {
+  const createdAt = typeof item.created_at === "string" ? item.created_at : item.createdAt;
+  if (typeof createdAt !== "string") return null;
+  const time = Date.parse(createdAt);
+  return Number.isNaN(time) ? null : time;
+}
 
-  const historyItems = detail.history_items.map(historyItemToSnapshotItem);
+function createHistoryMatcher(
+  historyItems: Record<string, unknown>[],
+  timeline: LiveSessionSnapshot,
+  activeTimeline: boolean,
+  consumedHistoryIndexes: ReadonlySet<number>,
+) {
   const historySignatureCounts = new Map<string, number>();
   for (const item of historyItems) {
     const signature = messageSignature(item);
@@ -129,25 +129,6 @@ export function timelineForDisplay(
       return messageId ? [messageId] : [];
     }),
   );
-  const mergedItems: Record<string, unknown>[] = [];
-  const pendingUnanchoredItems: Record<string, unknown>[] = [];
-  let pendingHistoryBoundaryIndex: number | null = null;
-  const consumedHistoryIndexes = new Set<number>();
-  const appendHistoryRange = (endIndex: number, includeEnd: boolean) => {
-    const upperBound = includeEnd ? endIndex : endIndex - 1;
-    for (let index = 0; index <= upperBound; index += 1) {
-      if (consumedHistoryIndexes.has(index)) continue;
-      mergedItems.push(historyItems[index]);
-      consumedHistoryIndexes.add(index);
-    }
-  };
-  const appendRemainingHistory = () => {
-    for (let index = 0; index < historyItems.length; index += 1) {
-      if (consumedHistoryIndexes.has(index)) continue;
-      mergedItems.push(historyItems[index]);
-      consumedHistoryIndexes.add(index);
-    }
-  };
   const compactionMarkerIndex = historyItems.findIndex((historyItem) => (
     historyItem.role === "assistant"
     && typeof historyItem.content === "string"
@@ -156,39 +137,6 @@ export function timelineForDisplay(
   const hasCompactionMarkerBefore = (index: number): boolean => (
     compactionMarkerIndex >= 0 && compactionMarkerIndex < index
   );
-  const createdAtTime = (item: Record<string, unknown>): number | null => {
-    const createdAt = typeof item.created_at === "string" ? item.created_at : item.createdAt;
-    if (typeof createdAt !== "string") return null;
-    const time = Date.parse(createdAt);
-    return Number.isNaN(time) ? null : time;
-  };
-  const firstUnconsumedHistoryIndex = (): number => {
-    for (let index = 0; index < historyItems.length; index += 1) {
-      if (consumedHistoryIndexes.has(index)) continue;
-      return index;
-    }
-    return -1;
-  };
-  const firstUnconsumedHistoryTime = (): number | null => {
-    const index = firstUnconsumedHistoryIndex();
-    if (index < 0) {
-      return null;
-    }
-    return createdAtTime(historyItems[index]);
-  };
-  const appendFirstUnconsumedHistory = (): boolean => {
-    const index = firstUnconsumedHistoryIndex();
-    if (index < 0) {
-      return false;
-    }
-    appendHistoryRange(index, true);
-    return true;
-  };
-  const isBeforeFirstUnconsumedHistory = (item: Record<string, unknown>): boolean => {
-    const itemTime = createdAtTime(item);
-    const historyTime = firstUnconsumedHistoryTime();
-    return itemTime !== null && historyTime !== null && itemTime < historyTime;
-  };
   const hasWorkBeforeNextMessage = (itemIndex: number): boolean => {
     for (let index = itemIndex + 1; index < timeline.items.length; index += 1) {
       const candidate = timeline.items[index];
@@ -273,6 +221,37 @@ export function timelineForDisplay(
       && messageSignature(historyItem) === signature
     ));
   };
+  return {
+    historyMessageIds, historySignatureCounts, matchingHistoryIndex,
+    preCompactionDuplicateHistoryIndex, skippedHistoryBoundaryIndex,
+  };
+}
+
+export function timelineForDisplay(
+  detail: SessionDetailPayload,
+  timeline: LiveSessionSnapshot,
+): LiveSessionSnapshot {
+  if (detail.history_items.length === 0) return timeline;
+  const activeTimeline = Boolean(
+    !timeline.session_ended && (detail.active_live_session || detail.active_run),
+  );
+  const historyItems = detail.history_items.map(historyItemToSnapshotItem);
+  const mergedItems: Record<string, unknown>[] = [];
+  const pendingUnanchoredItems: Record<string, unknown>[] = [];
+  let pendingHistoryBoundaryIndex: number | null = null;
+  const consumedHistoryIndexes = new Set<number>();
+  const {
+    historyMessageIds, historySignatureCounts, matchingHistoryIndex,
+    preCompactionDuplicateHistoryIndex, skippedHistoryBoundaryIndex,
+  } = createHistoryMatcher(historyItems, timeline, activeTimeline, consumedHistoryIndexes);
+  const appendHistoryRange = (endIndex: number, includeEnd: boolean) => {
+    const upperBound = includeEnd ? endIndex : endIndex - 1;
+    for (let index = 0; index <= upperBound; index += 1) {
+      if (consumedHistoryIndexes.has(index)) continue;
+      mergedItems.push(historyItems[index]);
+      consumedHistoryIndexes.add(index);
+    }
+  };
   const rememberPendingHistoryBoundary = (item: Record<string, unknown>): boolean => {
     const boundaryIndex = skippedHistoryBoundaryIndex(item);
     if (boundaryIndex < 0) return false;
@@ -283,42 +262,58 @@ export function timelineForDisplay(
     }
     return true;
   };
+  const flushPending = () => {
+    mergedItems.push(...pendingUnanchoredItems);
+    pendingUnanchoredItems.length = 0;
+    pendingHistoryBoundaryIndex = null;
+  };
   const flushPendingAtHistoryBoundary = (): boolean => {
     if (pendingHistoryBoundaryIndex === null || pendingUnanchoredItems.length === 0) {
       return false;
     }
     appendHistoryRange(pendingHistoryBoundaryIndex, true);
-    mergedItems.push(...pendingUnanchoredItems);
-    pendingUnanchoredItems.length = 0;
-    pendingHistoryBoundaryIndex = null;
+    flushPending();
     return true;
+  };
+
+  const appendHistoricalSnapshot = (
+    item: Record<string, unknown>, itemIndex: number, messageId: string | null,
+  ) => {
+    if (messageId) {
+      const duplicateHistoryIndex = preCompactionDuplicateHistoryIndex(item, itemIndex);
+      if (duplicateHistoryIndex >= 0) {
+        consumedHistoryIndexes.add(duplicateHistoryIndex);
+      }
+    } else {
+      const signature = messageSignature(item);
+      const remembered = rememberPendingHistoryBoundary(item);
+      if (remembered || (signature && historySignatureCounts.has(signature))) return;
+      // Previous-run model output that was shown live may not have a
+      // persisted message_id. Keep it when it does not match saved history.
+      if (consumedHistoryIndexes.size === 0) {
+        pendingUnanchoredItems.push(item);
+        return;
+      }
+    }
+    flushPending();
+    mergedItems.push(item);
   };
 
   for (let itemIndex = 0; itemIndex < timeline.items.length; itemIndex += 1) {
     const item = timeline.items[itemIndex];
-    if (consumedHistoryIndexes.size === 0 && item.kind !== "message") {
-      if (mergedItems.length > 0) {
-        mergedItems.push(item);
-        continue;
-      }
-      if (flushPendingAtHistoryBoundary()) {
-        mergedItems.push(item);
-        continue;
-      }
-      pendingUnanchoredItems.push(item);
-      continue;
-    }
     if (item.kind !== "message") {
-      mergedItems.push(item);
+      if (consumedHistoryIndexes.size || mergedItems.length || flushPendingAtHistoryBoundary()) {
+        mergedItems.push(item);
+      } else {
+        pendingUnanchoredItems.push(item);
+      }
       continue;
     }
     const historyIndex = matchingHistoryIndex(item, itemIndex);
     if (historyIndex >= 0) {
       copySnapshotTurnUsageToHistory(historyItems, historyIndex, item);
       appendHistoryRange(historyIndex, pendingUnanchoredItems.length === 0);
-      mergedItems.push(...pendingUnanchoredItems);
-      pendingUnanchoredItems.length = 0;
-      pendingHistoryBoundaryIndex = null;
+      flushPending();
       appendHistoryRange(historyIndex, true);
       continue;
     }
@@ -327,51 +322,16 @@ export function timelineForDisplay(
       rememberPendingHistoryBoundary(item);
       continue;
     }
-    if (messageId && isHistoricalSnapshotMessage(item)) {
-      const duplicateHistoryIndex = preCompactionDuplicateHistoryIndex(item, itemIndex);
-      if (duplicateHistoryIndex >= 0) {
-        consumedHistoryIndexes.add(duplicateHistoryIndex);
-      }
-      mergedItems.push(...pendingUnanchoredItems);
-      pendingUnanchoredItems.length = 0;
-      pendingHistoryBoundaryIndex = null;
-      mergedItems.push(item);
-      continue;
-    }
     if (isHistoricalSnapshotMessage(item)) {
-      const signature = messageSignature(item);
-      if (signature && historySignatureCounts.has(signature)) {
-        rememberPendingHistoryBoundary(item);
-        continue;
-      }
-      if (rememberPendingHistoryBoundary(item)) {
-        continue;
-      }
-      // Previous-run model output that was shown live may not have a
-      // persisted message_id. Keep it when it does not match saved history.
-      if (consumedHistoryIndexes.size === 0) {
-        pendingUnanchoredItems.push(item);
-        continue;
-      }
-      mergedItems.push(...pendingUnanchoredItems);
-      pendingUnanchoredItems.length = 0;
-      pendingHistoryBoundaryIndex = null;
-      mergedItems.push(item);
+      appendHistoricalSnapshot(item, itemIndex, messageId);
       continue;
     }
     if (activeTimeline && consumedHistoryIndexes.size === 0) {
-      if (isBeforeFirstUnconsumedHistory(item)) {
-        appendFirstUnconsumedHistory();
-        mergedItems.push(...pendingUnanchoredItems);
-        pendingUnanchoredItems.length = 0;
-        pendingHistoryBoundaryIndex = null;
-        mergedItems.push(item);
-        continue;
-      }
-      appendRemainingHistory();
-      mergedItems.push(...pendingUnanchoredItems);
-      pendingUnanchoredItems.length = 0;
-      pendingHistoryBoundaryIndex = null;
+      const itemTime = createdAtTime(item);
+      const historyTime = createdAtTime(historyItems[0]);
+      const beforeHistory = itemTime !== null && historyTime !== null && itemTime < historyTime;
+      appendHistoryRange(beforeHistory ? 0 : historyItems.length - 1, true);
+      flushPending();
       mergedItems.push(item);
       continue;
     }
@@ -382,7 +342,7 @@ export function timelineForDisplay(
     mergedItems.push(item);
   }
   flushPendingAtHistoryBoundary();
-  appendRemainingHistory();
+  appendHistoryRange(historyItems.length - 1, true);
   mergedItems.push(...pendingUnanchoredItems);
 
   return {

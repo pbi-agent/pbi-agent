@@ -91,6 +91,28 @@ class FormField(FormModel):
 
     @model_validator(mode="after")
     def check_definition(self) -> Self:
+        self._validate_presentation()
+        self._validate_options()
+        if self.kind == "table":
+            self._validate_table()
+        elif self.kind == "cards":
+            self._validate_cards()
+        elif self.kind == "changes":
+            if self.rows or self.default is not None:
+                raise ValueError("Changes take items, not rows or default.")
+        elif self.kind == "preview":
+            self._validate_preview()
+        elif self.kind in CHART_KINDS:
+            self._validate_chart()
+        elif self.rows is not None:
+            raise ValueError("Only tables, cards, previews and charts accept rows.")
+        elif self.read_only:
+            self._validate_display_value()
+        elif self.default is not None:
+            self.validate_value(self.default, submitting=False)
+        return self
+
+    def _validate_presentation(self) -> None:
         if self.presentation and self.kind != "table":
             raise ValueError("Only tables support presentation.")
         if (self.before_label or self.after_label) and self.kind not in (
@@ -112,6 +134,8 @@ class FormField(FormModel):
             raise ValueError("Only tables and cards support selectable.")
         if self.recommended is not None and self.kind != "cards":
             raise ValueError("Only cards support recommended.")
+
+    def _validate_options(self) -> None:
         if self.kind == "text" and self.options:
             if len(self.options) != 3:
                 raise ValueError("Use exactly three suggestions for text fields.")
@@ -122,73 +146,65 @@ class FormField(FormModel):
             raise ValueError("Only single, multi and table fields require options.")
         if self.options and len(set(self.options)) != len(self.options):
             raise ValueError("Options must be unique.")
-        if self.kind == "table":
-            if (
-                not self.rows
-                or any(len(row) != len(self.options or []) for row in self.rows)
-                or (not self.selectable and self.default is not None)
-            ):
-                raise ValueError(
-                    "Table rows must match headers; only selectable tables accept defaults."
-                )
-            if self.selectable:
-                if len({row[0] for row in self.rows}) != len(self.rows):
-                    raise ValueError(
-                        "Selectable table first-column IDs must be unique."
-                    )
-                if self.default is not None:
-                    self.validate_value(self.default, submitting=False)
-        elif self.kind == "cards":
-            if (
-                not self.rows
-                or not 2 <= len(self.rows) <= 6
-                or any(len(row) != 3 for row in self.rows)
-            ):
-                raise ValueError("Cards require 2-6 rows of [id, title, description].")
-            ids = {row[0] for row in self.rows}
-            if len(ids) != len(self.rows):
-                raise ValueError("Card IDs must be unique.")
-            if self.recommended is not None and self.recommended not in ids:
-                raise ValueError("Recommended card ID is unknown.")
+
+    def _validate_table(self) -> None:
+        if (
+            not self.rows
+            or any(len(row) != len(self.options or []) for row in self.rows)
+            or (not self.selectable and self.default is not None)
+        ):
+            raise ValueError(
+                "Table rows must match headers; only selectable tables accept defaults."
+            )
+        if self.selectable:
+            if len({row[0] for row in self.rows}) != len(self.rows):
+                raise ValueError("Selectable table first-column IDs must be unique.")
             if self.default is not None:
                 self.validate_value(self.default, submitting=False)
-        elif self.kind == "changes":
-            if self.rows or self.default is not None:
-                raise ValueError("Changes take items, not rows or default.")
-        elif self.kind == "preview":
-            if (
-                self.default is not None
-                or not self.rows
-                or not 2 <= len(self.rows) <= 12
-                or any(
-                    len(row) != 3 or any(cell.count("\n") >= 8 for cell in row)
-                    for row in self.rows
-                )
-            ):
-                raise ValueError(
-                    "Preview needs 2-12 [step, before, after] frames, up to 8 lines per cell and no default."
-                )
-        elif self.kind in CHART_KINDS:
-            self._validate_chart()
-        elif self.rows is not None:
-            raise ValueError("Only tables, cards, previews and charts accept rows.")
-        elif self.read_only:
-            value = self.default
-            if (
-                not isinstance(value, (str, int, float))
-                or isinstance(value, bool)
-                or len(str(value)) > 4000
-            ):
-                raise ValueError(
-                    "Set default to a short string or number for display fields."
-                )
-            if self.kind == "progress" and (
-                isinstance(value, str) or not 0 <= value <= 100
-            ):
-                raise ValueError("Progress requires a percentage from 0 to 100.")
-        elif self.default is not None:
+
+    def _validate_cards(self) -> None:
+        if (
+            not self.rows
+            or not 2 <= len(self.rows) <= 6
+            or any(len(row) != 3 for row in self.rows)
+        ):
+            raise ValueError("Cards require 2-6 rows of [id, title, description].")
+        ids = {row[0] for row in self.rows}
+        if len(ids) != len(self.rows):
+            raise ValueError("Card IDs must be unique.")
+        if self.recommended is not None and self.recommended not in ids:
+            raise ValueError("Recommended card ID is unknown.")
+        if self.default is not None:
             self.validate_value(self.default, submitting=False)
-        return self
+
+    def _validate_preview(self) -> None:
+        if (
+            self.default is not None
+            or not self.rows
+            or not 2 <= len(self.rows) <= 12
+            or any(
+                len(row) != 3 or any(cell.count("\n") >= 8 for cell in row)
+                for row in self.rows
+            )
+        ):
+            raise ValueError(
+                "Preview needs 2-12 [step, before, after] frames, up to 8 lines per cell and no default."
+            )
+
+    def _validate_display_value(self) -> None:
+        value = self.default
+        if (
+            not isinstance(value, (str, int, float))
+            or isinstance(value, bool)
+            or len(str(value)) > 4000
+        ):
+            raise ValueError(
+                "Set default to a short string or number for display fields."
+            )
+        if self.kind == "progress" and (
+            isinstance(value, str) or not 0 <= value <= 100
+        ):
+            raise ValueError("Progress requires a percentage from 0 to 100.")
 
     def _validate_chart(self) -> None:
         limit = 6 if self.kind == "donut" else 30

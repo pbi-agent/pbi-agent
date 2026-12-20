@@ -386,22 +386,9 @@ class XAIProvider(Provider):
                             reasoning_content_parts.append(reasoning_text)
 
             elif item_type == "message":
-                message_text_parts: list[str] = []
-                message_annotation_sources: list[WebSearchSource] = []
-                for part in item.get("content", []):
-                    if not isinstance(part, dict):
-                        continue
-                    if part.get("type") == "output_text":
-                        text = part.get("text", "")
-                        if text:
-                            message_text_parts.append(text)
-                        for annotation in part.get("annotations", []):
-                            if not isinstance(annotation, dict):
-                                continue
-                            if annotation.get("type") == "url_citation":
-                                source = _annotation_web_search_source(annotation)
-                                if source is not None:
-                                    message_annotation_sources.append(source)
+                message_text, message_annotation_sources = _message_text_and_sources(
+                    item
+                )
                 if message_annotation_sources:
                     if last_web_search_index is None:
                         display_items.append(
@@ -430,7 +417,6 @@ class XAIProvider(Provider):
                         web_search_sources,
                         message_annotation_sources,
                     )
-                message_text = "".join(message_text_parts).strip()
                 if message_text:
                     assistant_messages.append(message_text)
                     display_items.append({"type": "message", "text": message_text})
@@ -524,6 +510,28 @@ class XAIProvider(Provider):
             web_search_sources=web_search_sources,
             had_web_search_call=had_web_search_call,
         )
+
+
+def _message_text_and_sources(
+    item: dict[str, Any],
+) -> tuple[str, list[WebSearchSource]]:
+    message_text_parts: list[str] = []
+    message_annotation_sources: list[WebSearchSource] = []
+    for part in item.get("content", []):
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "output_text":
+            text = part.get("text", "")
+            if text:
+                message_text_parts.append(text)
+            for annotation in part.get("annotations", []):
+                if not isinstance(annotation, dict):
+                    continue
+                if annotation.get("type") == "url_citation":
+                    source = _annotation_web_search_source(annotation)
+                    if source is not None:
+                        message_annotation_sources.append(source)
+    return "".join(message_text_parts).strip(), message_annotation_sources
 
 
 def _build_user_input_item(prompt: str) -> dict[str, Any]:

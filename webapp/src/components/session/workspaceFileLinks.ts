@@ -43,15 +43,7 @@ function stripWorkspaceRoot(path: string, workspaceRoot: string | null | undefin
   return linkParts.slice(rootParts.length);
 }
 
-export function workspaceFileTargetForLink(
-  href: string,
-  origin: string,
-  knownFiles: ReadonlySet<string>,
-  workspaceRoot?: string | null,
-): WorkspaceFileTarget | null {
-  const trimmed = href.trim();
-  const hashIndex = trimmed.indexOf("#");
-  const hash = hashIndex === -1 ? "" : trimmed.slice(hashIndex);
+function resolveWorkspacePath(trimmed: string, origin: string, workspaceRoot?: string | null) {
   // Read the unnormalized pathname so encoded dot segments can't be silently removed.
   let [path] = trimmed.split(/[?#]/, 1);
   if (!path || path.includes("\\")) return null;
@@ -78,21 +70,32 @@ export function workspaceFileTargetForLink(
   // A raw relative href can only resolve under /sessions/, which is never a useful
   // target, so it always opens in Explorer. Absolute forms must look like files.
   const relative = !path.startsWith("/") && !DRIVE_PATH.test(path);
-  let parts: string[] | null;
-  if (relative) {
-    parts = decodeSegments(path);
-  } else {
-    parts = stripWorkspaceRoot(path, workspaceRoot);
-    if (parts === null) {
-      // Relative Markdown links on /sessions/<id> may already have been expanded by the browser.
-      if (fileUrl || !path.startsWith("/sessions/")) return null;
-      path = path.slice("/sessions/".length);
-      if (/^[^/]+\/sub-agents\/[^/]+\/?$/.test(path)) return null;
-      // Relative links expanded on /sessions/<id>/sub-agents/<sub-id> keep that route prefix.
-      path = path.replace(/^[^/]+\/sub-agents\//, "");
-      parts = decodeSegments(path);
-    }
-  }
+  if (relative) return { relative, parts: decodeSegments(path) };
+  const parts = stripWorkspaceRoot(path, workspaceRoot);
+  if (parts !== null) return { relative, parts };
+
+  // Relative Markdown links on /sessions/<id> may already have been expanded by the browser.
+  if (fileUrl || !path.startsWith("/sessions/")) return null;
+  path = path.slice("/sessions/".length);
+  if (/^[^/]+\/sub-agents\/[^/]+\/?$/.test(path)) return null;
+  // Relative links expanded on /sessions/<id>/sub-agents/<sub-id> keep that route prefix.
+  path = path.replace(/^[^/]+\/sub-agents\//, "");
+  return { relative, parts: decodeSegments(path) };
+}
+
+export function workspaceFileTargetForLink(
+  href: string,
+  origin: string,
+  knownFiles: ReadonlySet<string>,
+  workspaceRoot?: string | null,
+): WorkspaceFileTarget | null {
+  const trimmed = href.trim();
+  const resolved = resolveWorkspacePath(trimmed, origin, workspaceRoot);
+  if (!resolved) return null;
+  const { relative } = resolved;
+  let { parts } = resolved;
+  const hashIndex = trimmed.indexOf("#");
+  const hash = hashIndex === -1 ? "" : trimmed.slice(hashIndex);
   if (!parts?.length) return null;
   const lastPart = parts[parts.length - 1];
   const suffix = LINE_SUFFIX.exec(lastPart);

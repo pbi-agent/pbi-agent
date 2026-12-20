@@ -66,197 +66,34 @@ export function WorkspaceFileTreePanel({
   fileReveal?: WorkspaceFileReveal | null;
   onClose: () => void;
 }) {
-  const treeContainerRef = useRef<HTMLDivElement | null>(null);
-  const selectedTreeScrollFrameRef = useRef<number | null>(null);
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [selectedPathRevision, setSelectedPathRevision] = useState(0);
-  const [previewMode, setPreviewMode] = useState<PreviewMode>("raw");
+  const {
+    selectedPath, selectedPathRevision, selectedLines, selectFile, closePreview,
+    previewMode, setPreviewMode,
+    searchTerm, setSearchTerm, showChangedOnly, setShowChangedOnly,
+    expandedPaths, setExpandedPaths, collapsedChangedPaths, setCollapsedChangedPaths,
+  } = useTreeNavigation(fileReveal);
   const [diffLayout, setDiffLayout] = useState<GitDiffLayout>("split");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [showChangedOnly, setShowChangedOnly] = useState(false);
-  const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set());
-  const [collapsedChangedPaths, setCollapsedChangedPaths] = useState<Set<string>>(() => new Set());
-  const [appliedFileReveal, setAppliedFileReveal] = useState<WorkspaceFileReveal | null>(null);
-  // Line range from the last revealing link; picking a file in the tree drops it.
-  const [lineTarget, setLineTarget] = useState<WorkspaceFileReveal | null>(null);
-  if (fileReveal !== null && fileReveal !== appliedFileReveal) {
-    setAppliedFileReveal(fileReveal);
-    setLineTarget(fileReveal.lines ? fileReveal : null);
-    setSelectedPath(fileReveal.path);
-    setSelectedPathRevision((revision) => revision + 1);
-    setPreviewMode(fileReveal.mode ?? "raw");
-    setSearchTerm("");
-    setShowChangedOnly(false);
-    setCollapsedChangedPaths(new Set());
-    const segments = fileReveal.path.split("/");
-    setExpandedPaths((current) => {
-      const expanded = new Set(current);
-      for (let i = 1; i < segments.length; i += 1) {
-        expanded.add(segments.slice(0, i).join("/"));
-      }
-      return expanded;
-    });
-  }
-  const treeQueryKey = workspaceFileTreeQueryKey(workspaceKey);
-  const treeQuery = useQuery({
-    queryKey: treeQueryKey,
-    queryFn: fetchWorkspaceFileTree,
-    // Polling is owned by SessionPage (workspaceFileTreeRefetchInterval).
-    staleTime: WORKSPACE_FILE_TREE_STALE_TIME_MS,
-  });
-  const items = useMemo(
-    () => treeQuery.data?.items ?? [],
-    [treeQuery.data?.items],
-  );
-  const changedFileCount = useMemo(
-    () => items.filter((item) => item.git_status != null).length,
-    [items],
-  );
+  const { treeQuery, items, changedFileCount, scanStillRunning, gitStatusFilterDisabled } = useWorkspaceTree(workspaceKey);
   const selectedItem = useMemo(
     () => items.find((item) => item.path === selectedPath) ?? null,
     [items, selectedPath],
   );
   const selectedInTree = selectedItem !== null;
-  const selectedLines = lineTarget !== null && lineTarget.path === selectedPath ? lineTarget.lines : null;
-  const selectedGitStatus = selectedItem?.git_status ?? null;
-  const selectedCanPreviewRaw = selectedGitStatus !== "D";
-  const selectedCanDiff = selectedGitStatus !== null;
-  const activePreviewMode = selectedCanDiff
-    ? (selectedCanPreviewRaw ? previewMode : "diff")
-    : "raw";
-  const showSvgSource = selectedLines && selectedPath?.toLowerCase().endsWith(".svg");
-  const mediaKind = selectedPath && !showSvgSource ? workspaceMediaKind(selectedPath) : null;
-  const previewQuery = useQuery({
-    queryKey: workspaceFilePreviewQueryKey(workspaceKey, selectedPath),
-    queryFn: () => fetchWorkspaceFilePreview(selectedPath!),
-    enabled: selectedPath !== null && activePreviewMode === "raw" && !mediaKind,
-  });
-  const gitStatusVersion = treeQuery.data?.git_status_version ?? null;
-  const diffQuery = useQuery({
-    queryKey: workspaceFileDiffQueryKey(workspaceKey, selectedPath, gitStatusVersion),
-    queryFn: () => fetchWorkspaceFileDiff(selectedPath!),
-    enabled: selectedPath !== null && activePreviewMode === "diff" && selectedCanDiff,
-  });
-  const tree = useMemo(
-    () => buildTree(items),
-    [items],
+  const preview = useFilePreview(
+    workspaceKey, selectedPath, selectedLines, selectedItem, previewMode, treeQuery.data?.git_status_version ?? null,
   );
-  const normalizedSearch = searchTerm.trim().toLowerCase();
-  const gitStatusFilterDisabled = treeQuery.data != null && treeQuery.data.git_repository === false;
   const effectiveShowChangedOnly = showChangedOnly && !gitStatusFilterDisabled;
-  const filteredByGitStatusTree = useMemo(
-    () => (effectiveShowChangedOnly ? filterChangedTree(tree) : tree),
-    [effectiveShowChangedOnly, tree],
-  );
-  const changedFolderPaths = useMemo(
-    () => collectFolderPaths(filteredByGitStatusTree),
-    [filteredByGitStatusTree],
-  );
-  const changedFolderPathSet = useMemo(
-    () => new Set(changedFolderPaths),
-    [changedFolderPaths],
-  );
-  const displayedExpandedPaths = useMemo(() => {
-    const paths = new Set(expandedPaths);
-    if (!effectiveShowChangedOnly) return paths;
-    for (const path of collapsedChangedPaths) {
-      paths.delete(path);
-    }
-    for (const path of changedFolderPaths) {
-      if (!collapsedChangedPaths.has(path)) {
-        paths.add(path);
-      }
-    }
-    return paths;
-  }, [
-    changedFolderPaths,
-    collapsedChangedPaths,
-    effectiveShowChangedOnly,
-    expandedPaths,
-  ]);
-  const visibleTree = useMemo(
-    () => filterTree(filteredByGitStatusTree, normalizedSearch),
-    [filteredByGitStatusTree, normalizedSearch],
-  );
-  const visibleEmptyMessage = effectiveShowChangedOnly
-    ? normalizedSearch.length > 0
-      ? "No matching changed files."
-      : "No changed files."
-    : "No matching files.";
-  const scanStillRunning =
-    treeQuery.data?.scan_status === "scanning" || treeQuery.data?.is_stale === true;
-  const showInitialScan =
-    (treeQuery.data?.scan_status === "scanning" || treeQuery.data?.is_stale === true)
-    && tree.length === 0;
-  const scheduleSelectedTreeRowScroll = useCallback(() => {
-    if (selectedTreeScrollFrameRef.current !== null) {
-      cancelTreeScrollFrame(selectedTreeScrollFrameRef.current);
-    }
-    selectedTreeScrollFrameRef.current = requestTreeScrollFrame(() => {
-      selectedTreeScrollFrameRef.current = null;
-      const selectedRow = treeContainerRef.current?.querySelector<HTMLElement>(
-        '[data-tree-row="file"][data-selected="true"]',
-      );
-      selectedRow?.scrollIntoView?.({ block: "start", inline: "nearest" });
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!scanStillRunning || treeQuery.isFetching) return undefined;
-    const timeoutId = window.setTimeout(() => {
-      void treeQuery.refetch();
-    }, 1000);
-    return () => window.clearTimeout(timeoutId);
-  }, [scanStillRunning, treeQuery]);
-
-  useEffect(() => () => {
-    if (selectedTreeScrollFrameRef.current !== null) {
-      cancelTreeScrollFrame(selectedTreeScrollFrameRef.current);
-    }
-  }, []);
-
-  useLayoutEffect(() => {
-    if (selectedPath === null || !selectedInTree) return;
-    scheduleSelectedTreeRowScroll();
-  }, [
-    scheduleSelectedTreeRowScroll,
-    selectedInTree,
-    selectedPath,
-    selectedPathRevision,
-  ]);
+  const { tree, visibleTree, visibleEmptyMessage, normalizedSearch, displayedExpandedPaths, changedFolderPathSet } =
+    useVisibleTree(items, searchTerm, effectiveShowChangedOnly, expandedPaths, collapsedChangedPaths);
+  const showInitialScan = scanStillRunning && tree.length === 0;
+  const treeContainerRef = useSelectedRowScroll(selectedPath, selectedInTree, selectedPathRevision);
 
   const togglePath = (path: string) => {
     const isExpanded = displayedExpandedPaths.has(path);
     if (effectiveShowChangedOnly && changedFolderPathSet.has(path)) {
-      setCollapsedChangedPaths((current) => {
-        const next = new Set(current);
-        if (isExpanded) {
-          next.add(path);
-        } else {
-          next.delete(path);
-        }
-        return next;
-      });
-      setExpandedPaths((current) => {
-        const next = new Set(current);
-        if (isExpanded) {
-          next.delete(path);
-        } else {
-          next.add(path);
-        }
-        return next;
-      });
-      return;
+      setCollapsedChangedPaths((current) => withPath(current, path, isExpanded));
     }
-    setExpandedPaths((current) => {
-      const next = new Set(current);
-      if (isExpanded) {
-        next.delete(path);
-      } else {
-        next.add(path);
-      }
-      return next;
-    });
+    setExpandedPaths((current) => withPath(current, path, !isExpanded));
   };
 
   return (
@@ -316,17 +153,7 @@ export function WorkspaceFileTreePanel({
           </Button>
         </div>
       </header>
-      {treeQuery.error || treeQuery.data?.error ? (
-        <div className="shrink-0 p-3">
-          <Alert variant="destructive">
-            <AlertDescription>
-              {treeQuery.data?.error
-                ?? treeQuery.error?.message
-                ?? "Unable to load file tree."}
-            </AlertDescription>
-          </Alert>
-        </div>
-      ) : null}
+      <TreeLoadError error={treeQuery.error} dataError={treeQuery.data?.error} />
       <ResizablePanelGroup
         direction="vertical"
         className="min-h-0 flex-1"
@@ -363,12 +190,7 @@ export function WorkspaceFileTreePanel({
                       expandedPaths={displayedExpandedPaths}
                       forceExpanded={normalizedSearch.length > 0}
                       onToggle={togglePath}
-                      onSelect={(path, gitStatus) => {
-                        setSelectedPath(path);
-                        setLineTarget(null);
-                        setSelectedPathRevision((revision) => revision + 1);
-                        setPreviewMode(gitStatus === null || workspaceMediaKind(path) ? "raw" : "diff");
-                      }}
+                      onSelect={selectFile}
                     />
                   ))}
                 </ul>
@@ -389,124 +211,363 @@ export function WorkspaceFileTreePanel({
               minSize="8rem"
               className="flex min-h-0 flex-col"
             >
-              <section className="flex size-full min-h-0 min-w-0 flex-col gap-2 overflow-hidden p-3" aria-label="File preview">
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 font-mono text-xs break-all text-muted-foreground">
-                  <span>
-                    {selectedPath}
-                    {selectedLines ? formatLineRange(selectedLines) : null}
-                  </span>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {selectedCanDiff && selectedCanPreviewRaw ? (
-                      <ToggleGroup
-                        type="single"
-                        value={activePreviewMode}
-                        onValueChange={(value) => {
-                          if (value === "diff" || value === "raw") {
-                            setPreviewMode(value);
-                          }
-                        }}
-                        variant="outline"
-                        size="sm"
-                        aria-label="Preview mode"
-                      >
-                        <ToggleGroupItem
-                          value="diff"
-                        >
-                          Diff
-                        </ToggleGroupItem>
-                        <ToggleGroupItem
-                          value="raw"
-                        >
-                          Raw
-                        </ToggleGroupItem>
-                      </ToggleGroup>
-                    ) : null}
-                    {activePreviewMode === "diff" && selectedCanDiff ? (
-                      <ToggleGroup
-                        type="single"
-                        value={diffLayout}
-                        onValueChange={(value) => {
-                          if (value === "split" || value === "stacked") {
-                            setDiffLayout(value);
-                          }
-                        }}
-                        variant="outline"
-                        size="sm"
-                        aria-label="Diff layout"
-                      >
-                        <ToggleGroupItem
-                          value="split"
-                        >
-                          <Columns2Icon data-icon="inline-start" aria-hidden="true" />
-                          Split
-                        </ToggleGroupItem>
-                        <ToggleGroupItem
-                          value="stacked"
-                        >
-                          <Rows2Icon data-icon="inline-start" aria-hidden="true" />
-                          Stacked
-                        </ToggleGroupItem>
-                      </ToggleGroup>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Close file preview"
-                      onClick={() => setSelectedPath(null)}
-                    >
-                      <XIcon aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
-                {activePreviewMode === "diff" && selectedCanDiff ? (
-                  diffQuery.isPending ? (
-                    <div className="flex flex-col gap-2" aria-label="Loading diff">
-                      <Skeleton />
-                      <Skeleton />
-                    </div>
-                  ) : diffQuery.error ? (
-                    <Alert variant="destructive">
-                      <AlertDescription>{diffQuery.error.message}</AlertDescription>
-                    </Alert>
-                  ) : diffQuery.data?.error ? (
-                    <DiffErrorMessage error={diffQuery.data.error} />
-                  ) : (
-                    <div className="flex min-h-0 flex-1 flex-col *:min-h-0 *:flex-1">
-                      <GitDiffResult
-                        path={selectedPath}
-                        diff={diffQuery.data?.diff ?? ""}
-                        operation={operationForStatus(selectedGitStatus)}
-                        layout={diffLayout}
-                      />
-                    </div>
-                  )
-                ) : mediaKind ? (
-                  <WorkspaceMediaPreview key={`${selectedPath}:${selectedPathRevision}`} path={selectedPath} kind={mediaKind} />
-                ) : previewQuery.isPending ? (
-                  <div className="flex flex-col gap-2" aria-label="Loading preview">
-                    <Skeleton />
-                    <Skeleton />
-                  </div>
-                ) : previewQuery.error ? (
-                  <Alert variant="destructive">
-                    <AlertDescription>{previewQuery.error.message}</AlertDescription>
-                  </Alert>
-                ) : previewQuery.data?.error ? (
-                  <PreviewErrorMessage error={previewQuery.data.error} />
-                ) : (
-                  <FilePreviewContent
-                    content={previewQuery.data?.content ?? ""}
-                    path={selectedPath}
-                    highlightLines={selectedLines}
-                  />
-                )}
-              </section>
+              <FilePreview
+                preview={preview}
+                selectedPath={selectedPath}
+                selectedPathRevision={selectedPathRevision}
+                selectedLines={selectedLines}
+                setPreviewMode={setPreviewMode}
+                diffLayout={diffLayout}
+                setDiffLayout={setDiffLayout}
+                onClose={closePreview}
+              />
             </ResizablePanel>
           </>
         ) : null}
       </ResizablePanelGroup>
     </aside>
+  );
+}
+
+function TreeLoadError({ error, dataError }: { error: Error | null; dataError?: string | null }) {
+  if (!error && !dataError) return null;
+  return (
+    <div className="shrink-0 p-3">
+      <Alert variant="destructive">
+        <AlertDescription>{dataError ?? error?.message ?? "Unable to load file tree."}</AlertDescription>
+      </Alert>
+    </div>
+  );
+}
+
+function useWorkspaceTree(workspaceKey: string | null | undefined) {
+  const treeQueryKey = workspaceFileTreeQueryKey(workspaceKey);
+  const treeQuery = useQuery({
+    queryKey: treeQueryKey,
+    queryFn: fetchWorkspaceFileTree,
+    // Polling is owned by SessionPage (workspaceFileTreeRefetchInterval).
+    staleTime: WORKSPACE_FILE_TREE_STALE_TIME_MS,
+  });
+  const items = useMemo(
+    () => treeQuery.data?.items ?? [],
+    [treeQuery.data?.items],
+  );
+  const changedFileCount = useMemo(
+    () => items.filter((item) => item.git_status != null).length,
+    [items],
+  );
+  const gitStatusFilterDisabled = treeQuery.data != null && treeQuery.data.git_repository === false;
+  const scanStillRunning =
+    treeQuery.data?.scan_status === "scanning" || treeQuery.data?.is_stale === true;
+  useEffect(() => {
+    if (!scanStillRunning || treeQuery.isFetching) return undefined;
+    const timeoutId = window.setTimeout(() => {
+      void treeQuery.refetch();
+    }, 1000);
+    return () => window.clearTimeout(timeoutId);
+  }, [scanStillRunning, treeQuery]);
+
+  return { treeQuery, items, changedFileCount, scanStillRunning, gitStatusFilterDisabled };
+}
+
+function useTreeNavigation(fileReveal: WorkspaceFileReveal | null) {
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [selectedPathRevision, setSelectedPathRevision] = useState(0);
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("raw");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showChangedOnly, setShowChangedOnly] = useState(false);
+  const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set());
+  const [collapsedChangedPaths, setCollapsedChangedPaths] = useState<Set<string>>(() => new Set());
+  const [appliedFileReveal, setAppliedFileReveal] = useState<WorkspaceFileReveal | null>(null);
+  // Line range from the last revealing link; picking a file in the tree drops it.
+  const [lineTarget, setLineTarget] = useState<WorkspaceFileReveal | null>(null);
+  if (fileReveal !== null && fileReveal !== appliedFileReveal) {
+    setAppliedFileReveal(fileReveal);
+    setLineTarget(fileReveal.lines ? fileReveal : null);
+    setSelectedPath(fileReveal.path);
+    setSelectedPathRevision((revision) => revision + 1);
+    setPreviewMode(fileReveal.mode ?? "raw");
+    setSearchTerm("");
+    setShowChangedOnly(false);
+    setCollapsedChangedPaths(new Set());
+    const segments = fileReveal.path.split("/");
+    setExpandedPaths((current) => {
+      const expanded = new Set(current);
+      for (let i = 1; i < segments.length; i += 1) {
+        expanded.add(segments.slice(0, i).join("/"));
+      }
+      return expanded;
+    });
+  }
+
+  function selectFile(path: string, gitStatus: GitFileStatus | null) {
+    setSelectedPath(path);
+    setLineTarget(null);
+    setSelectedPathRevision((revision) => revision + 1);
+    setPreviewMode(gitStatus === null || workspaceMediaKind(path) ? "raw" : "diff");
+  }
+
+  const closePreview = () => setSelectedPath(null);
+  const selectedLines = lineTarget !== null && lineTarget.path === selectedPath ? lineTarget.lines : null;
+  return {
+    selectedPath, selectedPathRevision, selectedLines, selectFile, closePreview,
+    previewMode, setPreviewMode,
+    searchTerm, setSearchTerm, showChangedOnly, setShowChangedOnly,
+    expandedPaths, setExpandedPaths, collapsedChangedPaths, setCollapsedChangedPaths,
+  };
+}
+
+function withPath(paths: Set<string>, path: string, include: boolean) {
+  const next = new Set(paths);
+  if (include) next.add(path);
+  else next.delete(path);
+  return next;
+}
+
+function useVisibleTree(
+  items: WorkspaceFileTreeItem[],
+  searchTerm: string,
+  effectiveShowChangedOnly: boolean,
+  expandedPaths: Set<string>,
+  collapsedChangedPaths: Set<string>,
+) {
+  const tree = useMemo(
+    () => buildTree(items),
+    [items],
+  );
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const filteredByGitStatusTree = useMemo(
+    () => (effectiveShowChangedOnly ? filterChangedTree(tree) : tree),
+    [effectiveShowChangedOnly, tree],
+  );
+  const changedFolderPaths = useMemo(
+    () => collectFolderPaths(filteredByGitStatusTree),
+    [filteredByGitStatusTree],
+  );
+  const changedFolderPathSet = useMemo(
+    () => new Set(changedFolderPaths),
+    [changedFolderPaths],
+  );
+  const displayedExpandedPaths = useMemo(() => {
+    const paths = new Set(expandedPaths);
+    if (!effectiveShowChangedOnly) return paths;
+    for (const path of collapsedChangedPaths) {
+      paths.delete(path);
+    }
+    for (const path of changedFolderPaths) {
+      if (!collapsedChangedPaths.has(path)) {
+        paths.add(path);
+      }
+    }
+    return paths;
+  }, [
+    changedFolderPaths,
+    collapsedChangedPaths,
+    effectiveShowChangedOnly,
+    expandedPaths,
+  ]);
+  const visibleTree = useMemo(
+    () => filterTree(filteredByGitStatusTree, normalizedSearch),
+    [filteredByGitStatusTree, normalizedSearch],
+  );
+  const visibleEmptyMessage = effectiveShowChangedOnly
+    ? normalizedSearch.length > 0
+      ? "No matching changed files."
+      : "No changed files."
+    : "No matching files.";
+  return { tree, visibleTree, visibleEmptyMessage, normalizedSearch, displayedExpandedPaths, changedFolderPathSet };
+}
+
+function useSelectedRowScroll(selectedPath: string | null, selectedInTree: boolean, selectedPathRevision: number) {
+  const treeContainerRef = useRef<HTMLDivElement | null>(null);
+  const selectedTreeScrollFrameRef = useRef<number | null>(null);
+  const scheduleSelectedTreeRowScroll = useCallback(() => {
+    if (selectedTreeScrollFrameRef.current !== null) {
+      cancelTreeScrollFrame(selectedTreeScrollFrameRef.current);
+    }
+    selectedTreeScrollFrameRef.current = requestTreeScrollFrame(() => {
+      selectedTreeScrollFrameRef.current = null;
+      const selectedRow = treeContainerRef.current?.querySelector<HTMLElement>(
+        '[data-tree-row="file"][data-selected="true"]',
+      );
+      selectedRow?.scrollIntoView?.({ block: "start", inline: "nearest" });
+    });
+  }, []);
+
+  useEffect(() => () => {
+    if (selectedTreeScrollFrameRef.current !== null) {
+      cancelTreeScrollFrame(selectedTreeScrollFrameRef.current);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (selectedPath === null || !selectedInTree) return;
+    scheduleSelectedTreeRowScroll();
+  }, [
+    scheduleSelectedTreeRowScroll,
+    selectedInTree,
+    selectedPath,
+    selectedPathRevision,
+  ]);
+  return treeContainerRef;
+}
+
+function useFilePreview(
+  workspaceKey: string | null | undefined,
+  selectedPath: string | null,
+  selectedLines: WorkspaceFileLineRange | null,
+  selectedItem: WorkspaceFileTreeItem | null,
+  previewMode: PreviewMode,
+  gitStatusVersion: string | null,
+) {
+  const selectedGitStatus = selectedItem?.git_status ?? null;
+  const selectedCanPreviewRaw = selectedGitStatus !== "D";
+  const selectedCanDiff = selectedGitStatus !== null;
+  const activePreviewMode = selectedCanDiff
+    ? (selectedCanPreviewRaw ? previewMode : "diff")
+    : "raw";
+  const showSvgSource = selectedLines && selectedPath?.toLowerCase().endsWith(".svg");
+  const mediaKind = selectedPath && !showSvgSource ? workspaceMediaKind(selectedPath) : null;
+  const previewQuery = useQuery({
+    queryKey: workspaceFilePreviewQueryKey(workspaceKey, selectedPath),
+    queryFn: () => fetchWorkspaceFilePreview(selectedPath!),
+    enabled: selectedPath !== null && activePreviewMode === "raw" && !mediaKind,
+  });
+  const diffQuery = useQuery({
+    queryKey: workspaceFileDiffQueryKey(workspaceKey, selectedPath, gitStatusVersion),
+    queryFn: () => fetchWorkspaceFileDiff(selectedPath!),
+    enabled: selectedPath !== null && activePreviewMode === "diff" && selectedCanDiff,
+  });
+  return { selectedGitStatus, selectedCanPreviewRaw, selectedCanDiff, activePreviewMode, mediaKind, previewQuery, diffQuery };
+}
+
+function FilePreview({
+  preview, selectedPath, selectedPathRevision, selectedLines, setPreviewMode, diffLayout, setDiffLayout, onClose,
+}: {
+  preview: ReturnType<typeof useFilePreview>;
+  selectedPath: string;
+  selectedPathRevision: number;
+  selectedLines: WorkspaceFileLineRange | null;
+  setPreviewMode: (mode: PreviewMode) => void;
+  diffLayout: GitDiffLayout;
+  setDiffLayout: (layout: GitDiffLayout) => void;
+  onClose: () => void;
+}) {
+  const { selectedGitStatus, selectedCanPreviewRaw, selectedCanDiff, activePreviewMode, mediaKind, previewQuery, diffQuery } = preview;
+  return (
+    <section className="flex size-full min-h-0 min-w-0 flex-col gap-2 overflow-hidden p-3" aria-label="File preview">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 font-mono text-xs break-all text-muted-foreground">
+        <span>
+          {selectedPath}
+          {selectedLines ? formatLineRange(selectedLines) : null}
+        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          {selectedCanDiff && selectedCanPreviewRaw ? (
+            <ToggleGroup
+              type="single"
+              value={activePreviewMode}
+              onValueChange={(value) => {
+                if (value === "diff" || value === "raw") {
+                  setPreviewMode(value);
+                }
+              }}
+              variant="outline"
+              size="sm"
+              aria-label="Preview mode"
+            >
+              <ToggleGroupItem
+                value="diff"
+              >
+                Diff
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="raw"
+              >
+                Raw
+              </ToggleGroupItem>
+            </ToggleGroup>
+          ) : null}
+          {activePreviewMode === "diff" && selectedCanDiff ? (
+            <ToggleGroup
+              type="single"
+              value={diffLayout}
+              onValueChange={(value) => {
+                if (value === "split" || value === "stacked") {
+                  setDiffLayout(value);
+                }
+              }}
+              variant="outline"
+              size="sm"
+              aria-label="Diff layout"
+            >
+              <ToggleGroupItem
+                value="split"
+              >
+                <Columns2Icon data-icon="inline-start" aria-hidden="true" />
+                Split
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="stacked"
+              >
+                <Rows2Icon data-icon="inline-start" aria-hidden="true" />
+                Stacked
+              </ToggleGroupItem>
+            </ToggleGroup>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close file preview"
+            onClick={onClose}
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+      {activePreviewMode === "diff" && selectedCanDiff ? (
+        diffQuery.isPending ? (
+          <div className="flex flex-col gap-2" aria-label="Loading diff">
+            <Skeleton />
+            <Skeleton />
+          </div>
+        ) : diffQuery.error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{diffQuery.error.message}</AlertDescription>
+          </Alert>
+        ) : diffQuery.data?.error ? (
+          <DiffErrorMessage error={diffQuery.data.error} />
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col *:min-h-0 *:flex-1">
+            <GitDiffResult
+              path={selectedPath}
+              diff={diffQuery.data?.diff ?? ""}
+              operation={operationForStatus(selectedGitStatus)}
+              layout={diffLayout}
+            />
+          </div>
+        )
+      ) : mediaKind ? (
+        <WorkspaceMediaPreview key={`${selectedPath}:${selectedPathRevision}`} path={selectedPath} kind={mediaKind} />
+      ) : previewQuery.isPending ? (
+        <div className="flex flex-col gap-2" aria-label="Loading preview">
+          <Skeleton />
+          <Skeleton />
+        </div>
+      ) : previewQuery.error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{previewQuery.error.message}</AlertDescription>
+        </Alert>
+      ) : previewQuery.data?.error ? (
+        <PreviewErrorMessage error={previewQuery.data.error} />
+      ) : (
+        <FilePreviewContent
+          content={previewQuery.data?.content ?? ""}
+          path={selectedPath}
+          highlightLines={selectedLines}
+        />
+      )}
+    </section>
   );
 }
 

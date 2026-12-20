@@ -256,6 +256,170 @@ function isCompactionSummaryMessage(item: TimelineMessageItem): boolean {
     && item.content.trimStart().startsWith("[compacted context — reference only]");
 }
 
+function TurnActions({ item, entryRole, onForkMessage }: {
+  item: TimelineMessageItem;
+  entryRole: RoleClass;
+  onForkMessage?: (messageId: string) => void;
+}) {
+  const actions = useContext(SessionActionsContext);
+  const canCopyTurn = item.role === "user" || item.role === "assistant";
+  const canFork =
+    onForkMessage
+    && item.messageId
+    && !item.subAgentId
+    && item.role === "assistant";
+  const turnCopyAction = canCopyTurn ? (
+    <CopyShortcut
+      text={item.content}
+      variant="ghost"
+      ariaLabel="Copy turn"
+    />
+  ) : null;
+  const forkAction = canFork ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Fork conversation"
+          onClick={() => onForkMessage(item.messageId!)}
+        >
+          <SplitIcon className="rotate-180" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>Fork conversation</TooltipContent>
+    </Tooltip>
+  ) : null;
+  return turnCopyAction || forkAction ? (
+    <div
+      className={cn(
+        "mt-1 flex gap-1 text-muted-foreground transition-opacity pointer-fine:pointer-events-none pointer-fine:opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
+        entryRole === "user" ? "justify-end" : "justify-start",
+      )}
+      data-timeline-actions
+    >
+      {turnCopyAction}
+      {actions && entryRole === "assistant" && item.content.trim() ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Reply to turn"
+              onClick={event => actions.reply(item.content, event.currentTarget)}
+            >
+              <ReplyIcon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Reply to turn</TooltipContent>
+        </Tooltip>
+      ) : null}
+      {forkAction}
+    </div>
+  ) : null;
+}
+
+function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, onForkMessage }: {
+  item: TimelineMessageItem;
+  skillNames: Set<string>;
+  streaming: boolean;
+  evidence?: TurnEvidence;
+  subAgentBanner: ReactNode;
+  onForkMessage?: (messageId: string) => void;
+}) {
+  const answerComponents = evidence?.sources.size ? {
+    ...assistantComponents,
+    a({ href, children, title }: { href?: string; children?: ReactNode; title?: string }) {
+      const source = evidence.sources.get(sourceKey(href) ?? "");
+      if (!source) return <MarkdownLink href={href} title={title}>{children}</MarkdownLink>;
+      return (
+        <SourcePreview source={source}>
+          <a href={href} title={title} target="_blank" rel="noopener noreferrer" data-inline-citation
+            className="text-usage-blue underline decoration-dotted underline-offset-4 hover:decoration-solid">{children}</a>
+        </SourcePreview>
+      );
+    },
+  } : assistantComponents;
+  const openWorkspaceFileLink = useContext(OpenWorkspaceFileLinkContext);
+  const handleAssistantContentClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0
+      || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    const href = anchor?.getAttribute("href");
+    if (href && openWorkspaceFileLink?.(href)) event.preventDefault();
+  };
+
+  if (item.role === "assistant" && item.content.trim() === "[compacted context]") {
+    return (
+      <div
+        className="flex w-full animate-in flex-col items-center gap-1 fade-in"
+        data-timeline-entry="compaction"
+        data-timeline-item-id={item.itemId}
+      >
+        <Separator />
+        <span className="text-xs text-muted-foreground" data-compaction-label>compacted context</span>
+      </div>
+    );
+  }
+
+  const entryRole: RoleClass =
+    item.role === "user" ? "user"
+    : item.role === "error" ? "error"
+    : item.role === "notice" ? "notice"
+    : item.role === "debug" ? "debug"
+    : "assistant";
+
+  const entry = (
+    <div
+      className={cn("group/entry animate-in fade-in", ENTRY_ROLE_CLASSES[entryRole])}
+      data-timeline-entry={entryRole}
+      data-timeline-item-id={item.itemId}
+    >
+      {subAgentBanner}
+      <div
+        className={CONTENT_ROLE_CLASSES[entryRole]}
+        data-timeline-content
+        onClick={item.role === "assistant" && openWorkspaceFileLink ? handleAssistantContentClick : undefined}
+      >
+        {item.markdown && entryRole !== "user" ? (
+          <AnswerSource value={{ content: item.content, streaming }}>
+            <MarkdownContent
+              content={item.content}
+              copyable={item.role === "assistant"}
+              components={item.role === "assistant" ? answerComponents : undefined}
+            />
+          </AnswerSource>
+        ) : (
+          <UserMessageContent
+            content={item.content}
+            filePaths={item.role === "user" ? item.filePaths : undefined}
+            imageAttachments={item.role === "user" ? item.imageAttachments : undefined}
+            skillNames={skillNames}
+            collapsible={item.role === "user"}
+          />
+        )}
+      </div>
+      {evidence && <AnswerEvidence evidence={evidence} />}
+      <TurnActions item={item} entryRole={entryRole} onForkMessage={onForkMessage} />
+    </div>
+  );
+
+  if (isCompactionSummaryMessage(item)) {
+    return (
+      <>
+        {entry}
+        <div className="flex w-full flex-col items-center" data-timeline-entry="compaction-summary-end">
+          <Separator />
+        </div>
+      </>
+    );
+  }
+
+  return entry;
+}
+
 export function TimelineEntry({
   item,
   subAgentTitle,
@@ -282,28 +446,6 @@ export function TimelineEntry({
   onForkMessage?: (messageId: string) => void;
 }) {
   const skillNames = useSkillCatalog();
-  const actions = useContext(SessionActionsContext);
-  const answerComponents = evidence?.sources.size ? {
-    ...assistantComponents,
-    a({ href, children, title }: { href?: string; children?: ReactNode; title?: string }) {
-      const source = evidence.sources.get(sourceKey(href) ?? "");
-      if (!source) return <MarkdownLink href={href} title={title}>{children}</MarkdownLink>;
-      return (
-        <SourcePreview source={source}>
-          <a href={href} title={title} target="_blank" rel="noopener noreferrer" data-inline-citation
-            className="text-usage-blue underline decoration-dotted underline-offset-4 hover:decoration-solid">{children}</a>
-        </SourcePreview>
-      );
-    },
-  } : assistantComponents;
-  const openWorkspaceFileLink = useContext(OpenWorkspaceFileLinkContext);
-  const handleAssistantContentClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || event.button !== 0
-      || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-    const href = anchor?.getAttribute("href");
-    if (href && openWorkspaceFileLink?.(href)) event.preventDefault();
-  };
   const [thinkingCollapsedState, setThinkingCollapsedState] = useState({
     collapsed: true,
     closeSignal,
@@ -337,131 +479,16 @@ export function TimelineEntry({
     ) : null;
 
   if (item.kind === "message") {
-    if (item.role === "assistant" && item.content.trim() === "[compacted context]") {
-      return (
-        <div
-          className="flex w-full animate-in flex-col items-center gap-1 fade-in"
-          data-timeline-entry="compaction"
-          data-timeline-item-id={item.itemId}
-        >
-          <Separator />
-          <span className="text-xs text-muted-foreground" data-compaction-label>compacted context</span>
-        </div>
-      );
-    }
-
-    const roleClass: RoleClass =
-      item.role === "user" ? "user"
-      : item.role === "error" ? "error"
-      : item.role === "notice" ? "notice"
-      : item.role === "debug" ? "debug"
-      : "assistant";
-
-    const canCopyTurn = item.role === "user" || item.role === "assistant";
-    const canFork =
-      onForkMessage
-      && item.messageId
-      && !item.subAgentId
-      && item.role === "assistant";
-    const turnCopyAction = canCopyTurn ? (
-      <CopyShortcut
-        text={item.content}
-        variant="ghost"
-        ariaLabel="Copy turn"
+    return (
+      <MessageEntry
+        skillNames={skillNames}
+        item={item}
+        streaming={streaming}
+        evidence={evidence}
+        subAgentBanner={subAgentBanner}
+        onForkMessage={onForkMessage}
       />
-    ) : null;
-    const forkAction = canFork ? (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Fork conversation"
-            onClick={() => onForkMessage(item.messageId!)}
-          >
-            <SplitIcon className="rotate-180" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Fork conversation</TooltipContent>
-      </Tooltip>
-    ) : null;
-    const turnActions = turnCopyAction || forkAction ? (
-      <div
-        className={cn(
-          "mt-1 flex gap-1 text-muted-foreground transition-opacity pointer-fine:pointer-events-none pointer-fine:opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
-          roleClass === "user" ? "justify-end" : "justify-start",
-        )}
-        data-timeline-actions
-      >
-        {turnCopyAction}
-        {actions && roleClass === "assistant" && item.content.trim() ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Reply to turn"
-                onClick={event => actions.reply(item.content, event.currentTarget)}
-              >
-                <ReplyIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Reply to turn</TooltipContent>
-          </Tooltip>
-        ) : null}
-        {forkAction}
-      </div>
-    ) : null;
-
-    const entry = (
-      <div
-        className={cn("group/entry animate-in fade-in", ENTRY_ROLE_CLASSES[roleClass])}
-        data-timeline-entry={roleClass}
-        data-timeline-item-id={item.itemId}
-      >
-        {subAgentBanner}
-        <div
-          className={CONTENT_ROLE_CLASSES[roleClass]}
-          data-timeline-content
-          onClick={item.role === "assistant" && openWorkspaceFileLink ? handleAssistantContentClick : undefined}
-        >
-          {item.markdown && roleClass !== "user" ? (
-            <AnswerSource value={{ content: item.content, streaming }}>
-              <MarkdownContent
-                content={item.content}
-                copyable={item.role === "assistant"}
-                components={item.role === "assistant" ? answerComponents : undefined}
-              />
-            </AnswerSource>
-          ) : (
-            <UserMessageContent
-              content={item.content}
-              filePaths={item.role === "user" ? item.filePaths : undefined}
-              imageAttachments={item.role === "user" ? item.imageAttachments : undefined}
-              skillNames={skillNames}
-              collapsible={item.role === "user"}
-            />
-          )}
-        </div>
-        {evidence && <AnswerEvidence evidence={evidence} />}
-        {turnActions}
-      </div>
     );
-
-    if (isCompactionSummaryMessage(item)) {
-      return (
-        <>
-          {entry}
-          <div className="flex w-full flex-col items-center" data-timeline-entry="compaction-summary-end">
-            <Separator />
-          </div>
-        </>
-      );
-    }
-
-    return entry;
   }
 
   if (item.kind === "thinking") {
