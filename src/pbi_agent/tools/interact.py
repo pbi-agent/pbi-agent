@@ -73,6 +73,12 @@ _HELP = {
 
 SPEC = ToolSpec(
     name="interact",
+    prompt_usage=(
+        'Use `interact` with `mode="display"` for data-rich reports, comparisons and '
+        "breakdowns, even when the user doesn't explicitly request visuals. Prefer "
+        "KPI cards, charts and filterable tables over Markdown tables or ASCII charts. "
+        'Use `mode="input"` for choices you need from the user. Keep simple answers in text.'
+    ),
     description=(
         "Use input (default) when progress depends on user choices you cannot infer, "
         "such as scope, configuration or selecting fixes. Group related questions. "

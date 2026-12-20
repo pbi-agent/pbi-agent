@@ -836,7 +836,7 @@ def test_get_system_prompt_mentions_web_search_only_for_web_allowed_tool(
     assert "Use provider-native web search" not in web_allowed_prompt
 
 
-def test_get_system_prompt_omits_ask_user_guidance(tmp_path, monkeypatch):
+def test_interact_guidance_only_in_enabled_tool_usage_rules(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     default_prompt = get_system_prompt()
@@ -845,7 +845,10 @@ def test_get_system_prompt_omits_ask_user_guidance(tmp_path, monkeypatch):
     )
 
     assert "Use `interact`" not in default_prompt
-    assert "Use `interact`" not in ui_prompt
+    rules = ui_prompt.split("<tool_usage_rules>")[1].split("</tool_usage_rules>")[0]
+    assert 'Use `interact` with `mode="display"`' in rules
+    assert 'mode="input"' in rules
+    assert "Use `interact`" not in get_system_prompt(excluded_tools={"interact"})
 
 
 def test_get_sub_agent_system_prompt_uses_agent_override(tmp_path, monkeypatch):

@@ -1,2 +1,2 @@
-- [x] Compact review command and remove fixed output schema
-- [x] Align /fix-review with flexible review output
+- [x] Update interactive mode toggle and prompt guidance; validate both states
+- [x] Simplify generative UI tooltip

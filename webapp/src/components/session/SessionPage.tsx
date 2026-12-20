@@ -8,7 +8,7 @@ import {
   ChevronDownIcon,
   CpuIcon,
   HistoryIcon,
-  MessageCircleQuestionMark,
+  LayoutDashboardIcon,
   PanelRightIcon,
   SquareTerminalIcon,
   LayersIcon,
@@ -1335,13 +1335,13 @@ export function SessionPage({
                       aria-keyshortcuts="Shift+Tab"
                       onPressedChange={setInteractiveMode}
                     >
-                      <MessageCircleQuestionMark aria-hidden="true" />
+                      <LayoutDashboardIcon aria-hidden="true" />
                     </Toggle>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="end">
                     {interactiveMode
-                      ? "Interactive mode on. The agent can ask questions, show forms and display reports. Shift+Tab to disable."
-                      : "Interactive mode off. Let the agent ask questions, show forms and display reports. Shift+Tab to enable."}
+                      ? "Interactive mode on. The agent can create forms, charts and tables tailored to your conversation. Shift+Tab to disable."
+                      : "Interactive mode off. Let the agent create forms, charts and tables tailored to your conversation. Shift+Tab to enable."}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>

@@ -2790,7 +2790,7 @@ def test_run_session_loop_reports_resume_reason_for_resume_command(
     assert reasons == ["resume"]
 
 
-def test_run_session_loop_interactive_mode_allows_interact_without_prompt_rules(
+def test_run_session_loop_interactive_mode_allows_interact_with_prompt_rules(
     monkeypatch,
 ) -> None:
     provider = _ChatProviderStub()
@@ -2818,7 +2818,7 @@ def test_run_session_loop_interactive_mode_allows_interact_without_prompt_rules(
     assert exit_code == 0
     assert provider.excluded_tools == set()
     assert provider.request_instructions
-    assert "Use `interact`" not in str(provider.request_instructions[0])
+    assert "Use `interact`" in str(provider.request_instructions[0])
 
 
 def test_run_session_loop_explicit_disabled_skill_includes_skill_catalog(

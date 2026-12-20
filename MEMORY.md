@@ -36,7 +36,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - `.agents/memory/2026-12-18.md`: shell-first tools (only `pbi-task` intercepted), NeMo STT, Kits, workspace Git, releases v0.71–0.73. [verified 2026-12-18]
 
 ## December 19 carry-forward [verified 2026-12-19]
-- v0.74.0 published. Context windows explicit, auto-compaction at 80%. Prompts omit automatic memory and interactive guidance; slash commands resolve in session workspace.
+- v0.74.0 published. Context windows explicit, auto-compaction at 80%. Prompts omit automatic memory; slash commands resolve in session workspace.
 - Web: turn_activity drives dots. Workspace media previews, shared lightbox, lazy Mermaid, dashboard filters and shared single-use web form/question lifecycle verified. A2UI v1 prototype only, not a runtime dependency.
 
 ## Daily Log
@@ -55,3 +55,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Web read_media previews now retain exact image bytes via upload IDs in timeline snapshots. Deleted-source session API replay passed; Python 2,693 passed/11 skipped, web 1,036 passed, static checks and bundle build passed. [verified 2026-12-20]
 - Compacted `/review`: optional task context, flexible output, caller verdicts retained. Checked factory requirements and `git diff --check`. [verified 2026-12-20]
 - Updated `/fix-review` to accept free-form and structured findings. Checked against `/review`; `git diff --check` passed. [verified 2026-12-20]
+- Interactive mode now uses a dashboard toggle and `interact.prompt_usage` for visual reports. Verified on/off prompts, 321 focused Python tests, 1,036 web tests, static checks and bundle build. [verified 2026-12-20]
+- Simplified interactive mode tooltip to explain tailored forms and visuals. Toggle test and web build passed. [verified 2026-12-20]

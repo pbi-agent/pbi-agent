@@ -1785,7 +1785,7 @@ describe("SessionPage", () => {
 
     const tooltip = await screen.findByRole("tooltip");
     expect(tooltip).toHaveTextContent(
-      "Interactive mode off. Let the agent ask questions, show forms and display reports. Shift+Tab to enable.",
+      "Interactive mode off. Let the agent create forms, charts and tables tailored to your conversation. Shift+Tab to enable.",
     );
     expect(tooltip.closest("[data-app-tooltip]")).not.toBeNull();
 
@@ -1798,7 +1798,7 @@ describe("SessionPage", () => {
     await user.unhover(toggle);
     await user.hover(enabledToggle);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Interactive mode on. The agent can ask questions, show forms and display reports. Shift+Tab to disable.",
+      "Interactive mode on. The agent can create forms, charts and tables tailored to your conversation. Shift+Tab to disable.",
     );
   });
 
