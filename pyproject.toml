@@ -42,7 +42,7 @@ default-groups = ["dev"]
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 markers = [
     "slow: slow tests",
     "integration: integration tests",

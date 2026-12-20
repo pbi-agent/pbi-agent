@@ -1,0 +1,47 @@
+import argparse
+import os
+from collections import Counter
+from pathlib import Path
+
+from .comparison import compare
+from .metrics import measure
+from .reporting import render
+from .sources import config, snapshots
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Advisory source maintainability metrics"
+    )
+    parser.add_argument(
+        "--base", help="Only changes since the merge base with this ref"
+    )
+    parser.add_argument(
+        "--format", choices=("terminal", "markdown", "json"), default="terminal"
+    )
+    parser.add_argument("--limit", type=int, default=30)
+    parser.add_argument("--ci", action="store_true")
+    args = parser.parse_args()
+    settings = config()
+    sources = settings["sources"]
+    ref = args.base or (os.getenv("QUALITY_BASE") if args.ci else None)
+    if ref == "0" * 40:
+        ref = None
+    base, old, new, renames = snapshots(sources, ref)
+    findings = compare(
+        measure(old, sources), measure(new, sources), renames, settings, bool(base)
+    )
+    report = {
+        "base": base,
+        "files": len(set(new) | {renames.get(p, p) for p in old}),
+        "by_status": dict(Counter(row["status"] for row in findings)),
+        "findings": findings,
+    }
+    print(render(report, args.format, args.limit))
+    if args.ci and (summary := os.getenv("GITHUB_STEP_SUMMARY")):
+        with Path(summary).open("a", encoding="utf8") as out:
+            print(render(report, "markdown", args.limit), file=out)
+
+
+if __name__ == "__main__":
+    main()

@@ -19,3 +19,5 @@
 - [x] Remove clean detached worktree and .worktrees directory.
 - [x] Defer optional session panel bundles and validate build.
 - [x] Stabilize React updates and pending question persistence test.
+
+- [x] 4.1–4.8 Build and validate advisory maintainability reports and CI integration.

@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -38,6 +40,12 @@ jobs:
           python -m pip install uv
           uv sync --group dev
           bun install --frozen-lockfile
+
+      - name: Report maintainability changes (advisory)
+        continue-on-error: true
+        env:
+          QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bun run quality:ci
 
       - name: Run tests
         run: uv run pytest

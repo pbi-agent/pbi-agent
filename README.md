@@ -89,3 +89,9 @@ pbi-agent commands add --command execute
 pbi-agent agents add
 pbi-agent agents add --agent code-reviewer
 ```
+
+## Maintainability reports
+
+Run `bun run quality:changed` for local edits or `bun run quality` for the
+full repository after installing the development dependencies. Reports are
+[advisory](scripts/maintainability/README.md); findings never block a merge.

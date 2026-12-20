@@ -4,6 +4,11 @@
   "type": "module",
   "packageManager": "bun@1.5.0",
   "scripts": {
+    "quality": "uv run python3 -m scripts.maintainability",
+    "quality:changed": "bun run quality --base HEAD",
+    "quality:diff": "bun run quality --base master",
+    "quality:ci": "bun run quality --ci",
+    "quality:json": "bun run quality --format json",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
