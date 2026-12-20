@@ -10,3 +10,8 @@
 - [x] 2.6 Extract messages and conversation queries.
 - [x] 2.7 Separate sessions, search and forks.
 - [x] 2.8 Validate the compatibility facade and integration.
+
+- [x] 3.1–3.5 Baseline and separate timeline model, presentation and hooks.
+- [x] 3.6 Separate page orchestration and projection.
+- [x] 3.7 Separate composer interaction logic and presentation.
+- [x] 3.8 Validate behavior and bundle.

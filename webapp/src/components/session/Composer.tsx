@@ -1,5 +1,5 @@
+import { PlusIcon } from "lucide-react";
 import {
-  type ClipboardEvent,
   forwardRef,
   useCallback,
   useEffect,
@@ -7,51 +7,44 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent,
   type KeyboardEvent,
   type SyntheticEvent,
 } from "react";
-import {
-  PlusIcon,
-} from "lucide-react";
 import { searchSlashCommands } from "../../api";
-import type { AgentMentionItem, FileMentionItem, QueuedFollowUp, SkillMentionItem, SlashCommandItem } from "../../types";
-import { cn } from "../../lib/utils";
-import { serializeReplyMessage, type ReplySnippet } from "../../lib/replySnippets";
+import { type CompletionItem } from "../../hooks/useComposerCompletions";
+import { useSkillNamesByPath } from "../../hooks/useSkillCatalog";
+import { getComposerDraft, setComposerDraft } from "../../lib/composerDraft";
 import {
   getPasteSnippetLimit,
   serializePasteMessage,
   shouldConvertPaste,
   type PasteSnippet,
 } from "../../lib/pasteSnippets";
-import { collectComposerFileTokens, HIGHLIGHT_COLORS, parsePromptHighlights, TOKEN_BOUNDARY_PATTERN } from "./promptHighlights";
-import { getComposerDraft, setComposerDraft } from "../../lib/composerDraft";
+import { serializeReplyMessage, type ReplySnippet } from "../../lib/replySnippets";
+import { cn } from "../../lib/utils";
+import type { QueuedFollowUp } from "../../types";
 import { Attachment, AttachmentRemove } from "../ui/attachment";
-import { ImageLightbox } from "./ImageLightbox";
-import { ReplySnippetCard } from "./ReplySnippetCard";
-import { PasteSnippetCard } from "./PasteSnippetCard";
-import { createWavRecorder, type WavRecorder } from "../../lib/audioRecorder";
-import { DictationTimeline } from "./DictationTimeline";
-import {
-  ComposerActionButtons,
-  isComposerActionShortcut,
-  useComposerActions,
-  type ComposerDictationState,
-} from "./ComposerActions";
-import { useFileExistence } from "../../hooks/useFileExistence";
-import {
-  useComposerCompletions,
-  type CompletionItem,
-} from "../../hooks/useComposerCompletions";
-import { useSkillCatalog, useSkillNamesByPath } from "../../hooks/useSkillCatalog";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from "../ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "../ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { ComposerActionButtons, useComposerActions } from "./ComposerActions";
+import { COMPLETIONS_PANEL_CLASS, ComposerCompletionList } from "./ComposerCompletionList";
+import {
+  buildAgentReplacement,
+  buildMentionReplacement,
+  buildSkillReplacement,
+  buildSlashReplacement,
+} from "./composerReplacements";
+import { DictationTimeline } from "./DictationTimeline";
+import { ImageLightbox } from "./ImageLightbox";
+import { PasteSnippetCard } from "./PasteSnippetCard";
+import { HIGHLIGHT_COLORS } from "./promptHighlights";
+import { ReplySnippetCard } from "./ReplySnippetCard";
+import { useComposerDictation } from "./useComposerDictation";
+import { useComposerImages } from "./useComposerImages";
+import { useComposerSuggestions } from "./useComposerSuggestions";
 
 export interface ComposerHandle {
   suggest: (text: string) => void;
@@ -91,22 +84,6 @@ interface ComposerProps {
   onRestoredInputConsumed?: () => void;
   onInterrupt?: () => void;
 }
-
-type ActiveCompletionRange = {
-  start: number;
-  end: number;
-  query: string;
-};
-
-type PendingImage = {
-  id: string;
-  file: File;
-  previewUrl: string;
-  source: "picker" | "clipboard";
-};
-
-const COMPLETIONS_PANEL_CLASS =
-  "absolute inset-x-3 bottom-full md:inset-x-8 z-30 mb-2 flex max-h-96 min-h-11 flex-col gap-px overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg";
 
 type ComposerInputStateBorder = "shell" | "interactive" | "processing" | "recording";
 
@@ -149,168 +126,9 @@ type ImageFileInput = HTMLInputElement & {
   showPicker?: () => void;
 };
 
-const SUPPORTED_IMAGE_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/heic",
-  "image/heif",
-]);
-const SUPPORTED_IMAGE_EXTENSIONS = [
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".webp",
-  ".heic",
-  ".heif",
-];
 const SLASH_COMMAND_COMPLETION_LIMIT = 200;
 const PLAIN_PASTE_WINDOW_MS = 1000;
 const DRAFT_CONFLICT = "Clear the current draft before starting another command.";
-
-function slashCommandKindLabel(kind: SlashCommandItem["kind"]): string {
-  switch (kind) {
-    case "local_command":
-      return "built-in";
-    case "command":
-      return "project";
-    case "extension":
-      return "extension";
-  }
-}
-
-function parseActiveMention(
-  text: string,
-  cursorIndex: number,
-): ActiveCompletionRange | null {
-  if (cursorIndex < 0 || cursorIndex > text.length) {
-    return null;
-  }
-
-  let tokenStart = cursorIndex;
-  while (tokenStart > 0 && !TOKEN_BOUNDARY_PATTERN.test(text[tokenStart - 1])) {
-    tokenStart -= 1;
-  }
-  let tokenEnd = cursorIndex;
-  while (tokenEnd < text.length && !TOKEN_BOUNDARY_PATTERN.test(text[tokenEnd])) {
-    tokenEnd += 1;
-  }
-
-  if (text[tokenStart] !== "@" || text[tokenStart + 1] === "/") {
-    return null;
-  }
-  if (tokenStart > 0 && !TOKEN_BOUNDARY_PATTERN.test(text[tokenStart - 1])) {
-    return null;
-  }
-
-  const candidate = text.slice(tokenStart + 1, cursorIndex);
-  return {
-    start: tokenStart,
-    end: tokenEnd,
-    query: candidate.replaceAll("\\ ", " "),
-  };
-}
-
-function parseActiveSkillTag(
-  text: string,
-  cursorIndex: number,
-): ActiveCompletionRange | null {
-  if (cursorIndex < 0 || cursorIndex > text.length) {
-    return null;
-  }
-
-  let tokenStart = cursorIndex;
-  while (tokenStart > 0 && !TOKEN_BOUNDARY_PATTERN.test(text[tokenStart - 1])) {
-    tokenStart -= 1;
-  }
-  let tokenEnd = cursorIndex;
-  while (tokenEnd < text.length && !TOKEN_BOUNDARY_PATTERN.test(text[tokenEnd])) {
-    tokenEnd += 1;
-  }
-
-  if (text[tokenStart] !== "$") {
-    return null;
-  }
-  const nextCharacter = text[tokenStart + 1] ?? "";
-  if (["(", "{"].includes(nextCharacter) || /\d/.test(nextCharacter)) {
-    return null;
-  }
-  if (tokenStart > 0 && !TOKEN_BOUNDARY_PATTERN.test(text[tokenStart - 1])) {
-    return null;
-  }
-
-  return {
-    start: tokenStart,
-    end: tokenEnd,
-    query: text.slice(tokenStart + 1, cursorIndex),
-  };
-}
-
-function parseActiveSlashCommand(
-  text: string,
-  cursorIndex: number,
-): ActiveCompletionRange | null {
-  if (cursorIndex <= 0 || cursorIndex > text.length || !text.startsWith("/")) {
-    return null;
-  }
-
-  const firstWhitespaceIndex = text.search(/\s/);
-  const commandEnd = firstWhitespaceIndex >= 0 ? firstWhitespaceIndex : text.length;
-  if (cursorIndex > commandEnd) {
-    return null;
-  }
-
-  return {
-    start: 0,
-    end: cursorIndex,
-    query: text.slice(1, cursorIndex),
-  };
-}
-
-function escapeMentionPath(path: string): string {
-  return path.replaceAll(" ", "\\ ");
-}
-
-function replaceTextRange(
-  text: string,
-  start: number,
-  end: number,
-  replacement: string,
-): { nextInput: string; nextCursor: number } {
-  const safeStart = Math.max(0, Math.min(start, text.length));
-  const safeEnd = Math.max(safeStart, Math.min(end, text.length));
-  const prefix = text.slice(0, safeStart);
-  const suffix = text.slice(safeEnd);
-  const insertion = suffix.startsWith(" ") ? replacement : `${replacement} `;
-  return {
-    nextInput: `${prefix}${insertion}${suffix}`,
-    nextCursor: safeStart + insertion.length,
-  };
-}
-
-function imageFingerprint(file: File): string {
-  return `${file.name}:${file.size}:${file.lastModified}`;
-}
-
-function isSupportedImageFile(file: File): boolean {
-  if (SUPPORTED_IMAGE_TYPES.has(file.type.toLowerCase())) {
-    return true;
-  }
-  const name = file.name.toLowerCase();
-  return SUPPORTED_IMAGE_EXTENSIONS.some((extension) => name.endsWith(extension));
-}
-
-function dictationErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof DOMException) {
-    if (error.name === "NotAllowedError" || error.name === "SecurityError") {
-      return "Microphone permission was denied.";
-    }
-    if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
-      return "No microphone was found.";
-    }
-  }
-  return error instanceof Error ? error.message : fallback;
-}
 
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer({
   inputEnabled,
@@ -318,7 +136,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   liveSessionId,
   branchIndicator,
   workspaceKey = null,
-    workspaceFileIndexGeneration = null,
+  workspaceFileIndexGeneration = null,
   workspaceFileIndexRevision = null,
   inputHistory = [],
   canCreateSession = false,
@@ -345,8 +163,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 }, ref) {
   const showStopButton = canInterrupt;
   const [input, setInput] = useState(getComposerDraft);
-  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [replySnippets, setReplySnippets] = useState<ReplySnippet[]>([]);
   const [pasteSnippets, setPasteSnippets] = useState<PasteSnippet[]>([]);
   const hasSnippets = replySnippets.length + pasteSnippets.length > 0;
@@ -359,17 +175,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const [cursorIndex, setCursorIndex] = useState(() => getComposerDraft().length);
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
   const [historyDraft, setHistoryDraft] = useState<string | null>(null);
-  const [dictationState, setDictationState] = useState<ComposerDictationState>("idle");
   const [followUpChoicesOpen, setFollowUpChoicesOpen] = useState(false);
   const [followUpSelectedIndex, setFollowUpSelectedIndex] = useState(0);
-  const completionItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const pendingImagesRef = useRef<PendingImage[]>([]);
-  const dictationRecorderRef = useRef<WavRecorder | null>(null);
   const refocusAfterSubmitRef = useRef(false);
   const plainPasteRequestedAtRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<ImageFileInput>(null);
+
+  const {
+    pendingImages, previewIndex, setPreviewIndex, appendFiles, clearPendingImages, removePendingImage,
+  } = useComposerImages(supportsImageInputs, textareaRef, setAttachmentMessage);
 
   const autoResize = useCallback(() => {
     const el = textareaRef.current;
@@ -394,99 +210,18 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     && !inputEnabled
     && !sessionEnded
     && !isSubmitting;
-  const shellInput = input.trimStart();
-  const isShellMode = useMemo(() => input.trimStart().startsWith("!"), [input]);
-  const skillNames = useSkillCatalog();
+  if (followUpChoicesOpen && !canDraftFollowUp) setFollowUpChoicesOpen(false);
+
   const skillNamesByPath = useSkillNamesByPath();
-  const fileTokens = useMemo(
-    () => collectComposerFileTokens(input, isShellMode),
-    [input, isShellMode],
-  );
-  const activeSlashCommand = parseActiveSlashCommand(input, cursorIndex);
-  const activeMention = activeSlashCommand
-    ? null
-    : parseActiveMention(input, cursorIndex);
-  const activeSkillTag = activeSlashCommand || activeMention || isShellMode
-    ? null
-    : parseActiveSkillTag(input, cursorIndex);
-  const activeCompletionMode = activeSlashCommand
-    ? "slash"
-    : activeMention
-      ? "mention"
-      : activeSkillTag
-        ? "skill"
-        : null;
-  const activeCompletionQuery = activeSlashCommand?.query ?? activeMention?.query ?? activeSkillTag?.query ?? null;
-  const mentionActivationSequenceRef = useRef(0);
-  const mentionActivationRef = useRef<{
-    workspaceKey: string | null;
-    start: number;
-    query: string;
-  } | null>(null);
-  let activeMentionTokenKey: string | null = null;
-  if (activeMention) {
-    const previous = mentionActivationRef.current;
-    const continuesPreviousToken =
-      previous?.workspaceKey === workspaceKey
-      && previous.start === activeMention.start
-      && (
-        activeMention.query.startsWith(previous.query)
-        || previous.query.startsWith(activeMention.query)
-      );
-    if (!continuesPreviousToken) {
-      mentionActivationSequenceRef.current += 1;
-    }
-    activeMentionTokenKey =
-      `${workspaceKey ?? ""}:${activeMention.start}:${mentionActivationSequenceRef.current}`;
-    mentionActivationRef.current = {
-      workspaceKey,
-      start: activeMention.start,
-      query: activeMention.query,
-    };
-  } else {
-    mentionActivationRef.current = null;
-  }
+  const { completions, isShellMode, activeSlashCommand, shellCommandPreview, highlightSegments } =
+    useComposerSuggestions({
+      input, cursorIndex, enabled: canSend || canDraftFollowUp,
+      workspaceKey, workspaceFileIndexGeneration, workspaceFileIndexRevision,
+    });
   const {
-    completionMode,
-    completionItems,
-    completionOpen,
-    completionLoading,
-    completionError,
-    completionStatusMessage,
-    completionSelectedIndex,
-    fileIndexGeneration: observedFileIndexGeneration,
-    fileIndexRevision: observedFileIndexRevision,
-    setCompletionSelectedIndex,
-    closeCompletions,
-  } = useComposerCompletions({
-    enabled: canSend || canDraftFollowUp,
-    mode: activeCompletionMode,
-    query: activeCompletionQuery,
-    mentionTokenKey: activeMentionTokenKey,
-    workspaceKey,
-    fileIndexGeneration: workspaceFileIndexGeneration,
-  });
-  const effectiveFileIndexGeneration =
-    observedFileIndexGeneration ?? workspaceFileIndexGeneration;
-  const effectiveFileIndexRevision =
-    observedFileIndexGeneration === null
-      ? workspaceFileIndexRevision
-      : observedFileIndexGeneration === workspaceFileIndexGeneration
-        && workspaceFileIndexRevision !== null
-        && observedFileIndexRevision !== null
-        ? Math.max(observedFileIndexRevision, workspaceFileIndexRevision)
-        : observedFileIndexRevision;
-  const { isFileKnown } = useFileExistence(fileTokens, {
-    workspaceKey,
-    indexGeneration: effectiveFileIndexGeneration,
-    indexRevision: effectiveFileIndexRevision,
-  });
-  const shellCommandPreview = shellInput.slice(1).trim();
-  const highlightSegments = parsePromptHighlights(input, {
-    skillNames,
-    isFileKnown,
-    isShellMode,
-  });
+    completionMode, completionItems, completionOpen, completionSelectedIndex,
+    setCompletionSelectedIndex, closeCompletions,
+  } = completions;
 
   const resetHistoryBrowsing = useCallback(() => {
     setHistoryIndex(null);
@@ -511,23 +246,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setComposerDraft(input);
   }, [input]);
 
-  // Reflow restored drafts and wrapped lines when the chat pane changes width.
-  const recording = dictationState === "recording";
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    autoResize();
-    let width = el.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (width === el.clientWidth) return;
-      width = el.clientWidth;
-      autoResize();
-      syncHighlightScroll();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [autoResize, recording, syncHighlightScroll]);
-
   const applyInputState = useCallback(
     (nextInput: string, nextCursor: number) => {
       setInput(nextInput);
@@ -545,6 +263,47 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     },
     [autoResize, closeCompletions],
   );
+
+  const insertDictationTranscript = useCallback(
+    (transcript: string) => {
+      const trimmedTranscript = transcript.trim();
+      if (!trimmedTranscript) {
+        setAttachmentMessage("No speech was detected.");
+        return;
+      }
+
+      const currentInput = textareaRef.current?.value ?? input;
+      const separator =
+        currentInput.trim().length === 0 || /\s$/.test(currentInput) ? "" : " ";
+      const nextInput = `${currentInput}${separator}${trimmedTranscript}`;
+      resetHistoryBrowsing();
+      setAttachmentMessage(null);
+      applyInputState(nextInput, nextInput.length);
+    },
+    [applyInputState, input, resetHistoryBrowsing],
+  );
+
+  const { dictationState, toggleDictation, getDictationFrequencyData } = useComposerDictation({
+    dictationAvailable, dictationUnavailableReason, onTranscribeDictation,
+    insertDictationTranscript, setAttachmentMessage,
+  });
+
+  // Reflow restored drafts and wrapped lines when the chat pane changes width.
+  const recording = dictationState === "recording";
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    autoResize();
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === el.clientWidth) return;
+      width = el.clientWidth;
+      autoResize();
+      syncHighlightScroll();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [autoResize, recording, syncHighlightScroll]);
 
   useImperativeHandle(ref, () => ({
     suggest: (text: string) => {
@@ -592,85 +351,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       });
     },
     [autoResize, closeCompletions, resetHistoryBrowsing],
-  );
-
-  const insertDictationTranscript = useCallback(
-    (transcript: string) => {
-      const trimmedTranscript = transcript.trim();
-      if (!trimmedTranscript) {
-        setAttachmentMessage("No speech was detected.");
-        return;
-      }
-
-      const currentInput = textareaRef.current?.value ?? input;
-      const separator =
-        currentInput.trim().length === 0 || /\s$/.test(currentInput) ? "" : " ";
-      const nextInput = `${currentInput}${separator}${trimmedTranscript}`;
-      resetHistoryBrowsing();
-      setAttachmentMessage(null);
-      applyInputState(nextInput, nextInput.length);
-    },
-    [applyInputState, input, resetHistoryBrowsing],
-  );
-
-  const startDictation = useCallback(async () => {
-    if (!dictationAvailable || !onTranscribeDictation) {
-      setAttachmentMessage(
-        dictationUnavailableReason ??
-          "Choose a speech-to-text provider in Settings to use dictation.",
-      );
-      return;
-    }
-
-    setAttachmentMessage(null);
-    try {
-      const recorder = await createWavRecorder();
-      dictationRecorderRef.current = recorder;
-      setDictationState("recording");
-    } catch (error) {
-      dictationRecorderRef.current = null;
-      setDictationState("idle");
-      setAttachmentMessage(
-        dictationErrorMessage(error, "Unable to start dictation recording."),
-      );
-    }
-  }, [dictationAvailable, dictationUnavailableReason, onTranscribeDictation]);
-
-  const stopDictation = useCallback(async () => {
-    const recorder = dictationRecorderRef.current;
-    if (!recorder) {
-      setDictationState("idle");
-      return;
-    }
-
-    dictationRecorderRef.current = null;
-    setDictationState("transcribing");
-    try {
-      const file = await recorder.stop();
-      const transcript = await onTranscribeDictation?.(file);
-      insertDictationTranscript(transcript ?? "");
-    } catch (error) {
-      setAttachmentMessage(
-        dictationErrorMessage(error, "Unable to transcribe dictation."),
-      );
-    } finally {
-      setDictationState("idle");
-    }
-  }, [insertDictationTranscript, onTranscribeDictation]);
-
-  const toggleDictation = useCallback(() => {
-    if (dictationState === "recording") {
-      void stopDictation();
-      return;
-    }
-    if (dictationState === "idle") {
-      void startDictation();
-    }
-  }, [dictationState, startDictation, stopDictation]);
-
-  const getDictationFrequencyData = useCallback(
-    () => dictationRecorderRef.current?.getFrequencyData() ?? null,
-    [],
   );
 
   const applyEnhancedPrompt = useCallback(
@@ -744,100 +424,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       ? "The current provider does not support image inputs."
       : null;
 
-  // While recording, the textarea (and its key-capture) is replaced by the
-  // recording timeline, so the stop shortcut is handled at the document level instead.
-  useEffect(() => {
-    if (dictationState !== "recording") return;
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (!isComposerActionShortcut(event) || event.defaultPrevented) return;
-      event.preventDefault();
-      void stopDictation();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [dictationState, stopDictation]);
-
-  const buildMentionReplacement = useCallback(
-    (
-      item: FileMentionItem,
-      currentText: string,
-      currentCursor: number,
-    ): { nextInput: string; nextCursor: number } | null => {
-      const currentMention = parseActiveMention(currentText, currentCursor);
-      if (!currentMention) {
-        return null;
-      }
-
-      // Tagging a skill's SKILL.md becomes the `$skill` tag for that skill.
-      const skillName = skillNamesByPath.get(item.path);
-      return replaceTextRange(
-        currentText,
-        currentMention.start,
-        currentMention.end,
-        skillName ? `$${skillName}` : `@${escapeMentionPath(item.path)}`,
-      );
-    },
-    [skillNamesByPath],
-  );
-
-  const buildSkillReplacement = useCallback(
-    (
-      item: SkillMentionItem,
-      currentText: string,
-      currentCursor: number,
-    ): { nextInput: string; nextCursor: number } | null => {
-      const currentSkill = parseActiveSkillTag(currentText, currentCursor);
-      if (!currentSkill) {
-        return null;
-      }
-
-      return replaceTextRange(
-        currentText,
-        currentSkill.start,
-        currentSkill.end,
-        `$${item.name}`,
-      );
-    },
-    [],
-  );
-
-  const buildAgentReplacement = useCallback(
-    (
-      item: AgentMentionItem,
-      currentText: string,
-      currentCursor: number,
-    ): { nextInput: string; nextCursor: number } | null => {
-      const currentMention = parseActiveMention(currentText, currentCursor);
-      if (!currentMention) {
-        return null;
-      }
-
-      return replaceTextRange(
-        currentText,
-        currentMention.start,
-        currentMention.end,
-        `@${item.name} (agent)`,
-      );
-    },
-    [],
-  );
-
-  const buildSlashReplacement = useCallback(
-    (
-      item: SlashCommandItem,
-      currentText: string,
-      currentCursor: number,
-    ): { nextInput: string; nextCursor: number } | null => {
-      const currentSlash = parseActiveSlashCommand(currentText, currentCursor);
-      if (!currentSlash) {
-        return null;
-      }
-
-      return replaceTextRange(currentText, 0, currentSlash.end, item.name);
-    },
-    [],
-  );
-
   const applyCompletion = useCallback(
     (
       item: CompletionItem,
@@ -849,7 +435,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         currentCursor ?? textareaRef.current?.selectionStart ?? cursorIndex;
       const nextState =
         item.kind === "mention"
-          ? buildMentionReplacement(item.mention, textValue, cursorValue)
+          ? buildMentionReplacement(item.mention, skillNamesByPath, textValue, cursorValue)
           : item.kind === "agent"
             ? buildAgentReplacement(item.agent, textValue, cursorValue)
           : item.kind === "skill"
@@ -863,54 +449,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       applyInputState(nextState.nextInput, nextState.nextCursor);
       return nextState;
     },
-    [applyInputState, buildAgentReplacement, buildMentionReplacement, buildSkillReplacement, buildSlashReplacement, cursorIndex, input, resetHistoryBrowsing],
+    [applyInputState, skillNamesByPath, cursorIndex, input, resetHistoryBrowsing],
   );
-
-  const appendFiles = useCallback(
-    (files: File[], source: PendingImage["source"]) => {
-      if (!supportsImageInputs) {
-        setAttachmentMessage("The current provider does not support image inputs.");
-        return;
-      }
-
-      const nextFiles = files.filter(isSupportedImageFile);
-      if (nextFiles.length === 0) {
-        setAttachmentMessage(
-          "Only PNG, JPEG, WEBP, HEIC, and HEIF images are supported.",
-        );
-        return;
-      }
-
-      setPendingImages((current) => {
-        const seen = new Set(current.map((item) => imageFingerprint(item.file)));
-        const additions = nextFiles
-          .filter((file) => {
-            const fingerprint = imageFingerprint(file);
-            if (seen.has(fingerprint)) {
-              return false;
-            }
-            seen.add(fingerprint);
-            return true;
-          })
-          .map((file) => ({
-            id: `${source}-${crypto.randomUUID()}`,
-            file,
-            previewUrl: URL.createObjectURL(file),
-            source,
-          }));
-        if (additions.length === 0) {
-          return current;
-        }
-        return [...current, ...additions];
-      });
-      setAttachmentMessage(null);
-    },
-    [supportsImageInputs],
-  );
-
-  useEffect(() => {
-    pendingImagesRef.current = pendingImages;
-  }, [pendingImages]);
 
   useEffect(() => {
     if (!restoredInput) {
@@ -972,31 +512,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     return () => window.cancelAnimationFrame(animationFrame);
   }, [canSend]);
 
-  useEffect(() => {
-    return () => {
-      for (const image of pendingImagesRef.current) {
-        URL.revokeObjectURL(image.previewUrl);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      void dictationRecorderRef.current?.cancel();
-      dictationRecorderRef.current = null;
-    };
-  }, []);
-
-  const clearPendingImages = useCallback(() => {
-    setPreviewIndex(null);
-    setPendingImages((current) => {
-      for (const image of current) {
-        URL.revokeObjectURL(image.previewUrl);
-      }
-      return [];
-    });
-  }, []);
-
   const clearComposerDraft = useCallback(() => {
     clearPendingImages();
     setReplySnippets([]);
@@ -1011,23 +526,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       textareaRef.current.style.height = "auto";
     }
   }, [clearPendingImages, closeCompletions, resetHistoryBrowsing]);
-
-  useEffect(() => {
-    if (followUpChoicesOpen && !canDraftFollowUp) {
-      setFollowUpChoicesOpen(false);
-    }
-  }, [canDraftFollowUp, followUpChoicesOpen]);
-
-  const removePendingImage = useCallback((imageId: string) => {
-    textareaRef.current?.focus();
-    setPendingImages((current) => {
-      const target = current.find((image) => image.id === imageId);
-      if (target) {
-        URL.revokeObjectURL(target.previewUrl);
-      }
-      return current.filter((image) => image.id !== imageId);
-    });
-  }, []);
 
   const openImagePicker = useCallback(() => {
     if (!composerInputAvailable || imagePickerRestriction) return;
@@ -1127,13 +625,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     [buildMessageText, canDraftFollowUp, clearComposerDraft, hasSnippets, input, liveSessionId, onSubmit, pendingImages],
   );
 
-  useEffect(() => {
-    if (!completionOpen) return;
-    completionItemRefs.current[completionSelectedIndex]?.scrollIntoView?.({
-      block: "nearest",
-    });
-  }, [completionItems, completionOpen, completionSelectedIndex]);
-
   const handleSubmit = async (event?: SyntheticEvent<HTMLFormElement, SubmitEvent>) => {
     event?.preventDefault();
     await submitValue(input);
@@ -1185,7 +676,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     await submitValue(currentText);
   }, [
     activeSlashCommand,
-    buildSlashReplacement,
     completionItems,
     completionMode,
     completionSelectedIndex,
@@ -1364,31 +854,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     [appendFiles, isShellMode],
   );
 
-  const completionListStatus = completionError ?? completionStatusMessage;
-  const showCompletionStatus =
-    completionListStatus !== null && completionItems.length > 0;
-  const showCompletionEmptyState =
-    completionItems.length === 0 &&
-    (completionLoading || completionError !== null || completionOpen);
-  const completionEmptyText = completionError ?? (completionLoading
-    ? completionStatusMessage ??
-      (completionMode === "slash"
-        ? "Searching commands..."
-        : completionMode === "skill"
-          ? "Searching skills..."
-          : "Searching files and agents...")
-    : completionStatusMessage ??
-      (completionMode === "slash"
-        ? "No matching commands"
-        : completionMode === "skill"
-          ? "No matching skills"
-          : "No matching files or agents"));
-  const completionLabel =
-    completionMode === "slash"
-      ? "Slash command suggestions"
-      : completionMode === "skill"
-        ? "Skill suggestions"
-        : "Workspace file and agent suggestions";
   const attachmentStatus =
     attachmentMessage ??
     (pendingImages.length > 0
@@ -1769,98 +1234,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         </div>
       ) : null}
 
-      {completionOpen ? (
-        <div
-          className={COMPLETIONS_PANEL_CLASS}
-          role="listbox"
-          aria-label={completionLabel}
-        >
-          {completionItems.length > 0 ? (
-            completionItems.map((item, index) => (
-              <Button
-                key={item.key}
-                ref={(element) => {
-                  completionItemRefs.current[index] = element;
-                }}
-                type="button"
-                variant={index === completionSelectedIndex ? "secondary" : "ghost"}
-                role="option"
-                aria-selected={index === completionSelectedIndex}
-                data-active={index === completionSelectedIndex ? "" : undefined}
-                className="h-auto min-h-8 w-full shrink-0 justify-between text-left"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  void applyCompletion(item);
-                }}
-              >
-                <span className="flex min-w-0 items-center">
-                  <span className="min-w-0 truncate font-mono text-xs">
-                    {item.kind === "slash"
-                      ? item.command.name
-                      : item.kind === "skill"
-                        ? `$${item.skill.name}`
-                        : item.kind === "agent"
-                          ? `@${item.agent.name} (agent)`
-                        : `@${item.mention.path}`}
-                    {item.kind === "slash" && item.command.description ? (
-                      <span className="font-sans font-normal text-muted-foreground">
-                        {` (${item.command.description})`}
-                      </span>
-                    ) : null}
-                    {item.kind === "skill" && item.skill.description ? (
-                      <span className="font-sans font-normal text-muted-foreground">
-                        {` (${item.skill.description})`}
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-                {item.kind === "mention" ? (
-                  <Badge
-                    variant={item.mention.kind === "image" ? "secondary" : "outline"}
-                    data-kind={item.mention.kind}
-                  >
-                    {item.mention.kind}
-                  </Badge>
-                ) : item.kind === "agent" ? (
-                  <Badge variant="outline" data-kind="agent">
-                    {item.agent.enabled === false ? "disabled agent" : "agent"}
-                  </Badge>
-                ) : item.kind === "skill" ? (
-                  <Badge variant="outline" data-kind="skill">
-                    {item.skill.enabled === false ? "disabled skill" : "skill"}
-                  </Badge>
-                ) : item.kind === "slash" ? (
-                  <Badge
-                    variant={
-                      item.command.kind === "local_command"
-                        ? "secondary"
-                        : item.command.kind === "command"
-                          ? "outline"
-                          : "warning"
-                    }
-                    data-kind={
-                      item.command.kind === "local_command"
-                        ? "built-in"
-                        : item.command.kind === "command"
-                          ? "project"
-                          : "extension"
-                    }
-                  >
-                    {slashCommandKindLabel(item.command.kind)}
-                  </Badge>
-                ) : null}
-              </Button>
-            ))
-          ) : showCompletionEmptyState ? (
-            <div className="shrink-0 p-3 text-xs text-muted-foreground">{completionEmptyText}</div>
-          ) : null}
-          {showCompletionStatus ? (
-            <div className="shrink-0 px-3 pb-2 text-xs text-muted-foreground">
-                {completionListStatus}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <ComposerCompletionList completions={completions} applyCompletion={applyCompletion} />
 
       {followUpChoicesOpen ? (
         <div

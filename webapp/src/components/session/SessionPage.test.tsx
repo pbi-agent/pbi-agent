@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { useTerminalStore } from "../terminal/terminalStore";
 import { SessionPage } from "./SessionPage";
 import { renderWithProviders } from "../../test/render";
 import { useLiveSessionEvents } from "../../hooks/useLiveSessionEvents";
@@ -979,6 +980,19 @@ describe("SessionPage", () => {
       await user.click(screen.getByRole("button", { name: `Close ${panel}` }));
       expect(screen.queryByTestId("session-files")).not.toBeInTheDocument();
       expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
+    }
+  });
+
+  it("handles repeated external terminal requests after switching panels", async () => {
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions/session-1");
+    await screen.findByRole("button", { name: "Open terminal" });
+    for (let request = 0; request < 2; request++) {
+      act(() => useTerminalStore.getState().setOpen(true));
+      expect(await screen.findByText("Terminal panel")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Open background tasks" }));
+      expect(screen.queryByText("Terminal panel")).not.toBeInTheDocument();
+      expect(useTerminalStore.getState().open).toBe(false);
     }
   });
 

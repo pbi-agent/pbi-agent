@@ -96,3 +96,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Split tests/test_openai_provider.py into 22 tests/openai_provider/ modules. All 111 cases passed in both orders; definition parity, Ruff and basedpyright passed. [verified 2026-12-20]
 - Split seven remaining Python suites into 62 feature modules. All 463 cases passed in both orders; definition parity, Ruff and basedpyright passed. [verified 2026-12-20]
 - Split SessionStore into storage/ mixins sharing one Database lock and connection; session_store.py remains the facade. Schema/API parity, concurrent round trip, wheel, static checks and Python suite (2,738 passed, 11 skipped) verified. [verified 2026-12-20]
+- Extracted timeline, session page and composer logic into 20 modules. Verified 1,117 web and 2,738 Python tests (11 skipped), static checks, bundle references and Chrome at 375/1100px. [verified 2026-12-20]
