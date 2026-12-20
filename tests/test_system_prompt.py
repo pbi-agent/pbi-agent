@@ -846,7 +846,18 @@ def test_interact_guidance_only_in_enabled_tool_usage_rules(tmp_path, monkeypatc
 
     assert "Use `interact`" not in default_prompt
     rules = ui_prompt.split("<tool_usage_rules>")[1].split("</tool_usage_rules>")[0]
-    assert 'Use `interact` with `mode="display"`' in rules
+    assert "<visual_markdown>" not in ui_prompt
+    for excluded in (set(), {"interact"}):
+        chat = get_system_prompt(
+            settings=Settings(allowed_tools=()),
+            excluded_tools=excluded,
+            chat_interface=True,
+        )
+        assert "<chat_interface>" in chat
+        assert chat.count("<visual_markdown>") == int(not excluded)
+        assert ('```visual\n{"kind":"kpi"' in chat) == (not excluded)
+        assert ("Use `interact`" in chat) == (not excluded)
+    assert 'mode="display"' in rules
     assert 'mode="input"' in rules
     assert "Use `interact`" not in get_system_prompt(excluded_tools={"interact"})
 

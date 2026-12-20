@@ -2395,6 +2395,7 @@ function TimelineTranscript({
                 >
                   <TimelineEntry
                     item={unit.item}
+                    streaming={sessionIsActive && latestItem?.itemId === unit.item.itemId}
                     evidence={evidence.get(unit.item.itemId)}
                     subAgentTitle={
                       unit.item.subAgentId

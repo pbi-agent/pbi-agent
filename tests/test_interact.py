@@ -147,12 +147,13 @@ def test_bad_display_component(field):
 def test_help_returns_valid_examples_without_prompting(topic):
     display = WebDisplay(publish_event=lambda *_: None)
     result = handle({"help": topic}, ToolContext(display=display))
-    form = InteractionForm.model_validate(result["example"])
-    assert form.mode == ("input" if topic in ("layout", "input") else "display")
-    if topic in ("changes", "preview"):
-        assert [field.kind for field in form.fields] == [topic]
-    if topic == "layout":
-        assert form.layout == "tabs"
+    if topic == "input":
+        assert InteractionForm.model_validate(result["example"]).mode == "input"
+    else:
+        from pbi_agent.models.visuals import EXAMPLES
+
+        assert result["example"] == EXAMPLES[topic]
+        assert "mode" not in result["example"]
     assert display.pending_question_prompt_payload() is None
 
 
@@ -408,3 +409,14 @@ def test_invalid_reports(field):
                 fields=[dict(field, id="demo", label="Demo")],
             )
         )
+
+
+def test_inline_examples_cover_all_display_fields():
+    from pbi_agent.models.forms import DISPLAY_KINDS
+    from pbi_agent.models.visuals import EXAMPLES
+
+    assert {
+        field["kind"]
+        for example in EXAMPLES.values()
+        for field in example.get("fields", [example])
+    } == DISPLAY_KINDS

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Protocol, get_args, runtime_checkable
 
 from pbi_agent.models.forms import ChangeStatus, FieldKind, InteractionForm
+from pbi_agent.models.visuals import EXAMPLES
 from pbi_agent.tools.types import ToolContext, ToolSpec
 
 
@@ -13,21 +14,8 @@ class FormDisplay(Protocol):
 
 _HELP = {
     "layout": {
-        "usage": "For input or display, group every field by name (up to six groups, first appearance order). Choose sections (default), tabs (at least two groups) or accordion. Optional columns 1-3 works with or without groups and stacks on narrow screens.",
-        "example": {
-            "title": "Project",
-            "layout": "tabs",
-            "columns": 2,
-            "fields": [
-                {"id": "name", "kind": "text", "label": "Name", "group": "Basics"},
-                {
-                    "id": "tests",
-                    "kind": "toggle",
-                    "label": "Run tests",
-                    "group": "Checks",
-                },
-            ],
-        },
+        "usage": "Inline visual: group every field by name (up to six groups, first appearance order). Choose sections (default), tabs (at least two groups) or accordion. Optional columns 1-3 works with or without groups and stacks on narrow screens.",
+        "example": EXAMPLES["layout"],
     },
     "input": {
         "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use 1-30 unique options for single or multi. A text field can suggest three options while accepting a custom answer. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
@@ -47,83 +35,26 @@ _HELP = {
         },
     },
     "display": {
-        "usage": "Read-only fields also work alongside inputs. Set default to note text, metric/KPI value or progress (0-100). KPI trend is signed percent. Tables: options = 1-30 unique headers, rows = 1-100 matching string rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,decimal string] rows, units in label; donut needs 2-6 nonnegative values with positive total. See help changes or preview for comparisons.",
-        "example": {
-            "mode": "display",
-            "title": "Tests",
-            "fields": [
-                {
-                    "id": "n",
-                    "kind": "kpi",
-                    "label": "Passed",
-                    "default": 30,
-                    "trend": 20,
-                },
-                {
-                    "id": "by",
-                    "kind": "bar",
-                    "label": "By suite",
-                    "rows": [["Unit", "20"], ["API", "10"]],
-                },
-            ],
-        },
+        "usage": "Inline visual JSON: one labeled field or 1-12 fields; title adds a dashboard card. No mode, IDs or selection. Use value for note, metric, kpi (trend signed %) or progress (0-100). Tables: headers = 1-30 unique names, rows = 1-100 matching string rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,number] rows; donut needs 2-6 nonnegative values with positive total. For interact calls use title, field IDs, default instead of value, options instead of headers and string cells.",
+        "example": EXAMPLES["display"],
     },
     "changes": {
-        "usage": "Use 1-30 items with title, before and after (added needs only after, removed only before). Include status and impact when supported. Max 200 characters per string. Optional before_label/after_label rename the states.",
-        "example": {
-            "mode": "display",
-            "title": "Scrolling",
-            "fields": [
-                {
-                    "id": "diff",
-                    "kind": "changes",
-                    "label": "New reply",
-                    "items": [
-                        {
-                            "title": "Prompt",
-                            "before": "Moves up",
-                            "after": "Stays anchored",
-                            "status": "improvement",
-                            "impact": "Easier to keep reading",
-                        }
-                    ],
-                }
-            ],
-        },
+        "usage": "Use 1-30 items with title, before and after (added needs only after, removed only before). Include status and impact when supported. Max 200 characters per string. Optional before_label/after_label rename the states. Status: improvement, regression, attention, unchanged, neutral, added or removed.",
+        "example": EXAMPLES["changes"],
     },
     "preview": {
         "usage": "Use 2-12 [step,before,after] rows. Newlines separate blocks; blank lines reserve space. Max 8 lines and 200 characters per cell. Optional before_label/after_label rename the states.",
-        "example": {
-            "mode": "display",
-            "title": "Scrolling",
-            "fields": [
-                {
-                    "id": "demo",
-                    "kind": "preview",
-                    "label": "Reply arrives",
-                    "rows": [
-                        ["Send", "History\nHistory\nPrompt", "Prompt\n\n"],
-                        ["Stream", "History\nPrompt\nReply", "Prompt\nReply\n"],
-                    ],
-                }
-            ],
-        },
+        "example": EXAMPLES["preview"],
     },
 }
 
 
 SPEC = ToolSpec(
     name="interact",
-    prompt_usage=(
-        'Use `interact` with `mode="display"` for rich reports; '
-        '`mode="input"` for necessary user choices. Keep simple answers plain.'
-    ),
+    prompt_usage='Use `interact` (mode="input") for necessary choices, mode="display" for standalone reports. Inline examples: send help alone.',
     description=(
-        "Send help alone or compact JSON with title and fields. "
-        "Input (default) waits; group questions, required unless false. Never request secrets. "
-        "Display is read-only; don't repeat it. Use tables for records, cards for alternatives, "
-        "changes items for before/after impacts, preview for layout steps. "
-        "default: note text, metric/KPI value, progress percent. Trend: signed %."
+        "Compact JSON: title and fields. Input waits; group questions, required unless false. Never request secrets. "
+        "Display is read-only; don't repeat it. Tool fields use default for values, options for headers, string cells."
     ),
     parameters_schema={
         "type": "object",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import platform
 import shutil
@@ -15,6 +16,7 @@ from pbi_agent.agent.reference_resolution import (
 )
 from pbi_agent.agent.skill_discovery import discover_project_skills
 from pbi_agent.agent.sub_agent_discovery import discover_project_sub_agents
+from pbi_agent.models.visuals import EXAMPLES
 from pbi_agent.tools.availability import effective_excluded_tool_names
 from pbi_agent.tools.registry import get_tool_specs
 
@@ -40,6 +42,19 @@ _CHAT_INTERFACE_PROMPT = """
 - External `https://` links open new browser tab.
 </chat_interface>
 """.strip()
+
+_VISUAL_MARKDOWN = """
+<visual_markdown>
+When clearer than prose, embed read-only JSON:
+```visual
+{example}
+```
+One field (kind,label) or {"columns":2,"fields":[...]}; omit IDs/mode.
+value: note/metric/kpi (trend %)/progress (0-100).
+rows: bar/line/donut [[label,number],...], table string rows + headers, cards [[id,title,description],...], preview [[step,before,after],...].
+changes: items [{title,before,after,impact,status}].
+</visual_markdown>
+""".strip().replace("{example}", json.dumps(EXAMPLES["prompt"], separators=(",", ":")))
 
 _MAX_FILE_BYTES = 1_000_000  # 1 MB
 _MONTH_ABBREVIATIONS = (
@@ -433,6 +448,8 @@ def get_system_prompt(
     )
     if chat_interface:
         prompt = f"{prompt}\n\n{_CHAT_INTERFACE_PROMPT}"
+        if "interact" in active_names:
+            prompt = f"{prompt}\n\n{_VISUAL_MARKDOWN}"
     if "shell" in active_names:
         prompt = _append_available_skills(
             prompt,

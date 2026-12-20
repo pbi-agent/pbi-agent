@@ -2819,6 +2819,7 @@ def test_run_session_loop_interactive_mode_allows_interact_with_prompt_rules(
     assert provider.excluded_tools == set()
     assert provider.request_instructions
     assert "Use `interact`" in str(provider.request_instructions[0])
+    assert "<visual_markdown>" in str(provider.request_instructions[0])
 
 
 def test_run_session_loop_explicit_disabled_skill_includes_skill_catalog(

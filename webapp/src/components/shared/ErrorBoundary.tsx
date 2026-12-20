@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "../ui/button";
 
-type Props = { children: ReactNode };
+type Props = { children: ReactNode; fallback?: ReactNode };
 type State = { error: Error | null };
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -17,6 +17,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render(): ReactNode {
     if (this.state.error) {
+      if (this.props.fallback !== undefined) return this.props.fallback;
       return (
         <div role="alert" className="flex flex-col items-start gap-3 p-6">
           <h2 className="text-lg font-semibold">Something went wrong</h2>

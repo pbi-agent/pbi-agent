@@ -12,6 +12,7 @@ import { SessionActionsContext } from "./sessionActions";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { sourceKey, type TurnEvidence } from "./turnEvidence";
 import { AnswerEvidence, SourcePreview } from "./AnswerEvidence";
+import { AnswerFence, AnswerSource } from "./AnswerFence";
 import { MarkdownContent, MarkdownLink } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
 import { parsePasteMessage } from "../../lib/pasteSnippets";
@@ -46,7 +47,7 @@ function AssistantImage({ src, alt, title }: { src?: string; alt?: string; title
   );
 }
 
-const assistantComponents = { img: AssistantImage };
+const assistantComponents = { img: AssistantImage, pre: AnswerFence };
 
 type RoleClass = "user" | "error" | "notice" | "debug" | "assistant";
 
@@ -259,6 +260,7 @@ export function TimelineEntry({
   item,
   subAgentTitle,
   subAgentStatus,
+  streaming = false,
   bare = false,
   closeSignal = null,
   onForkMessage,
@@ -266,6 +268,7 @@ export function TimelineEntry({
 }: {
   evidence?: TurnEvidence;
   item: TimelineItem;
+  streaming?: boolean;
   subAgentTitle?: string;
   subAgentStatus?: string;
   /**
@@ -425,11 +428,13 @@ export function TimelineEntry({
           onClick={item.role === "assistant" && openWorkspaceFileLink ? handleAssistantContentClick : undefined}
         >
           {item.markdown && roleClass !== "user" ? (
-            <MarkdownContent
-              content={item.content}
-              copyable={item.role === "assistant"}
-              components={item.role === "assistant" ? answerComponents : undefined}
-            />
+            <AnswerSource value={{ content: item.content, streaming }}>
+              <MarkdownContent
+                content={item.content}
+                copyable={item.role === "assistant"}
+                components={item.role === "assistant" ? answerComponents : undefined}
+              />
+            </AnswerSource>
           ) : (
             <UserMessageContent
               content={item.content}

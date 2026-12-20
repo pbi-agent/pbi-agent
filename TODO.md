@@ -1,3 +1,4 @@
-- [x] Add sessions list, show, search and JSON
-- [x] Document and validate CLI
-- [x] Fix forked session search ordering and test limited results
+- [x] Add assistant-only inline visuals and guidance
+- [x] Verify streaming, fallback, replay and rebuild bundle
+- [x] Independent visual prompt, syntax aliases, shared examples and token checks
+- [x] Gate visual prompt on Interactive mode

@@ -200,6 +200,18 @@ export const displayComponents = {
   table: ReportTable,
 };
 
+export function DisplayFields({ form }: { form: InteractionForm }) {
+  return (
+    <InteractionLayout form={form}>
+      {(field) => {
+        if (!Object.hasOwn(displayComponents, field.kind)) return null;
+        const Component = displayComponents[field.kind as keyof typeof displayComponents];
+        return <Component field={field} />;
+      }}
+    </InteractionLayout>
+  );
+}
+
 export function InteractionSurface({ form }: { form: InteractionForm }) {
   return (
     <Card className="@container my-2 min-w-0 wrap-anywhere">
@@ -208,13 +220,7 @@ export function InteractionSurface({ form }: { form: InteractionForm }) {
         {form.description && <CardDescription>{form.description}</CardDescription>}
       </CardHeader>
       <CardContent>
-        <InteractionLayout form={form}>
-          {(field) => {
-            if (!(field.kind in displayComponents)) return null;
-            const Component = displayComponents[field.kind as keyof typeof displayComponents];
-            return <Component field={field} />;
-          }}
-        </InteractionLayout>
+        <DisplayFields form={form} />
       </CardContent>
     </Card>
   );

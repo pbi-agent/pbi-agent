@@ -88,7 +88,7 @@ function languageFromCodeClass(className: string | undefined): string | undefine
   return undefined;
 }
 
-function codeFenceFromPreChildren(children: ReactNode): {
+export function codeFenceFromPreChildren(children: ReactNode): {
   language?: string;
   text: string;
 } {
@@ -264,7 +264,7 @@ function RunInTerminalButton({ command }: { command: string }) {
   );
 }
 
-function MarkdownCodeSnippet({
+export function MarkdownCodeSnippet({
   language,
   text,
 }: {

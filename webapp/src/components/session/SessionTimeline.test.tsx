@@ -53,6 +53,19 @@ describe("SessionTimeline", () => {
     navigateMock.mockReset();
   });
 
+  it("keeps an open visual pending before the active work placeholder until interrupted", () => {
+    const items: TimelineItem[] = [{
+      kind: "message", itemId: "partial", role: "assistant", markdown: true, content: '```visual\n{"kind":',
+    }];
+    const props = { items, subAgents: {}, connection: "connected" as const, waitMessage: null, itemsVersion: 1 };
+    const { rerender } = render(
+      <SessionTimeline {...props} processing={{ active: true, phase: "model_wait", message: null }} />,
+    );
+    expect(screen.getByRole("status", { name: "Preparing visual" })).toBeVisible();
+    rerender(<SessionTimeline {...props} processing={null} />);
+    expect(screen.getByText(/Visual unavailable/)).toBeVisible();
+  });
+
   it("shows the welcome screen for connected live sessions with no events yet", () => {
     render(
       <SessionTimeline

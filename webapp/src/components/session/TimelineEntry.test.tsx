@@ -506,3 +506,41 @@ it("renders pasted_text blocks of a user message as snippet cards instead of raw
   await screen.findByRole("dialog", { name: "Pasted text" });
   expect(screen.getByTestId("paste-snippet-full-text").textContent).toBe(pasted);
 });
+
+const visualMessage = (content: string): Extract<TimelineItem, { kind: "message" }> => ({
+  kind: "message", role: "assistant", itemId: "answer", markdown: true, content,
+});
+
+it("waits for the closing visual fence and keeps local table state while prose streams", async () => {
+  const start = 'Intro\n\n```visual\n{"kind":"table","label":"Checks","options":["Suite"],"rows":[["CLI"]]}';
+  const { rerender } = renderTimelineEntry(visualMessage(start), { streaming: true });
+  expect(screen.getByRole("status", { name: "Preparing visual" })).toBeVisible();
+  expect(screen.queryByText(/Checks/)).toBeNull();
+  const complete = start + "\n```";
+  rerender(<TimelineEntry item={visualMessage(complete)} streaming />);
+  fireEvent.click(await screen.findByRole("button", { name: "Card view" }));
+  rerender(<TimelineEntry item={visualMessage(complete + "\n\nConclusion")} />);
+  expect(screen.getByRole("button", { name: "Table view" })).toBeVisible();
+  expect(screen.getByText("Intro")).toBeVisible();
+  expect(screen.getByText("Conclusion")).toBeVisible();
+});
+
+it("renders multiple saved visual blocks and isolates invalid or interrupted source", async () => {
+  const content = [
+    '```visual\n{"kind":"kpi","label":"Passed","default":42}\n```',
+    '```visual\n{"kind":"text"}\n```',
+    '~~~visual\n{"title":"Build","fields":[{"kind":"progress","label":"Ready","default":85}]}\n~~~',
+    '```visual\n{"kind":"metric","label":"Incomplete","default":1}',
+  ].join("\n\n");
+  const { rerender } = renderTimelineEntry(visualMessage(content));
+  expect(await screen.findByText("Passed")).toBeVisible();
+  expect(screen.getByText("Build")).toBeVisible();
+  expect(screen.getByRole("progressbar", { name: "Ready" })).toBeVisible();
+  expect(screen.getAllByText(/Visual unavailable/)).toHaveLength(2);
+  expect(screen.queryByText("Incomplete")).toBeNull();
+  fireEvent.click(screen.getAllByText(/Visual unavailable/)[0]);
+  expect(screen.getByText('{"kind":"text"}')).toBeVisible();
+  rerender(<TimelineEntry item={{ ...visualMessage(content), role: "notice" }} />);
+  expect(screen.queryByText("Passed")).toBeNull();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+});

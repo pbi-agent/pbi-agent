@@ -87,3 +87,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Reduced interact definition + guidance from 923 to 594 o200k_base tokens; split changes/preview help. Validated all five examples and runtime limits; Python suite and static checks passed. [verified 2026-12-20]
 - Added sessions list/show/search with JSON and optional recorded tools; CLI and session store tests 673 passed, 2 skipped. Ruff and basedpyright passed. [verified 2026-12-20]
 - Fixed search ordering after forks; regression reproduced then passed. CLI/store tests 674 passed, 2 skipped; Ruff and basedpyright passed. [verified 2026-12-20]
+- Added assistant-only visual Markdown fences with shared read-only layouts, bounded validation and streaming fallback. Full Python suite, static checks, 1,094 web tests and bundle build passed. [verified 2026-12-20]
+- Web chat teaches visuals independently (+71 o200k_base tokens with interact, +134 without); shared examples, inline aliases and offline scoring. Python 2,735 passed/11 skipped, web 1,106 passed, static checks, bundle and wheel passed. [verified 2026-12-20]
+- Web chat now injects visual instructions only with interact active; prompt/session tests and Python static checks passed. [verified 2026-12-20]

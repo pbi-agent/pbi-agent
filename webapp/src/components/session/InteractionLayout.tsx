@@ -63,7 +63,7 @@ export function InteractionLayout({ form, children, ref }: {
     return (
       <Tabs value={tab} onValueChange={setTab}>
         <div className="overflow-x-auto">
-          <TabsList aria-label={form.title}>
+          <TabsList aria-label={form.title || "Visual sections"}>
             {entries.map(([name]) => <TabsTrigger key={name} value={name}>{name}</TabsTrigger>)}
           </TabsList>
         </div>
