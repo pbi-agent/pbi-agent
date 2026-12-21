@@ -1,3 +1,2 @@
-- [x] Install and verify HyperFrames via pbi-agent CLI
-- [x] Verify HyperFrames rendering with v0.74.0 Trends animation
-- [x] Remove telemetry instructions from workspace skills
+- [x] Fit line chart y-axis to data range (InteractionChart)
+- [x] Fit bar chart y-axis to data range too

@@ -82,22 +82,28 @@ function Cartesian({ series, active, inspect, line }: Omit<PlotProps, "points"> 
   const points = series[0].points;
   const paired = series.length === 2;
   const values = series.flatMap(({ points }) => points.map(point => point.value));
-  const low = Math.min(0, ...values);
-  const high = Math.max(0, ...values) || (low === 0 ? 1 : 0);
+  // Fit the axis to the data range so small variations stay visible; flat series keep zero.
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  // Bars need room past the range so the shortest one stays visible, without crossing zero.
+  const pad = line ? 0 : (max - min) / 10;
+  const low = min === max ? Math.min(0, min) : min > 0 ? Math.max(0, min - pad) : min;
+  const high = min === max ? Math.max(0, max) || (low === 0 ? 1 : 0) : max < 0 ? Math.min(0, max + pad) : max;
+  const base = Math.min(high, Math.max(low, 0));
   const step = 100 / points.length;
   const x = (i: number) => `${step * (i + 0.5)}%`;
-  const height = (value: number) => 90 * Math.abs(value) / (high - low);
+  const height = (value: number) => 90 * Math.abs(value - base) / (high - low);
   const y = (value: number) => `${5 + 90 * (high - value) / (high - low)}%`;
   return (
     <div className="flex gap-2">
       <div className="flex h-40 shrink-0 flex-col justify-between text-xs text-muted-foreground">
-        <span>{compactValue(high)}</span><span>{compactValue(low)}</span>
+        <span>{compactValue(+high.toPrecision(6))}</span><span>{compactValue(+low.toPrecision(6))}</span>
       </div>
       <div className={line ? "mx-1.5 min-w-0 flex-1" : "min-w-0 flex-1"}>
         <div className="relative">
           <svg className="h-40 w-full overflow-visible" aria-hidden="true">
             {["5%", "50%", "95%"].map((tick) => <line key={tick} x2="100%" y1={tick} y2={tick} stroke="var(--border)" />)}
-            <line x2="100%" y1={y(0)} y2={y(0)} stroke="var(--muted-foreground)" />
+            {low <= 0 && high >= 0 && <line x2="100%" y1={y(0)} y2={y(0)} stroke="var(--muted-foreground)" />}
             {series.map(({ name, points }, column) => (
               <g key={name} fill={colors[column]}>
                 {line && points.slice(1).map(({ value }, i) => (
@@ -108,14 +114,14 @@ function Cartesian({ series, active, inspect, line }: Omit<PlotProps, "points"> 
                   ? <circle key={i} cx={x(i)} cy={y(value)} r={(i === active ? 6 : 3) - column} />
                   : <rect key={i} x={`${step * (i + (paired ? 0.14 + column * 0.38 : 0.18))}%`}
                       width={`${step * (paired ? 0.34 : 0.64)}%`} rx="2"
-                      y={y(Math.max(value, 0))} height={`${height(value)}%`} opacity={i === active ? 1 : 0.65} />)}
+                      y={y(Math.max(value, base))} height={`${height(value)}%`} opacity={i === active ? 1 : 0.65} />)}
               </g>
             ))}
           </svg>
           {!line && !paired && <PlotLabels>
             {points.map(({ label, value, raw }) => {
               const inside = height(value) >= 16;
-              const above = value === 0 ? high >= -low : value < 0 ? inside : !inside;
+              const above = value === base ? high - base >= base - low : value < base ? inside : !inside;
               return (
                 <span key={label} className={`absolute top-(--bar-end) w-max max-w-full truncate rounded bg-background/90 px-1 font-medium ${above ? "-translate-y-full -mt-1" : "mt-1"}`}
                   style={{ "--bar-end": y(value) } as React.CSSProperties}>

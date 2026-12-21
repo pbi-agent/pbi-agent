@@ -67,6 +67,24 @@ it.each([["0", "0"], ["-5", "3.5"], ["-2", "-12"]])("scales signed and flat valu
   expect(isInteractionForm({ mode: "display", title: "Report", fields: [{ ...chart, kind: "donut", rows }] })).toBe(false);
 });
 
+it("fits line and bar axes to the data range", () => {
+  const rows = [["W1", "300"], ["W2", "400"], ["W3", "500"]];
+  const { unmount } = render(<InteractionSurface form={{ title: "Report", fields: [{ ...chart, kind: "line", rows }] }} />);
+  const figure = screen.getByRole("figure");
+  const circles = figure.querySelectorAll("circle");
+  expect([...circles].map(circle => circle.getAttribute("cy"))).toEqual(["95%", "50%", "5%"]);
+  expect(figure).toHaveTextContent("500300");
+  expect(figure.querySelector('line[stroke="var(--muted-foreground)"]')).toBeNull();
+  unmount();
+  render(<InteractionSurface form={{ title: "Report", fields: [{ ...chart, kind: "bar", rows }] }} />);
+  const bars = screen.getByRole("figure").querySelectorAll("rect");
+  expect(screen.getByRole("figure")).toHaveTextContent("500280");
+  expect(bars[2]).toHaveAttribute("height", "90%");
+  expect(parseFloat(bars[0].getAttribute("height")!)).toBeCloseTo(90 * 20 / 220);
+  expect(parseFloat(bars[0].getAttribute("y")!) + parseFloat(bars[0].getAttribute("height")!)).toBeCloseTo(95);
+  expect(screen.getByRole("figure").querySelector('line[stroke="var(--muted-foreground)"]')).toBeNull();
+});
+
 it("distinguishes rising, falling, flat and missing KPI trends", () => {
   const form: InteractionForm = { mode: "display", title: "KPIs", fields: [
     kpi, { ...kpi, id: "users", label: "Users", default: 300, trend: 3 },
