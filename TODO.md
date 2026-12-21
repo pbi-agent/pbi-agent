@@ -1,1 +1,2 @@
-- [x] Diagnose and fix web test failure (Node 26 `localStorage` shadows jsdom)
+- [x] Verify Codex reasoning summary default
+- [x] Disable reasoning summaries by default only for ChatGPT backend

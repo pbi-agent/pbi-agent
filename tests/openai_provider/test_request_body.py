@@ -58,7 +58,7 @@ def test_openai_build_request_body_uses_chatgpt_backend_contract() -> None:
     assert body["tool_choice"] == "auto"
     assert body["include"] == ["reasoning.encrypted_content"]
     assert body["prompt_cache_key"] == "session-123"
-    assert body["reasoning"] == {"effort": "xhigh", "summary": "auto"}
+    assert body["reasoning"] == {"effort": "xhigh"}
     assert body["input"] == [
         {"role": "developer", "content": "be concise"},
         {"role": "user", "content": "hello"},
@@ -152,7 +152,7 @@ def test_openai_build_request_body_does_not_send_reasoning_mode_to_chatgpt() -> 
         instructions="be concise",
     )
 
-    assert body["reasoning"] == {"effort": "xhigh", "summary": "auto"}
+    assert body["reasoning"] == {"effort": "xhigh"}
 
 
 def test_openai_build_request_body_omits_chatgpt_prompt_cache_key_without_session_id() -> (

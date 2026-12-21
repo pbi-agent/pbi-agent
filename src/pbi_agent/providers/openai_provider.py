@@ -471,9 +471,10 @@ class OpenAIProvider(Provider):
             "include": responses_include(request_options.include),
             "reasoning": {
                 "effort": self._settings.reasoning_effort,
-                "summary": "auto",
             },
         }
+        if not self._chatgpt_backend.enabled:
+            body["reasoning"]["summary"] = "auto"
         if self._settings.provider == "openai" and self._settings.reasoning_mode:
             body["reasoning"]["mode"] = self._settings.reasoning_mode
         if request_options.verbosity is not None:
