@@ -1,1 +1,1 @@
-- [x] Diagnose, fix and verify chat composer caret alignment.
+- [x] Use brain icon for memory tool calls.

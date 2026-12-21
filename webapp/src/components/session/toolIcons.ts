@@ -1,5 +1,6 @@
 import {
   BotIcon,
+  BrainIcon,
   GlobeIcon,
   ImageIcon,
   MessageCircleQuestionMarkIcon,
@@ -11,6 +12,7 @@ export const toolIcons = {
   interact: MessageCircleQuestionMarkIcon,
   ask_form: MessageCircleQuestionMarkIcon,
   ask_user: MessageCircleQuestionMarkIcon,
+  memory: BrainIcon,
   read_media: ImageIcon,
   read_web_url: GlobeIcon,
   shell: TerminalIcon,
