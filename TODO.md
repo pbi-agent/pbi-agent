@@ -1,2 +1,1 @@
-- [x] Keep chat input focused after sending and test
-- [x] Preserve focus moved elsewhere during submission
+- [x] Increase main chat tool preview height and validate.

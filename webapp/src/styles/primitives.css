@@ -294,3 +294,12 @@
 [data-working-items]:not([data-fully-expanded]) {
   max-height: min(11rem, 60cqh);
 }
+
+/* Give open tools room for both the command and its output. */
+[data-session-scroll-area] [data-working-items]:not([data-fully-expanded]):has([data-working-trigger="tool"][aria-expanded="true"]) {
+  max-height: 85cqh;
+}
+
+[data-session-scroll-area] [data-working-items] [data-tool-section] [data-code-block] {
+  max-height: 60cqh;
+}

@@ -49,3 +49,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - ChatGPT backend omits reasoning.summary (Codex none); direct OpenAI keeps auto. 114 provider tests, Ruff, basedpyright and diff quality gate passed. [verified 2026-12-21]
 - Composer restores focus after successful sends when editable, including queued follow-ups. Added Enter and click coverage; lint, typecheck, web build and diff quality gate passed. [verified 2026-12-21]
 - Composer only restores lost or Send-button focus. Queued follow-up regression test reproduced search focus theft before the guard. [verified 2026-12-21]
+- Open chat tools can use 85% of the chat area and output 60%. Verified compiled CSS heights in headless Chrome; web build and diff quality gate passed. [verified 2026-12-21]
