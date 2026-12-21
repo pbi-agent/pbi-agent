@@ -61,7 +61,7 @@ function renderComposer(
   return { onSubmit, onTranscribeDictation, onEnhancePrompt, ...renderResult };
 }
 
-function renderSubmittingComposer() {
+function renderSubmittingComposer(allowFollowUp = false) {
   let resolveSubmit: (() => void) | null = null;
   type SubmitPayload = { text: string; images: File[] };
   const onSubmit: ReturnType<typeof vi.fn<(payload: SubmitPayload) => Promise<void>>> =
@@ -73,9 +73,12 @@ function renderSubmittingComposer() {
 
   function Harness() {
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [processing, setProcessing] = useState(false);
     return (
       <Composer
-        inputEnabled
+        isProcessing={processing}
+        inputEnabled={!processing}
+        canQueueFollowUp={allowFollowUp}
         sessionEnded={false}
         liveSessionId="live-1"
         supportsImageInputs
@@ -85,6 +88,7 @@ function renderSubmittingComposer() {
           setIsSubmitting(true);
           try {
             await onSubmit(payload);
+            setProcessing(allowFollowUp);
           } finally {
             setIsSubmitting(false);
           }
@@ -324,6 +328,7 @@ describe("Composer", () => {
     await user.type(screen.getByRole("textbox", { name: "Message" }), "send me");
     await user.click(screen.getByRole("button", { name: "Send message" }));
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(""));
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
     first.unmount();
 
     renderComposer();
@@ -1103,6 +1108,21 @@ describe("Composer", () => {
     });
   });
 
+  it("lets the user type a follow-up immediately after sending with Enter", async () => {
+    const user = userEvent.setup();
+    const { resolveSubmit } = renderSubmittingComposer(true);
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    await user.type(textbox, "first{enter}");
+    expect(textbox).toBeDisabled();
+    textbox.blur();
+    resolveSubmit();
+
+    await waitFor(() => expect(textbox).toHaveFocus());
+    expect(textbox).toHaveAttribute("placeholder", "Send a follow-up...");
+    await user.keyboard("second");
+    expect(textbox).toHaveValue("second");
+  });
+
   it("shows a processing rail when the composer is locked by an active turn", () => {
     const { container } = renderComposer({
       inputEnabled: false,
@@ -1212,6 +1232,32 @@ describe("Composer", () => {
       images: [],
       followUpDelivery: "checkpoint",
     }));
+  });
+
+  it("keeps focus in search when a queued follow-up finishes submitting", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    const { onSubmit } = renderComposer({
+      inputEnabled: false,
+      isProcessing: true,
+      canQueueFollowUp: true,
+    });
+    onSubmit.mockReturnValueOnce(pending);
+    renderWithProviders(<input type="search" aria-label="File search" />);
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    const search = screen.getByRole("searchbox", { name: "File search" });
+
+    await user.type(textbox, "follow-up{enter}{enter}");
+    expect(onSubmit).toHaveBeenCalledOnce();
+    await user.click(search);
+    await act(async () => {
+      finish();
+      await pending;
+    });
+
+    expect(textbox).toHaveValue("");
+    expect(search).toHaveFocus();
   });
 
   it("navigates follow-up timing choices with arrow keys", async () => {
@@ -1401,6 +1447,7 @@ describe("Composer", () => {
       followUpDelivery: "after_finish",
     }));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
   });
 
   it("blocks bang-prefixed queued manual follow-ups while processing", async () => {

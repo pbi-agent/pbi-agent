@@ -1,2 +1,2 @@
-- [x] Verify Codex reasoning summary default
-- [x] Disable reasoning summaries by default only for ChatGPT backend
+- [x] Keep chat input focused after sending and test
+- [x] Preserve focus moved elsewhere during submission

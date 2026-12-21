@@ -48,19 +48,20 @@ export function useComposerSubmission(
   const refocusAfterSubmitRef = useRef(false);
   if (followUpChoicesOpen && !canDraftFollowUp) setFollowUpChoicesOpen(false);
 
+  // A send may leave the input enabled or unlock it later for follow-ups.
   useEffect(() => {
-    if (!refocusAfterSubmitRef.current || !canSend) {
-      return undefined;
-    }
-
+    if (!refocusAfterSubmitRef.current || !editor.composerInputAvailable) return;
     refocusAfterSubmitRef.current = false;
-    const animationFrame = window.requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-    });
-    return () => window.cancelAnimationFrame(animationFrame);
-  }, [canSend, textareaRef]);
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const active = document.activeElement;
+    const sendButtonFocused = active instanceof HTMLButtonElement &&
+      active.type === "submit" && active.form === textarea.form;
+    if (!active || active === document.body || sendButtonFocused) textarea.focus();
+  });
 
   const clearComposerDraft = useCallback(() => {
+    refocusAfterSubmitRef.current = true;
     clearPendingImages();
     setReplySnippets([]);
     setPasteSnippets([]);
@@ -106,14 +107,12 @@ export function useComposerSubmission(
       }
 
       try {
-        refocusAfterSubmitRef.current = true;
         await onSubmit({
           text: buildMessageText(trimmed),
           images: pendingImages.map((image) => image.file),
         });
         clearComposerDraft();
       } catch (error) {
-        refocusAfterSubmitRef.current = false;
         setAttachmentMessage(
           error instanceof Error ? error.message : "Unable to send the message.",
         );
