@@ -1,1 +1,1 @@
-- [x] Diagnose and preserve cross-turn tool replay
+- [x] Align background task summaries on one line

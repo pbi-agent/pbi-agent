@@ -37,7 +37,7 @@ const ENTER_CLASS_NAME = "motion-safe:animate-in motion-safe:fade-in motion-safe
 const ROW_CLASS_NAME = "flex min-w-0 items-center gap-2 px-3";
 
 const ROW_BUTTON_CLASS_NAME =
-  "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-sm text-left outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default";
+  "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default";
 
 const OUTCOME_VARIANT = {
   failed: "failed",
@@ -103,7 +103,7 @@ function OutcomeBadge({ task }: { task: BackgroundTask }) {
       ? ` · exit ${task.exit_code}`
       : "";
   return (
-    <span className={ENTER_CLASS_NAME}>
+    <span className={cn("flex", ENTER_CLASS_NAME)}>
       <Badge variant={OUTCOME_VARIANT[task.status]} size="meta" data-task-outcome={task.status}>
         {OUTCOME_LABEL[task.status]}
         {exit}
@@ -300,7 +300,7 @@ export function BackgroundTasksPanel({
     ) : null;
 
   const renderDuration = (task: BackgroundTask) => (
-    <span className="shrink-0 text-xs text-muted-foreground tabular-nums" data-task-duration="">
+    <span className="shrink-0 text-xs text-muted-foreground tabular-nums whitespace-nowrap" data-task-duration="">
       {formatElapsed(elapsedFor(task))}
     </span>
   );
@@ -311,36 +311,34 @@ export function BackgroundTasksPanel({
     const agentId = task.kind === "sub_agent" ? task.sub_agent_id : null;
     const summary = (
       <>
-        <span className="flex w-full min-w-0 items-center gap-2">
-          {agentId ? (
-            <BotIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRightIcon
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform data-[open=true]:rotate-90"
-              data-open={isOpen ? "true" : "false"}
-            />
-          )}
-          {task.intent || agentId ? (
-            <span className="min-w-0 flex-1 truncate text-sm" title={task.command}>
-              {title}
-            </span>
-          ) : (
-            <code className="min-w-0 flex-1 truncate font-mono text-xs" title={task.command}>
-              {task.command}
-            </code>
-          )}
-          {renderDuration(task)}
-        </span>
-        <span className="flex flex-wrap items-center gap-1 pl-5 empty:hidden">
+        {agentId ? (
+          <BotIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+        ) : (
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform data-[open=true]:rotate-90"
+            data-open={isOpen ? "true" : "false"}
+          />
+        )}
+        {task.intent || agentId ? (
+          <span className="min-w-0 flex-1 truncate text-sm" title={task.command}>
+            {title}
+          </span>
+        ) : (
+          <code className="min-w-0 flex-1 truncate font-mono text-xs" title={task.command}>
+            {task.command}
+          </code>
+        )}
+        <span className="flex shrink-0 items-center gap-1 empty:hidden">
           <ModeBadge task={task} />
           <OutcomeBadge task={task} />
           {isPinned(task) && task.status === "completed" ? (
-            <span className={ENTER_CLASS_NAME}>
+            <span className={cn("flex", ENTER_CLASS_NAME)}>
               <Badge variant="completed" size="meta">Completed</Badge>
             </span>
           ) : null}
         </span>
+        {renderDuration(task)}
       </>
     );
     return (
