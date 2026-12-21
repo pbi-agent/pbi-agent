@@ -1,5 +1,5 @@
 import { PlusIcon } from "lucide-react";
-import { forwardRef, useCallback, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
+import { forwardRef, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
 import { cn } from "../../lib/utils";
 import type { QueuedFollowUp } from "../../types";
 import { Badge } from "../ui/badge";
@@ -387,23 +387,39 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
   } = editor;
   const { isShellMode, highlightSegments } = editor.suggestions;
 
+  const hasHighlights = highlightSegments.some((segment) => segment.kind !== "text");
+
+  useLayoutEffect(() => {
+    if (hasHighlights) syncHighlightScroll();
+  }, [hasHighlights, input, syncHighlightScroll]);
+
   return (
-    <div className="relative flex w-full min-w-0 [&_textarea]:text-transparent [&_textarea]:caret-foreground [&_textarea]:wrap-anywhere [&_textarea]:selection:bg-primary/25">
-      <div
-        ref={highlightRef}
-        className="pointer-events-none absolute inset-0 overflow-hidden px-2.5 py-2 text-base whitespace-pre-wrap wrap-anywhere text-foreground md:text-sm"
-        aria-hidden="true"
-      >
-        {highlightSegments.map((segment, index) => (
-          <span
-            key={`highlight-${index}`}
-            data-highlight={segment.kind === "text" ? undefined : segment.kind}
-            className={segment.kind === "text" ? undefined : HIGHLIGHT_COLORS[segment.kind]}
-          >
-            {segment.text}
-          </span>
-        ))}
-      </div>
+    <div
+      className={cn(
+        "relative flex w-full min-w-0 [&_textarea]:wrap-anywhere [&_textarea]:selection:bg-primary/25 [&_textarea]:transition-none",
+        hasHighlights && "[&_textarea]:text-transparent [&_textarea]:caret-foreground",
+      )}
+    >
+      {hasHighlights && (
+        <div
+          ref={highlightRef}
+          data-component="composer-highlights"
+          className="pointer-events-none absolute inset-0 overflow-hidden px-2.5 py-2 text-base whitespace-pre-wrap wrap-anywhere text-foreground md:text-sm"
+          aria-hidden="true"
+        >
+          {highlightSegments.map((segment, index) => (
+            <span
+              key={`highlight-${index}`}
+              data-highlight={segment.kind === "text" ? undefined : segment.kind}
+              className={segment.kind === "text" ? undefined : HIGHLIGHT_COLORS[segment.kind]}
+            >
+              {segment.text}
+            </span>
+          ))}
+          {/* Unlike a textarea, pre-wrap collapses the final empty line. */}
+          {input.endsWith("\n") && "\u200b"}
+        </div>
+      )}
       <InputGroupTextarea
         ref={textareaRef}
         name="message"

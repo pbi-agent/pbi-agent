@@ -286,6 +286,11 @@
   }
 }
 
+/* The default span leading adds a pixel per desktop line relative to the textarea. */
+[data-component="composer-highlights"] > span {
+  line-height: inherit;
+}
+
 /* Constrain the five-row trace to the space left by the composer and panels. */
 [data-session-scroll-area] {
   container-type: size;

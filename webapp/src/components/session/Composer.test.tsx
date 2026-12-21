@@ -213,6 +213,28 @@ describe("Composer", () => {
     }
   });
 
+  it("uses native text for plain drafts and aligns the highlight layer while scrolling", () => {
+    renderComposer();
+    const input = screen.getByRole("textbox");
+    const draft = "line\n".repeat(15);
+    fireEvent.change(input, { target: { value: draft } });
+    expect(input.parentElement).not.toHaveClass("[&_textarea]:text-transparent");
+
+    Object.defineProperties(input, { offsetWidth: { value: 500 }, clientWidth: { value: 484 } });
+    fireEvent.change(input, { target: { value: `/help\n${draft}` } });
+    expect(input.parentElement).toHaveClass("[&_textarea]:text-transparent");
+    const mirror = input.previousElementSibling;
+    expect(mirror).toHaveAttribute("data-component", "composer-highlights");
+    expect(mirror?.textContent).toBe(`/help\n${draft}\u200b`);
+    expect(mirror).toHaveStyle({ right: "16px" });
+    fireEvent.scroll(input, { target: { scrollTop: 100 } });
+    expect(mirror?.scrollTop).toBe(100);
+
+    fireEvent.change(input, { target: { value: draft } });
+    expect(input.parentElement).not.toHaveClass("[&_textarea]:text-transparent");
+    expect(mirror).not.toBeInTheDocument();
+  });
+
   it("highlights file and skill tags inside the message input only after validation", async () => {
     vi.mocked(searchSkillMentions).mockResolvedValue({
       items: [{ name: "compress", description: "Compress", path: ".agents/skills/compress/SKILL.md" }],

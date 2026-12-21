@@ -78,13 +78,12 @@ export function useComposerEditor({
 
   const syncHighlightScroll = useCallback(() => {
     if (!textareaRef.current || !highlightRef.current) return;
+    // Exclude the native scrollbar from the mirror's wrapping width.
+    const gutter = textareaRef.current.offsetWidth - textareaRef.current.clientWidth;
+    highlightRef.current.style.right = `${gutter}px`;
     highlightRef.current.scrollTop = textareaRef.current.scrollTop;
     highlightRef.current.scrollLeft = textareaRef.current.scrollLeft;
   }, []);
-
-  useEffect(() => {
-    syncHighlightScroll();
-  }, [input, syncHighlightScroll]);
 
   useEffect(() => {
     setComposerDraft(input);
