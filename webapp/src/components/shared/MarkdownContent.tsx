@@ -2,6 +2,7 @@ import {
   Children,
   createContext,
   isValidElement,
+  memo,
   useContext,
   useMemo,
   type ReactElement,
@@ -267,11 +268,13 @@ function RunInTerminalButton({ command }: { command: string }) {
 export function MarkdownCodeSnippet({
   language,
   text,
+  streaming = false,
 }: {
   language?: string;
   text: string;
+  streaming?: boolean;
 }) {
-  const source = <CodeBlock value={text} language={language} variant="markdown" />;
+  const source = <CodeBlock value={text} language={streaming ? undefined : language} variant="markdown" />;
   const languageLabel = language ?? "text";
   const runnable = language !== undefined && SHELL_SNIPPET_LANGUAGES.has(language);
   return (
@@ -297,7 +300,7 @@ export function MarkdownCodeSnippet({
             </div>
           ) : null}
         </div>
-        {language === "mermaid" ? <MermaidDiagram text={text}>{source}</MermaidDiagram> : source}
+        {!streaming && language === "mermaid" ? <MermaidDiagram text={text}>{source}</MermaidDiagram> : source}
       </div>
     </CopyableSnippet>
   );
@@ -448,7 +451,7 @@ const copyableMarkdownComponents: Components = {
 
 const GFM_PLUGINS: PluggableList = [remarkGfm];
 
-export function MarkdownContent({
+export const MarkdownContent = memo(function MarkdownContent({
   content,
   copyable = false,
   remarkPlugins,
@@ -475,4 +478,4 @@ export function MarkdownContent({
       {content}
     </ReactMarkdown>
   );
-}
+});

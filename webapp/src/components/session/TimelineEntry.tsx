@@ -1,4 +1,4 @@
-import { useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
 import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
 import type { ImageAttachment, TimelineItem, TimelineMessageItem } from "../../types";
 import { Button } from "../ui/button";
@@ -47,7 +47,20 @@ function AssistantImage({ src, alt, title }: { src?: string; alt?: string; title
   );
 }
 
-const assistantComponents = { img: AssistantImage, pre: AnswerFence };
+const CitationSources = createContext<TurnEvidence["sources"] | undefined>(undefined);
+
+function AssistantLink({ href, children, title }: { href?: string; children?: ReactNode; title?: string }) {
+  const source = useContext(CitationSources)?.get(sourceKey(href) ?? "");
+  if (!source) return <MarkdownLink href={href} title={title}>{children}</MarkdownLink>;
+  return (
+    <SourcePreview source={source}>
+      <a href={href} title={title} target="_blank" rel="noopener noreferrer" data-inline-citation
+        className="text-usage-blue underline decoration-dotted underline-offset-4 hover:decoration-solid">{children}</a>
+    </SourcePreview>
+  );
+}
+
+const assistantComponents = { img: AssistantImage, pre: AnswerFence, a: AssistantLink };
 
 type RoleClass = "user" | "error" | "notice" | "debug" | "assistant";
 
@@ -329,19 +342,6 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
   subAgentBanner: ReactNode;
   onForkMessage?: (messageId: string) => void;
 }) {
-  const answerComponents = evidence?.sources.size ? {
-    ...assistantComponents,
-    a({ href, children, title }: { href?: string; children?: ReactNode; title?: string }) {
-      const source = evidence.sources.get(sourceKey(href) ?? "");
-      if (!source) return <MarkdownLink href={href} title={title}>{children}</MarkdownLink>;
-      return (
-        <SourcePreview source={source}>
-          <a href={href} title={title} target="_blank" rel="noopener noreferrer" data-inline-citation
-            className="text-usage-blue underline decoration-dotted underline-offset-4 hover:decoration-solid">{children}</a>
-        </SourcePreview>
-      );
-    },
-  } : assistantComponents;
   const openWorkspaceFileLink = useContext(OpenWorkspaceFileLinkContext);
   const handleAssistantContentClick = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0
@@ -385,11 +385,13 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
       >
         {item.markdown && entryRole !== "user" ? (
           <AnswerSource value={{ content: item.content, streaming }}>
-            <MarkdownContent
-              content={item.content}
-              copyable={item.role === "assistant"}
-              components={item.role === "assistant" ? answerComponents : undefined}
-            />
+            <CitationSources value={evidence?.sources}>
+              <MarkdownContent
+                content={item.content}
+                copyable={item.role === "assistant"}
+                components={item.role === "assistant" ? assistantComponents : undefined}
+              />
+            </CitationSources>
           </AnswerSource>
         ) : (
           <UserMessageContent

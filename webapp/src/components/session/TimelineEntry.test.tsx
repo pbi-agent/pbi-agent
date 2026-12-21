@@ -511,6 +511,34 @@ const visualMessage = (content: string): Extract<TimelineItem, { kind: "message"
   kind: "message", role: "assistant", itemId: "answer", markdown: true, content,
 });
 
+it("keeps citation links mounted and highlights only closed code while streaming", () => {
+  const url = "https://example.com/";
+  const evidence = { sources: new Map([[url, { url, title: "Documentation", snippet: "", domain: "example.com" }]]), files: new Set<string>() };
+  const start = `[Docs](${url})\n\n~~~python\nprint`;
+  const { rerender } = renderTimelineEntry(visualMessage(start), { streaming: true, evidence });
+  const link = screen.getByText("Docs");
+  const code = start + "(42)";
+  rerender(<TimelineEntry item={visualMessage(code)} evidence={evidence} streaming />);
+  expect(screen.getByText("Docs")).toBe(link);
+  expect(screen.getByText("print(42)")).toBeVisible();
+  expect(highlightCodeMock).not.toHaveBeenCalled();
+  rerender(<TimelineEntry item={visualMessage(code + "\n~~~")} evidence={evidence} streaming />);
+  expect(highlightCodeMock).toHaveBeenCalledWith("print(42)", "python");
+});
+
+it.each(["    ~~~", "\t~~~", "> ~~~"])("keeps streaming when %j is code content", (line) => {
+  const code = `~~~python\nprint(42)\n${line}`;
+  const { rerender } = renderTimelineEntry(visualMessage(code), { streaming: true });
+  expect(highlightCodeMock).not.toHaveBeenCalled();
+  rerender(<TimelineEntry item={visualMessage(code + "\n   ~~~~")} streaming />);
+  expect(highlightCodeMock).toHaveBeenCalledWith(`print(42)\n${line}`, "python");
+});
+
+it("highlights explicitly closed code inside a streaming blockquote", () => {
+  renderTimelineEntry(visualMessage("> ```python\n> print(42)\n> ```"), { streaming: true });
+  expect(highlightCodeMock).toHaveBeenCalledWith("print(42)", "python");
+});
+
 it("waits for the closing visual fence and keeps local table state while prose streams", async () => {
   const start = 'Intro\n\n```visual\n{"kind":"table","label":"Checks","options":["Suite"],"rows":[["CLI"]]}';
   const { rerender } = renderTimelineEntry(visualMessage(start), { streaming: true });

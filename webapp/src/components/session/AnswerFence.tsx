@@ -8,19 +8,23 @@ import { Skeleton } from "../ui/skeleton";
 const VisualBlock = lazy(() => import("./VisualBlock"));
 export const AnswerSource = createContext({ content: "", streaming: false });
 
-// CommonMark treats EOF as an implicit closing fence, including mid-stream.
-function explicitlyClosed(block: string) {
-  const marker = /^(`{3,}|~{3,})/.exec(block)?.[1];
-  const last = block.slice(block.lastIndexOf("\n") + 1).replace(/^[ >\t]+/, "").trimEnd();
-  return !!marker && last.startsWith(marker) && /^(`+|~+)$/.test(last);
+// A real closer occupies a source line omitted from the parsed code. Let
+// CommonMark decide indentation and container prefixes rather than stripping them.
+function explicitlyClosed(block: string, text: string, lineSpan: number) {
+  if (!/^(`{3,}|~{3,})/.test(block) || !/(`{3}|~{3})[ \t]*$/.test(block)) return false;
+  const codeLines = text ? text.split(/\r\n?|\n/).length : 0;
+  return lineSpan === codeLines + 1;
 }
 
 export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) => {
   const { content, streaming } = useContext(AnswerSource);
   const { language, text } = codeFenceFromPreChildren(children);
-  if (language !== "visual") return <MarkdownCodeSnippet language={language} text={text} />;
   const block = content.slice(node?.position?.start.offset, node?.position?.end.offset);
-  const closed = explicitlyClosed(block);
+  const position = node?.position;
+  const closed = position && explicitlyClosed(block, text, position.end.line - position.start.line);
+  if (language !== "visual") {
+    return <MarkdownCodeSnippet language={language} text={text} streaming={streaming && !closed} />;
+  }
   const loading = <Skeleton className="my-3 h-24" role="status" aria-label="Preparing visual" />;
   if (!closed && streaming) return loading;
   const fallback = <VisualSource text={text} invalid />;

@@ -7,7 +7,30 @@ import type { TimelineItem } from "../../types";
 describe("SessionTimeline", () => {
   setupSessionTimeline();
 
-  it("keeps an open visual pending before the active work placeholder until interrupted", () => {
+  it("keeps tool history but omits trailing Working while the assistant streams", () => {
+    const tools: TimelineItem = {
+      kind: "tool_group", itemId: "tools", label: "Tools", status: "completed",
+      items: [{ text: "check", metadata: { tool_name: "shell" } }],
+    };
+    const view = (content: string, resumed = false) => (
+      <SessionTimeline
+        items={[tools, { kind: "message", itemId: "answer", role: "assistant", content, markdown: true },
+          ...(resumed ? [{ ...tools, itemId: "more" }] : [])]}
+        processing={{ active: true, phase: "model_wait", message: null }}
+        subAgents={{}} connection="connected" waitMessage={null} itemsVersion={content.length + Number(resumed)}
+      />
+    );
+    const { rerender } = render(view("First"));
+    const history = screen.getByRole("button", { name: /Working 1 shell/ });
+    const paragraph = screen.getByText("First");
+    rerender(view("First chunk"));
+    expect(screen.getByText("First chunk")).toBe(paragraph);
+    expect(screen.getByRole("button", { name: /Working/ })).toBe(history);
+    rerender(view("First chunk", true));
+    expect(screen.getAllByRole("button", { name: /Working/ })).toHaveLength(2);
+  });
+
+  it("keeps an open visual pending until interrupted", () => {
     const items: TimelineItem[] = [{
       kind: "message", itemId: "partial", role: "assistant", markdown: true, content: '```visual\n{"kind":',
     }];

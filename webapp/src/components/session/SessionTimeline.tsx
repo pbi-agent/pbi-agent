@@ -168,6 +168,8 @@ function useTranscriptUnits(
   const renderUnits = useMemo(() => {
     if (!sessionIsActive) return baseRenderUnits;
     const last = baseRenderUnits[baseRenderUnits.length - 1];
+    // The live answer is itself the activity indicator until real work resumes.
+    if (last?.kind === "message" && last.item.role === "assistant") return baseRenderUnits;
     if (last?.kind === "work_run") {
       if (!shouldUseActivePlaceholderKey(last)) return baseRenderUnits;
       return [

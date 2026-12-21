@@ -1,1 +1,2 @@
-- [x] Align background task summaries on one line
+- [x] Diagnose and fix streaming flicker and hide trailing Working during output
+- [x] Review premature streaming highlighting and defer until CommonMark closes the fence
