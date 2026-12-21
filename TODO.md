@@ -1,2 +1,1 @@
-- [x] Fit line chart y-axis to data range (InteractionChart)
-- [x] Fit bar chart y-axis to data range too
+- [x] Diagnose and fix web test failure (Node 26 `localStorage` shadows jsdom)
