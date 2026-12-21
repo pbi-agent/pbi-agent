@@ -1,0 +1,220 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PinIcon, Trash2Icon } from "lucide-react";
+import { changePersonalMemory, fetchPersonalMemory } from "../../api";
+import type { MemoryChange, PersonalMemory } from "../../api-types.generated";
+import { Alert, AlertDescription } from "../ui/alert";
+import { Button } from "../ui/button";
+import { Field, FieldLabel } from "../ui/field";
+import { FormDialog } from "../ui/form-dialog";
+import { Input } from "../ui/input";
+import { Switch } from "../ui/switch";
+import { Textarea } from "../ui/textarea";
+import { SettingsPanel } from "./settings-layout";
+
+type DialogState = {
+  action: "add" | "update" | "delete" | "clear";
+  entry?: PersonalMemory;
+};
+const queryKey = ["personal-memory"];
+
+export function PersonalMemoryPanel() {
+  const client = useQueryClient();
+  const { data, error } = useQuery({
+    queryKey,
+    queryFn: fetchPersonalMemory,
+    gcTime: 0,
+  });
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const save = useMutation({
+    mutationFn: changePersonalMemory,
+    onSuccess: (state) => {
+      client.setQueryData(queryKey, state);
+      setDialog(null);
+    },
+    onError: () => void client.invalidateQueries({ queryKey }),
+  });
+  function open(next: DialogState | null) {
+    save.reset();
+    setDialog(next);
+  }
+  const message = error?.message ?? save.error?.message;
+  return (
+    <SettingsPanel
+      title="Personal memory"
+      description="Automatically learn preferences and send saved memories to the model across projects. Turning this off keeps your entries."
+      actions={
+        data && (
+          <Switch
+            aria-label="Personal memory"
+            checked={data.enabled}
+            disabled={save.isPending}
+            onCheckedChange={(enabled) => save.mutate({ action: "settings", enabled })}
+          />
+        )
+      }
+    >
+      {!dialog && message && (
+        <Alert variant="destructive">
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      )}
+      {data && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            Saved memories ({data.entries.length}/50)
+            <Button
+              size="sm"
+              disabled={save.isPending || data.entries.length >= 50}
+              onClick={() => open({ action: "add" })}
+            >
+              Add memory
+            </Button>
+          </div>
+          {data.entries.map((entry) => (
+            <div key={entry.id} className="flex flex-col gap-1">
+              <div className="break-words">{entry.content}</div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-auto text-sm text-muted-foreground">
+                  {entry.category.replaceAll("_", " ")} · {entry.source}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={save.isPending}
+                  aria-pressed={entry.pinned}
+                  onClick={() =>
+                    save.mutate({
+                      action: "update",
+                      id: entry.id,
+                      updated_at: entry.updated_at,
+                      pinned: !entry.pinned,
+                    })
+                  }
+                >
+                  {entry.pinned && <PinIcon data-icon="inline-start" />}
+                  {entry.pinned ? "Unpin" : "Pin"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={save.isPending}
+                  onClick={() => open({ action: "update", entry })}
+                >
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={save.isPending}
+                  onClick={() => open({ action: "delete", entry })}
+                >
+                  <Trash2Icon data-icon="inline-start" />
+                  Delete
+                </Button>
+              </div>
+            </div>
+          ))}
+          {!!data.entries.length && (
+            <Button
+              variant="outline"
+              disabled={save.isPending}
+              onClick={() => open({ action: "clear" })}
+            >
+              Clear all memories
+            </Button>
+          )}
+        </>
+      )}
+      {dialog && (
+        <MemoryDialog
+          dialog={dialog}
+          onClose={() => open(null)}
+          onSave={save.mutate}
+          pending={save.isPending}
+          error={message}
+        />
+      )}
+    </SettingsPanel>
+  );
+}
+
+function MemoryDialog({
+  dialog: { action, entry },
+  onClose,
+  onSave,
+  pending,
+  error,
+}: {
+  dialog: DialogState;
+  onClose: () => void;
+  onSave: (change: MemoryChange) => void;
+  pending: boolean;
+  error?: string;
+}) {
+  const deleting = action === "clear" || action === "delete";
+  const title = {
+    add: "Add memory",
+    update: "Edit memory",
+    delete: "Delete memory",
+    clear: "Clear all memories",
+  }[action];
+  return (
+    <FormDialog
+      open
+      title={title}
+      isPending={pending}
+      error={error}
+      onOpenChange={(open) => {
+        if (!open && !pending) onClose();
+      }}
+      primaryAction={{
+        label: deleting ? title : "Save memory",
+        variant: deleting ? "destructive" : "default",
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        onSave({
+          action,
+          id: entry?.id,
+          updated_at: entry?.updated_at,
+          ...(!deleting && {
+            category: form.get("category") as string,
+            content: form.get("content") as string,
+          }),
+        });
+      }}
+    >
+      {deleting ? (
+        <p>
+          This cannot be undone. {entry?.content ?? "Includes pinned memories."}
+        </p>
+      ) : (
+        <>
+          <Field>
+            <FieldLabel htmlFor="memory-category">Category</FieldLabel>
+            <Input
+              id="memory-category"
+              name="category"
+              required
+              pattern="[a-z][a-z_]{0,29}"
+              title="Use lowercase letters and underscores"
+              defaultValue={entry?.category ?? "general"}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="memory-content">Memory</FieldLabel>
+            <Textarea
+              id="memory-content"
+              name="content"
+              required
+              maxLength={300}
+              defaultValue={entry?.content}
+            />
+          </Field>
+        </>
+      )}
+    </FormDialog>
+  );
+}

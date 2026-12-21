@@ -25,6 +25,7 @@ from pbi_agent.storage.leases import (
     WebManagerLeasesMixin,
 )
 from pbi_agent.storage.maintenance import MaintenanceMixin
+from pbi_agent.storage.memory import MemoryMixin
 from pbi_agent.storage.messages import MessagesMixin
 from pbi_agent.storage.observability import ObservabilityMixin
 from pbi_agent.storage.records import (
@@ -85,6 +86,7 @@ class SessionStore(
     ObservabilityMixin,
     DashboardMixin,
     RunsMixin,
+    MemoryMixin,
     MessagesMixin,
     SessionsMixin,
 ):

@@ -144,6 +144,8 @@ vi.mock("../../api", async (importOriginal) => {
   return {
     ...actual,
     fetchConfigBootstrap: vi.fn(),
+    fetchPersonalMemory: vi.fn().mockResolvedValue({ enabled: true, entries: [] }),
+    changePersonalMemory: vi.fn(),
     fetchLocalSttStatus: vi.fn(),
     startLocalSttDownload: vi.fn(),
     fetchProviderModels: vi.fn(),

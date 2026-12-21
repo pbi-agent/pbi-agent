@@ -1,1 +1,3 @@
-- [x] Increase main chat tool preview height and validate.
+- [x] Update and validate personal memory action icons.
+- [x] Group profile and personal memory in system prompts.
+- [x] Remove memory undo/expiry and return plain text.

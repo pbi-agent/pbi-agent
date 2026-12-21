@@ -92,6 +92,7 @@ class SessionLoop:
             with rt._open_runtime_provider(
                 self.current_runtime.settings,
                 system_prompt=self.provider_system_prompt,
+                memory_store=self.store,
                 excluded_tools=self._turn_excluded_tools(interactive_mode=False),
                 tool_availability_overridden=(
                     self.current_runtime.tool_availability_overridden
@@ -396,8 +397,12 @@ class _SessionTurn:
         )
         explicit_skill_names = rt.extract_explicit_skill_names(self.user_input)
         self.explicit_agent_names = rt.extract_explicit_agent_names(self.user_input)
+        personal_memory = rt.memory.turn_memory(
+            self.session.store, self.turn_excluded_tools
+        )
         self.turn_instructions = rt._turn_instructions(
             active_command_instructions,
+            personal_memory=personal_memory,
             settings=self.turn_settings,
             excluded_tools=self.turn_excluded_tools,
             cwd=self.session.workspace,
@@ -414,11 +419,13 @@ class _SessionTurn:
             chat_interface=True,
         )
         if self.turn_instructions is None and (
-            explicit_skill_names
+            personal_memory
+            or explicit_skill_names
             or self.explicit_agent_names
             or self.item.interactive_mode
         ):
             self.turn_instructions = rt.get_system_prompt(
+                personal_memory=personal_memory,
                 settings=self.turn_settings,
                 excluded_tools=self.turn_excluded_tools,
                 cwd=self.session.workspace,
@@ -537,6 +544,7 @@ class _SessionTurn:
                 rt._open_runtime_provider(
                     self.turn_settings,
                     system_prompt=self.turn_instructions,
+                    memory_store=self.session.store,
                     excluded_tools=self.turn_excluded_tools,
                     tool_availability_overridden=(
                         self.turn_runtime.tool_availability_overridden

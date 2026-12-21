@@ -5,7 +5,8 @@ Index of durable project memory, read on demand. Keep it short: goal, top rules,
 Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverified]`. Untagged entries predate this convention (migrated 2026-11-07).
 
 ## Current Focus
-- Memory design: index + topic pages, on-demand reading; memory rules and session-DB query guidance live only in `AGENTS.md`, never in the system prompt code (user decision). [verified 2026-12-19]
+- Project memory: index + topic pages, on-demand reading; memory rules and session-DB query guidance live only in `AGENTS.md`, never in the system prompt code (user decision). [verified 2026-12-19]
+- Personal memory is separate: global SQLite, injected per main turn, session-scoped `memory` tool (add/update/delete). Profile controls injection and learning. No event table. [verified 2026-12-21]
 
 ## Top Rules
 - No migrations or backward-compat shims unless asked.
@@ -50,3 +51,8 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer restores focus after successful sends when editable, including queued follow-ups. Added Enter and click coverage; lint, typecheck, web build and diff quality gate passed. [verified 2026-12-21]
 - Composer only restores lost or Send-button focus. Queued follow-up regression test reproduced search focus theft before the guard. [verified 2026-12-21]
 - Open chat tools can use 85% of the chat area and output 60%. Verified compiled CSS heights in headless Chrome; web build and diff quality gate passed. [verified 2026-12-21]
+- Global personal memory, Settings controls and 30s undo implemented. OpenAI compact schema 115 o200k tokens, disabled 0. Python 2,845 passed (11 skipped; TTY timeout passed on rerun), web 1,124 passed, static checks/build and both gates passed. [verified 2026-12-21]
+- One Personal memory switch controls loading and learning together; off retains entries. Five memory integration tests, Ruff, basedpyright and both quality gates passed. [verified 2026-12-21]
+- Profile memory: pinned rows show a pin beside Unpin; Delete matches destructive Settings actions. Three panel tests and changed-file gate passed. [verified 2026-12-21]
+- Personal memory follows user profile before project rules in CLI and chat. Session tests, Ruff, types and diff gate passed. [verified 2026-12-21]
+- Memory tool now returns plain text. Removed undo, expiry, API token and chat notices. Five integration tests, Ruff, types, lint and quality gates passed. [verified 2026-12-21]

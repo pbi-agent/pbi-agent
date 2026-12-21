@@ -700,3 +700,14 @@ export async function updateUserProfile(
     },
   );
 }
+
+export function fetchPersonalMemory() {
+  return apiRequest("GET /api/config/memory", "/api/config/memory");
+}
+
+export function changePersonalMemory(change: ApiJsonRequestBodies["POST /api/config/memory"]) {
+  return apiRequest("POST /api/config/memory", "/api/config/memory", {
+    method: "POST",
+    body: jsonBody("POST /api/config/memory", change),
+  });
+}

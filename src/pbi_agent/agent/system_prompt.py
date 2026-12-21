@@ -433,6 +433,7 @@ def get_system_prompt(
     explicit_agent_names: set[str] | None = None,
     workspace_directory_key: str | None = None,
     chat_interface: bool = False,
+    personal_memory: str = "",
 ) -> str:
     excluded_names = _active_tool_excluded_names(settings, excluded_tools)
     active_names = {spec.name for spec in get_tool_specs(excluded_names=excluded_names)}
@@ -443,7 +444,8 @@ def get_system_prompt(
                 excluded_tools=excluded_tools,
                 cwd=cwd,
             )
-        ),
+        )
+        + personal_memory,
         cwd,
     )
     if chat_interface:

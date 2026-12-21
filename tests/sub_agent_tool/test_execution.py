@@ -77,7 +77,7 @@ def test_run_sub_agent_task_uses_child_prompt_and_aggregates_usage(
     assert parent_session_usage.sub_agent_total_tokens == 6
     assert parent_turn_usage.total_tokens == 6
     assert parent_turn_usage.sub_agent_total_tokens == 6
-    assert captured["excluded_tools"] == {"interact", "sub_agent"}
+    assert captured["excluded_tools"] == {"memory", "interact", "sub_agent"}
     assert captured["tool_catalog"] is not None
     assert "Delegated for main agent" in str(captured["system_prompt"])
     assert isinstance(captured["settings"], Settings)

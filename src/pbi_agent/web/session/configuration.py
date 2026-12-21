@@ -93,6 +93,7 @@ from pbi_agent.skills.state import (
     set_skill_enabled,
     skill_enabled_map,
 )
+from pbi_agent.storage.memory import MemoryChange, MemoryState
 from pbi_agent.stt import local as local_stt
 from pbi_agent.web.session.catalog_views import CatalogViewsMixin
 from pbi_agent.web.session.serializers import (
@@ -110,6 +111,12 @@ class ConfigurationMixin(CatalogViewsMixin):
     _directory_key: str
     _runtime_args: argparse.Namespace | None
     _workspace_root: Path
+
+    def personal_memory(self, change: MemoryChange | None = None) -> MemoryState:
+        with SessionStore() as store:
+            if change:
+                store.change_memory(change)
+            return store.personal_memory()
 
     def config_bootstrap(self) -> dict[str, Any]:
         config, revision = load_internal_config_snapshot()

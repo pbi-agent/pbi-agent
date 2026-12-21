@@ -6,6 +6,7 @@ from pbi_agent.agents.project_installer import ProjectAgentInstallError
 from pbi_agent.commands.project_installer import ProjectCommandInstallError
 from pbi_agent.kits.installer import KitPreviewChangedError, list_kits
 from pbi_agent.skills.project_installer import ProjectSkillInstallError
+from pbi_agent.storage.memory import MemoryChange, MemoryState
 from pbi_agent.web.api.deps import (
     ConfigRevisionHeader,
     SessionManagerDep,
@@ -638,3 +639,18 @@ def install_agent(
     except ProjectAgentInstallError as exc:
         raise _agent_http_error(exc) from exc
     return model_from_payload(AgentInstallResponse, payload)
+
+
+@router.get("/memory")
+def personal_memory(manager: SessionManagerDep) -> MemoryState:
+    return manager.personal_memory()
+
+
+@router.post("/memory")
+def change_personal_memory(
+    manager: SessionManagerDep, request: MemoryChange
+) -> MemoryState:
+    try:
+        return manager.personal_memory(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

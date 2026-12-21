@@ -1,3 +1,4 @@
+import { PersonalMemoryPanel } from "./PersonalMemoryPanel";
 import { useState } from "react";
 import { AlertTriangleIcon, InfoIcon } from "lucide-react";
 import type { UserProfile } from "../../types";
@@ -206,6 +207,7 @@ export function ProfileSettingsSection({
             </Button>
           </div>
       </SettingsPanel>
+      <PersonalMemoryPanel />
     </SettingsSection>
   );
 }

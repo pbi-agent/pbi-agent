@@ -173,10 +173,12 @@ def _turn_instructions(
     visible_agent_names: tuple[str, ...] | None = None,
     workspace_directory_key: str | None = None,
     chat_interface: bool = False,
+    personal_memory: str = "",
 ) -> str | None:
     if active_command_instructions is None:
         return None
     return get_system_prompt(
+        personal_memory=personal_memory,
         active_command_instructions=active_command_instructions,
         settings=settings,
         excluded_tools=excluded_tools,

@@ -301,7 +301,7 @@ class SubAgentTask:
             rt.INTERACTIVE_ONLY_TOOLS
             if nested_sub_agents_enabled
             else rt.SUB_AGENT_DISABLED_TOOLS
-        )
+        ) | {"memory"}
         with (
             rt._open_runtime_provider(
                 child_settings,

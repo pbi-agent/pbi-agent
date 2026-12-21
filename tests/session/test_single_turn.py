@@ -7,6 +7,7 @@ from pbi_agent.agent.session import run_single_turn
 from pbi_agent.config import DEFAULT_MODEL, Settings, update_user_profile_config
 from pbi_agent.models.messages import TokenUsage
 from pbi_agent.session_store import SessionStore
+from pbi_agent.storage.memory import MemoryChange
 
 from .helpers import _DisplaySpy, _ProviderStub, _stub_runtime_provider
 
@@ -122,6 +123,9 @@ def test_run_single_turn_hook_context_keeps_global_user_profile(
     display = _DisplaySpy()
     settings = Settings(api_key="test-key", provider="openai", max_tool_workers=3)
     monotonic_values = iter([10.0, 13.5])
+    monkeypatch.setenv("PBI_AGENT_SESSION_DB_PATH", str(tmp_path / "sessions.db"))
+    with SessionStore() as store:
+        store.change_memory(MemoryChange(action="add", content="Prefers diagrams."))
     update_user_profile_config(
         preferred_name="Ada",
         role="",
@@ -151,7 +155,7 @@ def test_run_single_turn_hook_context_keeps_global_user_profile(
     )
 
     instructions = str(provider.request_calls[0]["instructions"])
-    assert "<user_profile>" in instructions
+    assert "</user_profile>\n\n<personal_memory>" in instructions
     assert "Preferred name: Ada" in instructions
     assert "Always report validation." in instructions
     assert "<hook_context>\nstartup context\n</hook_context>" in instructions

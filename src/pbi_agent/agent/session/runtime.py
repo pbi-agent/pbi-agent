@@ -6,6 +6,7 @@ from collections.abc import Callable
 from contextlib import ExitStack as ExitStack
 from contextlib import contextmanager
 from dataclasses import replace as replace
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
@@ -110,7 +111,8 @@ from pbi_agent.providers import create_provider
 from pbi_agent.providers.retry import UsageLimitReached
 from pbi_agent.session_store import MessageImageAttachment as MessageImageAttachment
 from pbi_agent.session_store import SessionStore
-from pbi_agent.tools.catalog import ToolCatalog
+from pbi_agent.tools import memory
+from pbi_agent.tools.catalog import ToolCatalog, ToolCatalogEntry
 from pbi_agent.tools.types import ParentContextSnapshot
 
 # Keep the session facade's patch points here. Interactive and delegated
@@ -233,8 +235,11 @@ def run_single_turn(
     )
     explicit_skill_names = extract_explicit_skill_names(prompt_text)
     explicit_agent_names = extract_explicit_agent_names(prompt_text)
+    exclusions = set(INTERACTIVE_ONLY_TOOLS)
+    personal_memory = memory.turn_memory(store, exclusions)
     turn_instructions = _turn_instructions(
         active_command_instructions,
+        personal_memory=personal_memory,
         settings=settings,
         excluded_tools=INTERACTIVE_ONLY_TOOLS,
         cwd=workspace,
@@ -298,6 +303,7 @@ def run_single_turn(
     )
     try:
         system_prompt = get_system_prompt(
+            personal_memory=personal_memory,
             settings=settings,
             excluded_tools=INTERACTIVE_ONLY_TOOLS,
             cwd=workspace,
@@ -311,7 +317,8 @@ def run_single_turn(
             _open_runtime_provider(
                 settings,
                 system_prompt=system_prompt,
-                excluded_tools=INTERACTIVE_ONLY_TOOLS,
+                excluded_tools=exclusions,
+                memory_store=store,
                 tool_availability_overridden=runtime.tool_availability_overridden,
                 workspace_root=workspace,
                 workspace_directory_key=workspace_directory_key,
@@ -671,6 +678,7 @@ def _open_runtime_provider(
     settings: Settings | ResolvedRuntime,
     *,
     system_prompt: str | None = None,
+    memory_store: SessionStore | None = None,
     excluded_tools: set[str] | None = None,
     tool_catalog: ToolCatalog | None = None,
     tool_availability_overridden: bool | None = None,
@@ -735,6 +743,11 @@ def _open_runtime_provider(
                     _ACTIVE_MCP_TOOL_NAMES_BY_WORKSPACE[workspace_key] = (
                         *_ACTIVE_MCP_TOOL_NAMES_BY_WORKSPACE.get(workspace_key, ()),
                         mcp_tool_names,
+                    )
+                if memory_store is not None:
+                    handler = partial(memory.handle, store=memory_store)
+                    mcp_tool_catalog = mcp_tool_catalog.merged(
+                        [ToolCatalogEntry(memory.SPEC, handler)], source_label="session"
                     )
                 tool_catalog, _extension_diagnostics = tool_catalog_with_extensions(
                     mcp_tool_catalog,

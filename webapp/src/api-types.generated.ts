@@ -171,6 +171,10 @@ export type MaintenanceConfigModel = { retention_days: number };
 
 export type MaintenanceConfigResponse = { maintenance: MaintenanceConfigModel; config_revision: string };
 
+export type MemoryChange = { action: "add" | "update" | "delete" | "settings" | "clear"; id?: number | null; category?: string | null; content?: string | null; pinned?: boolean | null; enabled?: boolean | null; explicit?: boolean; updated_at?: string | null };
+
+export type MemoryState = { enabled: boolean; entries: PersonalMemory[] };
+
 export type MentionSuggestionSearchResponse = { items: (FileMentionItemModel | AgentMentionSuggestionItemModel)[]; scan_status: "idle" | "scanning" | "ready" | "failed"; is_stale: boolean; file_count: number; index_generation: string; index_revision: number; truncated: boolean; search_approximated: boolean; error?: string | null };
 
 export type MessageAddedSseEventModel = { seq: number; created_at: string; type: "message_added"; payload: MessageAddedSseEventPayloadModel };
@@ -208,6 +212,8 @@ export type ObservabilityEventSummaryModel = { run_session_id: string; session_i
 export type PendingUserQuestionModel = { question_id: string; question: string; suggestions: string[]; recommended_suggestion_index?: 0 };
 
 export type PendingUserQuestionsModel = { prompt_id: string; questions: PendingUserQuestionModel[]; form?: InteractionForm | null };
+
+export type PersonalMemory = { id: number; category: string; content: string; source: "manual" | "explicit" | "inferred"; pinned: boolean; created_at: string; updated_at: string };
 
 export type ProcessingStateModel = { active: boolean; phase?: "starting" | "model_wait" | "tool_execution" | "finalizing" | "interrupting" | "retry_wait" | null; message?: string | null; active_tool_count?: number | null };
 
@@ -492,6 +498,8 @@ export type ApiOperationResponses = {
   "GET /api/config/kits": KitCatalogResponse;
   "POST /api/config/kits/install": KitInstallResponse;
   "PUT /api/config/maintenance": MaintenanceConfigResponse;
+  "GET /api/config/memory": MemoryState;
+  "POST /api/config/memory": MemoryState;
   "GET /api/config/model-profiles": ModelProfileListResponse;
   "POST /api/config/model-profiles": ModelProfileResponse;
   "DELETE /api/config/model-profiles/{profile_id}": void;
@@ -587,6 +595,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/commands/install": CommandInstallRequest;
   "POST /api/config/kits/install": KitInstallRequest;
   "PUT /api/config/maintenance": MaintenanceConfigModel;
+  "POST /api/config/memory": MemoryChange;
   "POST /api/config/model-profiles": ModelProfileMutationRequest;
   "PATCH /api/config/model-profiles/{profile_id}": ModelProfileUpdateRequest;
   "PUT /api/config/profile": UserProfileConfigModel;
