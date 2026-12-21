@@ -1,1 +1,2 @@
-- [x] Use brain icon for memory tool calls.
+- [x] Diagnose shell failure shown as Done in cbec0c8fa0aa40e3a554524d20a673d2
+- [x] Fix tool error classification and add regression coverage

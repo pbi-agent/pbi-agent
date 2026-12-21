@@ -30,6 +30,20 @@ describe("ToolResult", () => {
   });
 
   describe("ShellToolResult", () => {
+    it.each(["metadata", "result"])("shows a saved %s error even if marked completed", (source) => {
+      const error = "'intent' must be a non-empty string.";
+      const saved = source === "metadata" ? { error } : { result: { error } };
+      render(<ToolResult text="shell" metadata={{ tool_name: "shell", command: "pwd", status: "completed", success: true, ...saved }} />);
+      expect(screen.getByText(error)).toBeInTheDocument();
+      expect(screen.getByText("Failed")).toBeInTheDocument();
+      expect(screen.queryByText("Done")).not.toBeInTheDocument();
+    });
+
+    it("marks nonzero shell exits as failed without an explicit error", () => {
+      render(<ToolResult text="shell" metadata={{ tool_name: "shell", command: "false", success: true, result: { exit_code: 1 } }} />);
+      expect(screen.getByText("Exit 1").closest("[data-tool-result-card]")).toHaveAttribute("data-status", "failed");
+    });
+
     it("distinguishes the completed list call from each task's status", () => {
       const tasks = [
         { task_id: "bg-one", status: "completed", exit_code: 0 },

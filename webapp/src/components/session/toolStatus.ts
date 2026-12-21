@@ -3,8 +3,13 @@ import type { ToolCallMetadata, ToolCallStatus, TimelineToolGroupEntry } from ".
 export function toolFailed(metadata?: ToolCallMetadata): boolean {
   if (!metadata) return false;
   if (metadata.success === false || metadata.status === "failed") return true;
-  if (metadata.tool_name !== "shell") return false;
   const result = typeof metadata.result === "object" ? metadata.result : null;
+  // Older sessions can mark a tool completed despite a handler error.
+  if (metadata.error || result?.error) return true;
+  return metadata.tool_name === "shell" && shellFailed(metadata, result);
+}
+
+function shellFailed(metadata: ToolCallMetadata, result: Record<string, unknown> | null): boolean {
   const exit = metadata.exit_code ?? result?.exit_code;
   return Boolean(
     (typeof exit === "number" && exit !== 0)

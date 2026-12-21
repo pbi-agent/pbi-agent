@@ -299,7 +299,7 @@ def _execute_one_tool_call(
             trace_metadata.update(output.trace_metadata)
         else:
             result_payload = output
-            is_error = False
+            is_error = isinstance(output, dict) and bool(output.get("error"))
         output_text = render_tool_output(result_payload, spec=spec, is_error=is_error)
         result = ToolResult(
             call_id=call.call_id,

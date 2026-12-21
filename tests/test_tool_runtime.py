@@ -62,6 +62,17 @@ def test_execute_tool_calls_rejects_disabled_builtin_tool() -> None:
     }
 
 
+def test_missing_shell_intent_marks_handler_result_as_failed() -> None:
+    call = ToolCall(call_id="call_1", name="shell", arguments={"command": "pwd"})
+    batch = tool_runtime.execute_tool_calls([call], max_workers=1)
+
+    message = "'intent' must be a non-empty string."
+    result = batch.results[0]
+    assert batch.had_errors and result.is_error
+    assert result.payload == {"ok": False, "result": {"error": message}}
+    assert result.output == f"error: {message}"
+
+
 def test_execute_tool_calls_preserves_tool_output_error_state() -> None:
     catalog = ToolCatalog(
         {
