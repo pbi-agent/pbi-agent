@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 
 import pytest
@@ -12,7 +13,7 @@ from pbi_agent.models.messages import (
 )
 from pbi_agent.providers.google_provider import GoogleProvider
 from pbi_agent.providers.openai_provider import OpenAIProvider
-from pbi_agent.session_store import SessionStore
+from pbi_agent.session_store import MessageImageAttachment, SessionStore
 
 from .helpers import (
     _next_request_input,
@@ -85,8 +86,9 @@ def test_failed_image_turn_restores_tools(
 @pytest.mark.parametrize(
     "prompt", ["describe this", "", "literal\n\n[attached images: example.png]"]
 )
+@pytest.mark.parametrize("uploaded", [False, True])
 def test_image_turn_preserves_native_response_history(
-    tmp_path, monkeypatch, display_spy, status, include_tool_history, prompt
+    tmp_path, monkeypatch, display_spy, status, include_tool_history, prompt, uploaded
 ):
     user_input = UserTurnInput(
         text=prompt,
@@ -106,6 +108,22 @@ def test_image_turn_preserves_native_response_history(
             {"type": "input_image", "image_url": "https://example.test/chart.png"},
         ],
     }
+    traced_item = copy.deepcopy(input_item)
+    attachments = []
+    if uploaded:
+        attachments.append(
+            MessageImageAttachment("upload", "chart.png", "image/png", 4, "")
+        )
+        monkeypatch.setattr(
+            "pbi_agent.agent.session.history_images.load_uploaded_image",
+            lambda _: user_input.images[0],
+        )
+        traced_item["content"][-1].update(
+            image_url="data:image/png;base64,<redacted>", detail="original"
+        )
+        input_item["content"][-1].update(
+            image_url="data:image/png;base64,abcd", detail="original"
+        )
     provider = OpenAIProvider(Settings(api_key="test", provider="openai"))
     with SessionStore(db_path=tmp_path / "sessions.db") as store:
         session_id = store.create_session(str(tmp_path), "openai", "test-model")
@@ -116,15 +134,17 @@ def test_image_turn_preserves_native_response_history(
             status=status,
             final_answer=status == "completed",
             history_prompt=user_turn_history_text(user_input),
-            request_input=[input_item],
+            request_input=[traced_item],
+            image_attachments=attachments,
         )
         _restore_history(
             provider, store, session_id, display_spy, "resume", include_tool_history
         )
 
     items = _next_request_input(provider, monkeypatch, display_spy)
-    # Unredacted image input should use the native replay path, not the
+    # Uploaded and remote images should use the native replay path, not the
     # generic fallback that restores the decorated persisted message.
     assert items[0] == input_item
+    assert items[1]["arguments"] == '{"command":"pwd"}'
     assert [item["call_id"] for item in items if "call_id" in item] == [run_id, run_id]
     assert items[-1] == {"role": "user", "content": "continue"}

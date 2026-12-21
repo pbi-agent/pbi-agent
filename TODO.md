@@ -1,2 +1,1 @@
-- [x] Diagnose shell failure shown as Done in cbec0c8fa0aa40e3a554524d20a673d2
-- [x] Fix tool error classification and add regression coverage
+- [x] Diagnose and preserve cross-turn tool replay

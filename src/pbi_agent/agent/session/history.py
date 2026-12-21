@@ -5,10 +5,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from pbi_agent.agent.session import generic_history
+from pbi_agent.agent.session.history_images import restore_input_images
 from pbi_agent.agent.session.shared import (
     OPENAI_RESPONSES_HISTORY_FORMAT,
     PROVIDER_INPUT_HISTORY_ITEM,
-    REDACTED_INLINE_IMAGE_MARKER,
 )
 from pbi_agent.agent.session.shared import (
     log as _log,
@@ -777,8 +777,6 @@ def _response_history_items_for_run(
         else:
             delta_items = _new_input_delta(request_items, turn_items)
         failed_request_items = request_items if event.success == 0 else None
-        if _contains_redacted_inline_image(delta_items):
-            return []
         turn_items.extend(_clone_json_dict(item) for item in delta_items)
 
         response_items = (
@@ -801,7 +799,10 @@ def _response_history_items_for_run(
         item_batches.append((delta_items, response_items))
 
     completed_call_ids = _completed_response_tool_call_ids(item_batches)
-    for delta_items, response_items in item_batches:
+    for index, (delta_items, response_items) in enumerate(item_batches):
+        # Match retries against redacted traces before restoring image bytes.
+        if not restore_input_images(delta_items, user_message if index == 0 else None):
+            return []
         history_items.extend(
             _provider_input_history_items(
                 _filter_incomplete_response_tool_items(
@@ -956,6 +957,10 @@ def _new_input_delta(
     normalized_existing = [
         _response_history_item_for_input(item) for item in existing_items
     ]
+    # Older stateless requests omitted assistant phases. Ignore only for matching.
+    for item in (*normalized_request, *normalized_existing):
+        if item.get("type") == "message":
+            item.pop("phase", None)
     if _json_item_sequence_startswith(normalized_request, normalized_existing):
         return [_clone_json_dict(item) for item in request_items[len(existing_items) :]]
     existing_start = _find_json_item_subsequence(
@@ -1056,19 +1061,6 @@ def _response_tool_output_call_id(item: dict[str, Any]) -> str | None:
 
 def _response_history_item_for_input(item: dict[str, Any]) -> dict[str, Any]:
     return response_history_item_for_input(item)
-
-
-def _contains_redacted_inline_image(value: Any) -> bool:
-    if isinstance(value, dict):
-        image_url = value.get("image_url")
-        if isinstance(image_url, str) and image_url.endswith(
-            f",{REDACTED_INLINE_IMAGE_MARKER}"
-        ):
-            return True
-        return any(_contains_redacted_inline_image(item) for item in value.values())
-    if isinstance(value, list):
-        return any(_contains_redacted_inline_image(item) for item in value)
-    return False
 
 
 def _clone_json_dict(item: dict[str, Any]) -> dict[str, Any]:

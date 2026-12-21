@@ -215,7 +215,7 @@ def test_run_single_turn_restores_tool_history_when_enabled(
     }
     assert restored_items[3]["output"] == '{"ok": true, "result": "/workspace"}'
     assert "status" not in restored_items[5]
-    assert "phase" not in restored_items[5]
+    assert restored_items[5]["phase"] == "commentary"
     assert restored_items[5]["content"] == [
         {"type": "output_text", "text": "previous assistant"}
     ]

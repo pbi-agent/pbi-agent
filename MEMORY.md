@@ -59,3 +59,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer uses native text for plain drafts; highlight spans inherit line height and match scrollbar width and trailing lines. Chrome layout checks passed at three widths. [verified 2026-12-21]
 - Memory tool calls use the shared brain icon. Verified rendered SVG, web build and diff quality gate. [verified 2026-12-21]
 - Plain handler error dictionaries now fail tool calls; timeline treats saved payload errors as failures even with stale success flags. Runtime and UI regressions, build and quality gates passed. [verified 2026-12-21]
+- Responses replay rehydrates uploaded images from redacted traces and preserves assistant phase. Recorded turn compared offline; 404 tests, Ruff, types and diff gate passed. [verified 2026-12-21]

@@ -97,7 +97,7 @@ def test_failed_stateless_responses_followup_restores_one_exchange(
         {**item, "id": f"output-{index}", "status": "completed"}
         for index, item in enumerate(replay_output)
     ]
-    raw_output[1]["phase"] = "commentary"
+    replay_output[1]["phase"] = raw_output[1]["phase"] = "commentary"
     raw_output[1]["content"] = [
         {
             "type": "output_text",

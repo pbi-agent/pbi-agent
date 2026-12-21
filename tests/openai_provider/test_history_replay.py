@@ -78,6 +78,7 @@ def test_openai_build_request_body_replays_restored_response_items() -> None:
         {
             "type": "message",
             "role": "assistant",
+            "phase": "commentary",
             "content": [{"type": "output_text", "text": "hi"}],
         },
     ]
@@ -131,6 +132,7 @@ def test_openai_chatgpt_build_request_body_replays_restored_response_items() -> 
         {
             "type": "message",
             "role": "assistant",
+            "phase": "commentary",
             "content": [{"type": "output_text", "text": "hi"}],
         },
     ]

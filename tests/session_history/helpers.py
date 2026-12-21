@@ -27,11 +27,14 @@ def _record_tool_turn(
     final_answer=True,
     history_prompt=None,
     request_input=None,
+    image_attachments=None,
     persist_before_run=False,
 ):
     message_text = prompt if history_prompt is None else history_prompt
     if persist_before_run:
-        store.add_message(session_id, "user", message_text)
+        store.add_message(
+            session_id, "user", message_text, image_attachments=image_attachments
+        )
     run_id = store.create_run_session(
         session_id=session_id,
         agent_name="main",
@@ -43,7 +46,9 @@ def _record_tool_turn(
         status=status,
     )
     if not persist_before_run:
-        store.add_message(session_id, "user", message_text)
+        store.add_message(
+            session_id, "user", message_text, image_attachments=image_attachments
+        )
     store.add_observability_event(
         run_session_id=run_id,
         session_id=session_id,
