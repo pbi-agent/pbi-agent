@@ -1,1 +1,2 @@
-- [x] Compact prompt enhancement text and validate.
+- [x] Load project commands by reference and retain follow-up access; test and document.
+- [x] Simplify to static command catalog without per-turn injections.

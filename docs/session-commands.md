@@ -173,7 +173,7 @@ For example:
 | `review` | `/review` |
 | `fix-review` | `/fix-review` |
 
-When the user starts a turn with a project command alias, the command file content is injected as active instructions for that model turn. The user text is still sent as the turn prompt, so you can include details after the alias:
+When the user starts a turn with a project command alias, the model is instructed to read the command file. The same alias-to-file list is available on later turns. The user text is still sent as the turn prompt, so you can include details after the alias:
 
 ```text
 /plan Add OAuth device-flow support to provider auth

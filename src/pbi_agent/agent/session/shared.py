@@ -6,11 +6,6 @@ from contextvars import ContextVar
 from dataclasses import replace
 from pathlib import Path
 
-from pbi_agent.agent.skill_discovery import extract_explicit_skill_names
-from pbi_agent.agent.sub_agent_discovery import extract_explicit_agent_names
-from pbi_agent.agent.system_prompt import (
-    get_system_prompt,
-)
 from pbi_agent.config import (
     CommandConfig,
     ResolvedRuntime,
@@ -162,36 +157,6 @@ def _extract_active_command(value: str, workspace: Path) -> CommandConfig | None
     return command
 
 
-def _turn_instructions(
-    active_command_instructions: str | None,
-    *,
-    settings: Settings,
-    excluded_tools: set[str] | None = None,
-    cwd: Path | None = None,
-    user_input: str | None = None,
-    visible_skill_names: tuple[str, ...] | None = None,
-    visible_agent_names: tuple[str, ...] | None = None,
-    workspace_directory_key: str | None = None,
-    chat_interface: bool = False,
-    personal_memory: str = "",
-) -> str | None:
-    if active_command_instructions is None:
-        return None
-    return get_system_prompt(
-        personal_memory=personal_memory,
-        active_command_instructions=active_command_instructions,
-        settings=settings,
-        excluded_tools=excluded_tools,
-        cwd=cwd,
-        explicit_skill_names=extract_explicit_skill_names(user_input),
-        visible_skill_names=visible_skill_names,
-        explicit_agent_names=extract_explicit_agent_names(user_input),
-        visible_agent_names=visible_agent_names,
-        workspace_directory_key=workspace_directory_key,
-        chat_interface=chat_interface,
-    )
-
-
 def _settings_with_tool_availability(
     settings: Settings,
     *,
@@ -306,7 +271,6 @@ coerce_runtime = _coerce_runtime
 runtime_from_settings = _runtime_from_settings
 runtime_from_provider = _runtime_from_provider
 extract_active_command = _extract_active_command
-turn_instructions = _turn_instructions
 settings_with_tool_availability = _settings_with_tool_availability
 agent_definition_declares_tool_availability = (
     _agent_definition_declares_tool_availability

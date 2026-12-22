@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from pbi_agent.agent import system_prompt as system_prompt_module
-from pbi_agent.agent.session.shared import _turn_instructions
 from pbi_agent.agent.system_prompt import (
     _MAX_FILE_BYTES,
     get_sub_agent_system_prompt,
@@ -236,17 +235,13 @@ def test_get_system_prompt_orders_sections_without_memory(tmp_path):
     (tmp_path / "MEMORY.md").write_text("Remember the release note.", encoding="utf-8")
     _write_skill(tmp_path, "release-notes", "Prepare release notes.")
 
-    prompt = get_system_prompt(
-        active_command_instructions="Plan before coding.",
-        cwd=tmp_path,
-    )
+    prompt = get_system_prompt(cwd=tmp_path)
 
     assert "<project_rules>\nAlways use pytest.\n</project_rules>" in prompt
     assert "<workspace_memory>" not in prompt
     assert "Remember the release note." not in prompt
     assert prompt.index("</project_rules>") < prompt.index("<skill_loading_rules>")
-    assert prompt.index("</available_skills>") < prompt.index("<active_command>")
-    assert "</active_command>\n\n<system_info>" in prompt
+    assert "</available_skills>\n\n<system_info>" in prompt
     assert prompt.endswith("</system_info>")
 
 
@@ -308,18 +303,6 @@ def test_chat_interface_section_only_for_web_chat_prompt(tmp_path):
     assert "path/to/file.py:42" in chat_prompt
     assert "<chat_interface>" not in get_system_prompt(cwd=tmp_path)
     assert "<chat_interface>" not in get_sub_agent_system_prompt(cwd=tmp_path)
-
-
-def test_turn_instructions_forward_chat_interface(tmp_path):
-    instructions = _turn_instructions(
-        "Command body.",
-        settings=Settings(api_key="test", provider="openai", model="gpt-test"),
-        cwd=tmp_path,
-        chat_interface=True,
-    )
-
-    assert instructions is not None
-    assert "<chat_interface>" in instructions
 
 
 def test_get_sub_agent_system_prompt_with_agents_md(tmp_path, monkeypatch):
@@ -541,22 +524,20 @@ def test_get_sub_agent_system_prompt_warns_and_omits_missing_agent_skill(
     )
 
 
-def test_turn_instructions_scope_command_skills_and_ignore_external_mentions(
+def test_system_prompt_scopes_command_skills_and_ignore_external_mentions(
     tmp_path,
 ):
     _write_skill(tmp_path, "fastapi", "Build FastAPI routes.")
     _write_skill(tmp_path, "shadcn", "Build shadcn UI.")
 
-    instructions = _turn_instructions(
-        "Review implementation.",
+    instructions = get_system_prompt(
         settings=Settings(api_key="test-key", provider="openai"),
         cwd=tmp_path,
-        user_input="/review please use $shadcn",
+        explicit_skill_names={"shadcn"},
         visible_skill_names=("fastapi",),
     )
 
     assert instructions is not None
-    assert "<active_command>\nReview implementation.\n</active_command>" in instructions
     assert "<name>fastapi</name>" in instructions
     assert "<name>shadcn</name>" not in instructions
 
@@ -717,22 +698,20 @@ def test_get_sub_agent_system_prompt_includes_disabled_nested_sub_agent(tmp_path
     assert "<name>fixer</name>" in prompt
 
 
-def test_turn_instructions_scope_command_sub_agents_and_ignore_external_mentions(
+def test_system_prompt_scopes_command_sub_agents_and_ignore_external_mentions(
     tmp_path,
 ):
     _write_sub_agent(tmp_path, "reviewer", "Review code changes.")
     _write_sub_agent(tmp_path, "fixer", "Fix code changes.")
 
-    instructions = _turn_instructions(
-        "Review implementation.",
+    instructions = get_system_prompt(
         settings=Settings(api_key="test-key", provider="openai"),
         cwd=tmp_path,
-        user_input="/review please use @fixer",
+        explicit_agent_names={"fixer"},
         visible_agent_names=("reviewer",),
     )
 
     assert instructions is not None
-    assert "<active_command>\nReview implementation.\n</active_command>" in instructions
     assert "<name>reviewer</name>" in instructions
     assert "<name>fixer</name>" not in instructions
 
@@ -958,12 +937,18 @@ def test_sub_agent_prompt_uses_instructions_md(tmp_path, monkeypatch):
     assert "Power BI" not in prompt
 
 
-def test_get_system_prompt_appends_active_command_instructions(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-
-    prompt = get_system_prompt(active_command_instructions="Plan before coding.")
-
-    assert "<active_command>\nPlan before coding.\n</active_command>" in prompt
+def test_system_prompt_lists_command_paths_not_bodies(tmp_path):
+    commands = tmp_path / ".agents" / "commands"
+    commands.mkdir(parents=True)
+    path = commands / "custom.md"
+    manifest = "---\nname: Plan\ndescription: Plan work.\n---\n"
+    path.write_text(manifest + "Original body.", encoding="utf-8")
+    prompt = get_system_prompt(cwd=tmp_path)
+    assert "read its file" in prompt
+    assert "/plan: .agents/commands/custom.md" in prompt
+    assert "Original body." not in prompt
+    path.write_text(manifest + "Updated body.", encoding="utf-8")
+    assert get_system_prompt(cwd=tmp_path) == prompt
 
 
 def test_shell_only_prompt_tells_model_to_read_files_with_shell(tmp_path, monkeypatch):

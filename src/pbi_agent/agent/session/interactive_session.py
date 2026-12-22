@@ -381,11 +381,6 @@ class _SessionTurn:
         self.item = item
         self.user_input = user_input
         self.active_command = active_command
-        active_command_instructions = (
-            self.active_command.instructions
-            if self.active_command is not None
-            else None
-        )
         self.turn_runtime = self.session.current_runtime
         if self.active_command is not None:
             self.turn_runtime = rt._runtime_for_active_command(
@@ -400,29 +395,20 @@ class _SessionTurn:
         personal_memory = rt.memory.turn_memory(
             self.session.store, self.turn_excluded_tools
         )
-        self.turn_instructions = rt._turn_instructions(
-            active_command_instructions,
-            personal_memory=personal_memory,
-            settings=self.turn_settings,
-            excluded_tools=self.turn_excluded_tools,
-            cwd=self.session.workspace,
-            user_input=self.user_input,
-            visible_skill_names=(
-                self.active_command.skills if self.active_command is not None else None
-            ),
-            visible_agent_names=(
-                self.active_command.sub_agents
-                if self.active_command is not None
-                else None
-            ),
-            workspace_directory_key=self.session.workspace_directory_key,
-            chat_interface=True,
-        )
-        if self.turn_instructions is None and (
+        self.turn_instructions: str | None = None
+        if (
             personal_memory
             or explicit_skill_names
             or self.explicit_agent_names
             or self.item.interactive_mode
+            or self.turn_settings != self.session.current_runtime.settings
+            or (
+                active_command is not None
+                and (
+                    active_command.skills is not None
+                    or active_command.sub_agents is not None
+                )
+            )
         ):
             self.turn_instructions = rt.get_system_prompt(
                 personal_memory=personal_memory,
@@ -430,6 +416,7 @@ class _SessionTurn:
                 excluded_tools=self.turn_excluded_tools,
                 cwd=self.session.workspace,
                 explicit_skill_names=explicit_skill_names,
+                visible_skill_names=active_command.skills if active_command else None,
                 explicit_agent_names=self.explicit_agent_names,
                 visible_agent_names=(
                     self.active_command.sub_agents

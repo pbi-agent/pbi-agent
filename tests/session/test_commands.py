@@ -13,7 +13,7 @@ from .helpers import (
 )
 
 
-def test_run_single_turn_uses_command_specific_instructions_for_full_turn(
+def test_run_single_turn_keeps_base_prompt_through_command_tool_calls(
     monkeypatch,
     tmp_path,
 ) -> None:
@@ -40,11 +40,8 @@ def test_run_single_turn_uses_command_specific_instructions_for_full_turn(
     )
 
     assert provider.request_calls[0]["user_message"] == "/plan inspect the workspace"
-    assert provider.request_calls[0]["instructions"] is not None
+    assert provider.request_calls[0]["instructions"] is None
     assert provider.request_calls[0]["session_id"] is not None
-    assert "<active_command>\nPlan before coding.\n</active_command>" in str(
-        provider.request_calls[0]["instructions"]
-    )
     assert (
         provider.request_calls[1]["instructions"]
         == provider.request_calls[0]["instructions"]
@@ -55,7 +52,7 @@ def test_run_single_turn_uses_command_specific_instructions_for_full_turn(
     )
 
 
-def test_run_single_turn_uses_command_instructions_when_body_starts_on_next_line(
+def test_run_single_turn_preserves_multiline_command_input(
     monkeypatch,
     tmp_path,
 ) -> None:
@@ -79,10 +76,7 @@ def test_run_single_turn_uses_command_instructions_when_body_starts_on_next_line
     run_single_turn(prompt, settings, display)
 
     assert provider.request_calls[0]["user_message"] == prompt
-    assert provider.request_calls[0]["instructions"] is not None
-    assert "<active_command>\nPlan before coding.\n</active_command>" in str(
-        provider.request_calls[0]["instructions"]
-    )
+    assert provider.request_calls[0]["instructions"] is None
 
 
 def test_run_single_turn_does_not_activate_command_when_command_file_is_missing(
@@ -110,13 +104,15 @@ def test_run_single_turn_does_not_activate_command_when_command_file_is_missing(
     assert provider.request_calls[0]["instructions"] is None
 
 
-def test_run_session_loop_keeps_command_alias_and_uses_turn_specific_instructions(
+def test_run_session_loop_keeps_static_prompt_across_command_and_follow_up(
     monkeypatch,
     tmp_path,
 ) -> None:
     monkeypatch.chdir(tmp_path)
     provider = _ChatProviderStub()
-    display = _SessionDisplaySpy(["/plan draft the approach", "quit"])
+    display = _SessionDisplaySpy(
+        ["/plan draft the approach", "continue", "/new", "hello", "quit"]
+    )
     settings = Settings(api_key="test-key", provider="openai", max_tool_workers=2)
     _write_command(tmp_path, "plan", "Wrong workspace.")
     workspace = tmp_path / "project"
@@ -130,14 +126,15 @@ def test_run_session_loop_keeps_command_alias_and_uses_turn_specific_instruction
     exit_code = run_session_loop(settings, display, workspace_root=workspace)
 
     assert exit_code == 0
-    assert provider.request_messages == ["/plan draft the approach"]
-    assert provider.request_instructions[0] is not None
-    assert "<active_command>\nPlan before coding.\n</active_command>" in str(
-        provider.request_instructions[0]
-    )
+    assert provider.request_messages == [
+        "/plan draft the approach",
+        "continue",
+        "hello",
+    ]
+    assert provider.request_instructions == [None, None, None]
 
 
-def test_run_session_loop_uses_command_instructions_when_body_starts_on_next_line(
+def test_run_session_loop_preserves_multiline_command_input(
     monkeypatch,
     tmp_path,
 ) -> None:
@@ -157,10 +154,7 @@ def test_run_session_loop_uses_command_instructions_when_body_starts_on_next_lin
 
     assert exit_code == 0
     assert provider.request_messages == [prompt]
-    assert provider.request_instructions[0] is not None
-    assert "<active_command>\nPlan before coding.\n</active_command>" in str(
-        provider.request_instructions[0]
-    )
+    assert provider.request_instructions == [None]
 
 
 def test_run_session_loop_accepts_command_only_turn(monkeypatch, tmp_path) -> None:

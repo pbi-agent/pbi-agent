@@ -181,7 +181,6 @@ _set_provider_tool_availability_overridden = (
     _shared.set_provider_tool_availability_overridden
 )
 _settings_with_tool_availability = _shared.settings_with_tool_availability
-_turn_instructions = _shared.turn_instructions
 _apply_sub_agent_parent_context = _subagents.apply_sub_agent_parent_context
 _build_parent_context_snapshot = _subagents.build_parent_context_snapshot
 _build_sub_agent_initial_message = _subagents.build_sub_agent_initial_message
@@ -224,9 +223,6 @@ def run_single_turn(
     if active_command is not None:
         runtime = _runtime_for_active_command(runtime, active_command)
         settings = runtime.settings
-    active_command_instructions = (
-        active_command.instructions if active_command is not None else None
-    )
     active_command_skill_names = (
         active_command.skills if active_command is not None else None
     )
@@ -237,17 +233,6 @@ def run_single_turn(
     explicit_agent_names = extract_explicit_agent_names(prompt_text)
     exclusions = set(INTERACTIVE_ONLY_TOOLS)
     personal_memory = memory.turn_memory(store, exclusions)
-    turn_instructions = _turn_instructions(
-        active_command_instructions,
-        personal_memory=personal_memory,
-        settings=settings,
-        excluded_tools=INTERACTIVE_ONLY_TOOLS,
-        cwd=workspace,
-        user_input=prompt_text,
-        visible_skill_names=active_command_skill_names,
-        visible_agent_names=active_command_sub_agent_names,
-        workspace_directory_key=workspace_directory_key,
-    )
     display.welcome(
         interactive=False,
         model=_selected_model(settings),
@@ -340,7 +325,6 @@ def run_single_turn(
                 session_start=session_start,
                 tracer=tracer,
                 hook_runtime=hook_runtime,
-                turn_instructions=turn_instructions,
                 system_prompt=system_prompt,
                 prompt_text=prompt_text,
                 user_input=user_input,
@@ -376,7 +360,6 @@ def _execute_single_turn(
     session_start: float,
     tracer: RunTracer,
     hook_runtime: HookRuntime,
-    turn_instructions: str | None,
     system_prompt: str,
     prompt_text: str,
     user_input: UserTurnInput,
@@ -393,7 +376,7 @@ def _execute_single_turn(
         tracer=tracer,
     )
     turn_instructions = _append_hook_context_with_system_prompt(
-        turn_instructions,
+        None,
         session_start_context,
         system_prompt,
     )

@@ -380,16 +380,21 @@ def _append_available_sub_agents(
     return f"{base_prompt}\n\n{instructions}\n{catalog}"
 
 
-def _append_active_command(
-    base_prompt: str,
-    active_command_instructions: str | None = None,
-) -> str:
-    if active_command_instructions is None:
+def _append_project_commands(base_prompt: str, cwd: Path | None) -> str:
+    from pbi_agent.config import list_command_configs
+
+    commands = list_command_configs(cwd)
+    if not commands:
         return base_prompt
-    instructions = active_command_instructions.strip()
-    if not instructions:
-        return base_prompt
-    return f"{base_prompt}\n\n<active_command>\n{instructions}\n</active_command>"
+    catalog = "\n".join(
+        f"{command.slash_alias}: {command.path}" for command in commands
+    )
+    return (
+        f"{base_prompt}\n\n<project_commands>\n"
+        "When a user message starts with a listed command, read its file and follow "
+        "the instructions below the frontmatter.\n"
+        f"{catalog}\n</project_commands>"
+    )
 
 
 def _append_component_commands(
@@ -422,7 +427,6 @@ def _append_component_commands(
 
 
 def get_system_prompt(
-    active_command_instructions: str | None = None,
     *,
     settings: Settings | None = None,
     excluded_tools: Iterable[str] | None = None,
@@ -453,6 +457,7 @@ def get_system_prompt(
         if "interact" in active_names:
             prompt = f"{prompt}\n\n{_VISUAL_MARKDOWN}"
     if "shell" in active_names:
+        prompt = _append_project_commands(prompt, cwd)
         prompt = _append_available_skills(
             prompt,
             cwd,
@@ -468,7 +473,6 @@ def get_system_prompt(
             visible_agent_names=visible_agent_names,
             workspace_directory_key=workspace_directory_key,
         )
-    prompt = _append_active_command(prompt, active_command_instructions)
     return _append_system_info(prompt, shell_active="shell" in active_names)
 
 
