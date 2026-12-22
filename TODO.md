@@ -1,2 +1,2 @@
-- [x] Load project commands by reference and retain follow-up access; test and document.
-- [x] Simplify to static command catalog without per-turn injections.
+- [x] Make `init` and `/init` create `TODO.md` and `MEMORY.md` alongside `AGENTS.md`; test and document.
+- [x] Match starter `TODO.md` (empty) and `MEMORY.md` (headings only) to the repo format.

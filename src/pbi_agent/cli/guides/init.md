@@ -1,14 +1,15 @@
 # pbi-agent init
 
-Create a starter `AGENTS.md` file in the current working directory.
+Create starter `AGENTS.md`, `TODO.md`, and `MEMORY.md` files in the current working directory.
 
 ## Purpose
 Bootstraps workspace instructions for the agent. The starter `AGENTS.md` contains
 Memory, TODO, and Communication sections (how to keep `MEMORY.md`, `TODO.md`, and
 how to report work). pbi-agent composes `AGENTS.md` into the runtime system prompt,
-so edit the file afterwards to add project-specific guidance.
+so edit the file afterwards to add project-specific guidance. `TODO.md` starts
+empty and `MEMORY.md` contains only section headings.
 
-`init` only writes `AGENTS.md`. It does not install skills, commands, or sub-agents;
+`init` only writes these three files. It does not install skills, commands, or sub-agents;
 use `pbi-agent skills add`, `pbi-agent commands add`, `pbi-agent agents add`, or
 `pbi-agent kits add` for those. It does not need provider settings or an API key.
 
@@ -19,13 +20,14 @@ pbi-agent init [--force]
 
 ## Options and arguments
 - `--force, --overwrite`: replace an existing `AGENTS.md` with the starter template.
-  Default: off, so an existing file is left untouched.
+  Default: off, so an existing file is left untouched. Existing `TODO.md` and
+  `MEMORY.md` files are always kept, even with this flag.
 
 ## Examples
 ```bash
-# Create AGENTS.md in the current directory (skipped if it already exists)
+# Create the starter files in the current directory (existing ones are skipped)
 pbi-agent init
-# Replace an existing AGENTS.md with the starter template
+# Replace an existing AGENTS.md; existing TODO.md and MEMORY.md are kept
 pbi-agent init --force
 ```
 
@@ -41,9 +43,10 @@ pbi-agent init --force
 - `pbi-agent run`: run a prompt that uses the new `AGENTS.md`.
 
 ## Pitfalls
-- The file is written to the current working directory; there is no
+- The files are written to the current working directory; there is no
   `--project-dir` option. `cd` to the workspace root first.
 - Without `--force`, an existing `AGENTS.md` is skipped and the command prints
   `Skipped AGENTS.md at <path>; already exists. Use --force to overwrite.` It still exits 0.
-- `--force` overwrites the whole file with the template; customizations are lost.
-- On success it prints `Created AGENTS.md at <path>` or `Overwrote AGENTS.md at <path>`.
+- `--force` overwrites the whole `AGENTS.md` with the template; customizations are lost.
+- It prints one line per file: `- Created <name> at <path>`, `- Overwrote ...`, or
+  `- Skipped ...`. Skipped `TODO.md` and `MEMORY.md` lines have no `--force` hint.

@@ -93,8 +93,8 @@ from pbi_agent.extensions import (
 from pbi_agent.hooks.discovery import discover_hooks as discover_hooks
 from pbi_agent.hooks.review import format_hooks_markdown as format_hooks_markdown
 from pbi_agent.hooks.runtime import HookRuntime
-from pbi_agent.init_agents import format_init_agents_result as format_init_agents_result
-from pbi_agent.init_agents import init_agents_file as init_agents_file
+from pbi_agent.init_agents import format_init_results as format_init_results
+from pbi_agent.init_agents import init_workspace_files as init_workspace_files
 from pbi_agent.mcp import (
     format_project_mcp_servers_markdown as format_project_mcp_servers_markdown,
 )

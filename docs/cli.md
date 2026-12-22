@@ -239,14 +239,14 @@ Copies the kit into the current workspace once: skills, commands, and sub-agents
 
 ## `pbi-agent init`
 
-Create a starter `AGENTS.md` with project guidance in the current workspace.
+Create starter `AGENTS.md`, `TODO.md`, and `MEMORY.md` files in the current workspace.
 
 ```bash
 pbi-agent init
 pbi-agent init --force
 ```
 
-By default, an existing `AGENTS.md` is skipped. Use `--force` or `--overwrite` to replace it. Commands and sub-agents are not installed; add them with `pbi-agent commands add` and `pbi-agent agents add`.
+By default, existing files are skipped. Use `--force` or `--overwrite` to replace `AGENTS.md`. Existing `TODO.md` and `MEMORY.md` files are always kept, even with `--force`, because they hold project state. Commands and sub-agents are not installed; add them with `pbi-agent commands add` and `pbi-agent agents add`.
 
 ## `pbi-agent upgrade`
 

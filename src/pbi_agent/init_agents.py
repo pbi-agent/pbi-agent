@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 AGENTS_FILENAME = "AGENTS.md"
+TODO_FILENAME = "TODO.md"
+MEMORY_FILENAME = "MEMORY.md"
 
 AGENTS_TEMPLATE = """# AGENTS.md
 
@@ -30,37 +32,80 @@ AGENTS_TEMPLATE = """# AGENTS.md
 - After work, summarize: what changed, files touched, validation (or why skipped), remaining risk, next steps.
 """
 
+TODO_TEMPLATE = ""
+
+MEMORY_TEMPLATE = """# MEMORY.md
+
+## Current Focus
+
+## Top Rules
+
+## Open Follow-Ups
+
+## Topic Pages
+
+## Daily Log
+"""
+
 
 @dataclass(frozen=True, slots=True)
-class InitAgentsResult:
+class InitFileResult:
+    name: str
     path: Path
     created: bool
     overwritten: bool
 
 
-def init_agents_file(
+def init_workspace_files(
     *,
     workspace: Path | str = Path("."),
     force: bool = False,
-) -> InitAgentsResult:
-    """Create the starter AGENTS.md file for *workspace*."""
+) -> list[InitFileResult]:
+    """Create the starter AGENTS.md, TODO.md, and MEMORY.md for *workspace*.
+
+    *force* only replaces AGENTS.md: TODO.md and MEMORY.md hold accumulated
+    project state, so existing ones are always kept.
+    """
 
     root = Path(workspace)
-    path = root / AGENTS_FILENAME
+    return [
+        _write_starter_file(root / AGENTS_FILENAME, AGENTS_TEMPLATE, force=force),
+        _write_starter_file(root / TODO_FILENAME, TODO_TEMPLATE),
+        _write_starter_file(root / MEMORY_FILENAME, MEMORY_TEMPLATE),
+    ]
+
+
+def _write_starter_file(
+    path: Path, template: str, *, force: bool = False
+) -> InitFileResult:
     exists = path.exists()
     if exists and not force:
-        return InitAgentsResult(path=path.resolve(), created=False, overwritten=False)
+        return InitFileResult(
+            name=path.name, path=path.resolve(), created=False, overwritten=False
+        )
 
-    path.write_text(AGENTS_TEMPLATE, encoding="utf-8")
-    return InitAgentsResult(path=path.resolve(), created=not exists, overwritten=exists)
-
-
-def format_init_agents_result(result: InitAgentsResult) -> str:
-    if result.created:
-        return f"Created {AGENTS_FILENAME} at {result.path}"
-    if result.overwritten:
-        return f"Overwrote {AGENTS_FILENAME} at {result.path}"
-    return (
-        f"Skipped {AGENTS_FILENAME} at {result.path}; already exists. "
-        "Use --force to overwrite."
+    path.write_text(template, encoding="utf-8")
+    return InitFileResult(
+        name=path.name,
+        path=path.resolve(),
+        created=not exists,
+        overwritten=exists,
     )
+
+
+def format_init_results(results: list[InitFileResult]) -> str:
+    """Render one list item per file, readable as plain text and Markdown."""
+
+    return "\n".join(f"- {_format_init_result(result)}" for result in results)
+
+
+def _format_init_result(result: InitFileResult) -> str:
+    name = result.name
+    if result.created:
+        return f"Created {name} at {result.path}"
+    if result.overwritten:
+        return f"Overwrote {name} at {result.path}"
+    message = f"Skipped {name} at {result.path}; already exists."
+    if name == AGENTS_FILENAME:
+        message += " Use --force to overwrite."
+    return message

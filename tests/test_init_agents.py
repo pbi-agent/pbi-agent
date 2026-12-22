@@ -2,44 +2,57 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 import pbi_agent.init_agents as init_agents
 
-
-def test_init_agents_file_creates_only_agents_md(tmp_path: Path) -> None:
-    result = init_agents.init_agents_file(workspace=tmp_path)
-    rendered = init_agents.format_init_agents_result(result)
-
-    agents_path = tmp_path / "AGENTS.md"
-    assert result.created is True
-    assert result.overwritten is False
-    assert agents_path.read_text(encoding="utf-8") == init_agents.AGENTS_TEMPLATE
-    assert rendered == f"Created AGENTS.md at {agents_path.resolve()}"
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["AGENTS.md"]
+TEMPLATES = {
+    "AGENTS.md": init_agents.AGENTS_TEMPLATE,
+    "TODO.md": init_agents.TODO_TEMPLATE,
+    "MEMORY.md": init_agents.MEMORY_TEMPLATE,
+}
 
 
-def test_init_agents_file_skips_existing_file_without_force(tmp_path: Path) -> None:
-    agents_path = tmp_path / "AGENTS.md"
-    agents_path.write_text("existing", encoding="utf-8")
-
-    result = init_agents.init_agents_file(workspace=tmp_path)
-    rendered = init_agents.format_init_agents_result(result)
-
-    assert result.created is False
-    assert result.overwritten is False
-    assert agents_path.read_text(encoding="utf-8") == "existing"
-    assert rendered.startswith("Skipped AGENTS.md")
-    assert "already exists" in rendered
-    assert "--force" in rendered
+def _contents(workspace: Path) -> dict[str, str]:
+    return {p.name: p.read_text(encoding="utf-8") for p in workspace.iterdir()}
 
 
-def test_init_agents_file_force_overwrites_existing_file(tmp_path: Path) -> None:
-    agents_path = tmp_path / "AGENTS.md"
-    agents_path.write_text("existing", encoding="utf-8")
+def test_init_creates_agents_todo_and_memory(tmp_path: Path) -> None:
+    results = init_agents.init_workspace_files(workspace=tmp_path)
 
-    result = init_agents.init_agents_file(workspace=tmp_path, force=True)
-    rendered = init_agents.format_init_agents_result(result)
+    assert all(result.created and not result.overwritten for result in results)
+    assert _contents(tmp_path) == TEMPLATES
+    assert init_agents.format_init_results(results).splitlines() == [
+        f"- Created {name} at {(tmp_path / name).resolve()}" for name in TEMPLATES
+    ]
 
-    assert result.created is False
-    assert result.overwritten is True
-    assert agents_path.read_text(encoding="utf-8") == init_agents.AGENTS_TEMPLATE
-    assert rendered.startswith("Overwrote AGENTS.md")
+
+@pytest.mark.parametrize("existing", list(TEMPLATES))
+def test_init_keeps_existing_file_and_creates_the_rest(
+    tmp_path: Path, existing: str
+) -> None:
+    (tmp_path / existing).write_text("existing", encoding="utf-8")
+
+    results = init_agents.init_workspace_files(workspace=tmp_path)
+    rendered = init_agents.format_init_results(results)
+
+    assert _contents(tmp_path) == {**TEMPLATES, existing: "existing"}
+    assert f"Skipped {existing}" in rendered
+    assert ("--force" in rendered) is (existing == "AGENTS.md")
+
+
+def test_init_force_overwrites_only_agents_md(tmp_path: Path) -> None:
+    for name in TEMPLATES:
+        (tmp_path / name).write_text("existing", encoding="utf-8")
+
+    results = init_agents.init_workspace_files(workspace=tmp_path, force=True)
+    rendered = init_agents.format_init_results(results)
+
+    assert _contents(tmp_path) == {
+        "AGENTS.md": init_agents.AGENTS_TEMPLATE,
+        "TODO.md": "existing",
+        "MEMORY.md": "existing",
+    }
+    assert "Overwrote AGENTS.md" in rendered
+    assert "Skipped TODO.md" in rendered
+    assert "Skipped MEMORY.md" in rendered

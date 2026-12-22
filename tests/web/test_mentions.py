@@ -235,7 +235,7 @@ def test_slash_command_search_endpoint_returns_web_commands(
         },
         {
             "name": "/init",
-            "description": "Create a starter AGENTS.md",
+            "description": "Create starter AGENTS.md, TODO.md, and MEMORY.md",
             "kind": "local_command",
         },
         {
@@ -302,7 +302,7 @@ def test_slash_command_search_endpoint_includes_command_file_commands(
         },
         {
             "name": "/init",
-            "description": "Create a starter AGENTS.md",
+            "description": "Create starter AGENTS.md, TODO.md, and MEMORY.md",
             "kind": "local_command",
         },
         {

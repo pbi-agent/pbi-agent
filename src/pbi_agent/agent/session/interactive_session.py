@@ -259,7 +259,9 @@ class SessionLoop:
             return True
         init_force = rt._parse_init_command_force(user_input)
         if init_force is not None:
-            result = rt.init_agents_file(workspace=self.workspace, force=init_force)
+            results = rt.init_workspace_files(
+                workspace=self.workspace, force=init_force
+            )
             self.provider_system_prompt = rt._reload_provider_initialization(
                 provider,
                 self.workspace,
@@ -268,9 +270,7 @@ class SessionLoop:
             )
             if self.on_reload is not None:
                 self.on_reload()
-            self._render_temporary_command_markdown(
-                rt.format_init_agents_result(result)
-            )
+            self._render_temporary_command_markdown(rt.format_init_results(results))
             return True
         if normalized_command == rt.RELOAD_COMMAND:
             self.provider_system_prompt = rt._reload_provider_initialization(
