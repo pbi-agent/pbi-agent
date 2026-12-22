@@ -22,6 +22,7 @@ FieldKind = Literal[
     "cards",
     "changes",
     "preview",
+    "steps",
     "bar",
     "line",
     "donut",
@@ -36,6 +37,7 @@ DISPLAY_KINDS = CHART_KINDS | {
     "cards",
     "changes",
     "preview",
+    "steps",
 }
 
 FormValue = str | bool | int | float | list[str]
@@ -76,6 +78,8 @@ def _normalize_field(raw: Any, index: int) -> Any:
         field["default"] = field.pop("value")
     if field.get("kind") == "table" and "headers" in field and "options" not in field:
         field["options"] = field.pop("headers")
+    if field.get("kind") == "steps" and "items" in field and "steps" not in field:
+        field["steps"] = field.pop("items")
     rows = field.get("rows")
     if isinstance(rows, list):
         field["rows"] = [
@@ -85,6 +89,7 @@ def _normalize_field(raw: Any, index: int) -> Any:
     return field
 
 
+StepStatus = Literal["done", "active", "pending", "failed"]
 ChangeStatus = Literal[
     "improvement", "regression", "attention", "unchanged", "neutral", "added", "removed"
 ]
@@ -108,17 +113,25 @@ class ChangeItem(FormModel):
         return self
 
 
+class StepItem(FormModel):
+    title: Label
+    status: StepStatus | None = None
+    detail: Label | None = None
+
+
 class FormField(FormModel):
     presentation: Literal["auto", "table", "cards"] | None = None
     before_label: Label | None = None
     after_label: Label | None = None
     items: list[ChangeItem] | None = Field(default=None, min_length=1, max_length=30)
+    steps: list[StepItem] | None = Field(default=None, min_length=1, max_length=30)
     id: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_]{0,47}$")
     kind: FieldKind
     label: Label
     group: Label | None = Field(default=None, max_length=60)
     required: bool = True
     options: list[Label] | None = Field(default=None, min_length=1, max_length=30)
+    descriptions: list[Label] | None = Field(default=None, min_length=1, max_length=30)
     default: FormValue | None = None
     trend: float | None = None
     good_trend: Literal["up", "down"] | None = None
@@ -141,6 +154,9 @@ class FormField(FormModel):
         elif self.kind == "changes":
             if self.rows or self.default is not None:
                 raise ValueError("Changes take items, not rows or default.")
+        elif self.kind == "steps":
+            if self.rows or self.default is not None:
+                raise ValueError("Steps take items, not rows or default.")
         elif self.kind == "preview":
             self._validate_preview()
         elif self.kind in CHART_KINDS:
@@ -163,6 +179,8 @@ class FormField(FormModel):
             raise ValueError("State labels require changes or preview.")
         if (self.kind == "changes") != bool(self.items):
             raise ValueError("Only changes require items.")
+        if (self.kind == "steps") != bool(self.steps):
+            raise ValueError("Steps require items of {title, status, detail}.")
         if self.trend is not None and self.kind != "kpi":
             raise ValueError("Only KPIs support a percentage trend.")
         if self.good_trend is not None and self.kind != "kpi":
@@ -189,6 +207,13 @@ class FormField(FormModel):
             raise ValueError("Only single, multi and table fields require options.")
         if self.options and len(set(self.options)) != len(self.options):
             raise ValueError("Options must be unique.")
+        if self.descriptions and (
+            self.kind not in ("single", "multi")
+            or len(self.descriptions) != len(self.options or [])
+        ):
+            raise ValueError(
+                "Descriptions need a single or multi field and one entry per option."
+            )
 
     def _validate_table(self) -> None:
         if (

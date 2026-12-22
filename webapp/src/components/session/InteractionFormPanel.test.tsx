@@ -125,3 +125,23 @@ it("renders display comparisons without answer controls and rejects selectable d
   expect(screen.getByText("Postgres")).toBeVisible();
   expect(screen.queryByRole("radio")).toBeNull();
 });
+
+it("explains single and multiple choices but submits only option names", async () => {
+  const user = userEvent.setup();
+  const respond = vi.fn();
+  const form: InteractionForm = { title: "Plan", fields: [
+    { id: "db", kind: "single", label: "Database", options: ["SQLite", "Postgres"], descriptions: ["Embedded", "Concurrent"] },
+    { id: "checks", kind: "multi", label: "Checks", options: ["Unit", "E2E"], descriptions: ["Fast", "Uses a browser"] },
+  ] };
+  expect(isInteractionForm(form)).toBe(true);
+  expect(isInteractionForm({ ...form, fields: [{ ...form.fields[0], descriptions: ["Embedded"] }] })).toBe(false);
+  render(<InteractionFormPanel form={form} onRespond={respond} isSubmitting={false} />);
+  await user.click(screen.getByText("Continue"));
+  expect(screen.getByRole("alert")).toHaveTextContent("Database is required");
+  await user.click(screen.getByRole("radio", { name: /Postgres.*Concurrent/ }));
+  const e2e = screen.getByRole("checkbox", { name: "E2E" });
+  expect(e2e).toHaveAccessibleDescription("Uses a browser");
+  await user.click(e2e);
+  await user.click(screen.getByText("Continue"));
+  expect(respond).toHaveBeenCalledWith({ status: "submitted", values: { db: "Postgres", checks: ["E2E"] } });
+});

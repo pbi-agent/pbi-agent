@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol, get_args, runtime_checkable
 
-from pbi_agent.models.forms import ChangeStatus, FieldKind, InteractionForm
+from pbi_agent.models.forms import ChangeStatus, FieldKind, InteractionForm, StepStatus
 from pbi_agent.models.visuals import EXAMPLES
 from pbi_agent.tools.types import ToolContext, ToolSpec
 
@@ -18,7 +18,7 @@ _HELP = {
         "example": EXAMPLES["layout"],
     },
     "input": {
-        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use 1-30 unique options for single or multi. A text field can suggest three options while accepting a custom answer; put the recommended option first, since the first is badged Recommended. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
+        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use 1-30 unique options for single or multi; optional descriptions explain each option in the same order. A text field can suggest three options while accepting a custom answer; put the recommended option first, since the first is badged Recommended. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
         "example": {
             "title": "Plan",
             "fields": [
@@ -35,7 +35,7 @@ _HELP = {
         },
     },
     "display": {
-        "usage": 'Inline visual JSON: one labeled field or 1-12 fields; title adds a dashboard card. No mode, IDs or selection. Use value for note, metric, kpi (trend signed %; good_trend up or down colors it, omit for neutral) or progress (0-100). Tables: headers = 1-30 unique names, rows = 1-100 matching rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,number] rows. For two lines or grouped bars use options=["Actual","Plan"] and [label,actual,plan] rows. Donut needs 2-6 nonnegative values with positive total. interact calls take the same fields plus mode="display" and a title.',
+        "usage": 'Inline visual JSON: one labeled field or 1-12 fields; title adds a dashboard card. No mode, IDs or selection. Use value for note, metric, kpi (trend signed %; good_trend up or down colors it, omit for neutral) or progress (0-100). Tables: headers = 1-30 unique names, rows = 1-100 matching rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,number] rows. For two lines or grouped bars use options=["Actual","Plan"] and [label,actual,plan] rows. Donut needs 2-6 nonnegative values with positive total. Steps: 1-30 items {title,status,detail} in order; status done, active, pending or failed, omit all for a numbered workflow. Workspace paths such as src/app.py:42 in tables and notes open the file. interact calls take the same fields plus mode="display" and a title.',
         "example": EXAMPLES["display"],
     },
     "changes": {
@@ -94,6 +94,11 @@ SPEC = ToolSpec(
                             "type": "array",
                             "items": {"type": "string"},
                         },
+                        "descriptions": {
+                            "description": "single/multi: one per option, same order.",
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
                         "headers": {"type": "array", "items": {"type": "string"}},
                         "trend": {"type": "number"},
                         "good_trend": {
@@ -110,6 +115,7 @@ SPEC = ToolSpec(
                         "before_label": {"type": "string"},
                         "after_label": {"type": "string"},
                         "items": {
+                            "description": "Changes: title,before,after,impact,status. Steps: title,detail,status done/active/pending/failed.",
                             "type": "array",
                             "items": {
                                 "type": "object",
@@ -123,11 +129,15 @@ SPEC = ToolSpec(
                                             "before",
                                             "after",
                                             "impact",
+                                            "detail",
                                         )
                                     },
                                     "status": {
                                         "type": "string",
-                                        "enum": list(get_args(ChangeStatus)),
+                                        "enum": [
+                                            *get_args(ChangeStatus),
+                                            *get_args(StepStatus),
+                                        ],
                                     },
                                 },
                             },

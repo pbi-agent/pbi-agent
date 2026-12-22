@@ -53,6 +53,8 @@ One field (kind,label) or {"columns":2,"fields":[...]}; omit IDs/mode.
 value: note/metric/kpi (trend %; good_trend up/down, omit if neutral)/progress (0-100).
 rows: bar/line/donut [[label,number],...] (two lines/grouped bars: options=[name1,name2], rows [[label,n1,n2],...]), table string rows + headers, cards [[id,title,description],...], preview [[step,before,after],...].
 changes: items [{title,before,after,impact,status}].
+steps (plans, progress, workflows): items [{title,status,detail}], status done/active/pending/failed; omit for numbered workflow.
+Workspace paths (src/app.py:42) in tables/notes open the file.
 </visual_markdown>
 """.strip().replace("{example}", json.dumps(EXAMPLES["prompt"], separators=(",", ":")))
 

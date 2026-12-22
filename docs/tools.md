@@ -51,6 +51,24 @@ For **charts**, use `bar` to compare amounts, `line` for ordered trends, or `don
 }
 ```
 
+For **steps**, use `"kind": "steps"` with 1–30 `items` of `title`, optional `detail` and optional `status`: `done`, `active`, `pending` or `failed`. Leave out every status to show a numbered workflow.
+
+```json
+{
+  "kind": "steps",
+  "label": "Release",
+  "items": [
+    {"title": "Run tests", "status": "done"},
+    {"title": "Publish", "status": "active", "detail": "Uploading"},
+    {"title": "Announce", "status": "pending"}
+  ]
+}
+```
+
+To explain **choices**, add `descriptions` to a `single` or `multi` field, with one entry per option in the same order. Answers still contain only the option names.
+
+Workspace **file paths** in tables and notes open the in-app preview, for example `src/app.py` or `src/app.py:42`. A path needs a folder and a file extension. For a file at the workspace root, use `[README.md](README.md)`.
+
 **Layouts** work in both modes. Set `columns` to 1, 2 or 3 for a responsive grid. Fields stack on narrow screens. To organize fields, give every field a `group` name. Groups appear in first-seen order, with up to six per interaction. Use `layout` to choose `sections` (default), `tabs` (at least two groups), or `accordion` (collapsible groups). You can combine grouping with columns. Switching groups preserves form answers, and submitting reveals missing required fields.
 
 ```json

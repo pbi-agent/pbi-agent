@@ -111,7 +111,7 @@ export type FileMentionSearchResponse = { items: FileMentionItemModel[]; scan_st
 
 export type ForkSessionRequest = { message_id: string };
 
-export type FormField = { presentation?: "auto" | "table" | "cards" | null; before_label?: string | null; after_label?: string | null; items?: ChangeItem[] | null; id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "changes" | "preview" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; good_trend?: "up" | "down" | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
+export type FormField = { presentation?: "auto" | "table" | "cards" | null; before_label?: string | null; after_label?: string | null; items?: ChangeItem[] | null; steps?: StepItem[] | null; id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "changes" | "preview" | "steps" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; descriptions?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; good_trend?: "up" | "down" | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
 
 export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
 
@@ -354,6 +354,8 @@ export type SkillViewModel = { id: string; name: string; description: string; in
 export type SlashCommandItemModel = { name: string; description: string; kind: "local_command" | "command" | "extension" };
 
 export type SlashCommandSearchResponse = { items: SlashCommandItemModel[] };
+
+export type StepItem = { title: string; status?: "done" | "active" | "pending" | "failed" | null; detail?: string | null };
 
 export type SttProviderRequest = { provider_id?: string | null };
 

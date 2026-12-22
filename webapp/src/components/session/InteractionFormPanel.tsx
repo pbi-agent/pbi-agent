@@ -6,7 +6,7 @@ import { displayComponents } from "./InteractionSurface";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Checkbox } from "../ui/checkbox";
-import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui/field";
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -28,6 +28,34 @@ type ControlProps = {
   onChange: (value: Value) => void;
 };
 
+function MultiChoice({ field, label, value, onChange }: ControlProps & { label: string }) {
+  const id = useId();
+  const selected = Array.isArray(value) ? value : [];
+  return (
+    <FieldSet>
+      <FieldLegend>{label}</FieldLegend>
+      {field.options?.map((option, index) => (
+        <Field key={option} orientation="horizontal">
+          <Checkbox
+            id={`${id}-${index}`}
+            aria-describedby={field.descriptions ? `${id}-${index}-description` : undefined}
+            checked={selected.includes(option)}
+            onCheckedChange={(checked) => onChange(checked
+              ? [...selected, option]
+              : selected.filter((item) => item !== option))}
+          />
+          {field.descriptions ? (
+            <FieldContent className="min-w-0">
+              <FieldLabel htmlFor={`${id}-${index}`}>{option}</FieldLabel>
+              <FieldDescription id={`${id}-${index}-description`}>{field.descriptions[index]}</FieldDescription>
+            </FieldContent>
+          ) : <FieldLabel htmlFor={`${id}-${index}`}>{option}</FieldLabel>}
+        </Field>
+      ))}
+    </FieldSet>
+  );
+}
+
 function FormControl({ field, value, onChange }: ControlProps) {
   const id = useId();
   const label = field.required === false ? `${field.label} (optional)` : field.label;
@@ -39,26 +67,12 @@ function FormControl({ field, value, onChange }: ControlProps) {
       </Field>
     );
   }
-  if (field.kind === "multi") {
-    const selected = Array.isArray(value) ? value : [];
-    return (
-      <FieldSet>
-        <FieldLegend>{label}</FieldLegend>
-        {field.options?.map((option, index) => (
-          <Field key={option} orientation="horizontal">
-            <Checkbox
-              id={`${id}-${index}`}
-              checked={selected.includes(option)}
-              onCheckedChange={(checked) => onChange(checked
-                ? [...selected, option]
-                : selected.filter((item) => item !== option))}
-            />
-            <FieldLabel htmlFor={`${id}-${index}`}>{option}</FieldLabel>
-          </Field>
-        ))}
-      </FieldSet>
-    );
+  if (field.kind === "single" && field.descriptions) {
+    const Cards = displayComponents.cards;
+    const rows = field.options?.map((option, i) => [option, option, field.descriptions?.[i] ?? ""]);
+    return <Cards field={{ ...field, kind: "cards", selectable: true, rows }} value={value} onChange={onChange} />;
   }
+  if (field.kind === "multi") return <MultiChoice field={field} label={label} value={value} onChange={onChange} />;
   const input = {
     id,
     value: String(value),

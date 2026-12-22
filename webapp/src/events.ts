@@ -81,7 +81,7 @@ function isReplayReason(value: unknown): boolean {
 }
 
 const chartKinds = ["bar", "line", "donut"];
-const displayKinds = [...chartKinds, "note", "metric", "kpi", "progress", "table", "cards", "changes", "preview"];
+const displayKinds = [...chartKinds, "note", "metric", "kpi", "progress", "table", "cards", "changes", "preview", "steps"];
 const inputKinds = ["single", "multi", "text", "textarea", "number", "toggle"];
 
 function reportText(value: unknown): value is string {
@@ -171,10 +171,26 @@ function validTrend(field: Record<string, unknown>): boolean {
     && (field.good_trend == null || field.good_trend === "up" || field.good_trend === "down");
 }
 
+function validSteps(field: Record<string, unknown>): boolean {
+  if (field.kind !== "steps") return field.steps == null;
+  return field.default == null && field.rows == null
+    && Array.isArray(field.steps) && field.steps.length > 0 && field.steps.length <= 30
+    && field.steps.every((step) => isRecord(step) && reportText(step.title)
+      && (step.detail == null || reportText(step.detail))
+      && (step.status == null || ["done", "active", "pending", "failed"].some((status) => status === step.status)));
+}
+
+function validDescriptions(field: Record<string, unknown>): boolean {
+  if (field.descriptions == null) return true;
+  return (field.kind === "single" || field.kind === "multi")
+    && Array.isArray(field.descriptions) && field.descriptions.every(reportText)
+    && Array.isArray(field.options) && field.options.length === field.descriptions.length;
+}
+
 function validInteractionField(field: unknown, display: boolean): boolean {
   return isRecord(field) && isString(field.id) && isString(field.label)
     && validFieldKind(field, display) && validReport(field)
-    && validTrend(field)
+    && validTrend(field) && validSteps(field) && validDescriptions(field)
     && (field.kind !== "kpi" || Number.isFinite(field.default) || (isString(field.default) && field.default.trim() !== ""))
     && (!chartKinds.includes(field.kind) || validChartRows(field.kind, field.rows, field.options))
     && validFieldRows(field.kind, field.rows)

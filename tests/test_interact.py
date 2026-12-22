@@ -520,3 +520,60 @@ def test_unsafe_integers_must_be_strings(number):
         InteractionForm.model_validate(call)
     for call in display(2**53 - 1):
         InteractionForm.model_validate(call)
+
+
+def test_steps_accept_optional_status():
+    items = [
+        dict(title="Test", status="done"),
+        dict(title="Ship", status="active", detail="Uploading"),
+        dict(title="Announce"),
+    ]
+    form = InteractionForm.model_validate(
+        dict(
+            mode="display",
+            title="Release",
+            fields=[dict(kind="steps", label="Release", items=items)],
+        )
+    )
+    assert [s.status for s in form.fields[0].steps or []] == ["done", "active", None]
+    assert InteractionForm.model_validate(form.model_dump(exclude_none=True)) == form
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        dict(kind="steps"),
+        dict(kind="steps", items=[]),
+        dict(kind="steps", items=[dict(title="A", status="improvement")]),
+        dict(kind="steps", items=[dict(title="A", before="x", after="y")]),
+        dict(kind="steps", items=[dict(title="A")], value="x"),
+        dict(kind="steps", items=[dict(title=str(i)) for i in range(31)]),
+        dict(kind="changes", items=[dict(title="A", status="done")]),
+        dict(kind="metric", value=1, steps=[dict(title="A")]),
+    ],
+)
+def test_invalid_steps(field):
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(mode="display", title="Release", fields=[dict(field, label="Release")])
+        )
+
+
+@pytest.mark.parametrize("kind", ["single", "multi"])
+def test_choice_descriptions(kind):
+    field = dict(id="db", kind=kind, label="Database", options=["SQLite", "Postgres"])
+
+    def form(**extra):
+        return InteractionForm.model_validate(
+            dict(title="Plan", fields=[{**field, **extra}])
+        )
+
+    answer = "SQLite" if kind == "single" else ["SQLite"]
+    form(descriptions=["Embedded", "Concurrent"]).validate_response(
+        FormResponse(status="submitted", values={"db": answer})
+    )
+    for bad in (["Embedded"], ["Embedded", " "], []):
+        with pytest.raises(ValueError):
+            form(descriptions=bad)
+    with pytest.raises(ValueError):
+        form(kind="text", options=None, descriptions=["A", "B"])

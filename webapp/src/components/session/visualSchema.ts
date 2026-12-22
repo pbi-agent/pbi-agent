@@ -14,6 +14,9 @@ const item = z.strictObject({
   title: label, before: label.optional(), after: label.optional(), impact: label.optional(),
   status: z.enum(["improvement", "regression", "attention", "unchanged", "neutral", "added", "removed"]).optional(),
 }).refine(value => (value.before || value.status === "added") && (value.after || value.status === "removed"));
+const step = z.strictObject({
+  title: label, detail: label.optional(), status: z.enum(["done", "active", "pending", "failed"]).optional(),
+});
 const frame = label.refine(text => text.split("\n").length <= 8);
 const decimal = label.regex(/^-?[0-9]+(?:\.[0-9]+)?$/).refine(n => Math.abs(Number(n)) <= Number.MAX_SAFE_INTEGER);
 const value = z.union([z.number().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER), z.string().max(4000)]);
@@ -24,6 +27,7 @@ const field = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.literal("kpi"), default: value.refine(v => String(v).trim()), trend: z.number().optional(), good_trend: z.enum(["up", "down"]).optional() }),
   z.strictObject({ ...common, kind: z.literal("progress"), default: z.number().min(0).max(100) }),
   z.strictObject({ ...common, ...states, kind: z.literal("changes"), items: z.array(item).min(1).max(30) }),
+  z.strictObject({ ...common, kind: z.literal("steps"), steps: z.array(step).min(1).max(30) }),
   z.strictObject({ ...common, ...states, kind: z.literal("preview"), rows: z.array(z.tuple([frame, frame, frame])).min(2).max(12) }),
   z.strictObject({
     ...common, kind: z.literal("table"), presentation: z.enum(["auto", "table", "cards"]).optional(),

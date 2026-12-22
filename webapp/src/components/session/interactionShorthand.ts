@@ -11,6 +11,10 @@ export function normalizeField(input: unknown): unknown {
     field.options = field.headers;
     delete field.headers;
   }
+  if (field.kind === "steps" && "items" in field && !("steps" in field)) {
+    field.steps = field.items;
+    delete field.items;
+  }
   if (Array.isArray(field.rows)) {
     field.rows = field.rows.map((row: unknown) => Array.isArray(row)
       ? row.map((cell: unknown) => typeof cell === "number" && Math.abs(cell) <= Number.MAX_SAFE_INTEGER ? String(cell) : cell)

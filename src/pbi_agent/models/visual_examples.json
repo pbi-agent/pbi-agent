@@ -142,6 +142,25 @@
             "More control"
           ]
         ]
+      },
+      {
+        "kind": "steps",
+        "label": "Release",
+        "items": [
+          {
+            "title": "Run tests",
+            "status": "done"
+          },
+          {
+            "title": "Publish",
+            "status": "active",
+            "detail": "Uploading"
+          },
+          {
+            "title": "Announce",
+            "status": "pending"
+          }
+        ]
       }
     ]
   }

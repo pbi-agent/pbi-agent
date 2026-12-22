@@ -97,17 +97,21 @@ function SessionConversation({
   );
 }
 
-function SessionQuestions({ route, mutations }: Pick<ConversationProps, "route" | "mutations">) {
+function SessionQuestions({ route, mutations, workspace, workspaceRoot }: ConversationProps & { workspaceRoot: string | undefined }) {
   const { isSubAgentRoute, sessionState } = route;
   const { questionResponseMutation } = mutations;
   return !isSubAgentRoute && sessionState?.pendingUserQuestions?.form ? (
-    <InteractionFormPanel
-      key={sessionState.pendingUserQuestions.prompt_id}
-      form={sessionState.pendingUserQuestions.form}
-      isSubmitting={questionResponseMutation.isPending}
-      errorMessage={questionResponseMutation.error?.message}
-      onRespond={(response) => questionResponseMutation.mutate(response)}
-    />
+    <WorkspaceRootContext.Provider value={workspaceRoot ?? null}>
+      <OpenWorkspaceFileLinkContext.Provider value={workspace.openWorkspaceFileLink}>
+        <InteractionFormPanel
+          key={sessionState.pendingUserQuestions.prompt_id}
+          form={sessionState.pendingUserQuestions.form}
+          isSubmitting={questionResponseMutation.isPending}
+          errorMessage={questionResponseMutation.error?.message}
+          onRespond={(response) => questionResponseMutation.mutate(response)}
+        />
+      </OpenWorkspaceFileLinkContext.Provider>
+    </WorkspaceRootContext.Provider>
   ) : !isSubAgentRoute && sessionState?.pendingUserQuestions ? (
     <UserQuestionsPanel
       prompt={sessionState.pendingUserQuestions}
@@ -320,7 +324,7 @@ export function SessionPage({
         ) : (
           <>
             <SessionConversation {...conversation} workspaceRoot={workspaceRoot} />
-            <SessionQuestions route={route} mutations={mutations} />
+            <SessionQuestions {...conversation} workspaceRoot={workspaceRoot} />
             <SessionInput
               {...conversation}
               panels={panels}

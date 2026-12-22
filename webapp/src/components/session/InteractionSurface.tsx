@@ -5,6 +5,8 @@ import { compactKpi } from "./interactionNumbers";
 import { InteractionLayout } from "./InteractionLayout";
 import { InteractionChanges, InteractionPreview } from "./InteractionChanges";
 import { InteractionChart } from "./InteractionChart";
+import { InteractionSteps } from "./InteractionSteps";
+import { FilePathText } from "./FilePathText";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
@@ -81,7 +83,7 @@ function ReportTable({ field, value, onChange }: {
                       <dl className="grid min-w-0 gap-2 text-sm">
                         {row.map((cell, j) => <div key={j}>
                           <dt className="text-xs text-muted-foreground">{field.options?.[j]}</dt>
-                          <dd>{cell}</dd>
+                          <dd><FilePathText text={cell} /></dd>
                         </div>)}
                       </dl>
                     </div>
@@ -100,7 +102,7 @@ function ReportTable({ field, value, onChange }: {
               <TableBody>
                 {rows.map((row, i) => <TableRow key={selectable ? row[0] : i}>
                   {selectable && <TableCell>{selection(row[0])}</TableCell>}
-                  {row.map((cell, j) => <TableCell key={j} className={cell.length <= 16 && !/\s/.test(cell) ? "align-top" : "min-w-24 align-top whitespace-normal"}>{cell}</TableCell>)}
+                  {row.map((cell, j) => <TableCell key={j} className={cell.length <= 16 && !/\s/.test(cell) ? "align-top" : "min-w-24 align-top whitespace-normal"}><FilePathText text={cell} /></TableCell>)}
                 </TableRow>)}
               </TableBody>
             </Table>
@@ -185,12 +187,13 @@ function KpiCard({ field }: { field: FormField }) {
 export const displayComponents = {
   changes: InteractionChanges,
   preview: InteractionPreview,
+  steps: InteractionSteps,
   kpi: KpiCard,
   cards: ComparisonCards,
   bar: InteractionChart,
   line: InteractionChart,
   donut: InteractionChart,
-  note: ({ field }: { field: FormField }) => <div><strong>{field.label}</strong><p className="whitespace-pre-wrap">{String(field.default)}</p></div>,
+  note: ({ field }: { field: FormField }) => <div><strong>{field.label}</strong><p className="whitespace-pre-wrap"><FilePathText text={String(field.default)} /></p></div>,
   metric: ({ field }: { field: FormField }) => <dl><dt>{field.label}</dt><dd><strong>{String(field.default)}</strong></dd></dl>,
   progress: ({ field }: { field: FormField }) => (
     <div className="grid gap-2">

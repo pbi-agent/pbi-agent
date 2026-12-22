@@ -2,3 +2,4 @@
 - [x] Match starter `TODO.md` (empty) and `MEMORY.md` (headings only) to the repo format.
 - [x] Create missing `TODO.md` and `MEMORY.md` on `kits add` (CLI and web); test and document.
 - [>] Power BI kit: drop outdated preload wording. Edited in `.tmp-kits/`, not pushed.
+- [x] Add `steps`, choice `descriptions` and clickable file paths to `interact`/`visual`; test, document and check live.
