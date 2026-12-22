@@ -24,4 +24,15 @@ describe("Button", () => {
     expect(button).toHaveClass("size-7");
     expect(button).not.toHaveClass("px-4");
   });
+
+  it("keeps outline colors by default and applies an opt-in tone", () => {
+    const { rerender } = render(<Button variant="outline">Usage</Button>);
+    const button = screen.getByRole("button", { name: "Usage" });
+    expect(button).toHaveClass("border-border", "hover:text-foreground");
+
+    rerender(<Button variant="outline" tone="danger">Usage</Button>);
+    expect(button).toHaveClass("border-current/40", "text-destructive", "hover:text-destructive");
+    expect(button).not.toHaveClass("border-border");
+    expect(button).not.toHaveClass("hover:text-foreground");
+  });
 });

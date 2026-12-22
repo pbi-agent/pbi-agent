@@ -3,6 +3,7 @@ import type { UsagePayload } from "../../types";
 import { Button } from "../ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../ui/hover-card";
 import { Progress } from "../ui/progress";
+import { contextLevel } from "./contextLevel";
 import { compactValue } from "./interactionNumbers";
 
 function tokens(count: number) {
@@ -59,6 +60,7 @@ export const UsageBar = forwardRef<HTMLButtonElement, UsageBarProps>(function Us
           type="button"
           variant="outline"
           size="pill"
+          tone={percent === null ? "default" : contextLevel(percent)}
           aria-label={`${interactive ? "Run history. " : ""}${label}. ${counts}. ${detail}`}
           {...buttonProps}
         >

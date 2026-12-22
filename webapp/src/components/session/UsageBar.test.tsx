@@ -58,6 +58,25 @@ describe("UsageBar", () => {
     expect(screen.getByText("Reasoning").nextElementSibling).toHaveTextContent("980");
   });
 
+  it("updates its color as the remaining context changes", () => {
+    const bar = (context_tokens: number) => (
+      <UsageBar compactThreshold={1000} usage={makeUsage({ context_tokens })} />
+    );
+    const { rerender } = renderWithProviders(bar(590));
+    const button = screen.getByRole("button");
+    expect(button).toHaveClass("text-(--color-success)");
+    for (const [used, color] of [
+      [600, "text-(--color-warning)"],
+      [840, "text-(--color-warning)"],
+      [850, "text-destructive"],
+      [1250, "text-destructive"],
+      [100, "text-(--color-success)"],
+    ] as const) {
+      rerender(bar(used));
+      expect(button).toHaveClass(color);
+    }
+  });
+
   it("clamps the bar but preserves over-limit usage on keyboard focus", async () => {
     const user = userEvent.setup();
     renderWithProviders(
@@ -78,6 +97,7 @@ describe("UsageBar", () => {
     renderWithProviders(<UsageBar compactThreshold={limit} usage={usage} />);
     const trigger = screen.getByRole("button");
     expect(trigger).toHaveTextContent(/^Context$/);
+    expect(trigger).not.toHaveClass("border-current/40");
     await user.hover(trigger);
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();

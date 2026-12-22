@@ -4,6 +4,7 @@ import { AlertTriangle, Bot, Coins, Cpu, Database, Play, Sigma, Wrench, Zap } fr
 import { fetchSessionRuns } from "../../api";
 import type { UsagePayload } from "../../types";
 import { cn } from "@/lib/utils";
+import { contextLevel, type ContextLevel } from "./contextLevel";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -131,13 +132,19 @@ function TokenUsage({ usage, compactThreshold }: { usage: UsagePayload | null; c
   );
 }
 
+const CONTEXT_STROKES: Record<ContextLevel, string> = {
+  success: "stroke-usage-emerald",
+  warning: "stroke-usage-amber",
+  danger: "stroke-usage-rose",
+};
+
 function ContextWindow({ context, compactThreshold }: { context: number; compactThreshold: number | null }) {
   const contextRate = compactThreshold ? pct(context, compactThreshold) : 0;
   return (
     <Panel accent="amber" title="Context window">
       <div className="flex items-center gap-4">
         <Ring value={contextRate} label={compactThreshold ? `${Math.round(contextRate)}%` : "—"}
-          className={contextRate >= 85 ? "stroke-usage-rose" : contextRate >= 60 ? "stroke-usage-amber" : "stroke-usage-emerald"} />
+          className={CONTEXT_STROKES[contextLevel(contextRate)]} />
         <div className="flex min-w-0 flex-col gap-0.5 text-sm">
           <span className="font-medium tabular-nums">{context > 0 ? count(context) : "No context yet"}</span>
           <span className="text-xs text-muted-foreground">

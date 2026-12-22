@@ -1,1 +1,1 @@
-- [x] Add a "New session" button to the collapsed sidebar rail; test, build and check live.
+- [x] Color-code the context usage pill by remaining context; test, build and check live.

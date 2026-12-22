@@ -34,10 +34,20 @@ const buttonVariants = cva(
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
       },
+      tone: {
+        default: "",
+        success:
+          "border-current/40 text-(--color-success) hover:text-(--color-success) aria-expanded:text-(--color-success) dark:border-current/40",
+        warning:
+          "border-current/40 text-(--color-warning) hover:text-(--color-warning) aria-expanded:text-(--color-warning) dark:border-current/40",
+        danger:
+          "border-current/40 text-destructive hover:text-destructive aria-expanded:text-destructive dark:border-current/40",
+      },
     },
     defaultVariants: {
       variant: "default",
       size: "default",
+      tone: "default",
     },
   }
 )
@@ -46,6 +56,7 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  tone = "default",
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> &
@@ -59,7 +70,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, tone, className }))}
       {...props}
     />
   )
