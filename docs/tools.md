@@ -13,7 +13,7 @@ Project-local MCP servers are discovered from `.agents/mcp.json` and their tools
 
 The default built-ins are exactly `shell`, `read_media`, and `sub_agent`.
 Select tools by name in **Tool visibility**, `--allowed-tools`, or `allowed_tools`.
-An explicit list replaces the defaults. An empty list disables all configurable tools. `web_search` and `read_web_url` are independent opt-ins. MCP tools are configured separately.
+An explicit list replaces the defaults. An empty list disables all configurable tools. `web_search`, `read_web_url` and `browser_use` are independent opt-ins. MCP tools are configured separately.
 
 **Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `interact` for questions, structured input and inline reports even with an empty tool list. Click the toggle or press Shift+Tab to turn it off for the next turn. Your browser remembers your choice. Do not list this tool in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
 
@@ -125,6 +125,7 @@ to the same tool visibility rules and the nested depth cap.
 | `sub_agent` | no | Delegate a self-contained task to an isolated child agent. |
 | `read_web_url` | no | Fetch a public web page through Firecrawl scrape, falling back to markdown.new, and return Markdown. |
 | `web_search` | no | Search the public web through Firecrawl and return source results. |
+| `browser_use` | yes | Control your running Chrome, including signed-in sites, and record the work. |
 
 ## MCP Tools
 
@@ -254,6 +255,23 @@ Search the public web through Firecrawl and return bounded source results.
 }
 ```
 
+## `browser_use`
+
+Work in your running Chrome: tabs, navigation, clicks, typing, screenshots, the accessibility tree, JavaScript, raw DevTools commands and recordings. It needs a one-time setting in Chrome. See [Browser Control](/browser-use) for setup, actions, recordings and safety.
+
+| Parameter | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `action` | `string` | yes | What to do, such as `open`, `snapshot`, `click` or `type`. |
+| `ref` | `integer` | no | Element number from the last `snapshot`. `selector`, or `x` and `y`, also work. |
+
+```json
+{
+  "action": "type",
+  "ref": 3,
+  "text": "a@b.co"
+}
+```
+
 ## Parallel Tool Execution
 
 `pbi-agent` executes tool calls through a `ThreadPoolExecutor` when more than one tool call is returned and `--max-tool-workers` is greater than `1`.
@@ -263,6 +281,7 @@ Search the public web through Firecrawl and return bounded source results.
 | `--max-tool-workers 1` | Force serial tool execution |
 | `--max-tool-workers 4` | Default parallel worker count |
 | multiple tool calls + workers > 1 | Execute concurrently and return results in call order |
+| several `browser_use` calls | Always run in the order given; after a failure the rest are skipped |
 
 ::: tip
 Parallelism is runtime-wide, not provider-specific. The provider decides how to represent tool calls, but actual execution happens in the shared tool runtime.

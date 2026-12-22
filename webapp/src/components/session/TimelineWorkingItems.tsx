@@ -11,22 +11,23 @@ import { CommandDiagnostics } from "./CommandDiagnostics";
 import { ExecutionIcon, ExecutionTraceLine, executionStatus } from "./ExecutionTrace";
 import { InteractionSurface } from "./InteractionSurface";
 import { normalizeForm } from "./interactionShorthand";
+import { RecordingCard } from "./RecordingCard";
 import { ToolResult } from "./ToolResult";
 import { WorkingSummary, workingSummaryText } from "./WorkingSummary";
 import { ActivityFollow } from "./activityFollow";
+import { browserRecordings } from "./browserWork";
 import { timelineItemsDurationSeconds } from "./timelineTurns";
 import { type SubAgentSummary, type WorkItem } from "./timelineUnits";
 import {
   backgroundStatus,
   buildWorkingGroups,
-  objectValue,
-  toolArguments,
   toolSubtitle,
   workRunCountItems,
   type LastWorkIntent,
   type WorkingGroup,
 } from "./timelineWork";
 import { isKnownTool, toolIcons } from "./toolIcons";
+import { objectValue, toolArguments } from "./toolValues";
 import { atBottom } from "./useTimelineScroll";
 import { useLiveTurnElapsedSeconds } from "./useTimelineTiming";
 
@@ -39,6 +40,9 @@ const STEP_TRIGGER_CLASSES =
 const ACCORDION_CONTENT_CLASSES = "overflow-hidden";
 
 export function DisplaySurfaces({ items }: { items: WorkItem[] }) {
+  const recordings = browserRecordings(items).map((recording) => (
+    <RecordingCard key={recording.id} recording={recording} />
+  ));
   return items.flatMap((item) => {
     if (item.kind !== "tool_group") return [];
     return item.items.map(({ metadata }, index) => {
@@ -48,7 +52,7 @@ export function DisplaySurfaces({ items }: { items: WorkItem[] }) {
       if (!isInteractionForm(form) || form.mode !== "display") return null;
       return <InteractionSurface key={`${item.itemId}-${index}`} form={form} />;
     });
-  });
+  }).concat(recordings);
 }
 
 export function WorkingIntentTicker({ intent, faded }: { intent: LastWorkIntent; faded: boolean }) {

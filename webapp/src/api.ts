@@ -246,6 +246,14 @@ export function workspaceImageUrl(path: string): string {
   return `/api/files/image?${new URLSearchParams({ path }).toString()}`;
 }
 
+export function browserRecordingUrl(id: string): string {
+  return `/api/browser/recordings/${encodeURIComponent(id)}`;
+}
+
+export function browserRecordingVideoUrl(id: string): string {
+  return `${browserRecordingUrl(id)}/video`;
+}
+
 export function workspaceMediaUrl(path: string): string {
   return `/api/files/media${queryString("GET /api/files/media", { path })}`;
 }

@@ -1,2 +1,6 @@
-- [x] Add one-click quick replies (Go ahead, No go, Explain) to the text selection popover.
-- [x] Give each quick reply its own hover color.
+- [x] Study the browser-use skill, tool registry, profile toggles and Chrome's approval-mode connection.
+- [x] Build `browser_use`: CDP client, Chrome discovery, shared connection, tabs, input, screenshots, accessibility outline, JavaScript, raw CDP.
+- [x] Recordings: traces with frames, self-contained replay page, MP4 export.
+- [x] Per-profile toggle, API routes, timeline card and screenshots in the web UI.
+- [x] Tests, docs and CLI guides.
+- [x] Verify in headless, visible and the user's real Chrome; run all gates.

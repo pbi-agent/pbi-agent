@@ -54,18 +54,8 @@ def execute_tool_calls(
     tool_catalog = context.tool_catalog if context is not None else None
 
     if len(calls) == 1 or max_workers == 1:
-        results: list[ToolResult] = []
-        for call in calls:
-            result = _execute_one_tool_call(
-                call,
-                tool_catalog=tool_catalog,
-                context=context,
-            )
-            results.append(result)
-            if on_result is not None:
-                on_result(call, result)
-        return ToolExecutionBatch(
-            results=results, had_errors=any(r.is_error for r in results)
+        return _execute_tool_calls_serially(
+            calls, tool_catalog=tool_catalog, context=context, on_result=on_result
         )
 
     worker_count = max_workers
@@ -95,13 +85,26 @@ def execute_tool_calls(
                 )
             worker_count = next_worker_count
 
-    results = []
+    return _execute_tool_calls_serially(
+        calls, tool_catalog=tool_catalog, context=context, on_result=on_result
+    )
+
+
+def _execute_tool_calls_serially(
+    calls: list[ToolCall],
+    *,
+    tool_catalog: ToolCatalog | None,
+    context: ToolContext | None,
+    on_result: Callable[[ToolCall, ToolResult], None] | None,
+) -> ToolExecutionBatch:
+    results: list[ToolResult] = []
+    previous: dict[str, ToolResult] = {}
     for call in calls:
-        result = _execute_one_tool_call(
-            call,
-            tool_catalog=tool_catalog,
-            context=context,
+        result = _execute_after(
+            previous.get(call.name), call, tool_catalog=tool_catalog, context=context
         )
+        if _is_ordered(call, tool_catalog):
+            previous[call.name] = result
         results.append(result)
         if on_result is not None:
             on_result(call, result)
@@ -126,16 +129,22 @@ def _execute_tool_calls_parallel(
             if _is_thread_start_failure(exc):
                 raise ToolThreadStartError(str(exc)) from exc
             raise
-        futures: dict[Future[ToolResult], tuple[int, ToolCall]] = {
-            executor.submit(
+        futures: dict[Future[ToolResult], tuple[int, ToolCall]] = {}
+        # Workers take jobs in submission order, so a job that waits for the
+        # previous call of its tool never holds the worker that call needs.
+        previous: dict[str, Future[ToolResult]] = {}
+        for idx, call in enumerate(calls):
+            future = executor.submit(
                 copy_context().run,
-                _execute_one_tool_call,
+                _execute_after,
+                previous.get(call.name),
                 call,
                 tool_catalog,
                 context,
-            ): (idx, call)
-            for idx, call in enumerate(calls)
-        }
+            )
+            futures[future] = (idx, call)
+            if _is_ordered(call, tool_catalog):
+                previous[call.name] = future
         for future in as_completed(futures):
             idx, call = futures[future]
             result = future.result()
@@ -196,6 +205,27 @@ def to_function_call_output_items(
         }
         items.append(item)
     return items
+
+
+def _is_ordered(call: ToolCall, tool_catalog: ToolCatalog | None) -> bool:
+    spec = tool_catalog.get_spec(call.name) if tool_catalog is not None else None
+    return spec is not None and spec.ordered
+
+
+def _execute_after(
+    previous: Future[ToolResult] | ToolResult | None,
+    call: ToolCall,
+    tool_catalog: ToolCatalog | None = None,
+    context: ToolContext | None = None,
+) -> ToolResult:
+    """Execute a call once the previous one of its ordered tool succeeded."""
+    if isinstance(previous, Future):
+        previous = previous.result()
+    if previous is not None and previous.is_error:
+        return _error_result(
+            call, "skipped", f"An earlier {call.name} call in this batch failed."
+        )
+    return _execute_one_tool_call(call, tool_catalog, context)
 
 
 def _execute_one_tool_call(

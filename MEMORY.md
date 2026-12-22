@@ -29,7 +29,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 ## Topic Pages
 - `.agents/memory/tooling.md`: Ruff exceptions, tool pins, test hygiene, releases, upgrade, security.
 - `.agents/memory/providers.md`: provider internals, Copilot, xAI, models/pricing, reasoning, OpenAI/ChatGPT, Google.
-- `.agents/memory/tools.md`: shell, read_media, background shell, `allowed_tools`, patching, MCP.
+- `.agents/memory/tools.md`: shell, read_media, `browser_use`, background shell, `allowed_tools`, patching, MCP.
 - `.agents/memory/runtime.md`: prompt assembly, catalogs, sub-agents, commands, replay, hooks, sandbox/init, branding.
 - `.agents/memory/web.md`: API contracts, web sessions, channels, events, timeline, UI quirks, composer, follow-ups.
 
@@ -59,3 +59,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - PR #515: moved initial tree fetch count to fake timers and checked the highlighted scroll target independently of tree scrolling. All 1,186 web tests, three focused reruns, lint, typecheck, build and diff gate passed. [verified 2026-12-22]
 - Selecting assistant text shows one-click replies (Go ahead, No go, Explain) beside Reply (`QUICK_REPLIES` in `ReplySelectionPopover.tsx`). A click adds the reply card to the composer without sending. Web 1,189 tests, lint, typecheck, build and diff gate passed; checked in the live app at 1024px and 320px. [verified 2026-12-22]
 - Quick replies have colored hovers: green Go ahead, red No go, blue Explain, through an opt-in `hoverTone` variant on `Button` (tinted background and icon, normal text color for contrast). Web 1,190 tests, lint, typecheck, build and diff gate passed; hovers checked in light and dark in the live app. [verified 2026-12-22]
+- Added opt-in `browser_use` tool: controls the user's running Chrome over DevTools (tabs, input, accessibility outline, screenshots, JavaScript, raw CDP, recordings with replay page and MP4 export), toggled per model profile. No new dependency. Python suite except the known TTY timeout, web tests, static checks, builds and both gates passed; checked in headless, visible scratch-profile and the user's real Chrome, and in the web UI with a stub model. Details in `tools.md`. Edge, Windows and Linux not tried. [verified 2026-12-22]

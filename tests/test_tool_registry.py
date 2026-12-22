@@ -35,6 +35,7 @@ def test_registry_exposes_only_core_and_optional_tools() -> None:
             "sub_agent",
             "web_search",
             "read_web_url",
+            "browser_use",
             "interact",
         }
     )

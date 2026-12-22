@@ -12,6 +12,7 @@ from pbi_agent.tools.types import ToolResult
 
 _APPLY_PATCH_TOOL_NAME = "apply_patch"
 _PATCH_DISPLAY_TOOL_NAMES = {_APPLY_PATCH_TOOL_NAME, "replace_in_file", "write_file"}
+_IMAGE_TOOL_NAMES = {"browser_use", "read_media"}
 
 
 def display_tool_execution_start(
@@ -74,7 +75,7 @@ def _display_function_result(
     payload = result.payload
     if (
         call
-        and call.name == "read_media"
+        and call.name in _IMAGE_TOOL_NAMES
         and not result.is_error
         and result.attachments
     ):

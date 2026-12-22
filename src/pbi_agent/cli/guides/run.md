@@ -17,7 +17,7 @@ pbi-agent [GLOBAL OPTIONS] run -p PROMPT [--image IMAGES] [--project-dir PROJECT
 - `--session-id SESSION_ID`: resume a saved session. The run then uses that session's recorded directory instead of `--project-dir`.
 - `--include-tool-history`: with `--session-id`, also replay prior tool calls and results into the model context (default: user and assistant messages only).
 - `--show-steps`: print everything (welcome panel, thinking, tool calls, sub-agents, usage). Default: only the final response.
-- `--allowed-tools ALLOWED_TOOLS`: comma-separated built-in tool names to allow for this run: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`. Replaces the profile's tool visibility for this run; tools not listed are disabled.
+- `--allowed-tools ALLOWED_TOOLS`: comma-separated built-in tool names to allow for this run: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `browser_use`. Replaces the profile's tool visibility for this run; tools not listed are disabled.
 
 ## Examples
 ```bash

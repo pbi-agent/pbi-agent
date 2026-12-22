@@ -2,29 +2,11 @@ import type { TimelineThinkingItem, TimelineToolGroupEntry, TimelineToolGroupIte
 import { executionStatus } from "./ExecutionTrace";
 import { type ToolImage } from "./ToolImageGallery";
 import { type CountSummaryItem } from "./WorkingSummary";
+import { browserSummary } from "./browserWork";
 import { parseBackgroundResult, type BackgroundResultInfo, type WorkItem } from "./timelineUnits";
 import { isKnownTool } from "./toolIcons";
 import { toolItemStatus } from "./toolStatus";
-
-export function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
-}
-
-// Saved tool calls may keep their arguments as serialized JSON.
-export function toolArguments(value: unknown): Record<string, unknown> | undefined {
-  if (typeof value !== "string") return objectValue(value);
-  try {
-    return objectValue(JSON.parse(value));
-  } catch {
-    return undefined;
-  }
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined;
-}
+import { objectValue, stringValue, toolArguments } from "./toolValues";
 
 function normalizeToolNameCandidate(value: string | undefined): string | undefined {
   if (!value) return undefined;
@@ -65,6 +47,7 @@ function friendlyToolName(toolName: string) {
     interact: "Interact",
     ask_form: "Ask form",
     ask_user: "Ask user",
+    browser_use: "Browser",
     read_media: "Read media",
     read_web_url: "Read webpage",
     shell: "Command",
@@ -81,11 +64,12 @@ function friendlyToolName(toolName: string) {
   );
 }
 
-type ToolCategory = "read" | "search" | "shell" | "sub-agent" | "question" | "other";
+type ToolCategory = "read" | "search" | "browser" | "shell" | "sub-agent" | "question" | "other";
 
 function categorizeTool(toolName: string): ToolCategory {
   if (["read_media", "read_web_url"].includes(toolName)) return "read";
   if (toolName === "web_search") return "search";
+  if (toolName === "browser_use") return "browser";
   if (toolName === "shell") return "shell";
   if (toolName === "sub_agent") return "sub-agent";
   if (toolName === "ask_user" || toolName === "ask_form") return "question";
@@ -96,12 +80,13 @@ function categoryCountItems(counts: Map<ToolCategory, number>): CountSummaryItem
   const labels: Record<ToolCategory, { singular: string; plural: string }> = {
     read: { singular: "read", plural: "reads" },
     search: { singular: "search", plural: "searches" },
+    browser: { singular: "browser action", plural: "browser actions" },
     shell: { singular: "shell", plural: "shells" },
     "sub-agent": { singular: "agent", plural: "agents" },
     question: { singular: "question", plural: "questions" },
     other: { singular: "other", plural: "others" },
   };
-  return (["read", "search", "shell", "sub-agent", "question", "other"] as ToolCategory[]).map((category) => ({
+  return (["read", "search", "browser", "shell", "sub-agent", "question", "other"] as ToolCategory[]).map((category) => ({
     key: category,
     count: counts.get(category) ?? 0,
     singular: labels[category].singular,
@@ -287,6 +272,7 @@ function interactStatus(entry: ToolListEntry): string | undefined {
 export function toolSubtitle(entry: ToolListEntry) {
   const interaction = interactStatus(entry);
   if (interaction) return interaction;
+  if (entry.label === "browser_use") return browserSummary(entry.entry.metadata);
   const args = objectValue(entry.entry.metadata?.arguments);
   const task = entry.label === "sub_agent" && stringValue(args?.task)?.trim();
   if (task) return task;
@@ -323,7 +309,7 @@ export function inspectedImages(items: WorkItem[]): ToolImage[] {
     if (item.kind !== "tool_group") continue;
     for (const entry of toolEntriesForGroup(item)) {
       const name = normalizeToolNameCandidate(entry.label);
-      if (name !== "read_media") continue;
+      if (name !== "read_media" && name !== "browser_use") continue;
       const metadata = entry.entry.metadata;
       if (metadata?.success === false || entry.status === "failed") continue;
       const result = objectValue(metadata?.result);
@@ -346,7 +332,9 @@ function entryWorkIntent(entry: ToolListEntry): LastWorkIntent | null {
     const text = intent || stringValue(entry.entry.metadata?.command) || stringValue(args?.command);
     return text?.trim() ? { text: text.trim().split("\n")[0], toolName } : null;
   }
-  const direct = interactStatus(entry) ?? intent;
+  const direct = toolName === "browser_use"
+    ? browserSummary(entry.entry.metadata)
+    : interactStatus(entry) ?? intent;
   if (direct) return { text: direct, toolName };
   const subtitle = toolSubtitle(entry)?.split("\n")[0]?.trim();
   const target = subtitle ? (/[\\/]/.test(subtitle) && !/\s/.test(subtitle) ? baseName(subtitle) : subtitle) : "";
