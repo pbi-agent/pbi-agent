@@ -1,2 +1,4 @@
 - [x] Make `init` and `/init` create `TODO.md` and `MEMORY.md` alongside `AGENTS.md`; test and document.
 - [x] Match starter `TODO.md` (empty) and `MEMORY.md` (headings only) to the repo format.
+- [x] Create missing `TODO.md` and `MEMORY.md` on `kits add` (CLI and web); test and document.
+- [>] Power BI kit: drop outdated preload wording. Edited in `.tmp-kits/`, not pushed.

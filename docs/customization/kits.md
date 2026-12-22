@@ -90,6 +90,9 @@ intact and a repeated install does not duplicate the block:
 <!-- kit:my-kit:end -->
 ```
 
+Missing `TODO.md` and `MEMORY.md` files are also created, as with `pbi-agent init`;
+existing ones are always kept.
+
 Use `--list` to preview what a kit would install without writing anything:
 
 ```bash

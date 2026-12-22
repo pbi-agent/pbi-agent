@@ -70,8 +70,16 @@ def init_workspace_files(
     root = Path(workspace)
     return [
         _write_starter_file(root / AGENTS_FILENAME, AGENTS_TEMPLATE, force=force),
-        _write_starter_file(root / TODO_FILENAME, TODO_TEMPLATE),
-        _write_starter_file(root / MEMORY_FILENAME, MEMORY_TEMPLATE),
+        *init_todo_and_memory_files(root),
+    ]
+
+
+def init_todo_and_memory_files(workspace: Path) -> list[InitFileResult]:
+    """Create TODO.md and MEMORY.md in *workspace*, keeping existing ones."""
+
+    return [
+        _write_starter_file(workspace / TODO_FILENAME, TODO_TEMPLATE),
+        _write_starter_file(workspace / MEMORY_FILENAME, MEMORY_TEMPLATE),
     ]
 
 

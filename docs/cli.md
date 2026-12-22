@@ -223,7 +223,7 @@ pbi-agent kits add ./kits/powerbi --force
 
 ### `pbi-agent kits add [source]`
 
-Copies the kit into the current workspace once: skills, commands, and sub-agents into `.agents/`, MCP servers merged into `.agents/mcp.json`, and instructions appended to `AGENTS.md`. Items that already exist are kept unless `--force` is set.
+Copies the kit into the current workspace once: skills, commands, and sub-agents into `.agents/`, MCP servers merged into `.agents/mcp.json`, and instructions appended to `AGENTS.md`. Missing `TODO.md` and `MEMORY.md` files are also created, as with `pbi-agent init`. Items that already exist are kept unless `--force` is set.
 
 - Omitting `source` uses the official `pbi-agent/kits` catalog from `https://github.com/pbi-agent/kits`.
 - `pbi-agent kits add` lists the official catalog and exits.

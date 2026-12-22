@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from pbi_agent import cli
+from pbi_agent.init_agents import MEMORY_TEMPLATE, TODO_TEMPLATE
 from pbi_agent.kits.installer import (
     KitInstallError,
     KitSelectionRequiredError,
@@ -82,6 +83,8 @@ def test_install_kit_copies_all_parts(
         "# Power BI rules\n\n- Use DAX.\n"
         "<!-- kit:powerbi-kit:end -->\n"
     )
+    assert (workspace / "TODO.md").read_text() == TODO_TEMPLATE
+    assert (workspace / "MEMORY.md").read_text() == MEMORY_TEMPLATE
     # Root markdown such as README.md is never treated as a command or agent.
     assert not (agents_dir / "commands" / "readme.md").exists()
 
@@ -133,6 +136,8 @@ def test_install_kit_force_replaces_existing_items(
     agents_md = workspace / "AGENTS.md"
     agents_md.write_text("# Mine\n\n" + agents_md.read_text() + "\n## After\n")
     _write(kit / "AGENTS.md", "# Updated rules\n")
+    _write(workspace / "TODO.md", "- [ ] Mine\n")
+    _write(workspace / "MEMORY.md", "My memory\n")
     _write(
         workspace / ".agents" / "mcp.json",
         json.dumps(
@@ -148,6 +153,8 @@ def test_install_kit_force_replaces_existing_items(
         "# Mine\n\n<!-- kit:kit:start -->\n# Updated rules\n<!-- kit:kit:end -->\n"
         "\n## After\n"
     )
+    assert (workspace / "TODO.md").read_text() == "- [ ] Mine\n"
+    assert (workspace / "MEMORY.md").read_text() == "My memory\n"
     servers = json.loads((workspace / ".agents" / "mcp.json").read_text())["servers"]
     assert servers == {
         "fabric": {"type": "http", "url": "https://x/mcp"},
