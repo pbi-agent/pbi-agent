@@ -85,10 +85,20 @@ it("fits line and bar axes to the data range", () => {
   expect(screen.getByRole("figure").querySelector('line[stroke="var(--muted-foreground)"]')).toBeNull();
 });
 
+it.each([
+  ["up", 3, "success"], ["up", -3, "destructive"], ["down", 3, "destructive"], ["down", -3, "success"],
+  ["down", 0, "secondary"], [undefined, 3, "secondary"], [undefined, -3, "secondary"],
+] as const)("colors a KPI by its good direction (%s, %s)", (good_trend, trend, variant) => {
+  const form: InteractionForm = { mode: "display", title: "KPIs", fields: [{ ...kpi, good_trend, trend }] };
+  expect(isInteractionForm(form)).toBe(true);
+  render(<InteractionSurface form={form} />);
+  expect(screen.getByText(/^(Increase|Decrease|Unchanged)$/).parentElement).toHaveAttribute("data-variant", variant);
+});
+
 it("distinguishes rising, falling, flat and missing KPI trends", () => {
   const form: InteractionForm = { mode: "display", title: "KPIs", fields: [
-    kpi, { ...kpi, id: "users", label: "Users", default: 300, trend: 3 },
-    { ...kpi, id: "cost", label: "Cost", default: "$9", trend: -2.5 },
+    kpi, { ...kpi, id: "users", label: "Users", default: 300, trend: 3, good_trend: "up" },
+    { ...kpi, id: "cost", label: "Cost", default: "$9", trend: -2.5, good_trend: "up" },
     { ...kpi, id: "bugs", label: "Errors", default: 0, trend: 0 },
   ] };
   expect(isInteractionForm(form)).toBe(true);

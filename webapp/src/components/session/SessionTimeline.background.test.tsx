@@ -150,6 +150,27 @@ describe("SessionTimeline background task results", () => {
     visible.forEach((node) => expect(node).toBeVisible());
   });
 
+  it("renders a saved report that used inline shorthand", () => {
+    render(
+      <SessionTimeline
+        items={[{
+          kind: "tool_group", itemId: "report", label: "interact", status: "completed",
+          items: [{ text: "interact()", metadata: {
+            tool_name: "interact", success: true, result: { status: "displayed" },
+            arguments: { mode: "display", title: "Shorthand", fields: [
+              { kind: "metric", label: "Runs", value: 7 },
+              { kind: "table", label: "Suites", headers: ["Suite", "Tests"], rows: [["API", 20]] },
+            ] },
+          } }],
+        }]}
+        subAgents={{}} connection="connected" waitMessage={null} processing={null} itemsVersion={1}
+      />,
+    );
+    expect(screen.getByText("Shorthand")).toBeVisible();
+    expect(screen.getByText("7")).toBeVisible();
+    expect(screen.getByRole("cell", { name: "20" })).toBeVisible();
+  });
+
   it.each([true, false])("renders only acknowledged presentations and filters locally (serialized: %s)", (serialized) => {
     const metadata = {
       tool_name: "interact", success: true, result: { status: "displayed" },

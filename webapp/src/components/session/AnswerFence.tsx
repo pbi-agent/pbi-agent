@@ -27,7 +27,7 @@ export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) 
   }
   const loading = <Skeleton className="my-3 h-24" role="status" aria-label="Preparing visual" />;
   if (!closed && streaming) return loading;
-  const fallback = <VisualSource text={text} invalid />;
+  const fallback = <VisualSource text={text} />;
   if (!closed || text.length > 32768) return fallback;
   return (
     <ErrorBoundary key={text} fallback={fallback}>
@@ -38,10 +38,10 @@ export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) 
   );
 };
 
-export function VisualSource({ text, invalid = false }: { text: string; invalid?: boolean }) {
+export function VisualSource({ text }: { text: string }) {
   return (
     <details className="mt-1 text-xs text-muted-foreground">
-      <summary className="cursor-pointer">{invalid && "Visual unavailable · "}View source</summary>
+      <summary className="cursor-pointer">Visual unavailable · View source</summary>
       <CopyShortcut text={text} ariaLabel="Copy visual JSON" variant="ghost" />
       <pre className="max-h-64 overflow-auto">{text}</pre>
     </details>

@@ -158,7 +158,8 @@ function ComparisonCards({ field, value, onChange }: {
 }
 
 function KpiCard({ field }: { field: FormField }) {
-  const { trend } = field;
+  const { trend, good_trend: goodTrend } = field;
+  const variant = !trend || !goodTrend ? "secondary" : (trend > 0) === (goodTrend === "up") ? "success" : "destructive";
   const Icon = !trend ? MinusIcon : trend > 0 ? TrendingUpIcon : TrendingDownIcon;
   return (
     <Card size="sm">
@@ -168,7 +169,7 @@ function KpiCard({ field }: { field: FormField }) {
           <dd className="mt-1 flex flex-wrap items-center gap-2">
             <strong className="min-w-0 text-xl tabular-nums" title={String(field.default)}>{compactKpi(String(field.default))}</strong>
             {trend != null && (
-              <Badge variant={trend === 0 ? "secondary" : trend > 0 ? "success" : "destructive"}>
+              <Badge variant={variant}>
                 <Icon aria-hidden="true" />
                 <span className="sr-only">{trend === 0 ? "Unchanged" : trend > 0 ? "Increase" : "Decrease"}</span>
                 {trend > 0 ? "+" : ""}{trend}%

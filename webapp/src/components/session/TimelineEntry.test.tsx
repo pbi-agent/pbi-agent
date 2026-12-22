@@ -565,6 +565,7 @@ it("renders multiple saved visual blocks and isolates invalid or interrupted sou
   expect(screen.getByText("Build")).toBeVisible();
   expect(screen.getByRole("progressbar", { name: "Ready" })).toBeVisible();
   expect(screen.getAllByText(/Visual unavailable/)).toHaveLength(2);
+  expect(screen.getAllByText(/View source/)).toHaveLength(2);
   expect(screen.queryByText("Incomplete")).toBeNull();
   fireEvent.click(screen.getAllByText(/Visual unavailable/)[0]);
   expect(screen.getByText('{"kind":"text"}')).toBeVisible();

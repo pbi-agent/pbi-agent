@@ -1,5 +1,6 @@
 import * as z from "zod";
 import type { InteractionForm } from "../../api-types.generated";
+import { normalizeField } from "./interactionShorthand";
 
 // Inline Markdown never goes through the tool's InteractionForm validator.
 const label = z.string().max(200).regex(/\S/);
@@ -15,13 +16,12 @@ const item = z.strictObject({
 }).refine(value => (value.before || value.status === "added") && (value.after || value.status === "removed"));
 const frame = label.refine(text => text.split("\n").length <= 8);
 const decimal = label.regex(/^-?[0-9]+(?:\.[0-9]+)?$/).refine(n => Math.abs(Number(n)) <= Number.MAX_SAFE_INTEGER);
-const chartValue = z.preprocess(n => typeof n === "number" ? String(n) : n, decimal);
-const value = z.union([z.number(), z.string().max(4000)]);
+const value = z.union([z.number().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER), z.string().max(4000)]);
 const unique = (values: string[]) => new Set(values).size === values.length;
 const uniqueKeys = (rows: string[][]) => unique(rows.map(row => row[0]));
 const field = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.enum(["note", "metric"]), default: value }),
-  z.strictObject({ ...common, kind: z.literal("kpi"), default: value.refine(v => String(v).trim()), trend: z.number().optional() }),
+  z.strictObject({ ...common, kind: z.literal("kpi"), default: value.refine(v => String(v).trim()), trend: z.number().optional(), good_trend: z.enum(["up", "down"]).optional() }),
   z.strictObject({ ...common, kind: z.literal("progress"), default: z.number().min(0).max(100) }),
   z.strictObject({ ...common, ...states, kind: z.literal("changes"), items: z.array(item).min(1).max(30) }),
   z.strictObject({ ...common, ...states, kind: z.literal("preview"), rows: z.array(z.tuple([frame, frame, frame])).min(2).max(12) }),
@@ -36,28 +36,14 @@ const field = z.discriminatedUnion("kind", [
   z.strictObject({
     ...common, kind: z.enum(["bar", "line"]),
     options: z.array(label).length(2).refine(unique).optional(),
-    rows: z.array(z.tuple([label, chartValue]).rest(chartValue)).min(2).max(30).refine(uniqueKeys),
+    rows: z.array(z.tuple([label, decimal]).rest(decimal)).min(2).max(30).refine(uniqueKeys),
   }).refine(f => f.rows.every(row => row.length === (f.options ? 3 : 2))),
   z.strictObject({
     ...common, kind: z.literal("donut"),
-    rows: z.array(z.tuple([label, chartValue])).min(2).max(6).refine(uniqueKeys),
+    rows: z.array(z.tuple([label, decimal])).min(2).max(6).refine(uniqueKeys),
   }).refine(f => f.rows.every(([, n]) => Number(n) >= 0)
     && f.rows.some(([, n]) => Number(n) > 0)),
 ]);
-// Normalize only inline shorthand. Conflicting keys remain for strict rejection.
-function normalizeField(input: unknown) {
-  if (!input || typeof input !== "object" || !("kind" in input)) return input;
-  if (input.kind === "table" && "headers" in input && !("options" in input)) {
-    const { headers, ...rest } = input;
-    return { ...rest, options: headers };
-  }
-  if ("value" in input && !("default" in input)) {
-    const { value, ...rest } = input;
-    return { ...rest, default: value };
-  }
-  return input;
-}
-
 const dashboard = z.strictObject({
   mode: z.literal("display").optional(), title: label.optional(), description: z.string().max(500).optional(),
   columns: z.int().min(1).max(3).optional(), layout: z.enum(["sections", "tabs", "accordion"]).optional(),

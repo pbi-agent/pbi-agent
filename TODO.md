@@ -1,2 +1,6 @@
-- [x] Diagnose and fix streaming flicker and hide trailing Working during output
-- [x] Review premature streaming highlighting and defer until CommonMark closes the fence
+- [x] Tell the model the first text suggestion is badged Recommended
+- [x] Remove the source link under rendered visuals
+- [x] Show a readable `interact` status
+- [x] Accept the inline visual format in `interact`
+- [x] Add KPI `good_trend`, neutral by default
+- [x] Fix review findings: serialized `interact` status and unsafe integer precision

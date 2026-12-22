@@ -32,7 +32,8 @@
     "kind": "kpi",
     "label": "Passed",
     "value": 42,
-    "trend": 12
+    "trend": 12,
+    "good_trend": "up"
   },
   "layout": {
     "layout": "tabs",

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Annotated, Literal, Self
+from decimal import Decimal
+from typing import Annotated, Any, Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -45,6 +46,45 @@ class FormModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
 
 
+_MAX_SAFE_INTEGER = 2**53 - 1
+
+
+def _reject_unsafe_integer(value: int | float) -> None:
+    # The browser reads the original JSON and would silently round these.
+    if abs(value) > _MAX_SAFE_INTEGER and math.isfinite(value):
+        raise ValueError("Send integers beyond 2^53-1 as strings to keep them exact.")
+
+
+def _cell_text(cell: Any) -> Any:
+    if isinstance(cell, bool) or not isinstance(cell, (int, float)):
+        return cell
+    _reject_unsafe_integer(cell)
+    if isinstance(cell, int) or not math.isfinite(cell):
+        return str(cell)
+    # Match the browser's String(number) so both sides accept the same cells.
+    if cell.is_integer():
+        return str(int(cell))
+    return format(Decimal(repr(cell)), "f") if abs(cell) >= 1e-6 else repr(cell)
+
+
+def _normalize_field(raw: Any, index: int) -> Any:
+    """Accept inline visual shorthand. Conflicting keys stay for strict rejection."""
+    if not isinstance(raw, dict):
+        return raw
+    field: dict[str, Any] = {"id": f"field{index}", **cast("dict[str, Any]", raw)}
+    if "value" in field and "default" not in field:
+        field["default"] = field.pop("value")
+    if field.get("kind") == "table" and "headers" in field and "options" not in field:
+        field["options"] = field.pop("headers")
+    rows = field.get("rows")
+    if isinstance(rows, list):
+        field["rows"] = [
+            [_cell_text(cell) for cell in row] if isinstance(row, list) else row
+            for row in rows
+        ]
+    return field
+
+
 ChangeStatus = Literal[
     "improvement", "regression", "attention", "unchanged", "neutral", "added", "removed"
 ]
@@ -81,6 +121,7 @@ class FormField(FormModel):
     options: list[Label] | None = Field(default=None, min_length=1, max_length=30)
     default: FormValue | None = None
     trend: float | None = None
+    good_trend: Literal["up", "down"] | None = None
     selectable: bool = False
     recommended: Label | None = None
     rows: list[list[Label]] | None = Field(default=None, min_length=1, max_length=100)
@@ -124,6 +165,8 @@ class FormField(FormModel):
             raise ValueError("Only changes require items.")
         if self.trend is not None and self.kind != "kpi":
             raise ValueError("Only KPIs support a percentage trend.")
+        if self.good_trend is not None and self.kind != "kpi":
+            raise ValueError("Only KPIs support good_trend.")
         if (
             self.kind == "kpi"
             and isinstance(self.default, str)
@@ -201,6 +244,8 @@ class FormField(FormModel):
             raise ValueError(
                 "Set default to a short string or number for display fields."
             )
+        if not isinstance(value, str):
+            _reject_unsafe_integer(value)
         if self.kind == "progress" and (
             isinstance(value, str) or not 0 <= value <= 100
         ):
@@ -279,6 +324,17 @@ class InteractionForm(FormModel):
     columns: int | None = Field(default=None, ge=1, le=3)
     description: str | None = Field(default=None, max_length=500)
     fields: list[FormField] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_shorthand(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or not isinstance(data.get("fields"), list):
+            return data
+        form = cast("dict[str, Any]", data)
+        return {
+            **form,
+            "fields": [_normalize_field(f, i) for i, f in enumerate(form["fields"])],
+        }
 
     @model_validator(mode="after")
     def check_definition(self) -> Self:

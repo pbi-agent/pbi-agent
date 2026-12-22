@@ -19,7 +19,7 @@ An explicit list replaces the defaults. An empty list disables all configurable 
 
 For example, try “Use a form to ask me for the project name, which features to include, and whether to add tests.” A form can contain up to 12 fields: single or multiple choices, switches, numbers, short text, and multiline text. **Continue** sends your answers to the assistant. **Cancel** reports cancellation without sending draft answers; it does not stop the whole turn. Refreshing restores the pending form, not unsent edits. Never enter secrets.
 
-`interact` has two modes. **Input** waits for answers and may include read-only components for context. A short set of text questions with three suggestions each uses the quick questionnaire, including custom answers. **Display** shows a read-only card in the conversation without stopping the agent. Try “Show test results as a filterable table with a pass-rate progress bar.” Filtering stays in the browser.
+`interact` has two modes. **Input** waits for answers and may include read-only components for context. A short set of text questions with three suggestions each uses the quick questionnaire, including custom answers. It badges the first suggestion as recommended. **Display** shows a read-only card in the conversation without stopping the agent. Try “Show test results as a filterable table with a pass-rate progress bar.” Filtering stays in the browser.
 
 For row selection, use an **input** table with `"selectable": true`. The first column must contain unique string IDs. For example, `"options": ["File", "Coverage"]` with `"rows": [["api.py", "90%"], ["db.py", "80%"]]` returns `["api.py"]` if you select the first row. Set `default` to an array of IDs to preselect rows. Filtering does not clear hidden selections. Tables are read-only unless explicitly selectable.
 
@@ -36,17 +36,17 @@ For **comparison cards**, use `"kind": "cards"` with 2–6 rows of `[unique ID, 
 }
 ```
 
-Use `"kind": "kpi"` for a headline value. Put a number or formatted string in `default`. Optional `trend` is the signed percentage change: `-2.5` shows a 2.5% decrease, `0` shows no change, and omitting it hides the trend. Name the comparison period in the label. The browser does not infer a trend from chart data.
+Use `"kind": "kpi"` for a headline value. Put a number or formatted string in `value`. Optional `trend` is the signed percentage change: `-2.5` shows a 2.5% decrease, `0` shows no change, and omitting it hides the trend. Trend badges are neutral unless you set `good_trend` to `up` or `down`, which colors the change green or red. Name the comparison period in the label. The browser does not infer a trend from chart data.
 
-For **charts**, use `bar` to compare amounts, `line` for ordered trends, or `donut` for shares of a total. Use 2–30 `[unique label, decimal string]` rows in display order. Donuts take 2–6 nonnegative values with a positive total. Put units in the field label, not the values. Charts are read-only, including alongside input fields. Hover or focus a point to inspect it, or switch to the data table locally.
+For **charts**, use `bar` to compare amounts, `line` for ordered trends, or `donut` for shares of a total. Use 2–30 `[unique label, number]` rows in display order. Donuts take 2–6 nonnegative values with a positive total. Put units in the field label, not the values. Charts are read-only, including alongside input fields. Hover or focus a point to inspect it, or switch to the data table locally.
 
 ```json
 {
   "mode": "display",
   "title": "Build times",
   "fields": [
-    {"id": "latest", "kind": "kpi", "label": "Latest vs Tuesday", "default": "26 s", "trend": -8.8},
-    {"id": "build", "kind": "line", "label": "Duration (s)", "rows": [["Mon", "35"], ["Tue", "28.5"], ["Wed", "26"]]}
+    {"id": "latest", "kind": "kpi", "label": "Latest vs Tuesday", "value": "26 s", "trend": -8.8, "good_trend": "down"},
+    {"id": "build", "kind": "line", "label": "Duration (s)", "rows": [["Mon", 35], ["Tue", 28.5], ["Wed", 26]]}
   ]
 }
 ```

@@ -75,3 +75,12 @@ it.each([
   expect(parseVisual(JSON.stringify(field))).toBeNull();
   expect(isInteractionForm({ mode: "display", title: "Report", fields: [field] })).toBe(false);
 });
+
+it.each(["9007199254740993", "-9007199254740993"])("rejects %s as a number but keeps it exact as a string", raw => {
+  const cell = (value: string) => `{"kind":"table","label":"IDs","headers":["ID"],"rows":[[${value}]]}`;
+  const metricValue = (value: string) => `{"kind":"metric","label":"ID","value":${value}}`;
+  expect(parseVisual(cell(raw))).toBeNull();
+  expect(parseVisual(metricValue(raw))).toBeNull();
+  expect(parseVisual(cell(`"${raw}"`))?.fields[0].rows).toEqual([[raw]]);
+  expect(parseVisual(metricValue(`"${raw}"`))?.fields[0].default).toBe(raw);
+});

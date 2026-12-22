@@ -10,6 +10,7 @@ import { Trace } from "../ui/trace";
 import { CommandDiagnostics } from "./CommandDiagnostics";
 import { ExecutionIcon, ExecutionTraceLine, executionStatus } from "./ExecutionTrace";
 import { InteractionSurface } from "./InteractionSurface";
+import { normalizeForm } from "./interactionShorthand";
 import { ToolResult } from "./ToolResult";
 import { WorkingSummary, workingSummaryText } from "./WorkingSummary";
 import { ActivityFollow } from "./activityFollow";
@@ -19,6 +20,7 @@ import {
   backgroundStatus,
   buildWorkingGroups,
   objectValue,
+  toolArguments,
   toolSubtitle,
   workRunCountItems,
   type LastWorkIntent,
@@ -42,10 +44,7 @@ export function DisplaySurfaces({ items }: { items: WorkItem[] }) {
     return item.items.map(({ metadata }, index) => {
       if (metadata?.tool_name !== "interact" || metadata.success !== true
         || objectValue(metadata.result)?.status !== "displayed") return null;
-      let form: unknown = metadata.arguments;
-      if (typeof form === "string") {
-        try { form = JSON.parse(form); } catch { return null; }
-      }
+      const form = normalizeForm(toolArguments(metadata.arguments));
       if (!isInteractionForm(form) || form.mode !== "display") return null;
       return <InteractionSurface key={`${item.itemId}-${index}`} form={form} />;
     });

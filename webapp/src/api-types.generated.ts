@@ -111,7 +111,7 @@ export type FileMentionSearchResponse = { items: FileMentionItemModel[]; scan_st
 
 export type ForkSessionRequest = { message_id: string };
 
-export type FormField = { presentation?: "auto" | "table" | "cards" | null; before_label?: string | null; after_label?: string | null; items?: ChangeItem[] | null; id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "changes" | "preview" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
+export type FormField = { presentation?: "auto" | "table" | "cards" | null; before_label?: string | null; after_label?: string | null; items?: ChangeItem[] | null; id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "changes" | "preview" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; good_trend?: "up" | "down" | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
 
 export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
 

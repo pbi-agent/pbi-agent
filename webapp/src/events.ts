@@ -165,10 +165,16 @@ function validFieldKind(
       || (field.selectable === true && (field.kind === "table" || field.kind === "cards") && !display));
 }
 
+function validTrend(field: Record<string, unknown>): boolean {
+  if (field.trend == null && field.good_trend == null) return true;
+  return field.kind === "kpi" && (field.trend == null || Number.isFinite(field.trend))
+    && (field.good_trend == null || field.good_trend === "up" || field.good_trend === "down");
+}
+
 function validInteractionField(field: unknown, display: boolean): boolean {
   return isRecord(field) && isString(field.id) && isString(field.label)
     && validFieldKind(field, display) && validReport(field)
-    && (field.trend == null || (field.kind === "kpi" && Number.isFinite(field.trend)))
+    && validTrend(field)
     && (field.kind !== "kpi" || Number.isFinite(field.default) || (isString(field.default) && field.default.trim() !== ""))
     && (!chartKinds.includes(field.kind) || validChartRows(field.kind, field.rows, field.options))
     && validFieldRows(field.kind, field.rows)

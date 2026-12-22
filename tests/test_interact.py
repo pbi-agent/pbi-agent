@@ -446,3 +446,77 @@ def test_inline_examples_cover_all_display_fields():
         for example in EXAMPLES.values()
         for field in example.get("fields", [example])
     } == DISPLAY_KINDS
+
+
+def test_tool_accepts_inline_visual_shorthand():
+    from pbi_agent.models.visuals import EXAMPLES
+
+    fields = [
+        {
+            "kind": "kpi",
+            "label": "Errors",
+            "value": 4,
+            "trend": 9,
+            "good_trend": "down",
+        },
+        {
+            "kind": "table",
+            "label": "T",
+            "headers": ["Name", "Runs"],
+            "rows": [["A", 2]],
+        },
+        {
+            "kind": "bar",
+            "label": "B",
+            "rows": [["A", -1.5], ["B", 2.0], ["C", 0.00001]],
+        },
+    ]
+    form = InteractionForm.model_validate(
+        dict(mode="display", title="Report", fields=fields)
+    )
+    assert [f.id for f in form.fields] == ["field0", "field1", "field2"]
+    assert form.fields[0].default == 4
+    assert form.fields[1].options == ["Name", "Runs"]
+    assert form.fields[1].rows == [["A", "2"]]
+    assert form.fields[2].rows == [["A", "-1.5"], ["B", "2"], ["C", "0.00001"]]
+    assert fields[0]["value"] == 4
+    display = WebDisplay(publish_event=lambda *_: None)
+    for example in EXAMPLES.values():
+        call = {"title": "Report", "fields": [example], "mode": "display"}
+        if "fields" in example:
+            call = {**example, "title": "Report", "mode": "display"}
+        assert handle(call, ToolContext(display=display)) == {"status": "displayed"}
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        dict(kind="metric", label="M", value=1, default=1),
+        dict(kind="table", label="T", headers=["A"], options=["A"], rows=[["x"]]),
+        dict(kind="bar", label="B", rows=[["A", True], ["B", 1]]),
+        dict(kind="metric", label="M", value=1, good_trend="up"),
+        dict(kind="kpi", label="K", value=1, good_trend="sideways"),
+    ],
+)
+def test_shorthand_rejects_conflicts(field):
+    with pytest.raises(ValueError):
+        InteractionForm.model_validate(
+            dict(mode="display", title="Report", fields=[field])
+        )
+
+
+@pytest.mark.parametrize("number", [2**53 + 1, -(2**53) - 1, 1e16])
+def test_unsafe_integers_must_be_strings(number):
+    def display(value):
+        table = dict(kind="table", label="IDs", headers=["ID"], rows=[[value]])
+        metric = dict(kind="metric", label="ID", value=value)
+        for field in (table, metric):
+            yield dict(mode="display", title="IDs", fields=[field])
+
+    for call in display(number):
+        with pytest.raises(ValueError, match="as strings"):
+            InteractionForm.model_validate(call)
+    for call in display(str(number)):
+        InteractionForm.model_validate(call)
+    for call in display(2**53 - 1):
+        InteractionForm.model_validate(call)

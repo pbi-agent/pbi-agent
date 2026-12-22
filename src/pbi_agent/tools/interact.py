@@ -18,7 +18,7 @@ _HELP = {
         "example": EXAMPLES["layout"],
     },
     "input": {
-        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use 1-30 unique options for single or multi. A text field can suggest three options while accepting a custom answer. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
+        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use 1-30 unique options for single or multi. A text field can suggest three options while accepting a custom answer; put the recommended option first, since the first is badged Recommended. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
         "example": {
             "title": "Plan",
             "fields": [
@@ -35,7 +35,7 @@ _HELP = {
         },
     },
     "display": {
-        "usage": 'Inline visual JSON: one labeled field or 1-12 fields; title adds a dashboard card. No mode, IDs or selection. Use value for note, metric, kpi (trend signed %) or progress (0-100). Tables: headers = 1-30 unique names, rows = 1-100 matching string rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,number] rows. For two lines or grouped bars use options=["Actual","Plan"] and [label,actual,plan] rows. Donut needs 2-6 nonnegative values with positive total. For interact calls use title, field IDs, default instead of value, options instead of headers and string cells.',
+        "usage": 'Inline visual JSON: one labeled field or 1-12 fields; title adds a dashboard card. No mode, IDs or selection. Use value for note, metric, kpi (trend signed %; good_trend up or down colors it, omit for neutral) or progress (0-100). Tables: headers = 1-30 unique names, rows = 1-100 matching rows; presentation auto/table/cards. Cards: 2-6 [unique ID,title,description] rows; recommended badges an ID. Charts: 2-30 [unique label,number] rows. For two lines or grouped bars use options=["Actual","Plan"] and [label,actual,plan] rows. Donut needs 2-6 nonnegative values with positive total. interact calls take the same fields plus mode="display" and a title.',
         "example": EXAMPLES["display"],
     },
     "changes": {
@@ -54,7 +54,7 @@ SPEC = ToolSpec(
     prompt_usage='Use `interact` (mode="input") for necessary choices, mode="display" for standalone reports. Inline examples: send help alone.',
     description=(
         "Compact JSON: title and fields. Input waits; group questions, required unless false. Never request secrets. "
-        "Display is read-only; don't repeat it. Tool fields use default for values, options for headers, string cells."
+        "Display is read-only; don't repeat it. Fields match inline visuals; set IDs on input fields to key answers."
     ),
     parameters_schema={
         "type": "object",
@@ -76,7 +76,7 @@ SPEC = ToolSpec(
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": ["id", "kind", "label"],
+                    "required": ["kind", "label"],
                     "properties": {
                         "id": {
                             "type": "string",
@@ -90,11 +90,17 @@ SPEC = ToolSpec(
                         },
                         "required": {"type": "boolean"},
                         "options": {
-                            "description": "Choices, 3 text suggestions or table headers.",
+                            "description": "Choices, or 3 text suggestions with the recommended one first (badged Recommended).",
                             "type": "array",
                             "items": {"type": "string"},
                         },
+                        "headers": {"type": "array", "items": {"type": "string"}},
                         "trend": {"type": "number"},
+                        "good_trend": {
+                            "type": "string",
+                            "enum": ["up", "down"],
+                            "description": "Which KPI direction is good; omit for neutral.",
+                        },
                         "selectable": {"type": "boolean"},
                         "recommended": {"type": "string"},
                         "presentation": {
@@ -127,17 +133,27 @@ SPEC = ToolSpec(
                             },
                         },
                         "rows": {
-                            "description": "Cards: 2-6 [id,title,description]. Charts: [label,decimal string]. Two lines/grouped bars: options=[series1,series2], rows [label,value1,value2]. Preview: 2-12 [step,before,after] frames.",
+                            "description": "Cards: 2-6 [id,title,description]. Charts: [label,number]. Two lines/grouped bars: options=[series1,series2], rows [label,value1,value2]. Preview: 2-12 [step,before,after] frames.",
                             "type": "array",
-                            "items": {"type": "array", "items": {"type": "string"}},
+                            "items": {
+                                "type": "array",
+                                "items": {
+                                    "anyOf": [{"type": "string"}, {"type": "number"}]
+                                },
+                            },
+                        },
+                        "value": {
+                            "description": "Display value.",
+                            "anyOf": [{"type": "string"}, {"type": "number"}],
                         },
                         "default": {
+                            "description": "Input prefill.",
                             "anyOf": [
                                 {"type": "string"},
                                 {"type": "number"},
                                 {"type": "boolean"},
                                 {"type": "array", "items": {"type": "string"}},
-                            ]
+                            ],
                         },
                     },
                 },

@@ -16,6 +16,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - ChatGPT/Copilot: never replay `reasoning_text`+`reasoning_opaque` on tool-call messages (422). See `providers.md`.
 
 ## Open Follow-Ups
+- `test_tty_task_accepts_input_and_ctrl_c` times out on macOS, including alone on clean HEAD 0105bb4b. (`tests/test_background_tasks.py`) [verified 2026-12-22]
 - Follow-ups: post-delivery interrupt removes the accepted live user item; accepted steers should stay. (`web.md`)
 - ChatGPT continuation: live-unverified recovered-ID reuse, delayed/encrypted-reasoning recovery, proactive replay. (`providers.md`)
 - Packaging: transitive security minima are lock-only, not in published runtime metadata. (`tooling.md`)
@@ -36,6 +37,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 
 - `.agents/memory/2026-12-18.md`: shell-first tools (only `pbi-task` intercepted), NeMo STT, Kits, workspace Git, releases v0.71–0.73. [verified 2026-12-18]
 - `.agents/memory/2026-12-20.md`: interact charts/KPIs/tables/visual fences, timeline and composer UI, test-suite splits, SessionStore mixins, quality gate, HTTP/WebSocket streaming, Gemini 4 pricing, HyperFrames. [verified 2026-12-20]
+- `.agents/memory/2026-12-21.md`: chart axis fitting, Node 25+ `localStorage` test fix, composer focus, personal memory tool and settings, tool failure classification, streaming fence handling. [verified 2026-12-21]
 
 ## December 19 carry-forward [verified 2026-12-19]
 - v0.74.0 published. Context windows explicit, auto-compaction at 80%. Prompts omit automatic memory; slash commands resolve in session workspace.
@@ -43,23 +45,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 
 ## Daily Log
 
-### 2026-12-21
-- Line charts fit the y-axis to the data min–max (bars and flat series keep zero; zero rule only when in range) in `InteractionChart.tsx`. 15 chart tests, lint, typecheck, build and diff quality gate passed. Full web suite: 270 failures in 16 files (`localStorage` undefined, duplicate "Message" textbox) reproduce on unmodified HEAD source. [verified 2026-12-21]
-- Bar charts also fit the axis: 10% of the range padded past the data (never crossing zero), bars grow from the nearest in-range bound. 15 chart tests, lint, typecheck, build and diff quality gate run; full web suite still shows the same baseline failures. [verified 2026-12-21]
-- Web suite baseline fixed: Node 25+ defines a `localStorage` global that is undefined without `--localstorage-file` and shadows jsdom's; `webapp/src/test/setup.ts` now re-points it at `jsdom.window.localStorage`. 1120/1120 web tests, lint, typecheck and diff quality gate passed on Node 26.15.1. [verified 2026-12-21]
-- ChatGPT backend omits reasoning.summary (Codex none); direct OpenAI keeps auto. 114 provider tests, Ruff, basedpyright and diff quality gate passed. [verified 2026-12-21]
-- Composer restores focus after successful sends when editable, including queued follow-ups. Added Enter and click coverage; lint, typecheck, web build and diff quality gate passed. [verified 2026-12-21]
-- Composer only restores lost or Send-button focus. Queued follow-up regression test reproduced search focus theft before the guard. [verified 2026-12-21]
-- Open chat tools can use 85% of the chat area and output 60%. Verified compiled CSS heights in headless Chrome; web build and diff quality gate passed. [verified 2026-12-21]
-- Global personal memory, Settings controls and 30s undo implemented. OpenAI compact schema 115 o200k tokens, disabled 0. Python 2,845 passed (11 skipped; TTY timeout passed on rerun), web 1,124 passed, static checks/build and both gates passed. [verified 2026-12-21]
-- One Personal memory switch controls loading and learning together; off retains entries. Five memory integration tests, Ruff, basedpyright and both quality gates passed. [verified 2026-12-21]
-- Profile memory: pinned rows show a pin beside Unpin; Delete matches destructive Settings actions. Three panel tests and changed-file gate passed. [verified 2026-12-21]
-- Personal memory follows user profile before project rules in CLI and chat. Session tests, Ruff, types and diff gate passed. [verified 2026-12-21]
-- Memory tool now returns plain text. Removed undo, expiry, API token and chat notices. Five integration tests, Ruff, types, lint and quality gates passed. [verified 2026-12-21]
-- Composer uses native text for plain drafts; highlight spans inherit line height and match scrollbar width and trailing lines. Chrome layout checks passed at three widths. [verified 2026-12-21]
-- Memory tool calls use the shared brain icon. Verified rendered SVG, web build and diff quality gate. [verified 2026-12-21]
-- Plain handler error dictionaries now fail tool calls; timeline treats saved payload errors as failures even with stale success flags. Runtime and UI regressions, build and quality gates passed. [verified 2026-12-21]
-- Responses replay rehydrates uploaded images from redacted traces and preserves assistant phase. Recorded turn compared offline; 404 tests, Ruff, types and diff gate passed. [verified 2026-12-21]
-- Background task badges now align inline with title, duration and Stop. Chrome alignment at three widths (fallback font), 1128 web tests, lint, types, build and diff gate passed. [verified 2026-12-21]
-- Streaming replies omit trailing Working, preserve citation links and defer code highlighting until fences close. 1,130 web tests, lint, typecheck, build and diff gate passed. [verified 2026-12-21]
-- Streaming fence detection uses parsed code lines to reject indented false closers. 1,134 web tests, lint, types, build and diff gate passed. [verified 2026-12-21]
+### 2026-12-22
+- `interact` accepts inline visual shorthand (`value`, `headers`, numeric cells, optional IDs), normalized in `InteractionForm` and mirrored in `interactionShorthand.ts`. KPI `good_trend` up/down colors trends, neutral by default. Prompt says first suggestion is badged Recommended. Timeline shows "Waiting for your answer"; rendered visuals have no source link. Python suite passed except the known TTY timeout, web 1,149 passed, static checks, builds and both gates passed; checked in the live app. [verified 2026-12-22]
+- Review fixes: `interact` status parses serialized arguments, as report rendering does. Numbers beyond 2^53-1 in cells or display values are rejected in Python and the browser; send exact values as strings. Python suite passed except the known TTY timeout, web tests, static checks, build and diff gate passed. `SessionPage.workspace.test.tsx` "keeps the workspace explorer closed" failed once under heavy parallel load, then passed 6 of 6 reruns. [verified 2026-12-22]

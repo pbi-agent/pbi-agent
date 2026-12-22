@@ -12,6 +12,16 @@ export function objectValue(value: unknown): Record<string, unknown> | undefined
     : undefined;
 }
 
+// Saved tool calls may keep their arguments as serialized JSON.
+export function toolArguments(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== "string") return objectValue(value);
+  try {
+    return objectValue(JSON.parse(value));
+  } catch {
+    return undefined;
+  }
+}
+
 function stringValue(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
@@ -262,7 +272,21 @@ export function buildWorkingGroups(items: WorkItem[], showSubAgentCards: boolean
   return groups;
 }
 
+function interactStatus(entry: ToolListEntry): string | undefined {
+  const metadata = entry.entry.metadata;
+  if (normalizeToolNameCandidate(entry.label) !== "interact") return undefined;
+  const args = toolArguments(metadata?.arguments);
+  if (args?.help) return "Reading component help";
+  const report = args?.mode === "display";
+  if (entry.status === "running") return report ? "Preparing report" : "Waiting for your answer";
+  if (entry.status === "failed") return report ? "Report failed" : "Question failed";
+  if (report) return "Report shown";
+  return objectValue(metadata?.result)?.status === "cancelled" ? "Question cancelled" : "Question answered";
+}
+
 export function toolSubtitle(entry: ToolListEntry) {
+  const interaction = interactStatus(entry);
+  if (interaction) return interaction;
   const args = objectValue(entry.entry.metadata?.arguments);
   const task = entry.label === "sub_agent" && stringValue(args?.task)?.trim();
   if (task) return task;
@@ -314,25 +338,29 @@ export function inspectedImages(items: WorkItem[]): ToolImage[] {
 
 export type LastWorkIntent = { text: string; toolName: string };
 
+function entryWorkIntent(entry: ToolListEntry): LastWorkIntent | null {
+  const toolName = normalizeToolNameCandidate(entry.label) ?? entry.label;
+  const args = objectValue(entry.entry.metadata?.arguments);
+  const intent = (stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent))?.trim();
+  if (toolName === "shell") {
+    const text = intent || stringValue(entry.entry.metadata?.command) || stringValue(args?.command);
+    return text?.trim() ? { text: text.trim().split("\n")[0], toolName } : null;
+  }
+  const direct = interactStatus(entry) ?? intent;
+  if (direct) return { text: direct, toolName };
+  const subtitle = toolSubtitle(entry)?.split("\n")[0]?.trim();
+  const target = subtitle ? (/[\\/]/.test(subtitle) && !/\s/.test(subtitle) ? baseName(subtitle) : subtitle) : "";
+  return { text: target ? `${entry.displayLabel} ${target}` : entry.displayLabel, toolName };
+}
+
 export function lastWorkIntent(items: WorkItem[]): LastWorkIntent | null {
   for (let i = items.length - 1; i >= 0; i -= 1) {
     const item = items[i];
     if (item.kind !== "tool_group" || item.subAgentId) continue;
     const entries = toolEntriesForGroup(item);
     for (let j = entries.length - 1; j >= 0; j -= 1) {
-      const entry = entries[j];
-      const toolName = normalizeToolNameCandidate(entry.label) ?? entry.label;
-      const args = objectValue(entry.entry.metadata?.arguments);
-      const intent = (stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent))?.trim();
-      if (toolName === "shell") {
-        const text = intent || stringValue(entry.entry.metadata?.command) || stringValue(args?.command);
-        if (text?.trim()) return { text: text.trim().split("\n")[0], toolName };
-        continue;
-      }
-      if (intent) return { text: intent, toolName };
-      const subtitle = toolSubtitle(entry)?.split("\n")[0]?.trim();
-      const target = subtitle ? (/[\\/]/.test(subtitle) && !/\s/.test(subtitle) ? baseName(subtitle) : subtitle) : "";
-      return { text: target ? `${entry.displayLabel} ${target}` : entry.displayLabel, toolName };
+      const intent = entryWorkIntent(entries[j]);
+      if (intent) return intent;
     }
   }
   return null;
