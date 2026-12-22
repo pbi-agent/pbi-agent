@@ -1,1 +1,2 @@
-- [x] Stabilize workspace tests for PR #515.
+- [x] Add one-click quick replies (Go ahead, No go, Explain) to the text selection popover.
+- [x] Give each quick reply its own hover color.

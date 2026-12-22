@@ -1,6 +1,6 @@
 import { useImperativeHandle, type Ref, useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent, type RefObject, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { MessageSquareQuoteIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleHelpIcon, MessageSquareQuoteIcon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,11 @@ const ASSISTANT_CONTENT_SELECTOR = "[data-timeline-entry=\"assistant\"] [data-ti
 const VIEWPORT_GUTTER = 8;
 const SHORTCUT_GAP = 14;
 const COMPOSE_WIDTH = 360;
+const QUICK_REPLIES = [
+  { text: "Go ahead", icon: CheckIcon, hoverTone: "success" },
+  { text: "No go", icon: XIcon, hoverTone: "danger" },
+  { text: "Explain", icon: CircleHelpIcon, hoverTone: "info" },
+] as const;
 
 type Anchor = { top: number; bottom: number; left: number };
 
@@ -123,13 +128,14 @@ export function ReplySelectionPopover({
 
   if (!state) return null;
 
-  const submit = () => {
-    const trimmed = comment.trim();
+  const addReply = (text: string) => {
+    const trimmed = text.trim();
     if (!trimmed) return;
     onAddReply(state.quote, trimmed);
     window.getSelection()?.removeAllRanges();
     close();
   };
+  const submit = () => addReply(comment);
 
   const cancel = () => {
     triggerRef.current?.focus();
@@ -166,7 +172,7 @@ export function ReplySelectionPopover({
       ref={popoverRef}
       className={cn(
         "fixed top-(--reply-top) left-(--reply-left) z-50 isolate rounded-md border border-border bg-popover text-popover-foreground",
-        state.mode === "compose" ? "w-sm max-w-(--reply-max-width) p-3 shadow-md" : "p-0.5 shadow-lg",
+        state.mode === "compose" ? "w-sm max-w-(--reply-max-width) p-3 shadow-md" : "max-w-(--reply-max-width) p-0.5 shadow-lg",
       )}
       data-reply-selection={state.mode}
       style={{
@@ -178,17 +184,24 @@ export function ReplySelectionPopover({
       aria-label={state.mode === "compose" ? "Reply to selection" : undefined}
     >
       {state.mode === "shortcut" ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="default"
-         
+        // Keep the text selected while a button is pressed.
+        <div
+          role="group"
+          aria-label="Reply to selection"
+          className="flex flex-wrap items-center gap-0.5"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => setState({ ...state, mode: "compose" })}
         >
-          <MessageSquareQuoteIcon data-icon="inline-start" aria-hidden="true" />
-          Reply
-        </Button>
+          <Button type="button" size="sm" onClick={() => setState({ ...state, mode: "compose" })}>
+            <MessageSquareQuoteIcon data-icon="inline-start" aria-hidden="true" />
+            Reply
+          </Button>
+          {QUICK_REPLIES.map(({ text, icon: Icon, hoverTone }) => (
+            <Button key={text} type="button" size="sm" variant="ghost" hoverTone={hoverTone} onClick={() => addReply(text)}>
+              <Icon data-icon="inline-start" aria-hidden="true" />
+              {text}
+            </Button>
+          ))}
+        </div>
       ) : (
         <div className="flex flex-col gap-2">
           <blockquote className="m-0 line-clamp-4 border-l-2 border-border pl-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">{state.quote}</blockquote>

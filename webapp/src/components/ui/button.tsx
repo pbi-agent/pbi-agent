@@ -43,11 +43,20 @@ const buttonVariants = cva(
         danger:
           "border-current/40 text-destructive hover:text-destructive aria-expanded:text-destructive dark:border-current/40",
       },
+      hoverTone: {
+        default: "",
+        success:
+          "hover:bg-(--color-success)/20 dark:hover:bg-(--color-success)/20 hover:[&_svg]:text-(--color-success)",
+        danger:
+          "hover:bg-destructive/20 dark:hover:bg-destructive/20 hover:[&_svg]:text-destructive",
+        info: "hover:bg-(--color-info)/20 dark:hover:bg-(--color-info)/20 hover:[&_svg]:text-(--color-info)",
+      },
     },
     defaultVariants: {
       variant: "default",
       size: "default",
       tone: "default",
+      hoverTone: "default",
     },
   }
 )
@@ -57,6 +66,7 @@ function Button({
   variant = "default",
   size = "default",
   tone = "default",
+  hoverTone = "default",
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> &
@@ -70,7 +80,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, tone, className }))}
+      className={cn(buttonVariants({ variant, size, tone, hoverTone, className }))}
       {...props}
     />
   )
