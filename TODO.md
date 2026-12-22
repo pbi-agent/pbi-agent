@@ -1,6 +1,1 @@
-- [x] Tell the model the first text suggestion is badged Recommended
-- [x] Remove the source link under rendered visuals
-- [x] Show a readable `interact` status
-- [x] Accept the inline visual format in `interact`
-- [x] Add KPI `good_trend`, neutral by default
-- [x] Fix review findings: serialized `interact` status and unsafe integer precision
+- [x] Compact prompt enhancement text and validate.
