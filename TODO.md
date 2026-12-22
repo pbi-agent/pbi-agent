@@ -1,1 +1,1 @@
-- [x] Color-code the context usage pill by remaining context; test, build and check live.
+- [x] Stabilize workspace tests for PR #515.

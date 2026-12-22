@@ -247,7 +247,6 @@ describe("SessionPage", () => {
       screen.queryByRole("separator", { name: "Resize file tree and preview" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "File preview" })).not.toBeInTheDocument();
-    expect(fetchWorkspaceFileTree).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Close workspace explorer" })).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -422,6 +421,7 @@ describe("SessionPage", () => {
       await user.click(await screen.findByRole("button", { name: "Open workspace explorer" }));
       await screen.findByRole("button", { name: "src" });
       const callsAfterOpen = vi.mocked(fetchWorkspaceFileTree).mock.calls.length;
+      expect(callsAfterOpen).toBe(1);
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(10_000);
@@ -676,7 +676,8 @@ describe("SessionPage", () => {
     expect(preview).toHaveTextContent(`${path}:2-3`);
     expect([...preview.querySelectorAll("[data-line-highlight]")].map((line) => line.textContent))
       .toEqual(["Scope line", "More scope"]);
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveProperty("textContent", "Scope line");
+    // The tree also scrolls its selected row, independently of the preview.
+    expect(scrollIntoView.mock.contexts).toContain(preview.querySelector("[data-line-highlight]"));
     expect(within(preview).queryByRole("heading", { name: "Plan" })).not.toBeInTheDocument();
 
     await user.click(await within(explorer).findByRole("button", { name: "plan.md" }));
