@@ -1,4 +1,2 @@
-- [x] #522: in-app toast when the agent uses the `memory` tool.
-- [x] #522: tests, checks and browser verification.
-- [x] #522: independent review and fixes.
-- [ ] #522: ship after approval.
+- [x] Release v0.76.0: changelog, version bump and validation.
+- [x] Release v0.76.0: PR, merge, publish and verify.

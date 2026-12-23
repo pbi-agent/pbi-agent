@@ -1,15 +1,22 @@
 {
-  "version": 1,
   "skills": {
     "fastapi": {
+      "computedHash": "",
       "source": "fastapi/fastapi",
-      "sourceType": "github",
-      "computedHash": "ee23d5285caf055cf164ff45dd34888d381143564666baacab8aa786f22e413a"
+      "sourceType": "github"
+    },
+    "gemini-api-cli": {
+      "commit": "f4f25e3c8b55af599231b0a00f97dfd56d031cb2",
+      "computedHash": "a3554cb44d3bb6fb86900c14b586daadbe2c0fb75474de510831f87ecb634b21",
+      "skillPath": "skills/gemini-api-cli/SKILL.md",
+      "source": "google-gemini/gemini-skills",
+      "sourceType": "github"
     },
     "vitepress": {
+      "computedHash": "",
       "source": "antfu/skills",
-      "sourceType": "github",
-      "computedHash": "629d8ec4bcbf7cac86c15c3ca5f173933f01729bcb6396c0d74733755a896a41"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
