@@ -351,11 +351,13 @@ describe("SessionPage", () => {
   });
 
   it.each([
-    ["foreground", false],
-    ["background", true],
+    ["foreground", "running", true],
+    ["background", "running", true],
+    ["foreground", "completed", false],
+    ["background", "completed", false],
   ] as const)(
-    "shows the background tasks dot for a running %s task: %s",
-    async (mode, dotShown) => {
+    "shows the background tasks dot for a %s task that is %s: %s",
+    async (mode, status, dotShown) => {
       const key = getSavedSessionKey("session-1");
       useSessionStore.setState((state) => ({
         ...state,
@@ -371,7 +373,7 @@ describe("SessionPage", () => {
                 task_id: "bg-1",
                 command: "sleep 5",
                 working_directory: "/workspace",
-                status: "running",
+                status,
                 mode,
                 started_at: 1,
                 last_activity_at: 1,

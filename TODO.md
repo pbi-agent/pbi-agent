@@ -1,1 +1,1 @@
-- [x] Auto-dismiss no-speech notice and test composer
+- [x] Show background tasks dot for every running task type

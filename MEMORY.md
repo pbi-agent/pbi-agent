@@ -93,3 +93,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer enhancement and dictation now use Ctrl+Shift+Space, leaving Ctrl+Space to macOS. 1,316 web tests, lint, typecheck, build and diff gate passed. [verified 2026-12-23]
 - Composer shortcuts now work with page background focus; Ctrl+Shift+E also works alongside Ctrl+Shift+Space. Tested start/stop and enhancement in isolated Chrome with synthetic audio and stub providers; composer tests, lint, types, build and diff gate passed. [verified 2026-12-23]
 - Composer no-speech notice clears after 3s or typing. Web suite, revised composer tests, lint, types, build and diff gate passed. [verified 2026-12-23]
+- Background tasks icon: the dot and tooltip count now include every running task, foreground commands too, matching the panel (user decision). 1,323 web tests, lint, typecheck, build and diff gate passed; checked live with a foreground `sleep`. [verified 2026-12-23]
