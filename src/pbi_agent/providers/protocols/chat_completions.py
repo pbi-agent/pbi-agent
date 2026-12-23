@@ -316,6 +316,39 @@ def _history_items_to_messages(items: list[dict[str, Any]]) -> list[dict[str, An
     return messages
 
 
+def _tool_calls_message(calls: list[Any], text: str | None) -> dict[str, Any] | None:
+    """Return the assistant message exactly as the provider first got it back."""
+    tool_calls: list[dict[str, Any]] = []
+    for call in calls:
+        if (
+            not isinstance(call, dict)
+            or not call.get("call_id")
+            or not call.get("name")
+        ):
+            continue
+        arguments = call.get("raw_arguments") or call.get("arguments") or {}
+        tool_calls.append(
+            {
+                "id": str(call["call_id"]),
+                "type": "function",
+                "function": {
+                    "name": str(call["name"]),
+                    "arguments": (
+                        arguments
+                        if isinstance(arguments, str)
+                        else json.dumps(arguments)
+                    ),
+                },
+            }
+        )
+    if not tool_calls:
+        return None
+    message: dict[str, Any] = {"role": "assistant"}
+    if text is not None:
+        message["content"] = text
+    return {**message, "tool_calls": tool_calls}
+
+
 def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
     item_type = item.get("type")
     if item_type == "message":
@@ -328,56 +361,9 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
             return {"role": message.role, "content": message.content}
         return None
     if item_type == "tool_call":
-        call_id = str(item.get("call_id") or "")
-        name = str(item.get("name") or "")
-        if not call_id or not name:
-            return None
-        arguments = item.get("arguments")
-        return {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {
-                    "id": call_id,
-                    "type": "function",
-                    "function": {
-                        "name": name,
-                        "arguments": (
-                            arguments
-                            if isinstance(arguments, str)
-                            else json.dumps(arguments or {})
-                        ),
-                    },
-                }
-            ],
-        }
+        return _tool_calls_message([item], item.get("text"))
     if item_type == "tool_call_group":
-        tool_calls: list[dict[str, Any]] = []
-        for call in item.get("calls", []):
-            if not isinstance(call, dict):
-                continue
-            call_id = str(call.get("call_id") or "")
-            name = str(call.get("name") or "")
-            if not call_id or not name:
-                continue
-            arguments = call.get("arguments")
-            tool_calls.append(
-                {
-                    "id": call_id,
-                    "type": "function",
-                    "function": {
-                        "name": name,
-                        "arguments": (
-                            arguments
-                            if isinstance(arguments, str)
-                            else json.dumps(arguments or {})
-                        ),
-                    },
-                }
-            )
-        if not tool_calls:
-            return None
-        return {"role": "assistant", "content": "", "tool_calls": tool_calls}
+        return _tool_calls_message(item.get("calls", []), item.get("text"))
     if item_type == "tool_result":
         call_id = str(item.get("call_id") or "")
         if not call_id:

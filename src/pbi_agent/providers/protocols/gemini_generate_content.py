@@ -267,7 +267,7 @@ def _history_item_to_contents(item: dict[str, Any]) -> list[dict[str, Any]]:
         for call_item in item.get("calls", []):
             if isinstance(call_item, dict):
                 parts.extend(_tool_call_history_parts(call_item))
-        return [{"role": "model", "parts": parts}] if parts else []
+        return [_tool_calls_content(item, parts)] if parts else []
     if item_type == "tool_result":
         content = _tool_result_history_content(item)
         return [content] if content is not None else []
@@ -305,7 +305,15 @@ def _image_part(image: ImageAttachment) -> dict[str, Any]:
 
 def _tool_call_history_content(item: dict[str, Any]) -> dict[str, Any] | None:
     parts = _tool_call_history_parts(item)
-    return {"role": "model", "parts": parts} if parts else None
+    return _tool_calls_content(item, parts) if parts else None
+
+
+def _tool_calls_content(
+    item: dict[str, Any], parts: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Put the text the model wrote before its tool calls back in front."""
+    text = item.get("text")
+    return {"role": "model", "parts": [{"text": text}, *parts] if text else parts}
 
 
 def _tool_call_history_parts(item: dict[str, Any]) -> list[dict[str, Any]]:

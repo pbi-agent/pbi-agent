@@ -3,5 +3,6 @@
 - [x] Regression tests, docs, checks.
 - [x] Shorten the `browser_use` description in Settings and rebuild the bundle.
 - [x] Save image IDs with tool results and restore the images in later turns.
-- [ ] Rebuilt history drops text the model wrote beside tool calls, which breaks the prompt cache (not started, user to decide).
+- [x] Keep text written beside tool calls, and original arguments, when history is rebuilt.
 - [ ] Deleting a session leaves its tool images until the retention cleanup (user chose not to do it now).
+- [x] Validate Anthropic prompt caching live on Haiku 5.5 and replay turns with their thinking.

@@ -30,6 +30,7 @@ from pbi_agent.providers.base import Provider
 from pbi_agent.providers.endpoints import anthropic_messages_url
 from pbi_agent.providers.protocols.anthropic_messages import (
     ANTHROPIC_VERSION,
+    THINKING_BINDING_BETA,
     build_messages_body,
     normalize_http_error,
     render_messages_response,
@@ -275,6 +276,13 @@ class AnthropicProvider(Provider):
             anthropic_version=ANTHROPIC_VERSION,
         )
         headers["Accept"] = "text/event-stream"
+        if "thinking" in body:
+            # Earlier thinking is replayed. After an edited AGENTS.md or tool list
+            # it no longer fits, and by default the whole request could fail.
+            headers["anthropic-beta"] = THINKING_BINDING_BETA
+            body["thinking"]["block_binding"] = {
+                "prefix_mismatch_behavior": "drop_block"
+            }
         response = self._transport.post(
             JsonRequestSpec(
                 provider=self._settings.provider,
@@ -478,8 +486,16 @@ def _anthropic_message_record_to_message(
     }
 
 
+def _text_blocks(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the text the model wrote before its tool calls."""
+    text = item.get("text")
+    return [{"type": "text", "text": text}] if text else []
+
+
 def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
     item_type = item.get("type")
+    if item_type == "provider_message":
+        return item["message"]
     if item_type == "message":
         message = item.get("message")
         if isinstance(message, MessageRecord) and _anthropic_message_record_can_restore(
@@ -495,12 +511,13 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
         return {
             "role": "assistant",
             "content": [
+                *_text_blocks(item),
                 {
                     "type": "tool_use",
                     "id": call_id,
                     "name": name,
                     "input": item.get("arguments") or {},
-                }
+                },
             ],
         }
     if item_type == "tool_call_group":
@@ -522,7 +539,8 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
             )
         if not tool_use_blocks:
             return None
-        return {"role": "assistant", "content": tool_use_blocks}
+        content = [*_text_blocks(item), *tool_use_blocks]
+        return {"role": "assistant", "content": content}
     if item_type == "tool_result":
         call_id = str(item.get("call_id") or "")
         if not call_id:

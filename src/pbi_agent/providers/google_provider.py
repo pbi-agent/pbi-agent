@@ -677,17 +677,21 @@ def _history_item_to_input_steps(item: dict[str, Any]) -> list[dict[str, Any]]:
         ):
             return [_google_message_record_to_input_step(message)]
         return []
+    # Written by the model before its tool calls.
+    text = item.get("text")
+    text_steps = [_google_model_output_step(text)] if text else []
     if item_type == "tool_call":
         call_id = str(item.get("call_id") or "")
         name = str(item.get("name") or "")
         if not call_id or not name:
             return []
         return [
+            *text_steps,
             _google_function_call_step(
                 call_id=call_id,
                 name=name,
                 arguments=item.get("arguments") or {},
-            )
+            ),
         ]
     if item_type == "tool_call_group":
         function_calls: list[dict[str, Any]] = []
@@ -705,7 +709,7 @@ def _history_item_to_input_steps(item: dict[str, Any]) -> list[dict[str, Any]]:
                     arguments=call.get("arguments") or {},
                 )
             )
-        return function_calls
+        return [*text_steps, *function_calls] if function_calls else []
     if item_type == "tool_result":
         call_id = str(item.get("call_id") or "")
         if not call_id:

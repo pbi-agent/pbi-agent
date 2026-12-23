@@ -578,6 +578,9 @@ def _history_items_to_input_items(
 ) -> list[dict[str, Any]]:
     restored_items: list[dict[str, Any]] = []
     for item in items:
+        # Written by the model before its tool calls.
+        if text := item.get("text"):
+            restored_items.append({"role": "assistant", "content": text})
         if item.get("type") == "tool_call_group":
             child_items = item.get("calls", [])
         elif item.get("type") == "tool_result_group":

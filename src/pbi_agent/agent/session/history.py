@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from pbi_agent.agent.session import generic_history
+from pbi_agent.agent.session.history_anthropic import (
+    anthropic_history_items,
+    anthropic_turn_messages,
+)
 from pbi_agent.agent.session.history_images import (
     mark_response_tool_images,
     restore_input_images,
@@ -473,10 +477,16 @@ def _message_tool_history_items_for_provider_restore(
     for turn_messages, run_history in _history_turns_for_messages(
         run_tool_histories, messages
     ):
-        history_items.extend(_message_history_items(turn_messages))
         if run_history is None:
+            history_items.extend(_message_history_items(turn_messages))
             continue
-        run, items, _intermediate_text, _user_inputs = run_history
+        run, items, exact_turn, _user_inputs = run_history
+        if include_completed_tools and (
+            exact_items := anthropic_history_items(exact_turn, turn_messages)
+        ):
+            history_items.extend(exact_items)
+            continue
+        history_items.extend(_message_history_items(turn_messages))
         if _is_unfinished_run(run, turn_messages):
             history_items.extend(
                 _interrupted_generic_run_items(run, turn_messages[0], items)
@@ -1098,8 +1108,8 @@ def _tool_history_by_run(
     *,
     after: str | None = None,
     provider: Provider | None = None,
-) -> list[tuple[Any, list[dict[str, Any]], str, list[_RunUserInput]]]:
-    histories: list[tuple[Any, list[dict[str, Any]], str, list[_RunUserInput]]] = []
+) -> list[tuple[Any, ...]]:
+    histories = []
     for run in store.list_run_sessions(session_id):
         if run.parent_run_session_id or run.agent_name not in {None, "main"}:
             continue
@@ -1107,7 +1117,6 @@ def _tool_history_by_run(
             continue
         run_items: list[dict[str, Any]] = []
         seen_calls: dict[str, dict[str, Any]] = {}
-        intermediate_parts: list[str] = []
         run_events = store.list_observability_events(run_session_id=run.run_session_id)
         image_ids = tool_image_ids(run, run_events, provider)
         for event in run_events:
@@ -1119,9 +1128,7 @@ def _tool_history_by_run(
                 )
                 response_items = _group_response_tool_calls(response_items)
                 for item in response_items:
-                    if item.get("type") == "intermediate_text":
-                        intermediate_parts.append(str(item.get("content") or ""))
-                    elif item.get("type") == "tool_call":
+                    if item.get("type") == "tool_call":
                         seen_calls[item["call_id"]] = item
                     elif item.get("type") == "tool_call_group":
                         for call in item.get("calls", []):
@@ -1159,7 +1166,9 @@ def _tool_history_by_run(
             (
                 run,
                 _group_parallel_tool_results(run_items),
-                "\n\n".join(intermediate_parts),
+                None
+                if after is not None and run.started_at <= after
+                else anthropic_turn_messages(run, run_events, provider),
                 _run_user_inputs(run_events),
             )
         )

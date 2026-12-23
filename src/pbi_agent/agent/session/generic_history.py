@@ -71,6 +71,8 @@ def filter_incomplete_tool_exchange_items(
         if item_type == "tool_call":
             if item.get("call_id") in completed_call_ids:
                 filtered.append(item)
+            elif item.get("text"):
+                filtered.append({"type": "intermediate_text", "content": item["text"]})
         elif item_type == "tool_call_group":
             calls = [
                 call
@@ -79,6 +81,8 @@ def filter_incomplete_tool_exchange_items(
             ]
             if calls:
                 filtered.append({**item, "calls": calls})
+            elif item.get("text"):
+                filtered.append({"type": "intermediate_text", "content": item["text"]})
         elif item_type == "tool_result":
             if item.get("call_id") in completed_call_ids:
                 filtered.append(item)
@@ -158,6 +162,7 @@ def tool_calls_from_response_payload(payload: Any) -> list[dict[str, Any]]:
             call_id = item.get("call_id") or item.get("id")
             name = item.get("name")
             arguments = item.get("arguments", item.get("input"))
+            raw_arguments = arguments if isinstance(arguments, str) else None
             if isinstance(arguments, str):
                 try:
                     arguments = json.loads(arguments)
@@ -170,6 +175,9 @@ def tool_calls_from_response_payload(payload: Any) -> list[dict[str, Any]]:
                         "call_id": call_id,
                         "name": name if isinstance(name, str) else "",
                         "arguments": arguments,
+                        # Formatting the parsed value again could change it, and
+                        # with it the cached prompt.
+                        "raw_arguments": raw_arguments,
                         "kind": (
                             "custom" if item_type == "custom_tool_call" else "function"
                         ),
@@ -184,15 +192,17 @@ def generic_response_history_items(payload: Any) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     choices = payload.get("choices")
     if isinstance(choices, list):
-        for choice in choices:
-            message = choice.get("message") if isinstance(choice, dict) else None
-            if not isinstance(message, dict):
-                continue
-            if text := input_item_text(message.get("content")):
-                items.append({"type": "intermediate_text", "content": text})
-            items.extend(
-                tool_calls_from_response_payload({"choices": [{"message": message}]})
-            )
+        # Sent back as one message, even when its parts came as several choices.
+        messages = [
+            choice["message"]
+            for choice in choices
+            if isinstance(choice, dict) and isinstance(choice.get("message"), dict)
+        ]
+        contents = [message.get("content") for message in messages]
+        text = "".join(map(input_item_text, contents))
+        if text or (len(contents) == 1 and contents[0] == ""):
+            items.append({"type": "intermediate_text", "content": text})
+        items.extend(tool_calls_from_response_payload({"choices": choices}))
         return deduplicate_adjacent_history_items(items)
     raw_items = response_output_items(payload)
     for item in raw_items:
@@ -280,6 +290,7 @@ def deduplicate_adjacent_history_items(
 def group_response_tool_calls(
     items: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
+    """Group a response's parallel calls, with the text written before them."""
     grouped: list[dict[str, Any]] = []
     index = 0
     while index < len(items):
@@ -291,9 +302,13 @@ def group_response_tool_calls(
         while index < len(items) and items[index].get("type") == "tool_call":
             calls.append(items[index])
             index += 1
-        grouped.append(
+        texts: list[str] = []
+        while grouped and grouped[-1].get("type") == "intermediate_text":
+            texts.insert(0, str(grouped.pop().get("content") or ""))
+        group = (
             calls[0] if len(calls) == 1 else {"type": "tool_call_group", "calls": calls}
         )
+        grouped.append({**group, "text": "".join(texts)} if texts else group)
     return grouped
 
 

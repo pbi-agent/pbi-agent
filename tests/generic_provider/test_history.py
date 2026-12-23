@@ -276,7 +276,6 @@ def test_generic_restore_history_groups_parallel_tool_calls() -> None:
     assert provider._messages == [
         {
             "role": "assistant",
-            "content": "",
             "tool_calls": [
                 {
                     "id": "call_1",

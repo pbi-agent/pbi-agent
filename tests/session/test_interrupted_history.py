@@ -314,11 +314,10 @@ def test_generic_interrupted_tool_history_stays_aligned_after_no_tool_turn(
         "message",
         "message",
         "message",
-        "message",
         "tool_call",
         "tool_result",
     ]
     assert history[2]["message"].content == "interrupted request"
-    assert history[3]["message"].content == "I found the module and will inspect it."
+    assert history[3]["text"] == "I found the module and will inspect it."
+    assert history[3]["call_id"] == "call_interrupted"
     assert history[4]["call_id"] == "call_interrupted"
-    assert history[5]["call_id"] == "call_interrupted"

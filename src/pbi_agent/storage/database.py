@@ -43,7 +43,8 @@ def sqlite_variable_batches(
 def serialize_json(value: object, *, default: str = "{}") -> str:
     if value is None:
         return default
-    return json.dumps(value, sort_keys=True)
+    # Keys keep their order: replayed tool calls must match what the model wrote.
+    return json.dumps(value)
 
 
 class Database:
