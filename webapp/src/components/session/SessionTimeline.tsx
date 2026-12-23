@@ -36,7 +36,7 @@ export { parseBackgroundResult, type BackgroundResultInfo } from "./timelineUnit
 export type { LastWorkIntent } from "./timelineWork";
 
 const SCROLL_AREA_CLASSES = "relative min-h-0 flex-1 overflow-y-auto";
-const TIMELINE_CLASSES = "mx-auto flex min-h-full w-full max-w-6xl flex-col gap-4 px-3 py-5 md:px-8";
+const TIMELINE_CLASSES = "mx-auto flex min-h-full w-full max-w-6xl flex-col gap-5 px-3 pt-5 pb-6 md:px-8";
 
 type SessionTimelineProps = {
   newSession?: boolean;
@@ -389,7 +389,7 @@ function TimelineTranscript({
                   key={unitKey}
                   messageId={unitKey}
                   scrollAnchor={unit === latestPrompt && unit.item.itemId !== imageId && unit.item.itemId !== releasedPrompt}
-                  className="flex min-w-0 flex-col gap-4"
+                  className="flex min-w-0 flex-col gap-5"
                 >
                   <TimelineEntry
                     item={unit.item}
@@ -435,7 +435,7 @@ function TimelineTranscript({
             const previous = displayRenderUnits[index - 1];
             if (previous?.kind === "message") return null;
             return (
-              <MessageScroller.Item key={unitKey} messageId={unitKey} className="flex min-w-0 flex-col gap-4">
+              <MessageScroller.Item key={unitKey} messageId={unitKey} className="flex min-w-0 flex-col gap-5">
                 {renderWorkRun(unit)}
                 {renderSummary(unitKey)}
               </MessageScroller.Item>
