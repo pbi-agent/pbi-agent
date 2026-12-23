@@ -1,2 +1,1 @@
-- [x] Release v0.76.0: changelog, version bump and validation.
-- [x] Release v0.76.0: PR, merge, publish and verify.
+- [x] Auto-dismiss no-speech notice and test composer

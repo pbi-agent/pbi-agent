@@ -6,6 +6,12 @@
       "runtimeExecutable": "uv",
       "runtimeArgs": ["run", "pbi-agent", "web", "--port", "7431"],
       "port": 7431
+    },
+    {
+      "name": "web-bench",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "web:bench"],
+      "port": 7481
     }
   ]
 }

@@ -694,6 +694,7 @@ export type ComputerConfig = ComputerConfigModel;
 export type UserProfile = UserProfileConfigModel;
 
 export type TimelineMessageItem = {
+  transient?: boolean;
   kind: "message";
   itemId: string;
   createdAt?: string;

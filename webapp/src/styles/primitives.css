@@ -308,3 +308,19 @@
 [data-session-scroll-area] [data-working-items] [data-tool-section] [data-code-block] {
   max-height: 60cqh;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stream-prose {
+    animation: stream-prose-in 160ms ease-out var(--reveal-delay) backwards;
+  }
+  @keyframes stream-prose-in {
+    from { opacity: 0.18; }
+    to { opacity: 1; }
+  }
+}
+
+[data-timeline-content] .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}

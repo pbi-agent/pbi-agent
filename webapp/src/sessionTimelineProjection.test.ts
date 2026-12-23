@@ -180,6 +180,12 @@ describe("session timeline projection", () => {
     ]);
   });
 
+  it("invalidates an otherwise identical preview when the durable answer arrives", () => {
+    const answer = message("answer", "Complete");
+    const preview = { ...answer, transient: true };
+    expect(projectionSignature([preview])).not.toBe(projectionSignature([answer]));
+  });
+
   it("serializes timeline signatures without delimiter collisions", () => {
     const first = projectionSignature([
       message("message\0child", "same content"),

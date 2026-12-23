@@ -24,6 +24,7 @@ import { useComposerSuggestions } from "./useComposerSuggestions";
 import { usePasteSnippetKeys } from "./usePasteSnippetKeys";
 
 const PLAIN_PASTE_WINDOW_MS = 1000;
+export const NO_SPEECH = "No speech was detected.";
 export const DRAFT_CONFLICT = "Clear the current draft before starting another command.";
 
 export type ComposerEditor = ReturnType<typeof useComposerEditor>;
@@ -115,11 +116,17 @@ export function useComposerEditor({
     inputHistory, input, pendingImages.length, applyInputState,
   );
 
+  useEffect(() => {
+    if (attachmentMessage !== NO_SPEECH) return;
+    const timer = window.setTimeout(() => setAttachmentMessage(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [attachmentMessage]);
+
   const insertDictationTranscript = useCallback(
     (transcript: string) => {
       const trimmedTranscript = transcript.trim();
       if (!trimmedTranscript) {
-        setAttachmentMessage("No speech was detected.");
+        setAttachmentMessage(NO_SPEECH);
         return;
       }
 

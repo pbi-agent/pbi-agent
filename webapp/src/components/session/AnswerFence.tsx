@@ -1,12 +1,12 @@
 import { createContext, lazy, Suspense, useContext } from "react";
 import type { Components } from "react-markdown";
-import { codeFenceFromPreChildren, MarkdownCodeSnippet } from "../shared/MarkdownContent";
+import { codeFenceFromPreChildren, MarkdownCodeSnippet, MarkdownSource } from "../shared/MarkdownContent";
 import { ErrorBoundary } from "../shared/ErrorBoundary";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { Skeleton } from "../ui/skeleton";
 
 const VisualBlock = lazy(() => import("./VisualBlock"));
-export const AnswerSource = createContext({ content: "", streaming: false });
+export const AnswerStreaming = createContext(false);
 
 // A real closer occupies a source line omitted from the parsed code. Let
 // CommonMark decide indentation and container prefixes rather than stripping them.
@@ -17,9 +17,10 @@ function explicitlyClosed(block: string, text: string, lineSpan: number) {
 }
 
 export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) => {
-  const { content, streaming } = useContext(AnswerSource);
+  const source = useContext(MarkdownSource);
+  const streaming = useContext(AnswerStreaming);
   const { language, text } = codeFenceFromPreChildren(children);
-  const block = content.slice(node?.position?.start.offset, node?.position?.end.offset);
+  const block = source.slice(node?.position?.start.offset, node?.position?.end.offset);
   const position = node?.position;
   const closed = position && explicitlyClosed(block, text, position.end.line - position.start.line);
   if (language !== "visual") {

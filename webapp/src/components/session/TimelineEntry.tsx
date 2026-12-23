@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
+import { createContext, memo, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
 import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
 import type { ImageAttachment, TimelineItem, TimelineMessageItem } from "../../types";
 import { Button } from "../ui/button";
@@ -12,7 +12,8 @@ import { SessionActionsContext } from "./sessionActions";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { sourceKey, type TurnEvidence } from "./turnEvidence";
 import { AnswerEvidence, SourcePreview } from "./AnswerEvidence";
-import { AnswerFence, AnswerSource } from "./AnswerFence";
+import { AnswerFence, AnswerStreaming } from "./AnswerFence";
+import { mendPreview } from "@/lib/markdownPreview";
 import { MarkdownContent, MarkdownLink } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
 import { parsePasteMessage } from "../../lib/pasteSnippets";
@@ -334,6 +335,30 @@ function TurnActions({ item, entryRole, onForkMessage }: {
   ) : null;
 }
 
+function MessageMarkdown({ item, streaming, evidence }: {
+  item: TimelineMessageItem;
+  streaming: boolean;
+  evidence?: TurnEvidence;
+}) {
+  const assistant = item.role === "assistant";
+  const preview = streaming && item.transient && assistant;
+  // Actions and the final render always use the source.
+  const content = preview ? mendPreview(item.content) : item.content;
+  return (
+    <AnswerStreaming value={streaming}>
+      <CitationSources value={evidence?.sources}>
+        <MarkdownContent
+          content={content}
+          streaming={preview}
+          incremental={assistant}
+          copyable={assistant}
+          components={assistant ? assistantComponents : undefined}
+        />
+      </CitationSources>
+    </AnswerStreaming>
+  );
+}
+
 function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, onForkMessage }: {
   item: TimelineMessageItem;
   skillNames: Set<string>;
@@ -373,7 +398,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
 
   const entry = (
     <div
-      className={cn("group/entry animate-in fade-in", ENTRY_ROLE_CLASSES[entryRole])}
+      className={cn("group/entry", entryRole !== "assistant" && "animate-in fade-in", ENTRY_ROLE_CLASSES[entryRole])}
       data-timeline-entry={entryRole}
       data-timeline-item-id={item.itemId}
     >
@@ -384,15 +409,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
         onClick={item.role === "assistant" && openWorkspaceFileLink ? handleAssistantContentClick : undefined}
       >
         {item.markdown && entryRole !== "user" ? (
-          <AnswerSource value={{ content: item.content, streaming }}>
-            <CitationSources value={evidence?.sources}>
-              <MarkdownContent
-                content={item.content}
-                copyable={item.role === "assistant"}
-                components={item.role === "assistant" ? assistantComponents : undefined}
-              />
-            </CitationSources>
-          </AnswerSource>
+          <MessageMarkdown item={item} streaming={streaming} evidence={evidence} />
         ) : (
           <UserMessageContent
             content={item.content}
@@ -422,7 +439,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
   return entry;
 }
 
-export function TimelineEntry({
+export const TimelineEntry = memo(function TimelineEntry({
   item,
   subAgentTitle,
   subAgentStatus,
@@ -617,4 +634,4 @@ export function TimelineEntry({
       </Collapsible>
     </div>
   );
-}
+});

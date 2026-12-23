@@ -206,7 +206,8 @@ function AppSidebarHead() {
           </div>
         </>
       ) : null}
-      <Tooltip>
+      {/* During a peek there is no tooltip content to handle pointer dismissal. */}
+      <Tooltip disableHoverableContent={isPeeking}>
         <TooltipTrigger asChild>
           <Button
             type="button"

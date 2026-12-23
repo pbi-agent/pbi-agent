@@ -1,11 +1,14 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { languageForPath } from "@/lib/code-language";
+import { useLiveHighlight, type LiveCode } from "@/lib/liveHighlight";
 import { highlightCode } from "@/lib/shiki-highlighter";
 
 type CodeBlockProps = {
   value: string;
   followOutput?: boolean;
+  /** Highlight as the value grows, instead of once per complete value. */
+  live?: boolean;
   /** Explicit Shiki language id. Wins over `path`-derived detection. */
   language?: string;
   /** Workspace path used to derive a language when `language` is omitted. */
@@ -40,6 +43,27 @@ const VARIANT_CLASSES = {
   },
 } as const;
 
+type Token = LiveCode["rows"][number][number];
+
+const LiveLine = memo(function LiveLine({ tokens }: { tokens: Token[] }) {
+  return (
+    <span className="line">
+      {tokens.map((token, index) => <span key={index} style={token.htmlStyle}>{token.content}</span>)}
+    </span>
+  );
+});
+
+function LiveLines({ code: { rows, tail, rest } }: { code: LiveCode }) {
+  return (
+    <pre className="shiki">
+      <code>
+        {rows.map((tokens, index) => <Fragment key={index}><LiveLine tokens={tokens} />{"\n"}</Fragment>)}
+        {tail ? <LiveLine key={rows.length} tokens={tail} /> : rest}
+      </code>
+    </pre>
+  );
+}
+
 type HighlightState = {
   key: string;
   html: string;
@@ -64,9 +88,11 @@ export function CodeBlock({
   variant = "tool",
   highlightLines = null,
   followOutput = false,
+  live = false,
 }: CodeBlockProps) {
   const resolvedLanguage = language ?? languageForPath(path);
-  const currentKey = resolvedLanguage ? `${resolvedLanguage}::${value}` : null;
+  const liveCode = useLiveHighlight(value, live ? resolvedLanguage : undefined);
+  const currentKey = resolvedLanguage && !live ? `${resolvedLanguage}::${value}` : null;
 
   const [state, setState] = useState<HighlightState | null>(null);
   const lastJobRef = useRef(0);
@@ -122,6 +148,20 @@ export function CodeBlock({
     styles.frame,
   );
   const wrapperClassName = cn(baseClassName, SHIKI_CLASSES, styles.shiki, LINE_HIGHLIGHT_CLASSES, className);
+
+  if (liveCode) {
+    return (
+      <div
+        ref={setContainer}
+        className={wrapperClassName}
+        data-language={resolvedLanguage}
+        data-highlighted="true"
+        data-code-block="live"
+      >
+        <LiveLines code={liveCode} />
+      </div>
+    );
+  }
 
   if (highlightedHtml) {
     return (

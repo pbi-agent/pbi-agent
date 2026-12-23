@@ -6,7 +6,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "../ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { ComposerActionButtons } from "./ComposerActions";
+import { ComposerActionButtons, composerShortcutLabel } from "./ComposerActions";
 import { COMPLETIONS_PANEL_CLASS, ComposerCompletionList } from "./ComposerCompletionList";
 import { DictationTimeline } from "./DictationTimeline";
 import { ImageLightbox } from "./ImageLightbox";
@@ -14,7 +14,7 @@ import { HIGHLIGHT_COLORS } from "./promptHighlights";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerQueue } from "./ComposerQueue";
 import { useComposerCompletionKeys } from "./useComposerCompletionKeys";
-import { DRAFT_CONFLICT, useComposerEditor, type ComposerEditor } from "./useComposerEditor";
+import { DRAFT_CONFLICT, NO_SPEECH, useComposerEditor, type ComposerEditor } from "./useComposerEditor";
 import { FOLLOW_UP_OPTIONS, useComposerSubmission, type FollowUpTiming } from "./useComposerSubmission";
 
 export interface ComposerHandle {
@@ -253,7 +253,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             <DictationTimeline
               className="w-full flex-none"
               getFrequencyData={getDictationFrequencyData}
-              label="Recording audio… Ctrl+Space to stop"
+              label={`Recording audio… ${composerShortcutLabel} to stop`}
             />
           ) : (
             <ComposerTextarea
@@ -428,7 +428,9 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         value={input}
         onChange={(event) => {
           resetHistoryBrowsing();
-          if (attachmentMessage === DRAFT_CONFLICT) setAttachmentMessage(null);
+          if (attachmentMessage === DRAFT_CONFLICT || attachmentMessage === NO_SPEECH) {
+            setAttachmentMessage(null);
+          }
           setInput(event.target.value);
           composerActions.clearPromptEnhancementError();
           setCursorIndex(event.target.selectionStart ?? event.target.value.length);

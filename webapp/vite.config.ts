@@ -21,9 +21,21 @@ function stripBundleBlankLineWhitespace(): PluginOption {
   };
 }
 
+// Every supported browser reads WOFF2, so skip KaTeX's two larger fallbacks.
+function katexWoff2Only(): PluginOption {
+  return {
+    name: "katex-woff2-only",
+    enforce: "pre",
+    transform(source, id) {
+      if (!id.includes("node_modules/katex/dist/katex")) return null;
+      return source.replace(/,url\([^)]+\) format\("(?:woff|truetype)"\)/g, "");
+    },
+  };
+}
+
 export default defineConfig({
   root: resolve(rootDir),
-  plugins: [react(), tailwindcss(), stripBundleBlankLineWhitespace()],
+  plugins: [react(), tailwindcss(), katexWoff2Only(), stripBundleBlankLineWhitespace()],
   resolve: {
     alias: {
       "@": resolve(rootDir, "./src"),

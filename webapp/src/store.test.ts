@@ -434,7 +434,7 @@ describe("session store", () => {
     });
     state = reduceSessionEvent(state, preview("Hi")).state;
     state = reduceSessionEvent(state, preview("Hi there")).state;
-    expect(state.items).toEqual([expect.objectContaining({ content: "Hi there" })]);
+    expect(state.items).toEqual([expect.objectContaining({ content: "Hi there", transient: true })]);
     state = reduceSessionEvent(state, makeEvent({
       seq: 0, type: "message_removed", payload: { item_id: "preview", transient: true },
     })).state;
@@ -445,6 +445,7 @@ describe("session store", () => {
       seq: 1, payload: { item_id: "preview", role: "assistant", content: "Final" },
     })).state;
     expect(state.items).toEqual([expect.objectContaining({ content: "Final" })]);
+    expect(state.items[0]).not.toHaveProperty("transient");
     expect(state.lastEventSeq).toBe(1);
   });
 

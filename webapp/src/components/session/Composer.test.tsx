@@ -481,20 +481,39 @@ describe("Composer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("toggles dictation with Ctrl+Space only while the composer is active", async () => {
+  it("handles background shortcuts but leaves other inputs and dialogs alone", async () => {
     renderComposer();
-
-    fireEvent.keyDown(document.body, { key: " ", code: "Space", ctrlKey: true });
+    const shortcut = { key: " ", code: "Space", ctrlKey: true, shiftKey: true };
+    const other = document.body.appendChild(document.createElement("input"));
+    expect(fireEvent.keyDown(other, shortcut)).toBe(true);
+    other.remove();
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    dialog.open = true;
+    expect(fireEvent.keyDown(document.body, shortcut)).toBe(true);
+    dialog.remove();
     expect(createWavRecorderMock).not.toHaveBeenCalled();
+
+    expect(fireEvent.keyDown(document.body, shortcut)).toBe(false);
+    expect(await screen.findByRole("button", { name: "Stop dictation recording" })).toBeEnabled();
+    expect(createWavRecorderMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { key: "E", code: "KeyE" },
+    { key: " ", code: "Space" },
+  ])("toggles dictation with Ctrl+Shift+$code from the composer", async ({ key, code }) => {
+    renderComposer();
 
     const textbox = screen.getByRole("textbox", { name: "Message" });
     textbox.focus();
-    fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true });
+    expect(fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true })).toBe(true);
+    expect(createWavRecorderMock).not.toHaveBeenCalled();
+    fireEvent.keyDown(textbox, { key, code, ctrlKey: true, shiftKey: true });
 
     expect(await screen.findByRole("button", { name: "Stop dictation recording" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
 
-    fireEvent.keyDown(document.body, { key: " ", code: "Space", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key, code, ctrlKey: true, shiftKey: true });
 
     await waitFor(() => expect(recorderStopMock).toHaveBeenCalledTimes(1));
     await waitFor(() => {
@@ -502,14 +521,19 @@ describe("Composer", () => {
     });
   });
 
-  it("enhances non-empty prompt text with Ctrl+Space without submitting", async () => {
+  it.each([
+    { key: "E", code: "KeyE" },
+    { key: " ", code: "Space" },
+  ])("enhances non-empty prompt text with Ctrl+Shift+$code without submitting", async ({ key, code }) => {
     const user = userEvent.setup();
     const onEnhancePrompt = vi.fn().mockResolvedValue("Please review this.");
     const { onSubmit } = renderComposer({ onEnhancePrompt });
 
     const textbox = screen.getByRole("textbox", { name: "Message" });
     await user.type(textbox, "please review ths");
-    fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true });
+    expect(fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true })).toBe(true);
+    expect(onEnhancePrompt).not.toHaveBeenCalled();
+    fireEvent.keyDown(textbox, { key, code, ctrlKey: true, shiftKey: true });
 
     await waitFor(() => {
       expect(onEnhancePrompt).toHaveBeenCalledWith("please review ths");
@@ -521,24 +545,24 @@ describe("Composer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("does not enhance empty, slash, or shell drafts with Ctrl+Space", async () => {
+  it("does not enhance empty, slash, or shell drafts with Ctrl+Shift+Space", async () => {
     const user = userEvent.setup();
     const onEnhancePrompt = vi.fn().mockResolvedValue("enhanced");
     renderComposer({ dictationAvailable: false, onEnhancePrompt });
 
     const textbox = screen.getByRole("textbox", { name: "Message" });
     textbox.focus();
-    fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true });
+    fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true, shiftKey: true });
     expect(onEnhancePrompt).not.toHaveBeenCalled();
 
     await user.type(textbox, "/plan");
-    fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true });
+    fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true, shiftKey: true });
     expect(onEnhancePrompt).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Enhance prompt" })).not.toBeInTheDocument();
 
     await user.clear(textbox);
     await user.type(textbox, "!pwd");
-    fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true });
+    fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true, shiftKey: true });
     expect(onEnhancePrompt).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Enhance prompt" })).not.toBeInTheDocument();
   });
@@ -600,7 +624,7 @@ describe("Composer", () => {
     expect(screen.getByRole("button", { name: "Enhance prompt" })).toBeEnabled();
   });
 
-  it("handles Ctrl+Space once when focus stays on the dictation button", async () => {
+  it("handles Ctrl+Shift+Space once when focus stays on the dictation button", async () => {
     const user = userEvent.setup();
     let resolveTranscription: ((value: string) => void) | undefined;
     const onTranscribeDictation = vi.fn(
@@ -616,7 +640,7 @@ describe("Composer", () => {
     });
     expect(stopButton).toHaveFocus();
 
-    fireEvent.keyDown(stopButton, { key: " ", code: "Space", ctrlKey: true });
+    fireEvent.keyDown(stopButton, { key: " ", code: "Space", ctrlKey: true, shiftKey: true });
 
     expect(await screen.findByRole("button", { name: "Transcribing dictation" })).toBeDisabled();
     expect(recorderStopMock).toHaveBeenCalledTimes(1);
@@ -668,6 +692,25 @@ describe("Composer", () => {
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
     expect(screen.getByText("diagram.png")).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it.each(["timeout", "typing"])("dismisses the no-speech notice on %s", async (trigger) => {
+    vi.useFakeTimers();
+    renderComposer({ onTranscribeDictation: vi.fn().mockResolvedValue("  ") });
+    for (const name of ["Start dictation", "Stop dictation recording"]) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+    expect(screen.getByText("No speech was detected.")).toBeInTheDocument();
+    if (trigger === "timeout") {
+      act(() => { vi.advanceTimersByTime(3000); });
+    } else {
+      fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Hi" } });
+    }
+    vi.useRealTimers();
+    expect(screen.queryByText("No speech was detected.")).not.toBeInTheDocument();
   });
 
   it("shows transcription errors without changing input or attachments", async () => {
@@ -734,7 +777,7 @@ describe("Composer", () => {
 
       const textbox = screen.getByRole("textbox", { name: "Message" });
       textbox.focus();
-      fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true });
+      fireEvent.keyDown(textbox, { key: " ", code: "Space", ctrlKey: true, shiftKey: true });
 
       const stop = await screen.findByRole("button", { name: "Stop dictation recording" });
       const row = stop.closest("[data-composer-input-row]");
