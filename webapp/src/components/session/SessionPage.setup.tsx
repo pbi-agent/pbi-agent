@@ -305,6 +305,7 @@ vi.mock("../../api", async (importOriginal) => {
     fetchLocalSttStatus: vi.fn(),
     fetchSessionDetail: vi.fn(),
     fetchSessions: vi.fn(),
+    switchWorkspace: vi.fn(),
     fetchWorkspaceFilePreview: vi.fn(),
     fetchWorkspaceFileTree: vi.fn(),
     interruptSession: vi.fn(),

@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../test/render";
 import { useTaskEvents } from "../hooks/useTaskEvents";
 import { SessionAttentionContext, useSessionAttention } from "../hooks/useSessionAttention";
@@ -9,6 +9,7 @@ import type { SessionRecord } from "../types";
 
 const mocks = vi.hoisted(() => ({
   fetchSessions: vi.fn(),
+  switchWorkspace: vi.fn(),
   updateSession: vi.fn(),
   deleteSession: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock("../api", async (importOriginal) => {
   return {
     ...actual,
     fetchSessions: mocks.fetchSessions,
+    switchWorkspace: mocks.switchWorkspace,
     updateSession: mocks.updateSession,
     deleteSession: mocks.deleteSession,
   };
@@ -103,7 +105,8 @@ describe("AppSessionsContextPanel", () => {
       });
     }
     mocks.fetchSessions.mockResolvedValue([makeSession({ status: "waiting_for_input" })]);
-    renderWithProviders(<Panel />, { route: "/sessions/other" });
+    const { queryClient } = renderWithProviders(<Panel />, { route: "/sessions/other" });
+    queryClient.setQueryData(["bootstrap"], { workspace_key: "/Workspace" });
     const dot = () => screen.queryByLabelText("Unread session completion");
     await screen.findByText("Planning session");
     expect(dot()).toBeNull();
@@ -118,6 +121,7 @@ describe("AppSessionsContextPanel", () => {
     emit("turn_activity", "completed");
     expect(dot()).toBeInTheDocument();
     await user.click(screen.getByText("Planning session"));
+    expect(mocks.switchWorkspace).not.toHaveBeenCalled();
     expect(dot()).toBeNull();
     emit("turn_activity", "completed");
     expect(dot()).toBeNull();
@@ -140,6 +144,90 @@ describe("AppSessionsContextPanel", () => {
     await screen.findByText("Planning session");
   });
 
+  it("switches workspace before activating a foreign session", async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderPanel();
+    queryClient.setQueryData(["bootstrap"], { workspace_key: "/other" });
+    queryClient.setQueryData(["session", "prior"], {});
+    mocks.switchWorkspace.mockRejectedValueOnce(new Error("Missing folder"))
+      .mockResolvedValueOnce({ bootstrap: { workspace_key: "/workspace" } });
+    await user.click(await screen.findByText("Planning session"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Missing folder");
+    expect(queryClient.getQueryData(["session", "prior"])).toEqual({});
+    await user.click(screen.getByText("Planning session"));
+    await waitFor(() => expect(screen.getByText("Planning session").closest("[data-active]")).not.toBeNull());
+    expect(mocks.switchWorkspace).toHaveBeenCalledWith("/workspace");
+    expect(queryClient.getQueryData(["bootstrap"])).toEqual({ workspace_key: "/workspace" });
+    expect(queryClient.getQueryData(["session", "prior"])).toBeUndefined();
+  });
+
+  it("groups by local date or workspace", async () => {
+    const user = userEvent.setup();
+    mocks.fetchSessions.mockResolvedValue([makeSession(), makeSession({
+      session_id: "second", title: "Another session", directory: "c:\\projects\\other\\",
+    })]);
+    renderPanel();
+    await screen.findByText("Planning session");
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(1);
+    const date = within(screen.getByRole("heading", { level: 3 })).getByRole("button");
+    await user.click(date);
+    expect(date).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Planning session")).not.toBeInTheDocument();
+    const groupButton = screen.getByRole("button", { name: "Group sessions" });
+    await user.hover(groupButton);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Group sessions");
+    await user.click(groupButton);
+    expect(screen.getByRole("menuitemradio", { name: "Date" })).toBeChecked();
+    await user.click(screen.getByRole("menuitemradio", { name: "Workspace" }));
+    expect(screen.getByRole("heading", { name: "workspace" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "other" })).toBeVisible();
+    const workspace = screen.getByRole("button", { name: "workspace" });
+    await user.click(workspace);
+    expect(screen.queryByText("Planning session")).not.toBeInTheDocument();
+    expect(screen.getByText("Another session")).toBeVisible();
+    await user.click(workspace);
+    expect(screen.getByText("Planning session")).toBeVisible();
+  });
+
+  it("keeps folders with the same name independently collapsible", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("session-grouping", "workspace");
+    mocks.fetchSessions.mockResolvedValue([
+      makeSession({ directory: "/a/project" }),
+      makeSession({ directory: "/b/project", session_id: "second", title: "Another session" }),
+    ]);
+    renderPanel();
+    const folders = await screen.findAllByRole("button", { name: "project" });
+    expect(folders).toHaveLength(2);
+    await user.click(screen.getByTitle("/a/project"));
+    expect(screen.queryByText("Planning session")).not.toBeInTheDocument();
+    expect(screen.getByText("Another session")).toBeVisible();
+  });
+
+  it("loads 50 sessions at a time and resets pagination for search", async () => {
+    const user = userEvent.setup();
+    const sessions = Array.from({ length: 52 }, (_, i) => makeSession({
+      session_id: `s-${i}`, title: `Title ${i}`,
+    }));
+    type Page = { query: string; offset: number; limit: number };
+    mocks.fetchSessions.mockImplementation(({ query, offset, limit }: Page) => Promise.resolve(
+      sessions.filter((session) => session.title.includes(query)).slice(offset, offset + limit),
+    ));
+    renderPanel();
+    expect(await screen.findByText("Title 49")).toBeVisible();
+    expect(screen.queryByText("Title 50")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Title 51")).toBeVisible();
+    expect(screen.getAllByRole("link")).toHaveLength(52);
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+    await user.type(screen.getByRole("searchbox"), "51");
+    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(1));
+    expect(screen.getByText("Title 51")).toBeVisible();
+    await user.clear(screen.getByRole("searchbox"));
+    expect(await screen.findByRole("button", { name: "Load more" })).toBeVisible();
+    expect(screen.queryByText("Title 51")).toBeNull();
+  });
+
   it("refetches sessions with the typed search query", async () => {
     const user = userEvent.setup();
     mocks.fetchSessions.mockImplementation(({ query } = {}) =>
@@ -150,7 +238,7 @@ describe("AppSessionsContextPanel", () => {
     await user.type(await screen.findByRole("searchbox", { name: "Search sessions" }), "roadmap");
 
     await waitFor(() => {
-      expect(mocks.fetchSessions).toHaveBeenCalledWith({ query: "roadmap" });
+      expect(mocks.fetchSessions).toHaveBeenCalledWith({ query: "roadmap", scope: "global", limit: 51, offset: 0 });
     });
     expect(await screen.findByText("No matching sessions")).toBeInTheDocument();
   });
@@ -174,7 +262,7 @@ describe("AppSessionsContextPanel", () => {
     await waitFor(() => {
       expect(mocks.updateSession).toHaveBeenCalledWith("session-1", {
         title: "Renamed",
-      });
+      }, "global");
     });
   });
 

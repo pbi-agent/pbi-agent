@@ -313,14 +313,18 @@ class SessionsMixin(Database):
 
     def list_sessions(
         self,
-        directory: str,
+        directory: str | None,
         limit: int = 20,
         provider: str | None = None,
         search: str | None = None,
+        *,
+        offset: int = 0,
     ) -> list[SessionRecord]:
-        normalized_directory = normalize_directory_key(directory)
-        clauses = ["s.directory = ?"]
-        params: list[object] = [normalized_directory]
+        clauses: list[str] = []
+        params: list[object] = []
+        if directory is not None:
+            clauses.append("s.directory = ?")
+            params.append(normalize_directory_key(directory))
         if provider:
             clauses.append("s.provider = ?")
             params.append(provider)
@@ -340,23 +344,24 @@ class SessionsMixin(Database):
             )
             pattern = f"%{escaped_search}%"
             params.extend([pattern, pattern])
-        params.append(limit)
-        sql = (
-            "SELECT s.* FROM sessions s "
-            f"WHERE {' AND '.join(clauses)} "
-            "ORDER BY s.updated_at DESC LIMIT ?"
-        )
+        params.extend((limit, offset))
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        sql = f"SELECT s.* FROM sessions s{where} ORDER BY s.updated_at DESC, s.session_id DESC LIMIT ? OFFSET ?"
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
         return [SessionRecord(**dict(r)) for r in rows]
 
     def list_all_sessions(self, limit: int = 20) -> list[SessionRecord]:
+        return self.list_sessions(None, limit=limit)
+
+    def saved_workspace_path(self, directory: str) -> str | None:
         with self._lock:
-            rows = self._conn.execute(
-                "SELECT * FROM sessions ORDER BY updated_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
-        return [SessionRecord(**dict(r)) for r in rows]
+            row = self._conn.execute(
+                "SELECT COALESCE(root_path, directory) FROM sessions WHERE directory = ? "
+                "ORDER BY root_path IS NULL, updated_at DESC LIMIT 1",
+                (normalize_directory_key(directory),),
+            ).fetchone()
+        return str(row[0]) if row else None
 
     def delete_session(self, session_id: str) -> bool:
         with self._lock:

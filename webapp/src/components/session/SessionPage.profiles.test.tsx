@@ -1,6 +1,7 @@
 import {
   setupSessionPage,
   latestSessionTimelineProps,
+  makeBootstrap,
   makeConfigBootstrap,
   makeLiveSession,
   makeSessionRecord,
@@ -14,6 +15,8 @@ import {
   ApiError,
   fetchConfigBootstrap,
   fetchSessionDetail,
+  fetchSessions,
+  switchWorkspace,
   interruptSession,
   interruptSessionToolCall,
   sendSessionMessage,
@@ -676,8 +679,19 @@ describe("SessionPage", () => {
     await user.click(await screen.findByRole("button", { name: "Mock rename session" }));
 
     await waitFor(() => {
-      expect(updateSession).toHaveBeenCalledWith("session-1", { title: "Renamed session" });
+      expect(updateSession).toHaveBeenCalledWith("session-1", { title: "Renamed session" }, "global");
     });
+  });
+
+  it("opens a foreign session from a direct sidebar link in another tab", async () => {
+    vi.mocked(fetchSessionDetail).mockRejectedValueOnce(new ApiError("Not found", 404));
+    vi.mocked(fetchSessions).mockResolvedValue([makeSessionRecord({ directory: "/other" })]);
+    vi.mocked(switchWorkspace).mockResolvedValue({ bootstrap: makeBootstrap({ workspace_key: "/other" }) });
+    renderSessionRoute("/sessions/session-1");
+    await waitFor(() => expect(switchWorkspace).toHaveBeenCalledWith("/other"));
+    await waitFor(() => expect(vi.mocked(fetchSessionDetail).mock.calls.length).toBeGreaterThan(1));
+    expect(switchWorkspace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Session not found")).not.toBeInTheDocument();
   });
 
   it("renders the not-found state for missing saved sessions", async () => {

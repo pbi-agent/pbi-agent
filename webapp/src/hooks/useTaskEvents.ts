@@ -4,6 +4,7 @@ import { eventStreamUrl } from "../api";
 import { parseSseEvent } from "../events";
 import { resetWorkspaceScopedClientState } from "../workspaceState";
 import type {
+  BootstrapPayload,
   LiveSession,
   LiveSessionLifecycleEvent,
   LiveSessionLifecycleEventType,
@@ -207,6 +208,7 @@ export function useTaskEvents(
           if (
             !workspaceKey
             || nextWorkspaceKey === workspaceKey
+            || nextWorkspaceKey === client.getQueryData<BootstrapPayload>(["bootstrap"])?.workspace_key
             || nextWorkspaceKey === handledWorkspaceSwitchKey
           ) {
             if (event.seq > 0) {

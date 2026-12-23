@@ -68,6 +68,14 @@ def _resolve_session_activity(
     active_run = store.get_latest_session_run(session_id, include_ended=False)
     latest_run = store.get_latest_session_run(session_id, include_ended=True)
     latest_web_run = store.get_latest_web_session_run(session_id)
+    return _session_activity(active_run, latest_run, latest_web_run)
+
+
+def _session_activity(
+    active_run: RunSessionRecord | None,
+    latest_run: RunSessionRecord | None,
+    latest_web_run: RunSessionRecord | None,
+) -> _ResolvedSessionActivity:
     if _run_is_covered_by_terminal_web_run(active_run, latest_web_run):
         active_run = None
     return _ResolvedSessionActivity(
@@ -186,16 +194,22 @@ class SavedSessionsMixin:
         self,
         limit: int = 30,
         search: str | None = None,
+        *,
+        global_scope: bool = False,
+        offset: int = 0,
     ) -> list[dict[str, Any]]:
         with SessionStore() as store:
             sessions = store.list_sessions(
-                self._directory_key,
+                None if global_scope else self._directory_key,
                 limit=limit,
+                offset=offset,
                 search=search,
             )
+            ids = [session.session_id for session in sessions]
+            active, latest, web = store.latest_session_activity_runs(ids)
             activities = {
-                session.session_id: _resolve_session_activity(store, session.session_id)
-                for session in sessions
+                sid: _session_activity(active.get(sid), latest.get(sid), web.get(sid))
+                for sid in ids
             }
         return [
             _serialize_session(

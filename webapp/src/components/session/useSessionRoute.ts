@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { ApiError, fetchSessionDetail, fetchSessions } from "../../api";
 import { useSessionEvents } from "../../hooks/useSessionEvents";
 import { getSavedSessionKey, useSessionStore } from "../../store";
+import { useRecoverMissingSession } from "./useResumeSession";
 import { useSessionHydration } from "./useSessionHydration";
 
 export function useSessionRoute() {
@@ -58,12 +59,13 @@ export function useSessionRoute() {
   }, [routeSessionId, sessionDetailQuery.data?.session, sessionsQuery.data]);
 
   const sessionDetailError = routeSessionId ? sessionDetailQuery.error : null;
-  const sessionNotFound =
+  const missing =
     sessionDetailError instanceof ApiError && sessionDetailError.status === 404;
-  const sessionDetailLoadError =
-    routeSessionId && sessionDetailError && !sessionNotFound
-      ? "Unable to load this session right now."
-      : null;
+  const recovery = useRecoverMissingSession(missing ? routeSessionId : undefined);
+  const sessionNotFound = missing && recovery.notFound;
+  const sessionDetailLoadError = missing
+    ? recovery.error
+    : sessionDetailError ? "Unable to load this session right now." : null;
   return {
     routeSessionId, routeSubAgentId, isSubAgentRoute, selectedRouteSessionKey, sessionState,
     loadedSessionRecord, sessionDetailError, sessionNotFound, sessionDetailLoadError,

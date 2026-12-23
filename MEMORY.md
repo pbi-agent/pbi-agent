@@ -67,3 +67,9 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Expanded `/new-task` input sources; verified updated slash command discovery.
 - Condensed `/new-task`; checked workflow references and approval wording against original.
 - #519: Named the `pbi-agent` CLI as the harness runner in the default prompt. Prompt tests, Ruff, basedpyright and diff gate passed.
+- #517: Global sidebar history, workspace/date grouping, switch-on-open and batched activity lookups. Review cleared; 1,212 frontend tests, 266 web backend tests and quality gates passed. Full pytest blocked by HEAD prompt literal mismatch and intermittent file-search test (passed focused).
+- #517 follow-up: Group sessions tooltip, Date/Workspace labels and independent collapsible groups. Review, 1,212 web tests, lint, types, build and diff gate passed.
+- #517: Compact basename-only workspace headings with trailing chevrons; full paths retain group identity. Review, 1,213 frontend tests, lint, types, build and diff gate passed.
+- #517: Local Today/Yesterday headings refresh at midnight without changing group keys. LA and Tokyo rollover tests, lint, typecheck, build and diff gate passed.
+- #517: Sidebar and search page 50 sessions at a time with Load more and API offsets. 1,215 frontend and 91 focused Python tests, static checks, build and both quality gates passed.
+- Shipping #517 with the approved prompt and new-task commits: aligned prompt assertion with plain CLI wording; 70 prompt tests passed.

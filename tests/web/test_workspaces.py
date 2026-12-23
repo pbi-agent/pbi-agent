@@ -332,3 +332,46 @@ def test_switched_session_worker_runs_in_selected_workspace(
 
     assert captured["workspace_root"] == workspace_b.resolve()
     assert Path.cwd().resolve() == workspace_a.resolve()
+
+
+def test_global_session_history(monkeypatch, tmp_path: Path) -> None:
+    other = tmp_path / "OtherProject"
+    other.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    with TestClient(create_app(_settings())) as client:
+        with SessionStore() as store:
+            foreign = store.create_session(
+                str(other), "openai", "model", "Other session", root_path=str(other)
+            )
+            for i in range(31):
+                store.create_session(str(tmp_path), "openai", "model", f"Local {i}")
+        assert len(client.get("/api/sessions").json()["sessions"]) == 30
+        url = "/api/sessions?scope=global"
+        all_sessions = client.get(url).json()["sessions"]
+        assert len(all_sessions) == 32
+        first = client.get(url + "&limit=20").json()["sessions"]
+        second = client.get(url + "&limit=20&offset=20").json()["sessions"]
+        assert first + second == all_sessions
+        assert client.get(url + "&offset=-1").status_code == 422
+        matches = client.get(url + "&q=other").json()["sessions"]
+        assert [item["session_id"] for item in matches] == [foreign]
+        detail = f"/api/sessions/{foreign}"
+        assert client.get(detail).status_code == 404
+        assert client.patch(detail, json={"title": "New"}).status_code == 404
+        assert (
+            client.patch(detail + "?scope=global", json={"title": "New"}).status_code
+            == 200
+        )
+        assert client.get(detail).status_code == 404
+        switched = client.post(
+            "/api/workspaces/switch", json={"directory_key": str(other).lower()}
+        )
+        assert switched.json()["bootstrap"]["workspace_root"] == str(other)
+        assert client.get(detail).json()["session"]["title"] == "New"
+        client.post(
+            "/api/workspaces/switch", json={"directory_key": str(tmp_path).lower()}
+        )
+        assert client.delete(detail).status_code == 404
+        assert client.delete(detail + "?scope=global").status_code == 204
+        assert not client.get(url + "&q=New").json()["sessions"]

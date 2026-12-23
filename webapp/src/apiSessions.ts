@@ -40,10 +40,18 @@ type ImageUploadResponsePayload = { uploads: ImageAttachment[] };
 type PromptEnhancementPayload = ApiJsonRequestBodies["POST /api/prompt/enhance"];
 type PromptEnhancementResponsePayload = ApiResponse<"POST /api/prompt/enhance">;
 
-export async function fetchSessions(options: { query?: string } = {}): Promise<SessionRecord[]> {
+export async function fetchSessions(options: {
+  query?: string;
+  scope?: "global";
+  limit?: number;
+  offset?: number;
+} = {}): Promise<SessionRecord[]> {
   const query = options.query?.trim() ?? "";
   const params = queryString("GET /api/sessions", {
     q: query || undefined,
+    scope: options.scope,
+    limit: options.limit,
+    offset: options.offset,
   });
   const result = await apiRequest<
     "GET /api/sessions",
@@ -55,13 +63,15 @@ export async function fetchSessions(options: { query?: string } = {}): Promise<S
 export async function updateSession(
   sessionId: string,
   payload: UpdateSessionRequest,
+  scope?: "global",
 ): Promise<SessionRecord> {
   const result = await apiRequest<
     "PATCH /api/sessions/{session_id}",
     SessionResponsePayload
   >(
     "PATCH /api/sessions/{session_id}",
-    pathFor("PATCH /api/sessions/{session_id}", { session_id: sessionId }),
+    pathFor("PATCH /api/sessions/{session_id}", { session_id: sessionId })
+      + queryString("PATCH /api/sessions/{session_id}", { scope }),
     {
       method: "PATCH",
       body: jsonBody("PATCH /api/sessions/{session_id}", payload),
@@ -91,10 +101,11 @@ export async function forkSession(
   return result.session;
 }
 
-export async function deleteSession(sessionId: string): Promise<void> {
+export async function deleteSession(sessionId: string, scope?: "global"): Promise<void> {
   await apiRequest<"DELETE /api/sessions/{session_id}">(
     "DELETE /api/sessions/{session_id}",
-    pathFor("DELETE /api/sessions/{session_id}", { session_id: sessionId }),
+    pathFor("DELETE /api/sessions/{session_id}", { session_id: sessionId })
+      + queryString("DELETE /api/sessions/{session_id}", { scope }),
     { method: "DELETE" },
   );
 }

@@ -1,21 +1,50 @@
 import { useDeferredValue, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { deleteSession, fetchSessions, updateSession } from "../api";
 import { forgetLastOpenedSessionId } from "../hooks/useLastOpenedSession";
 import { useSidebarStore } from "../hooks/useSidebar";
+import { useResumeSession } from "./session/useResumeSession";
 import type { SessionDetailPayload, SessionRecord } from "../types";
 import { DeleteSessionModal } from "./session/DeleteSessionModal";
 import { SessionSidebar } from "./session/SessionSidebar";
+
+const PAGE_SIZE = 50;
+
+function useSidebarSessions(query: string, pageCount: number) {
+  const pages = useQueries({
+    queries: Array.from({ length: pageCount }, (_, index) => {
+      // One extra record distinguishes a full last page from a page with more results.
+      const options = { query, scope: "global", limit: PAGE_SIZE + 1, offset: index * PAGE_SIZE } as const;
+      return {
+        queryKey: ["sessions", options],
+        queryFn: () => fetchSessions(options),
+        refetchInterval: 12_000,
+      };
+    }),
+  });
+  // Updates can move a session between pages while the requests are in flight.
+  const sessions = new Map<string, SessionRecord>();
+  for (const page of pages) {
+    for (const item of page.data?.slice(0, PAGE_SIZE) ?? []) {
+      if (!sessions.has(item.session_id)) sessions.set(item.session_id, item);
+    }
+  }
+  const last = pages[pages.length - 1];
+  return {
+    sessions: Array.from(sessions.values()),
+    isLoading: pages[0].isLoading,
+    hasMore: (last.data?.length ?? 0) > PAGE_SIZE,
+    loadingMore: pageCount > 1 && last.isLoading,
+    failedPage: pages.find((page) => page.isError),
+  };
+}
 
 /**
  * Global session-history context panel rendered inside the unified app
  * sidebar's context slot. It owns the sessions list query, rename/delete
  * mutations, and the delete confirmation dialog so the panel can render on
  * every primary route (sessions, board, dashboard) without duplicating state.
- *
- * Behaviour intentionally mirrors the previous in-page sidebar so this is a
- * purely structural refactor — no backend, contract, or behavioural changes.
  */
 export function AppSessionsContextPanel() {
   const navigate = useNavigate();
@@ -26,21 +55,16 @@ export function AppSessionsContextPanel() {
   const [sessionSearchQuery, setSessionSearchQuery] = useState("");
   const deferredSessionSearchQuery = useDeferredValue(sessionSearchQuery);
   const trimmedSessionSearchQuery = deferredSessionSearchQuery.trim();
-  const sessionsQueryKey = ["sessions", { query: trimmedSessionSearchQuery }] as const;
-
-  const sessionsQuery = useQuery({
-    queryKey: sessionsQueryKey,
-    queryFn: () => fetchSessions({ query: trimmedSessionSearchQuery }),
-    refetchInterval: 12_000,
-  });
+  const [pageCount, setPageCount] = useState(1);
+  const history = useSidebarSessions(trimmedSessionSearchQuery, pageCount);
 
   const deleteSessionMutation = useMutation({
-    mutationFn: deleteSession,
+    mutationFn: (id: string) => deleteSession(id, "global"),
   });
 
   const updateSessionMutation = useMutation({
     mutationFn: ({ sessionId, title }: { sessionId: string; title: string }) =>
-      updateSession(sessionId, { title }),
+      updateSession(sessionId, { title }, "global"),
     onSuccess: (updatedSession) => {
       client.setQueriesData<SessionRecord[] | undefined>({ queryKey: ["sessions"] }, (sessions) =>
         (sessions ?? []).map((session) =>
@@ -62,8 +86,11 @@ export function AppSessionsContextPanel() {
     closeSidebar();
   };
 
+  const resumeMutation = useResumeSession();
+
   const handleResumeSession = (sessionId: string) => {
-    void navigate(`/sessions/${encodeURIComponent(sessionId)}`);
+    const session = history.sessions.find((item) => item.session_id === sessionId);
+    if (session && !resumeMutation.isPending) resumeMutation.mutate(session);
   };
 
   const handleUpdateSessionTitle = async (session: SessionRecord, title: string) => {
@@ -94,9 +121,15 @@ export function AppSessionsContextPanel() {
 
   return (
     <>
+      {resumeMutation.error && (
+        <p role="alert" className="px-3 pt-3 text-sm text-destructive">{resumeMutation.error.message}</p>
+      )}
       <SessionSidebar
-        sessions={sessionsQuery.data ?? []}
-        isLoading={sessionsQuery.isLoading}
+        sessions={history.sessions}
+        isLoading={history.isLoading}
+        loadingMore={history.loadingMore}
+        onLoadMore={history.hasMore ? () => setPageCount((count) => count + 1) : undefined}
+        onRetry={history.failedPage ? () => void history.failedPage?.refetch() : undefined}
         activeSessionId={routeSessionId ?? null}
         onNewSession={handleNewSession}
         onResumeSession={handleResumeSession}
@@ -106,7 +139,10 @@ export function AppSessionsContextPanel() {
           setPendingDeleteSession(session);
         }}
         searchQuery={sessionSearchQuery}
-        onSearchQueryChange={setSessionSearchQuery}
+        onSearchQueryChange={(query) => {
+          setPageCount(1);
+          setSessionSearchQuery(query);
+        }}
       />
       {pendingDeleteSession ? (
         <DeleteSessionModal
