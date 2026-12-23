@@ -1,1 +1,3 @@
-- [x] Leave Microsoft Store Python placeholders out of the `On PATH` line in the system prompt.
+- [x] Make `bun run quality:ci` work on Windows.
+- [x] Make `bun run web:api-types` work on Windows.
+- [x] Update local Bun to the pinned 1.5.0.

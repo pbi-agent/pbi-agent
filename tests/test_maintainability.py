@@ -1,3 +1,4 @@
+import io
 import json
 import shutil
 from pathlib import Path
@@ -116,6 +117,23 @@ def test_git_comparison(tmp_path, monkeypatch):
     assert base and renames == {"tests/old name.py": "tests/new.py"}
     assert old == {"tests/old name.py": "x=1\n", "tests/deleted.py": ""}
     assert new == {"tests/new.py": "x=1\n", "tests/untracked.py": ""}
+
+
+def test_output_on_legacy_code_page(monkeypatch):
+    from scripts.maintainability import __main__ as cli
+
+    raw = io.BytesIO()
+    monkeypatch.setattr("sys.stdout", io.TextIOWrapper(raw, encoding="cp1252"))
+    monkeypatch.setattr("sys.argv", ["quality"])
+    monkeypatch.setattr(cli, "snapshots", lambda *_: (None, {}, {"a.py": ""}, {}))
+    monkeypatch.setattr(
+        cli,
+        "measure",
+        lambda files, _: [Metric("a.py", "fn", 1, "complexity", 26)] if files else [],
+    )
+    cli.main()
+    cli.sys.stdout.flush()
+    assert "- → 26" in raw.getvalue().decode("utf8")
 
 
 @pytest.mark.parametrize(
