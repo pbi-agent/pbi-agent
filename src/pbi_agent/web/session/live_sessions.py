@@ -22,6 +22,7 @@ from pbi_agent.config import (
 from pbi_agent.display.protocol import QueuedInput, UserQuestionAnswer
 from pbi_agent.extensions import find_extension_for_slash
 from pbi_agent.media import load_workspace_image
+from pbi_agent.models.forms import FormResponse
 from pbi_agent.models.messages import ImageAttachment
 from pbi_agent.session_store import (
     KANBAN_RUN_STATUS_RUNNING,
@@ -152,6 +153,9 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 accept_checkpoint_follow_up=lambda follow_up_id, current=new_live_session_id: (
                     self.mark_checkpoint_follow_up_delivered(current, follow_up_id)
                 ),
+                interrupt_turn=lambda current=new_live_session_id: (
+                    self.interrupt_live_session(current)
+                ),
             )
             worker = threading.Thread(
                 target=self._run_session_worker,
@@ -266,6 +270,9 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 interactive_mode=interactive_mode,
                 include_tool_history=include_tool_history,
             )
+        # A background result wakes the session with these same settings.
+        live_session.interactive_mode = interactive_mode
+        live_session.include_tool_history = include_tool_history
         command_profile_id = self._command_profile_id_for_submission(
             text,
         )
@@ -548,6 +555,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         *,
         prompt_id: str,
         answers: list[dict[str, Any]],
+        form_response: FormResponse | None = None,
     ) -> dict[str, Any]:
         live_session = self._require_live_session(live_session_id)
         if live_session.status == "ended":
@@ -609,6 +617,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         live_session.display.submit_question_response(
             prompt_id=prompt_id,
             answers=parsed_answers,
+            form_response=form_response,
         )
         return self._serialize_live_session(live_session)
 
@@ -618,6 +627,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         *,
         prompt_id: str,
         answers: list[dict[str, Any]],
+        form_response: FormResponse | None = None,
     ) -> dict[str, Any]:
         live_session = self._find_live_session_for_saved_session(session_id)
         if live_session is None:
@@ -626,6 +636,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
             live_session.live_session_id,
             prompt_id=prompt_id,
             answers=answers,
+            form_response=form_response,
         )
 
     def interrupt_live_session(self, live_session_id: str) -> dict[str, Any]:

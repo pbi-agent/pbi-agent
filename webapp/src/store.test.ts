@@ -1,3 +1,4 @@
+import { parseSseEvent } from "./events";
 import {
   createEmptySessionState,
   getLiveSessionKey,
@@ -423,6 +424,28 @@ describe("session store", () => {
     }));
     expect(state.lastEventSeq).toBe(3);
     expect(state.items).toEqual([]);
+  });
+
+  it("replaces streaming previews in place and drops failed attempts without advancing replay", () => {
+    let state = createEmptySessionState("session-1");
+    const preview = (content: string) => makeEvent({
+      seq: 0,
+      payload: { item_id: "preview", role: "assistant", content, transient: true },
+    });
+    state = reduceSessionEvent(state, preview("Hi")).state;
+    state = reduceSessionEvent(state, preview("Hi there")).state;
+    expect(state.items).toEqual([expect.objectContaining({ content: "Hi there" })]);
+    state = reduceSessionEvent(state, makeEvent({
+      seq: 0, type: "message_removed", payload: { item_id: "preview", transient: true },
+    })).state;
+    expect(state.items).toEqual([]);
+    state = reduceSessionEvent(state, preview("Retry")).state;
+    expect(state.lastEventSeq).toBe(0);
+    state = reduceSessionEvent(state, makeEvent({
+      seq: 1, payload: { item_id: "preview", role: "assistant", content: "Final" },
+    })).state;
+    expect(state.items).toEqual([expect.objectContaining({ content: "Final" })]);
+    expect(state.lastEventSeq).toBe(1);
   });
 
   it("applies transient message events without advancing the durable cursor", () => {
@@ -1600,4 +1623,29 @@ describe("session store", () => {
         compact_threshold: 90000,
       }));
   });
+});
+
+
+it("retains structured forms from live session events", () => {
+  const payload = {
+    prompt_id: "form-1", questions: [],
+    form: { title: "Project", fields: [{ id: "name", kind: "text", label: "Name" }] },
+  };
+  const event = makeEvent({ type: "user_questions_requested", payload });
+  expect(parseSseEvent(JSON.stringify(event))).toEqual(event);
+  expect(reduceSessionEvent(createEmptySessionState("session-1"), event).state.pendingUserQuestions).toEqual(payload);
+});
+
+it("accepts a selectable table as the only input but not as a display", () => {
+  const field = {
+    id: "fixes", kind: "table", selectable: true, label: "Fixes",
+    options: ["ID", "File"], rows: [["A", "app.py"]],
+  };
+  const form = { title: "Review", fields: [field] };
+  const payload = { prompt_id: "table-1", questions: [], form };
+  const event = makeEvent({ type: "user_questions_requested", payload });
+  expect(parseSseEvent(JSON.stringify(event))).toEqual(event);
+  expect(reduceSessionEvent(createEmptySessionState("session-1"), event).state.pendingUserQuestions).toEqual(payload);
+  const invalid = { ...event, payload: { ...payload, form: { ...form, mode: "display" } } };
+  expect(parseSseEvent(JSON.stringify(invalid))).toBeNull();
 });

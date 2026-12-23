@@ -24,9 +24,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { TruncatedText } from "../TruncatedText";
 import { EmptyState } from "../shared/EmptyState";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { NEW_SESSION_SHORTCUT } from "./newSessionShortcut";
 import { SidebarSearchField } from "./SidebarSearchField";
-
-const NEW_SESSION_SHORTCUT = "Ctrl+Shift+O";
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr);

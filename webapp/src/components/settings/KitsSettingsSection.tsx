@@ -22,7 +22,7 @@ const groups = {
 };
 const outcomes = { install: "Added", replace: "Overwritten", skip: "Skipped", unsupported: "Skipped · Unsupported" };
 
-function KitDialog({ name, close }: { name: string; close: () => void }) {
+function useKitInstallation(name: string) {
   const [force, setForce] = useState(false);
   const client = useQueryClient();
   const preview = useQuery({
@@ -44,6 +44,13 @@ function KitDialog({ name, close }: { name: string; close: () => void }) {
   const stale = install.error instanceof ApiError && install.error.status === 409;
   const canApply = items.some((item) => item.action === "install") || (conflicts && force);
   const done = install.data?.applied;
+  return { force, setForce, preview, install, items, conflicts, stale, canApply, done };
+}
+
+function KitDialog({ name, close }: { name: string; close: () => void }) {
+  const { force, setForce, preview, install, items, conflicts, stale, canApply, done } =
+    useKitInstallation(name);
+
   function status(action: (typeof items)[number]["action"]) {
     if (done) return outcomes[action];
     if (action === "unsupported") return "Unsupported · Skip";

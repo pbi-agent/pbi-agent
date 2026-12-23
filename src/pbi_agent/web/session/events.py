@@ -19,6 +19,7 @@ from pbi_agent.web.session.state import (
     LiveSessionState,
 )
 
+LIVE_ONLY_WEB_EVENT_KEY = "__pbi_live_only"
 TRANSIENT_WEB_EVENT_KEY = "__pbi_transient"
 
 
@@ -301,6 +302,10 @@ class EventsMixin:
             if live_session.bound_session_id is not None:
                 enriched_payload["session_id"] = live_session.bound_session_id
                 enriched_payload["resume_session_id"] = live_session.bound_session_id
+            if enriched_payload.pop(LIVE_ONLY_WEB_EVENT_KEY, False):
+                return live_session.event_stream.deliver_transient(
+                    event_type, enriched_payload
+                )
             if transient:
                 return live_session.event_stream.publish_transient(
                     event_type,
@@ -408,55 +413,10 @@ class EventsMixin:
             snapshot.input_enabled = bool(payload.get("enabled"))
             return
         if event_type == "wait_state":
-            if sub_agent_id:
-                sub_agent = self._sub_agent_snapshot(live_session, sub_agent_id)
-                if payload.get("active"):
-                    sub_agent["wait_message"] = str(
-                        payload.get("message") or "Working..."
-                    )
-                else:
-                    sub_agent.pop("wait_message", None)
-                snapshot.sub_agents[sub_agent_id] = sub_agent
-                return
-            snapshot.wait_message = (
-                str(payload.get("message") or "Working...")
-                if payload.get("active")
-                else None
-            )
+            self._apply_wait_state(live_session, payload, sub_agent_id)
             return
         if event_type == "processing_state":
-            if sub_agent_id:
-                sub_agent = self._sub_agent_snapshot(live_session, sub_agent_id)
-                if payload.get("active"):
-                    sub_agent["processing"] = {
-                        "active": bool(payload.get("active")),
-                        "phase": payload.get("phase"),
-                        "message": payload.get("message"),
-                        **(
-                            {"active_tool_count": payload.get("active_tool_count")}
-                            if "active_tool_count" in payload
-                            else {}
-                        ),
-                    }
-                    if not (snapshot.processing or {}).get("active"):
-                        snapshot.processing = (
-                            self._sub_agent_aggregate_processing_state()
-                        )
-                else:
-                    sub_agent.pop("processing", None)
-                snapshot.sub_agents[sub_agent_id] = sub_agent
-                if self._is_sub_agent_aggregate_processing_state(
-                    snapshot.processing
-                ) and not self._has_active_sub_agent_processing(snapshot):
-                    snapshot.processing = None
-                return
-            snapshot.processing = (
-                dict(payload)
-                if payload.get("active")
-                else self._sub_agent_aggregate_processing_state()
-                if self._has_active_sub_agent_processing(snapshot)
-                else None
-            )
+            self._apply_processing_state(live_session, payload, sub_agent_id)
             return
         if event_type == "user_questions_requested":
             snapshot.pending_user_questions = dict(payload)
@@ -479,31 +439,7 @@ class EventsMixin:
             )
             return
         if event_type == "usage_updated":
-            turn_usage = _turn_usage_from_event_payload(payload)
-            if turn_usage is not None:
-                snapshot.items = _attach_turn_usage_to_latest_assistant_message(
-                    snapshot.items,
-                    turn_usage,
-                    sub_agent_id=sub_agent_id,
-                )
-            if sub_agent_id:
-                sub_agent = self._sub_agent_snapshot(live_session, sub_agent_id)
-                if payload.get("scope") == "session":
-                    sub_agent["session_usage"] = payload.get("usage")
-                else:
-                    sub_agent["turn_usage"] = {
-                        "usage": payload.get("usage"),
-                        "elapsed_seconds": payload.get("elapsed_seconds"),
-                    }
-                snapshot.sub_agents[sub_agent_id] = sub_agent
-                return
-            if payload.get("scope") == "session":
-                snapshot.session_usage = payload.get("usage")
-            else:
-                snapshot.turn_usage = {
-                    "usage": payload.get("usage"),
-                    "elapsed_seconds": payload.get("elapsed_seconds"),
-                }
+            self._apply_usage_update(live_session, payload, sub_agent_id)
             return
         if event_type in {"message_added", "thinking_updated", "tool_group_added"}:
             item = dict(payload)
@@ -520,24 +456,7 @@ class EventsMixin:
             snapshot.items = self._upsert_snapshot_item(snapshot.items, item)
             return
         if event_type == "message_rekeyed":
-            raw_item = payload.get("item")
-            if not isinstance(raw_item, dict):
-                return
-            old_item_id = str(payload.get("old_item_id") or "")
-            item = dict(raw_item)
-            if sub_agent_id and not isinstance(item.get("sub_agent_id"), str):
-                item["sub_agent_id"] = sub_agent_id
-            item["kind"] = "message"
-            item["itemId"] = str(item.get("item_id") or item.get("itemId") or "")
-            item = self._apply_event_item_timing(item, event)
-            self._reset_turn_usage_for_user_message(live_session, item)
-            if old_item_id and old_item_id != item["itemId"]:
-                snapshot.items = [
-                    existing
-                    for existing in snapshot.items
-                    if _snapshot_item_id(existing) != old_item_id
-                ]
-            snapshot.items = self._upsert_snapshot_item(snapshot.items, item)
+            self._apply_message_rekey(live_session, event, sub_agent_id)
             return
         if event_type == "message_removed":
             item_id = str(payload.get("item_id") or "")
@@ -597,6 +516,125 @@ class EventsMixin:
                 "reasoning_effort": payload.get("reasoning_effort"),
                 "compact_threshold": payload.get("compact_threshold"),
             }
+
+    def _apply_wait_state(
+        self,
+        live_session: LiveSessionState,
+        payload: dict[str, Any],
+        sub_agent_id: str | None,
+    ) -> None:
+        snapshot = live_session.snapshot
+        if sub_agent_id:
+            sub_agent = self._sub_agent_snapshot(live_session, sub_agent_id)
+            if payload.get("active"):
+                sub_agent["wait_message"] = str(payload.get("message") or "Working...")
+            else:
+                sub_agent.pop("wait_message", None)
+            snapshot.sub_agents[sub_agent_id] = sub_agent
+            return
+        snapshot.wait_message = (
+            str(payload.get("message") or "Working...")
+            if payload.get("active")
+            else None
+        )
+
+    def _apply_processing_state(
+        self,
+        live_session: LiveSessionState,
+        payload: dict[str, Any],
+        sub_agent_id: str | None,
+    ) -> None:
+        snapshot = live_session.snapshot
+        if sub_agent_id:
+            sub_agent = self._sub_agent_snapshot(live_session, sub_agent_id)
+            if payload.get("active"):
+                sub_agent["processing"] = {
+                    "active": bool(payload.get("active")),
+                    "phase": payload.get("phase"),
+                    "message": payload.get("message"),
+                    **(
+                        {"active_tool_count": payload.get("active_tool_count")}
+                        if "active_tool_count" in payload
+                        else {}
+                    ),
+                }
+                if not (snapshot.processing or {}).get("active"):
+                    snapshot.processing = self._sub_agent_aggregate_processing_state()
+            else:
+                sub_agent.pop("processing", None)
+            snapshot.sub_agents[sub_agent_id] = sub_agent
+            if self._is_sub_agent_aggregate_processing_state(
+                snapshot.processing
+            ) and not self._has_active_sub_agent_processing(snapshot):
+                snapshot.processing = None
+            return
+        snapshot.processing = (
+            dict(payload)
+            if payload.get("active")
+            else self._sub_agent_aggregate_processing_state()
+            if self._has_active_sub_agent_processing(snapshot)
+            else None
+        )
+
+    def _apply_usage_update(
+        self,
+        live_session: LiveSessionState,
+        payload: dict[str, Any],
+        sub_agent_id: str | None,
+    ) -> None:
+        snapshot = live_session.snapshot
+        turn_usage = _turn_usage_from_event_payload(payload)
+        if turn_usage is not None:
+            snapshot.items = _attach_turn_usage_to_latest_assistant_message(
+                snapshot.items,
+                turn_usage,
+                sub_agent_id=sub_agent_id,
+            )
+        if sub_agent_id:
+            sub_agent = self._sub_agent_snapshot(live_session, sub_agent_id)
+            if payload.get("scope") == "session":
+                sub_agent["session_usage"] = payload.get("usage")
+            else:
+                sub_agent["turn_usage"] = {
+                    "usage": payload.get("usage"),
+                    "elapsed_seconds": payload.get("elapsed_seconds"),
+                }
+            snapshot.sub_agents[sub_agent_id] = sub_agent
+            return
+        if payload.get("scope") == "session":
+            snapshot.session_usage = payload.get("usage")
+        else:
+            snapshot.turn_usage = {
+                "usage": payload.get("usage"),
+                "elapsed_seconds": payload.get("elapsed_seconds"),
+            }
+
+    def _apply_message_rekey(
+        self,
+        live_session: LiveSessionState,
+        event: dict[str, Any],
+        sub_agent_id: str | None,
+    ) -> None:
+        snapshot = live_session.snapshot
+        payload = event["payload"]
+        raw_item = payload.get("item")
+        if not isinstance(raw_item, dict):
+            return
+        old_item_id = str(payload.get("old_item_id") or "")
+        item = dict(raw_item)
+        if sub_agent_id and not isinstance(item.get("sub_agent_id"), str):
+            item["sub_agent_id"] = sub_agent_id
+        item["kind"] = "message"
+        item["itemId"] = str(item.get("item_id") or item.get("itemId") or "")
+        item = self._apply_event_item_timing(item, event)
+        self._reset_turn_usage_for_user_message(live_session, item)
+        if old_item_id and old_item_id != item["itemId"]:
+            snapshot.items = [
+                existing
+                for existing in snapshot.items
+                if _snapshot_item_id(existing) != old_item_id
+            ]
+        snapshot.items = self._upsert_snapshot_item(snapshot.items, item)
 
     def _apply_event_item_timing(
         self,

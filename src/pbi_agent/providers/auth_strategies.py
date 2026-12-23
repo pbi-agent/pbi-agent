@@ -323,9 +323,9 @@ def _settings_api_key_env(settings: ApiKeySettings) -> str:
 
 
 def json_model_headers() -> dict[str, str]:
-    """Common JSON model request headers."""
+    """Request JSON input and an incremental SSE response."""
     return {
-        "Accept": "application/json",
+        "Accept": "text/event-stream",
         "Content-Type": "application/json",
         "User-Agent": f"pbi-agent/{__version__}",
     }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import urllib.request
 from datetime import UTC, datetime
@@ -184,7 +185,7 @@ def test_xai_build_request_body_omits_unsupported_reasoning_effort() -> None:
     )
 
     assert body["max_output_tokens"] == DEFAULT_MAX_TOKENS
-    assert body["stream"] is False
+    assert body["stream"] is True
     assert body["parallel_tool_calls"] is True
     assert body["tools"]
     assert body["include"] == [
@@ -217,7 +218,7 @@ def test_xai_build_request_body_omits_tool_fields_without_tools() -> None:
     assert "parallel_tool_calls" not in body
     assert body["model"] == DEFAULT_XAI_MODEL
     assert body["max_output_tokens"] == DEFAULT_MAX_TOKENS
-    assert body["stream"] is False
+    assert body["stream"] is True
     assert body["input"] == [
         {"role": "system", "content": "rewrite only"},
         {"role": "user", "content": "hello"},
@@ -390,6 +391,123 @@ def test_xai_parse_response_uses_last_assistant_message_as_text() -> None:
         {"type": "message", "text": "First update."},
         {"type": "message", "text": "Final answer."},
     ]
+
+
+def _sse_response(*events: dict[str, object]) -> io.BytesIO:
+    return io.BytesIO(
+        b"".join(f"data: {json.dumps(event)}\n\n".encode() for event in events)
+    )
+
+
+def test_xai_streams_text_and_preserves_completed_response(monkeypatch) -> None:
+    display = Mock()
+    response = _sse_response(
+        {"type": "response.output_text.delta", "item_id": "msg_1", "delta": "Hel"},
+        {"type": "response.output_text.delta", "item_id": "msg_1", "delta": "lo"},
+        {
+            "type": "response.completed",
+            "response": {
+                "id": "resp_1",
+                "usage": {"input_tokens": 9, "output_tokens": 2},
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": "Hello"}],
+                    },
+                    {
+                        "type": "function_call",
+                        "name": "lookup",
+                        "call_id": "call_1",
+                        "arguments": "{}",
+                    },
+                ],
+            },
+        },
+    )
+    urlopen = Mock(return_value=response)
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    provider = XAIProvider(_make_settings())
+    usage = TokenUsage()
+    result = provider.request_turn(
+        user_message="Hi", display=display, session_usage=usage, turn_usage=TokenUsage()
+    )
+
+    request = urlopen.call_args.args[0]
+    assert request.get_header("Accept") == "text/event-stream"
+    assert json.loads(request.data)["stream"] is True
+    assert [
+        c.args[0]
+        for c in display.render_assistant_delta.call_args_list
+        if c.args[0] is not None
+    ] == ["Hel", "lo"]
+    display.render_markdown.assert_called_once_with("Hello")
+    assert result.text == "Hello"
+    assert result.function_calls[0].call_id == "call_1"
+    assert usage.output_tokens == 2
+    assert provider.get_conversation_checkpoint() == "resp_1"
+
+
+def test_xai_incomplete_stream_returns_truncated_output(monkeypatch) -> None:
+    response = _sse_response(
+        {"type": "response.output_text.delta", "item_id": "msg_1", "delta": "Hel"},
+        {
+            "type": "response.incomplete",
+            "response": {
+                "id": "resp_cut",
+                "status": "incomplete",
+                "incomplete_details": {"reason": "max_output_tokens"},
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": "Hel"}],
+                    }
+                ],
+            },
+        },
+    )
+    monkeypatch.setattr(urllib.request, "urlopen", Mock(return_value=response))
+    display = Mock()
+    result = XAIProvider(_make_settings()).request_turn(
+        user_message="Hi",
+        display=display,
+        session_usage=TokenUsage(),
+        turn_usage=TokenUsage(),
+    )
+    assert result.text == "Hel"
+    display.render_markdown.assert_called_once_with("Hel")
+
+
+def test_xai_failed_stream_discards_preview_and_preserves_checkpoint(
+    monkeypatch,
+) -> None:
+    response = _sse_response(
+        {"type": "response.output_text.delta", "delta": "partial"},
+        {
+            "type": "response.failed",
+            "response": {
+                "id": "resp_failed",
+                "status": "failed",
+                "error": {"code": "invalid_request", "message": "Bad request"},
+            },
+        },
+    )
+    monkeypatch.setattr(urllib.request, "urlopen", Mock(return_value=response))
+    display = Mock()
+    provider = XAIProvider(_make_settings())
+    provider.set_previous_response_id("resp_previous")
+    with pytest.raises(RuntimeError, match="Bad request"):
+        provider.request_turn(
+            user_message="Hi",
+            display=display,
+            session_usage=TokenUsage(),
+            turn_usage=TokenUsage(),
+        )
+    display.render_assistant_delta.assert_any_call("partial")
+    display.render_assistant_delta.assert_called_with(None)
+    display.render_markdown.assert_not_called()
+    assert provider.get_conversation_checkpoint() == "resp_previous"
 
 
 def test_xai_request_turn_reuses_previous_response_id(monkeypatch) -> None:

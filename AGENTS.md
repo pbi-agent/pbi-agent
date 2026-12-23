@@ -4,6 +4,7 @@
 
 ## Workflow
 
+- Keep replies brief and compact. Lead with the outcome, avoid repetition, and expand only when requested.
 - Stop after local changes. Commit, push, merge or open PRs only on explicit request. GitHub: `gh`, not `curl`.
 - Use relative paths from workspace root and `python3`. Respect workspace boundaries: `shell` has host permissions, no sandbox.
 - Explain approach before non-trivial edits. Report changed files, checks (including skips and failures), risks and next steps.
@@ -14,7 +15,7 @@
 
 - Check relevant `MEMORY.md` entries first. Recheck stale or unverified claims. Only main agent edits memory.
 - Index: durable decisions, pitfalls and active follow-ups. Update in place when asked or useful. Tag `[verified YYYY-MM-DD]` or `[unverified]`.
-- Preload limit: 200 lines or 25,000 bytes. Link details in `.agents/memory/<topic>.md`.
+- Read memory on demand. Link details in `.agents/memory/<topic>.md`.
 - After each implementation, append one short change and validation note under `## Daily Log` → `### YYYY-MM-DD` at `MEMORY.md` end.
 - First substantive task each day: distill previous log into index or topic pages. Replace old entries with today’s heading.
 - Past sessions: `~/.pbi-agent/sessions.db` (`PBI_AGENT_SESSION_DB_PATH` overrides). Read-only: `sqlite3.connect("file:<path>?mode=ro", uri=True)`, bound parameters and `LIMIT`. `sessions.directory` stores lowercased workspace key, not necessarily a path.
@@ -30,6 +31,7 @@
 
 ## Validation
 
+- After each batch of edits, run `bun run quality:ci --base HEAD` in addition to the checks below. For broad changes, also run `bun run quality:ci` across the repository. Fix critical findings and analyzer errors, then rerun the gate before reporting completion. High and review findings are advisory.
 - Python: `uv run ruff check .`, `uv run ruff format --check .`, `uv run basedpyright` and relevant pytest tests. Update tests for changed providers and tools.
 - Protect credentials with fresh scratch `HOME` for every pytest run: `HOME="$(mktemp -d)" uv run pytest tests/cli/`. Omit path for full suite. Pytest stops at first failure.
 - Frontend: `bun run test:web`, `bun run lint`, `bun run typecheck`, `bun run web:build`. Use Bun pinned in `package.json`. Include tracked bundle changes under `src/pbi_agent/web/static/app/`.

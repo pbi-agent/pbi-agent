@@ -14,7 +14,7 @@ import {
   CircleDotIcon,
   CircleIcon,
   CircleSlashIcon,
-  ListTodoIcon,
+  ListChecksIcon,
   OctagonAlertIcon,
   XIcon,
   type LucideIcon,
@@ -29,6 +29,10 @@ import { Badge } from "../ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
+import {
+  Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger,
+  TraceIcon, TraceLine, TraceTitle,
+} from "../ui/trace";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { workspaceFilePreviewQueryKey } from "./workspaceFileTreeQueries";
 
@@ -61,11 +65,16 @@ const STATUS_BY_MARKER: Record<string, TodoStatus> = {
   "-": "dropped",
 };
 
-const STATUS_META: Record<TodoStatus, { icon: LucideIcon; label: string; className: string }> = {
+const STATUS_META: Record<TodoStatus, {
+  icon: LucideIcon;
+  label: string;
+  className: string;
+  traceStatus?: ComponentProps<typeof TraceLine>["status"];
+}> = {
   done: { icon: CircleCheckIcon, label: "Done", className: "text-primary" },
-  pending: { icon: CircleIcon, label: "Pending", className: "text-muted-foreground" },
-  progress: { icon: CircleDotIcon, label: "In progress", className: "text-primary" },
-  blocked: { icon: OctagonAlertIcon, label: "Blocked", className: "text-destructive" },
+  pending: { traceStatus: "pending", icon: CircleIcon, label: "Pending", className: "text-muted-foreground" },
+  progress: { traceStatus: "running", icon: CircleDotIcon, label: "In progress", className: "text-primary" },
+  blocked: { traceStatus: "error", icon: OctagonAlertIcon, label: "Blocked", className: "text-destructive" },
   dropped: { icon: CircleSlashIcon, label: "Dropped", className: "text-muted-foreground" },
 };
 
@@ -171,23 +180,17 @@ function TodoListItem({
   if (!status) {
     return <li className={cn("mb-1 leading-relaxed last:mb-0", context)}>{children}</li>;
   }
-  const { icon: Icon, label, className } = STATUS_META[status];
+  const { icon: Icon, label, className, traceStatus } = STATUS_META[status];
   return (
-    <li
-      data-todo-status={status}
-      className={cn(
-        "relative mb-1 list-none leading-relaxed last:mb-0",
-        status === "done" && "text-muted-foreground",
-        status === "dropped" && "text-muted-foreground line-through",
-        context,
-      )}
-    >
-      <Icon
-        role="img"
-        aria-label={label}
-        className={cn("absolute top-1 -left-5 size-3.5", className)}
-      />
-      {children}
+    <li data-todo-status={status} className={cn("mb-2 -ml-5 list-none last:mb-0", context)}>
+      <TraceLine block status={traceStatus} className="items-start">
+        <TraceIcon aria-hidden={false} className="mt-0.5">
+          <Icon className={className} role="img" aria-label={label} />
+        </TraceIcon>
+        <TraceTitle block>
+          {status === "dropped" ? <del>{children}</del> : children}
+        </TraceTitle>
+      </TraceLine>
     </li>
   );
 }
@@ -220,7 +223,7 @@ function previewErrorMessage(error: WorkspaceFilePreviewPayload["error"]): strin
 type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
 
 const FILTER_BADGES: { status: TodoStatus; variant: BadgeVariant; label: (counts: TodoCounts) => string }[] = [
-  { status: "done", variant: "secondary", label: (c) => `${c.done}/${c.total - c.dropped} done` },
+  { status: "done", variant: "secondary", label: (c) => `${c.done} done` },
   { status: "progress", variant: "info", label: (c) => `${c.progress} in progress` },
   { status: "blocked", variant: "destructive", label: (c) => `${c.blocked} blocked` },
   { status: "pending", variant: "outline", label: (c) => `${c.pending} pending` },
@@ -274,10 +277,10 @@ function TodoFileView({ path, workspaceKey }: { path: string; workspaceKey: stri
     refetchInterval: TODO_PREVIEW_REFETCH_INTERVAL_MS,
   });
   const content = previewQuery.data?.content ?? null;
-  const counts = useMemo(() => (content ? countTodoItems(content) : null), [content]);
+  const counts = useMemo(() => (countTodoItems(content ?? "")), [content]);
   const [selectedFilter, setSelectedFilter] = useState<TodoStatus | null>(null);
   // Drop the filter once live edits leave no item with that status.
-  const filter = selectedFilter && counts && counts[selectedFilter] > 0 ? selectedFilter : null;
+  const filter = selectedFilter && counts[selectedFilter] > 0 ? selectedFilter : null;
 
   if (previewQuery.isPending) {
     return (
@@ -306,11 +309,14 @@ function TodoFileView({ path, workspaceKey }: { path: string; workspaceKey: stri
       </Empty>
     );
   }
+  const status = counts.progress ? "running" : counts.blocked ? "error" : undefined;
+  const completed = counts.done > 0 && counts.done + counts.dropped === counts.total;
+  const title = status === "running" ? `Working on tasks in ${path}`
+    : status === "error" ? `Tasks blocked in ${path}`
+    : completed ? `Completed tasks in ${path}` : path;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      {counts ? (
-        <TodoCountBadges counts={counts} filter={filter} onFilterChange={setSelectedFilter} />
-      ) : null}
+    <Task title={title} status={status}>
+      <TodoCountBadges counts={counts} filter={filter} onFilterChange={setSelectedFilter} />
       <div className="min-w-0 text-sm" data-todo-content="">
         <TodoFilterContext.Provider value={filter}>
           <MarkdownContent
@@ -320,7 +326,29 @@ function TodoFileView({ path, workspaceKey }: { path: string; workspaceKey: stri
           />
         </TodoFilterContext.Provider>
       </div>
-    </div>
+    </Task>
+  );
+}
+
+function Task({ title, status, children }: {
+  title: string;
+  status?: "running" | "error";
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <Trace>
+      <TraceCollapsible open={open} onOpenChange={setOpen}>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={status}>
+            <TraceTitle aria-live="polite" title={title}>{title}</TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent forceMount hidden={!open}>
+          <Trace>{children}</Trace>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   );
 }
 
@@ -340,24 +368,19 @@ export function TodoPanel({
     <aside
       id="todo-panel"
       className="flex size-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
-      aria-label="TODO"
+      aria-label="Todo"
     >
       <header
         data-panel-header=""
         className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-sidebar px-3"
       >
-        <div className="flex min-w-0 flex-col">
-          <h2 className="truncate text-sm font-semibold">TODO</h2>
-          <p className="truncate text-xs text-muted-foreground">
-            {activePath ?? "No TODO.md file in this workspace"}
-          </p>
-        </div>
+        <h2 className="truncate text-sm font-semibold">Todo</h2>
         <div className="flex shrink-0 items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="Close TODO panel"
+            aria-label="Close Todo panel"
             onClick={onClose}
           >
             <XIcon aria-hidden="true" />
@@ -385,7 +408,7 @@ export function TodoPanel({
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <ListTodoIcon />
+                  <ListChecksIcon />
                 </EmptyMedia>
                 <EmptyTitle>No TODO.md</EmptyTitle>
                 <EmptyDescription>Add a TODO.md file to the workspace to track tasks here.</EmptyDescription>

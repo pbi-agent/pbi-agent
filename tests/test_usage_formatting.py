@@ -450,3 +450,43 @@ def test_bundled_catalog_has_unique_model_entries() -> None:
             f"Duplicate models: {seen.get(canonical)}, {model}"
         )
         seen[canonical] = model
+
+
+@pytest.mark.parametrize(
+    ("model", "expected_pricing", "expected_context"),
+    [
+        ("gemini-4-carbon", (4.0, 4.0, 4.0, 0.2, 20.0), 1_048_576),
+        ("gemini-4-neon", (3.0, 3.0, 3.0, 0.15, 15.0), 1_048_576),
+        ("gemini-helium", (1.5, 1.5, 1.5, 0.075, 7.5), 1_048_576),
+        ("gemini-4-hydrogen", (1.5, 1.5, 1.5, 0.075, 7.5), 1_048_576),
+        ("gemini-3.8-flash", (0.75, 0.75, 0.75, 0.075, 3.75), 1_048_576),
+        ("gemini-3.6-flash", (0.75, 0.75, 0.75, 0.075, 3.75), 1_048_576),
+        ("gemini-3.5-flash", (1.5, 1.5, 1.5, 0.15, 9.0), 1_048_576),
+        ("gemini-3.5-flash-lite", (0.3, 0.3, 0.3, 0.03, 2.5), 1_048_576),
+        ("gemini-3.1-pro-preview", (2.0, 2.0, 2.0, 0.2, 12.0), 1_048_576),
+        ("gemini-3.1-pro-preview-customtools", (2.0, 2.0, 2.0, 0.2, 12.0), 1_048_576),
+        ("gemini-3.1-flash-lite", (0.25, 0.25, 0.25, 0.025, 1.5), 1_048_576),
+        ("gemini-3.1-flash-lite-preview", (0.25, 0.25, 0.25, 0.025, 1.5), 1_048_576),
+        ("gemini-3-flash-preview", (0.5, 0.5, 0.5, 0.05, 3.0), 1_048_576),
+        ("gemini-2.5-flash-lite", (0.1, 0.1, 0.1, 0.01, 0.4), 1_048_576),
+    ],
+)
+def test_gemini_standard_pricing_and_context(
+    model: str,
+    expected_pricing: tuple[float, float, float, float, float],
+    expected_context: int,
+) -> None:
+    assert _pricing_for_model(model) == expected_pricing
+    assert context_window_for_model(model) == expected_context
+    usage = TokenUsage(
+        model=model,
+        input_tokens=100_000,
+        cached_input_tokens=40_000,
+        output_tokens=20_000,
+    )
+    expected_cost = (
+        0.06 * expected_pricing[0]
+        + 0.04 * expected_pricing[3]
+        + 0.02 * expected_pricing[4]
+    )
+    assert usage.estimated_cost_usd == pytest.approx(expected_cost)

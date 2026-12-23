@@ -131,6 +131,11 @@ def _sanitize_known_item(
 
 def _sanitize_message_history_item(item: dict[str, Any]) -> dict[str, Any]:
     sanitized = _sanitize_known_item(item, ("type", "role"))
+    if item.get("role") == "assistant" and item.get("phase") in (
+        "commentary",
+        "final_answer",
+    ):
+        sanitized["phase"] = item["phase"]
     if "content" in item:
         sanitized["content"] = _sanitize_message_content(item["content"])
     return sanitized

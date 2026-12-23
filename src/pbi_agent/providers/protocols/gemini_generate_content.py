@@ -220,19 +220,15 @@ class GeminiGenerateContentProtocol(ResponseProtocol):
         result: ToolResult,
         call: ToolCall | None = None,
     ) -> dict[str, Any]:
-        name = call.name if call is not None else ""
-        response_payload = _tool_result_response_payload(result)
-        return {
-            "role": "user",
-            "parts": [
-                {
-                    "functionResponse": {
-                        "name": name,
-                        "response": response_payload,
-                    }
-                }
-            ],
+        function_response: dict[str, Any] = {
+            "name": call.name if call is not None else "",
+            "response": _tool_result_response_payload(result),
         }
+        if result.attachments:
+            function_response["parts"] = [
+                _image_part(image) for image in result.attachments
+            ]
+        return {"role": "user", "parts": [{"functionResponse": function_response}]}
 
 
 def _message_record_to_content(message: MessageRecord) -> dict[str, Any] | None:
@@ -267,7 +263,7 @@ def _history_item_to_contents(item: dict[str, Any]) -> list[dict[str, Any]]:
         for call_item in item.get("calls", []):
             if isinstance(call_item, dict):
                 parts.extend(_tool_call_history_parts(call_item))
-        return [{"role": "model", "parts": parts}] if parts else []
+        return [_tool_calls_content(item, parts)] if parts else []
     if item_type == "tool_result":
         content = _tool_result_history_content(item)
         return [content] if content is not None else []
@@ -305,7 +301,15 @@ def _image_part(image: ImageAttachment) -> dict[str, Any]:
 
 def _tool_call_history_content(item: dict[str, Any]) -> dict[str, Any] | None:
     parts = _tool_call_history_parts(item)
-    return {"role": "model", "parts": parts} if parts else None
+    return _tool_calls_content(item, parts) if parts else None
+
+
+def _tool_calls_content(
+    item: dict[str, Any], parts: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Put the text the model wrote before its tool calls back in front."""
+    text = item.get("text")
+    return {"role": "model", "parts": [{"text": text}, *parts] if text else parts}
 
 
 def _tool_call_history_parts(item: dict[str, Any]) -> list[dict[str, Any]]:
@@ -332,7 +336,10 @@ def _tool_result_history_parts(item: dict[str, Any]) -> list[dict[str, Any]]:
         payload["call_id"] = call_id
     if item.get("is_error"):
         payload["is_error"] = True
-    return [{"functionResponse": {"name": name, "response": payload}}]
+    function_response: dict[str, Any] = {"name": name, "response": payload}
+    if images := item.get("images"):
+        function_response["parts"] = [_image_part(image) for image in images]
+    return [{"functionResponse": function_response}]
 
 
 def _content_parts(content: dict[str, Any]) -> list[dict[str, Any]]:
@@ -414,14 +421,6 @@ def _tool_result_response_payload(result: ToolResult) -> dict[str, Any]:
     }
     if result.is_error:
         payload["is_error"] = True
-    if result.attachments:
-        payload["attachments"] = [
-            {
-                "mime_type": attachment.mime_type,
-                "data": attachment.data_base64,
-            }
-            for attachment in result.attachments
-        ]
     return payload
 
 

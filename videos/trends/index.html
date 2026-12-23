@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>pbi-agent • Trends</title>
+<script src="node_modules/gsap/dist/gsap.min.js"></script>
+<style>
+body{margin:0;color:#f6f9ff;font-family:Inter,sans-serif}
+main{position:relative;width:1920px;height:1080px;overflow:hidden;background:radial-gradient(ellipse at 75% 100%,#263d73,#0a1020 70%)}
+header{position:absolute;top:82px;left:206px;right:206px;display:flex;align-items:center;gap:22px;font-size:38px;font-weight:650}
+header img{width:64px;border-radius:16px}span{color:#90c4ff}small{margin-left:auto;font-size:29px;letter-spacing:5px;color:#a89afc}
+h1{position:absolute;top:165px;left:206px;margin:0;font-size:76px;letter-spacing:-3px}
+.chart{position:absolute;top:310px;left:206px;width:1508px;border-radius:25px;box-shadow:0 25px 55px #03081666}
+footer{position:absolute;bottom:87px;left:206px;right:206px;display:flex;gap:16px;align-items:center;color:#b8c5e0;font-size:23px}
+i{background:#37435b;width:345px;height:5px}footer span{margin-left:auto}
+</style></head><body>
+<main id="launch" data-composition-id="launch" data-width="1920" data-height="1080" data-duration="10" data-start="0">
+<header><img src="assets/logo.jpg">pbi-agent <span>v0.74.0</span><small>NEW IN DASHBOARD / TRENDS</small></header>
+<h1 id="one">Which model used the most tokens?</h1>
+<h1 id="two">Break usage down by token type.</h1>
+<h1 id="three">See how tokens add up over time.</h1>
+<img class="chart" id="daily" src="assets/daily.png">
+<img class="chart" id="type" src="assets/type.png">
+<img class="chart" id="total" src="assets/total.png">
+<footer><i></i><i></i><i></i><span>Sample data · November 1–28</span></footer>
+</main><script>
+const tl=gsap.timeline({paused:true});
+tl.from('header',{opacity:0,y:-16,duration:.35},0);
+['one','two','three'].forEach((id,i)=>{
+ const t=[0,3.4,6.6][i], chart=['daily','type','total'][i];
+ tl.from('#'+id,{y:35,opacity:0,duration:.42,ease:'power3.out'},t+.08)
+   .from('#'+chart,{clipPath:'inset(0 100% 0 0)',duration:.67,ease:'power2.inOut'},t+.12)
+   .to('i:nth-child('+(i+1)+')',{backgroundColor:'#90c4ff',duration:.3},t);
+ if(i<2)tl.to('#'+id,{y:-20,opacity:0,duration:.2},[3.2,6.4][i]);
+});
+tl.to('main',{opacity:0,duration:.3},9.67);
+window.__timelines={launch:tl};
+</script></body></html>

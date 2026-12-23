@@ -54,8 +54,8 @@ COMMANDS: tuple[SlashCommand, ...] = (
     ),
     SlashCommand(
         name="/init",
-        description="Create a starter AGENTS.md",
-        hidden_keywords="agents.md instructions setup create overwrite force",
+        description="Create starter AGENTS.md, TODO.md, and MEMORY.md",
+        hidden_keywords="agents.md todo.md memory.md instructions setup create overwrite force",
     ),
     SlashCommand(
         name="/reload",

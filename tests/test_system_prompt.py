@@ -4,21 +4,19 @@ from __future__ import annotations
 
 import os
 import stat
+import subprocess
 from datetime import date
 from pathlib import Path
 
 import pytest
 
 from pbi_agent.agent import system_prompt as system_prompt_module
-from pbi_agent.agent.session.shared import _turn_instructions
 from pbi_agent.agent.system_prompt import (
     _MAX_FILE_BYTES,
-    cap_workspace_memory,
     get_sub_agent_system_prompt,
     get_system_prompt,
     load_instructions,
     load_project_rules,
-    load_workspace_memory,
 )
 from pbi_agent.config import CommandConfig, Settings, update_user_profile_config
 
@@ -125,62 +123,6 @@ def test_encoding_errors_replaced(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# load_workspace_memory - unit tests
-# ---------------------------------------------------------------------------
-
-
-def test_workspace_memory_returns_none_when_file_absent(tmp_path):
-    assert load_workspace_memory(cwd=tmp_path) is None
-
-
-def test_workspace_memory_returns_stripped_content_when_file_present(tmp_path):
-    (tmp_path / "MEMORY.md").write_text("  Remember pytest.  \n\n", encoding="utf-8")
-    result = load_workspace_memory(cwd=tmp_path)
-    assert result == "Remember pytest."
-
-
-def test_workspace_memory_returns_none_for_empty_file(tmp_path):
-    (tmp_path / "MEMORY.md").write_text("", encoding="utf-8")
-    assert load_workspace_memory(cwd=tmp_path) is None
-
-
-def test_workspace_memory_returns_none_for_whitespace_only_file(tmp_path):
-    (tmp_path / "MEMORY.md").write_text("   \n  \n  ", encoding="utf-8")
-    assert load_workspace_memory(cwd=tmp_path) is None
-
-
-def test_workspace_memory_truncates_large_file(tmp_path, capsys):
-    content = "M" * (_MAX_FILE_BYTES + 500)
-    (tmp_path / "MEMORY.md").write_text(content, encoding="utf-8")
-    result = load_workspace_memory(cwd=tmp_path)
-    assert result is not None
-    assert len(result) <= _MAX_FILE_BYTES
-    assert "MEMORY.md exceeds 1 MB" in capsys.readouterr().err
-
-
-@pytest.mark.skipif(os.name == "nt", reason="chmod not effective on Windows")
-def test_workspace_memory_permission_error(tmp_path, capsys):
-    memory_file = tmp_path / "MEMORY.md"
-    memory_file.write_text("secret", encoding="utf-8")
-    memory_file.chmod(0o000)
-    try:
-        result = load_workspace_memory(cwd=tmp_path)
-        assert result is None
-        assert "MEMORY.md found but unreadable" in capsys.readouterr().err
-    finally:
-        memory_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
-
-
-def test_workspace_memory_encoding_errors_replaced(tmp_path):
-    raw = b"Hello \xff\xfe Memory"
-    (tmp_path / "MEMORY.md").write_bytes(raw)
-    result = load_workspace_memory(cwd=tmp_path)
-    assert result is not None
-    assert "Hello" in result
-    assert "Memory" in result
-
-
-# ---------------------------------------------------------------------------
 # load_instructions - unit tests
 # ---------------------------------------------------------------------------
 
@@ -274,6 +216,36 @@ def test_system_info_reports_date_os_and_shell(
     assert prompt == f"Base.\n\n{expected}"
 
 
+_STORE_ALIAS = "C:\\Users\\me\\AppData\\Local\\Microsoft\\WindowsApps\\python3.EXE"
+
+
+@pytest.mark.parametrize(
+    ("executable", "outcome", "expected"),
+    [
+        (_STORE_ALIAS, 9009, False),
+        (_STORE_ALIAS, 0, True),
+        (_STORE_ALIAS, OSError("cannot run"), False),
+        (_STORE_ALIAS, subprocess.TimeoutExpired("python3", 5), False),
+        ("C:\\Python314\\python3.exe", None, True),
+        (None, None, False),
+    ],
+)
+def test_windows_store_python_is_listed_only_when_it_runs(
+    monkeypatch, executable, outcome, expected
+):
+    def run(args, **_kwargs):
+        assert outcome is not None, "only Store aliases should be executed"
+        if isinstance(outcome, Exception):
+            raise outcome
+        return subprocess.CompletedProcess(args, outcome)
+
+    monkeypatch.setattr(system_prompt_module.os, "name", "nt")
+    monkeypatch.setattr(system_prompt_module.shutil, "which", lambda _name: executable)
+    monkeypatch.setattr(system_prompt_module.subprocess, "run", run)
+
+    assert system_prompt_module._is_command_available("python3") is expected
+
+
 def test_system_info_omits_shell_when_shell_tool_disabled(tmp_path):
     prompt = get_system_prompt(cwd=tmp_path, excluded_tools={"shell"})
 
@@ -289,27 +261,18 @@ def test_get_system_prompt_with_agents_md(tmp_path, monkeypatch):
     assert "<project_rules>\nAlways use pytest.\n</project_rules>" in prompt
 
 
-def test_get_system_prompt_with_agents_and_memory_orders_sections(tmp_path):
+def test_get_system_prompt_orders_sections_without_memory(tmp_path):
     (tmp_path / "AGENTS.md").write_text("Always use pytest.", encoding="utf-8")
     (tmp_path / "MEMORY.md").write_text("Remember the release note.", encoding="utf-8")
     _write_skill(tmp_path, "release-notes", "Prepare release notes.")
 
-    prompt = get_system_prompt(
-        active_command_instructions="Plan before coding.",
-        cwd=tmp_path,
-    )
+    prompt = get_system_prompt(cwd=tmp_path)
 
     assert "<project_rules>\nAlways use pytest.\n</project_rules>" in prompt
-    assert (
-        "<workspace_memory>\nRemember the release note.\n</workspace_memory>" in prompt
-    )
+    assert "<workspace_memory>" not in prompt
+    assert "Remember the release note." not in prompt
     assert prompt.index("</project_rules>") < prompt.index("<skill_loading_rules>")
-    assert prompt.index("</available_skills>") < prompt.index("<active_command>")
-    assert prompt.index("</active_command>") < prompt.index("<workspace_memory>")
-    assert (
-        "<workspace_memory>\nRemember the release note.\n</workspace_memory>"
-        "\n\n<system_info>" in prompt
-    )
+    assert "</available_skills>\n\n<system_info>" in prompt
     assert prompt.endswith("</system_info>")
 
 
@@ -351,37 +314,26 @@ def test_global_user_profile_is_in_main_and_sub_agent_prompts(tmp_path):
     )
 
 
-def test_get_system_prompt_with_memory_md_without_agents_md(tmp_path):
+def test_get_system_prompt_ignores_memory_md_without_agents_md(tmp_path):
     (tmp_path / "MEMORY.md").write_text("Remember local decisions.", encoding="utf-8")
 
     prompt = get_system_prompt(cwd=tmp_path)
 
     assert "<project_rules>" not in prompt
-    assert (
-        "<workspace_memory>\nRemember local decisions.\n</workspace_memory>" in prompt
-    )
+    assert "<workspace_memory>" not in prompt
+    assert "Remember local decisions." not in prompt
 
 
 def test_chat_interface_section_only_for_web_chat_prompt(tmp_path):
     chat_prompt = get_system_prompt(cwd=tmp_path, chat_interface=True)
 
     assert "<chat_interface>" in chat_prompt
+    assert "User reads replies in web chat UI" in chat_prompt
+    assert "fenced `mermaid` diagrams" in chat_prompt
     assert "Run button" in chat_prompt
     assert "path/to/file.py:42" in chat_prompt
     assert "<chat_interface>" not in get_system_prompt(cwd=tmp_path)
     assert "<chat_interface>" not in get_sub_agent_system_prompt(cwd=tmp_path)
-
-
-def test_turn_instructions_forward_chat_interface(tmp_path):
-    instructions = _turn_instructions(
-        "Command body.",
-        settings=Settings(api_key="test", provider="openai", model="gpt-test"),
-        cwd=tmp_path,
-        chat_interface=True,
-    )
-
-    assert instructions is not None
-    assert "<chat_interface>" in instructions
 
 
 def test_get_sub_agent_system_prompt_with_agents_md(tmp_path, monkeypatch):
@@ -391,19 +343,16 @@ def test_get_sub_agent_system_prompt_with_agents_md(tmp_path, monkeypatch):
     assert "<project_rules>\nSub-agent rule.\n</project_rules>" in prompt
 
 
-def test_get_sub_agent_system_prompt_with_memory_md(tmp_path):
+def test_get_sub_agent_system_prompt_ignores_memory_md(tmp_path):
     (tmp_path / "MEMORY.md").write_text("Sub-agent memory.", encoding="utf-8")
     _write_skill(tmp_path, "sub-agent-memory", "Exercise sub-agent memory ordering.")
 
     prompt = get_sub_agent_system_prompt(cwd=tmp_path)
 
     assert "<project_rules>" not in prompt
-    assert "<workspace_memory>\nSub-agent memory.\n</workspace_memory>" in prompt
-    assert prompt.index("</available_skills>") < prompt.index("<workspace_memory>")
-    assert (
-        "<workspace_memory>\nSub-agent memory.\n</workspace_memory>\n\n<system_info>"
-        in prompt
-    )
+    assert "<workspace_memory>" not in prompt
+    assert "Sub-agent memory." not in prompt
+    assert "</available_skills>\n\n<system_info>" in prompt
     assert prompt.endswith("</system_info>")
 
 
@@ -606,22 +555,20 @@ def test_get_sub_agent_system_prompt_warns_and_omits_missing_agent_skill(
     )
 
 
-def test_turn_instructions_scope_command_skills_and_ignore_external_mentions(
+def test_system_prompt_scopes_command_skills_and_ignore_external_mentions(
     tmp_path,
 ):
     _write_skill(tmp_path, "fastapi", "Build FastAPI routes.")
     _write_skill(tmp_path, "shadcn", "Build shadcn UI.")
 
-    instructions = _turn_instructions(
-        "Review implementation.",
+    instructions = get_system_prompt(
         settings=Settings(api_key="test-key", provider="openai"),
         cwd=tmp_path,
-        user_input="/review please use $shadcn",
+        explicit_skill_names={"shadcn"},
         visible_skill_names=("fastapi",),
     )
 
     assert instructions is not None
-    assert "<active_command>\nReview implementation.\n</active_command>" in instructions
     assert "<name>fastapi</name>" in instructions
     assert "<name>shadcn</name>" not in instructions
 
@@ -725,7 +672,8 @@ def test_get_system_prompt_with_project_sub_agents(tmp_path, monkeypatch):
     assert "<available_sub_agents>" in prompt
     assert "<name>code-reviewer</name>" in prompt
     assert "<description>Review code changes before merging.</description>" in prompt
-    assert "call `sub_agent` with `agent`" in prompt
+    assert "Use `sub_agent` only when explicitly requested" in prompt
+    assert "If task matches a project sub-agent" not in prompt
 
 
 def test_get_system_prompt_scopes_available_sub_agents_to_command_names(tmp_path):
@@ -781,22 +729,20 @@ def test_get_sub_agent_system_prompt_includes_disabled_nested_sub_agent(tmp_path
     assert "<name>fixer</name>" in prompt
 
 
-def test_turn_instructions_scope_command_sub_agents_and_ignore_external_mentions(
+def test_system_prompt_scopes_command_sub_agents_and_ignore_external_mentions(
     tmp_path,
 ):
     _write_sub_agent(tmp_path, "reviewer", "Review code changes.")
     _write_sub_agent(tmp_path, "fixer", "Fix code changes.")
 
-    instructions = _turn_instructions(
-        "Review implementation.",
+    instructions = get_system_prompt(
         settings=Settings(api_key="test-key", provider="openai"),
         cwd=tmp_path,
-        user_input="/review please use @fixer",
+        explicit_agent_names={"fixer"},
         visible_agent_names=("reviewer",),
     )
 
     assert instructions is not None
-    assert "<active_command>\nReview implementation.\n</active_command>" in instructions
     assert "<name>reviewer</name>" in instructions
     assert "<name>fixer</name>" not in instructions
 
@@ -838,7 +784,7 @@ def test_get_system_prompt_filters_tool_rules_by_active_availability(
         allowed_tools=("read_media",),
     )
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "Use `explore_workspace`" not in prompt
     assert "Use `shell`" not in prompt
@@ -868,7 +814,7 @@ def test_get_system_prompt_omits_sub_agent_catalog_when_tool_disabled(
         allowed_tools=("read_media",),
     )
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "<available_sub_agents>" not in prompt
     assert "<sub_agent_loading_rules>" not in prompt
@@ -900,7 +846,7 @@ def test_get_system_prompt_mentions_web_search_only_for_web_allowed_tool(
     assert "Use provider-native web search" not in web_allowed_prompt
 
 
-def test_get_system_prompt_keeps_ask_user_ui_only(tmp_path, monkeypatch):
+def test_interact_guidance_only_in_enabled_tool_usage_rules(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     default_prompt = get_system_prompt()
@@ -908,8 +854,22 @@ def test_get_system_prompt_keeps_ask_user_ui_only(tmp_path, monkeypatch):
         settings=Settings(allowed_tools=()), excluded_tools=set()
     )
 
-    assert "Use `ask_user`" not in default_prompt
-    assert "Use `ask_user`" in ui_prompt
+    assert "Use `interact`" not in default_prompt
+    rules = ui_prompt.split("<tool_usage_rules>")[1].split("</tool_usage_rules>")[0]
+    assert "<visual_markdown>" not in ui_prompt
+    for excluded in (set(), {"interact"}):
+        chat = get_system_prompt(
+            settings=Settings(allowed_tools=()),
+            excluded_tools=excluded,
+            chat_interface=True,
+        )
+        assert "<chat_interface>" in chat
+        assert chat.count("<visual_markdown>") == int(not excluded)
+        assert ('```visual\n{"kind":"kpi"' in chat) == (not excluded)
+        assert ("Use `interact`" in chat) == (not excluded)
+    assert 'mode="display"' in rules
+    assert 'mode="input"' in rules
+    assert "Use `interact`" not in get_system_prompt(excluded_tools={"interact"})
 
 
 def test_get_sub_agent_system_prompt_uses_agent_override(tmp_path, monkeypatch):
@@ -1008,63 +968,25 @@ def test_sub_agent_prompt_uses_instructions_md(tmp_path, monkeypatch):
     assert "Power BI" not in prompt
 
 
-def test_get_system_prompt_appends_active_command_instructions(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-
-    prompt = get_system_prompt(active_command_instructions="Plan before coding.")
-
-    assert "<active_command>\nPlan before coding.\n</active_command>" in prompt
-
-
-# ---------------------------------------------------------------------------
-# Injected MEMORY.md cap
-# ---------------------------------------------------------------------------
-
-
-def test_cap_workspace_memory_keeps_small_memory_unchanged():
-    assert cap_workspace_memory("- one\n- two") == "- one\n- two"
-
-
-def test_cap_workspace_memory_limits_lines():
-    memory = "\n".join(f"- line {index}" for index in range(250))
-
-    capped = cap_workspace_memory(memory)
-
-    assert "- line 199" in capped
-    assert "- line 200" not in capped
-    assert "[MEMORY.md truncated" in capped
-
-
-def test_cap_workspace_memory_limits_bytes():
-    memory = "\n".join("x" * 1_000 for _ in range(100))
-
-    capped = cap_workspace_memory(memory)
-
-    body = capped.split("\n\n[MEMORY.md truncated")[0]
-    assert len(body.encode("utf-8")) <= 25_000
-    assert "[MEMORY.md truncated" in capped
-
-
-@pytest.mark.parametrize("builder", ["main", "sub_agent"])
-def test_system_prompts_cap_injected_memory(tmp_path, builder):
-    memory = "\n".join(f"- fact {index}" for index in range(300))
-    (tmp_path / "MEMORY.md").write_text(memory, encoding="utf-8")
-
-    if builder == "main":
-        prompt = get_system_prompt(cwd=tmp_path)
-    else:
-        prompt = get_sub_agent_system_prompt(cwd=tmp_path)
-
-    assert "- fact 199" in prompt
-    assert "- fact 200" not in prompt
-    assert "[MEMORY.md truncated" in prompt
+def test_system_prompt_lists_command_paths_not_bodies(tmp_path):
+    commands = tmp_path / ".agents" / "commands"
+    commands.mkdir(parents=True)
+    path = commands / "custom.md"
+    manifest = "---\nname: Plan\ndescription: Plan work.\n---\n"
+    path.write_text(manifest + "Original body.", encoding="utf-8")
+    prompt = get_system_prompt(cwd=tmp_path)
+    assert "read its file" in prompt
+    assert "/plan: .agents/commands/custom.md" in prompt
+    assert "Original body." not in prompt
+    path.write_text(manifest + "Updated body.", encoding="utf-8")
+    assert get_system_prompt(cwd=tmp_path) == prompt
 
 
 def test_shell_only_prompt_tells_model_to_read_files_with_shell(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     settings = Settings(api_key="test-key", provider="openai", allowed_tools=("shell",))
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "`shell`" in prompt
     assert "prefer file edit tools" not in prompt
@@ -1088,7 +1010,7 @@ def test_shell_profiles_omit_specialized_tool_rules(
         api_key="test-key", provider="anthropic", allowed_tools=allowed_tools
     )
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "explore_workspace" not in prompt
     assert "background_task" not in prompt
@@ -1101,7 +1023,7 @@ def test_read_only_prompt_has_no_shell_rule_line(tmp_path, monkeypatch):
         api_key="test-key", provider="openai", allowed_tools=("read_media",)
     )
 
-    prompt = get_system_prompt(settings=settings, excluded_tools={"ask_user"})
+    prompt = get_system_prompt(settings=settings, excluded_tools={"interact"})
 
     assert "read/search files" not in prompt.lower()
     assert "pbi-task" not in prompt
@@ -1121,14 +1043,14 @@ def test_scoped_skills_without_shell_are_omitted(
     if builder == "main":
         prompt = get_system_prompt(
             settings=settings,
-            excluded_tools={"ask_user"},
+            excluded_tools={"interact"},
             cwd=tmp_path,
             visible_skill_names=("fastapi",),
         )
     else:
         prompt = get_sub_agent_system_prompt(
             settings=settings,
-            excluded_tools={"ask_user"},
+            excluded_tools={"interact"},
             cwd=tmp_path,
             visible_skill_names=("fastapi",),
         )
@@ -1148,14 +1070,14 @@ def test_scoped_skills_available_with_shell_alone(
     if builder == "main":
         prompt = get_system_prompt(
             settings=settings,
-            excluded_tools={"ask_user"},
+            excluded_tools={"interact"},
             cwd=tmp_path,
             visible_skill_names=("fastapi",),
         )
     else:
         prompt = get_sub_agent_system_prompt(
             settings=settings,
-            excluded_tools={"ask_user"},
+            excluded_tools={"interact"},
             cwd=tmp_path,
             visible_skill_names=("fastapi",),
         )

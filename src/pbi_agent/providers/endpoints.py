@@ -163,6 +163,29 @@ def google_gcp_express_endpoint_url(
     )
 
 
+def google_gcp_stream_url(url: str, endpoint: GoogleGcpEndpointShape) -> str:
+    """Use Vertex streaming RPCs while retaining configured proxy parameters."""
+    if not url:
+        return url
+    parsed = urllib.parse.urlsplit(url)
+    if endpoint == "gemini_generate_content":
+        query = [
+            (k, v)
+            for k, v in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+            if k != "alt"
+        ]
+        query.append(("alt", "sse"))
+        return parsed._replace(
+            path=parsed.path.replace(":generateContent", ":streamGenerateContent"),
+            query=urllib.parse.urlencode(query),
+        ).geturl()
+    if endpoint == "anthropic_messages":
+        return parsed._replace(
+            path=parsed.path.replace(":rawPredict", ":streamRawPredict")
+        ).geturl()
+    return url
+
+
 def _configured_google_gcp_url(settings: Settings) -> str:
     configured_url = settings.responses_url.strip().rstrip("/")
     if not configured_url or configured_url == DEFAULT_RESPONSES_URL:
@@ -177,7 +200,7 @@ def _google_gcp_url_is_exact_endpoint(
     parsed = urllib.parse.urlparse(url)
     path = parsed.path.rstrip("/")
     if shape == "gemini_generate_content":
-        return path.endswith(":generateContent")
+        return path.endswith((":generateContent", ":streamGenerateContent"))
     if shape == "anthropic_messages":
         return path.endswith(":rawPredict") or path.endswith(":streamRawPredict")
     if shape == "openai_chat_completions":

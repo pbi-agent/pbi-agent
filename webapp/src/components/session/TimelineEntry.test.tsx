@@ -20,6 +20,10 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
+import { createRef } from "react";
+import { SessionActionsContext } from "./sessionActions";
+import { OpenWorkspaceFileLinkContext } from "./workspaceFileLinks";
+import { ReplySelectionPopover, type ReplyPopoverHandle } from "./ReplySelectionPopover";
 import { TimelineEntry } from "./TimelineEntry";
 import { searchSkillMentions } from "../../api";
 import { resetSkillCatalogForTest } from "../../hooks/useSkillCatalog";
@@ -188,6 +192,45 @@ it("hides fork conversation for user messages", () => {
   renderTimelineEntry(item, { onForkMessage: vi.fn() });
 
   expect(screen.queryByRole("button", { name: "Fork conversation" })).not.toBeInTheDocument();
+});
+
+it("keeps sent commands and links in the original text flow and opens workspace paths", async () => {
+  const user = userEvent.setup();
+  const open = vi.fn(() => true);
+  const content = "/commit @LICENSE  @reviewer (agent)";
+  const { container } = render(
+    <OpenWorkspaceFileLinkContext.Provider value={open}>
+      <TimelineEntry item={{ kind: "message", itemId: "user", role: "user", content, filePaths: ["LICENSE"], markdown: false }} />
+    </OpenWorkspaceFileLinkContext.Provider>, { wrapper: TooltipProvider },
+  );
+  expect(container.querySelector("[data-user-text]")?.textContent).toBe(content);
+  expect(screen.getByText("/commit")).toHaveClass("text-usage-emerald");
+  expect(screen.getByText("@reviewer (agent)")).toHaveClass("text-usage-cyan");
+  const link = screen.getByRole("button", { name: "@LICENSE" });
+  expect(link).toHaveClass("text-usage-blue");
+  await user.click(link);
+  expect(open).toHaveBeenCalledWith("LICENSE");
+});
+
+it("opens a whole-turn reply, returns focus on Escape and attaches only after confirmation", async () => {
+  const user = userEvent.setup();
+  const ref = createRef<ReplyPopoverHandle>();
+  const add = vi.fn();
+  render(
+    <SessionActionsContext.Provider value={{ suggest: vi.fn(), reply: (quote, button) => ref.current?.open(quote, button) }}>
+      <ReplySelectionPopover ref={ref} onAddReply={add} />
+      <TimelineEntry item={{ kind: "message", itemId: "a", role: "assistant", content: "An answer", markdown: true }} />
+    </SessionActionsContext.Provider>, { wrapper: TooltipProvider },
+  );
+  const trigger = screen.getByRole("button", { name: "Reply to turn" });
+  await user.click(trigger);
+  expect(screen.getByLabelText("Reply comment")).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(add).not.toHaveBeenCalled();
+  await user.keyboard("{Enter}");
+  await user.type(screen.getByLabelText("Reply comment"), "More details{Enter}");
+  expect(add).toHaveBeenCalledWith("An answer", "More details");
 });
 
 it("highlights file and installed skill tags in user turn content", async () => {
@@ -462,4 +505,71 @@ it("renders pasted_text blocks of a user message as snippet cards instead of raw
   await user.click(screen.getAllByRole("button", { name: "View pasted text" })[0]);
   await screen.findByRole("dialog", { name: "Pasted text" });
   expect(screen.getByTestId("paste-snippet-full-text").textContent).toBe(pasted);
+});
+
+const visualMessage = (content: string): Extract<TimelineItem, { kind: "message" }> => ({
+  kind: "message", role: "assistant", itemId: "answer", markdown: true, content,
+});
+
+it("keeps citation links mounted and highlights only closed code while streaming", () => {
+  const url = "https://example.com/";
+  const evidence = { sources: new Map([[url, { url, title: "Documentation", snippet: "", domain: "example.com" }]]), files: new Set<string>() };
+  const start = `[Docs](${url})\n\n~~~python\nprint`;
+  const { rerender } = renderTimelineEntry(visualMessage(start), { streaming: true, evidence });
+  const link = screen.getByText("Docs");
+  const code = start + "(42)";
+  rerender(<TimelineEntry item={visualMessage(code)} evidence={evidence} streaming />);
+  expect(screen.getByText("Docs")).toBe(link);
+  expect(screen.getByText("print(42)")).toBeVisible();
+  expect(highlightCodeMock).not.toHaveBeenCalled();
+  rerender(<TimelineEntry item={visualMessage(code + "\n~~~")} evidence={evidence} streaming />);
+  expect(highlightCodeMock).toHaveBeenCalledWith("print(42)", "python");
+});
+
+it.each(["    ~~~", "\t~~~", "> ~~~"])("keeps streaming when %j is code content", (line) => {
+  const code = `~~~python\nprint(42)\n${line}`;
+  const { rerender } = renderTimelineEntry(visualMessage(code), { streaming: true });
+  expect(highlightCodeMock).not.toHaveBeenCalled();
+  rerender(<TimelineEntry item={visualMessage(code + "\n   ~~~~")} streaming />);
+  expect(highlightCodeMock).toHaveBeenCalledWith(`print(42)\n${line}`, "python");
+});
+
+it("highlights explicitly closed code inside a streaming blockquote", () => {
+  renderTimelineEntry(visualMessage("> ```python\n> print(42)\n> ```"), { streaming: true });
+  expect(highlightCodeMock).toHaveBeenCalledWith("print(42)", "python");
+});
+
+it("waits for the closing visual fence and keeps local table state while prose streams", async () => {
+  const start = 'Intro\n\n```visual\n{"kind":"table","label":"Checks","options":["Suite"],"rows":[["CLI"]]}';
+  const { rerender } = renderTimelineEntry(visualMessage(start), { streaming: true });
+  expect(screen.getByRole("status", { name: "Preparing visual" })).toBeVisible();
+  expect(screen.queryByText(/Checks/)).toBeNull();
+  const complete = start + "\n```";
+  rerender(<TimelineEntry item={visualMessage(complete)} streaming />);
+  fireEvent.click(await screen.findByRole("button", { name: "Card view" }));
+  rerender(<TimelineEntry item={visualMessage(complete + "\n\nConclusion")} />);
+  expect(screen.getByRole("button", { name: "Table view" })).toBeVisible();
+  expect(screen.getByText("Intro")).toBeVisible();
+  expect(screen.getByText("Conclusion")).toBeVisible();
+});
+
+it("renders multiple saved visual blocks and isolates invalid or interrupted source", async () => {
+  const content = [
+    '```visual\n{"kind":"kpi","label":"Passed","default":42}\n```',
+    '```visual\n{"kind":"text"}\n```',
+    '~~~visual\n{"title":"Build","fields":[{"kind":"progress","label":"Ready","default":85}]}\n~~~',
+    '```visual\n{"kind":"metric","label":"Incomplete","default":1}',
+  ].join("\n\n");
+  const { rerender } = renderTimelineEntry(visualMessage(content));
+  expect(await screen.findByText("Passed")).toBeVisible();
+  expect(screen.getByText("Build")).toBeVisible();
+  expect(screen.getByRole("progressbar", { name: "Ready" })).toBeVisible();
+  expect(screen.getAllByText(/Visual unavailable/)).toHaveLength(2);
+  expect(screen.getAllByText(/View source/)).toHaveLength(2);
+  expect(screen.queryByText("Incomplete")).toBeNull();
+  fireEvent.click(screen.getAllByText(/Visual unavailable/)[0]);
+  expect(screen.getByText('{"kind":"text"}')).toBeVisible();
+  rerender(<TimelineEntry item={{ ...visualMessage(content), role: "notice" }} />);
+  expect(screen.queryByText("Passed")).toBeNull();
+  expect(screen.queryByRole("progressbar")).toBeNull();
 });

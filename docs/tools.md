@@ -13,9 +13,91 @@ Project-local MCP servers are discovered from `.agents/mcp.json` and their tools
 
 The default built-ins are exactly `shell`, `read_media`, and `sub_agent`.
 Select tools by name in **Tool visibility**, `--allowed-tools`, or `allowed_tools`.
-An explicit list replaces the defaults. An empty list disables all configurable tools. `web_search` and `read_web_url` are independent opt-ins. MCP tools are configured separately.
+An explicit list replaces the defaults. An empty list disables all configurable tools. `web_search`, `read_web_url`, `browser_use` and `computer` are independent opt-ins. MCP tools are configured separately.
 
-**Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `ask_user` to ask questions even with an empty tool list. Click the toggle or press Shift+Tab to turn it off for the next turn. Your browser remembers your choice. Do not list `ask_user` in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
+**Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `interact` for questions, structured input and inline reports even with an empty tool list. Click the toggle or press Shift+Tab to turn it off for the next turn. Your browser remembers your choice. Do not list this tool in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
+
+For example, try “Use a form to ask me for the project name, which features to include, and whether to add tests.” A form can contain up to 12 fields: single or multiple choices, switches, numbers, short text, and multiline text. **Continue** sends your answers to the assistant. **Cancel** reports cancellation without sending draft answers; it does not stop the whole turn. Refreshing restores the pending form, not unsent edits. Never enter secrets.
+
+`interact` has two modes. **Input** waits for answers and may include read-only components for context. A short set of text questions with three suggestions each uses the quick questionnaire, including custom answers. It badges the first suggestion as recommended. **Display** shows a read-only card in the conversation without stopping the agent. Try “Show test results as a filterable table with a pass-rate progress bar.” Filtering stays in the browser.
+
+For row selection, use an **input** table with `"selectable": true`. The first column must contain unique string IDs. For example, `"options": ["File", "Coverage"]` with `"rows": [["api.py", "90%"], ["db.py", "80%"]]` returns `["api.py"]` if you select the first row. Set `default` to an array of IDs to preselect rows. Filtering does not clear hidden selections. Tables are read-only unless explicitly selectable.
+
+For **comparison cards**, use `"kind": "cards"` with 2–6 rows of `[unique ID, title, description]`. Set `recommended` to an ID to show a badge without choosing for the user. Cards are read-only by default. In input mode, set `selectable` to `true` to collect one ID, and optionally set `default` to preselect one.
+
+```json
+{
+  "title": "Choose storage",
+  "fields": [{
+    "id": "database", "kind": "cards", "label": "Database",
+    "selectable": true, "recommended": "local",
+    "rows": [["local", "SQLite", "No server to manage"], ["server", "PostgreSQL", "Supports concurrent writers"]]
+  }]
+}
+```
+
+Use `"kind": "kpi"` for a headline value. Put a number or formatted string in `value`. Optional `trend` is the signed percentage change: `-2.5` shows a 2.5% decrease, `0` shows no change, and omitting it hides the trend. Trend badges are neutral unless you set `good_trend` to `up` or `down`, which colors the change green or red. Name the comparison period in the label. The browser does not infer a trend from chart data.
+
+For **charts**, use `bar` to compare amounts, `line` for ordered trends, or `donut` for shares of a total. Use 2–30 `[unique label, number]` rows in display order. Donuts take 2–6 nonnegative values with a positive total. Put units in the field label, not the values. Charts are read-only, including alongside input fields. Hover or focus a point to inspect it, or switch to the data table locally.
+
+```json
+{
+  "mode": "display",
+  "title": "Build times",
+  "fields": [
+    {"id": "latest", "kind": "kpi", "label": "Latest vs Tuesday", "value": "26 s", "trend": -8.8, "good_trend": "down"},
+    {"id": "build", "kind": "line", "label": "Duration (s)", "rows": [["Mon", 35], ["Tue", 28.5], ["Wed", 26]]}
+  ]
+}
+```
+
+For **steps**, use `"kind": "steps"` with 1–30 `items` of `title`, optional `detail` and optional `status`: `done`, `active`, `pending` or `failed`. Leave out every status to show a numbered workflow.
+
+```json
+{
+  "kind": "steps",
+  "label": "Release",
+  "items": [
+    {"title": "Run tests", "status": "done"},
+    {"title": "Publish", "status": "active", "detail": "Uploading"},
+    {"title": "Announce", "status": "pending"}
+  ]
+}
+```
+
+To explain **choices**, add `descriptions` to a `single` or `multi` field, with one entry per option in the same order. Answers still contain only the option names.
+
+Workspace **file paths** in tables and notes open the in-app preview, for example `src/app.py` or `src/app.py:42`. A path needs a folder and a file extension. For a file at the workspace root, use `[README.md](README.md)`.
+
+**Layouts** work in both modes. Set `columns` to 1, 2 or 3 for a responsive grid. Fields stack on narrow screens. To organize fields, give every field a `group` name. Groups appear in first-seen order, with up to six per interaction. Use `layout` to choose `sections` (default), `tabs` (at least two groups), or `accordion` (collapsible groups). You can combine grouping with columns. Switching groups preserves form answers, and submitting reveals missing required fields.
+
+```json
+{
+  "title": "Configure project",
+  "layout": "tabs",
+  "columns": 2,
+  "fields": [
+    {"id": "name", "group": "Basics", "kind": "text", "label": "Project name"},
+    {"id": "owner", "group": "Basics", "kind": "text", "label": "Owner"},
+    {"id": "tests", "group": "Checks", "kind": "toggle", "label": "Run tests"}
+  ]
+}
+```
+
+Both modes share a 12-component, 32 KiB limit. Use unique field IDs. The agent can request examples with `{"help":"input"}`, `{"help":"display"}` or `{"help":"layout"}` alone. A successful display returns `{"status":"displayed"}` through the normal tool-result path; it does not wait for a browser acknowledgement or send the report back to the model.
+
+```json
+{
+  "mode": "display",
+  "title": "Test results",
+  "fields": [
+    {"id": "total", "kind": "metric", "label": "Tests", "default": 20},
+    {"id": "rate", "kind": "progress", "label": "Pass rate", "default": 95},
+    {"id": "suites", "kind": "table", "label": "By suite", "options": ["Suite", "Passed"], "rows": [["Web", "9/10"], ["API", "10/10"]]},
+    {"id": "note", "kind": "note", "label": "Next step", "default": "Review the failed web test."}
+  ]
+}
+```
 
 ```bash
 pbi-agent run --allowed-tools shell,read_media,sub_agent -p "Explain this repository."
@@ -39,10 +121,12 @@ to the same tool visibility rules and the nested depth cap.
 | --- | --- | --- |
 | `shell` | yes | Run a shell command in the workspace and return stdout, stderr, and exit code. |
 | `read_media` | no | Attach a local image to the model context. |
-| `ask_user` | no | Ask an interactive user for clarification. |
+| `interact` | no | Ask for input or show a report in interactive web chat. |
 | `sub_agent` | no | Delegate a self-contained task to an isolated child agent. |
 | `read_web_url` | no | Fetch a public web page through Firecrawl scrape, falling back to markdown.new, and return Markdown. |
 | `web_search` | no | Search the public web through Firecrawl and return source results. |
+| `browser_use` | yes | Control your running Chrome, including signed-in sites, and record the work. |
+| `computer` | yes | See and control desktop apps on macOS and Windows. |
 
 ## MCP Tools
 
@@ -172,6 +256,63 @@ Search the public web through Firecrawl and return bounded source results.
 }
 ```
 
+## `browser_use`
+
+Work in your running Chrome: tabs, navigation, clicks, typing, screenshots, the accessibility tree, JavaScript, raw DevTools commands and recordings. It needs a one-time setting in Chrome. See [Browser Control](/browser-use) for setup, actions, recordings and safety.
+
+| Parameter | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `action` | `string` | yes | What to do, such as `open`, `snapshot`, `click` or `type`. |
+| `ref` | `integer` | no | Element number from the last `snapshot`. `selector`, or `x` and `y`, also work. |
+
+```json
+{
+  "action": "type",
+  "ref": 3,
+  "text": "a@b.co"
+}
+```
+
+## `computer`
+
+See and control desktop apps on macOS and Windows. It acts without asking, so read [Computer Use](/computer-use) before you turn it on.
+
+| Parameter | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `intent` | `string` | yes | Short 3-8 word summary shown in the UI. |
+| `actions` | `array` | yes | 1 to 50 actions. They run in order and stop at the first failure. |
+| `app` | `string` | no | App to control in the background. Omit it for the full screen. |
+| `window` | `string` | no | Part of a window title, if the app has several. |
+| `display` | `integer` | no | Full screen only. `1` is the main display. |
+
+```json
+{
+  "intent": "Add milk to the list",
+  "app": "Notes",
+  "actions": [
+    {"type": "find", "text": "Shopping"},
+    {"type": "click", "x": 210, "y": 96},
+    {"type": "type", "text": "milk"}
+  ]
+}
+```
+
+| Action | Fields |
+| --- | --- |
+| `screenshot`, `list_apps` | none |
+| `zoom` | `x`, `y`, `width`, `height` |
+| `find` | `text`; without it, all controls |
+| `click`, `double_click`, `triple_click`, `right_click` | `x` and `y`, or `ref` from `find`; optional `modifiers` |
+| `move` | `x`, `y` |
+| `drag` | `x`, `y`, `to_x`, `to_y` |
+| `scroll` | `direction`, `amount` in pixels; optional `x` and `y`, or `ref` |
+| `type` | `text`; optional `ref` |
+| `key` | `keys`, such as `cmd+s`; optional `repeat` |
+| `wait` | `seconds`, up to 30 |
+| `open_app` | app name in `text`; full screen only |
+
+Every call returns a new screenshot, also after a failure. Coordinates are pixels in the latest screenshot of the same app or display, whatever the display scaling. If a window or display has moved or changed size since, the action is refused and the new screenshot shows the current state. Text read from the screen reaches the model in a separate block marked as data.
+
 ## Parallel Tool Execution
 
 `pbi-agent` executes tool calls through a `ThreadPoolExecutor` when more than one tool call is returned and `--max-tool-workers` is greater than `1`.
@@ -181,6 +322,8 @@ Search the public web through Firecrawl and return bounded source results.
 | `--max-tool-workers 1` | Force serial tool execution |
 | `--max-tool-workers 4` | Default parallel worker count |
 | multiple tool calls + workers > 1 | Execute concurrently and return results in call order |
+| several `browser_use` calls | Always run in the order given; after a failure the rest are skipped |
+| any `computer` call among them | Run all of them one after the other |
 
 ::: tip
 Parallelism is runtime-wide, not provider-specific. The provider decides how to represent tool calls, but actual execution happens in the shared tool runtime.

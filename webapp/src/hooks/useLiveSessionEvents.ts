@@ -79,24 +79,7 @@ export function useLiveSessionEvents(
       if (isCurrentStreamTarget) {
         currentSource.close();
       }
-      const invalidations = [
-        queryClient.invalidateQueries({ queryKey: ["sessions"] }),
-        queryClient.invalidateQueries({ queryKey: ["bootstrap"] }),
-        queryClient.invalidateQueries({ queryKey: ["run-detail"] }),
-      ];
-      if (targetSessionId) {
-        invalidations.push(
-          queryClient.invalidateQueries({ queryKey: ["session-runs", targetSessionId] }),
-        );
-      }
-      const snapshotFetch = targetSessionId
-        ? queryClient.fetchQuery({
-            queryKey: ["session", targetSessionId],
-            queryFn: () => fetchSessionDetail(targetSessionId),
-            staleTime: 0,
-          })
-        : Promise.resolve(null);
-      void Promise.all([...invalidations, snapshotFetch])
+      refreshSnapshot(queryClient, targetSessionId)
         .then(() => {
           if (disposed || source !== currentSource) return;
           resetStreamState(targetSessionKey, {
@@ -182,96 +165,10 @@ export function useLiveSessionEvents(
         const event = parseSseEvent(message.data);
         if (!event) return;
         if (event.type === "server.connected" || event.type === "server.heartbeat") return;
-        if (
-          event.type === "server.replay_incomplete"
-          && event.payload.snapshot_required === true
-        ) {
-          const resolvedLiveSessionId = readLiveSessionId(event) ?? currentLiveSessionId;
-          const store = useSessionStore.getState();
-          const target = resolveSessionEventTarget(
-            store,
-            currentSessionKey,
-            event,
-            resolvedLiveSessionId,
-          );
-          const targetSessionKey = target.sessionKey;
-          const targetSessionId = readSessionId(event)
-            ?? currentSessionId
-            ?? store.sessionsByKey[targetSessionKey]?.sessionId
-            ?? null;
-          recoverFromSnapshot(
-            currentSource,
-            targetSessionKey,
-            targetSessionId,
-            String(event.payload.reason),
-            {
-              requestedSince: event.payload.requested_since,
-              resolvedSince: event.payload.resolved_since,
-              oldestAvailableSeq: event.payload.oldest_available_seq,
-              latestSeq: event.payload.latest_seq,
-              snapshotRequired: event.payload.snapshot_required,
-            },
-          );
-          return;
-        }
-        const resolvedLiveSessionId = readLiveSessionId(event) ?? currentLiveSessionId;
-        const targetSessionKey = resolveSessionEventTarget(
-          useSessionStore.getState(),
-          currentSessionKey,
-          event,
-          resolvedLiveSessionId,
-        ).sessionKey;
-        const wasInputEnabled = readCurrentInputEnabled(
-          event,
-          targetSessionKey,
-          resolvedLiveSessionId ?? "",
-        );
-        const applyResult = applyEvent(
-          targetSessionKey,
-          event,
-          resolvedLiveSessionId,
-        );
-        updateLiveSessionDebug(applyResult.sessionKey, {
-          cursor: useSessionStore.getState().sessionsByKey[applyResult.sessionKey]?.lastEventSeq ?? 0,
-          lastEvent: {
-            seq: event.seq,
-            type: event.type,
-            createdAt: event.created_at,
-            targetSessionKey: applyResult.sessionKey,
-            resolvedSessionId: readSessionId(event),
-            resolvedLiveSessionId,
-            applied: applyResult.applied,
-            applyReason: applyResult.reason,
-          },
+        handleLiveEvent(event, currentSource, {
+          currentSessionKey, currentSessionId, currentLiveSessionId, applyEvent,
+          recoverFromSnapshot, queryClient, seenFileMutationCallIds,
         });
-        if (applyResult.reloadRequired) {
-          const targetSessionId = readSessionId(event)
-            ?? currentSessionId
-            ?? useSessionStore.getState().sessionsByKey[applyResult.sessionKey]?.sessionId
-            ?? null;
-          recoverFromSnapshot(
-            currentSource,
-            applyResult.sessionKey,
-            targetSessionId,
-            applyResult.reason ?? "sequence-gap",
-            null,
-          );
-          return;
-        }
-        if (hasNewCompletedFileMutation(event, seenFileMutationCallIds)) {
-          void queryClient.invalidateQueries({ queryKey: [WORKSPACE_FILE_TREE_QUERY_PREFIX] });
-        }
-        if (shouldRefreshRunQueries(event, wasInputEnabled)) {
-          const sessionId = resolveSessionId(
-            event,
-            applyResult.sessionKey,
-            resolvedLiveSessionId ?? "",
-          );
-          if (sessionId) {
-            void queryClient.invalidateQueries({ queryKey: ["session-runs", sessionId] });
-          }
-          void queryClient.invalidateQueries({ queryKey: ["run-detail"] });
-        }
       };
 
       currentSource.onerror = () => {
@@ -298,6 +195,129 @@ export function useLiveSessionEvents(
       });
     };
   }, [applyEvent, queryClient, resetStreamState, sessionKey, liveSessionId, sessionId, setConnection]);
+}
+
+type StreamContext = {
+  currentSessionKey: string;
+  currentSessionId: string | null;
+  currentLiveSessionId: string;
+  applyEvent: ReturnType<typeof useSessionStore.getState>["applyEvent"];
+  queryClient: ReturnType<typeof useQueryClient>;
+  seenFileMutationCallIds: Set<string>;
+  recoverFromSnapshot: (
+    source: EventSource,
+    sessionKey: string,
+    sessionId: string | null,
+    reason: string,
+    recovery: Record<string, unknown> | null,
+  ) => void;
+};
+
+function refreshSnapshot(queryClient: StreamContext["queryClient"], targetSessionId: string | null) {
+  const invalidations = [
+    queryClient.invalidateQueries({ queryKey: ["sessions"] }),
+    queryClient.invalidateQueries({ queryKey: ["bootstrap"] }),
+    queryClient.invalidateQueries({ queryKey: ["run-detail"] }),
+  ];
+  if (targetSessionId) {
+    invalidations.push(
+      queryClient.invalidateQueries({ queryKey: ["session-runs", targetSessionId] }),
+    );
+  }
+  const snapshotFetch = targetSessionId
+    ? queryClient.fetchQuery({
+        queryKey: ["session", targetSessionId],
+        queryFn: () => fetchSessionDetail(targetSessionId),
+        staleTime: 0,
+      })
+    : Promise.resolve(null);
+  return Promise.all([...invalidations, snapshotFetch]);
+}
+
+function handleLiveEvent(event: WebEvent, currentSource: EventSource, context: StreamContext) {
+  const {
+    currentSessionKey, currentSessionId, currentLiveSessionId, applyEvent,
+    recoverFromSnapshot, queryClient, seenFileMutationCallIds,
+  } = context;
+  const resolvedLiveSessionId = readLiveSessionId(event) ?? currentLiveSessionId;
+  const store = useSessionStore.getState();
+  const targetSessionKey = resolveSessionEventTarget(
+    store, currentSessionKey, event, resolvedLiveSessionId,
+  ).sessionKey;
+  if (
+    event.type === "server.replay_incomplete"
+    && event.payload.snapshot_required === true
+  ) {
+    const targetSessionId = readSessionId(event)
+      ?? currentSessionId
+      ?? store.sessionsByKey[targetSessionKey]?.sessionId
+      ?? null;
+    recoverFromSnapshot(
+      currentSource,
+      targetSessionKey,
+      targetSessionId,
+      String(event.payload.reason),
+      {
+        requestedSince: event.payload.requested_since,
+        resolvedSince: event.payload.resolved_since,
+        oldestAvailableSeq: event.payload.oldest_available_seq,
+        latestSeq: event.payload.latest_seq,
+        snapshotRequired: event.payload.snapshot_required,
+      },
+    );
+    return;
+  }
+  const wasInputEnabled = readCurrentInputEnabled(
+    event,
+    targetSessionKey,
+    resolvedLiveSessionId,
+  );
+  const applyResult = applyEvent(
+    targetSessionKey,
+    event,
+    resolvedLiveSessionId,
+  );
+  updateLiveSessionDebug(applyResult.sessionKey, {
+    cursor: useSessionStore.getState().sessionsByKey[applyResult.sessionKey]?.lastEventSeq ?? 0,
+    lastEvent: {
+      seq: event.seq,
+      type: event.type,
+      createdAt: event.created_at,
+      targetSessionKey: applyResult.sessionKey,
+      resolvedSessionId: readSessionId(event),
+      resolvedLiveSessionId,
+      applied: applyResult.applied,
+      applyReason: applyResult.reason,
+    },
+  });
+  if (applyResult.reloadRequired) {
+    const targetSessionId = readSessionId(event)
+      ?? currentSessionId
+      ?? useSessionStore.getState().sessionsByKey[applyResult.sessionKey]?.sessionId
+      ?? null;
+    recoverFromSnapshot(
+      currentSource,
+      applyResult.sessionKey,
+      targetSessionId,
+      applyResult.reason ?? "sequence-gap",
+      null,
+    );
+    return;
+  }
+  if (hasNewCompletedFileMutation(event, seenFileMutationCallIds)) {
+    void queryClient.invalidateQueries({ queryKey: [WORKSPACE_FILE_TREE_QUERY_PREFIX] });
+  }
+  if (shouldRefreshRunQueries(event, wasInputEnabled)) {
+    const sessionId = resolveSessionId(
+      event,
+      applyResult.sessionKey,
+      resolvedLiveSessionId,
+    );
+    if (sessionId) {
+      void queryClient.invalidateQueries({ queryKey: ["session-runs", sessionId] });
+    }
+    void queryClient.invalidateQueries({ queryKey: ["run-detail"] });
+  }
 }
 
 /**

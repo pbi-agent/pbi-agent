@@ -165,10 +165,13 @@ class DefaultWebCommandTests(unittest.TestCase):
 
             agents_path = root_dir / "AGENTS.md"
             content = agents_path.read_text(encoding="utf-8")
+            created_names = sorted(path.name for path in root_dir.iterdir())
             agents_dir_created = (root_dir / ".agents").exists()
 
         self.assertEqual(rc, 0)
-        self.assertIn("Created AGENTS.md", stdout.getvalue())
+        self.assertEqual(created_names, ["AGENTS.md", "MEMORY.md", "TODO.md"])
+        for name in created_names:
+            self.assertIn(f"Created {name}", stdout.getvalue())
         self.assertTrue(content.startswith("# AGENTS.md"))
         self.assertFalse(agents_dir_created)
         mock_resolve_runtime.assert_not_called()

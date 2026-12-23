@@ -6,24 +6,17 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from pbi_agent import __version__
-from pbi_agent.auth.models import (
-    AUTH_FLOW_METHOD_BROWSER,
-    AUTH_FLOW_METHOD_DEVICE,
-    AUTH_MODE_API_KEY,
-    AUTH_MODE_CHATGPT_ACCOUNT,
-    AUTH_MODE_COPILOT_ACCOUNT,
-    AUTH_MODE_XAI_ACCOUNT,
-)
 from pbi_agent.config import (
-    OPENAI_REASONING_MODES,
     OPENAI_SERVICE_TIERS,
-    PROVIDER_KINDS,
     RUNTIME_PROVIDER_KINDS,
 )
 from pbi_agent.web.defaults import DEFAULT_WEB_PORT
 
-from .channels import add_channels_parser
+from .channels import CommandParserFactory, add_channels_parser
 from .doc import attach_doc_options
+from .parser_catalog import add_catalog_parsers
+from .parser_config import add_config_parser
+from .parser_workspace import add_workspace_parsers
 from .shared import DEFAULT_COMMAND, DEFAULT_SANDBOX_IMAGE
 
 
@@ -75,6 +68,68 @@ def build_parser() -> argparse.ArgumentParser:
         version=__version__,
         help="Show the current version and exit.",
     )
+    _add_provider_options(parser)
+    _add_model_options(parser)
+    _add_runtime_options(parser)
+    _add_diagnostics_options(parser)
+
+    subparsers = parser.add_subparsers(
+        dest="command",
+        required=False,
+        title="Commands",
+        metavar="<command>",
+    )
+
+    def add_command_parser(
+        name: str, help_text: str, *, aliases: Sequence[str] = ()
+    ) -> argparse.ArgumentParser:
+        return subparsers.add_parser(
+            name,
+            aliases=list(aliases),
+            prog=f"pbi-agent {name}",
+            description=help_text,
+            help=help_text,
+            formatter_class=CleanHelpFormatter,
+        )
+
+    _add_run_parser(add_command_parser)
+    init_parser = add_command_parser(
+        "init",
+        "Create starter AGENTS.md, TODO.md, and MEMORY.md files in the current workspace.",
+    )
+    init_parser.add_argument(
+        "--force",
+        "--overwrite",
+        dest="force",
+        action="store_true",
+        help="Overwrite an existing AGENTS.md. TODO.md and MEMORY.md are always kept.",
+    )
+
+    upgrade_parser = add_command_parser(
+        "upgrade",
+        "Upgrade pbi-agent to the latest PyPI release.",
+        aliases=["update"],
+    )
+    upgrade_parser.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "Only check for a newer version. Exits 0 when up to date, "
+            "100 when an update is available, 1 on error."
+        ),
+    )
+    _add_web_parser(add_command_parser)
+    _add_sandbox_parser(add_command_parser)
+    add_workspace_parsers(add_command_parser, formatter_class=CleanHelpFormatter)
+    add_channels_parser(add_command_parser, formatter_class=CleanHelpFormatter)
+    add_catalog_parsers(add_command_parser, formatter_class=CleanHelpFormatter)
+    add_config_parser(add_command_parser, formatter_class=CleanHelpFormatter)
+
+    attach_doc_options(parser)
+    return parser
+
+
+def _add_provider_options(parser: argparse.ArgumentParser) -> None:
     provider_group = parser.add_argument_group("Provider and API")
     provider_group.add_argument(
         "--provider",
@@ -143,6 +198,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override the generic OpenAI-compatible Chat Completions URL.",
     )
 
+
+def _add_model_options(parser: argparse.ArgumentParser) -> None:
     model_group = parser.add_argument_group("Model behavior")
     model_group.add_argument(
         "--profile-id",
@@ -185,6 +242,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="OpenAI service tier: auto, default, flex, or priority.",
     )
+
+
+def _add_runtime_options(parser: argparse.ArgumentParser) -> None:
     runtime_group = parser.add_argument_group("Runtime and resilience")
     runtime_group.add_argument(
         "--max-tool-workers",
@@ -226,6 +286,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Maximum characters per tool-result string in compaction prompts (default: 2000).",
     )
 
+
+def _add_diagnostics_options(parser: argparse.ArgumentParser) -> None:
     diagnostics_group = parser.add_argument_group("Diagnostics")
     diagnostics_group.add_argument(
         "--verbose",
@@ -251,25 +313,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="List discovered project sub-agents from .agents/agents/*.md and exit.",
     )
 
-    subparsers = parser.add_subparsers(
-        dest="command",
-        required=False,
-        title="Commands",
-        metavar="<command>",
-    )
 
-    def add_command_parser(
-        name: str, help_text: str, *, aliases: Sequence[str] = ()
-    ) -> argparse.ArgumentParser:
-        return subparsers.add_parser(
-            name,
-            aliases=list(aliases),
-            prog=f"pbi-agent {name}",
-            description=help_text,
-            help=help_text,
-            formatter_class=CleanHelpFormatter,
-        )
-
+def _add_run_parser(add_command_parser: CommandParserFactory) -> None:
     run_parser = add_command_parser("run", "Run a single prompt turn.")
     run_parser.add_argument("-p", "--prompt", required=True, help="User prompt.")
     run_parser.add_argument(
@@ -308,36 +353,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Comma-separated built-in tool names to allow for this run "
-            "(default: shell, read_media, sub_agent; optional: web_search, read_web_url)."
+            "(default: shell, read_media, sub_agent; "
+            "optional: web_search, read_web_url, browser_use)."
         ),
     )
 
-    init_parser = add_command_parser(
-        "init",
-        "Create a starter AGENTS.md in the current workspace.",
-    )
-    init_parser.add_argument(
-        "--force",
-        "--overwrite",
-        dest="force",
-        action="store_true",
-        help="Overwrite an existing AGENTS.md.",
-    )
 
-    upgrade_parser = add_command_parser(
-        "upgrade",
-        "Upgrade pbi-agent to the latest PyPI release.",
-        aliases=["update"],
-    )
-    upgrade_parser.add_argument(
-        "--check",
-        action="store_true",
-        help=(
-            "Only check for a newer version. Exits 0 when up to date, "
-            "100 when an update is available, 1 on error."
-        ),
-    )
-
+def _add_web_parser(add_command_parser: CommandParserFactory) -> None:
     web_parser = add_command_parser("web", "Serve the browser interface.")
     web_parser.add_argument(
         "--host",
@@ -373,6 +395,8 @@ def build_parser() -> argparse.ArgumentParser:
         help=argparse.SUPPRESS,
     )
 
+
+def _add_sandbox_parser(add_command_parser: CommandParserFactory) -> None:
     sandbox_parser = add_command_parser(
         "sandbox",
         "Run pbi-agent inside a Docker Desktop sandbox.",
@@ -423,6 +447,13 @@ def build_parser() -> argparse.ArgumentParser:
         dest="sandbox_command",
         metavar="<command>",
     )
+    _add_sandbox_web_parser(sandbox_subparsers)
+    _add_sandbox_run_parser(sandbox_subparsers)
+
+
+def _add_sandbox_web_parser(
+    sandbox_subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
     sandbox_web_parser = sandbox_subparsers.add_parser(
         "web",
         prog="pbi-agent sandbox web",
@@ -458,6 +489,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional public URL for reverse-proxy setups.",
     )
+
+
+def _add_sandbox_run_parser(
+    sandbox_subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
     sandbox_run_parser = sandbox_subparsers.add_parser(
         "run",
         prog="pbi-agent sandbox run",
@@ -498,716 +534,6 @@ def build_parser() -> argparse.ArgumentParser:
             "By default only the final response is printed."
         ),
     )
-
-    sessions_parser = add_command_parser(
-        "sessions", "List past sessions for the current directory."
-    )
-    sessions_parser.add_argument(
-        "--limit",
-        type=int,
-        default=20,
-        help="Maximum number of sessions to show (default: 20).",
-    )
-    sessions_parser.add_argument(
-        "--all-dirs",
-        action="store_true",
-        help="Show sessions from all directories, not just the current one.",
-    )
-
-    hooks_parser = add_command_parser(
-        "hooks",
-        "Inspect and review project/global command hooks.",
-    )
-    hooks_parser.add_argument(
-        "--project-dir",
-        type=Path,
-        default=Path("."),
-        help="Workspace directory for project hook discovery (default: current directory).",
-    )
-    hooks_parser.add_argument(
-        "--json",
-        dest="json_output",
-        action="store_true",
-        help="Print machine-readable hook status.",
-    )
-    hooks_subparsers = hooks_parser.add_subparsers(
-        dest="hooks_action",
-        metavar="<action>",
-    )
-    for action in ("trust", "enable", "disable"):
-        action_parser = hooks_subparsers.add_parser(
-            action,
-            prog=f"pbi-agent hooks {action}",
-            description=f"{action.title()} a discovered hook.",
-            help=f"{action.title()} a discovered hook.",
-            formatter_class=CleanHelpFormatter,
-        )
-        action_parser.add_argument("hook_key", help="Hook key from `pbi-agent hooks`.")
-        action_parser.add_argument(
-            "--project-dir",
-            type=Path,
-            default=Path("."),
-            help="Workspace directory for project hook discovery.",
-        )
-
-    kanban_parser = add_command_parser(
-        "kanban", "Manage Kanban board tasks for the current workspace."
-    )
-    kanban_subparsers = kanban_parser.add_subparsers(
-        dest="kanban_action",
-        required=True,
-        metavar="<action>",
-    )
-    kanban_create_parser = kanban_subparsers.add_parser(
-        "create",
-        prog="pbi-agent kanban create",
-        description="Create a Kanban task in the current workspace board.",
-        help="Create a Kanban task.",
-        formatter_class=CleanHelpFormatter,
-    )
-    kanban_create_parser.add_argument(
-        "--title",
-        required=True,
-        help="Task title shown on the Kanban card.",
-    )
-    kanban_create_parser.add_argument(
-        "--desc",
-        "--description",
-        "--prompt",
-        dest="desc",
-        required=True,
-        help="Task description/prompt to store on the card.",
-    )
-    kanban_create_parser.add_argument(
-        "--lane",
-        "--stage",
-        "--state",
-        dest="lane",
-        default=None,
-        help="Existing board stage by ID, name, or slugified name (default: first stage).",
-    )
-    kanban_create_parser.add_argument(
-        "--project-dir",
-        default=".",
-        help="Workspace-relative project directory for future task runs (default: current directory).",
-    )
-    kanban_create_parser.add_argument(
-        "--session-id",
-        default=None,
-        help="Optional existing session ID to associate with the task.",
-    )
-    kanban_create_parser.add_argument(
-        "--json",
-        dest="json_output",
-        action="store_true",
-        help="Print machine-readable JSON instead of a summary line.",
-    )
-
-    kanban_list_parser = kanban_subparsers.add_parser(
-        "list",
-        prog="pbi-agent kanban list",
-        description="List Kanban tasks in the current workspace board.",
-        help="List Kanban tasks.",
-        formatter_class=CleanHelpFormatter,
-    )
-    kanban_list_parser.add_argument(
-        "--stage",
-        "--lane",
-        "--state",
-        dest="stage",
-        default=None,
-        help="Only show tasks in an existing board stage by ID, name, or slugified name (default: all stages).",
-    )
-    kanban_list_parser.add_argument(
-        "--json",
-        dest="json_output",
-        action="store_true",
-        help="Print machine-readable JSON instead of task detail blocks.",
-    )
-
-    add_channels_parser(
-        add_command_parser,
-        formatter_class=CleanHelpFormatter,
-    )
-
-    skills_parser = add_command_parser(
-        "skills", "List or install project-scoped skills."
-    )
-    skills_subparsers = skills_parser.add_subparsers(
-        dest="skills_action",
-        required=True,
-        metavar="<action>",
-    )
-    skills_subparsers.add_parser(
-        "list",
-        prog="pbi-agent skills list",
-        description="List installed project skills from .agents/skills.",
-        help="List installed project skills.",
-        formatter_class=CleanHelpFormatter,
-    )
-    skills_enable_parser = skills_subparsers.add_parser(
-        "enable",
-        prog="pbi-agent skills enable",
-        description="Enable one or all installed project skills.",
-        help="Enable installed project skills.",
-        formatter_class=CleanHelpFormatter,
-    )
-    skills_enable_parser.add_argument("skill", nargs="?", default=None)
-    skills_enable_parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Enable all currently installed project skills.",
-    )
-    skills_disable_parser = skills_subparsers.add_parser(
-        "disable",
-        prog="pbi-agent skills disable",
-        description="Disable one or all installed project skills.",
-        help="Disable installed project skills.",
-        formatter_class=CleanHelpFormatter,
-    )
-    skills_disable_parser.add_argument("skill", nargs="?", default=None)
-    skills_disable_parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Disable all currently installed project skills.",
-    )
-    skills_add_parser = skills_subparsers.add_parser(
-        "add",
-        prog="pbi-agent skills add",
-        description=(
-            "Install a project skill bundle from the official catalog, a local "
-            "directory, or a GitHub repository."
-        ),
-        help="Install a project skill bundle.",
-        formatter_class=CleanHelpFormatter,
-    )
-    skills_add_parser.add_argument(
-        "source",
-        nargs="?",
-        default=None,
-        help=(
-            "Optional source. Omit to use the official pbi-agent/skills catalog. "
-            "Supports local paths, owner/repo, repository URLs, and tree URLs."
-        ),
-    )
-    skills_add_parser.add_argument(
-        "--skill",
-        default=None,
-        help="Select one skill from a multi-skill repository.",
-    )
-    skills_add_parser.add_argument(
-        "--list",
-        action="store_true",
-        help="List remote candidate skills without installing anything.",
-    )
-    skills_add_parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Replace an existing local project skill install.",
-    )
-
-    commands_parser = add_command_parser(
-        "commands", "List or install project-scoped commands."
-    )
-    commands_subparsers = commands_parser.add_subparsers(
-        dest="commands_action",
-        required=True,
-        metavar="<action>",
-    )
-    commands_subparsers.add_parser(
-        "list",
-        prog="pbi-agent commands list",
-        description="List installed project commands from .agents/commands.",
-        help="List installed project commands.",
-        formatter_class=CleanHelpFormatter,
-    )
-    commands_add_parser = commands_subparsers.add_parser(
-        "add",
-        prog="pbi-agent commands add",
-        description=(
-            "Install a project command from the official catalog, a local path, "
-            "or a GitHub repository."
-        ),
-        help="Install a project command.",
-        formatter_class=CleanHelpFormatter,
-    )
-    commands_add_parser.add_argument(
-        "source",
-        nargs="?",
-        default=None,
-        help=(
-            "Optional source. Omit to use the official pbi-agent/commands "
-            "catalog. Supports local paths, owner/repo, repository URLs, and "
-            "tree URLs."
-        ),
-    )
-    commands_add_parser.add_argument(
-        "--command",
-        dest="command_name",
-        default=None,
-        help="Select one command from a multi-command source.",
-    )
-    commands_add_parser.add_argument(
-        "--list",
-        action="store_true",
-        help="List remote candidate commands without installing anything.",
-    )
-    commands_add_parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Replace an existing local project command install.",
-    )
-
-    agents_parser = add_command_parser(
-        "agents", "List or install project-scoped sub-agents."
-    )
-    agents_subparsers = agents_parser.add_subparsers(
-        dest="agents_action",
-        required=True,
-        metavar="<action>",
-    )
-    agents_subparsers.add_parser(
-        "list",
-        prog="pbi-agent agents list",
-        description="List installed project agents from .agents/agents.",
-        help="List installed project agents.",
-        formatter_class=CleanHelpFormatter,
-    )
-    agents_add_parser = agents_subparsers.add_parser(
-        "add",
-        prog="pbi-agent agents add",
-        description=(
-            "Install a project agent from the official catalog, a local path, "
-            "or a GitHub repository."
-        ),
-        help="Install a project agent.",
-        formatter_class=CleanHelpFormatter,
-    )
-    agents_add_parser.add_argument(
-        "source",
-        nargs="?",
-        default=None,
-        help=(
-            "Optional source. Omit to use the official pbi-agent/agents "
-            "catalog. Supports local paths, owner/repo, repository URLs, and "
-            "tree URLs."
-        ),
-    )
-    agents_add_parser.add_argument(
-        "--agent",
-        dest="agent_name",
-        default=None,
-        help="Select one agent from a multi-agent source.",
-    )
-    agents_add_parser.add_argument(
-        "--list",
-        action="store_true",
-        help="List remote candidate agents without installing anything.",
-    )
-    agents_add_parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Replace an existing local project agent install.",
-    )
-
-    kits_parser = add_command_parser(
-        "kits",
-        "Install kits: packaged skills, commands, sub-agents, MCP servers, "
-        "and instructions.",
-    )
-    kits_subparsers = kits_parser.add_subparsers(
-        dest="kits_action",
-        required=True,
-        metavar="<action>",
-    )
-    kits_add_parser = kits_subparsers.add_parser(
-        "add",
-        prog="pbi-agent kits add",
-        description=(
-            "Copy a kit from the official catalog, a local directory, or a GitHub "
-            "repository into the current workspace: skills, commands, and "
-            "sub-agents into .agents/, MCP servers into .agents/mcp.json, and "
-            "instructions into AGENTS.md."
-        ),
-        help="Install a kit into the current workspace.",
-        formatter_class=CleanHelpFormatter,
-    )
-    kits_add_parser.add_argument(
-        "source",
-        nargs="?",
-        default=None,
-        help=(
-            "Optional source. Omit to use the official pbi-agent/kits catalog. "
-            "Supports local directories, owner/repo, repository URLs, and tree "
-            "URLs."
-        ),
-    )
-    kits_add_parser.add_argument(
-        "--kit",
-        default=None,
-        help="Select one kit from a catalog that holds several kits.",
-    )
-    kits_add_parser.add_argument(
-        "--list",
-        action="store_true",
-        help=(
-            "List the kits in a catalog, or show what one kit would install, "
-            "without writing anything."
-        ),
-    )
-    kits_add_parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Replace existing items that the kit also provides.",
-    )
-
-    config_parser = add_command_parser(
-        "config", "Manage saved providers and model profiles."
-    )
-    config_subparsers = config_parser.add_subparsers(
-        dest="config_scope",
-        required=True,
-        metavar="<scope>",
-    )
-
-    maintenance_parser = config_subparsers.add_parser(
-        "maintenance",
-        prog="pbi-agent config maintenance",
-        description="Manage daily maintenance settings.",
-        help="Manage maintenance settings.",
-        formatter_class=CleanHelpFormatter,
-    )
-    maintenance_actions = maintenance_parser.add_subparsers(
-        dest="config_action",
-        required=True,
-        metavar="<action>",
-    )
-    maintenance_actions.add_parser(
-        "show",
-        prog="pbi-agent config maintenance show",
-        description="Show maintenance settings.",
-        help="Show maintenance settings.",
-        formatter_class=CleanHelpFormatter,
-    )
-    maintenance_set = maintenance_actions.add_parser(
-        "set",
-        prog="pbi-agent config maintenance set",
-        description="Update maintenance settings.",
-        help="Update maintenance settings.",
-        formatter_class=CleanHelpFormatter,
-    )
-    maintenance_set.add_argument(
-        "--retention-days",
-        type=int,
-        required=True,
-        help="Days of log/session/upload data to retain (minimum: 1).",
-    )
-
-    providers_parser = config_subparsers.add_parser(
-        "providers",
-        prog="pbi-agent config providers",
-        description="Manage saved provider connection settings.",
-        help="Manage saved providers.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_actions = providers_parser.add_subparsers(
-        dest="config_action",
-        required=True,
-        metavar="<action>",
-    )
-    providers_actions.add_parser(
-        "list",
-        prog="pbi-agent config providers list",
-        description="List saved providers.",
-        help="List saved providers.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_create = providers_actions.add_parser(
-        "create",
-        prog="pbi-agent config providers create",
-        description="Create a saved provider.",
-        help="Create a saved provider.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_create.add_argument("--name", required=True, help="Display name.")
-    providers_create.add_argument(
-        "--id",
-        default=None,
-        help="Stable provider ID slug. Defaults to a slug derived from --name.",
-    )
-    providers_create.add_argument(
-        "--kind",
-        choices=list(PROVIDER_KINDS),
-        required=True,
-        help="Provider backend kind.",
-    )
-    providers_create.add_argument(
-        "--auth-mode",
-        choices=[
-            AUTH_MODE_API_KEY,
-            AUTH_MODE_CHATGPT_ACCOUNT,
-            AUTH_MODE_COPILOT_ACCOUNT,
-            AUTH_MODE_XAI_ACCOUNT,
-        ],
-        default=None,
-        help="Provider authentication mode.",
-    )
-    providers_create.add_argument("--api-key", dest="provider_api_key")
-    providers_create.add_argument("--api-key-env", default=None)
-    providers_create.add_argument("--responses-url")
-    providers_create.add_argument("--generic-api-url")
-    providers_create.add_argument("--google-cloud-project", default=None)
-    providers_create.add_argument(
-        "--google-cloud-location",
-        "--google-cloud-region",
-        dest="google_cloud_location",
-        default=None,
-    )
-
-    providers_update = providers_actions.add_parser(
-        "update",
-        prog="pbi-agent config providers update",
-        description="Update a saved provider.",
-        help="Update a saved provider.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_update.add_argument("provider_id", help="Provider ID.")
-    providers_update.add_argument("--name", default=None, help="Display name.")
-    providers_update.add_argument(
-        "--kind",
-        choices=list(PROVIDER_KINDS),
-        default=None,
-        help="Provider backend kind.",
-    )
-    providers_update.add_argument(
-        "--auth-mode",
-        choices=[
-            AUTH_MODE_API_KEY,
-            AUTH_MODE_CHATGPT_ACCOUNT,
-            AUTH_MODE_COPILOT_ACCOUNT,
-            AUTH_MODE_XAI_ACCOUNT,
-        ],
-        default=None,
-        help="Provider authentication mode.",
-    )
-    providers_update.add_argument("--api-key", dest="provider_api_key", default=None)
-    providers_update.add_argument("--api-key-env", default=None)
-    providers_update.add_argument("--responses-url", default=None)
-    providers_update.add_argument("--generic-api-url", default=None)
-    providers_update.add_argument("--google-cloud-project", default=None)
-    providers_update.add_argument(
-        "--google-cloud-location",
-        "--google-cloud-region",
-        dest="google_cloud_location",
-        default=None,
-    )
-
-    providers_delete = providers_actions.add_parser(
-        "delete",
-        prog="pbi-agent config providers delete",
-        description="Delete a saved provider.",
-        help="Delete a saved provider.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_delete.add_argument("provider_id", help="Provider ID.")
-
-    providers_auth_status = providers_actions.add_parser(
-        "auth-status",
-        prog="pbi-agent config providers auth-status",
-        description="Show stored auth session status for a provider.",
-        help="Show provider auth status.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_auth_status.add_argument("provider_id", help="Provider ID.")
-
-    providers_auth_login = providers_actions.add_parser(
-        "auth-login",
-        prog="pbi-agent config providers auth-login",
-        description="Run a built-in browser or device login flow for a provider.",
-        help="Run provider auth login flow.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_auth_login.add_argument("provider_id", help="Provider ID.")
-    providers_auth_login.add_argument(
-        "--method",
-        choices=[AUTH_FLOW_METHOD_BROWSER, AUTH_FLOW_METHOD_DEVICE],
-        default=None,
-        help="Built-in auth flow method to run.",
-    )
-
-    providers_auth_import = providers_actions.add_parser(
-        "auth-import",
-        prog="pbi-agent config providers auth-import",
-        description="Import an account session for a provider.",
-        help="Import provider auth session.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_auth_import.add_argument("provider_id", help="Provider ID.")
-    providers_auth_import.add_argument("--access-token", required=True)
-    providers_auth_import.add_argument("--refresh-token", default=None)
-    providers_auth_import.add_argument("--account-id", default=None)
-    providers_auth_import.add_argument("--email", default=None)
-    providers_auth_import.add_argument("--plan-type", default=None)
-    providers_auth_import.add_argument("--expires-at", type=int, default=None)
-    providers_auth_import.add_argument("--id-token", default=None)
-
-    providers_auth_refresh = providers_actions.add_parser(
-        "auth-refresh",
-        prog="pbi-agent config providers auth-refresh",
-        description="Refresh a stored account session for a provider.",
-        help="Refresh provider auth session.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_auth_refresh.add_argument("provider_id", help="Provider ID.")
-
-    providers_auth_logout = providers_actions.add_parser(
-        "auth-logout",
-        prog="pbi-agent config providers auth-logout",
-        description="Delete a stored account session for a provider.",
-        help="Delete provider auth session.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_auth_logout.add_argument("provider_id", help="Provider ID.")
-
-    providers_usage_limits = providers_actions.add_parser(
-        "usage-limits",
-        prog="pbi-agent config providers usage-limits",
-        description="Show subscription usage limits for a provider.",
-        help="Show provider usage limits.",
-        formatter_class=CleanHelpFormatter,
-    )
-    providers_usage_limits.add_argument("provider_id", help="Provider ID.")
-
-    profiles_parser = config_subparsers.add_parser(
-        "profiles",
-        prog="pbi-agent config profiles",
-        description="Manage saved model profiles.",
-        help="Manage saved model profiles.",
-        formatter_class=CleanHelpFormatter,
-    )
-    profiles_actions = profiles_parser.add_subparsers(
-        dest="config_action",
-        required=True,
-        metavar="<action>",
-    )
-    profiles_actions.add_parser(
-        "list",
-        prog="pbi-agent config profiles list",
-        description="List saved model profiles.",
-        help="List saved model profiles.",
-        formatter_class=CleanHelpFormatter,
-    )
-
-    def add_profile_options(
-        target: argparse.ArgumentParser,
-        *,
-        require_provider_id: bool,
-        allow_reasoning_mode_clear: bool = False,
-    ) -> None:
-        target.add_argument(
-            "--provider-id",
-            required=require_provider_id,
-            default=None,
-            help="Saved provider ID backing this profile.",
-        )
-        target.add_argument("--model", default=None, help="Main model.")
-        target.add_argument(
-            "--sub-agent-model",
-            dest="sub_agent_model",
-            default=None,
-            help="Sub-agent model override; omit to use the profile main model.",
-        )
-        target.add_argument(
-            "--reasoning-effort",
-            default=None,
-            help="Requested reasoning effort; provider-specific values are accepted.",
-        )
-        reasoning_mode_group = target.add_mutually_exclusive_group()
-        reasoning_mode_group.add_argument(
-            "--reasoning-mode",
-            choices=list(OPENAI_REASONING_MODES),
-            default=None,
-            help="OpenAI Responses reasoning mode.",
-        )
-        if allow_reasoning_mode_clear:
-            reasoning_mode_group.add_argument(
-                "--clear-reasoning-mode",
-                action="store_true",
-                help="Clear the saved OpenAI Responses reasoning mode.",
-            )
-        target.add_argument("--max-tokens", type=int, default=None)
-        target.add_argument(
-            "--service-tier",
-            choices=list(OPENAI_SERVICE_TIERS),
-            default=None,
-            help="OpenAI service tier.",
-        )
-        target.add_argument(
-            "--allowed-tools",
-            dest="allowed_tools",
-            default=None,
-            help=(
-                "Comma-separated built-in tool names to allow "
-                "(default: shell, read_media, sub_agent; optional: web_search, read_web_url)."
-            ),
-        )
-        target.add_argument("--max-tool-workers", type=int, default=None)
-        target.add_argument("--max-retries", type=int, default=None)
-        target.add_argument("--compact-threshold", type=int, default=None)
-        target.add_argument("--compact-tail-turns", type=int, default=None)
-        target.add_argument("--compact-preserve-recent-tokens", type=int, default=None)
-        target.add_argument("--compact-tool-output-max-chars", type=int, default=None)
-
-    profiles_create = profiles_actions.add_parser(
-        "create",
-        prog="pbi-agent config profiles create",
-        description="Create a saved model profile.",
-        help="Create a saved model profile.",
-        formatter_class=CleanHelpFormatter,
-    )
-    profiles_create.add_argument("--name", required=True, help="Display name.")
-    profiles_create.add_argument(
-        "--id",
-        default=None,
-        help="Stable model profile ID slug. Defaults to a slug derived from --name.",
-    )
-    add_profile_options(profiles_create, require_provider_id=True)
-
-    profiles_update = profiles_actions.add_parser(
-        "update",
-        prog="pbi-agent config profiles update",
-        description="Update a saved model profile.",
-        help="Update a saved model profile.",
-        formatter_class=CleanHelpFormatter,
-    )
-    profiles_update.add_argument("profile_id", help="Model profile ID.")
-    profiles_update.add_argument("--name", default=None, help="Display name.")
-    add_profile_options(
-        profiles_update,
-        require_provider_id=False,
-        allow_reasoning_mode_clear=True,
-    )
-
-    profiles_delete = profiles_actions.add_parser(
-        "delete",
-        prog="pbi-agent config profiles delete",
-        description="Delete a saved model profile.",
-        help="Delete a saved model profile.",
-        formatter_class=CleanHelpFormatter,
-    )
-    profiles_delete.add_argument("profile_id", help="Model profile ID.")
-
-    profiles_select = profiles_actions.add_parser(
-        "select",
-        prog="pbi-agent config profiles select",
-        description="Set the default saved model profile for CLI runs and the web UI.",
-        help="Select the default model profile.",
-        formatter_class=CleanHelpFormatter,
-    )
-    profiles_select.add_argument("profile_id", help="Model profile ID.")
-
-    attach_doc_options(parser)
-    return parser
 
 
 def _argv_with_default_command(  # pyright: ignore[reportUnusedFunction] - imported by CLI entrypoint and exported for compatibility

@@ -6,62 +6,64 @@ import time
 import pytest
 
 from pbi_agent.display.protocol import PendingUserQuestion, UserQuestionAnswer
-from pbi_agent.tools.ask_user import handle
 from pbi_agent.tools.availability import BUILTIN_TOOL_NAMES, CORE_TOOL_NAMES
+from pbi_agent.tools.interact import handle
 from pbi_agent.tools.registry import get_tool_specs
 from pbi_agent.tools.types import ToolContext
 from pbi_agent.web.display import WebDisplay
 
 
-def test_ask_user_tool_is_registered_but_excludable() -> None:
-    assert any(spec.name == "ask_user" for spec in get_tool_specs())
+def test_interact_tool_is_registered_but_excludable() -> None:
+    assert any(spec.name == "interact" for spec in get_tool_specs())
     assert all(
-        spec.name != "ask_user" for spec in get_tool_specs(excluded_names={"ask_user"})
+        spec.name != "interact" for spec in get_tool_specs(excluded_names={"interact"})
     )
 
 
-def test_ask_user_tool_is_optional_not_core() -> None:
-    assert "ask_user" in BUILTIN_TOOL_NAMES
-    assert "ask_user" not in CORE_TOOL_NAMES
+def test_interact_tool_is_optional_not_core() -> None:
+    assert "interact" in BUILTIN_TOOL_NAMES
+    assert "interact" not in CORE_TOOL_NAMES
 
 
-def test_ask_user_tool_returns_answers_without_selected_suggestion_index() -> None:
-    class AskingDisplay:
-        def ask_user_questions(
-            self, questions: list[PendingUserQuestion]
-        ) -> list[UserQuestionAnswer]:
-            return [
-                UserQuestionAnswer(
-                    question_id=questions[0].question_id,
-                    question=questions[0].question,
-                    answer="Use REST",
-                    custom=False,
-                )
-            ]
+def test_suggested_text_preserves_question_ids_not_submission_order(
+    monkeypatch,
+) -> None:
+    display = WebDisplay(publish_event=lambda *_: None)
 
+    def respond(questions):
+        assert questions[0].suggestions == ["REST", "WS", "SSE"]
+        return [
+            UserQuestionAnswer(
+                question_id=q.question_id,
+                question=q.question,
+                answer=q.suggestions[0],
+                custom=False,
+            )
+            for q in reversed(questions)
+        ]
+
+    monkeypatch.setattr(display, "ask_user_questions", respond)
     result = handle(
         {
-            "questions": [
+            "title": "Project",
+            "fields": [
                 {
-                    "question": "Which API style?",
-                    "suggestions": ["Use REST", "Use WS", "Use SSE"],
-                }
-            ]
+                    "id": "api",
+                    "kind": "text",
+                    "label": "API?",
+                    "options": ["REST", "WS", "SSE"],
+                },
+                {
+                    "id": "env",
+                    "kind": "text",
+                    "label": "Environment?",
+                    "options": ["Local", "Test", "Prod"],
+                },
+            ],
         },
-        ToolContext(display=AskingDisplay()),  # type: ignore[arg-type]
+        ToolContext(display=display),
     )
-
-    assert result == {
-        "responses": [
-            {
-                "question_id": "q_1",
-                "question": "Which API style?",
-                "answer": "Use REST",
-                "custom": False,
-            }
-        ]
-    }
-    assert "selected_suggestion_index" not in result["responses"][0]
+    assert result == {"status": "submitted", "values": {"api": "REST", "env": "Local"}}
 
 
 def test_web_display_asks_and_waits_for_question_response() -> None:

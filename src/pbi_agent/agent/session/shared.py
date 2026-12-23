@@ -6,11 +6,6 @@ from contextvars import ContextVar
 from dataclasses import replace
 from pathlib import Path
 
-from pbi_agent.agent.skill_discovery import extract_explicit_skill_names
-from pbi_agent.agent.sub_agent_discovery import extract_explicit_agent_names
-from pbi_agent.agent.system_prompt import (
-    get_system_prompt,
-)
 from pbi_agent.config import (
     CommandConfig,
     ResolvedRuntime,
@@ -25,6 +20,7 @@ from pbi_agent.providers.base import Provider
 from pbi_agent.providers.github_copilot_backend import (
     github_copilot_backend_for_model,
 )
+from pbi_agent.tools.availability import ATTENDED_TOOL_NAMES, UI_ONLY_TOOL_NAMES
 
 _log = logging.getLogger("pbi_agent.agent.session")
 _ACTIVE_MCP_TOOL_NAMES: ContextVar[frozenset[str]] = ContextVar(
@@ -39,7 +35,10 @@ RESUME_SESSION_PREFIX = "__resume_session__:"
 SUB_AGENT_MAX_REQUESTS = 400
 SUB_AGENT_MAX_ELAPSED_SECONDS = 1800.0
 SUB_AGENT_MAX_DEPTH = 2
-INTERACTIVE_ONLY_TOOLS = {"ask_user"}
+INTERACTIVE_ONLY_TOOLS = set(UI_ONLY_TOOL_NAMES)
+ATTENDED_TOOLS = set(ATTENDED_TOOL_NAMES)
+# These own the user or the desktop: nothing else may run beside them.
+SERIAL_TOOLS = INTERACTIVE_ONLY_TOOLS | ATTENDED_TOOLS
 SUB_AGENT_DISABLED_TOOLS = {"sub_agent"} | INTERACTIVE_ONLY_TOOLS
 SKILLS_COMMAND = "/skills"
 MCP_COMMAND = "/mcp"
@@ -79,7 +78,6 @@ COMPACTION_CONTINUATION_PROMPT = (
 )
 PROVIDER_INPUT_HISTORY_ITEM = "provider_input_item"
 OPENAI_RESPONSES_HISTORY_FORMAT = "openai_responses"
-REDACTED_INLINE_IMAGE_MARKER = "<redacted>"
 
 
 class SubAgentRunError(RuntimeError):
@@ -149,44 +147,16 @@ def _runtime_from_provider(provider: Provider) -> ResolvedRuntime:
     return _runtime_from_settings(provider.settings)
 
 
-def _extract_active_command(value: str) -> CommandConfig | None:
+def _extract_active_command(value: str, workspace: Path) -> CommandConfig | None:
     stripped = value.strip()
     if not stripped.startswith("/"):
         return None
     head = stripped.split(maxsplit=1)[0]
     try:
-        command = find_command_config_by_alias(head)
+        command = find_command_config_by_alias(head, workspace=workspace)
     except Exception:
         return None
     return command
-
-
-def _turn_instructions(
-    active_command_instructions: str | None,
-    *,
-    settings: Settings,
-    excluded_tools: set[str] | None = None,
-    cwd: Path | None = None,
-    user_input: str | None = None,
-    visible_skill_names: tuple[str, ...] | None = None,
-    visible_agent_names: tuple[str, ...] | None = None,
-    workspace_directory_key: str | None = None,
-    chat_interface: bool = False,
-) -> str | None:
-    if active_command_instructions is None:
-        return None
-    return get_system_prompt(
-        active_command_instructions=active_command_instructions,
-        settings=settings,
-        excluded_tools=excluded_tools,
-        cwd=cwd,
-        explicit_skill_names=extract_explicit_skill_names(user_input),
-        visible_skill_names=visible_skill_names,
-        explicit_agent_names=extract_explicit_agent_names(user_input),
-        visible_agent_names=visible_agent_names,
-        workspace_directory_key=workspace_directory_key,
-        chat_interface=chat_interface,
-    )
 
 
 def _settings_with_tool_availability(
@@ -212,6 +182,27 @@ def _agent_definition_declares_tool_availability(
 
 
 def _runtime_for_active_command(
+    base_runtime: ResolvedRuntime,
+    active_command: CommandConfig,
+) -> ResolvedRuntime:
+    runtime = _apply_active_command(base_runtime, active_command)
+    # Commands come from project files. They may drop desktop control, but only
+    # the user's own profile can turn it on.
+    granted = ATTENDED_TOOLS.intersection(base_runtime.settings.allowed_tools or ())
+    allowed = runtime.settings.allowed_tools
+    denied = ATTENDED_TOOLS.intersection(allowed or ()) - granted
+    if allowed is None or not denied:
+        return runtime
+    return replace(
+        runtime,
+        settings=_settings_with_tool_availability(
+            runtime.settings,
+            allowed_tools=tuple(name for name in allowed if name not in denied),
+        ),
+    )
+
+
+def _apply_active_command(
     base_runtime: ResolvedRuntime,
     active_command: CommandConfig,
 ) -> ResolvedRuntime:
@@ -303,7 +294,6 @@ coerce_runtime = _coerce_runtime
 runtime_from_settings = _runtime_from_settings
 runtime_from_provider = _runtime_from_provider
 extract_active_command = _extract_active_command
-turn_instructions = _turn_instructions
 settings_with_tool_availability = _settings_with_tool_availability
 agent_definition_declares_tool_availability = (
     _agent_definition_declares_tool_availability

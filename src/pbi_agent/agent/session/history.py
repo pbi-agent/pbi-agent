@@ -4,10 +4,21 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+from pbi_agent.agent.session import generic_history
+from pbi_agent.agent.session.history_anthropic import (
+    anthropic_history_items,
+    anthropic_turn_messages,
+)
+from pbi_agent.agent.session.history_images import (
+    mark_response_tool_images,
+    restore_input_images,
+    restore_tool_images,
+    tool_image_ids,
+)
+from pbi_agent.agent.session.session_prompt import message_as_sent
 from pbi_agent.agent.session.shared import (
     OPENAI_RESPONSES_HISTORY_FORMAT,
     PROVIDER_INPUT_HISTORY_ITEM,
-    REDACTED_INLINE_IMAGE_MARKER,
 )
 from pbi_agent.agent.session.shared import (
     log as _log,
@@ -24,6 +35,21 @@ from pbi_agent.providers.protocols.openai_responses import (
 )
 from pbi_agent.session_store import MessageImageAttachment, MessageRecord, SessionStore
 from pbi_agent.workspace_context import current_workspace_context
+
+# Keep the original history helper names available to callers.
+_completed_tool_exchange_call_ids = generic_history.completed_tool_exchange_call_ids
+_deduplicate_adjacent_history_items = generic_history.deduplicate_adjacent_history_items
+_tool_calls_from_response_payload = generic_history.tool_calls_from_response_payload
+_completed_generic_run_items = generic_history.completed_generic_run_items
+_filter_incomplete_tool_exchange_items = (
+    generic_history.filter_incomplete_tool_exchange_items
+)
+_generic_response_history_items = generic_history.generic_response_history_items
+_group_parallel_tool_results = generic_history.group_parallel_tool_results
+_group_response_tool_calls = generic_history.group_response_tool_calls
+_input_item_text = generic_history.input_item_text
+_interrupted_generic_run_items = generic_history.interrupted_generic_run_items
+_response_output_items = generic_history.response_output_items
 
 
 @dataclass(frozen=True, slots=True)
@@ -350,7 +376,7 @@ def _messages_for_provider_restore(
         ]
     while restored and restored[-1].role == "user" and not preserve_trailing_user:
         restored.pop()
-    return restored
+    return [message_as_sent(message) for message in restored]
 
 
 def _history_items_for_provider_restore(
@@ -370,10 +396,17 @@ def _history_items_for_provider_restore(
             include_completed_tools=include_completed_tools,
         )
         if response_history_items:
+            restore_tool_images(response_history_items)
             return response_history_items
-    return _message_tool_history_items_for_provider_restore(
-        store, session_id, messages, include_completed_tools=include_completed_tools
+    history_items = _message_tool_history_items_for_provider_restore(
+        store,
+        session_id,
+        messages,
+        provider=provider,
+        include_completed_tools=include_completed_tools,
     )
+    restore_tool_images(history_items)
+    return history_items
 
 
 def _needs_run_history_lookup(messages: list[MessageRecord]) -> bool:
@@ -432,19 +465,29 @@ def _message_tool_history_items_for_provider_restore(
     session_id: str,
     messages: list[MessageRecord],
     *,
+    provider: Provider | None = None,
     include_completed_tools: bool = True,
 ) -> list[dict[str, Any]]:
     history_items: list[dict[str, Any]] = []
     run_tool_histories = _tool_history_by_run(
-        store, session_id, after=_compaction_history_cutoff(messages)
+        store,
+        session_id,
+        after=_compaction_history_cutoff(messages),
+        provider=provider,
     )
     for turn_messages, run_history in _history_turns_for_messages(
         run_tool_histories, messages
     ):
-        history_items.extend(_message_history_items(turn_messages))
         if run_history is None:
+            history_items.extend(_message_history_items(turn_messages))
             continue
-        run, items, _intermediate_text, _user_inputs = run_history
+        run, items, exact_turn, _user_inputs = run_history
+        if include_completed_tools and (
+            exact_items := anthropic_history_items(exact_turn, turn_messages)
+        ):
+            history_items.extend(exact_items)
+            continue
+        history_items.extend(_message_history_items(turn_messages))
         if _is_unfinished_run(run, turn_messages):
             history_items.extend(
                 _interrupted_generic_run_items(run, turn_messages[0], items)
@@ -532,6 +575,10 @@ def _response_history_items_for_provider_restore(
         )
         if not turn_items:
             return []
+        run_events = sorted(
+            [*events, *completed_tool_results.values()], key=lambda event: event.id
+        )
+        mark_response_tool_images(turn_items, tool_image_ids(run, run_events, provider))
         history_items.extend(turn_items)
         used_response_history = True
 
@@ -761,8 +808,6 @@ def _response_history_items_for_run(
         else:
             delta_items = _new_input_delta(request_items, turn_items)
         failed_request_items = request_items if event.success == 0 else None
-        if _contains_redacted_inline_image(delta_items):
-            return []
         turn_items.extend(_clone_json_dict(item) for item in delta_items)
 
         response_items = (
@@ -785,7 +830,10 @@ def _response_history_items_for_run(
         item_batches.append((delta_items, response_items))
 
     completed_call_ids = _completed_response_tool_call_ids(item_batches)
-    for delta_items, response_items in item_batches:
+    for index, (delta_items, response_items) in enumerate(item_batches):
+        # Match retries against redacted traces before restoring image bytes.
+        if not restore_input_images(delta_items, user_message if index == 0 else None):
+            return []
         history_items.extend(
             _provider_input_history_items(
                 _filter_incomplete_response_tool_items(
@@ -913,23 +961,6 @@ def _input_item_matches_message(
     )
 
 
-def _input_item_text(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    text_parts: list[str] = []
-    for part in content:
-        if not isinstance(part, dict):
-            continue
-        part_type = str(part.get("type") or "")
-        if part_type in {"input_text", "output_text", "text"}:
-            text = part.get("text")
-            if isinstance(text, str):
-                text_parts.append(text)
-    return "".join(text_parts)
-
-
 def _parts_text(parts: Any) -> str:
     if not isinstance(parts, list):
         return ""
@@ -957,6 +988,10 @@ def _new_input_delta(
     normalized_existing = [
         _response_history_item_for_input(item) for item in existing_items
     ]
+    # Older stateless requests omitted assistant phases. Ignore only for matching.
+    for item in (*normalized_request, *normalized_existing):
+        if item.get("type") == "message":
+            item.pop("phase", None)
     if _json_item_sequence_startswith(normalized_request, normalized_existing):
         return [_clone_json_dict(item) for item in request_items[len(existing_items) :]]
     existing_start = _find_json_item_subsequence(
@@ -1059,19 +1094,6 @@ def _response_history_item_for_input(item: dict[str, Any]) -> dict[str, Any]:
     return response_history_item_for_input(item)
 
 
-def _contains_redacted_inline_image(value: Any) -> bool:
-    if isinstance(value, dict):
-        image_url = value.get("image_url")
-        if isinstance(image_url, str) and image_url.endswith(
-            f",{REDACTED_INLINE_IMAGE_MARKER}"
-        ):
-            return True
-        return any(_contains_redacted_inline_image(item) for item in value.values())
-    if isinstance(value, list):
-        return any(_contains_redacted_inline_image(item) for item in value)
-    return False
-
-
 def _clone_json_dict(item: dict[str, Any]) -> dict[str, Any]:
     cloned = _clone_json_value(item)
     return cloned if isinstance(cloned, dict) else dict(item)
@@ -1086,8 +1108,9 @@ def _tool_history_by_run(
     session_id: str,
     *,
     after: str | None = None,
-) -> list[tuple[Any, list[dict[str, Any]], str, list[_RunUserInput]]]:
-    histories: list[tuple[Any, list[dict[str, Any]], str, list[_RunUserInput]]] = []
+    provider: Provider | None = None,
+) -> list[tuple[Any, ...]]:
+    histories = []
     for run in store.list_run_sessions(session_id):
         if run.parent_run_session_id or run.agent_name not in {None, "main"}:
             continue
@@ -1095,8 +1118,8 @@ def _tool_history_by_run(
             continue
         run_items: list[dict[str, Any]] = []
         seen_calls: dict[str, dict[str, Any]] = {}
-        intermediate_parts: list[str] = []
         run_events = store.list_observability_events(run_session_id=run.run_session_id)
+        image_ids = tool_image_ids(run, run_events, provider)
         for event in run_events:
             if after is not None and event.timestamp <= after:
                 continue
@@ -1106,9 +1129,7 @@ def _tool_history_by_run(
                 )
                 response_items = _group_response_tool_calls(response_items)
                 for item in response_items:
-                    if item.get("type") == "intermediate_text":
-                        intermediate_parts.append(str(item.get("content") or ""))
-                    elif item.get("type") == "tool_call":
+                    if item.get("type") == "tool_call":
                         seen_calls[item["call_id"]] = item
                     elif item.get("type") == "tool_call_group":
                         for call in item.get("calls", []):
@@ -1134,6 +1155,7 @@ def _tool_history_by_run(
                         "output": _json_field(event.tool_output_json),
                         "is_error": event.success == 0,
                         "error_message": event.error_message,
+                        "image_upload_ids": image_ids.get(event.tool_call_id, []),
                         "kind": seen_calls[event.tool_call_id].get(
                             "kind",
                             "function",
@@ -1145,294 +1167,13 @@ def _tool_history_by_run(
             (
                 run,
                 _group_parallel_tool_results(run_items),
-                "\n\n".join(intermediate_parts),
+                None
+                if after is not None and run.started_at <= after
+                else anthropic_turn_messages(run, run_events, provider),
                 _run_user_inputs(run_events),
             )
         )
     return histories
-
-
-def _interrupted_generic_run_items(
-    run: Any,
-    user_message: MessageRecord | None,
-    items: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    restored: list[dict[str, Any]] = []
-    for index, item in enumerate(items):
-        if item.get("type") != "intermediate_text":
-            restored.append(item)
-            continue
-        content = str(item.get("content") or "")
-        if not content or user_message is None:
-            continue
-        restored.append(
-            {
-                "type": "message",
-                "message": MessageRecord(
-                    id=-(int(run.id) * 1000 + index + 1),
-                    session_id=user_message.session_id,
-                    role="assistant",
-                    content=content,
-                    created_at=run.started_at,
-                    provider_id=run.provider_id,
-                    profile_id=run.profile_id,
-                ),
-            }
-        )
-    return restored
-
-
-def _completed_generic_run_items(
-    items: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    return [item for item in items if item.get("type") != "intermediate_text"]
-
-
-def _filter_incomplete_tool_exchange_items(
-    items: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    completed_call_ids = _completed_tool_exchange_call_ids(items)
-    filtered: list[dict[str, Any]] = []
-    for item in items:
-        item_type = item.get("type")
-        if item_type == "tool_call":
-            if item.get("call_id") in completed_call_ids:
-                filtered.append(item)
-        elif item_type == "tool_call_group":
-            calls = [
-                call
-                for call in item.get("calls", [])
-                if isinstance(call, dict) and call.get("call_id") in completed_call_ids
-            ]
-            if calls:
-                filtered.append({**item, "calls": calls})
-        elif item_type == "tool_result":
-            if item.get("call_id") in completed_call_ids:
-                filtered.append(item)
-        else:
-            filtered.append(item)
-    return filtered
-
-
-def _completed_tool_exchange_call_ids(items: list[dict[str, Any]]) -> set[str]:
-    call_ids: set[str] = set()
-    result_ids: set[str] = set()
-    for item in items:
-        item_type = item.get("type")
-        if item_type == "tool_call":
-            if call_id := item.get("call_id"):
-                call_ids.add(str(call_id))
-        elif item_type == "tool_call_group":
-            for call in item.get("calls", []):
-                if isinstance(call, dict) and (call_id := call.get("call_id")):
-                    call_ids.add(str(call_id))
-        elif item_type == "tool_result":
-            if call_id := item.get("call_id"):
-                result_ids.add(str(call_id))
-    return call_ids & result_ids
-
-
-def _group_parallel_tool_results(
-    items: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    grouped: list[dict[str, Any]] = []
-    index = 0
-    while index < len(items):
-        item = items[index]
-        grouped.append(item)
-        index += 1
-        if item.get("type") != "tool_call_group":
-            continue
-
-        call_ids = {
-            call.get("call_id")
-            for call in item.get("calls", [])
-            if isinstance(call, dict) and call.get("call_id")
-        }
-        result_items: list[dict[str, Any]] = []
-        while (
-            index < len(items)
-            and items[index].get("type") == "tool_result"
-            and items[index].get("call_id") in call_ids
-        ):
-            result_items.append(items[index])
-            index += 1
-        if len(result_items) > 1:
-            grouped.append({"type": "tool_result_group", "results": result_items})
-        else:
-            grouped.extend(result_items)
-    return grouped
-
-
-def _tool_calls_from_response_payload(payload: Any) -> list[dict[str, Any]]:
-    if not isinstance(payload, dict):
-        return []
-    calls: list[dict[str, Any]] = []
-    for item in _response_output_items(payload):
-        if not isinstance(item, dict):
-            continue
-        item_type = item.get("type")
-        if item_type == "function" and isinstance(item.get("function"), dict):
-            function = item["function"]
-            item = {
-                "type": "function_call",
-                "call_id": item.get("id"),
-                "name": function.get("name"),
-                "arguments": function.get("arguments"),
-            }
-            item_type = "function_call"
-        if item_type in {"function_call", "custom_tool_call"}:
-            call_id = item.get("call_id") or item.get("id")
-            name = item.get("name")
-            arguments = item.get("arguments", item.get("input"))
-            if isinstance(arguments, str):
-                try:
-                    arguments = json.loads(arguments)
-                except json.JSONDecodeError:
-                    pass
-            if isinstance(call_id, str) and call_id:
-                calls.append(
-                    {
-                        "type": "tool_call",
-                        "call_id": call_id,
-                        "name": name if isinstance(name, str) else "",
-                        "arguments": arguments,
-                        "kind": (
-                            "custom" if item_type == "custom_tool_call" else "function"
-                        ),
-                    }
-                )
-    return calls
-
-
-def _generic_response_history_items(payload: Any) -> list[dict[str, Any]]:
-    if not isinstance(payload, dict):
-        return []
-    items: list[dict[str, Any]] = []
-    choices = payload.get("choices")
-    if isinstance(choices, list):
-        for choice in choices:
-            message = choice.get("message") if isinstance(choice, dict) else None
-            if not isinstance(message, dict):
-                continue
-            if text := _input_item_text(message.get("content")):
-                items.append({"type": "intermediate_text", "content": text})
-            items.extend(
-                _tool_calls_from_response_payload({"choices": [{"message": message}]})
-            )
-        return _deduplicate_adjacent_history_items(items)
-    raw_items = _response_output_items(payload)
-    for item in raw_items:
-        if not isinstance(item, dict):
-            continue
-        if item.get("type") in {"message", "model_output"}:
-            if text := _input_item_text(item.get("content")):
-                items.append({"type": "intermediate_text", "content": text})
-        items.extend(_tool_calls_from_response_payload({"output": [item]}))
-    content = payload.get("content")
-    if isinstance(content, list):
-        for block in content:
-            if not isinstance(block, dict):
-                continue
-            if block.get("type") == "text":
-                text = block.get("text")
-                if isinstance(text, str) and text:
-                    items.append({"type": "intermediate_text", "content": text})
-            elif block.get("type") == "tool_use":
-                call_id = block.get("id")
-                if isinstance(call_id, str) and call_id:
-                    items.append(
-                        {
-                            "type": "tool_call",
-                            "call_id": call_id,
-                            "name": str(block.get("name") or ""),
-                            "arguments": block.get("input"),
-                            "kind": "function",
-                        }
-                    )
-    candidates = payload.get("candidates")
-    if isinstance(candidates, list):
-        for candidate in candidates:
-            content = candidate.get("content") if isinstance(candidate, dict) else None
-            parts = content.get("parts") if isinstance(content, dict) else None
-            if not isinstance(parts, list):
-                continue
-            for part in parts:
-                if not isinstance(part, dict) or bool(part.get("thought")):
-                    continue
-                text = part.get("text")
-                if isinstance(text, str) and text:
-                    items.append({"type": "intermediate_text", "content": text})
-                function_call = part.get("functionCall")
-                if not isinstance(function_call, dict):
-                    function_call = part.get("function_call")
-                if isinstance(function_call, dict):
-                    call_id = function_call.get("id") or function_call.get("call_id")
-                    if isinstance(call_id, str) and call_id:
-                        items.append(
-                            {
-                                "type": "tool_call",
-                                "call_id": call_id,
-                                "name": str(function_call.get("name") or ""),
-                                "arguments": function_call.get("args") or {},
-                                "kind": "function",
-                            }
-                        )
-    return _deduplicate_adjacent_history_items(items)
-
-
-def _deduplicate_adjacent_history_items(
-    items: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    deduplicated: list[dict[str, Any]] = []
-    for item in items:
-        if deduplicated and item == deduplicated[-1]:
-            continue
-        deduplicated.append(item)
-    return deduplicated
-
-
-def _group_response_tool_calls(
-    items: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    grouped: list[dict[str, Any]] = []
-    index = 0
-    while index < len(items):
-        if items[index].get("type") != "tool_call":
-            grouped.append(items[index])
-            index += 1
-            continue
-        calls: list[dict[str, Any]] = []
-        while index < len(items) and items[index].get("type") == "tool_call":
-            calls.append(items[index])
-            index += 1
-        grouped.append(
-            calls[0] if len(calls) == 1 else {"type": "tool_call_group", "calls": calls}
-        )
-    return grouped
-
-
-def _response_output_items(payload: dict[str, Any]) -> list[Any]:
-    output = payload.get("output")
-    if isinstance(output, list):
-        return output
-    outputs = payload.get("outputs")
-    if isinstance(outputs, list):
-        return outputs
-    steps = payload.get("steps")
-    if isinstance(steps, list):
-        return [step for step in steps if isinstance(step, dict)]
-    choices = payload.get("choices")
-    if not isinstance(choices, list):
-        return []
-    items: list[Any] = []
-    for choice in choices:
-        if not isinstance(choice, dict):
-            continue
-        message = choice.get("message")
-        if isinstance(message, dict):
-            items.extend(message.get("tool_calls", []) or [])
-    return items
 
 
 def _json_field(value: str | None) -> Any:

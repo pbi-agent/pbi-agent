@@ -5,10 +5,10 @@ description: 'Refresh workspace prompt files and project catalogs in a live sess
 
 # Workspace Reload
 
-New one-shot runs and newly created sessions read the current workspace
-initialization files when their provider starts. A live session keeps its
-provider open between turns, so edits to workspace files are not applied to that
-active provider until you reload it.
+A session saves its system prompt on the first message and sends exactly that
+text for the rest of its life, even if you continue it days later. Providers can
+then reuse their prompt cache. Changes to workspace files, your profile, personal
+memory or the date apply to new sessions only, until you reload.
 
 Use the local session command:
 
@@ -17,7 +17,8 @@ Use the local session command:
 ```
 
 `/reload` does not call the model and is not stored as a user message. It
-refreshes the current live provider before the next model request by re-reading:
+builds a new system prompt for the next message, so that message is not served
+from the prompt cache. It re-reads:
 
 - `INSTRUCTIONS.md`
 - `AGENTS.md`

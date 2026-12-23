@@ -24,6 +24,7 @@ from rich.table import Table
 from pbi_agent.agents.project_installer import _discover_remote_agent_candidates
 from pbi_agent.commands.project_installer import _discover_remote_command_candidates
 from pbi_agent.config import ConfigError, slugify
+from pbi_agent.init_agents import init_todo_and_memory_files
 from pbi_agent.project_sources import (
     GitHubProjectSource,
     ProjectSourceError,
@@ -199,7 +200,8 @@ def install_kit(
     *source* is either a kit or a catalog holding kits under ``kits/<name>/``;
     *kit_name* selects one kit from a catalog. Existing skills, commands,
     agents, MCP servers, and a previously added instructions block are left
-    untouched unless *force* is set. With *dry_run*, the plan is returned
+    untouched unless *force* is set. Missing TODO.md and MEMORY.md files are
+    created from the ``init`` templates. With *dry_run*, the plan is returned
     without writing anything.
     """
 
@@ -252,6 +254,7 @@ def install_kit(
                 )
             for step in plan.steps:
                 step()
+            init_todo_and_memory_files(install_workspace)
 
     return KitInstallResult(
         name=resolved_name,

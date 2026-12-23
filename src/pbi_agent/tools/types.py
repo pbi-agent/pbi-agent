@@ -23,6 +23,8 @@ class ToolSpec:
     description: str
     parameters_schema: dict[str, Any] = field(default_factory=dict)
     is_destructive: bool = False
+    # Calls in one batch run in the order given, and a failure skips the rest.
+    ordered: bool = False
     prompt_usage: str | None = None
     # Renders the handler payload as model-facing text; ``None`` uses the
     # generic renderer in ``pbi_agent.tools.model_output``.
@@ -67,6 +69,18 @@ class ToolContext:
     # is killed instead of handed to the model's background tasks.
     background_handoff: bool = True
 
+    def interrupted(self) -> bool:
+        """Whether the user stopped the turn or this one call."""
+        display = self.display
+        if display is None:
+            return False
+        if display.interrupt_requested():
+            return True
+        checker = getattr(display, "tool_interrupt_requested", None)
+        return bool(
+            self.tool_call_id and callable(checker) and checker(self.tool_call_id)
+        )
+
 
 @dataclass(slots=True)
 class ToolResult:
@@ -75,6 +89,8 @@ class ToolResult:
     output: str
     is_error: bool = False
     attachments: list[ImageAttachment] = field(default_factory=list)
+    # Where each attachment is stored, or "" when it could not be saved.
+    image_upload_ids: list[str] = field(default_factory=list)
     display_metadata: dict[str, Any] = field(default_factory=dict)
     # Structured envelope (``{"ok", "result"}`` or ``{"ok", "error", "tool"}``)
     # kept for display renderers and hooks; never sent to the model.

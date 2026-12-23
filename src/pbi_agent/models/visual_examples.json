@@ -1,0 +1,167 @@
+{
+  "changes": {
+    "kind": "changes",
+    "label": "New reply",
+    "items": [
+      {
+        "title": "Prompt",
+        "before": "Moves up",
+        "after": "Stays anchored",
+        "status": "improvement",
+        "impact": "Easier to keep reading"
+      }
+    ]
+  },
+  "preview": {
+    "kind": "preview",
+    "label": "Reply arrives",
+    "rows": [
+      [
+        "Send",
+        "History\nHistory\nPrompt",
+        "Prompt\n\n"
+      ],
+      [
+        "Stream",
+        "History\nPrompt\nReply",
+        "Prompt\nReply\n"
+      ]
+    ]
+  },
+  "prompt": {
+    "kind": "kpi",
+    "label": "Passed",
+    "value": 42,
+    "trend": 12,
+    "good_trend": "up"
+  },
+  "layout": {
+    "layout": "tabs",
+    "columns": 2,
+    "fields": [
+      {
+        "kind": "metric",
+        "group": "Overview",
+        "label": "Tests",
+        "value": 42
+      },
+      {
+        "kind": "progress",
+        "group": "Overview",
+        "label": "Coverage",
+        "value": 85
+      },
+      {
+        "kind": "note",
+        "group": "Details",
+        "label": "Scope",
+        "value": "Unit tests"
+      },
+      {
+        "kind": "table",
+        "group": "Details",
+        "label": "Suites",
+        "headers": [
+          "Name"
+        ],
+        "rows": [
+          [
+            "API"
+          ],
+          [
+            "UI"
+          ]
+        ]
+      }
+    ]
+  },
+  "display": {
+    "columns": 2,
+    "fields": [
+      {
+        "kind": "line",
+        "label": "Latency (ms)",
+        "rows": [
+          [
+            "Mon",
+            10,
+            15
+          ],
+          [
+            "Tue",
+            20,
+            15
+          ]
+        ],
+        "options": [
+          "Actual",
+          "Target"
+        ]
+      },
+      {
+        "kind": "bar",
+        "label": "Tests",
+        "rows": [
+          [
+            "API",
+            20
+          ],
+          [
+            "UI",
+            10
+          ]
+        ]
+      },
+      {
+        "kind": "donut",
+        "label": "Cost ($)",
+        "rows": [
+          [
+            "API",
+            20
+          ],
+          [
+            "UI",
+            10
+          ]
+        ]
+      },
+      {
+        "kind": "cards",
+        "label": "Approach",
+        "recommended": "a",
+        "rows": [
+          [
+            "a",
+            "Reuse",
+            "Less work"
+          ],
+          [
+            "b",
+            "Rewrite",
+            "More control"
+          ]
+        ]
+      },
+      {
+        "kind": "steps",
+        "label": "Release",
+        "items": [
+          {
+            "title": "Run tests",
+            "status": "done"
+          },
+          {
+            "title": "Publish",
+            "status": "active",
+            "detail": "Uploading"
+          },
+          {
+            "title": "Announce",
+            "status": "pending"
+          }
+        ]
+      }
+    ]
+  }
+}

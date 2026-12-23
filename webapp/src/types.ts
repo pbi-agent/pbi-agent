@@ -1,4 +1,5 @@
 import type {
+  InteractionForm,
   DailyBucketModel,
   AgentCandidateViewModel,
   AgentCandidatesResponse,
@@ -28,6 +29,7 @@ import type {
   SseControlEventModel,
   SseEventModel,
   TokenUsagePayloadModel,
+  ComputerConfigModel,
   UserProfileConfigModel,
 } from "./api-types.generated";
 
@@ -148,6 +150,7 @@ export type PendingUserQuestion = {
 export type PendingUserQuestions = {
   prompt_id: string;
   questions: PendingUserQuestion[];
+  form?: InteractionForm | null;
 };
 
 export type QueuedFollowUp = QueuedFollowUpModel;
@@ -677,6 +680,7 @@ export type ConfigBootstrapPayload = {
   stt_provider_id: string | null;
   prompt_enhancement_profile_id: string | null;
   maintenance: MaintenanceConfig;
+  computer: ComputerConfig;
   config_revision: string;
   options: ConfigOptions;
 };
@@ -684,6 +688,8 @@ export type ConfigBootstrapPayload = {
 export type MaintenanceConfig = {
   retention_days: number;
 };
+
+export type ComputerConfig = ComputerConfigModel;
 
 export type UserProfile = UserProfileConfigModel;
 

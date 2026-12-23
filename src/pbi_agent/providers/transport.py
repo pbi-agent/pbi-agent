@@ -20,6 +20,7 @@ from pbi_agent.config import Settings
 from pbi_agent.display.protocol import DisplayProtocol
 from pbi_agent.models.messages import CompletedResponse
 from pbi_agent.providers import retry as provider_retry
+from pbi_agent.providers.streaming import StreamError, StreamParser, read_response
 from pbi_agent.providers.wait_messages import waiting_message_for_input
 
 if TYPE_CHECKING:
@@ -73,6 +74,7 @@ class JsonRequestSpec:
     wait_input: str | list[dict[str, Any]]
     timeout: float
     error_policy: JsonErrorPolicy
+    stream_parser: StreamParser
     trace_request_payload: dict[str, Any] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     sleep: Callable[[float], None] = time.sleep
@@ -104,6 +106,8 @@ class JsonModelTransport:
             if attempt > 0:
                 display.retry_notice(attempt, retry_notice_max_retries)
 
+            preview = getattr(display, "render_assistant_delta", None)
+            keep_preview = False
             req_start = time.perf_counter()
             try:
                 req = urllib.request.Request(
@@ -113,7 +117,9 @@ class JsonModelTransport:
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=spec.timeout) as resp:
-                    response_json = json.loads(resp.read().decode("utf-8"))
+                    response_json = read_response(
+                        resp, spec.stream_parser, preview or (lambda _: None)
+                    )
 
                 if semantic_validator is not None:
                     try:
@@ -167,6 +173,7 @@ class JsonModelTransport:
                     metadata={"attempt": attempt + 1, **spec.metadata},
                 )
                 display.wait_stop()
+                keep_preview = bool(result.text or result.assistant_messages)
                 return result
             except urllib.error.HTTPError as exc:
                 error_body = provider_retry.read_error_body(exc)
@@ -186,65 +193,20 @@ class JsonModelTransport:
                     metadata={"attempt": attempt + 1, **spec.metadata},
                 )
 
-                if exc.code == 429:
-                    if not provider_retry.should_retry_rate_limit(error_payload):
-                        display.wait_stop()
-                        raise RuntimeError(api_error) from exc
-                    if attempt >= rate_limit_max_retries:
-                        display.wait_stop()
-                        raise RuntimeError(
-                            spec.error_policy.format_error(
-                                f"{spec.error_policy.rate_limit_exhausted_label} "
-                                f"after {rate_limit_max_retries + 1} attempts",
-                                error_payload,
-                            )
-                        ) from exc
-                    wait = provider_retry.retry_after_seconds(exc, attempt)
-                    retry_notice_max_retries = rate_limit_max_retries
-                    display.rate_limit_notice(
-                        wait_seconds=wait,
-                        attempt=attempt + 1,
-                        max_retries=rate_limit_max_retries,
+                if exc.code == 429 or provider_retry.is_overload_http_status(exc.code):
+                    retry_notice_max_retries = (
+                        rate_limit_max_retries if exc.code == 429 else max_retries
                     )
-                    self._trace_retry(
-                        spec=spec,
+                    self._wait_for_retry(
+                        spec,
+                        exc,
+                        display=display,
                         tracer=tracer,
-                        status_code=exc.code,
-                        error_message=api_error,
-                        attempt=attempt + 1,
-                        max_retries=rate_limit_max_retries,
-                        metadata={"retryable": True},
+                        api_error=api_error,
+                        error_payload=error_payload,
+                        attempt=attempt,
+                        limit=retry_notice_max_retries,
                     )
-                    spec.sleep(wait)
-                    continue
-
-                if provider_retry.is_overload_http_status(exc.code):
-                    if attempt >= max_retries:
-                        display.wait_stop()
-                        raise RuntimeError(
-                            spec.error_policy.format_error(
-                                f"{spec.error_policy.overload_exhausted_label} "
-                                f"after {max_retries + 1} attempts",
-                                error_payload,
-                            )
-                        ) from exc
-                    wait = provider_retry.retry_after_seconds(exc, attempt)
-                    retry_notice_max_retries = max_retries
-                    display.overload_notice(
-                        wait_seconds=wait,
-                        attempt=attempt + 1,
-                        max_retries=max_retries,
-                    )
-                    self._trace_retry(
-                        spec=spec,
-                        tracer=tracer,
-                        status_code=exc.code,
-                        error_message=api_error,
-                        attempt=attempt + 1,
-                        max_retries=max_retries,
-                        metadata={"retryable": True, "overloaded": True},
-                    )
-                    spec.sleep(wait)
                     continue
 
                 if provider_retry.is_retryable_http_status(exc.code):
@@ -301,6 +263,12 @@ class JsonModelTransport:
                     metadata={"retryable": True},
                 )
                 continue
+            except StreamError:
+                display.wait_stop()
+                raise
+            finally:
+                if preview and not keep_preview:
+                    preview(None)
 
         display.wait_stop()
         if last_error is not None:
@@ -310,6 +278,50 @@ class JsonModelTransport:
                 f"after {max_retries + 1} attempts: {last_error}"
             ) from last_error
         raise RuntimeError(f"{spec.error_policy.request_failed_label} after retries.")
+
+    def _wait_for_retry(
+        self,
+        spec: JsonRequestSpec,
+        exc: urllib.error.HTTPError,
+        *,
+        display: DisplayProtocol,
+        tracer: RunTracer | None,
+        api_error: str,
+        error_payload: dict[str, Any],
+        attempt: int,
+        limit: int,
+    ) -> None:
+        rate_limited = exc.code == 429
+        if rate_limited and not provider_retry.should_retry_rate_limit(error_payload):
+            display.wait_stop()
+            raise RuntimeError(api_error) from exc
+        if attempt >= limit:
+            display.wait_stop()
+            label = (
+                spec.error_policy.rate_limit_exhausted_label
+                if rate_limited
+                else spec.error_policy.overload_exhausted_label
+            )
+            raise RuntimeError(
+                spec.error_policy.format_error(
+                    f"{label} after {limit + 1} attempts", error_payload
+                )
+            ) from exc
+        wait = provider_retry.retry_after_seconds(exc, attempt)
+        notice = display.rate_limit_notice if rate_limited else display.overload_notice
+        notice(wait_seconds=wait, attempt=attempt + 1, max_retries=limit)
+        self._trace_retry(
+            spec=spec,
+            tracer=tracer,
+            status_code=exc.code,
+            error_message=api_error,
+            attempt=attempt + 1,
+            max_retries=limit,
+            metadata={"retryable": True}
+            if rate_limited
+            else {"retryable": True, "overloaded": True},
+        )
+        spec.sleep(wait)
 
     def _trace_call(
         self,

@@ -12,6 +12,11 @@ describe("ToolImageGallery", () => {
     expect(options[0].querySelector("img")?.getAttribute("src")).toBe("/api/files/image?path=img%2F0.png");
   });
 
+  it("contains overflow even when fewer than five thumbnails exceed the available width", () => {
+    render(<ToolImageGallery images={images.slice(0, 3)} />);
+    expect(screen.getByRole("listbox")).toHaveClass("overflow-x-auto");
+  });
+
   it("moves selection with arrow keys", () => {
     render(<ToolImageGallery images={images} />);
     const list = screen.getByRole("listbox");

@@ -2,6 +2,7 @@ import {
   Children,
   createContext,
   isValidElement,
+  memo,
   useContext,
   useMemo,
   type ReactElement,
@@ -88,7 +89,7 @@ function languageFromCodeClass(className: string | undefined): string | undefine
   return undefined;
 }
 
-function codeFenceFromPreChildren(children: ReactNode): {
+export function codeFenceFromPreChildren(children: ReactNode): {
   language?: string;
   text: string;
 } {
@@ -264,14 +265,16 @@ function RunInTerminalButton({ command }: { command: string }) {
   );
 }
 
-function MarkdownCodeSnippet({
+export function MarkdownCodeSnippet({
   language,
   text,
+  streaming = false,
 }: {
   language?: string;
   text: string;
+  streaming?: boolean;
 }) {
-  const source = <CodeBlock value={text} language={language} variant="markdown" />;
+  const source = <CodeBlock value={text} language={streaming ? undefined : language} variant="markdown" />;
   const languageLabel = language ?? "text";
   const runnable = language !== undefined && SHELL_SNIPPET_LANGUAGES.has(language);
   return (
@@ -297,7 +300,7 @@ function MarkdownCodeSnippet({
             </div>
           ) : null}
         </div>
-        {language === "mermaid" ? <MermaidDiagram text={text}>{source}</MermaidDiagram> : source}
+        {!streaming && language === "mermaid" ? <MermaidDiagram text={text}>{source}</MermaidDiagram> : source}
       </div>
     </CopyableSnippet>
   );
@@ -311,6 +314,17 @@ const FILE_LINE_HREF = /^[^/:?#\s]*\.[^/:?#\s]*:\d+(?:-\d+|:\d+)?(?:[?#].*)?$/;
 
 function markdownUrlTransform(url: string): string {
   return FILE_LINE_HREF.test(url) ? url : defaultUrlTransform(url);
+}
+
+export function MarkdownLink({ children, href, title }: { children?: ReactNode; href?: string; title?: string }) {
+  const external = href !== undefined && /^(?:https?:)?\/\//i.test(href);
+  return (
+    <a href={href} title={title} target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer" : undefined}
+      className="text-primary underline underline-offset-2 transition-colors hover:text-primary/80">
+      {children}
+    </a>
+  );
 }
 
 const baseMarkdownComponents: Components = {
@@ -329,20 +343,7 @@ const baseMarkdownComponents: Components = {
   h4({ children }) {
     return <h4 className="mt-4 mb-2 text-sm font-semibold first:mt-0">{children}</h4>;
   },
-  a({ children, href, title }) {
-    const opensNewTab = href !== undefined && /^(?:https?:)?\/\//i.test(href);
-    return (
-      <a
-        href={href}
-        title={title}
-        target={opensNewTab ? "_blank" : undefined}
-        rel={opensNewTab ? "noopener noreferrer" : undefined}
-        className="text-primary underline underline-offset-2 transition-colors hover:text-primary/80"
-      >
-        {children}
-      </a>
-    );
-  },
+  a: MarkdownLink,
   ul({ children }) {
     return <ul className="mt-2 mb-3 list-disc pl-5">{children}</ul>;
   },
@@ -450,7 +451,7 @@ const copyableMarkdownComponents: Components = {
 
 const GFM_PLUGINS: PluggableList = [remarkGfm];
 
-export function MarkdownContent({
+export const MarkdownContent = memo(function MarkdownContent({
   content,
   copyable = false,
   remarkPlugins,
@@ -477,4 +478,4 @@ export function MarkdownContent({
       {content}
     </ReactMarkdown>
   );
-}
+});

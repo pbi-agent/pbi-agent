@@ -8,7 +8,7 @@
   --text-shimmer-angle: 90deg;
   --text-shimmer-spread: 5.2ch;
   --text-shimmer-size: 360%;
-  --text-shimmer-base-color: currentColor;
+  --text-shimmer-base-color: var(--muted-foreground);
   --text-shimmer-peak-color: var(--foreground);
   --text-shimmer-sweep: linear-gradient(
     var(--text-shimmer-angle),
@@ -101,14 +101,30 @@
   }
 }
 
-[data-component="tool-count-summary"] {
+[data-component="tool-count-summary"],
+[data-component="working-summary"] {
   display: inline-flex;
   align-items: baseline;
 }
 
-[data-component="working-summary"] {
-  display: inline-flex;
-  align-items: baseline;
+/* Use plain inline counts in narrow headers so the ellipsis hides entire digits. */
+@container work (width < 28rem) {
+  [data-work-run-header] [data-component="working-summary"] {
+    display: block;
+  }
+
+  [data-work-run-header] :is([data-component="tool-count-summary"], [data-slot="tool-count-summary-item"], [data-component="tool-count-label"], [data-component="animated-number"], [data-slot="tool-count-label-space"]) {
+    display: inline;
+    position: static;
+  }
+
+  [data-work-run-header] [data-slot="animated-number-value"] {
+    display: none;
+  }
+
+  [data-work-run-header] [data-component="animated-number"]:has([data-animating="true"]) > [data-slot="animated-number-label"] {
+    color: inherit;
+  }
 }
 
 [data-slot="tool-count-summary-item"],
@@ -247,3 +263,48 @@
   }
 }
 
+
+/* The split library sizes siblings with complementary flex-grow percentages.
+   Match the app sidebar's Tailwind transition, except during manual resizing. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-session-split]:not(:has(> [data-separator="active"])) > [data-panel] {
+    transition: flex-grow var(--default-transition-duration) var(--default-transition-timing-function);
+  }
+
+  [data-session-split="closed"] > #session-main {
+    flex-grow: 100 !important;
+  }
+
+  [data-session-split="closed"] > #session-files {
+    flex-grow: 0 !important;
+  }
+
+  @starting-style {
+    [data-session-split] > #session-files {
+      flex-grow: 0 !important;
+    }
+  }
+}
+
+/* The default span leading adds a pixel per desktop line relative to the textarea. */
+[data-component="composer-highlights"] > span {
+  line-height: inherit;
+}
+
+/* Constrain the five-row trace to the space left by the composer and panels. */
+[data-session-scroll-area] {
+  container-type: size;
+}
+
+[data-working-items]:not([data-fully-expanded]) {
+  max-height: min(11rem, 60cqh);
+}
+
+/* Give open tools room for both the command and its output. */
+[data-session-scroll-area] [data-working-items]:not([data-fully-expanded]):has([data-working-trigger="tool"][aria-expanded="true"]) {
+  max-height: 85cqh;
+}
+
+[data-session-scroll-area] [data-working-items] [data-tool-section] [data-code-block] {
+  max-height: 60cqh;
+}

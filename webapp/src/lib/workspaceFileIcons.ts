@@ -1,26 +1,13 @@
-import materialIconTheme from "material-icon-theme/dist/material-icons.json";
-
-type IconDefinition = {
-  iconPath: string;
-};
-
-type IconManifest = {
-  iconDefinitions: Record<string, IconDefinition | undefined>;
-  fileNames: Record<string, string | undefined>;
-  fileExtensions: Record<string, string | undefined>;
-  folderNames: Record<string, string | undefined>;
-  folderNamesExpanded: Record<string, string | undefined>;
-  file: string;
-  folder: string;
-  folderExpanded: string;
-};
+import {
+  file, fileExtensions, fileNames, folder, folderExpanded, folderNames, iconDefinitions,
+} from "material-icon-theme/dist/material-icons.json";
 
 export type WorkspaceTreeIcon = {
   iconName: string;
   url: string;
 };
 
-const manifest = materialIconTheme as IconManifest;
+const icons: Record<string, { iconPath: string } | undefined> = iconDefinitions;
 // These dependency SVGs have byte-identical contents. If all copies are emitted,
 // Rolldown can choose either original file name for the shared output asset,
 // which cascades into unstable chunk hashes.
@@ -52,17 +39,17 @@ for (const [aliasFileName, canonicalFileName] of duplicateIconFileAliases) {
 
 export function getWorkspaceFileIcon(
   path: string,
-  fallbackIconName = manifest.file || "file",
+  fallbackIconName = file || "file",
 ): WorkspaceTreeIcon {
   const normalizedPath = normalizePath(path);
   const fileName = getBaseName(normalizedPath);
   const iconName =
-    findAssociation(manifest.fileNames, [
+    findAssociation(fileNames, [
       ...pathSuffixCandidates(normalizedPath),
       fileName,
       fileName.toLowerCase(),
     ])
-    ?? findAssociation(manifest.fileExtensions, extensionCandidates(fileName));
+    ?? findAssociation(fileExtensions, extensionCandidates(fileName));
   return resolveIcon(iconName, fallbackIconName);
 }
 
@@ -72,16 +59,16 @@ export function getWorkspaceFolderIcon(
 ): WorkspaceTreeIcon {
   const normalizedPath = normalizePath(path);
   const folderName = getBaseName(normalizedPath);
-  const associations = expanded ? manifest.folderNamesExpanded : manifest.folderNames;
   const defaultIcon = expanded
-    ? manifest.folderExpanded || "folder-open"
-    : manifest.folder || "folder";
-  const iconName = findAssociation(associations, [
+    ? folderExpanded || "folder-open"
+    : folder || "folder";
+  const iconName = findAssociation(folderNames, [
     ...pathSuffixCandidates(normalizedPath),
     folderName,
     folderName.toLowerCase(),
   ]);
-  return resolveIcon(iconName, defaultIcon);
+  // The theme uses the same folder associations with an -open suffix.
+  return resolveIcon(expanded && iconName ? `${iconName}-open` : iconName, defaultIcon);
 }
 
 function resolveIcon(
@@ -97,7 +84,7 @@ function resolveIcon(
 }
 
 function materialIconUrl(iconName: string): string | null {
-  const iconPath = manifest.iconDefinitions[iconName]?.iconPath;
+  const iconPath = icons[iconName]?.iconPath;
   if (!iconPath) return null;
   const fileName = iconPath.split("/").at(-1);
   if (!fileName) return null;

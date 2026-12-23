@@ -2,8 +2,13 @@
   "name": "pbi-agent-docs",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "scripts": {
+    "quality": "uv run python -m scripts.maintainability",
+    "quality:changed": "bun run quality --base HEAD",
+    "quality:diff": "bun run quality --base master",
+    "quality:ci": "bun run quality --ci",
+    "quality:json": "bun run quality --format json",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
@@ -13,7 +18,7 @@
     "test:web:watch": "vitest --config webapp/vitest.config.ts",
     "test:web:coverage": "vitest run --coverage --config webapp/vitest.config.ts --maxWorkers=2",
     "typecheck": "tsc -p webapp/tsconfig.json --noEmit",
-    "web:api-types": "uv run python3 scripts/generate_api_types.py",
+    "web:api-types": "uv run python scripts/generate_api_types.py",
     "web:dev": "vite --config webapp/vite.config.ts",
     "web:build": "bun --bun vite build --config webapp/vite.config.ts",
     "web:preview": "vite preview --config webapp/vite.config.ts"
@@ -42,6 +47,7 @@
     "shiki": "4.0.2",
     "tailwind-merge": "^3.5.0",
     "tw-animate-css": "^1.4.0",
+    "zod": "4.3.6",
     "zustand": "^5.0.12"
   },
   "devDependencies": {

@@ -20,6 +20,7 @@ from pbi_agent.session_store import (
     SessionStore,
 )
 from pbi_agent.web.display import WebDisplay, _plain_text
+from pbi_agent.web.session.events import LIVE_ONLY_WEB_EVENT_KEY
 from pbi_agent.web.session.serializers import (
     _runtime_summary,
     _serialize_board_stage,
@@ -523,34 +524,42 @@ class TasksMixin:
                     self._running_task_ids.discard(task_id)
                 failure_record = running_record or mutated_record
                 if failure_record is not None:
-                    message = shorten(format_user_facing_error(exc), 200)
-                    with SessionStore() as store:
-                        updated = store.set_kanban_task_result(
-                            task_id,
-                            run_status=KANBAN_RUN_STATUS_FAILED,
-                            summary=message,
-                        )
-                    live_sessions = []
-                    if live_session is not None:
-                        live_sessions.append(live_session)
-                    else:
-                        with self._lock:
-                            live_sessions.extend(
-                                candidate
-                                for candidate in self._live_sessions.values()
-                                if candidate.task_id == task_id
-                                and candidate.worker is None
-                                and candidate.status != "ended"
-                            )
-                    for current_live_session in live_sessions:
-                        current_live_session.exit_code = 1
-                        current_live_session.fatal_error = format_user_facing_error(exc)
-                        with self._lock:
-                            self._finalize_live_session_locked(current_live_session)
-                    if updated is not None:
-                        self._publish_task_updated(updated)
+                    self._record_task_start_failure(task_id, live_session, exc)
                 self._finalize_shutdown_if_idle()
             raise
+
+    def _record_task_start_failure(
+        self,
+        task_id: str,
+        live_session: LiveSessionState | None,
+        exc: Exception,
+    ) -> None:
+        message = shorten(format_user_facing_error(exc), 200)
+        with SessionStore() as store:
+            updated = store.set_kanban_task_result(
+                task_id,
+                run_status=KANBAN_RUN_STATUS_FAILED,
+                summary=message,
+            )
+        live_sessions = []
+        if live_session is not None:
+            live_sessions.append(live_session)
+        else:
+            with self._lock:
+                live_sessions.extend(
+                    candidate
+                    for candidate in self._live_sessions.values()
+                    if candidate.task_id == task_id
+                    and candidate.worker is None
+                    and candidate.status != "ended"
+                )
+        for current_live_session in live_sessions:
+            current_live_session.exit_code = 1
+            current_live_session.fatal_error = format_user_facing_error(exc)
+            with self._lock:
+                self._finalize_live_session_locked(current_live_session)
+        if updated is not None:
+            self._publish_task_updated(updated)
 
     def _create_task_live_session(
         self,
@@ -675,8 +684,9 @@ class TasksMixin:
         payload: dict[str, Any],
     ) -> dict[str, Any] | None:
         event = self._publish_live_event(live_session_id, event_type, payload)
-        if event is None:
-            return None
+        if event is None or payload.get(LIVE_ONLY_WEB_EVENT_KEY):
+            # Streaming previews are not results: keep them off the task card.
+            return event
         summary = self._summary_for_task_live_event(event_type, payload)
         if summary is not None:
             with SessionStore() as store:

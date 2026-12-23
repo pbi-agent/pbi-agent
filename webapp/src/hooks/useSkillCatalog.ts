@@ -16,7 +16,7 @@ function loadSkillCatalog(): Promise<SkillCatalog> {
   if (catalog) return Promise.resolve(catalog);
   catalogPromise ??= searchSkillMentions("", 200)
     .then((result) => {
-      catalog = {
+      catalog = result.items.length === 0 ? EMPTY_CATALOG : {
         names: new Set(result.items.map((item) => item.name)),
         namesByPath: new Map(result.items.map((item) => [item.path, item.name])),
       };

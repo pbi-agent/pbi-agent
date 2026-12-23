@@ -7,6 +7,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -18,6 +19,7 @@ from pbi_agent.media import data_url_for_image
 from pbi_agent.models.messages import CompletedResponse, TokenUsage, UserTurnInput
 from pbi_agent.providers import retry as provider_retry
 from pbi_agent.providers.base import Provider
+from pbi_agent.providers.chat_stream import parse_chat_stream
 from pbi_agent.providers.chatgpt_codex_backend import (
     ResponsesConversationReplay,
     ResponsesRequestOptions,
@@ -30,6 +32,7 @@ from pbi_agent.providers.github_copilot_backend import (
 from pbi_agent.providers.openai_provider import OpenAIProvider
 from pbi_agent.providers.protocols.chat_completions import raise_if_content_filtered
 from pbi_agent.providers.runtime import record_failed_response_usage
+from pbi_agent.providers.streaming import StreamError, read_response
 from pbi_agent.providers.transport import SemanticResponseError
 from pbi_agent.providers.wait_messages import waiting_message_for_input
 from pbi_agent.session_store import MessageRecord
@@ -182,6 +185,8 @@ class _GitHubCopilotResponsesProvider(OpenAIProvider):
             include_prompt_cache_retention=False,
             include_context_management=False,
             stream=True,
+            # GPT-6.2+ never reads the top-level field from the prompt cache.
+            instructions_as_developer_input=True,
         )
 
     def reset_conversation(self) -> None:
@@ -251,19 +256,17 @@ class _GitHubCopilotResponsesProvider(OpenAIProvider):
             ),
             **request_auth.headers,
         }
-        if _has_image_inputs(input_items):
+        # The body replays the conversation, so earlier images count too.
+        if _has_image_inputs([*self._conversation.items, *input_items]):
             headers["Copilot-Vision-Request"] = "true"
         if session_id:
             headers["session_id"] = session_id
         return headers
 
-    def _decode_response_body(
-        self,
-        raw_body: str,
-        *,
-        streamed: bool,
+    def _parse_http_stream(
+        self, events: Iterable[dict[str, Any]], on_text: Callable[[str], None]
     ) -> dict[str, Any]:
-        return _decode_copilot_responses_body(raw_body, streamed=streamed)
+        return _parse_copilot_sse_response(events, on_text)
 
 
 class _GitHubCopilotChatCompletionsProvider(GenericProvider):
@@ -349,8 +352,7 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
     ) -> CompletedResponse:
         display.wait_start(waiting_message_for_input(input_value))
 
-        body = self._protocol.build_request_body(instructions=instructions)
-        body["stream"] = False
+        body = self._protocol.build_request_body(instructions=instructions, stream=True)
         messages: list[dict[str, Any]] = body["messages"]
 
         request_data = json.dumps(body).encode("utf-8")
@@ -375,6 +377,8 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                 has_image_inputs=_messages_include_image_inputs(messages),
                 user_initiated=_messages_are_user_initiated(messages),
             )
+            preview = getattr(display, "render_assistant_delta", None)
+            keep_preview = False
             try:
                 req = urllib.request.Request(
                     request_auth.request_url,
@@ -383,96 +387,61 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=300) as resp:
-                    response_json = json.loads(resp.read().decode("utf-8"))
-
-                try:
-                    raise_if_content_filtered(response_json)
-                except SemanticResponseError as exc:
-                    provider_retry.trace_provider_call(
-                        tracer=tracer,
-                        provider=self._settings.provider,
-                        model=self._settings.model,
-                        url=request_auth.request_url,
-                        request_config=self._settings.redacted(),
-                        request_payload=body,
-                        response_payload=exc.payload,
-                        duration_ms=provider_retry.duration_ms(req_start),
-                        usage=exc.usage,
-                        status_code=200,
-                        success=False,
-                        error_message=str(exc),
-                        metadata={
-                            "attempt": attempt + 1,
-                            "semantic_error": True,
-                            **exc.metadata,
-                        },
+                    response_json = read_response(
+                        resp, parse_chat_stream, preview or (lambda _: None)
                     )
-                    display.wait_stop()
-                    raise RuntimeError(str(exc)) from exc
 
-                result = self._parse_response(response_json)
-                provider_retry.trace_provider_call(
-                    tracer=tracer,
-                    provider=self._settings.provider,
-                    model=self._settings.model,
+                result = self._handle_chat_response(
+                    response_json,
+                    body=body,
                     url=request_auth.request_url,
-                    request_config=self._settings.redacted(),
-                    request_payload=body,
-                    response_payload=response_json,
-                    duration_ms=provider_retry.duration_ms(req_start),
-                    usage=result.usage,
-                    status_code=200,
-                    success=True,
-                    metadata={"attempt": attempt + 1},
+                    req_start=req_start,
+                    attempt=attempt,
+                    display=display,
+                    tracer=tracer,
                 )
-                display.wait_stop()
-
-                if result.text:
-                    display.render_markdown(result.text)
-
+                keep_preview = bool(result.text)
                 return result
             except urllib.error.HTTPError as exc:
-                error_body = ""
-                try:
-                    error_body = exc.read().decode("utf-8", errors="replace")
-                except Exception:
-                    pass
-                error_payload = provider_retry.parse_error_payload(error_body) or {
-                    "body": error_body
-                }
-                provider_retry.trace_provider_call(
-                    tracer=tracer,
-                    provider=self._settings.provider,
-                    model=self._settings.model,
+                error_body, error_payload = self._trace_chat_http_error(
+                    exc,
+                    body=body,
                     url=request_auth.request_url,
-                    request_config=self._settings.redacted(),
-                    request_payload=body,
-                    response_payload=error_payload,
-                    duration_ms=provider_retry.duration_ms(req_start),
-                    status_code=exc.code,
-                    success=False,
-                    error_message=error_body or f"HTTP {exc.code}",
-                    metadata={"attempt": attempt + 1},
+                    req_start=req_start,
+                    attempt=attempt,
+                    tracer=tracer,
                 )
-
-                if exc.code == 429:
-                    if not provider_retry.should_retry_rate_limit(error_payload):
+                rate_limited = exc.code == 429
+                if rate_limited or provider_retry.is_overload_http_status(exc.code):
+                    if rate_limited and not provider_retry.should_retry_rate_limit(
+                        error_payload
+                    ):
                         display.wait_stop()
                         raise RuntimeError(
                             f"GitHub Copilot API error {exc.code}: {error_body}"
                         ) from exc
-                    if attempt >= rate_limit_max_retries:
+                    retry_notice_max_retries = (
+                        rate_limit_max_retries if rate_limited else max_retries
+                    )
+                    if attempt >= retry_notice_max_retries:
                         display.wait_stop()
+                        reason = (
+                            "rate limit exceeded" if rate_limited else "API overloaded"
+                        )
                         raise RuntimeError(
-                            "GitHub Copilot rate limit exceeded after "
-                            f"{rate_limit_max_retries + 1} attempts: {error_body}"
+                            f"GitHub Copilot {reason} after "
+                            f"{retry_notice_max_retries + 1} attempts: {error_body}"
                         ) from exc
                     wait = provider_retry.retry_after_seconds(exc, attempt)
-                    retry_notice_max_retries = rate_limit_max_retries
-                    display.rate_limit_notice(
+                    notice = (
+                        display.rate_limit_notice
+                        if rate_limited
+                        else display.overload_notice
+                    )
+                    notice(
                         wait_seconds=wait,
                         attempt=attempt + 1,
-                        max_retries=rate_limit_max_retries,
+                        max_retries=retry_notice_max_retries,
                     )
                     provider_retry.trace_provider_retry(
                         tracer=tracer,
@@ -484,38 +453,10 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                         status_code=exc.code,
                         error_message=error_body or f"HTTP {exc.code}",
                         attempt=attempt + 1,
-                        max_retries=rate_limit_max_retries,
-                        metadata={"retryable": True},
-                    )
-                    time.sleep(wait)
-                    continue
-
-                if provider_retry.is_overload_http_status(exc.code):
-                    if attempt >= max_retries:
-                        display.wait_stop()
-                        raise RuntimeError(
-                            "GitHub Copilot API overloaded after "
-                            f"{max_retries + 1} attempts: {error_body}"
-                        ) from exc
-                    wait = provider_retry.retry_after_seconds(exc, attempt)
-                    retry_notice_max_retries = max_retries
-                    display.overload_notice(
-                        wait_seconds=wait,
-                        attempt=attempt + 1,
-                        max_retries=max_retries,
-                    )
-                    provider_retry.trace_provider_retry(
-                        tracer=tracer,
-                        provider=self._settings.provider,
-                        model=self._settings.model,
-                        url=request_auth.request_url,
-                        request_config=self._settings.redacted(),
-                        request_payload=body,
-                        status_code=exc.code,
-                        error_message=error_body or f"HTTP {exc.code}",
-                        attempt=attempt + 1,
-                        max_retries=max_retries,
-                        metadata={"retryable": True, "overloaded": True},
+                        max_retries=retry_notice_max_retries,
+                        metadata={"retryable": True}
+                        if rate_limited
+                        else {"retryable": True, "overloaded": True},
                     )
                     time.sleep(wait)
                     continue
@@ -581,6 +522,12 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                     metadata={"retryable": True},
                 )
                 continue
+            except StreamError:
+                display.wait_stop()
+                raise
+            finally:
+                if preview and not keep_preview:
+                    preview(None)
 
         display.wait_stop()
         if last_error is not None:
@@ -591,6 +538,98 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
         raise RuntimeError(
             "GitHub Copilot chat-completions request failed after retries."
         )
+
+    def _handle_chat_response(
+        self,
+        response_json: dict[str, Any],
+        *,
+        body: dict[str, Any],
+        url: str,
+        req_start: float,
+        attempt: int,
+        display: DisplayProtocol,
+        tracer: RunTracer | None,
+    ) -> CompletedResponse:
+        try:
+            raise_if_content_filtered(response_json)
+        except SemanticResponseError as exc:
+            provider_retry.trace_provider_call(
+                tracer=tracer,
+                provider=self._settings.provider,
+                model=self._settings.model,
+                url=url,
+                request_config=self._settings.redacted(),
+                request_payload=body,
+                response_payload=exc.payload,
+                duration_ms=provider_retry.duration_ms(req_start),
+                usage=exc.usage,
+                status_code=200,
+                success=False,
+                error_message=str(exc),
+                metadata={
+                    "attempt": attempt + 1,
+                    "semantic_error": True,
+                    **exc.metadata,
+                },
+            )
+            display.wait_stop()
+            raise RuntimeError(str(exc)) from exc
+
+        result = self._parse_response(response_json)
+        provider_retry.trace_provider_call(
+            tracer=tracer,
+            provider=self._settings.provider,
+            model=self._settings.model,
+            url=url,
+            request_config=self._settings.redacted(),
+            request_payload=body,
+            response_payload=response_json,
+            duration_ms=provider_retry.duration_ms(req_start),
+            usage=result.usage,
+            status_code=200,
+            success=True,
+            metadata={"attempt": attempt + 1},
+        )
+        display.wait_stop()
+
+        if result.text:
+            display.render_markdown(result.text)
+
+        return result
+
+    def _trace_chat_http_error(
+        self,
+        exc: urllib.error.HTTPError,
+        *,
+        body: dict[str, Any],
+        url: str,
+        req_start: float,
+        attempt: int,
+        tracer: RunTracer | None,
+    ) -> tuple[str, dict[str, Any]]:
+        error_body = ""
+        try:
+            error_body = exc.read().decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        error_payload = provider_retry.parse_error_payload(error_body) or {
+            "body": error_body
+        }
+        provider_retry.trace_provider_call(
+            tracer=tracer,
+            provider=self._settings.provider,
+            model=self._settings.model,
+            url=url,
+            request_config=self._settings.redacted(),
+            request_payload=body,
+            response_payload=error_payload,
+            duration_ms=provider_retry.duration_ms(req_start),
+            status_code=exc.code,
+            success=False,
+            error_message=error_body or f"HTTP {exc.code}",
+            metadata={"attempt": attempt + 1},
+        )
+        return error_body, error_payload
 
     def _parse_response(self, response_json: dict[str, Any]) -> CompletedResponse:
         response = super()._parse_response(response_json)
@@ -622,7 +661,7 @@ _PUBLIC_CODE_FILTER_HINT = (
 
 
 def _chat_completions_error_message(status_code: int, error_body: str) -> str:
-    # Copilot's non-streaming chat completions endpoint turns a content filter
+    # Copilot's chat completions endpoint turns a content filter
     # hit on the generated output into a bare "422 Unprocessable Entity".
     if status_code == 422 and error_body.strip() in {"", "Unprocessable Entity"}:
         return _PUBLIC_CODE_FILTER_HINT
@@ -668,7 +707,7 @@ def _github_copilot_chat_completions_headers(
     user_initiated: bool,
 ) -> dict[str, str]:
     headers = {
-        "Accept": "application/json",
+        "Accept": "text/event-stream",
         "Content-Type": "application/json",
         "User-Agent": f"pbi-agent/{__version__}",
         "Openai-Intent": "conversation-edits",
@@ -708,46 +747,50 @@ def _is_user_initiated_request(input_items: list[dict[str, Any]]) -> bool:
 
 
 def _has_image_inputs(input_items: list[dict[str, Any]]) -> bool:
-    for item in input_items:
-        content = item.get("content")
-        if not isinstance(content, list):
-            continue
-        for part in content:
-            if isinstance(part, dict) and part.get("type") == "input_image":
-                return True
-    return False
+    return any(
+        isinstance(part, dict) and part.get("type") == "input_image"
+        for item in input_items
+        for content in (item.get("content"), item.get("output"))
+        if isinstance(content, list)
+        for part in content
+    )
 
 
-def _decode_copilot_responses_body(raw_body: str, *, streamed: bool) -> dict[str, Any]:
-    normalized = raw_body.strip()
-    if not streamed or normalized.startswith("{"):
-        return json.loads(normalized)
-    return _parse_copilot_sse_response(normalized)
+def _apply_copilot_reasoning_event(
+    event_type: str,
+    payload: dict[str, Any],
+    output_items: dict[int, dict[str, Any]],
+    output_index: int | None,
+) -> None:
+    summary_index = payload.get("summary_index", 0)
+    if output_index is None or not isinstance(summary_index, int):
+        return
+    if event_type == "response.reasoning_summary_part.added":
+        _ensure_copilot_reasoning_summary_index(
+            output_items=output_items,
+            output_index=output_index,
+            summary_index=summary_index,
+        )
+    elif isinstance(delta := payload.get("delta"), str):
+        _append_copilot_reasoning_summary_delta(
+            output_items=output_items,
+            output_index=output_index,
+            summary_index=summary_index,
+            delta=delta,
+        )
 
 
-def _parse_copilot_sse_response(raw_body: str) -> dict[str, Any]:
-    event_name: str | None = None
-    data_lines: list[str] = []
+def _parse_copilot_sse_response(
+    events: Iterable[dict[str, Any]], on_text: Callable[[str], None]
+) -> dict[str, Any]:
     last_response: dict[str, Any] | None = None
-    last_error: dict[str, Any] | None = None
     response_meta: dict[str, Any] = {}
     output_items: dict[int, dict[str, Any]] = {}
     current_text_output_index: int | None = None
     current_reasoning_output_index: int | None = None
 
-    def flush_event() -> None:
-        nonlocal event_name, data_lines, last_response, last_error
-        nonlocal current_text_output_index, current_reasoning_output_index
-        if not data_lines:
-            event_name = None
-            return
-        payload_text = "\n".join(data_lines).strip()
-        data_lines = []
-        if not payload_text:
-            event_name = None
-            return
-        payload = json.loads(payload_text)
-        event_type = event_name or payload.get("type")
+    for payload in events:
+        event_type = payload.get("type")
         if event_type == "response.created":
             response = payload.get("response")
             if isinstance(response, dict):
@@ -782,7 +825,8 @@ def _parse_copilot_sse_response(raw_body: str) -> dict[str, Any]:
         elif event_type == "response.output_text.delta":
             delta = payload.get("delta")
             item_id = payload.get("item_id")
-            if isinstance(delta, str):
+            if isinstance(delta, str) and delta:
+                on_text(delta)
                 current_text_output_index = _append_copilot_message_delta(
                     output_items=output_items,
                     output_index=current_text_output_index,
@@ -800,52 +844,22 @@ def _parse_copilot_sse_response(raw_body: str) -> dict[str, Any]:
                     item_id=item_id if isinstance(item_id, str) else None,
                     delta=delta,
                 )
-        elif event_type == "response.reasoning_summary_part.added":
-            summary_index = payload.get("summary_index", 0)
-            if current_reasoning_output_index is not None and isinstance(
-                summary_index, int
-            ):
-                _ensure_copilot_reasoning_summary_index(
-                    output_items=output_items,
-                    output_index=current_reasoning_output_index,
-                    summary_index=summary_index,
-                )
-        elif event_type == "response.reasoning_summary_text.delta":
-            delta = payload.get("delta")
-            summary_index = payload.get("summary_index", 0)
-            if (
-                current_reasoning_output_index is not None
-                and isinstance(delta, str)
-                and isinstance(summary_index, int)
-            ):
-                _append_copilot_reasoning_summary_delta(
-                    output_items=output_items,
-                    output_index=current_reasoning_output_index,
-                    summary_index=summary_index,
-                    delta=delta,
-                )
-        if event_type in {"response.completed", "response.incomplete"}:
+        elif event_type in (
+            "response.reasoning_summary_part.added",
+            "response.reasoning_summary_text.delta",
+        ):
+            _apply_copilot_reasoning_event(
+                event_type, payload, output_items, current_reasoning_output_index
+            )
+        if event_type == "response.completed":
             response = payload.get("response")
             if isinstance(response, dict):
                 last_response = response
-        elif event_type == "response.failed":
-            last_error = payload
-        event_name = None
-
-    for raw_line in raw_body.splitlines():
-        line = raw_line.rstrip("\r")
-        if not line:
-            flush_event()
-            continue
-        if line.startswith(":"):
-            continue
-        if line.startswith("event:"):
-            event_name = line[6:].strip()
-            continue
-        if line.startswith("data:"):
-            data_lines.append(line[5:].lstrip())
-
-    flush_event()
+                break
+        elif event_type in ("response.failed", "response.incomplete"):
+            return {**payload, "status": event_type.removeprefix("response.")}
+        elif event_type == "error":
+            return {"error": payload.get("error") or payload}
 
     if last_response is not None:
         merged_response = dict(response_meta)
@@ -858,9 +872,7 @@ def _parse_copilot_sse_response(raw_body: str) -> dict[str, Any]:
         if ordered_output and not merged_response.get("output"):
             merged_response["output"] = ordered_output
         return merged_response
-    if last_error is not None:
-        return last_error
-    raise ValueError("Stream ended without a response.completed event")
+    raise ConnectionError("Stream ended without a response.completed event")
 
 
 def _normalize_copilot_output_item(item: dict[str, Any]) -> dict[str, Any]:

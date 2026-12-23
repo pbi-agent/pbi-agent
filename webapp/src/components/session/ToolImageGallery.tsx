@@ -3,9 +3,11 @@ import { cn } from "@/lib/utils";
 import { workspaceImageUrl } from "../../api";
 import { ImageLightbox } from "./ImageLightbox";
 
-export type ToolImage = { key: string; path: string };
+export type ToolImage = { key: string; path: string; uploadId?: string };
 
-export const TOOL_IMAGE_GALLERY_VISIBLE = 5;
+function imageUrl({ path, uploadId }: ToolImage) {
+  return uploadId ? `/api/uploads/${encodeURIComponent(uploadId)}` : workspaceImageUrl(path);
+}
 
 export function ToolImageGallery({ images, className }: { images: ToolImage[]; className?: string }) {
   const [active, setActive] = useState(0);
@@ -33,7 +35,6 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
   }, [current, focusIndex]);
 
   if (count === 0) return null;
-  const scrollable = count > TOOL_IMAGE_GALLERY_VISIBLE;
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)} data-tool-image-gallery>
@@ -41,7 +42,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
         role="listbox"
         aria-label={`Inspected images (${count})`}
         aria-orientation="horizontal"
-        className={cn("-mx-1 flex pb-1", scrollable && "snap-x overflow-x-auto")}
+        className="-mx-1 flex snap-x overflow-x-auto pb-1"
         onKeyDown={handleKeyDown}
       >
         {images.map((image, index) => (
@@ -61,7 +62,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
             onClick={() => { setActive(index); setFullscreen(index); }}
           >
             <img
-              src={workspaceImageUrl(image.path)}
+              src={imageUrl(image)}
               alt={image.path}
               loading="lazy"
               className="aspect-square w-full rounded-sm bg-muted object-cover"
@@ -73,7 +74,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
       </div>
       {fullscreen !== null ? (
         <ImageLightbox
-          images={images.map(({ path }) => ({ name: path, src: workspaceImageUrl(path) }))}
+          images={images.map((image) => ({ name: image.path, src: imageUrl(image) }))}
           index={fullscreen}
           onIndexChange={(next) => { setFullscreen(next); setActive(next); }}
           onClose={() => { setFullscreen(null); }}

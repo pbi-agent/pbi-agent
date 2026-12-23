@@ -1,0 +1,22 @@
+# Advisory only. Each triple is the inclusive upper bound before review, high, critical.
+[sources]
+roots = ["src/pbi_agent", "tests", "webapp/src"]
+exclude = ["*/node_modules/*", "*/__pycache__/*", "*/.venv/*", "*/dist/*", "*/build/*", "*/coverage/*", "*.generated.*", "*.d.ts", "src/pbi_agent/web/static/app/*"]
+
+[limits]
+python = [500, 800, 1200]
+typescript = [400, 700, 1000]
+python_test = [800, 1200, 2000]
+typescript_test = [1000, 2000, 3000]
+function = [60, 100, 200]
+component = [150, 300, 500]
+hook = [100, 200, 350]
+test_function = [150, 300, 500]
+complexity = [10, 15, 25]
+
+[growth]
+file_lines = 50
+file_percent = 10
+function_lines = 25
+function_percent = 15
+complexity = 3

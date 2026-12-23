@@ -404,7 +404,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+          <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-x-hidden overflow-y-auto p-1">
             <form
               className="flex flex-col"
               onSubmit={handleBrowseCustomSource}

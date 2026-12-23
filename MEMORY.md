@@ -1,11 +1,12 @@
 # MEMORY.md
 
-Index of durable project memory, preloaded into every main-agent session (first 200 lines / 25 KB only). Keep it short: goal, top rules, open follow-ups, links. Details live in `.agents/memory/*.md`. Conventions already in `AGENTS.md` or config are not repeated here.
+Index of durable project memory, read on demand. Keep it short: goal, top rules, open follow-ups, links. Details live in `.agents/memory/*.md`. Conventions already in `AGENTS.md` or config are not repeated here.
 
 Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverified]`. Untagged entries predate this convention (migrated 2026-11-07).
 
 ## Current Focus
-- Memory redesign (2026-11-07): index + topic pages, capped injection; memory rules and session-DB query guidance live only in `AGENTS.md`, never in the system prompt code (user decision). [verified 2026-11-07]
+- Project memory: index + topic pages, on-demand reading; memory rules and session-DB query guidance live only in `AGENTS.md`, never in the system prompt code (user decision). [verified 2026-12-19]
+- Personal memory is separate: global SQLite, injected per main turn, session-scoped `memory` tool (add/update/delete). Profile controls injection and learning. No event table. [verified 2026-12-21]
 
 ## Top Rules
 - No migrations or backward-compat shims unless asked.
@@ -15,8 +16,10 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - ChatGPT/Copilot: never replay `reasoning_text`+`reasoning_opaque` on tool-call messages (422). See `providers.md`.
 
 ## Open Follow-Ups
+- `test_tty_task_accepts_input_and_ctrl_c` times out on macOS, including alone on clean HEAD 0105bb4b. (`tests/test_background_tasks.py`) [verified 2026-12-22]
 - Follow-ups: post-delivery interrupt removes the accepted live user item; accepted steers should stay. (`web.md`)
 - ChatGPT continuation: live-unverified recovered-ID reuse, delayed/encrypted-reasoning recovery, proactive replay. (`providers.md`)
+- `computer` tool: Windows driver never ran on Windows. The Windows CI job is its first real test. Direct Anthropic API untested (saved key rejected). (`computer.md`) [unverified]
 - Packaging: transitive security minima are lock-only, not in published runtime metadata. (`tooling.md`)
 - Unverified on real hosts: Windows self-update path; Linux GUI browser launch; NeMo-Speech.cpp STT on Windows x64/arm64 and Linux. (`tooling.md`)
 - Background tasks: Windows `tty` (ConPTY) unsupported; single-turn end-of-turn wait has no time cap and wake turns are not persisted (open design calls). (`tools.md`)
@@ -27,42 +30,36 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 ## Topic Pages
 - `.agents/memory/tooling.md`: Ruff exceptions, tool pins, test hygiene, releases, upgrade, security.
 - `.agents/memory/providers.md`: provider internals, Copilot, xAI, models/pricing, reasoning, OpenAI/ChatGPT, Google.
-- `.agents/memory/tools.md`: shell, read_media, background shell, `allowed_tools`, patching, MCP.
+- `.agents/memory/tools.md`: shell, read_media, `browser_use`, background shell, `allowed_tools`, patching, MCP.
 - `.agents/memory/runtime.md`: prompt assembly, catalogs, sub-agents, commands, replay, hooks, sandbox/init, branding.
 - `.agents/memory/web.md`: API contracts, web sessions, channels, events, timeline, UI quirks, composer, follow-ups.
+- `.agents/memory/computer.md`: `computer` tool decisions, macOS and Windows desktop pitfalls, provider image limits.
 
 - Prior implementation/validation notes: `.agents/memory/2026-12-02.md` (session `root_path`, `explore_workspace` comma-joined root error, v0.70.0 release), `.agents/memory/2026-12-01.md` (gh-473 composer border/`InputGroup` variant, gh-475 Background tasks panel + ticker-thread fix-forward, PR #478 test fix), `.agents/memory/2026-11-29.md` (gh-466 `explore_workspace` restore, factory intake merge + single release approval, gh-460 rejected, v0.68.0 release), `.agents/memory/2026-11-28.md` (Codex-inspired harness pass + live checks + review fixes, `strict: false` on Responses tools, ChatGPT-Codex developer-input system prompt, v0.67.0 release), `.agents/memory/2026-11-20.md` (workspace file links + line targets, web chat-interface prompt, prompt compression, multi-install dialogs, `/factory` pipeline + learn passes, #449 `--doc` guides, #450 table scroll, #455 tool-less requests, v0.66.0 release), `.agents/memory/2026-11-18.md` (Codex client version, GPT-6.2 pricing, Chat Completions content filtering, Windows upgrade assistant, v0.65.0 release), `.agents/memory/2026-11-13.md` (#149 trace timeline, composer skill tags/draft, headless-check recipe, Settings add-dialog scrolling, OpenAI/Claude pricing refresh + Claude ID dedup, trace token column, releases v0.57–v0.62), `.agents/memory/2026-11-12.md` (web terminal/ConPTY, local session titles, badge centering, session-title UI, #169 kits, releases v0.53–v0.56), `.agents/memory/2026-11-10.md` (includes #292 interrupt cleanup, #199 status dashboard, #344 questionnaire). [verified 2026-11-12]
 
 - `.agents/memory/2026-12-18.md`: shell-first tools (only `pbi-task` intercepted), NeMo STT, Kits, workspace Git, releases v0.71–0.73. [verified 2026-12-18]
+- `.agents/memory/2026-12-20.md`: interact charts/KPIs/tables/visual fences, timeline and composer UI, test-suite splits, SessionStore mixins, quality gate, HTTP/WebSocket streaming, Gemini 4 pricing, HyperFrames. [verified 2026-12-20]
+- `.agents/memory/2026-12-21.md`: chart axis fitting, Node 25+ `localStorage` test fix, composer focus, personal memory tool and settings, tool failure classification, streaming fence handling. [verified 2026-12-21]
+- `.agents/memory/2026-12-22.md`: inline visual shorthand and fields, static slash-command catalog, `init`/`kits add` starter files, sidebar New session button, context usage colors, quick replies, `browser_use`. [verified 2026-12-22]
+
+## December 19 carry-forward [verified 2026-12-19]
+- v0.74.0 published. Context windows explicit, auto-compaction at 80%. Prompts omit automatic memory; slash commands resolve in session workspace.
+- Web: turn_activity drives dots. Workspace media previews, shared lightbox, lazy Mermaid, dashboard filters and shared single-use web form/question lifecycle verified. A2UI v1 prototype only, not a runtime dependency.
 
 ## Daily Log
 
-### 2026-12-19
-- macOS workspace picker uses osascript instead of request-thread Tk. 246 web server tests, Python static checks, AppleScript compile and simulated worker cancellation passed. [verified 2026-12-19]
-- Shell card now uses Stop like Background tasks. All 976 web tests, lint, typecheck and build passed. [verified 2026-12-19]
-- Working counts use ordinary text between digit transitions. Chromium verified matching text positions and reduced-motion behavior. [verified 2026-12-19]
-- Image previews and status now sit between queued follow-ups and the message input. Verified markup order and rebuilt asset references. [verified 2026-12-19]
-- Chat Files previews support images, video and audio via workspace-scoped range responses. 978 web tests and Chromium PNG sizing, WebM/WAV playback and seeking passed. [verified 2026-12-19]
-- SVG line targets show source; tree picks restore the image. Regression reproduced before fix; lint, typecheck and build passed. [verified 2026-12-19]
-- Rebuilt media previews with the updated attachment composer. All 979 frontend tests, lint and typecheck passed. [verified 2026-12-19]
-- Session history dots use app-wide turn updates after background result handoff. Wake regression, 980 web tests and Chromium focus/navigation checks passed. [verified 2026-12-19]
-- Failed automatic follow-ups recheck turn readiness; workspace tabs share completion acknowledgments via BroadcastChannel. Missing-image queue, background wake and two-tab ordering regressions passed. [verified 2026-12-19]
-- Session dots now consume explicit turn_activity events, independent of lifecycle status. Replay and lifecycle isolation, 982 web tests and 2,622 Python tests passed (11 skipped). [verified 2026-12-19]
-- Composer, sent attachments and read_media share ImageLightbox. Chromium verified zoom, wraparound navigation, reset and Escape with a tool-event fixture; frontend tests and build passed. [verified 2026-12-19]
-- Assistant Markdown resolves relative images via workspace media. Chromium decoded all four proof PNGs; 985 web tests, lint, typecheck and build passed. [verified 2026-12-19]
-- ImageLightbox keeps focus at zoom limits and permits native single-image panning. Chromium, 987 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
-- All 73 bundled models have explicit context windows (65 models.dev matches, 8 retained limits). Catalog integrity, 176 targeted tests and Python static checks passed. [verified 2026-12-19]
-- Auto-compaction defaults to 80%; updated CLI, settings and docs. Full pytest (with skips), 987 web tests, static checks and both builds passed. [verified 2026-12-19]
-- Working ticker and generic tool results use per-tool icons. 992 web tests passed; after static lookup refinement, 122 targeted tests, lint, typecheck and build passed. [verified 2026-12-19]
-- Frontend recognizes only the six registered built-ins; Git preview no longer depends on file-edit tool metadata. 981 web tests, lint, typecheck and build passed. [verified 2026-12-19]
-- Resolved #509 conflicts by rebuilding combined assets with Bun 1.4.4. Asset references, catalog comparison and 176 Python tests passed. [verified 2026-12-19]
-- Background task cards keep expanded output mounted through terminal states and guard against stale polling. Chromium focus, scroll and reduced motion, 993 web tests, lint, typecheck and build passed. [verified 2026-12-19]
-- Final task output retries after 1, 2 and 4 seconds, then offers manual retry. Reproduced both failures before fix; 995 frontend tests, lint, typecheck and build passed. [verified 2026-12-19]
-- Restored task card edits from session history after worktree deletion. 995 web tests, lint, typecheck, build and asset checks passed. [verified 2026-12-19]
-- Dashboard defaults to UTC token trends with separate Data tables. Chromium desktop/mobile fixtures, 999 web tests, lint, typecheck and pinned Bun build passed. [verified 2026-12-19]
-- Added daily model/type stacks, shared provider/model/status filters and activity KPIs. Chromium previews, 1,000 web tests, 2,622 Python tests (11 skipped), static checks, API types and build passed. [verified 2026-12-19]
-- Separated model and token palettes. Chromium verified six distinct rendered colors; 1,001 web tests passed, then 8 dashboard tests, lint, types and build after fallback refinement. [verified 2026-12-19]
-- Added dashboard bar hover/focus tooltips. Chromium verified edge positioning at 375/1100px; 1,003 web tests, lint, typecheck and build passed. [verified 2026-12-19]
-- All Runs links to sessions in the active workspace. Chromium desktop/mobile, 2,622 Python tests (11 skipped), static checks and build passed; 1,005 web tests passed on rerun after known SessionPage line-jump flake. [verified 2026-12-19]
-- Mermaid fences use lazy Pele with source fallback. Chromium rendered all nine reference diagrams at 375px without page overflow; 1,007 web tests, lint, types and build passed. [verified 2026-12-19]
-- OpenAI usage caps now report reset delays without follow-up tracebacks. Mock HTTP/WebSocket regressions, 1,061 targeted tests (2 skipped) and Python static checks passed. [verified 2026-12-19]
+### 2026-12-23
+- `browser_use` review fixes for PR #516: scripts that throw a `SyntaxError` run once, self-redirecting pages have an overall wait limit, `events` never enables `Fetch`, `Debugger` or `WebAuthn`, rejected values stay out of traces, Space and Shift+symbol keys work, and replay no longer scrolls the page. Live tests pass on Windows in Chrome 159 and Edge; new tests fail on the old source. Ruff, basedpyright, docs build and diff gate passed. Full Python suite on Windows has about 29 failures (paths, CRLF, symlinks, flaky session history), also seen on the parent commit. [verified 2026-12-23]
+- Settings describes `browser_use` as "Control your running Chrome." (user decision); setup steps stay in the docs. Settings tests, lint, typecheck and web build passed. [verified 2026-12-23]
+- Tool images survive between turns: the runtime stores every tool image and logs `image_upload_ids` with the call (CLI too); history rebuild puts them all back. No count limit, because dropping older ones breaks the prompt cache (user decision). Only for the same provider and model, and only if it answered after the image; otherwise a note. Provider suites, history tests, basedpyright, Ruff and diff gate passed; replayed a real session copy. Details in `tools.md`. [verified 2026-12-23]
+- Rebuilt Chat Completions history now repeats the live messages exactly, so the prompt cache holds between turns: text beside tool calls stays on the call, arguments keep their original string, and `content` is left out when the model sent none. Text is also kept for the other providers. `tests/session_history/test_prompt_cache.py` guards it; a real Copilot session rebuilt identically. History tests, provider suites, basedpyright, Ruff and diff gate passed. [verified 2026-12-23]
+- Anthropic prompt cache verified live (Haiku 5.5, own key): finished turns are replayed from their logged requests, thinking and signatures included, so every request across turns read the full previous prompt (before: 3,005 and 1,435 tokens lost at turns 2 and 3). `block_binding: drop_block` keeps sessions working after `AGENTS.md` or tools change. Logged JSON keeps key order; sorting it broke the cache on tool calls with two or more arguments. Haiku 5.5 now gets adaptive thinking and the profile's effort. [verified 2026-12-23]
+- ChatGPT prompt cache checked live (GPT-6 Luna, 6.1 Terra, 6.2 Sol) and against the Codex source: rebuilt prompts repeat the earlier ones exactly. Fixed: a background result woke the session on the default profile, without `interact` and with stale tool history; it now keeps the session's own. `tests/web/test_background_tasks.py` guards it. The ChatGPT `cached_tokens` figure is not proof of a hit, see `providers.md`. Web tests, Ruff, basedpyright and diff gate passed apart from known Windows failures. [verified 2026-12-23]
+- User decision: a session keeps the exact system prompt of its first message for life, for every provider; memory, `AGENTS.md`, profile and date changes wait for a new session. Only `/reload` rebuilds it. Hook output and skills, commands or agents the prompt lacks go at the end of that user message and replay with it. Checked live on Anthropic, ChatGPT and Copilot (GPT and Claude) with rules, memory and hooks changing between turns. Copilot GPT now sends the prompt as a developer message: 2,856 tokens per request were never cached. Details in `runtime.md`. [verified 2026-12-23]
+- `On PATH` in `<system_info>` leaves out `python`/`python3` when they are Microsoft Store placeholders: aliases under `WindowsApps` are listed only if `--version` succeeds (a real Store Python has the same 0-byte alias). Prompt tests (one path-separator failure, also on the parent commit), Ruff, basedpyright and diff gate passed; checked live. [verified 2026-12-23]
+- `bun run quality:ci` works on Windows: the script calls `uv run python` (uv's Windows venv has no `python3`) and the gate writes stdout as UTF-8. Diff, full and JSON runs, 28 gate tests, Ruff and basedpyright passed. [verified 2026-12-23]
+- `bun run web:api-types` also calls `uv run python` now; its output is unchanged on Windows. Checked on Bun 1.5.0: codegen tests, lint, typecheck and both gates passed. Four web tests (`RunDetailModal`, `SessionStatusDialog` x2, `UsageBar`) fail on a French Windows locale, on Bun 1.4.4 too: they expect `1,234`. A missing `pele` import means `node_modules` is stale; run `bun install --frozen-lockfile`. [verified 2026-12-23]
+- Added the `computer` tool: desktop control on macOS and Windows, off by default and switched on per model profile, with limits in Settings > Computer use and `pbi-agent config computer`. Also fixed tool images for Copilot, Vertex and OpenAI Responses, and image bytes in traces and compaction prompts. An independent review found 12 defects and the live run after it 4 more, all fixed with tests. Python 3,263 passed except the known TTY timeout, web 1,198 tests, static checks, builds, docs and both gates passed. Live on macOS with GPT-6.3-Astra, Claude Haiku 5.5 (Copilot) and Gemini 4 Neon; Windows only simulated. Details: `.agents/memory/computer.md`. [verified 2026-12-22]
+- `computer` review fixes for PR #518: a crashed helper is closed before the error is reported, because its output ends before the process does and the retry then waited out the full timeout (failed the Windows CI job). Single background keys that need Shift (`A`, `?`) go out as characters on Windows. Both new tests fail on the old source. `tests/computer` without the live tests, related tool and settings tests, Ruff, basedpyright and diff gate passed on Windows. [verified 2026-12-23]
+- `computer` used for real on Windows 11 (three displays, 125% and 100% scaling): Edge, WPF, Windows Forms and Calculator, in the background and full screen, plus the Stop button and Esc from the web chat. Claude Haiku 5.5 (direct Anthropic API) and GPT-6.2 Sol (ChatGPT) each finished an eight-step form, checked by the page's own event log. Fixed: asking for a closed window by title no longer starts the app again; closing the last window no longer promises a next one; clearer errors for changed titles and elements out of view. Known: browser menus show their shadow as a black border in background screenshots. [verified 2026-12-23]
+- Merged the tool-image replay with `computer`: traces no longer hold image bytes, so replayed Anthropic turns get them back from the stored uploads (`restore_image_blocks`), or fall back to a rebuild with a note. Responses history keeps the image `detail`; Vertex history sends images as `functionResponse.parts`, like the live turn. Checked live over two turns on Anthropic and ChatGPT: the model still saw the first screenshot, 91% and 97% of the prompt came from the cache. The 80-image compaction limit counts only the current turn, so a long session with many screenshots can still pass Claude's 100 images per request (open). [verified 2026-12-23]

@@ -23,6 +23,7 @@ const buttonVariants = cva(
       size: {
         default:
           "h-8 gap-1.5 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        pill: "h-7 gap-1 rounded-full px-3 text-xs",
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2.5 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-3 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-9 gap-1.5 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
@@ -33,10 +34,29 @@ const buttonVariants = cva(
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
       },
+      tone: {
+        default: "",
+        success:
+          "border-current/40 text-(--color-success) hover:text-(--color-success) aria-expanded:text-(--color-success) dark:border-current/40",
+        warning:
+          "border-current/40 text-(--color-warning) hover:text-(--color-warning) aria-expanded:text-(--color-warning) dark:border-current/40",
+        danger:
+          "border-current/40 text-destructive hover:text-destructive aria-expanded:text-destructive dark:border-current/40",
+      },
+      hoverTone: {
+        default: "",
+        success:
+          "hover:bg-(--color-success)/20 dark:hover:bg-(--color-success)/20 hover:[&_svg]:text-(--color-success)",
+        danger:
+          "hover:bg-destructive/20 dark:hover:bg-destructive/20 hover:[&_svg]:text-destructive",
+        info: "hover:bg-(--color-info)/20 dark:hover:bg-(--color-info)/20 hover:[&_svg]:text-(--color-info)",
+      },
     },
     defaultVariants: {
       variant: "default",
       size: "default",
+      tone: "default",
+      hoverTone: "default",
     },
   }
 )
@@ -45,6 +65,8 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  tone = "default",
+  hoverTone = "default",
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> &
@@ -58,7 +80,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, tone, hoverTone, className }))}
       {...props}
     />
   )

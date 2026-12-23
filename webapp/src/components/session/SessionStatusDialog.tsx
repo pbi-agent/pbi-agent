@@ -4,6 +4,7 @@ import { AlertTriangle, Bot, Coins, Cpu, Database, Play, Sigma, Wrench, Zap } fr
 import { fetchSessionRuns } from "../../api";
 import type { UsagePayload } from "../../types";
 import { cn } from "@/lib/utils";
+import { contextLevel, type ContextLevel } from "./contextLevel";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -35,13 +36,6 @@ export function SessionStatusDialog({ sessionId, usage, compactThreshold, onClos
   const sum = (field: "total_api_calls" | "total_tool_calls" | "error_count") =>
     runs.reduce((total, run) => total + run[field], 0);
 
-  const input = usage?.input_tokens ?? 0;
-  const cached = Math.min(usage?.cached_input_tokens ?? 0, input);
-  const output = usage?.output_tokens ?? 0;
-  const tokenTotal = input + output;
-  const cacheRate = pct(cached, input);
-  const context = usage?.context_tokens ?? 0;
-  const contextRate = compactThreshold ? pct(context, compactThreshold) : 0;
   const mainTokens = usage?.main_agent_total_tokens ?? 0;
   const subTokens = usage?.sub_agent_total_tokens ?? 0;
 
@@ -64,42 +58,7 @@ export function SessionStatusDialog({ sessionId, usage, compactThreshold, onClos
         <Kpi accent="violet" icon={<Zap />} label="Reasoning" value={compact(usage?.reasoning_tokens)} hint="Within output" />
       </div>
 
-      <Panel accent="blue" title="Token mix" aside={`${count(tokenTotal)} tokens`}>
-        <StackedBar segments={[
-          { label: "Cached input", value: cached, className: "bg-usage-cyan" },
-          { label: "Fresh input", value: input - cached, className: "bg-usage-blue" },
-          { label: "Output", value: output, className: "bg-usage-violet" },
-        ]} total={tokenTotal} />
-        {(usage?.cache_write_tokens || usage?.cache_write_1h_tokens) ? (
-          <p className="text-xs text-muted-foreground">
-            Cache writes: {count(usage?.cache_write_tokens)} · 1h: {count(usage?.cache_write_1h_tokens)}
-          </p>
-        ) : null}
-      </Panel>
-
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <Panel accent="amber" title="Context window">
-          <div className="flex items-center gap-4">
-            <Ring value={contextRate} label={compactThreshold ? `${Math.round(contextRate)}%` : "—"}
-              className={contextRate >= 85 ? "stroke-usage-rose" : contextRate >= 60 ? "stroke-usage-amber" : "stroke-usage-emerald"} />
-            <div className="flex min-w-0 flex-col gap-0.5 text-sm">
-              <span className="font-medium tabular-nums">{context > 0 ? count(context) : "No context yet"}</span>
-              <span className="text-xs text-muted-foreground">
-                {compactThreshold ? `of ${count(compactThreshold)} before compaction` : "Threshold unavailable"}
-              </span>
-            </div>
-          </div>
-        </Panel>
-        <Panel accent="cyan" title="Cache efficiency">
-          <div className="flex items-center gap-4">
-            <Ring value={cacheRate} label={input > 0 ? `${Math.round(cacheRate)}%` : "—"} className="stroke-usage-cyan" />
-            <div className="flex min-w-0 flex-col gap-0.5 text-sm">
-              <span className="font-medium tabular-nums">{count(cached)} cached</span>
-              <span className="text-xs text-muted-foreground">of {count(input)} input tokens</span>
-            </div>
-          </div>
-        </Panel>
-      </div>
+      <TokenUsage usage={usage} compactThreshold={compactThreshold} />
 
       <Panel accent="violet" title="Agents" aside={subTokens > 0 ? `Sub-agents ${cost(usage?.sub_agent_cost_usd)}` : "No sub-agent usage"}>
         <StackedBar segments={[
@@ -132,6 +91,68 @@ export function SessionStatusDialog({ sessionId, usage, compactThreshold, onClos
         <Bot className="size-3.5" />Sub-agent usage is already included in totals. Cost is an estimate; unknown pricing shows $0.
       </p>
     </FormDialog>
+  );
+}
+
+function TokenUsage({ usage, compactThreshold }: { usage: UsagePayload | null; compactThreshold: number | null }) {
+  const input = usage?.input_tokens ?? 0;
+  const cached = Math.min(usage?.cached_input_tokens ?? 0, input);
+  const output = usage?.output_tokens ?? 0;
+  const tokenTotal = input + output;
+  const cacheRate = pct(cached, input);
+
+  return (
+    <>
+      <Panel accent="blue" title="Token mix" aside={`${count(tokenTotal)} tokens`}>
+        <StackedBar segments={[
+          { label: "Cached input", value: cached, className: "bg-usage-cyan" },
+          { label: "Fresh input", value: input - cached, className: "bg-usage-blue" },
+          { label: "Output", value: output, className: "bg-usage-violet" },
+        ]} total={tokenTotal} />
+        {(usage?.cache_write_tokens || usage?.cache_write_1h_tokens) ? (
+          <p className="text-xs text-muted-foreground">
+            Cache writes: {count(usage?.cache_write_tokens)} · 1h: {count(usage?.cache_write_1h_tokens)}
+          </p>
+        ) : null}
+      </Panel>
+
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <ContextWindow context={usage?.context_tokens ?? 0} compactThreshold={compactThreshold} />
+        <Panel accent="cyan" title="Cache efficiency">
+          <div className="flex items-center gap-4">
+            <Ring value={cacheRate} label={input > 0 ? `${Math.round(cacheRate)}%` : "—"} className="stroke-usage-cyan" />
+            <div className="flex min-w-0 flex-col gap-0.5 text-sm">
+              <span className="font-medium tabular-nums">{count(cached)} cached</span>
+              <span className="text-xs text-muted-foreground">of {count(input)} input tokens</span>
+            </div>
+          </div>
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+const CONTEXT_STROKES: Record<ContextLevel, string> = {
+  success: "stroke-usage-emerald",
+  warning: "stroke-usage-amber",
+  danger: "stroke-usage-rose",
+};
+
+function ContextWindow({ context, compactThreshold }: { context: number; compactThreshold: number | null }) {
+  const contextRate = compactThreshold ? pct(context, compactThreshold) : 0;
+  return (
+    <Panel accent="amber" title="Context window">
+      <div className="flex items-center gap-4">
+        <Ring value={contextRate} label={compactThreshold ? `${Math.round(contextRate)}%` : "—"}
+          className={CONTEXT_STROKES[contextLevel(contextRate)]} />
+        <div className="flex min-w-0 flex-col gap-0.5 text-sm">
+          <span className="font-medium tabular-nums">{context > 0 ? count(context) : "No context yet"}</span>
+          <span className="text-xs text-muted-foreground">
+            {compactThreshold ? `of ${count(compactThreshold)} before compaction` : "Threshold unavailable"}
+          </span>
+        </div>
+      </div>
+    </Panel>
   );
 }
 

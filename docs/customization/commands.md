@@ -5,8 +5,8 @@ description: 'Create reusable project slash commands from .agents/commands Markd
 
 # Project Commands
 
-`pbi-agent` supports project-local command presets. These are single-turn prompt
-instructions loaded from Markdown files under `.agents/commands/`, with each
+`pbi-agent` supports project-local command presets. The model reads their
+instructions from Markdown files under `.agents/commands/`, with each
 file's frontmatter `name` becoming a slash command such as `/review`.
 
 ## Manage commands from the web UI
@@ -67,23 +67,25 @@ that directory explicitly with a local path or GitHub tree URL.
 ## Slash command behavior
 
 At runtime, project commands are discovered from `.agents/commands/*.md`. The
-normalized frontmatter `name` becomes the slash alias, and the Markdown body is
-injected as active turn instructions when the user starts a message with that
-alias. Reserved built-in local commands such as `/skills`, `/mcp`, `/agents`,
+normalized frontmatter `name` becomes the slash alias, and the model is told to read
+the command file when a message starts with that alias. Keep `shell` enabled so
+the model can read the file. The system prompt lists aliases and file paths,
+not command bodies. Invoking a command adds no per-turn instructions to it. Profile, tool, skill and sub-agent
+overrides apply only to the invocation. Reserved built-in local commands such as `/skills`, `/mcp`, `/agents`,
 `/reload`, `/status`, and `/compact` still take precedence. See
 [Session Commands](/session-commands) for how slash commands behave in
 interactive sessions.
 
 ## Command tool visibility
 
-`allowed_tools` uses comma-separated tool names, not groups. Defaults are `shell`, `read_media`, and `sub_agent`. Web tools are independent opt-ins: `web_search`, `read_web_url`. Shell access includes edits.
+`allowed_tools` uses comma-separated tool names, not groups. Defaults are `shell`, `read_media`, and `sub_agent`. Web tools are independent opt-ins: `web_search`, `read_web_url`, `browser_use`. `computer` works here only if the selected profile has it too. Shell access includes edits.
 
 If `allowed_tools` is omitted, the command turn uses the selected profile's tool
 visibility. If it is present, it replaces the selected profile's allow-list for
 that command turn only; later non-command turns keep the session's selected
 profile.
 
-Use Interactive mode in chat for clarification. Do not include `ask_user` in frontmatter. MCP tools are independent.
+Use Interactive mode in chat for clarification. Do not include `interact` in frontmatter. MCP tools are independent.
 
 See [Built-in Tools](/tools#availability-controls) for full availability
 semantics and precedence.

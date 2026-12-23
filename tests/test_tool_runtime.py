@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import Mock
 
+import pytest
+
 from pbi_agent.agent import tool_runtime
 from pbi_agent.agent.tool_display import display_tool_results
 from pbi_agent.models.messages import ToolCall
@@ -60,6 +62,17 @@ def test_execute_tool_calls_rejects_disabled_builtin_tool() -> None:
         },
         "tool": "shell",
     }
+
+
+def test_missing_shell_intent_marks_handler_result_as_failed() -> None:
+    call = ToolCall(call_id="call_1", name="shell", arguments={"command": "pwd"})
+    batch = tool_runtime.execute_tool_calls([call], max_workers=1)
+
+    message = "'intent' must be a non-empty string."
+    result = batch.results[0]
+    assert batch.had_errors and result.is_error
+    assert result.payload == {"ok": False, "result": {"error": message}}
+    assert result.output == f"error: {message}"
 
 
 def test_execute_tool_calls_preserves_tool_output_error_state() -> None:
@@ -304,6 +317,83 @@ def test_execute_tool_calls_falls_back_to_serial_when_threads_are_exhausted(
         "serial-2",
     ]
     assert streamed == ["call_1", "call_2", "call_3"]
+
+
+def _ordered_catalog(handler: Any) -> ToolCatalog:
+    return ToolCatalog(
+        {
+            name: ToolCatalogEntry(
+                spec=ToolSpec(name=name, description="", ordered=name == "steps"),
+                handler=handler,
+            )
+            for name in ("steps", "other")
+        }
+    )
+
+
+def test_ordered_tool_calls_run_in_order_beside_parallel_ones() -> None:
+    running: list[str] = []
+    finished: list[str] = []
+    other_done = threading.Event()
+
+    def handler(arguments: dict[str, Any], _context: ToolContext) -> str:
+        name = arguments["name"]
+        running.append(name)
+        if name == "other":
+            other_done.set()
+        else:
+            # Blocks unless the other tool runs at the same time.
+            assert other_done.wait(5)
+            assert not (set(running) - set(finished) - {name, "other"})
+        finished.append(name)
+        return name
+
+    names = ["a", "b", "other", "c", "d"]
+    batch = tool_runtime.execute_tool_calls(
+        [
+            ToolCall(name, "other" if name == "other" else "steps", {"name": name})
+            for name in names
+        ],
+        max_workers=4,
+        context=ToolContext(tool_catalog=_ordered_catalog(handler)),
+    )
+
+    assert [name for name in finished if name != "other"] == ["a", "b", "c", "d"]
+    assert [result.output for result in batch.results] == names
+
+
+@pytest.mark.parametrize("max_workers", [1, 4])
+def test_ordered_tool_calls_stop_after_a_failure(max_workers: int) -> None:
+    ran: list[str] = []
+
+    def handler(arguments: dict[str, Any], _context: ToolContext) -> Any:
+        ran.append(arguments["name"])
+        return {"error": "not found"} if arguments["name"] == "fill" else "ok"
+
+    batch = tool_runtime.execute_tool_calls(
+        [
+            ToolCall("1", "steps", {"name": "open"}),
+            ToolCall("2", "steps", {"name": "fill"}),
+            ToolCall("3", "steps", {"name": "submit"}),
+            ToolCall("4", "other", {"name": "other"}),
+            ToolCall("5", "steps", {"name": "confirm"}),
+        ],
+        max_workers=max_workers,
+        context=ToolContext(tool_catalog=_ordered_catalog(handler)),
+    )
+
+    # Submitting a half-filled form would be worse than not submitting it.
+    assert sorted(ran) == ["fill", "open", "other"]
+    assert [result.is_error for result in batch.results] == [
+        False,
+        True,
+        True,
+        False,
+        True,
+    ]
+    assert batch.results[2].output == (
+        "error skipped: An earlier steps call in this batch failed."
+    )
 
 
 def test_execute_tool_calls_wraps_handler_exceptions(monkeypatch) -> None:

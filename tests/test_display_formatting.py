@@ -59,3 +59,35 @@ def test_web_search_routes_unwrap_wrapped_result_sources() -> None:
     assert "BTC USD" in text
     assert "https://www.tradingview.com/symbols/BTCUSD/" in text
     assert "no sources" not in text
+
+
+def test_browser_use_shows_what_it_did() -> None:
+    name, text = route_function_result(
+        "browser_use",
+        status="done",
+        arguments={"action": "type", "ref": 3, "text": "hunter2"},
+        result={
+            "ok": True,
+            "result": {"summary": 'Type in "Password"', "url": "https://shop.test/"},
+        },
+    )
+
+    assert name == "browser_use"
+    assert 'Type in "Password"' in text
+    assert "https://shop.test/" in text
+    assert "hunter2" not in text
+
+
+def test_browser_use_shows_its_action_while_running_and_errors_after() -> None:
+    _, running = route_function_result(
+        "browser_use", status="running", arguments='{"action": "snapshot"}'
+    )
+    assert "snapshot" in running
+
+    _, failed = route_function_result(
+        "browser_use",
+        status="FAILED",
+        arguments={"action": "click"},
+        result={"ok": False, "result": {"summary": "Click", "error": "No tab yet."}},
+    )
+    assert "No tab yet." in failed

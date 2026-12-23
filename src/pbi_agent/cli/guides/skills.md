@@ -51,7 +51,7 @@ pbi-agent skills disable openai-docs
 ## Related commands
 - `pbi-agent kits add`: install skills together with commands, sub-agents, MCP servers, and instructions.
 - `pbi-agent commands`, `pbi-agent agents`: the same install workflow for slash commands and sub-agents.
-- `pbi-agent init`: create a starter `AGENTS.md` for the workspace.
+- `pbi-agent init`: create starter `AGENTS.md`, `TODO.md`, and `MEMORY.md` files for the workspace.
 
 ## Pitfalls
 - Commands use the current working directory as the workspace; `cd` to the project root first.

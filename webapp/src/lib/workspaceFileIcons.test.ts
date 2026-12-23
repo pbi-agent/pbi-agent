@@ -1,3 +1,4 @@
+import { folderNames, folderNamesExpanded } from "material-icon-theme/dist/material-icons.json";
 import { describe, expect, it } from "vitest";
 import {
   getWorkspaceFileIcon,
@@ -5,6 +6,12 @@ import {
 } from "./workspaceFileIcons";
 
 describe("workspace file icons", () => {
+  it("can derive all expanded folder associations from the closed names", () => {
+    expect(Object.fromEntries(
+      Object.entries(folderNames).map(([name, icon]) => [name, `${icon}-open`]),
+    )).toEqual(folderNamesExpanded);
+  });
+
   it.each([
     ["src/app.ts", "typescript"],
     ["src/app.test.ts", "test-ts"],

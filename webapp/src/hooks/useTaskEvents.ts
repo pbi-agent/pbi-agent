@@ -116,6 +116,60 @@ export function useTaskEvents(
       scheduleReconnect(currentSource);
     }
 
+    function dispatchAppEvent(event: WebEvent, latestSeq: number) {
+      if (event.type === "turn_activity") {
+        if (event.seq > latestSeq && eventCreatedAtOrAfter(event, hookStartedAtMs)) {
+          void client.invalidateQueries({ queryKey: ["sessions"] });
+          notifyTurnActivity(event);
+        }
+        return;
+      }
+      if (event.type === "task_updated" || event.type === "task_deleted") {
+        void client.invalidateQueries({ queryKey: ["tasks"] });
+        return;
+      }
+      if (event.type === "board_stages_updated") {
+        void client.invalidateQueries({ queryKey: ["board-stages"] });
+        void client.invalidateQueries({ queryKey: ["tasks"] });
+        void client.invalidateQueries({ queryKey: ["bootstrap"] });
+        return;
+      }
+      if (event.type === "session_created" || event.type === "session_updated") {
+        void client.invalidateQueries({ queryKey: ["sessions"] });
+        void client.invalidateQueries({ queryKey: ["bootstrap"] });
+        const session = event.payload.session as { session_id?: unknown } | undefined;
+        if (typeof session?.session_id === "string") {
+          void client.invalidateQueries({ queryKey: ["session", session.session_id] });
+        }
+        return;
+      }
+      if (isLiveSessionLifecycleType(event.type)) {
+        void client.invalidateQueries({ queryKey: ["sessions"] });
+        void client.invalidateQueries({ queryKey: ["bootstrap"] });
+        if (
+          event.seq <= latestSeq
+          || !eventCreatedAtOrAfter(event, hookStartedAtMs)
+        ) {
+          return;
+        }
+        const lifecycleEvent = lifecycleEventFromWebEvent(event);
+        if (lifecycleEvent) {
+          setLiveSessionEvents((previous) => {
+            const previousEvents = previous.workspaceKey === workspaceKey
+              ? previous.events
+              : [];
+            return {
+              workspaceKey,
+              events: [
+                ...previousEvents,
+                lifecycleEvent,
+              ].slice(-MAX_LIVE_SESSION_EVENT_HISTORY),
+            };
+          });
+        }
+      }
+    }
+
     function connect() {
       if (disposed) return;
       const since = latestHandledSeq.current;
@@ -172,62 +226,7 @@ export function useTaskEvents(
         if (event.seq > 0) {
           latestHandledSeq.current = Math.max(latestSeq, event.seq);
         }
-        if (event.type === "turn_activity") {
-          if (event.seq > latestSeq && eventCreatedAtOrAfter(event, hookStartedAtMs)) {
-            void client.invalidateQueries({ queryKey: ["sessions"] });
-            notifyTurnActivity(event);
-          }
-          return;
-        }
-        if (event.type === "task_updated" || event.type === "task_deleted") {
-          void client.invalidateQueries({ queryKey: ["tasks"] });
-          return;
-        }
-        if (event.type === "board_stages_updated") {
-          void client.invalidateQueries({ queryKey: ["board-stages"] });
-          void client.invalidateQueries({ queryKey: ["tasks"] });
-          void client.invalidateQueries({ queryKey: ["bootstrap"] });
-          return;
-        }
-        if (event.type === "session_created" || event.type === "session_updated") {
-          void client.invalidateQueries({ queryKey: ["sessions"] });
-          void client.invalidateQueries({ queryKey: ["bootstrap"] });
-          const session = event.payload.session as { session_id?: unknown } | undefined;
-          if (typeof session?.session_id === "string") {
-            void client.invalidateQueries({ queryKey: ["session", session.session_id] });
-          }
-          return;
-        }
-        if (
-          event.type === "live_session_started"
-          || event.type === "live_session_updated"
-          || event.type === "live_session_bound"
-          || event.type === "live_session_ended"
-        ) {
-          void client.invalidateQueries({ queryKey: ["sessions"] });
-          void client.invalidateQueries({ queryKey: ["bootstrap"] });
-          if (
-            event.seq <= latestSeq
-            || !eventCreatedAtOrAfter(event, hookStartedAtMs)
-          ) {
-            return;
-          }
-          const lifecycleEvent = lifecycleEventFromWebEvent(event);
-          if (lifecycleEvent) {
-            setLiveSessionEvents((previous) => {
-              const previousEvents = previous.workspaceKey === workspaceKey
-                ? previous.events
-                : [];
-              return {
-                workspaceKey,
-                events: [
-                  ...previousEvents,
-                  lifecycleEvent,
-                ].slice(-MAX_LIVE_SESSION_EVENT_HISTORY),
-              };
-            });
-          }
-        }
+        dispatchAppEvent(event, latestSeq);
       };
 
       currentSource.onerror = () => {

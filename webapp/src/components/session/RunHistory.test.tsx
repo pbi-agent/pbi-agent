@@ -52,7 +52,7 @@ describe("RunHistory", () => {
     mockFetchSessionRuns.mockReset();
   });
 
-  it("uses the usage gauge as the trigger and opens run details on click", async () => {
+  it("uses the context button as the trigger and opens run details on click", async () => {
     const user = userEvent.setup();
     mockFetchSessionRuns.mockResolvedValue([
       makeRun({ run_session_id: "run-1", model: "gpt-5.4" }),
@@ -63,13 +63,11 @@ describe("RunHistory", () => {
     );
 
     const trigger = await screen.findByRole("button", { name: /run history/i });
-    expect(trigger).toHaveAttribute("data-context-gauge");
-    expect(trigger).toHaveAttribute("data-interactive");
-    expect(
-      screen.queryByRole("progressbar", { name: "Context window usage" }),
-    ).not.toBeInTheDocument();
-
+    expect(trigger).toHaveTextContent("Context");
+    await user.hover(trigger);
+    await screen.findByText("No response usage yet");
     await user.click(trigger);
+    expect(screen.queryByText("No response usage yet")).not.toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
     await screen.findByText(/gpt-5\.4/);
   });

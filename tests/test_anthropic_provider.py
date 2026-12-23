@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import urllib.request
 from unittest.mock import Mock
@@ -19,7 +20,9 @@ from pbi_agent.models.messages import (
     UserTurnInput,
 )
 from pbi_agent.providers.anthropic_provider import ANTHROPIC_API_URL, AnthropicProvider
+from pbi_agent.providers.anthropic_stream import parse_anthropic_stream
 from pbi_agent.providers.protocols.anthropic_messages import build_messages_body
+from pbi_agent.providers.streaming import StreamError
 from pbi_agent.session_store import MessageImageAttachment, MessageRecord
 from pbi_agent.tools.catalog import ToolCatalog
 from pbi_agent.tools.types import ToolResult
@@ -287,7 +290,10 @@ def test_anthropic_request_turn_preserves_history_and_wraps_tool_results(
     ]
     assert requests[0]["model"] == DEFAULT_ANTHROPIC_MODEL
     assert requests[0]["max_tokens"] == DEFAULT_MAX_TOKENS
-    assert requests[0]["thinking"] == {"type": "adaptive"}
+    assert requests[0]["thinking"] == {
+        "type": "adaptive",
+        "block_binding": {"prefix_mismatch_behavior": "drop_block"},
+    }
     assert requests[0]["output_config"] == {"effort": "max"}
     assert requests[0]["system"] == provider._system_prompt
     assert requests[0]["tools"]
@@ -325,12 +331,14 @@ def test_anthropic_request_turn_preserves_history_and_wraps_tool_results(
     assert display_spy.session_usage_snapshots[-1].cache_write_1h_tokens == 2
 
 
-def test_anthropic_request_turn_omits_adaptive_thinking_for_haiku_models(
-    monkeypatch,
-    display_spy,
-    make_http_response,
+@pytest.mark.parametrize(
+    ("model", "thinks"), [("claude-haiku-4-5", False), ("claude-haiku-5-5", True)]
+)
+def test_anthropic_thinking_fields_are_sent_only_to_models_that_take_them(
+    monkeypatch, display_spy, make_http_response, model: str, thinks: bool
 ) -> None:
     requests: list[dict[str, object]] = []
+    betas: list[str | None] = []
 
     def fake_urlopen(
         request: urllib.request.Request,
@@ -339,6 +347,7 @@ def test_anthropic_request_turn_omits_adaptive_thinking_for_haiku_models(
         del timeout
         payload = request.data.decode("utf-8") if request.data else "{}"
         requests.append(json.loads(payload))
+        betas.append(request.get_header("Anthropic-beta"))
         return make_http_response(
             {
                 "id": "msg_haiku",
@@ -352,9 +361,7 @@ def test_anthropic_request_turn_omits_adaptive_thinking_for_haiku_models(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
 
-    provider = AnthropicProvider(
-        _make_settings(model="claude-haiku-4-5", reasoning_effort="low")
-    )
+    provider = AnthropicProvider(_make_settings(model=model, reasoning_effort="low"))
     provider.request_turn(
         user_message="check bitcoin price",
         display=display_spy,
@@ -362,8 +369,10 @@ def test_anthropic_request_turn_omits_adaptive_thinking_for_haiku_models(
         turn_usage=TokenUsage(),
     )
 
-    assert "thinking" not in requests[0]
-    assert "output_config" not in requests[0]
+    assert ("thinking" in requests[0]) is thinks
+    assert requests[0].get("output_config") == ({"effort": "low"} if thinks else None)
+    # Without this header the API rejects block_binding.
+    assert betas == ["thinking-binding-controls-2026-08-01" if thinks else None]
 
 
 def test_anthropic_restore_messages_reuses_persisted_history(
@@ -1290,3 +1299,139 @@ def test_anthropic_request_turn_records_observability(
 
     tracer.log_model_call.assert_called_once()
     assert tracer.log_model_call.call_args.kwargs["url"] == ANTHROPIC_API_URL
+
+
+def test_anthropic_stream_preserves_replay_blocks_and_usage(monkeypatch) -> None:
+    events = [
+        {
+            "type": "message_start",
+            "message": {
+                "id": "msg_1",
+                "content": [],
+                "usage": {
+                    "input_tokens": 9,
+                    "cache_read_input_tokens": 4,
+                    "output_tokens": 1,
+                },
+            },
+        },
+        {"type": "ping"},
+    ]
+
+    def block(index, initial, *deltas):
+        events.append(
+            {"type": "content_block_start", "index": index, "content_block": initial}
+        )
+        for delta in deltas:
+            events.append(
+                {"type": "content_block_delta", "index": index, "delta": delta}
+            )
+        events.append({"type": "content_block_stop", "index": index})
+
+    block(
+        0,
+        {"type": "thinking", "thinking": ""},
+        {"type": "thinking_delta", "thinking": "Plan"},
+        {"type": "signature_delta", "signature": "signed"},
+    )
+    redacted = {"type": "redacted_thinking", "data": "opaque"}
+    block(1, redacted)
+    citation = {"type": "web_search_result_location", "url": "https://example.org"}
+    block(
+        2,
+        {"type": "text", "text": "", "citations": None},
+        {"type": "text_delta", "text": "Checking"},
+        {"type": "citations_delta", "citation": citation},
+        {"type": "text_delta", "text": " now"},
+    )
+    tool = {"type": "tool_use", "name": "shell", "id": "tool_1", "input": {}}
+    block(
+        3,
+        tool,
+        {"type": "input_json_delta", "partial_json": '{"command":'},
+        {"type": "input_json_delta", "partial_json": '"pwd"}'},
+    )
+    events.extend(
+        [
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": "tool_use"},
+                "usage": {"output_tokens": 8},
+            },
+            {"type": "message_stop"},
+        ]
+    )
+    wire = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+    urlopen = Mock(return_value=io.BytesIO(wire.encode()))
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    provider = AnthropicProvider(_make_settings())
+    display = Mock()
+    result = provider.request_turn(
+        user_message="check",
+        display=display,
+        session_usage=TokenUsage(),
+        turn_usage=TokenUsage(),
+    )
+    request = urlopen.call_args.args[0]
+    assert json.loads(request.data)["stream"] is True
+    assert request.get_header("Accept") == "text/event-stream"
+    previews = [c.args[0] for c in display.render_assistant_delta.call_args_list]
+    assert [text for text in previews if text is not None] == [
+        "Checking",
+        " now",
+    ]
+    assert result.response_id == "msg_1"
+    assert result.text == "Checking now"
+    assert result.function_calls[0].arguments == {"command": "pwd"}
+    assert result.usage.input_tokens == 13
+    assert result.usage.cached_input_tokens == 4
+    assert result.usage.output_tokens == 8
+    assert provider._messages[-1]["content"] == [
+        {"type": "thinking", "thinking": "Plan", "signature": "signed"},
+        redacted,
+        {"type": "text", "text": "Checking now", "citations": [citation]},
+        {**tool, "input": {"command": "pwd"}},
+    ]
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        [],
+        [{"type": "message_stop"}],
+        [{"type": "content_block_stop", "index": 0}],
+        [{"type": "error", "error": {"message": "Overloaded"}}],
+        [
+            {
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": {"type": "input_json_delta", "partial_json": "{"},
+            },
+            {"type": "content_block_stop", "index": 0},
+            {"type": "message_stop"},
+        ],
+    ],
+)
+def test_anthropic_stream_rejects_incomplete_messages(tail) -> None:
+    events = [
+        {"type": "message_start", "message": {"content": []}},
+        {
+            "type": "content_block_start",
+            "index": 0,
+            "content_block": {"type": "tool_use", "input": {}},
+        },
+        *tail,
+    ]
+    with pytest.raises(ConnectionError):
+        parse_anthropic_stream(events, Mock())
+
+
+def test_anthropic_stream_classifies_errors() -> None:
+    def parse(error_type: str) -> None:
+        error = {"type": error_type, "message": "nope"}
+        parse_anthropic_stream([{"type": "error", "error": error}], Mock())
+
+    with pytest.raises(ConnectionError):
+        parse("overloaded_error")
+    with pytest.raises(StreamError, match="nope"):
+        parse("invalid_request_error")

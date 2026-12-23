@@ -40,8 +40,7 @@ export default defineConfig({
   
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico' }],
-    ['meta', { name: 'theme-color', content: '#5f67ee' }],
-    ['script', { async: '', src: 'https://analytics.example.com/script.js' }]
+    ['meta', { name: 'theme-color', content: '#5f67ee' }]
   ]
 })
 ```

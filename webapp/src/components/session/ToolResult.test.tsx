@@ -30,6 +30,20 @@ describe("ToolResult", () => {
   });
 
   describe("ShellToolResult", () => {
+    it.each(["metadata", "result"])("shows a saved %s error even if marked completed", (source) => {
+      const error = "'intent' must be a non-empty string.";
+      const saved = source === "metadata" ? { error } : { result: { error } };
+      render(<ToolResult text="shell" metadata={{ tool_name: "shell", command: "pwd", status: "completed", success: true, ...saved }} />);
+      expect(screen.getByText(error)).toBeInTheDocument();
+      expect(screen.getByText("Failed")).toBeInTheDocument();
+      expect(screen.queryByText("Done")).not.toBeInTheDocument();
+    });
+
+    it("marks nonzero shell exits as failed without an explicit error", () => {
+      render(<ToolResult text="shell" metadata={{ tool_name: "shell", command: "false", success: true, result: { exit_code: 1 } }} />);
+      expect(screen.getByText("Exit 1").closest("[data-tool-result-card]")).toHaveAttribute("data-status", "failed");
+    });
+
     it("distinguishes the completed list call from each task's status", () => {
       const tasks = [
         { task_id: "bg-one", status: "completed", exit_code: 0 },
@@ -47,6 +61,16 @@ describe("ToolResult", () => {
       expect(screen.getByText("No background tasks")).toBeInTheDocument();
     });
 
+    it("omits the default directory and keeps custom parameters inline with the command", () => {
+      const metadata = { tool_name: "shell", command: "pwd", intent: "Check directory" };
+      const { rerender } = render(<ToolResult text="pwd" metadata={{ ...metadata, working_directory: "." }} />);
+      expect(screen.queryByText(".")).not.toBeInTheDocument();
+      rerender(<ToolResult text="pwd" metadata={{ ...metadata, working_directory: "webapp", async_after_ms: 0 }} />);
+      const title = screen.getByText("Check directory");
+      expect(title.parentElement).toContainElement(screen.getByText("webapp · background after 0ms"));
+      expect(title.closest("[data-tool-header]")).toContainElement(screen.getByText("Done"));
+    });
+
     it.each([0, 5000])("shows the background threshold of %ims", (delay) => {
       render(
         <ToolResult
@@ -60,7 +84,7 @@ describe("ToolResult", () => {
       );
       expect(screen.getByText("Check code")).toBeInTheDocument();
       expect(screen.getByText("bun run lint")).toBeInTheDocument();
-      expect(screen.getByText(`. · background after ${delay}ms`)).toBeInTheDocument();
+      expect(screen.getByText(`background after ${delay}ms`)).toBeInTheDocument();
     });
 
     it("renders the command in the header while the tool is running", () => {
@@ -82,7 +106,7 @@ describe("ToolResult", () => {
       );
 
       expect(screen.getAllByText("bun run web:build")).toHaveLength(2);
-      expect(screen.getByText(". · yield 180000ms")).toBeInTheDocument();
+      expect(screen.getByText("yield 180000ms")).toBeInTheDocument();
       expect(screen.queryByText("Summary")).not.toBeInTheDocument();
       expect(screen.queryByText("$ bun run web:build")).not.toBeInTheDocument();
       expect(screen.queryByText("<missing command>")).not.toBeInTheDocument();
@@ -161,7 +185,8 @@ describe("ToolResult", () => {
         />,
       );
 
-      expect(screen.getByText("Shell command is still running")).toBeInTheDocument();
+      const header = screen.getByText("Running").closest("[data-tool-header]");
+      expect(header).toContainElement(screen.getByRole("button", { name: "Stop running shell command" }));
       expect(
         screen.getByRole("button", { name: "Stop running shell command" }),
       ).toHaveTextContent("Stop");

@@ -1,7 +1,7 @@
 # pbi-agent config
 
-Manage the saved user-level configuration: maintenance retention, providers,
-and model profiles.
+Manage the saved user-level configuration: maintenance retention, desktop
+control limits, providers, and model profiles.
 
 ## Purpose
 `pbi-agent config` is the only CLI path that writes the saved internal config
@@ -22,6 +22,7 @@ pbi-agent config <scope> <action> [OPTIONS ...]
 
 ## Subcommands
 - `pbi-agent config maintenance`: show or set daily maintenance data retention. Guide: `pbi-agent config maintenance --doc`.
+- `pbi-agent config computer`: show or set limits for the `computer` tool. Guide: `pbi-agent config computer --doc`.
 - `pbi-agent config providers`: manage saved provider connection and auth settings. Guide: `pbi-agent config providers --doc`.
 - `pbi-agent config profiles`: manage saved model profiles and the default profile. Guide: `pbi-agent config profiles --doc`.
 

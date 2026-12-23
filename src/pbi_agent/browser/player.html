@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Browser recording</title>
+<style>
+  :root { color-scheme: dark; --line: #293548; --muted: #94a3b8; --accent: #38bdf8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0b1220; color: #e2e8f0;
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 20px;
+    border-bottom: 1px solid var(--line); }
+  header div { min-width: 0; flex: 1; }
+  h1 { margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  p { margin: 0; color: var(--muted); font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; padding: 20px; }
+  canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #111a2b; }
+  #controls { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  #seek { flex: 1; min-width: 0; accent-color: var(--accent); }
+  output { color: var(--muted); font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: inherit; cursor: pointer; border-radius: 8px;
+    border: 1px solid var(--line); background: #16213a; padding: 6px 14px; }
+  button:hover:not(:disabled) { background: #1e2c4a; }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ol { margin: 0; padding: 0; list-style: none; overflow: auto; max-height: calc(100vh - 110px); }
+  li button { display: flex; gap: 10px; width: 100%; text-align: left; border-color: transparent;
+    background: none; padding: 7px 10px; }
+  li button[aria-current=true] { background: #1e2c4a; }
+  li b { flex: none; width: 24px; color: var(--muted); font-weight: 500; text-align: right; }
+  li span { min-width: 0; overflow-wrap: anywhere; }
+  li small { display: block; color: var(--muted); }
+  li .error { color: #fca5a5; }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } ol { max-height: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><p id="summary"></p></div>
+  <button id="save" type="button">Save video</button>
+</header>
+<main>
+  <section aria-label="Replay">
+    <canvas id="stage" width="1920" height="1080" role="img" aria-label="Replay of the browser"></canvas>
+    <div id="controls">
+      <button id="play" type="button">Play</button>
+      <input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position">
+      <output id="clock"></output>
+    </div>
+  </section>
+  <ol id="steps" aria-label="Steps"></ol>
+</main>
+<script id="recording" type="application/json">__RECORDING__</script>
+<script>
+'use strict';
+const recording = JSON.parse(document.getElementById('recording').textContent);
+const byId = (id) => document.getElementById(id);
+const canvas = byId('stage');
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+const FPS = 30;
+const PAGE = { x: 96, y: 92, width: WIDTH - 192, height: 860 };
+const BAR = 44;
+const ACCENT = '#38bdf8';
+const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const MOVE = 0.6;
+const PRESS = 0.25;
+const FADE = 0.25;
+
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+const progress = (now, start, length) => clamp((now - start) / length, 0, 1);
+
+// ---- Timeline: one scene per step that did something visible. ----
+
+function buildScenes() {
+  const scenes = [{ kind: 'title', start: 0, end: 1.8 }];
+  let clock = 1.8;
+  let shown = null;
+  let pointer = null;
+  recording.steps.forEach((step, index) => {
+    const from = step.before ?? shown;
+    const to = step.after ?? from;
+    const changed = to !== shown;
+    if (step.error || !to || (!step.pointer && !changed)) return;
+    const box = step.pointer;
+    const target = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : pointer;
+    const move = box ? MOVE : 0;
+    const press = ['click', 'type', 'upload'].includes(step.action) && box ? PRESS : 0;
+    const read = clamp(0.7 + step.label.length * 0.04, 1.1, 2.6);
+    const end = clock + move + press + FADE + read;
+    scenes.push({ kind: 'step', step, index, start: clock, end, move, press, from: from ?? to, to,
+      pointerFrom: pointer ?? (target && { x: step.width / 2, y: step.height * 0.75 }), pointerTo: target });
+    shown = to;
+    pointer = target;
+    clock = end;
+  });
+  return scenes;
+}
+
+const scenes = buildScenes();
+const duration = scenes.at(-1).end + (scenes.length > 1 ? 0.8 : 0);
+const sceneAt = (now) => scenes.findLast((scene) => scene.start <= now) ?? scenes[0];
+
+const images = new Map();
+for (const [name, url] of Object.entries(recording.frames)) {
+  const image = new Image();
+  image.src = url;
+  images.set(name, image);
+}
+
+// ---- Drawing: the same code replays and exports. ----
+
+function text(ctx, value, x, y, { size, color, weight = 400, align = 'left', width = Infinity }) {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  let line = value;
+  while (line.length > 1 && ctx.measureText(line).width > width) line = `${line.slice(0, -2)}…`;
+  ctx.fillText(line, x, y);
+}
+
+function drawTitle(ctx) {
+  const words = recording.title.split(/\s+/);
+  const lines = [''];
+  ctx.font = `600 84px ${FONT}`;
+  for (const word of words) {
+    const next = `${lines.at(-1)} ${word}`.trim();
+    if (ctx.measureText(next).width > WIDTH - 360 && lines.at(-1) && lines.length < 3) lines.push(word);
+    else lines[lines.length - 1] = next;
+  }
+  const top = HEIGHT / 2 - (lines.length - 1) * 50;
+  lines.forEach((line, row) => text(ctx, line, WIDTH / 2, top + row * 100,
+    { size: 84, weight: 600, color: '#f8fafc', align: 'center', width: WIDTH - 240 }));
+  text(ctx, startedLabel(), WIDTH / 2, top + lines.length * 100 - 10,
+    { size: 32, color: '#94a3b8', align: 'center' });
+}
+
+function pageRect(step) {
+  const scale = Math.min(PAGE.width / (step.width || 1), PAGE.height / (step.height || 1));
+  const width = step.width * scale;
+  return { x: (WIDTH - width) / 2, y: PAGE.y, width, height: step.height * scale, scale };
+}
+
+// Shadows, gradients and scaling are slow, so finished layers are kept.
+const layers = new Map();
+
+function layer(key, width, height, paint) {
+  let surface = layers.get(key);
+  if (!surface) {
+    surface = new OffscreenCanvas(width, height);
+    paint(surface.getContext('2d'));
+    if (layers.size > 8) layers.delete(layers.keys().next().value);
+    layers.set(key, surface);
+  }
+  return surface;
+}
+
+function paintBackground(ctx) {
+  const background = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  background.addColorStop(0, '#0f1b33');
+  background.addColorStop(1, '#1b1539');
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+}
+
+function paintWindow(ctx, step, page) {
+  paintBackground(ctx);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, .45)';
+  ctx.shadowBlur = 48;
+  ctx.shadowOffsetY = 16;
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.roundRect(page.x, page.y - BAR, page.width, page.height + BAR, 14);
+  ctx.fill();
+  ctx.restore();
+  ['#f87171', '#fbbf24', '#4ade80'].forEach((color, index) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(page.x + 24 + index * 22, page.y - BAR / 2, 6.5, 0, 7);
+    ctx.fill();
+  });
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.roundRect(page.x + 100, page.y - BAR + 8, page.width - 130, BAR - 16, 14);
+  ctx.fill();
+  text(ctx, step.url.replace(/^https?:\/\//, ''), page.x + 118, page.y - BAR / 2 + 6,
+    { size: 17, color: '#334155', width: page.width - 170 });
+}
+
+function drawWindow(ctx, scene, now) {
+  const { step } = scene;
+  const page = pageRect(step);
+  const size = `${step.width}x${step.height}`;
+  ctx.drawImage(layer(`window ${size} ${step.url}`, WIDTH, HEIGHT,
+    (surface) => paintWindow(surface, step, page)), 0, 0);
+  const fade = progress(now, scene.start + scene.move + scene.press, FADE);
+  drawFrame(ctx, scene.from, page, size, 1);
+  if (scene.to !== scene.from) drawFrame(ctx, scene.to, page, size, fade);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(page.x, page.y, page.width, page.height);
+  ctx.clip();
+  drawPointer(ctx, scene, page, now);
+  ctx.restore();
+}
+
+function drawFrame(ctx, name, page, size, alpha) {
+  const image = images.get(name);
+  if (!image?.naturalWidth || !alpha) return;
+  const scaled = layer(`${name} ${size}`, Math.round(page.width), Math.round(page.height), (surface) => {
+    surface.imageSmoothingQuality = 'high';
+    surface.beginPath();
+    surface.roundRect(0, 0, page.width, page.height, [0, 0, 14, 14]);
+    surface.clip();
+    surface.drawImage(image, 0, 0, page.width, page.height);
+  });
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(scaled, page.x, page.y);
+  ctx.globalAlpha = 1;
+}
+
+function drawPointer(ctx, scene, page, now) {
+  const { step, pointerFrom, pointerTo } = scene;
+  if (!pointerTo) return;
+  const moved = scene.move ? ease(progress(now, scene.start, scene.move)) : 1;
+  const x = page.x + (pointerFrom.x + (pointerTo.x - pointerFrom.x) * moved) * page.scale;
+  const y = page.y + (pointerFrom.y + (pointerTo.y - pointerFrom.y) * moved) * page.scale;
+  const pressedAt = scene.start + scene.move;
+  if (scene.press) {
+    const glow = progress(now, scene.start + scene.move * 0.6, scene.move * 0.4)
+      * (1 - progress(now, pressedAt + scene.press, 0.3));
+    const box = step.pointer;
+    if (glow && box.width && box.height < step.height * 0.6) {
+      ctx.globalAlpha = glow;
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(page.x + box.x * page.scale - 5, page.y + box.y * page.scale - 5,
+        box.width * page.scale + 10, box.height * page.scale + 10, 9);
+      ctx.stroke();
+    }
+    const ripple = progress(now, pressedAt, 0.5);
+    if (ripple > 0 && ripple < 1) {
+      ctx.globalAlpha = 0.5 * (1 - ripple);
+      ctx.fillStyle = ACCENT;
+      ctx.beginPath();
+      ctx.arc(x, y, 10 + 44 * ripple, 0, 7);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1.7, 1.7);
+  ctx.shadowColor = 'rgba(0, 0, 0, .4)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  const arrow = new Path2D('M0 0 L0 17 L4.2 13.2 L7.1 19.8 L10 18.5 L7.2 12.1 L12.8 11.8 Z');
+  ctx.fillStyle = '#0f172a';
+  ctx.fill(arrow);
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.4;
+  ctx.stroke(arrow);
+  ctx.restore();
+}
+
+function drawCaption(ctx, scene) {
+  const left = Math.min(pageRect(scene.step).x, WIDTH / 4);
+  text(ctx, scene.step.label, left, 1026,
+    { size: 36, color: '#f1f5f9', weight: 600, width: WIDTH - PAGE.x - left });
+}
+
+function draw(ctx, now) {
+  const scene = sceneAt(now);
+  if (scene.kind === 'title') {
+    paintBackground(ctx);
+    drawTitle(ctx);
+  } else {
+    drawWindow(ctx, scene, now);
+    drawCaption(ctx, scene);
+  }
+}
+
+// Whether anything still moves: the pointer, its ripple or a page change.
+function isMoving(scene, now) {
+  return scene.kind === 'step' && now < scene.start + scene.move + scene.press + 0.5;
+}
+
+// ---- Replay controls. ----
+
+const screen = canvas.getContext('2d');
+let position = 0;
+let playing = false;
+let last = 0;
+
+// Not scrollIntoView: it also scrolls the page, away from the replay.
+function revealStep(button) {
+  const list = byId('steps');
+  const view = list.getBoundingClientRect();
+  const box = button.getBoundingClientRect();
+  if (box.top < view.top) list.scrollTop += box.top - view.top;
+  else if (box.bottom > view.bottom) list.scrollTop += box.bottom - view.bottom;
+}
+
+function show(time) {
+  position = clamp(time, 0, duration);
+  draw(screen, position);
+  byId('seek').value = position;
+  const label = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+  byId('clock').textContent = `${label(position)} / ${label(duration)}`;
+  const current = sceneAt(position).index;
+  for (const button of document.querySelectorAll('#steps button')) {
+    const active = Number(button.dataset.index) === current;
+    if (active && button.ariaCurrent !== 'true') revealStep(button);
+    button.ariaCurrent = String(active);
+  }
+}
+
+function setPlaying(value) {
+  playing = value;
+  byId('play').textContent = value ? 'Pause' : 'Play';
+  if (!value) return;
+  if (position >= duration) position = 0;
+  last = performance.now();
+  requestAnimationFrame(tick);
+}
+
+function tick(now) {
+  if (!playing) return;
+  show(position + (now - last) / 1000);
+  last = now;
+  if (position >= duration) setPlaying(false);
+  else requestAnimationFrame(tick);
+}
+
+function startedLabel() {
+  const date = new Date(recording.started_at).toLocaleDateString(undefined, { dateStyle: 'long' });
+  const count = recording.steps.length;
+  return `${date} · ${count} step${count === 1 ? '' : 's'}`;
+}
+
+function listSteps() {
+  recording.steps.forEach((step, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.index = index;
+    const number = document.createElement('b');
+    number.textContent = index + 1;
+    const label = document.createElement('span');
+    label.textContent = step.label;
+    const detail = document.createElement('small');
+    detail.textContent = step.error ?? step.url;
+    detail.classList.toggle('error', Boolean(step.error));
+    label.append(detail);
+    button.append(number, label);
+    button.addEventListener('click', () => {
+      setPlaying(false);
+      const scene = scenes.find((item) => item.index === index)
+        ?? scenes.findLast((item) => (item.index ?? -1) < index) ?? scenes[0];
+      show(Math.max(scene.start, scene.end - 0.05));
+    });
+    const item = document.createElement('li');
+    item.append(button);
+    byId('steps').append(item);
+  });
+}
+
+// ---- Video export: H.264 from WebCodecs in a minimal MP4 container. ----
+
+async function renderVideo(onProgress = () => {}) {
+  const base = { width: WIDTH, height: HEIGHT, framerate: FPS, bitrate: 5_000_000, avc: { format: 'avc' } };
+  let config = null;
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.420028']) {
+    const support = await VideoEncoder.isConfigSupported({ ...base, codec });
+    if (support.supported) { config = { ...base, codec }; break; }
+  }
+  if (!config) throw new Error('This browser cannot encode H.264 video.');
+  const samples = [];
+  let description = null;
+  let failure = null;
+  const encoder = new VideoEncoder({
+    output(chunk, metadata) {
+      if (metadata?.decoderConfig?.description) description = new Uint8Array(metadata.decoderConfig.description);
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      samples.push({ data, key: chunk.type === 'key' });
+    },
+    error(error) { failure = error; },
+  });
+  encoder.configure(config);
+  const surface = new OffscreenCanvas(WIDTH, HEIGHT);
+  const ctx = surface.getContext('2d');
+  const count = Math.ceil(duration * FPS);
+  let settled = null;
+  for (let index = 0; index < count && !failure; index += 1) {
+    const now = index / FPS;
+    const scene = sceneAt(now);
+    if (settled !== scene) draw(ctx, now);
+    settled = isMoving(scene, now) ? null : scene;
+    const frame = new VideoFrame(surface, { timestamp: Math.round(index * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+    encoder.encode(frame, { keyFrame: index % (FPS * 2) === 0 });
+    frame.close();
+    while (encoder.encodeQueueSize > 4 && !failure) {
+      await new Promise((resolve) => encoder.addEventListener('dequeue', resolve, { once: true }));
+    }
+    if (index % FPS === 0) onProgress(index / count);
+  }
+  if (!failure) await encoder.flush();
+  if (failure) throw failure;
+  return muxMp4(samples, description);
+}
+
+function muxMp4(samples, description) {
+  const TICKS = 512;
+  const timescale = FPS * TICKS;
+  const total = samples.length * TICKS;
+  const u16 = (...values) => values.flatMap((v) => [v >>> 8 & 255, v & 255]);
+  const u32 = (...values) => values.flatMap((v) => [v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255]);
+  const ascii = (value) => [...value].map((char) => char.charCodeAt(0));
+  const zeros = (count) => new Array(count).fill(0);
+  const box = (type, ...parts) => {
+    const body = parts.flat();
+    return [...u32(body.length + 8), ...ascii(type), ...body];
+  };
+  const matrix = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+  const keys = samples.flatMap((sample, index) => (sample.key ? [index + 1] : []));
+  const ftyp = box('ftyp', ascii('isom'), u32(512), ascii('isomiso2avc1mp41'));
+  const moov = (offset) => box('moov',
+    box('mvhd', u32(0, 0, 0, timescale, total, 0x10000), u16(0x100), zeros(10), matrix, zeros(24), u32(2)),
+    box('trak',
+      box('tkhd', u32(3, 0, 0, 1, 0, total), zeros(8), u16(0, 0, 0, 0), matrix, u32(WIDTH << 16 >>> 0, HEIGHT << 16 >>> 0)),
+      box('mdia',
+        box('mdhd', u32(0, 0, 0, timescale, total), u16(0x55c4, 0)),
+        box('hdlr', u32(0, 0), ascii('vide'), zeros(12), ascii('Video\0')),
+        box('minf',
+          box('vmhd', u32(1), zeros(8)),
+          box('dinf', box('dref', u32(0, 1), box('url ', u32(1)))),
+          box('stbl',
+            box('stsd', u32(0, 1), box('avc1', zeros(6), u16(1), zeros(16), u16(WIDTH, HEIGHT),
+              u32(0x480000, 0x480000, 0), u16(1), zeros(32), u16(24, 0xffff), box('avcC', [...description]))),
+            box('stts', u32(0, 1, samples.length, TICKS)),
+            box('stss', u32(0, keys.length), u32(...keys)),
+            box('stsc', u32(0, 1, 1, samples.length, 1)),
+            box('stsz', u32(0, 0, samples.length), samples.flatMap((sample) => u32(sample.data.length))),
+            box('stco', u32(0, 1, offset)))))));
+  // The index comes first so the video starts before it is fully downloaded.
+  const start = ftyp.length + moov(0).length + 8;
+  const size = samples.reduce((sum, sample) => sum + sample.data.length, 0);
+  const file = new Uint8Array(start + size);
+  file.set([...ftyp, ...moov(start), ...u32(size + 8), ...ascii('mdat')]);
+  let offset = start;
+  for (const { data } of samples) {
+    file.set(data, offset);
+    offset += data.length;
+  }
+  return file;
+}
+
+// Used by the export action, which reads the file back in pieces.
+window.renderVideo = renderVideo;
+window.videoChunk = (offset, size) => {
+  const bytes = window.exported.subarray(offset, offset + size);
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(binary);
+};
+
+async function saveVideo() {
+  const button = byId('save');
+  button.disabled = true;
+  try {
+    const file = await renderVideo((done) => { button.textContent = `Saving ${Math.round(done * 100)}%`; });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([file], { type: 'video/mp4' }));
+    link.download = `${recording.title.replace(/[^\w-]+/g, '-').slice(0, 60) || 'recording'}.mp4`;
+    link.click();
+    button.textContent = 'Save video';
+  } catch (error) {
+    button.textContent = error.message;
+  }
+  button.disabled = false;
+}
+
+document.title = recording.title;
+byId('title').textContent = recording.title;
+byId('summary').textContent = startedLabel();
+byId('seek').max = duration;
+byId('save').hidden = typeof VideoEncoder === 'undefined' || scenes.length < 2;
+listSteps();
+byId('play').addEventListener('click', () => setPlaying(!playing));
+byId('seek').addEventListener('input', (event) => { setPlaying(false); show(Number(event.target.value)); });
+byId('save').addEventListener('click', saveVideo);
+// Not image.decode(): it waits for a frame, which a hidden export tab never draws.
+const loaded = (image) => image.complete || new Promise((resolve) => {
+  image.onload = image.onerror = resolve;
+});
+Promise.all([...images.values()].map(loaded)).then(() => {
+  show(0);
+  window.recordingReady = true;
+});
+</script>
+</body>
+</html>

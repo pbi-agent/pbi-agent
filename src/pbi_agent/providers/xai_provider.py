@@ -29,6 +29,7 @@ from pbi_agent.models.messages import (
 from pbi_agent.providers.auth_strategies import json_model_headers
 from pbi_agent.providers.base import Provider
 from pbi_agent.providers.endpoints import responses_url
+from pbi_agent.providers.protocols.base import restored_tool_result
 from pbi_agent.providers.protocols.openai_responses import (
     normalize_xai_http_error,
     response_history_item_for_input,
@@ -41,6 +42,7 @@ from pbi_agent.providers.transport import (
     JsonErrorPolicy,
     JsonModelTransport,
     JsonRequestSpec,
+    SemanticResponseError,
     json_error_message,
 )
 from pbi_agent.session_store import MessageRecord
@@ -262,6 +264,8 @@ class XAIProvider(Provider):
         display: DisplayProtocol,
         tracer: RunTracer | None = None,
     ) -> CompletedResponse:
+        from pbi_agent.providers.openai_provider import parse_responses_stream
+
         request_body = self._build_request_body(
             input_items=input_items,
             instructions=instructions,
@@ -288,12 +292,14 @@ class XAIProvider(Provider):
                     normalize_http_error=normalize_xai_http_error,
                     format_error=json_error_message,
                 ),
+                stream_parser=parse_responses_stream,
                 sleep=time.sleep,
             ),
             settings=self._settings,
             display=display,
             tracer=tracer,
             parse_response=self._parse_response,
+            semantic_validator=_validate_response,
         )
 
     def _request_auth(self, request_url: str) -> RequestAuthConfig:
@@ -330,7 +336,7 @@ class XAIProvider(Provider):
             "input": request_input_items,
             "tools": self._tools,
             "parallel_tool_calls": True,
-            "stream": False,
+            "stream": True,
         }
         if not self._tools:
             body.pop("tools")
@@ -386,22 +392,9 @@ class XAIProvider(Provider):
                             reasoning_content_parts.append(reasoning_text)
 
             elif item_type == "message":
-                message_text_parts: list[str] = []
-                message_annotation_sources: list[WebSearchSource] = []
-                for part in item.get("content", []):
-                    if not isinstance(part, dict):
-                        continue
-                    if part.get("type") == "output_text":
-                        text = part.get("text", "")
-                        if text:
-                            message_text_parts.append(text)
-                        for annotation in part.get("annotations", []):
-                            if not isinstance(annotation, dict):
-                                continue
-                            if annotation.get("type") == "url_citation":
-                                source = _annotation_web_search_source(annotation)
-                                if source is not None:
-                                    message_annotation_sources.append(source)
+                message_text, message_annotation_sources = _message_text_and_sources(
+                    item
+                )
                 if message_annotation_sources:
                     if last_web_search_index is None:
                         display_items.append(
@@ -430,7 +423,6 @@ class XAIProvider(Provider):
                         web_search_sources,
                         message_annotation_sources,
                     )
-                message_text = "".join(message_text_parts).strip()
                 if message_text:
                     assistant_messages.append(message_text)
                     display_items.append({"type": "message", "text": message_text})
@@ -526,6 +518,48 @@ class XAIProvider(Provider):
         )
 
 
+def _validate_response(payload: dict[str, Any]) -> None:
+    response = payload.get("response")
+    if not isinstance(response, dict):
+        response = payload
+    error = response.get("error") or payload.get("error")
+    # A truncated response that still carries output is returned as is.
+    if (
+        not error
+        and payload.get("type") not in {"response.failed", "error"}
+        and response.get("status") != "failed"
+        and (response.get("status") != "incomplete" or response.get("output"))
+    ):
+        return
+    detail = error or response.get("incomplete_details") or response.get("message")
+    raise SemanticResponseError(
+        f"xAI Responses API error: {detail or response.get('status') or payload.get('type')}",
+        payload,
+    )
+
+
+def _message_text_and_sources(
+    item: dict[str, Any],
+) -> tuple[str, list[WebSearchSource]]:
+    message_text_parts: list[str] = []
+    message_annotation_sources: list[WebSearchSource] = []
+    for part in item.get("content", []):
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "output_text":
+            text = part.get("text", "")
+            if text:
+                message_text_parts.append(text)
+            for annotation in part.get("annotations", []):
+                if not isinstance(annotation, dict):
+                    continue
+                if annotation.get("type") == "url_citation":
+                    source = _annotation_web_search_source(annotation)
+                    if source is not None:
+                        message_annotation_sources.append(source)
+    return "".join(message_text_parts).strip(), message_annotation_sources
+
+
 def _build_user_input_item(prompt: str) -> dict[str, Any]:
     return {"role": "user", "content": prompt}
 
@@ -544,6 +578,9 @@ def _history_items_to_input_items(
 ) -> list[dict[str, Any]]:
     restored_items: list[dict[str, Any]] = []
     for item in items:
+        # Written by the model before its tool calls.
+        if text := item.get("text"):
+            restored_items.append({"role": "assistant", "content": text})
         if item.get("type") == "tool_call_group":
             child_items = item.get("calls", [])
         elif item.get("type") == "tool_result_group":
@@ -598,12 +635,7 @@ def _history_item_to_input_item(item: dict[str, Any]) -> dict[str, Any] | None:
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return None
-        output = item.get("output")
-        return {
-            "type": "function_call_output",
-            "call_id": call_id,
-            "output": output if isinstance(output, str) else json.dumps(output),
-        }
+        return serialize_function_call_output(restored_tool_result(item))
     return None
 
 

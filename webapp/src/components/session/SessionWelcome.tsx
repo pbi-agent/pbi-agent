@@ -1,6 +1,9 @@
+import { useContext } from "react";
+import { SessionActionsContext } from "./sessionActions";
+import { Button } from "../ui/button";
 import {
   AtSignIcon,
-  MessageSquareTextIcon,
+  SparklesIcon,
   SlashIcon,
   TerminalIcon,
   WandSparklesIcon,
@@ -16,14 +19,15 @@ import {
 
 type Tip = {
   icon: React.ComponentType<{ className?: string }>;
-  kbd?: string;
+  kbd: string;
   label: string;
 };
 
 const TIPS: Tip[] = [
   {
-    icon: MessageSquareTextIcon,
-    label: "Send any prompt to begin",
+    icon: SparklesIcon,
+    kbd: "$",
+    label: "Use a skill",
   },
   {
     icon: SlashIcon,
@@ -42,34 +46,49 @@ const TIPS: Tip[] = [
   },
 ];
 
+const SUGGESTIONS = [
+  ["Explore workspace", "Explain the structure of this workspace and its main entry points."],
+  ["Review changes", "Review the current changes for bugs and missing tests."],
+  ["Run tests", "Run the relevant tests and summarize any failures."],
+];
+
 export function SessionWelcome() {
+  const actions = useContext(SessionActionsContext);
   return (
-    <Empty
-      role="status"
-      aria-live="polite"
-    >
-      <EmptyHeader>
+    <Empty>
+      <EmptyHeader role="status" aria-live="polite">
         <EmptyMedia variant="icon" className="size-10 [&_svg:not([class*='size-'])]:size-5">
           <WandSparklesIcon />
         </EmptyMedia>
         <EmptyTitle>{'>'}_ work smart</EmptyTitle>
       </EmptyHeader>
       <EmptyContent>
-        <ul className="grid w-full gap-2 text-left">
-          {TIPS.map((tip) => {
-            const Icon = tip.icon;
+        <p className="text-sm text-muted-foreground">Send any prompt to begin</p>
+        {actions && (
+          <div className="flex flex-wrap justify-center gap-2">
+            {SUGGESTIONS.map(([label, prompt]) => (
+              <Button key={label} type="button" size="sm" variant="outline" onClick={() => actions.suggest(prompt)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+        )}
+        <ul className="grid w-full gap-1 text-left">
+          {TIPS.map(({ icon: Icon, label, kbd }) => {
+            const hint = (
+              <>
+                <Icon aria-hidden="true" className="size-4" />
+                <span className="flex-1 text-left">{label}</span>
+                <Kbd>{kbd}</Kbd>
+              </>
+            );
             return (
-              <li
-                key={tip.label}
-                className="flex items-center gap-3 rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
-              >
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-background text-foreground">
-                  <Icon className="size-3.5" />
-                </span>
-                <span className="flex-1 leading-snug">{tip.label}</span>
-                {tip.kbd ? (
-                  <Kbd>{tip.kbd}</Kbd>
-                ) : null}
+              <li key={kbd} className="text-muted-foreground">
+                {actions ? (
+                  <Button type="button" variant="ghost" className="w-full" onClick={() => actions.suggest(kbd)}>
+                    {hint}
+                  </Button>
+                ) : <span className="flex items-center gap-2 text-sm">{hint}</span>}
               </li>
             );
           })}

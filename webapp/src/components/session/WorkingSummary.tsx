@@ -165,7 +165,7 @@ function ToolCountSummary({ items }: { items: CountSummaryItem[] }) {
       {items.map((item, index) => (
         <span key={item.key} data-slot="tool-count-summary-item">
           {index > 0 ? <span data-slot="tool-count-summary-prefix">, </span> : null}
-          <span data-component="tool-count-label">
+          <span data-component="tool-count-label" className={item.key === "failed" ? "text-destructive" : undefined}>
             <AnimatedNumber value={item.count} />
             <span data-slot="tool-count-label-space"> </span>
             <span data-slot="tool-count-label-word">

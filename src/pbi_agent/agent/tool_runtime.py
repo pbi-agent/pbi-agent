@@ -12,11 +12,12 @@ from typing import Any
 
 from pbi_agent.hooks.schemas import HookEventName
 from pbi_agent.media import data_url_for_image
-from pbi_agent.models.messages import ToolCall
+from pbi_agent.models.messages import ImageAttachment, ToolCall
 from pbi_agent.tools.catalog import ToolCatalog
 from pbi_agent.tools.model_output import render_error, render_tool_output
 from pbi_agent.tools.registry import get_tool_handler, get_tool_spec
 from pbi_agent.tools.types import ToolContext, ToolOutput, ToolResult
+from pbi_agent.web.uploads import store_image_attachment
 
 _log = logging.getLogger(__name__)
 
@@ -54,18 +55,8 @@ def execute_tool_calls(
     tool_catalog = context.tool_catalog if context is not None else None
 
     if len(calls) == 1 or max_workers == 1:
-        results: list[ToolResult] = []
-        for call in calls:
-            result = _execute_one_tool_call(
-                call,
-                tool_catalog=tool_catalog,
-                context=context,
-            )
-            results.append(result)
-            if on_result is not None:
-                on_result(call, result)
-        return ToolExecutionBatch(
-            results=results, had_errors=any(r.is_error for r in results)
+        return _execute_tool_calls_serially(
+            calls, tool_catalog=tool_catalog, context=context, on_result=on_result
         )
 
     worker_count = max_workers
@@ -95,13 +86,26 @@ def execute_tool_calls(
                 )
             worker_count = next_worker_count
 
-    results = []
+    return _execute_tool_calls_serially(
+        calls, tool_catalog=tool_catalog, context=context, on_result=on_result
+    )
+
+
+def _execute_tool_calls_serially(
+    calls: list[ToolCall],
+    *,
+    tool_catalog: ToolCatalog | None,
+    context: ToolContext | None,
+    on_result: Callable[[ToolCall, ToolResult], None] | None,
+) -> ToolExecutionBatch:
+    results: list[ToolResult] = []
+    previous: dict[str, ToolResult] = {}
     for call in calls:
-        result = _execute_one_tool_call(
-            call,
-            tool_catalog=tool_catalog,
-            context=context,
+        result = _execute_after(
+            previous.get(call.name), call, tool_catalog=tool_catalog, context=context
         )
+        if _is_ordered(call, tool_catalog):
+            previous[call.name] = result
         results.append(result)
         if on_result is not None:
             on_result(call, result)
@@ -126,16 +130,22 @@ def _execute_tool_calls_parallel(
             if _is_thread_start_failure(exc):
                 raise ToolThreadStartError(str(exc)) from exc
             raise
-        futures: dict[Future[ToolResult], tuple[int, ToolCall]] = {
-            executor.submit(
+        futures: dict[Future[ToolResult], tuple[int, ToolCall]] = {}
+        # Workers take jobs in submission order, so a job that waits for the
+        # previous call of its tool never holds the worker that call needs.
+        previous: dict[str, Future[ToolResult]] = {}
+        for idx, call in enumerate(calls):
+            future = executor.submit(
                 copy_context().run,
-                _execute_one_tool_call,
+                _execute_after,
+                previous.get(call.name),
                 call,
                 tool_catalog,
                 context,
-            ): (idx, call)
-            for idx, call in enumerate(calls)
-        }
+            )
+            futures[future] = (idx, call)
+            if _is_ordered(call, tool_catalog):
+                previous[call.name] = future
         for future in as_completed(futures):
             idx, call = futures[future]
             result = future.result()
@@ -169,6 +179,8 @@ def _executor_warmup_wait(release: threading.Event) -> None:
 def to_function_call_output_items(
     results: list[ToolResult],
     calls: list[ToolCall] | None = None,
+    *,
+    image_detail: str | None = None,
 ) -> list[dict[str, Any]]:
     calls_by_id = {call.call_id: call for call in calls or []}
     items: list[dict[str, Any]] = []
@@ -181,6 +193,7 @@ def to_function_call_output_items(
                     {
                         "type": "input_image",
                         "image_url": data_url_for_image(attachment),
+                        **({"detail": image_detail} if image_detail else {}),
                     }
                 )
         call = calls_by_id.get(result.call_id)
@@ -196,6 +209,27 @@ def to_function_call_output_items(
         }
         items.append(item)
     return items
+
+
+def _is_ordered(call: ToolCall, tool_catalog: ToolCatalog | None) -> bool:
+    spec = tool_catalog.get_spec(call.name) if tool_catalog is not None else None
+    return spec is not None and spec.ordered
+
+
+def _execute_after(
+    previous: Future[ToolResult] | ToolResult | None,
+    call: ToolCall,
+    tool_catalog: ToolCatalog | None = None,
+    context: ToolContext | None = None,
+) -> ToolResult:
+    """Execute a call once the previous one of its ordered tool succeeded."""
+    if isinstance(previous, Future):
+        previous = previous.result()
+    if previous is not None and previous.is_error:
+        return _error_result(
+            call, "skipped", f"An earlier {call.name} call in this batch failed."
+        )
+    return _execute_one_tool_call(call, tool_catalog, context)
 
 
 def _execute_one_tool_call(
@@ -299,7 +333,7 @@ def _execute_one_tool_call(
             trace_metadata.update(output.trace_metadata)
         else:
             result_payload = output
-            is_error = False
+            is_error = isinstance(output, dict) and bool(output.get("error"))
         output_text = render_tool_output(result_payload, spec=spec, is_error=is_error)
         result = ToolResult(
             call_id=call.call_id,
@@ -318,6 +352,9 @@ def _execute_one_tool_call(
             tracer=tracer,
         )
         result = hooked_result.result
+        if hooked_result.attachment_count:
+            result.image_upload_ids = _save_images(result.attachments)
+            trace_metadata["image_upload_ids"] = result.image_upload_ids
         _log_tool_call(
             tracer=tracer,
             call=call,
@@ -355,6 +392,18 @@ def _execute_one_tool_call(
             exc,
         )
         return result
+
+
+def _save_images(images: list[ImageAttachment]) -> list[str]:
+    """Store images, so the chat and later turns can still show them."""
+    upload_ids: list[str] = []
+    for image in images:
+        try:
+            upload_ids.append(store_image_attachment(image).upload_id)
+        except OSError:
+            _log.warning("Could not save tool image", exc_info=True)
+            upload_ids.append("")
+    return upload_ids
 
 
 def _run_pre_tool_hooks(

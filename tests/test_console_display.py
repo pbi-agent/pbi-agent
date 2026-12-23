@@ -299,3 +299,29 @@ def test_flush_final_response_is_noop_when_showing_steps() -> None:
 
     assert "Visible immediately" in before
     assert stdout.getvalue() == before
+
+
+def test_stream_only_previews_on_terminal() -> None:
+    display, stdout, _ = _display()
+    display.render_assistant_delta("uncommitted")
+    assert stdout.getvalue() == ""
+    display._console = Console(file=stdout, force_terminal=True)
+    display.wait_start()
+    display.render_assistant_delta("Hello")
+    display.render_assistant_delta(" world")
+    display._status.refresh()
+    assert "Hello world" in stdout.getvalue()
+    display.wait_stop()
+    display.render_markdown("Final")
+    assert "Final" in stdout.getvalue()
+    assert display._status is None
+
+
+def test_stream_preview_keeps_newest_lines_within_terminal_height() -> None:
+    display, stdout, _ = _display()
+    display._console = Console(file=stdout, force_terminal=True, width=20, height=5)
+    display.render_assistant_delta("\n".join(f"line{n}" for n in range(10)))
+    display._status.refresh()
+    display.wait_stop()
+    assert "line9" in stdout.getvalue()
+    assert "line5" not in stdout.getvalue()

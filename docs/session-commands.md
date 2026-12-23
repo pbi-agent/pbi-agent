@@ -19,7 +19,7 @@ This page is separate from the [CLI Reference](/cli) and the [Built-in Tools](/t
 | `/skills` | Web and interactive runtime | Shows discovered project skills. |
 | `/mcp` | Web and interactive runtime | Shows discovered project MCP servers. |
 | `/agents` | Web and interactive runtime | Shows discovered project sub-agents. |
-| `/init` | Web and interactive runtime | Creates a starter `AGENTS.md`. |
+| `/init` | Web and interactive runtime | Creates starter `AGENTS.md`, `TODO.md`, and `MEMORY.md` files. |
 | `/reload` | Web and interactive runtime | Reloads workspace instructions, project catalogs, non-MCP tools, and the web file-mention cache. |
 | `/status` | Web UI | Opens a visual session usage report without calling the model or adding a chat message. |
 | `/compact` | Web and interactive runtime | Summarizes the current live session into compact context for future turns. |
@@ -68,7 +68,7 @@ File mentions are expanded only for normal prompts. Inputs that start with `/` a
 Start a web composer input with `!` to run a shell command locally:
 
 ```text
-!uv run pytest -q --tb=short -x tests/test_session.py
+!uv run pytest -q --tb=short -x tests/session/
 ```
 
 Shell command mode:
@@ -102,9 +102,9 @@ Shows project sub-agent definitions discovered from `.agents/agents/*.md`. These
 
 ### `/init`
 
-Creates a starter `AGENTS.md` without calling the model, refreshes the active provider initialization, and reports whether the file was created, overwritten, or skipped.
+Creates starter `AGENTS.md`, `TODO.md`, and `MEMORY.md` files without calling the model, refreshes the active provider initialization, and reports whether each file was created, overwritten, or skipped.
 
-By default, an existing `AGENTS.md` is skipped. Use `/init --force` or `/init --overwrite` to replace it.
+By default, existing files are skipped. Use `/init --force` or `/init --overwrite` to replace `AGENTS.md`. Existing `TODO.md` and `MEMORY.md` files are always kept, even with `--force`, because they hold project state.
 
 ### `/reload`
 
@@ -173,7 +173,7 @@ For example:
 | `review` | `/review` |
 | `fix-review` | `/fix-review` |
 
-When the user starts a turn with a project command alias, the command file content is injected as active instructions for that model turn. The user text is still sent as the turn prompt, so you can include details after the alias:
+When the user starts a turn with a project command alias, the model is instructed to read the command file. The same alias-to-file list is available on later turns. The user text is still sent as the turn prompt, so you can include details after the alias:
 
 ```text
 /plan Add OAuth device-flow support to provider auth

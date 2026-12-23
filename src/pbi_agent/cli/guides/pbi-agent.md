@@ -13,7 +13,7 @@ There are two ways to run the agent:
 
 Everything else manages the workspace (`init`, `skills`, `commands`, `agents`, `kits`, `hooks`, `kanban`, `channels`), saved user-level configuration (`config`), past sessions (`sessions`), the Docker sandbox (`sandbox`) and the installation itself (`upgrade`).
 
-User-level data lives in `~/.pbi-agent/`: `config.json` (saved providers, profiles, maintenance), `sessions.db` (sessions, Kanban, channel and skill state) and account auth sessions. Nothing internal is written to the workspace.
+User-level data lives in `~/.pbi-agent/`: `config.json` (saved providers, profiles, maintenance, desktop control limits), `sessions.db` (sessions, Kanban, channel and skill state) and account auth sessions. Nothing internal is written to the workspace.
 
 ## Usage
 ```text
@@ -81,10 +81,13 @@ Agent runtime:
 - `pbi-agent sandbox`: run pbi-agent inside a Docker Desktop sandbox (defaults to `sandbox web`).
   - `pbi-agent sandbox web`: serve the browser UI from the sandbox.
   - `pbi-agent sandbox run`: run one prompt turn in the sandbox.
-- `pbi-agent sessions`: list past sessions for the current directory.
+- `pbi-agent sessions`: review session metadata and usage.
+- `pbi-agent sessions list`: list IDs and full titles.
+- `pbi-agent sessions show`: read a saved conversation.
+- `pbi-agent sessions search`: find text in conversation messages.
 
 Workspace setup:
-- `pbi-agent init`: create a starter `AGENTS.md`.
+- `pbi-agent init`: create starter `AGENTS.md`, `TODO.md`, and `MEMORY.md` files.
 - `pbi-agent skills`: list, enable, disable or install project skills.
   - `pbi-agent skills list`, `pbi-agent skills enable`, `pbi-agent skills disable`, `pbi-agent skills add`.
 - `pbi-agent commands`: list or install project commands.
@@ -105,9 +108,11 @@ Workspace data:
     - `pbi-agent channels telegram show`, `pbi-agent channels telegram configure`, `pbi-agent channels telegram restart`.
 
 Saved configuration (`~/.pbi-agent/config.json`):
-- `pbi-agent config`: manage saved maintenance, providers and model profiles.
+- `pbi-agent config`: manage saved maintenance, desktop control limits, providers and model profiles.
   - `pbi-agent config maintenance`: retention settings.
     - `pbi-agent config maintenance show`, `pbi-agent config maintenance set`.
+  - `pbi-agent config computer`: limits for the `computer` tool.
+    - `pbi-agent config computer show`, `pbi-agent config computer set`.
   - `pbi-agent config providers`: saved provider connections.
     - `pbi-agent config providers list`, `pbi-agent config providers create`, `pbi-agent config providers update`, `pbi-agent config providers delete`.
     - `pbi-agent config providers auth-status`, `pbi-agent config providers auth-login`, `pbi-agent config providers auth-import`, `pbi-agent config providers auth-refresh`, `pbi-agent config providers auth-logout`, `pbi-agent config providers usage-limits`.

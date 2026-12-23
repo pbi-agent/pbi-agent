@@ -1,34 +1,29 @@
 import {
   BotIcon,
-  CheckCircle2Icon,
+  ChevronRightIcon,
   GlobeIcon,
+  MonitorIcon,
   SearchIcon,
   SquareIcon,
   TerminalIcon,
   WrenchIcon,
-  XCircleIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { CopyShortcut } from "../shared/CopyShortcut";
+import { BrowserToolResult } from "./BrowserToolResult";
+import { CommandDiagnostics } from "./CommandDiagnostics";
+import { OutputBlock, ToolCard, ToolNotice, errorText, formatJson } from "./ToolCard";
+import { computerCall } from "./computerActions";
+import { ActivityFollow } from "./activityFollow";
+import { useContext, useState } from "react";
 import { inferShellOutputLanguage } from "@/lib/code-language";
 import { cn } from "@/lib/utils";
 import type { ToolCallMetadata } from "../../types";
-import { Badge } from "../ui/badge";
+import { sourceKey } from "./turnEvidence";
+import { toolFailed } from "./toolStatus";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { isKnownTool, toolIcons } from "./toolIcons";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
 import { CodeBlock } from "../ui/code-block";
-
-const SECTION_CLASSES = "overflow-hidden rounded-md border border-border bg-background";
-const SECTION_LABEL_CLASSES =
-  "block border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground";
 
 type ToolResultProps = {
   metadata?: ToolCallMetadata;
@@ -57,11 +52,17 @@ export function ToolResult({
       />
     );
   }
+  if (toolName === "browser_use") {
+    return <BrowserToolResult metadata={metadata} running={running} />;
+  }
   if (toolName === "read_web_url") {
     return <ReadWebUrlToolResult metadata={metadata} text={text} running={running} />;
   }
   if (toolName === "web_search") {
     return <WebSearchToolResult metadata={metadata} text={text} running={running} />;
+  }
+  if (toolName === "computer") {
+    return <ComputerToolResult metadata={metadata} text={text} running={running} />;
   }
   if (toolName === "sub_agent") {
     return <SubAgentToolResult metadata={metadata} text={text} running={running} />;
@@ -81,31 +82,60 @@ function taskSummary(value: unknown): string {
   ].filter(Boolean).join(" · ");
 }
 
+function shellTiming(metadata: ToolCallMetadata | undefined, args: Record<string, unknown> | undefined) {
+  const asyncAfter = timeoutValue(metadata?.async_after_ms) ?? timeoutValue(args?.async_after_ms);
+  const yieldTime = timeoutValue(metadata?.yield_time_ms) ?? timeoutValue(args?.yield_time_ms);
+  return asyncAfter !== undefined
+    ? `background after ${asyncAfter}ms`
+    : yieldTime ? `yield ${yieldTime}ms` : null;
+}
+
+function shellRequest(metadata?: ToolCallMetadata) {
+  const args = objectValue(metadata?.arguments);
+  const command = stringValue(metadata?.command) ?? stringValue(args?.command) ?? "<missing command>";
+  const intent = stringValue(metadata?.intent) ?? stringValue(args?.intent);
+  const cwd = stringValue(metadata?.working_directory) ?? stringValue(args?.working_directory) ?? ".";
+  const timing = shellTiming(metadata, args);
+  return {
+    command,
+    cwd,
+    title: intent?.trim() || command,
+    parameters: [cwd === "." ? null : cwd, timing].filter(Boolean).join(" · "),
+  };
+}
+
+function shellStatus(
+  metadata: ToolCallMetadata | undefined,
+  result: Record<string, unknown> | undefined,
+  running?: boolean,
+) {
+  const exitCode = typeof metadata?.exit_code === "number" || metadata?.exit_code === null
+    ? metadata.exit_code
+    : numberOrNull(result?.exit_code);
+  const timedOut = Boolean(metadata?.timed_out ?? result?.timed_out);
+  const interrupted = Boolean(metadata?.interrupted ?? result?.interrupted);
+  if (interrupted) return "Interrupted";
+  if (timedOut) return "Timed out";
+  return !running && exitCode ? `Exit ${exitCode}` : undefined;
+}
+
+function shellOutput(metadata?: ToolCallMetadata) {
+  const result = objectValue(metadata?.result);
+  const tasks = Array.isArray(result?.tasks) ? result.tasks : undefined;
+  const stdout = stringValue(result?.stdout) ?? "";
+  const stderr = stringValue(result?.stderr) ?? "";
+  const error = errorText(metadata?.error ?? result?.error);
+  return { result, tasks, stdout, stderr, error };
+}
+
 function ShellToolResult({
   metadata,
   running,
   interrupting,
   onInterrupt,
 }: ToolResultProps) {
-  const args = objectValue(metadata?.arguments);
-  const result = objectValue(metadata?.result);
-  const command = stringValue(metadata?.command) ?? stringValue(args?.command) ?? "<missing command>";
-  const intent = stringValue(metadata?.intent) ?? stringValue(args?.intent);
-  const cwd = stringValue(metadata?.working_directory) ?? stringValue(args?.working_directory) ?? ".";
-  const asyncAfter = timeoutValue(metadata?.async_after_ms) ?? timeoutValue(args?.async_after_ms);
-  const yieldTime = timeoutValue(metadata?.yield_time_ms) ?? timeoutValue(args?.yield_time_ms);
-  const timing = asyncAfter !== undefined
-    ? `background after ${asyncAfter}ms`
-    : yieldTime ? `yield ${yieldTime}ms` : null;
-  const exitCode = typeof metadata?.exit_code === "number" || metadata?.exit_code === null
-    ? metadata.exit_code
-    : numberOrNull(result?.exit_code);
-  const timedOut = Boolean(metadata?.timed_out ?? result?.timed_out);
-  const interrupted = Boolean(metadata?.interrupted ?? result?.interrupted);
-  const tasks = Array.isArray(result?.tasks) ? result.tasks : undefined;
-  const stdout = stringValue(result?.stdout) ?? "";
-  const stderr = stringValue(result?.stderr) ?? "";
-  const error = errorText(metadata?.error ?? result?.error);
+  const { command, cwd, title, parameters } = shellRequest(metadata);
+  const { result, tasks, stdout, stderr, error } = shellOutput(metadata);
   const stdoutLanguage = inferShellOutputLanguage(command);
   const callId = metadata?.call_id;
 
@@ -114,9 +144,9 @@ function ShellToolResult({
       metadata={metadata}
       running={running}
       icon={<TerminalIcon />}
-      title={intent?.trim() || command}
-      description={[cwd, timing].filter(Boolean).join(" · ")}
-      statusLabel={interrupted ? "Interrupted" : timedOut ? "Timed out" : !running && exitCode ? `Exit ${exitCode}` : undefined}
+      title={title}
+      parameters={parameters}
+      statusLabel={shellStatus(metadata, result, running)}
       headerAction={
         running && callId && onInterrupt ? (
           <Button
@@ -138,27 +168,34 @@ function ShellToolResult({
       }
     >
       {error ? <ToolNotice tone="error" label="Error" value={error} /> : null}
-      <CodeOutputBlock label="Input" value={command} />
-      {tasks ? (
-        <CodeOutputBlock label="Tasks" value={tasks.map(taskSummary).join("\n")} empty="No background tasks" />
-      ) : (
-        <>
-          <CodeOutputBlock
-            label="Stdout"
-            value={stdout}
-            empty="(empty)"
-            truncated={Boolean(result?.stdout_truncated)}
-            language={stdoutLanguage}
-          />
-          <CodeOutputBlock
-            label="Stderr"
-            value={stderr}
-            empty="(empty)"
-            truncated={Boolean(result?.stderr_truncated)}
-            tone="stderr"
-          />
-        </>
+      {!tasks && !running && (stdout || stderr) && (
+        <CommandDiagnostics output={`${stdout}\n${stderr}`} cwd={cwd} failed={toolFailed(metadata)} />
       )}
+      <div data-terminal-output className="min-w-0 divide-y overflow-hidden rounded-md border bg-background">
+        <CodeOutputBlock label="Input" value={command} />
+        {tasks ? (
+          <CodeOutputBlock label="Tasks" value={tasks.map(taskSummary).join("\n")} empty="No background tasks" />
+        ) : (
+          <>
+            <CodeOutputBlock
+              label="Stdout"
+              follow={running}
+              value={stdout}
+              empty="(empty)"
+              truncated={Boolean(result?.stdout_truncated)}
+              language={stdoutLanguage}
+            />
+            <CodeOutputBlock
+              label="Stderr"
+              follow={running}
+              value={stderr}
+              empty="(empty)"
+              truncated={Boolean(result?.stderr_truncated)}
+              tone="stderr"
+            />
+          </>
+        )}
+      </div>
     </ToolCard>
   );
 }
@@ -192,7 +229,7 @@ function WebSearchToolResult({ metadata, text, running }: ToolResultProps) {
             const url = stringValue(record?.url);
             return (
               <div key={`${url ?? title}-${index}`} className="flex min-w-0 flex-col gap-0.5 rounded-md border border-border bg-background p-3 text-sm text-muted-foreground">
-                {url ? <a href={url} target="_blank" rel="noreferrer" className="truncate font-semibold text-foreground hover:text-primary">{title}</a> : <strong className="truncate font-semibold text-foreground">{title}</strong>}
+                {url && sourceKey(url) ? <a href={url} target="_blank" rel="noreferrer" className="truncate font-semibold text-foreground hover:text-primary">{title}</a> : <strong className="truncate font-semibold text-foreground">{title}</strong>}
                 {stringValue(record?.snippet) ? <span>{stringValue(record?.snippet)}</span> : null}
               </div>
             );
@@ -203,12 +240,48 @@ function WebSearchToolResult({ metadata, text, running }: ToolResultProps) {
   );
 }
 
-function SubAgentToolResult({ metadata, text, running }: ToolResultProps) {
+function computerSteps(steps: string[], result: Record<string, unknown> | undefined, running?: boolean) {
+  const done = running ? steps.length : numberValue(result?.done) ?? 0;
+  const failedAt = objectValue(result?.failed)?.index;
+  return steps.map((step, index) => {
+    const outcome = index < done ? "" : index + 1 === failedAt ? " (failed)" : " (not run)";
+    return `${index + 1}. ${step}${outcome}`;
+  }).join("\n");
+}
+
+function ComputerToolResult({ metadata, running }: ToolResultProps) {
+  const { intent, target, steps } = computerCall(metadata?.arguments);
   const result = objectValue(metadata?.result);
+  const window = stringValue(result?.window);
+  return (
+    <ToolCard
+      metadata={metadata}
+      running={running}
+      icon={<MonitorIcon />}
+      title={intent}
+      description={window ? `${target} · ${window}` : target}
+      statusLabel={result?.stopped ? "Stopped" : undefined}
+    >
+      <ToolNotice tone="error" label="Error" value={errorText(metadata?.error ?? result?.error)} />
+      {arrayValue(result?.notes).map((note) => (
+        <ToolNotice key={String(note)} label="Note" value={String(note)} />
+      ))}
+      <OutputBlock label="Actions" value={computerSteps(steps, result, running)} />
+    </ToolCard>
+  );
+}
+
+function subAgentRequest(metadata?: ToolCallMetadata) {
   const args = objectValue(metadata?.arguments);
   const task = stringValue(args?.task)?.trim() || stringValue(args?.intent)?.trim() || stringValue(args?.task_instruction) || "Delegated task";
   const agentType = stringValue(args?.agent) ?? stringValue(args?.agent_type) ?? "default";
   const description = `Agent · ${agentType}${args?.background === true ? " · Background" : ""}`;
+  return { task, description };
+}
+
+function SubAgentToolResult({ metadata, text, running }: ToolResultProps) {
+  const result = objectValue(metadata?.result);
+  const { task, description } = subAgentRequest(metadata);
   const output = stringValue(result?.output) ?? stringValue(result?.message) ?? stringValue(result?.summary);
   return (
     <ToolCard metadata={metadata} running={running} icon={<BotIcon />} title={task} description={description}>
@@ -230,98 +303,8 @@ function GenericToolResult({ metadata, text, running }: ToolResultProps) {
   );
 }
 
-function ToolCard({ metadata, running, icon, title, description, statusLabel, headerAction, children }: {
-  metadata?: ToolCallMetadata;
-  running?: boolean;
-  icon: ReactNode;
-  title: string;
-  description?: string;
-  statusLabel?: string;
-  headerAction?: ReactNode;
-  children: ReactNode;
-}) {
-  const failed = metadata?.success === false || metadata?.status === "failed";
-  const label = statusLabel ?? (running ? "Running" : failed ? "Failed" : "Done");
-  return (
-    <Card
-      size="sm"
-      data-tool-result-card="default"
-      data-status={failed ? "failed" : running ? "running" : "done"}
-    >
-      <CardHeader className="items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            className={cn(
-              "inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary *:size-4",
-              failed && "bg-destructive/10 text-destructive",
-            )}
-            aria-hidden="true"
-          >
-            {icon}
-          </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="truncate font-mono">
-              <CardTitle>{title}</CardTitle>
-            </div>
-            {description ? (
-              <div className="truncate text-xs">
-                <CardDescription>{description}</CardDescription>
-              </div>
-            ) : null}
-          </div>
-        </div>
-        <CardAction>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-          <Badge variant={failed ? "destructive" : "secondary"} size="meta">
-            {failed ? (
-              <XCircleIcon data-icon="inline-start" />
-            ) : running ? (
-              <Spinner data-icon="inline-start" aria-hidden="true" />
-            ) : (
-              <CheckCircle2Icon data-icon="inline-start" />
-            )}
-            {label}
-          </Badge>
-          {metadata?.tool_name ? (
-            <Badge variant="outline" size="meta">{metadata.tool_name}</Badge>
-          ) : null}
-          </div>
-        </CardAction>
-      </CardHeader>
-      {headerAction ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border bg-muted/40 px-4 py-1.5">
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="relative flex size-2" aria-hidden="true">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60" />
-              <span className="relative inline-flex size-2 rounded-full bg-primary" />
-            </span>
-            Shell command is still running
-          </span>
-          {headerAction}
-        </div>
-      ) : null}
-      <CardContent>
-        <div className="flex flex-col gap-2">
-          {children}
-          {metadata?.call_id ? <Badge variant="ghost" size="meta">{metadata.call_id}</Badge> : null}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function OutputBlock({ label, value, empty, truncated, tone }: { label: string; value?: string; empty?: string; truncated?: boolean; tone?: "stderr" }) {
-  const displayValue = value && value.length > 0 ? value : empty;
-  if (!displayValue) return null;
-  return (
-    <div className={cn(SECTION_CLASSES, tone === "stderr" && "border-destructive/30")} data-tool-section data-tone={tone}>
-      <span className={SECTION_LABEL_CLASSES} data-tool-section-label>{label}{truncated ? " · truncated" : ""}</span>
-      <CodeBlock value={displayValue} />
-    </div>
-  );
-}
-
 function CodeOutputBlock({
+  follow,
   label,
   value,
   empty,
@@ -331,6 +314,7 @@ function CodeOutputBlock({
   tone,
 }: {
   label: string;
+  follow?: boolean;
   value: string;
   empty?: string;
   truncated?: boolean;
@@ -338,6 +322,9 @@ function CodeOutputBlock({
   path?: string;
   tone?: "stderr";
 }) {
+  const { paused } = useContext(ActivityFollow);
+  const [collapsed, setCollapsed] = useState(false);
+  const longOutput = label !== "Input" && (value.length > 1500 || value.split("\n", 13).length > 12);
   const displayValue = value && value.length > 0 ? value : empty;
   if (!displayValue) return null;
   // Skip syntax highlighting on the placeholder string so we don't request a
@@ -345,27 +332,25 @@ function CodeOutputBlock({
   const effectiveLanguage = value && value.length > 0 ? language : undefined;
   const effectivePath = value && value.length > 0 ? path : undefined;
   return (
-    <div className={cn(SECTION_CLASSES, tone === "stderr" && "border-destructive/30")} data-tool-section data-tone={tone}>
-      <span className={SECTION_LABEL_CLASSES} data-tool-section-label>{label}{truncated ? " · truncated" : ""}</span>
-      <CodeBlock value={displayValue} language={effectiveLanguage} path={effectivePath} />
-    </div>
-  );
-}
-
-function ToolNotice({ label, value, tone }: { label: string; value: string; tone?: "error" }) {
-  if (!value) return null;
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-1 rounded-md border p-3 text-sm",
-        tone === "error"
-          ? "border-destructive/30 bg-destructive/5 text-destructive"
-          : "border-primary/20 bg-primary/5 text-muted-foreground",
+    <div data-tool-section data-tone={tone}>
+      <div className="flex min-h-7 items-center gap-2 bg-muted/40 px-2 font-mono text-xs text-muted-foreground">
+        {label === "Input" && <span aria-hidden="true" className="text-usage-emerald">$</span>}
+        {longOutput ? (
+          <button type="button" data-tool-section-label aria-expanded={!collapsed}
+            onClick={() => setCollapsed(!collapsed)} className="flex cursor-pointer items-center gap-1">
+            <ChevronRightIcon className={cn("size-3", !collapsed && "rotate-90")} aria-hidden="true" />
+            {label}{truncated ? " · truncated" : ""}
+          </button>
+        ) : (
+          <span data-tool-section-label className={tone === "stderr" && value ? "text-usage-amber" : undefined}>
+            {label}{truncated ? " · truncated" : ""}
+          </span>
+        )}
+        {value && <CopyShortcut text={value} size="icon-xs" variant="ghost" className="ml-auto" ariaLabel={`Copy ${label.toLowerCase()}`} />}
+      </div>
+      {(!longOutput || !collapsed) && (
+        <CodeBlock value={displayValue} language={effectiveLanguage} path={effectivePath} followOutput={follow && !paused} />
       )}
-      data-tone={tone}
-    >
-      <strong className="font-semibold">{label}</strong>
-      <span>{value}</span>
     </div>
   );
 }
@@ -398,21 +383,4 @@ function timeoutValue(value: unknown): number | string | undefined {
 
 function numberOrNull(value: unknown): number | null | undefined {
   return typeof value === "number" || value === null ? value : undefined;
-}
-
-function errorText(value: unknown): string {
-  if (!value) return "";
-  if (typeof value === "string") return value;
-  const record = objectValue(value);
-  if (record && typeof record.message === "string") return record.message;
-  return formatJson(value);
-}
-
-function formatJson(value: unknown): string {
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
 }

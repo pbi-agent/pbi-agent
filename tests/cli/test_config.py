@@ -150,6 +150,48 @@ class DefaultWebCommandTests(unittest.TestCase):
                 "Maintenance retention days must be at least 1", stderr.getvalue()
             )
 
+    def _run_config(self, *args: str) -> tuple[int, str, str]:
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch("pbi_agent.cli.entrypoint.run_startup_maintenance"),
+            patch("sys.stdout", stdout),
+            patch("sys.stderr", stderr),
+        ):
+            code = cli.main(["config", *args])
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def test_main_config_computer_set_and_show(self) -> None:
+        missing = {"missing_permissions": ["Accessibility"], "host_app": "iTerm"}
+        ready = {"missing_permissions": [], "host_app": "iTerm"}
+        code, output, _ = self._run_config(
+            *("computer", "set", "--full-screen", "off"),
+            *("--blocked-apps", "Bank, Messages"),
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "full_screen: off\nblocked_apps: Bank, Messages\n")
+
+        # A single option leaves the other alone.
+        _, output, _ = self._run_config("computer", "set", "--full-screen", "on")
+        self.assertEqual(output, "full_screen: on\nblocked_apps: Bank, Messages\n")
+
+        with patch("pbi_agent.computer.is_supported", return_value=True):
+            for status, expected in (
+                (missing, "desktop: iTerm still needs Accessibility"),
+                (ready, "desktop: ready"),
+            ):
+                with patch("pbi_agent.cli.config.desktop_status", return_value=status):
+                    _, output, _ = self._run_config("computer", "show")
+                self.assertIn(expected, output)
+        with patch("pbi_agent.computer.is_supported", return_value=False):
+            _, output, _ = self._run_config("computer", "show")
+        self.assertIn("not supported here", output)
+
+    def test_main_config_computer_set_needs_an_option(self) -> None:
+        code, _, error = self._run_config("computer", "set")
+
+        self.assertEqual(code, 2)
+        self.assertIn("Pass --full-screen or --blocked-apps.", error)
+
     def test_main_config_providers_auth_login_runs_browser_flow(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             config_path = Path(tmpdir) / "config.json"

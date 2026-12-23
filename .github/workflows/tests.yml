@@ -21,11 +21,13 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.5.0"
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -38,6 +40,11 @@ jobs:
           python -m pip install uv
           uv sync --group dev
           bun install --frozen-lockfile
+
+      - name: Check for critical maintainability findings
+        env:
+          QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bun run quality:ci
 
       - name: Run tests
         run: uv run pytest
@@ -71,8 +78,8 @@ jobs:
         run: bun run docs:build
 
   terminal-windows:
-    # The web terminal has a Windows-only ConPTY backend that the Ubuntu job
-    # cannot exercise.
+    # The web terminal has a Windows-only ConPTY backend, and desktop control a
+    # Windows driver. The Ubuntu job cannot exercise either.
     runs-on: windows-latest
 
     steps:
@@ -92,3 +99,6 @@ jobs:
 
       - name: Run web terminal tests
         run: uv run pytest -q --tb=short tests/test_web_terminal.py
+
+      - name: Run desktop control tests
+        run: uv run pytest -q --tb=short -rs --maxfail=20 tests/computer

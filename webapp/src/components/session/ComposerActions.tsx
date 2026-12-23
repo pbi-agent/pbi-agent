@@ -15,10 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
-import {
-  InputGroupAddon,
-  InputGroupButton,
-} from "../ui/input-group";
+import { InputGroupButton } from "../ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 export type ComposerDictationState = "idle" | "recording" | "transcribing";
@@ -270,7 +267,7 @@ export function ComposerActionButtons({
     (dictationState === "idle" && !controller.canStartDictation);
 
   return (
-      <InputGroupAddon align="inline-end">
+      <div className="ml-auto flex items-center gap-2">
         {showStopButton ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -279,6 +276,7 @@ export function ComposerActionButtons({
                   type="button"
                   aria-label="Interrupt current run"
                   variant="destructive"
+                  round
                   disabled={isInterrupting}
                   onClick={onInterrupt}
                   size="icon-sm"
@@ -306,6 +304,7 @@ export function ComposerActionButtons({
                   aria-pressed={dictationState === "recording"}
                   variant={dictationState === "recording" ? "destructive" : "default"}
                   data-state={dictationState}
+                  round
                   className={cn(
                     dictationState === "transcribing" && "cursor-progress",
                   )}
@@ -338,6 +337,7 @@ export function ComposerActionButtons({
                       }
                       aria-keyshortcuts="Control+Space"
                       variant="secondary"
+                      round
                       className={cn(
                         controller.promptEnhancementPending && "cursor-progress",
                       )}
@@ -369,6 +369,7 @@ export function ComposerActionButtons({
                     type="submit"
                     aria-label={isShellMode ? "Run command" : "Send message"}
                     variant="default"
+                    round
                     disabled={!controller.canSubmit}
                     size="icon-sm"
                   >
@@ -382,6 +383,6 @@ export function ComposerActionButtons({
             </Tooltip>
           </>
         )}
-      </InputGroupAddon>
+      </div>
   );
 }

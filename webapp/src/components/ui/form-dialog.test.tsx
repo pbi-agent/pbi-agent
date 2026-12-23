@@ -50,6 +50,7 @@ describe("FormDialog", () => {
     const body = screen.getByRole("textbox", { name: "Name" })
       .closest("[data-form-dialog-body]");
     expect(body).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
+    expect(body).toHaveClass("-m-1", "w-auto", "overflow-x-hidden", "p-1");
     expect(body?.parentElement).toHaveClass("flex", "min-h-0", "flex-1", "flex-col");
     expect(body).not.toContainElement(header as HTMLElement);
     expect(body).not.toContainElement(screen.getByRole("button", { name: "Save" }));

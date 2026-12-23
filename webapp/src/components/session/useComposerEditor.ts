@@ -1,0 +1,290 @@
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from "react";
+import { getComposerDraft, setComposerDraft } from "../../lib/composerDraft";
+import {
+  getPasteSnippetLimit,
+  serializePasteMessage,
+  shouldConvertPaste,
+  type PasteSnippet,
+} from "../../lib/pasteSnippets";
+import { serializeReplyMessage, type ReplySnippet } from "../../lib/replySnippets";
+import type { ComposerHandle, ComposerProps } from "./Composer";
+import { useComposerActions } from "./ComposerActions";
+import { useComposerHistory } from "./useComposerHistory";
+import { useComposerDictation } from "./useComposerDictation";
+import { useComposerImages } from "./useComposerImages";
+import { useComposerSuggestions } from "./useComposerSuggestions";
+
+const PLAIN_PASTE_WINDOW_MS = 1000;
+export const DRAFT_CONFLICT = "Clear the current draft before starting another command.";
+
+export type ComposerEditor = ReturnType<typeof useComposerEditor>;
+
+export function useComposerEditor({
+  workspaceKey = null,
+  workspaceFileIndexGeneration = null,
+  workspaceFileIndexRevision = null,
+  inputHistory = [],
+  supportsImageInputs,
+  isProcessing = false,
+  canInterrupt: showStopButton = false,
+  dictationAvailable = false,
+  dictationUnavailableReason = "Choose a speech-to-text provider in Settings to use dictation.",
+  onTranscribeDictation,
+  onEnhancePrompt,
+  restoredInput = null,
+  onRestoredInputConsumed,
+}: ComposerProps, ref: React.ForwardedRef<ComposerHandle>, enabled: boolean) {
+  const [input, setInput] = useState(getComposerDraft);
+  const [replySnippets, setReplySnippets] = useState<ReplySnippet[]>([]);
+  const [pasteSnippets, setPasteSnippets] = useState<PasteSnippet[]>([]);
+  const hasSnippets = replySnippets.length + pasteSnippets.length > 0;
+  const buildMessageText = useCallback(
+    (trimmed: string) =>
+      serializePasteMessage(pasteSnippets, serializeReplyMessage(replySnippets, trimmed)),
+    [pasteSnippets, replySnippets],
+  );
+  const [attachmentMessage, setAttachmentMessage] = useState<string | null>(null);
+  const [cursorIndex, setCursorIndex] = useState(() => getComposerDraft().length);
+  const plainPasteRequestedAtRef = useRef<number | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const highlightRef = useRef<HTMLDivElement>(null);
+
+  const images = useComposerImages(supportsImageInputs, textareaRef, setAttachmentMessage);
+  const { pendingImages, appendFiles } = images;
+
+  const autoResize = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, []);
+
+  const suggestions = useComposerSuggestions({
+    input, cursorIndex, enabled, workspaceKey, workspaceFileIndexGeneration, workspaceFileIndexRevision,
+  });
+  const { isShellMode, completions: { closeCompletions } } = suggestions;
+
+  const syncCursor = useCallback(() => {
+    setCursorIndex(textareaRef.current?.selectionStart ?? 0);
+  }, []);
+
+  const syncHighlightScroll = useCallback(() => {
+    if (!textareaRef.current || !highlightRef.current) return;
+    // Exclude the native scrollbar from the mirror's wrapping width.
+    const gutter = textareaRef.current.offsetWidth - textareaRef.current.clientWidth;
+    highlightRef.current.style.right = `${gutter}px`;
+    highlightRef.current.scrollTop = textareaRef.current.scrollTop;
+    highlightRef.current.scrollLeft = textareaRef.current.scrollLeft;
+  }, []);
+
+  useEffect(() => {
+    setComposerDraft(input);
+  }, [input]);
+
+  const applyInputState = useCallback(
+    (nextInput: string, nextCursor: number) => {
+      setInput(nextInput);
+      setCursorIndex(nextCursor);
+      closeCompletions();
+
+      window.requestAnimationFrame(() => {
+        const nextElement = textareaRef.current;
+        if (!nextElement) return;
+        nextElement.focus();
+        nextElement.selectionStart = nextCursor;
+        nextElement.selectionEnd = nextCursor;
+        autoResize();
+      });
+    },
+    [autoResize, closeCompletions],
+  );
+
+  const { resetHistoryBrowsing, handleHistoryKey } = useComposerHistory(
+    inputHistory, input, pendingImages.length, applyInputState,
+  );
+
+  const insertDictationTranscript = useCallback(
+    (transcript: string) => {
+      const trimmedTranscript = transcript.trim();
+      if (!trimmedTranscript) {
+        setAttachmentMessage("No speech was detected.");
+        return;
+      }
+
+      const currentInput = textareaRef.current?.value ?? input;
+      const separator =
+        currentInput.trim().length === 0 || /\s$/.test(currentInput) ? "" : " ";
+      const nextInput = `${currentInput}${separator}${trimmedTranscript}`;
+      resetHistoryBrowsing();
+      setAttachmentMessage(null);
+      applyInputState(nextInput, nextInput.length);
+    },
+    [applyInputState, input, resetHistoryBrowsing],
+  );
+
+  const { dictationState, toggleDictation, getDictationFrequencyData } = useComposerDictation({
+    dictationAvailable, dictationUnavailableReason, onTranscribeDictation,
+    insertDictationTranscript, setAttachmentMessage,
+  });
+
+  // Reflow restored drafts and wrapped lines when the chat pane changes width.
+  const recording = dictationState === "recording";
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    autoResize();
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === el.clientWidth) return;
+      width = el.clientWidth;
+      autoResize();
+      syncHighlightScroll();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [autoResize, recording, syncHighlightScroll]);
+
+  useImperativeHandle(ref, () => ({
+    suggest: (text: string) => {
+      const el = textareaRef.current;
+      if (!el || el.disabled || dictationState !== "idle") return;
+      // Never reinterpret an existing draft as a command or append to a shell command.
+      const startsCommand = text === "!" || text === "/";
+      if ((input.trim() && startsCommand) || isShellMode) {
+        setAttachmentMessage(DRAFT_CONFLICT);
+        el.focus();
+        return;
+      }
+      const prefix = input && !/\s$/.test(input) ? `${input} ` : input;
+      const next = startsCommand ? text : prefix + text;
+      resetHistoryBrowsing();
+      setAttachmentMessage(null);
+      applyInputState(next, next.length);
+    },
+    focus: () => textareaRef.current?.focus(),
+    addReplySnippet: (quote: string, comment: string) => {
+      setReplySnippets((current) => [
+        ...current,
+        { id: `reply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, quote, comment },
+      ]);
+      textareaRef.current?.focus();
+    },
+  }));
+
+  const applyEnhancedPrompt = useCallback(
+    (enhancedText: string) => {
+      resetHistoryBrowsing();
+      applyInputState(enhancedText, enhancedText.length);
+    },
+    [applyInputState, resetHistoryBrowsing],
+  );
+  const getCurrentInput = useCallback(
+    () => textareaRef.current?.value ?? input,
+    [input],
+  );
+
+  const composerActions = useComposerActions({
+    input,
+    hasSnippets,
+    canSend: enabled,
+    isProcessing,
+    showStopButton,
+    isShellMode,
+    dictationState,
+    dictationAvailable,
+    hasDictationHandler: Boolean(onTranscribeDictation),
+    onEnhancePrompt,
+    getCurrentInput,
+    applyEnhancedPrompt,
+    toggleDictation,
+  });
+  const promptEnhancementPending = composerActions.promptEnhancementPending;
+  const composerInputAvailable = enabled && !promptEnhancementPending;
+  useEffect(() => {
+    if (!composerInputAvailable) {
+      closeCompletions();
+    }
+  }, [closeCompletions, composerInputAvailable]);
+
+  useEffect(() => {
+    if (!restoredInput) {
+      return undefined;
+    }
+    const timeoutId = window.setTimeout(() => {
+      resetHistoryBrowsing();
+      setInput(restoredInput);
+      setCursorIndex(restoredInput.length);
+      onRestoredInputConsumed?.();
+      const element = textareaRef.current;
+      if (!element) return;
+      element.focus();
+      element.selectionStart = restoredInput.length;
+      element.selectionEnd = restoredInput.length;
+      autoResize();
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [autoResize, onRestoredInputConsumed, resetHistoryBrowsing, restoredInput]);
+
+  const trackPlainPaste = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.shiftKey &&
+      (event.key.toLowerCase() === "v" || event.code === "KeyV")
+    ) {
+      plainPasteRequestedAtRef.current = Date.now();
+    }
+  };
+
+  const handleTextareaPaste = useCallback(
+    (event: ClipboardEvent<HTMLTextAreaElement>) => {
+      const clipboardImages = Array.from(event.clipboardData.items)
+        .filter((item) => item.kind === "file")
+        .map((item) => item.getAsFile())
+        .filter((file): file is File => file !== null);
+      if (clipboardImages.length === 0) {
+        const plainPasteRequestedAt = plainPasteRequestedAtRef.current;
+        plainPasteRequestedAtRef.current = null;
+        if (
+          plainPasteRequestedAt !== null
+          && Date.now() - plainPasteRequestedAt <= PLAIN_PASTE_WINDOW_MS
+        ) {
+          return;
+        }
+        if (isShellMode) return;
+        const text = event.clipboardData.getData("text/plain");
+        if (!shouldConvertPaste(text, getPasteSnippetLimit())) return;
+        event.preventDefault();
+        setPasteSnippets((current) => [
+          ...current,
+          { id: `paste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, content: text },
+        ]);
+        setAttachmentMessage(null);
+        return;
+      }
+      event.preventDefault();
+      if (isShellMode) {
+        setAttachmentMessage("Images cannot be attached to shell commands.");
+        return;
+      }
+      appendFiles(clipboardImages, "clipboard");
+    },
+    [appendFiles, isShellMode],
+  );
+
+  return {
+    input, setInput, cursorIndex, setCursorIndex, textareaRef, highlightRef,
+    replySnippets, setReplySnippets, pasteSnippets, setPasteSnippets, hasSnippets,
+    attachmentMessage, setAttachmentMessage, buildMessageText, images, suggestions,
+    syncCursor, syncHighlightScroll, autoResize, applyInputState, resetHistoryBrowsing,
+    handleHistoryKey, trackPlainPaste, handleTextareaPaste, composerActions, composerInputAvailable,
+    dictationState, toggleDictation, getDictationFrequencyData, recording, dictationUnavailableReason,
+  };
+}

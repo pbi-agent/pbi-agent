@@ -11,6 +11,7 @@ of work. Installing it is a one-shot copy into the current workspace:
 - `mcp.json` servers merged into `.agents/mcp.json`
 - `AGENTS.md` appended to the workspace `AGENTS.md` inside `<!-- kit:NAME:start -->` /
   `<!-- kit:NAME:end -->` markers
+- missing `TODO.md` and `MEMORY.md` created, as with `pbi-agent init`
 
 Nothing tracks the kit afterwards: the files become ordinary workspace files, so there
 is no update or remove action. Use a kit instead of separate `skills add`,

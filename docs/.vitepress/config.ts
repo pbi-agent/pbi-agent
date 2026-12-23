@@ -91,7 +91,7 @@ export default defineConfig({
   },
   themeConfig: {
     nav: [
-      { text: 'Docs', link: '/introduction', activeMatch: '^/(introduction|installation|providers|web-ui|speech-to-text|session-commands|cli|sandbox|kanban-dashboard|model-profiles|customization|tools|extensions|environment|changelog)' },
+      { text: 'Docs', link: '/introduction', activeMatch: '^/(introduction|installation|providers|web-ui|speech-to-text|session-commands|cli|sandbox|kanban-dashboard|model-profiles|computer-use|customization|tools|extensions|environment|changelog)' },
       { text: 'Changelog', link: '/changelog/' },
       { text: 'GitHub', link: 'https://github.com/pbi-agent/pbi-agent' }
     ],
@@ -115,7 +115,8 @@ export default defineConfig({
           { text: 'CLI', link: '/cli' },
           { text: 'Docker Sandbox', link: '/sandbox' },
           { text: 'Kanban Dashboard', link: '/kanban-dashboard' },
-          { text: 'Model Profiles', link: '/model-profiles' }
+          { text: 'Model Profiles', link: '/model-profiles' },
+          { text: 'Computer Use', link: '/computer-use' }
         ]
       },
       {
@@ -139,6 +140,7 @@ export default defineConfig({
             ]
           },
           { text: 'Built-in Tools', link: '/tools' },
+          { text: 'Browser Control', link: '/browser-use' },
           { text: 'Python Extensions', link: '/extensions' },
           { text: 'Environment Variables', link: '/environment' }
         ]

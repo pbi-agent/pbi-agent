@@ -44,6 +44,27 @@ describe("reply to selection", () => {
     expect(screen.queryByRole("dialog", { name: "Reply to selection" })).not.toBeInTheDocument();
   });
 
+  it.each(["Go ahead", "No go", "Explain"])("adds the selection with %s in one click", async (reply) => {
+    const user = userEvent.setup();
+    const onAddReply = vi.fn();
+    renderWithProviders(
+      <>
+        <div data-timeline-entry="assistant">
+          <div data-timeline-content><p>Want me to fix it?</p></div>
+        </div>
+        <ReplySelectionPopover onAddReply={onAddReply} />
+      </>,
+    );
+
+    selectText(screen.getByText("Want me to fix it?"));
+    fireEvent.mouseUp(document);
+    await user.click(await screen.findByRole("button", { name: reply }));
+    expect(onAddReply).toHaveBeenCalledExactlyOnceWith("Want me to fix it?", reply);
+    expect(screen.queryByRole("group", { name: "Reply to selection" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(window.getSelection()?.rangeCount).toBe(0);
+  });
+
   it("sends reply snippets with xml tags alongside composer text", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<(payload: { text: string; images: File[] }) => Promise<void>>()

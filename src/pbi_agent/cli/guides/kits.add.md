@@ -11,6 +11,9 @@ or under its `.agents/` (except `AGENTS.md`, root only). A source with a `kits/<
 directory is a catalog; otherwise the source itself is one kit. The kit name is the
 directory name, or the repository name for a GitHub repo root.
 
+Missing `TODO.md` and `MEMORY.md` files are also created, as with `pbi-agent init`;
+existing ones are always kept, even with `--force`.
+
 ## Usage
 ```text
 pbi-agent kits add [--kit KIT] [--list] [--force] [source]

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import json
 import os
 import platform
 import shutil
+import subprocess
 import sys
 from collections.abc import Iterable
 from datetime import date
@@ -13,8 +15,12 @@ from pbi_agent.agent.reference_resolution import (
     resolve_skill_references,
     resolve_sub_agent_references,
 )
-from pbi_agent.agent.skill_discovery import discover_project_skills
-from pbi_agent.agent.sub_agent_discovery import discover_project_sub_agents
+from pbi_agent.agent.skill_discovery import ProjectSkill, discover_project_skills
+from pbi_agent.agent.sub_agent_discovery import (
+    ProjectSubAgent,
+    discover_project_sub_agents,
+)
+from pbi_agent.models.visuals import EXAMPLES
 from pbi_agent.tools.availability import effective_excluded_tool_names
 from pbi_agent.tools.registry import get_tool_specs
 
@@ -34,16 +40,29 @@ _SUB_AGENT_PROMPT = """
 
 _CHAT_INTERFACE_PROMPT = """
 <chat_interface>
-- User reads replies in web chat UI; Markdown renders.
+- User reads replies in web chat UI; Markdown and fenced `mermaid` diagrams render.
 - Fenced `bash`/`sh` block gets Run button → runs in workspace terminal. Use for commands user should run.
 - Workspace file links open in-app preview; `[label](path/to/file.py:42)` or `:42-50` focuses those lines. Use to point user at files/sections.
 - External `https://` links open new browser tab.
 </chat_interface>
 """.strip()
 
+_VISUAL_MARKDOWN = """
+<visual_markdown>
+When clearer than prose, embed read-only JSON:
+```visual
+{example}
+```
+One field (kind,label) or {"columns":2,"fields":[...]}; omit IDs/mode.
+value: note/metric/kpi (trend %; good_trend up/down, omit if neutral)/progress (0-100).
+rows: bar/line/donut [[label,number],...] (two lines/grouped bars: options=[name1,name2], rows [[label,n1,n2],...]), table string rows + headers, cards [[id,title,description],...], preview [[step,before,after],...].
+changes: items [{title,before,after,impact,status}].
+steps (plans, progress, workflows): items [{title,status,detail}], status done/active/pending/failed; omit for numbered workflow.
+Workspace paths (src/app.py:42) in tables/notes open the file.
+</visual_markdown>
+""".strip().replace("{example}", json.dumps(EXAMPLES["prompt"], separators=(",", ":")))
+
 _MAX_FILE_BYTES = 1_000_000  # 1 MB
-_MEMORY_MAX_LINES = 200
-_MEMORY_MAX_BYTES = 25_000
 _MONTH_ABBREVIATIONS = (
     "Jan",
     "Feb",
@@ -166,15 +185,6 @@ def load_project_rules(cwd: Path | None = None) -> str | None:
     return _load_file("AGENTS.md", cwd)
 
 
-def load_workspace_memory(cwd: Path | None = None) -> str | None:
-    """Read an optional ``MEMORY.md`` file from *cwd* (default: CWD).
-
-    Returns the file content, or ``None`` when the file is absent, empty,
-    or unreadable.
-    """
-    return _load_file("MEMORY.md", cwd)
-
-
 def _resolve_base_prompt(
     *,
     settings: Settings | None = None,
@@ -227,34 +237,6 @@ def _append_user_profile(base_prompt: str) -> str:
     return f"{base_prompt}\n\n{profile_section}"
 
 
-def cap_workspace_memory(memory: str) -> str:
-    """Limit injected memory to the first 200 lines / 25 KB (index-sized)."""
-    lines = memory.splitlines()
-    capped_lines = lines[:_MEMORY_MAX_LINES]
-    capped = "\n".join(capped_lines)
-    encoded = capped.encode("utf-8")
-    if len(encoded) > _MEMORY_MAX_BYTES:
-        capped = encoded[:_MEMORY_MAX_BYTES].decode("utf-8", errors="ignore")
-        capped = capped.rsplit("\n", 1)[0] if "\n" in capped else capped
-    if capped == memory:
-        return memory
-    return (
-        f"{capped.rstrip()}\n\n"
-        "[MEMORY.md truncated: only the first "
-        f"{_MEMORY_MAX_LINES} lines / {_MEMORY_MAX_BYTES // 1000} KB are preloaded. "
-        "Read the file for the rest.]"
-    )
-
-
-def _append_workspace_memory(base_prompt: str, cwd: Path | None = None) -> str:
-    """Append capped ``<workspace_memory>`` section if ``MEMORY.md`` is present."""
-    memory = load_workspace_memory(cwd)
-    if memory is None:
-        return base_prompt
-    memory = cap_workspace_memory(memory)
-    return f"{base_prompt}\n\n<workspace_memory>\n{memory}\n</workspace_memory>"
-
-
 def _shell_label() -> str:
     """Name the interpreter the `shell` tool runs commands with."""
     from pbi_agent.tools.shell import SHELL_EXECUTABLE_ENV
@@ -263,6 +245,34 @@ def _shell_label() -> str:
     if not executable:
         executable = os.environ.get("COMSPEC", "cmd.exe") if os.name == "nt" else "sh"
     return executable.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def _is_command_available(name: str) -> bool:
+    """Return whether *name* is on PATH and is not a Microsoft Store placeholder.
+
+    Windows ships ``python`` and ``python3`` aliases that only print an install
+    hint. A real Store Python uses the same kind of alias, so run it to tell.
+    """
+    executable = shutil.which(name)
+    if executable is None:
+        return False
+    if os.name != "nt" or not name.startswith("python"):
+        return True
+    if "/microsoft/windowsapps/" not in executable.replace("\\", "/").lower():
+        return True
+    try:
+        result = subprocess.run(
+            [executable, "--version"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
 
 
 def _append_system_info(base_prompt: str, *, shell_active: bool) -> str:
@@ -279,7 +289,7 @@ def _append_system_info(base_prompt: str, *, shell_active: bool) -> str:
         available = [
             name
             for name in ("rg", "git", "python3", "python", "jq", "uv", "bun")
-            if shutil.which(name)
+            if _is_command_available(name)
         ]
         if available:
             lines.append("On PATH: " + ", ".join(available))
@@ -314,22 +324,25 @@ def _append_available_skills(
         )
     if not skills:
         return base_prompt
+    return f"{base_prompt}\n\n{_SKILL_LOADING_RULES}\n{skill_catalog(skills)}"
 
-    catalog_lines = ["<available_skills>"]
-    for skill in skills:
-        catalog_lines.extend(
-            [
-                "  <skill>",
-                f"    <name>{skill.name}</name>",
-                f"    <description>{skill.description}</description>",
-                f"    <location>{skill.location}</location>",
-                "  </skill>",
-            ]
-        )
-    catalog_lines.append("</available_skills>")
-    catalog = "\n".join(catalog_lines)
 
-    instructions = """
+def skill_entry(skill: ProjectSkill) -> str:
+    return (
+        "  <skill>\n"
+        f"    <name>{skill.name}</name>\n"
+        f"    <description>{skill.description}</description>\n"
+        f"    <location>{skill.location}</location>\n"
+        "  </skill>"
+    )
+
+
+def skill_catalog(skills: Iterable[ProjectSkill]) -> str:
+    entries = "\n".join(map(skill_entry, skills))
+    return f"<available_skills>\n{entries}\n</available_skills>"
+
+
+_SKILL_LOADING_RULES = """
 <skill_loading_rules>
 Project skills use progressive disclosure: catalog lists only each skill's name, description, SKILL.md location.
 - Use a skill when task matches its description or user names it.
@@ -340,8 +353,6 @@ Project skills use progressive disclosure: catalog lists only each skill's name,
 - Load referenced resources only when needed.
 </skill_loading_rules>
 """.strip()
-
-    return f"{base_prompt}\n\n{instructions}\n{catalog}"
 
 
 def _append_available_sub_agents(
@@ -373,19 +384,6 @@ def _append_available_sub_agents(
     if not agents:
         return base_prompt
 
-    catalog_lines = ["<available_sub_agents>"]
-    for agent in agents:
-        catalog_lines.extend(
-            [
-                "  <sub_agent>",
-                f"    <name>{agent.name}</name>",
-                f"    <description>{agent.description}</description>",
-                "  </sub_agent>",
-            ]
-        )
-    catalog_lines.append("</available_sub_agents>")
-    catalog = "\n".join(catalog_lines)
-
     default_rule = (
         "- Omit `agent` for the default generalist."
         if visible_agent_names is None
@@ -395,25 +393,44 @@ def _append_available_sub_agents(
 <sub_agent_loading_rules>
 `sub_agent` tool available for delegated work.
 {default_rule}
-- If task matches a project sub-agent below, call `sub_agent` with `agent` = its `name`.
+- For a requested project sub-agent, set `agent` to its `name`.
 - `@<agent-name> (agent)` or `@<agent-name>` in user input = explicit request to call that sub-agent.
 - Agents have isolated contexts. Give each a self-contained task.
 </sub_agent_loading_rules>
 """.strip()
 
-    return f"{base_prompt}\n\n{instructions}\n{catalog}"
+    return f"{base_prompt}\n\n{instructions}\n{sub_agent_catalog(agents)}"
 
 
-def _append_active_command(
-    base_prompt: str,
-    active_command_instructions: str | None = None,
-) -> str:
-    if active_command_instructions is None:
+def sub_agent_entry(agent: ProjectSubAgent) -> str:
+    return (
+        "  <sub_agent>\n"
+        f"    <name>{agent.name}</name>\n"
+        f"    <description>{agent.description}</description>\n"
+        "  </sub_agent>"
+    )
+
+
+def sub_agent_catalog(agents: Iterable[ProjectSubAgent]) -> str:
+    entries = "\n".join(map(sub_agent_entry, agents))
+    return f"<available_sub_agents>\n{entries}\n</available_sub_agents>"
+
+
+def _append_project_commands(base_prompt: str, cwd: Path | None) -> str:
+    from pbi_agent.config import list_command_configs
+
+    commands = list_command_configs(cwd)
+    if not commands:
         return base_prompt
-    instructions = active_command_instructions.strip()
-    if not instructions:
-        return base_prompt
-    return f"{base_prompt}\n\n<active_command>\n{instructions}\n</active_command>"
+    catalog = "\n".join(
+        f"{command.slash_alias}: {command.path}" for command in commands
+    )
+    return (
+        f"{base_prompt}\n\n<project_commands>\n"
+        "When a user message starts with a listed command, read its file and follow "
+        "the instructions below the frontmatter.\n"
+        f"{catalog}\n</project_commands>"
+    )
 
 
 def _append_component_commands(
@@ -446,7 +463,6 @@ def _append_component_commands(
 
 
 def get_system_prompt(
-    active_command_instructions: str | None = None,
     *,
     settings: Settings | None = None,
     excluded_tools: Iterable[str] | None = None,
@@ -457,6 +473,7 @@ def get_system_prompt(
     explicit_agent_names: set[str] | None = None,
     workspace_directory_key: str | None = None,
     chat_interface: bool = False,
+    personal_memory: str = "",
 ) -> str:
     excluded_names = _active_tool_excluded_names(settings, excluded_tools)
     active_names = {spec.name for spec in get_tool_specs(excluded_names=excluded_names)}
@@ -467,12 +484,16 @@ def get_system_prompt(
                 excluded_tools=excluded_tools,
                 cwd=cwd,
             )
-        ),
+        )
+        + personal_memory,
         cwd,
     )
     if chat_interface:
         prompt = f"{prompt}\n\n{_CHAT_INTERFACE_PROMPT}"
+        if "interact" in active_names:
+            prompt = f"{prompt}\n\n{_VISUAL_MARKDOWN}"
     if "shell" in active_names:
+        prompt = _append_project_commands(prompt, cwd)
         prompt = _append_available_skills(
             prompt,
             cwd,
@@ -488,8 +509,6 @@ def get_system_prompt(
             visible_agent_names=visible_agent_names,
             workspace_directory_key=workspace_directory_key,
         )
-    prompt = _append_active_command(prompt, active_command_instructions)
-    prompt = _append_workspace_memory(prompt, cwd)
     return _append_system_info(prompt, shell_active="shell" in active_names)
 
 
@@ -543,5 +562,4 @@ def get_sub_agent_system_prompt(
             source_label=agent_source_label,
             workspace_directory_key=workspace_directory_key,
         )
-    prompt = _append_workspace_memory(prompt, cwd)
     return _append_system_info(prompt, shell_active="shell" in active_names)

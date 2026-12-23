@@ -57,6 +57,8 @@ export type Body_upload_task_images_api_tasks_images_post = { files: string[] };
 
 export type BootstrapResponse = { workspace_root: string; workspace_key: string; workspace_display_path: string; is_sandbox: boolean; provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; supports_image_inputs: boolean; sessions: SessionRecordModel[]; tasks: TaskRecordModel[]; live_sessions: LiveSessionModel[]; board_stages: BoardStageModel[]; hook_warnings?: string[] };
 
+export type ChangeItem = { title: string; before?: string | null; after?: string | null; impact?: string | null; status?: "improvement" | "regression" | "attention" | "unchanged" | "neutral" | "added" | "removed" | null };
+
 export type ChannelListResponse = { telegram: TelegramChannelConfigView };
 
 export type ChannelRuntimeStatusModel = { state: string; error?: string | null };
@@ -79,7 +81,13 @@ export type CommandListResponse = { commands: CommandViewModel[]; config_revisio
 
 export type CommandViewModel = { id: string; name: string; slash_alias: string; description: string; instructions: string; path: string; model_profile_id: string | null; allowed_tools: string[] | null; skills: string[] | null; sub_agents: string[] | null };
 
-export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; maintenance: MaintenanceConfigModel; config_revision: string; options: ConfigOptionsModel };
+export type ComputerConfigModel = { full_screen: boolean; blocked_apps: string[] };
+
+export type ComputerConfigResponse = { computer: ComputerConfigModel; config_revision: string };
+
+export type ComputerStatusModel = { supported: boolean; missing_permissions?: string[]; host_app?: string };
+
+export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
@@ -109,6 +117,10 @@ export type FileMentionSearchResponse = { items: FileMentionItemModel[]; scan_st
 
 export type ForkSessionRequest = { message_id: string };
 
+export type FormField = { presentation?: "auto" | "table" | "cards" | null; before_label?: string | null; after_label?: string | null; items?: ChangeItem[] | null; steps?: StepItem[] | null; id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "changes" | "preview" | "steps" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; descriptions?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; good_trend?: "up" | "down" | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
+
+export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
+
 export type HTTPValidationError = { detail?: ValidationError[] };
 
 export type HistoryItemModel = { item_id: string; message_id: string; part_ids: MessagePartIdsModel; role: string; content: string; file_paths?: string[]; image_attachments?: ImageAttachmentModel[]; markdown: boolean; historical: boolean; created_at: string };
@@ -126,6 +138,8 @@ export type ImageAttachmentModel = { upload_id: string; name: string; mime_type:
 export type InputStateSseEventModel = { seq: number; created_at: string; type: "input_state"; payload: InputStateSseEventPayloadModel };
 
 export type InputStateSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; enabled: boolean; sub_agent_id?: string | null };
+
+export type InteractionForm = { mode?: "input" | "display"; title: string; layout?: "sections" | "tabs" | "accordion" | null; columns?: number | null; description?: string | null; fields: FormField[] };
 
 export type KitCatalogResponse = { kits: KitSummaryView[] };
 
@@ -163,6 +177,10 @@ export type MaintenanceConfigModel = { retention_days: number };
 
 export type MaintenanceConfigResponse = { maintenance: MaintenanceConfigModel; config_revision: string };
 
+export type MemoryChange = { action: "add" | "update" | "delete" | "settings" | "clear"; id?: number | null; category?: string | null; content?: string | null; pinned?: boolean | null; enabled?: boolean | null; explicit?: boolean; updated_at?: string | null };
+
+export type MemoryState = { enabled: boolean; entries: PersonalMemory[] };
+
 export type MentionSuggestionSearchResponse = { items: (FileMentionItemModel | AgentMentionSuggestionItemModel)[]; scan_status: "idle" | "scanning" | "ready" | "failed"; is_stale: boolean; file_count: number; index_generation: string; index_revision: number; truncated: boolean; search_approximated: boolean; error?: string | null };
 
 export type MessageAddedSseEventModel = { seq: number; created_at: string; type: "message_added"; payload: MessageAddedSseEventPayloadModel };
@@ -199,7 +217,9 @@ export type ObservabilityEventSummaryModel = { run_session_id: string; session_i
 
 export type PendingUserQuestionModel = { question_id: string; question: string; suggestions: string[]; recommended_suggestion_index?: 0 };
 
-export type PendingUserQuestionsModel = { prompt_id: string; questions: PendingUserQuestionModel[] };
+export type PendingUserQuestionsModel = { prompt_id: string; questions: PendingUserQuestionModel[]; form?: InteractionForm | null };
+
+export type PersonalMemory = { id: number; category: string; content: string; source: "manual" | "explicit" | "inferred"; pinned: boolean; created_at: string; updated_at: string };
 
 export type ProcessingStateModel = { active: boolean; phase?: "starting" | "model_wait" | "tool_execution" | "finalizing" | "interrupting" | "retry_wait" | null; message?: string | null; active_tool_count?: number | null };
 
@@ -341,6 +361,8 @@ export type SlashCommandItemModel = { name: string; description: string; kind: "
 
 export type SlashCommandSearchResponse = { items: SlashCommandItemModel[] };
 
+export type StepItem = { title: string; status?: "done" | "active" | "pending" | "failed" | null; detail?: string | null };
+
 export type SttProviderRequest = { provider_id?: string | null };
 
 export type SttProviderResponse = { stt_provider_id: string | null; config_revision: string };
@@ -353,7 +375,7 @@ export type SubAgentStateSseEventModel = { seq: number; created_at: string; type
 
 export type SubAgentStateSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; sub_agent_id: string; title: string; status: string; intent?: string | null };
 
-export type SubmitQuestionResponseRequest = { prompt_id: string; answers?: QuestionAnswerRequest[] };
+export type SubmitQuestionResponseRequest = { prompt_id: string; form_response?: FormResponse | null; answers?: QuestionAnswerRequest[] };
 
 export type TaskDeletedSseEventModel = { seq: number; created_at: string; type: "task_deleted"; payload: TaskDeletedSseEventPayloadModel };
 
@@ -468,6 +490,8 @@ export type ApiOperationResponses = {
   "GET /api/board/stages": BoardStagesResponse;
   "PUT /api/board/stages": BoardStagesResponse;
   "GET /api/bootstrap": BootstrapResponse;
+  "GET /api/browser/recordings/{recording_id}": unknown;
+  "GET /api/browser/recordings/{recording_id}/video": unknown;
   "GET /api/channels": ChannelListResponse;
   "PUT /api/channels/telegram": ChannelListResponse;
   "POST /api/channels/telegram/restart": ChannelListResponse;
@@ -481,9 +505,14 @@ export type ApiOperationResponses = {
   "GET /api/config/commands": CommandListResponse;
   "POST /api/config/commands/candidates": CommandCandidatesResponse;
   "POST /api/config/commands/install": CommandInstallResponse;
+  "PUT /api/config/computer": ComputerConfigResponse;
+  "POST /api/config/computer/permissions": ComputerStatusModel;
+  "GET /api/config/computer/status": ComputerStatusModel;
   "GET /api/config/kits": KitCatalogResponse;
   "POST /api/config/kits/install": KitInstallResponse;
   "PUT /api/config/maintenance": MaintenanceConfigResponse;
+  "GET /api/config/memory": MemoryState;
+  "POST /api/config/memory": MemoryState;
   "GET /api/config/model-profiles": ModelProfileListResponse;
   "POST /api/config/model-profiles": ModelProfileResponse;
   "DELETE /api/config/model-profiles/{profile_id}": void;
@@ -577,8 +606,10 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/agents/{agent_name}/enabled": SkillEnabledRequest;
   "POST /api/config/commands/candidates": CommandCandidateRequest;
   "POST /api/config/commands/install": CommandInstallRequest;
+  "PUT /api/config/computer": ComputerConfigModel;
   "POST /api/config/kits/install": KitInstallRequest;
   "PUT /api/config/maintenance": MaintenanceConfigModel;
+  "POST /api/config/memory": MemoryChange;
   "POST /api/config/model-profiles": ModelProfileMutationRequest;
   "PATCH /api/config/model-profiles/{profile_id}": ModelProfileUpdateRequest;
   "PUT /api/config/profile": UserProfileConfigModel;
@@ -613,6 +644,8 @@ export type ApiJsonRequestBodies = {
 };
 
 export type ApiOperationPathParams = {
+  "GET /api/browser/recordings/{recording_id}": { recording_id: string };
+  "GET /api/browser/recordings/{recording_id}/video": { recording_id: string };
   "POST /api/config/agents/{agent_name}/enabled": { agent_name: string };
   "DELETE /api/config/model-profiles/{profile_id}": { profile_id: string };
   "PATCH /api/config/model-profiles/{profile_id}": { profile_id: string };

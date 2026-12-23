@@ -5,6 +5,8 @@ import json
 import re
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
+from contextlib import nullcontext
 from email.message import Message
 
 import pytest
@@ -68,6 +70,18 @@ class _DisplayStub:
 
     def web_search_sources(self, _: object) -> None:
         return None
+
+
+class _StreamingDisplay(_DisplayStub):
+    def __init__(self) -> None:
+        self.deltas: list[str | None] = []
+        self.messages: list[str] = []
+
+    def render_assistant_delta(self, delta: str | None) -> None:
+        self.deltas.append(delta)
+
+    def render_markdown(self, text: str) -> None:
+        self.messages.append(text)
 
 
 class _FakeHTTPResponse:
@@ -224,6 +238,59 @@ data: {"type":"response.completed","response":{"id":"resp_1","model":"gpt-5.4","
     assert "prompt_cache_retention" not in body
     assert "context_management" not in body
     assert body["stream"] is True
+
+
+def test_copilot_previews_text_before_reading_next_event(monkeypatch) -> None:
+    display = _StreamingDisplay()
+
+    def lines() -> Iterator[bytes]:
+        for delta in ("Hello", " world"):
+            yield b"event: response.output_text.delta\n"
+            yield f'data: {{"delta":"{delta}"}}\n'.encode()
+            yield b"\n"
+            assert display.deltas[-1] == delta
+            assert not display.messages
+        yield b'data: {"type":"response.completed","response":{"id":"resp_1"}}\n'
+        yield b"\n"
+        yield b"data: [DONE]\n"
+
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda *a, **kw: nullcontext(lines())
+    )
+    result = GitHubCopilotProvider(_make_settings()).request_turn(
+        user_message="Hi",
+        display=display,
+        session_usage=TokenUsage(),
+        turn_usage=TokenUsage(),
+    )
+    assert display.deltas == ["Hello", " world"]
+    assert display.messages == ["Hello world"]
+    assert result.text == "Hello world"
+
+
+def test_copilot_clears_truncated_preview_before_json_retry(monkeypatch) -> None:
+    display = _StreamingDisplay()
+
+    def responses() -> Iterator[_FakeHTTPResponse]:
+        yield _FakeHTTPResponse(
+            'data: {"type":"response.output_text.delta","delta":"partial"}\n\n'
+        )
+        assert display.deltas == ["partial", None]
+        yield _FakeHTTPResponse(
+            '{"id":"resp_2","output":[{"type":"message","role":"assistant",'
+            '"content":[{"type":"output_text","text":"Final"}]}]}'
+        )
+
+    attempts = responses()
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: next(attempts))
+    GitHubCopilotProvider(_make_settings(max_retries=1)).request_turn(
+        user_message="Hi",
+        display=display,
+        session_usage=TokenUsage(),
+        turn_usage=TokenUsage(),
+    )
+    assert display.messages == ["Final"]
+    assert display.deltas == ["partial", None]
 
 
 def test_github_copilot_openai_model_replays_local_history_without_previous_response_id(
@@ -389,10 +456,60 @@ data: {"type":"response.completed","response":{"id":"resp_2","model":"gpt-5.4","
     assert any(item.get("type") == "function_call_output" for item in second_input)
 
 
+def test_github_copilot_vision_header_covers_new_and_replayed_tool_images(
+    monkeypatch,
+) -> None:
+    call_response = """event: response.output_item.done
+data: {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_%d","call_id":"call_%d","name":"read_media","arguments":"{}"}}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_%d","model":"gpt-5.4","usage":{}}}
+
+"""
+    vision_headers: list[str | None] = []
+
+    def fake_urlopen(
+        request: urllib.request.Request, timeout: float
+    ) -> _FakeHTTPResponse:
+        del timeout
+        vision_headers.append(request.get_header("Copilot-vision-request"))
+        index = len(vision_headers)
+        return _FakeHTTPResponse(call_response % (index, index, index))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    provider = GitHubCopilotProvider(_make_settings())
+    image_output = [
+        {"type": "input_text", "text": "Captured."},
+        {"type": "input_image", "image_url": "data:image/png;base64,QUJD"},
+    ]
+
+    def request(**turn: object) -> None:
+        provider.request_turn(
+            **turn,
+            display=_DisplayStub(),
+            session_usage=TokenUsage(model="gpt-5.4"),
+            turn_usage=TokenUsage(model="gpt-5.4"),
+        )
+
+    request(user_input=UserTurnInput(text="look"))
+    for index, output in enumerate([image_output, "text only"], start=1):
+        request(
+            tool_result_items=[
+                {
+                    "type": "function_call_output",
+                    "call_id": f"call_{index}",
+                    "output": output,
+                }
+            ]
+        )
+
+    assert vision_headers == [None, "true", "true"]
+
+
 def test_github_copilot_chat_provider_applies_interactive_tool_exclusions() -> None:
     provider = GitHubCopilotProvider(
         _make_settings(model="claude-sonnet-4", allowed_tools=("read_media", "shell")),
-        excluded_tools={"ask_user"},
+        excluded_tools={"interact"},
     )
 
     def tool_names() -> set[str]:
@@ -401,9 +518,9 @@ def test_github_copilot_chat_provider_applies_interactive_tool_exclusions() -> N
             for tool in provider._delegate._tools  # type: ignore[attr-defined]
         }
 
-    assert "ask_user" not in tool_names()
+    assert "interact" not in tool_names()
     provider.set_excluded_tools(set())
-    assert "ask_user" in tool_names()
+    assert "interact" in tool_names()
 
 
 def test_github_copilot_non_openai_model_uses_chat_completions(
@@ -463,11 +580,11 @@ def test_github_copilot_non_openai_model_uses_chat_completions(
     assert response.text == "Hello from Claude"
     assert request_details["url"] == GITHUB_COPILOT_CHAT_COMPLETIONS_URL
     assert headers["Authorization"] == "Bearer gho_test_token"
-    assert headers["Accept"] == "application/json"
+    assert headers["Accept"] == "text/event-stream"
     assert headers["Openai-intent"] == "conversation-edits"
     assert headers["X-initiator"] == "user"
     assert body["model"] == "claude-sonnet-4"
-    assert body["stream"] is False
+    assert body["stream"] is True
     assert body["messages"][1] == {"role": "user", "content": "Hello"}
 
 
@@ -522,7 +639,7 @@ def test_github_copilot_chat_completions_omits_tool_fields_without_tools(
     assert "parallel_tool_calls" not in body
     assert body["model"] == "claude-sonnet-4"
     assert body["max_tokens"] == DEFAULT_MAX_TOKENS
-    assert body["stream"] is False
+    assert body["stream"] is True
     assert body["messages"] == [
         {"role": "system", "content": "rewrite only"},
         {"role": "user", "content": "fix teh grammer"},
@@ -548,7 +665,9 @@ def test_github_copilot_responses_omits_tool_fields_without_tools() -> None:
     assert "parallel_tool_calls" not in body
     assert body["model"] == "gpt-5.4"
     assert body["stream"] is True
-    assert body["instructions"] == "rewrite only"
+    # GPT-6.2+ never caches the top-level field, so the prompt goes in the input.
+    assert "instructions" not in body
+    assert body["input"][0] == {"role": "developer", "content": "rewrite only"}
 
 
 @pytest.mark.parametrize(
@@ -688,7 +807,7 @@ data: {"type":"response.completed","response":{"id":"resp_2","model":"gpt-5.4","
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
 
     provider = GitHubCopilotProvider(_make_settings())
-    display = _DisplayStub()
+    display = _StreamingDisplay()
     session_usage = TokenUsage(model="gpt-5.4")
     turn_usage = TokenUsage(model="gpt-5.4")
 
@@ -699,6 +818,7 @@ data: {"type":"response.completed","response":{"id":"resp_2","model":"gpt-5.4","
         turn_usage=turn_usage,
     )
 
+    assert display.deltas == [None]
     assert response.reasoning_summary == "Thinking"
     assert len(response.function_calls) == 1
     assert response.function_calls[0].call_id == "call_1"
@@ -707,3 +827,32 @@ data: {"type":"response.completed","response":{"id":"resp_2","model":"gpt-5.4","
         "pattern": "README.md",
         "target": "read",
     }
+
+
+def test_copilot_chat_streams_only_visible_text(monkeypatch):
+    display = _StreamingDisplay()
+
+    def lines():
+        yield b'data: {"choices":[{"delta":{"reasoning_text":"Thinking"}}]}\n'
+        yield b"\n"
+        assert not display.deltas
+        yield b'data: {"choices":[{"delta":{"content":"Hi"}}]}\n'
+        yield b"\n"
+        assert display.deltas == ["Hi"]
+        yield b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n'
+        yield b"\n"
+        yield b"data: [DONE]\n"
+
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda *a, **kw: nullcontext(lines())
+    )
+    result = GitHubCopilotProvider(
+        _make_settings(model="claude-sonnet-4")
+    ).request_turn(
+        user_message="Hi",
+        display=display,
+        session_usage=TokenUsage(),
+        turn_usage=TokenUsage(),
+    )
+    assert result.reasoning_content == "Thinking"
+    assert display.messages == ["Hi"]

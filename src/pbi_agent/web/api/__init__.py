@@ -1,5 +1,6 @@
 from .routers import (
     board_router,
+    browser_router,
     channels_router,
     config_router,
     events_router,
@@ -13,6 +14,7 @@ from .routers import (
 
 __all__ = [
     "board_router",
+    "browser_router",
     "channels_router",
     "config_router",
     "events_router",

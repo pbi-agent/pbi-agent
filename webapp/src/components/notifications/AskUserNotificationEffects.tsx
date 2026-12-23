@@ -30,7 +30,7 @@ function collectPendingUserQuestionNotifications(
     return [{
       dedupeKey: `${sessionIdentity}:${session.pendingUserQuestions.prompt_id}`,
       destination: sessionDestination(session),
-      questionCount: session.pendingUserQuestions.questions.length,
+      questionCount: session.pendingUserQuestions.form?.fields.length ?? session.pendingUserQuestions.questions.length,
     }];
   });
 }

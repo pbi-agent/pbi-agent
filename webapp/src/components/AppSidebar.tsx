@@ -4,14 +4,16 @@ import {
   MessageSquareDotIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  PlusIcon,
   SettingsIcon,
   SquareKanbanIcon,
 } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useLastOpenedSessionPath } from "../hooks/useLastOpenedSession";
 import { useSettingsDialog } from "../hooks/useSettingsDialog";
 import { useSidebarStore } from "../hooks/useSidebar";
 import { AppSessionsContextPanel } from "./AppSessionsContextPanel";
+import { NEW_SESSION_SHORTCUT } from "./session/newSessionShortcut";
 import { WorkspaceBadge } from "./WorkspaceBadge";
 import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
@@ -126,6 +128,7 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
       aria-label="Application sidebar"
     >
       <AppSidebarHead />
+      {!isOpen ? <CollapsedNewSessionButton /> : null}
       <AppSidebarNav collapsed={!isOpen} />
       {isOpen ? (
         <>
@@ -197,6 +200,33 @@ function AppSidebarHead() {
         <TooltipContent side="right">
           <span>{toggleLabel}</span>
           <Kbd>{TOGGLE_SHORTCUT_HINT}</Kbd>
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
+
+/** Keeps "New session" reachable while the session list, and its own button, is hidden. */
+function CollapsedNewSessionButton() {
+  const navigate = useNavigate();
+  return (
+    <div className="flex shrink-0 justify-center pt-2">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => void navigate("/sessions")}
+            aria-label="New session"
+            aria-keyshortcuts={NEW_SESSION_SHORTCUT}
+          >
+            <PlusIcon aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="right">
+          <span>New session</span>
+          <Kbd>{NEW_SESSION_SHORTCUT}</Kbd>
         </TooltipContent>
       </Tooltip>
     </div>

@@ -158,7 +158,7 @@ sub_agents: confidence-checker,fixer
 ---
 ```
 
-Command `allowed_tools` accepts comma-separated built-in tool names: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`. `skills` and `sub_agents` are comma-separated scalar lists. See [Project Commands](/customization/commands). If a repository keeps command files under `.agents/commands/`, target that directory explicitly with a local path or GitHub tree URL.
+Command `allowed_tools` accepts comma-separated built-in tool names: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `browser_use`. `skills` and `sub_agents` are comma-separated scalar lists. See [Project Commands](/customization/commands). If a repository keeps command files under `.agents/commands/`, target that directory explicitly with a local path or GitHub tree URL.
 
 ## `pbi-agent agents`
 
@@ -207,7 +207,7 @@ sub_agents: confidence-checker,fixer
 ---
 ```
 
-`allowed_tools` accepts comma-separated built-in tool names: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`. `skills`, `commands`, and `sub_agents` are comma-separated scalar lists. See [Project Sub-agents](/customization/sub-agents). Public agent catalogs are discovered from `agents/*.md` by default. If a repository keeps agent files under `.agents/agents/`, target that directory explicitly with a local path or GitHub tree URL.
+`allowed_tools` accepts comma-separated built-in tool names: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `browser_use`. `skills`, `commands`, and `sub_agents` are comma-separated scalar lists. See [Project Sub-agents](/customization/sub-agents). Public agent catalogs are discovered from `agents/*.md` by default. If a repository keeps agent files under `.agents/agents/`, target that directory explicitly with a local path or GitHub tree URL.
 
 ## `pbi-agent kits`
 
@@ -223,7 +223,7 @@ pbi-agent kits add ./kits/powerbi --force
 
 ### `pbi-agent kits add [source]`
 
-Copies the kit into the current workspace once: skills, commands, and sub-agents into `.agents/`, MCP servers merged into `.agents/mcp.json`, and instructions appended to `AGENTS.md`. Items that already exist are kept unless `--force` is set.
+Copies the kit into the current workspace once: skills, commands, and sub-agents into `.agents/`, MCP servers merged into `.agents/mcp.json`, and instructions appended to `AGENTS.md`. Missing `TODO.md` and `MEMORY.md` files are also created, as with `pbi-agent init`. Items that already exist are kept unless `--force` is set.
 
 - Omitting `source` uses the official `pbi-agent/kits` catalog from `https://github.com/pbi-agent/kits`.
 - `pbi-agent kits add` lists the official catalog and exits.
@@ -239,14 +239,14 @@ Copies the kit into the current workspace once: skills, commands, and sub-agents
 
 ## `pbi-agent init`
 
-Create a starter `AGENTS.md` with project guidance in the current workspace.
+Create starter `AGENTS.md`, `TODO.md`, and `MEMORY.md` files in the current workspace.
 
 ```bash
 pbi-agent init
 pbi-agent init --force
 ```
 
-By default, an existing `AGENTS.md` is skipped. Use `--force` or `--overwrite` to replace it. Commands and sub-agents are not installed; add them with `pbi-agent commands add` and `pbi-agent agents add`.
+By default, existing files are skipped. Use `--force` or `--overwrite` to replace `AGENTS.md`. Existing `TODO.md` and `MEMORY.md` files are always kept, even with `--force`, because they hold project state. Commands and sub-agents are not installed; add them with `pbi-agent commands add` and `pbi-agent agents add`.
 
 ## `pbi-agent upgrade`
 
@@ -374,7 +374,16 @@ Stored model profiles hold runnable model and runtime settings tied to one saved
 
 Profile options: `--model`, `--sub-agent-model`, `--reasoning-effort`, `--max-tokens`, `--service-tier`, `--allowed-tools`, `--max-tool-workers`, `--max-retries`, and `--compact-threshold`.
 
-`--allowed-tools` accepts comma-separated built-in tool names (`shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`) and stores the profile's tool visibility. When unset, the three core tools are available for the profile; when set, only the listed names are advertised and executable. See [Model Profiles](/model-profiles#profile-tool-visibility).
+`--allowed-tools` accepts comma-separated built-in tool names (`shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `browser_use`, `computer`) and stores the profile's tool visibility. When unset, the three core tools are available for the profile; when set, only the listed names are advertised and executable. See [Model Profiles](/model-profiles#profile-tool-visibility).
+
+### `pbi-agent config computer`
+
+Limits for the `computer` tool. Model profiles turn the tool itself on. See [Computer Use](/computer-use).
+
+| Command | Purpose |
+| --- | --- |
+| `pbi-agent config computer show` | Print the limits and whether the desktop is ready. |
+| `pbi-agent config computer set [--full-screen on|off] [--blocked-apps APPS]` | Change the limits. `APPS` is a comma-separated list that replaces the saved one. |
 
 ## `pbi-agent web` (default)
 
@@ -451,7 +460,7 @@ pbi-agent run --prompt "Read the text in this image." --image ./general_ocr_002.
 | `--session-id ID` | none | Resume a previous saved session by ID. |
 | `--include-tool-history` | `false` | With `--session-id`, also include prior tool calls, tool arguments, tool results, and useful tool errors in the resumed model context. |
 | `--show-steps` | `false` | Display all intermediate steps (welcome panel, thinking, tool calls, sub-agents, usage). Without it, only the final assistant response is printed, followed by `session_id=...`. |
-| `--allowed-tools NAMES` | profile/default | Comma-separated built-in tool names for this run: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`. Replaces the selected profile's tool visibility for the run. |
+| `--allowed-tools NAMES` | profile/default | Comma-separated built-in tool names for this run: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `browser_use`, `computer`. Replaces the selected profile's tool visibility for the run. |
 
 By default, resumed CLI runs include prior user and assistant messages only. Use
 `--include-tool-history` when the next prompt depends on previous tool-assisted

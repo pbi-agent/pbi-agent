@@ -1,2 +1,6 @@
-- [x] Render Mermaid fences with Pele and verify reference session.
-- [x] Handle Codex usage limits and verify CLI reporting
+- [x] Review PR 518, computer-use commit `a67aafef` only.
+- [x] Close a crashed desktop helper before a retry can reach it.
+- [x] Keep Shift for single keys sent in the background on Windows.
+- [x] Use the tool for real on Windows, with a browser, other apps and two models.
+- [x] Fix the relaunch of a closed app and three misleading messages.
+- [ ] Optional: draw browser menus without the black border in background screenshots (Windows).

@@ -630,14 +630,64 @@
         "output": 5
       }
     },
-    "gemini-3.1-pro-preview": {
+    "gemini-4-carbon": {
       "context_window": 1048576,
       "pricing": {
-        "input": 2.00,
-        "cache_write_5m": 2.00,
-        "cache_write_1h": 2.00,
+        "input": 4.00,
+        "cache_write_5m": 4.00,
+        "cache_write_1h": 4.00,
         "cache_hit": 0.20,
-        "output": 12.00
+        "output": 20.00
+      }
+    },
+    "gemini-4-neon": {
+      "context_window": 1048576,
+      "pricing": {
+        "input": 3.00,
+        "cache_write_5m": 3.00,
+        "cache_write_1h": 3.00,
+        "cache_hit": 0.15,
+        "output": 15.00
+      }
+    },
+    "gemini-helium": {
+      "context_window": 1048576,
+      "pricing": {
+        "input": 1.50,
+        "cache_write_5m": 1.50,
+        "cache_write_1h": 1.50,
+        "cache_hit": 0.075,
+        "output": 7.50
+      }
+    },
+    "gemini-4-hydrogen": {
+      "context_window": 1048576,
+      "pricing": {
+        "input": 1.50,
+        "cache_write_5m": 1.50,
+        "cache_write_1h": 1.50,
+        "cache_hit": 0.075,
+        "output": 7.50
+      }
+    },
+    "gemini-3.8-flash": {
+      "context_window": 1048576,
+      "pricing": {
+        "input": 0.75,
+        "cache_write_5m": 0.75,
+        "cache_write_1h": 0.75,
+        "cache_hit": 0.075,
+        "output": 3.75
+      }
+    },
+    "gemini-3.6-flash": {
+      "context_window": 1048576,
+      "pricing": {
+        "input": 0.75,
+        "cache_write_5m": 0.75,
+        "cache_write_1h": 0.75,
+        "cache_hit": 0.075,
+        "output": 3.75
       }
     },
     "gemini-3.5-flash": {
@@ -650,6 +700,36 @@
         "output": 9.00
       }
     },
+    "gemini-3.5-flash-lite": {
+      "context_window": 1048576,
+      "pricing": {
+        "input": 0.30,
+        "cache_write_5m": 0.30,
+        "cache_write_1h": 0.30,
+        "cache_hit": 0.03,
+        "output": 2.50
+      }
+    },
+    "gemini-3.1-pro-preview": {
+      "context_window": 1048576,
+      "pricing": {
+        "input": 2.00,
+        "cache_write_5m": 2.00,
+        "cache_write_1h": 2.00,
+        "cache_hit": 0.20,
+        "output": 12.00
+      }
+    },
+    "gemini-3.1-flash-lite": {
+      "context_window": 1048576,
+      "pricing": {
+        "input": 0.25,
+        "cache_write_5m": 0.25,
+        "cache_write_1h": 0.25,
+        "cache_hit": 0.025,
+        "output": 1.50
+      }
+    },
     "gemini-3-flash-preview": {
       "context_window": 1048576,
       "pricing": {
@@ -660,14 +740,14 @@
         "output": 3.00
       }
     },
-    "gemini-3.1-flash-lite-preview": {
+    "gemini-2.5-flash-lite": {
       "context_window": 1048576,
       "pricing": {
-        "input": 0.25,
-        "cache_write_5m": 0.25,
-        "cache_write_1h": 0.25,
-        "cache_hit": 0.025,
-        "output": 1.50
+        "input": 0.10,
+        "cache_write_5m": 0.10,
+        "cache_write_1h": 0.10,
+        "cache_hit": 0.01,
+        "output": 0.40
       }
     },
     "grok-4.20": {

@@ -31,6 +31,131 @@ function formatDateTime(timestamp: number | null): string | null {
   return new Date(timestamp * 1000).toLocaleString();
 }
 
+type AuthFlow = ProviderAuthFlowResponse["flow"];
+
+function AuthorizationInstructions({ flow, copyFeedback, copyDeviceCode }: {
+  flow: AuthFlow;
+  copyFeedback: string | null;
+  copyDeviceCode: () => Promise<void>;
+}) {
+  if (flow.status !== "pending") return null;
+
+  return (
+    <>
+      {flow.method === "browser" && flow.authorization_url && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="text-xs font-medium text-muted-foreground">Authorization URL</div>
+          <a
+            href={flow.authorization_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-sm break-all text-primary underline-offset-4 hover:underline"
+          >
+            <ExternalLinkIcon aria-hidden="true" />
+            Open authorization
+          </a>
+          <div className="text-xs text-muted-foreground">
+            Complete the sign-in in the opened tab, then return here.
+          </div>
+        </div>
+      )}
+
+      {flow.method === "device" && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="text-xs font-medium text-muted-foreground">Verification</div>
+          {flow.verification_url && (
+            <a
+              href={flow.verification_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-sm break-all text-primary underline-offset-4 hover:underline"
+            >
+              {flow.verification_url}
+            </a>
+          )}
+          {flow.user_code && (
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="rounded-md bg-muted px-2 py-1 font-mono text-base font-semibold tracking-widest">{flow.user_code}</code>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void copyDeviceCode();
+                }}
+              >
+                <CopyIcon data-icon="inline-start" />
+                Copy code
+              </Button>
+            </div>
+          )}
+          {copyFeedback && (
+            <div className="text-xs text-muted-foreground">{copyFeedback}</div>
+          )}
+        </div>
+      )}
+      <Alert>
+        <AlertDescription>
+          Waiting for authorization… The page will update automatically.
+        </AlertDescription>
+      </Alert>
+    </>
+  );
+}
+
+function AuthorizationStatus({ flow, session, sessionExpires }: {
+  flow: AuthFlow;
+  session: ProviderAuthFlowResponse["session"];
+  sessionExpires: string | null;
+}) {
+  return (
+    <>
+      {flow.status === "failed" && flow.error_message && (
+        <Alert variant="destructive">
+          <AlertDescription>{flow.error_message}</AlertDescription>
+        </Alert>
+      )}
+
+      {flow.status === "completed" && (
+        <Alert>
+          <CheckCircle2Icon />
+          <AlertDescription>
+            Connected
+            {session?.email ? ` as ${session.email}` : ""}
+            {session?.plan_type ? ` (${session.plan_type})` : ""}.
+            {sessionExpires ? ` Expires ${sessionExpires}.` : ""}
+          </AlertDescription>
+        </Alert>
+      )}
+    </>
+  );
+}
+
+function AuthorizationBadges({ flow }: { flow: AuthFlow }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      <Badge size="meta" variant="secondary">
+        {flow.method === "browser" ? "Browser flow" : "Device code"}
+      </Badge>
+      <Badge
+        size="meta"
+        variant={
+          flow.status === "completed"
+            ? "success"
+            : flow.status === "failed"
+              ? "destructive"
+              : "secondary"
+        }
+      >
+        {flow.status}
+      </Badge>
+      {flow.backend && (
+        <Badge size="meta" variant="outline">{flow.backend}</Badge>
+      )}
+    </div>
+  );
+}
+
 export function ProviderAuthFlowModal({
   provider,
   options,
@@ -206,105 +331,13 @@ export function ProviderAuthFlowModal({
 
           {flow && (
             <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3">
-              <div className="flex flex-wrap gap-1">
-                <Badge size="meta" variant="secondary">
-                  {flow.method === "browser" ? "Browser flow" : "Device code"}
-                </Badge>
-                <Badge
-                  size="meta"
-                  variant={
-                    flow.status === "completed"
-                      ? "success"
-                      : flow.status === "failed"
-                        ? "destructive"
-                        : "secondary"
-                  }
-                >
-                  {flow.status}
-                </Badge>
-                {flow.backend && (
-                  <Badge size="meta" variant="outline">{flow.backend}</Badge>
-                )}
-              </div>
-
-              {flow.method === "browser" && flow.authorization_url && flow.status === "pending" && (
-                <div className="flex min-w-0 flex-col gap-2">
-                  <div className="text-xs font-medium text-muted-foreground">Authorization URL</div>
-                  <a
-                    href={flow.authorization_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-sm break-all text-primary underline-offset-4 hover:underline"
-                  >
-                    <ExternalLinkIcon aria-hidden="true" />
-                    Open authorization
-                  </a>
-                  <div className="text-xs text-muted-foreground">
-                    Complete the sign-in in the opened tab, then return here.
-                  </div>
-                </div>
-              )}
-
-              {flow.method === "device" && flow.status === "pending" && (
-                <div className="flex min-w-0 flex-col gap-2">
-                  <div className="text-xs font-medium text-muted-foreground">Verification</div>
-                  {flow.verification_url && (
-                    <a
-                      href={flow.verification_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-sm break-all text-primary underline-offset-4 hover:underline"
-                    >
-                      {flow.verification_url}
-                    </a>
-                  )}
-                  {flow.user_code && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <code className="rounded-md bg-muted px-2 py-1 font-mono text-base font-semibold tracking-widest">{flow.user_code}</code>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          void copyDeviceCode();
-                        }}
-                      >
-                        <CopyIcon data-icon="inline-start" />
-                        Copy code
-                      </Button>
-                    </div>
-                  )}
-                  {copyFeedback && (
-                    <div className="text-xs text-muted-foreground">{copyFeedback}</div>
-                  )}
-                </div>
-              )}
-
-              {flow.status === "pending" && (
-                <Alert>
-                  <AlertDescription>
-                  Waiting for authorization… The page will update automatically.
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {flow.status === "failed" && flow.error_message && (
-                <Alert variant="destructive">
-                  <AlertDescription>{flow.error_message}</AlertDescription>
-                </Alert>
-              )}
-
-              {flow.status === "completed" && (
-                <Alert>
-                  <CheckCircle2Icon />
-                  <AlertDescription>
-                  Connected
-                  {session?.email ? ` as ${session.email}` : ""}
-                  {session?.plan_type ? ` (${session.plan_type})` : ""}.
-                  {sessionExpires ? ` Expires ${sessionExpires}.` : ""}
-                  </AlertDescription>
-                </Alert>
-              )}
+              <AuthorizationBadges flow={flow} />
+              <AuthorizationInstructions
+                flow={flow}
+                copyFeedback={copyFeedback}
+                copyDeviceCode={copyDeviceCode}
+              />
+              <AuthorizationStatus flow={flow} session={session} sessionExpires={sessionExpires} />
 
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {flow.status === "pending" && (

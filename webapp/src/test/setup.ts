@@ -14,6 +14,18 @@ class ResizeObserverMock implements ResizeObserver {
 
 globalThis.ResizeObserver ??= ResizeObserverMock;
 
+// Node 25+ defines its own `localStorage` global, which is undefined without
+// `--localstorage-file` and shadows the jsdom one. Restore jsdom's storage.
+const jsdomWindow = (
+  globalThis as { jsdom?: { window: { localStorage: Storage } } }
+).jsdom?.window;
+if (jsdomWindow) {
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get: () => jsdomWindow.localStorage,
+  });
+}
+
 if (!("hasPointerCapture" in HTMLElement.prototype)) {
   Object.defineProperty(HTMLElement.prototype, "hasPointerCapture", {
     configurable: true,

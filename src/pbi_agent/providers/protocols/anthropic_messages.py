@@ -11,6 +11,8 @@ from pbi_agent.models.messages import CompletedResponse
 from pbi_agent.providers import retry as provider_retry
 
 ANTHROPIC_VERSION = "2023-06-01"
+# Lets a request say what to do with thinking whose conversation has changed.
+THINKING_BINDING_BETA = "thinking-binding-controls-2026-08-01"
 
 _EFFORT_MAP: dict[str, str] = {
     "low": "low",
@@ -179,4 +181,4 @@ def normalize_http_error(
 def supports_adaptive_thinking(model: str) -> bool:
     """Return whether the model supports Anthropic adaptive thinking fields."""
     normalized = model.strip().lower()
-    return not normalized.startswith("claude-haiku")
+    return not normalized.startswith(("claude-3", "claude-haiku-4"))

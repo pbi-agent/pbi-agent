@@ -99,8 +99,9 @@ export function useComposerCompletions({
   }>({ mode: null, query: null });
   const mentionRefreshRef = useRef<{
     tokenKey: string | null;
+    query: string;
     dispatched: boolean;
-  }>({ tokenKey: null, dispatched: false });
+  }>({ tokenKey: null, query: "", dispatched: false });
 
   const closeCompletions = useCallback(() => {
     completionRequestIdRef.current += 1;
@@ -118,17 +119,21 @@ export function useComposerCompletions({
   }, [mode, query]);
 
   useEffect(() => {
-    if (mode !== "mention" || mentionTokenKey === null) {
-      mentionRefreshRef.current = { tokenKey: null, dispatched: false };
+    if (mode !== "mention" || mentionTokenKey === null || query === null) {
+      mentionRefreshRef.current = { tokenKey: null, query: "", dispatched: false };
       return;
     }
-    if (mentionRefreshRef.current.tokenKey !== mentionTokenKey) {
-      mentionRefreshRef.current = {
-        tokenKey: mentionTokenKey,
-        dispatched: false,
-      };
-    }
-  }, [mentionTokenKey, mode]);
+    // Typing and backspacing continue a token. Replacing it at the same
+    // offset starts a new refresh, even before the next search dispatches.
+    const previous = mentionRefreshRef.current;
+    const continuing = previous.tokenKey === mentionTokenKey
+      && (query.startsWith(previous.query) || previous.query.startsWith(query));
+    mentionRefreshRef.current = {
+      tokenKey: mentionTokenKey,
+      query,
+      dispatched: continuing && previous.dispatched,
+    };
+  }, [mentionTokenKey, mode, query]);
 
   useEffect(() => {
     if (!enabled || mode === null || query === null) {

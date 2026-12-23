@@ -107,7 +107,7 @@ You can inspect the discovered catalog without starting a model request:
 
 ## Sub-agent tool visibility
 
-`allowed_tools` uses comma-separated tool names, not groups. A child normally has `shell` and `read_media`; delegation requires explicit nesting. Web tools are independent opt-ins: `web_search`, `read_web_url`. Shell access includes edits.
+`allowed_tools` uses comma-separated tool names, not groups. A child normally has `shell` and `read_media`; delegation requires explicit nesting. Web tools are independent opt-ins: `web_search`, `read_web_url`, `browser_use`. Sub-agents cannot use `computer`. Shell access includes edits.
 
 If `allowed_tools` is omitted, the child run inherits the effective tool
 visibility from its selected runtime. If a sub-agent sets `model_profile_id`,
@@ -121,7 +121,7 @@ specialists such as image reviewers (`allowed_tools: read_media`).
 Including `sub_agent` in a child allow-list does not enable recursive
 delegation by itself. The sub-agent must also declare a scoped `sub_agents`
 list. MCP and extension tools are not affected by this allow-list, and the
-interactive `ask_user` tool is unavailable to child agents.
+interactive `interact` tool is unavailable to child agents.
 
 See [Built-in Tools](/tools#availability-controls) for full availability
 semantics and precedence.

@@ -18,10 +18,10 @@ Treat source as truth. If it says `No findings.` or `No code-quality findings.`,
 
 - Fix only listed findings.
 - Accept these formats:
-  - `/review` findings under `### Findings` with `priority`, `absolute_file_path`, `line_range`.
+  - `/review` findings in free-form or structured output. No specific heading or field names required.
   - `/code-quality-review` findings under `### Code Quality Findings` with `severity`, `file:line`, maintainability explanation.
   - Human change requests (`review-human-N.md`): free text; each request = one finding.
-- Use each finding's path, line/range, priority/severity, explanation to identify intended change.
+- Use each finding's explanation and any available file references, line ranges and priority or severity to identify the intended change.
 - Line numbers can be stale after earlier fix rounds. Locate code by explanation.
 - Verify each finding against code before editing. If code proves finding wrong, change nothing for it; report evidence.
 - Fix each defect fully. If same wrong claim or pattern repeats elsewhere, grep; fix every occurrence or list ones left.

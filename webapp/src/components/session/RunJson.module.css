@@ -1,0 +1,35 @@
+.panel {
+  background: light-dark(#fff, #0d1017);
+}
+
+.json {
+  counter-reset: json-line;
+  color: light-dark(#454b57, #b9bbc4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  display: flex;
+  counter-increment: json-line;
+}
+
+.line::before {
+  content: counter(json-line);
+  flex: none;
+  min-width: 4ch;
+  margin-right: 3ch;
+  text-align: right;
+  color: light-dark(#646b77, #8992a3);
+  user-select: none;
+}
+
+.indent {
+  flex: none;
+  white-space: pre;
+  background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 2ch);
+}
+
+.json [data-token='key'] { color: light-dark(#005785, #4acbff); }
+.json [data-token='string'] { color: light-dark(#386400, #b6ed35); }
+.json [data-token='literal'] { color: light-dark(#7733a4, #d6a0ff); }

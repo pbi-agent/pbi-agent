@@ -15,6 +15,7 @@ from pbi_agent.providers.auth_strategies import (
     json_model_headers,
 )
 from pbi_agent.providers.base import Provider
+from pbi_agent.providers.chat_stream import parse_chat_stream
 from pbi_agent.providers.endpoints import chat_completions_url
 from pbi_agent.providers.protocols.chat_completions import (
     ChatCompletionsProtocol,
@@ -98,7 +99,7 @@ class GenericProvider(Provider):
 
     def set_excluded_tools(self, excluded_tools: set[str]) -> None:
         # The protocol owns tool definitions; keep its exclusions in sync, otherwise
-        # per-turn changes (e.g. interactive mode enabling ask_user) are ignored.
+        # per-turn changes (e.g. interactive mode enabling interact) are ignored.
         self._excluded_tools = default_excluded_tool_names(excluded_tools)
         self._protocol.set_excluded_tools(self._excluded_tools)
 
@@ -208,7 +209,7 @@ class GenericProvider(Provider):
         tracer: RunTracer | None = None,
     ) -> CompletedResponse:
         url = chat_completions_url(self._settings)
-        body = self._protocol.build_request_body(instructions=instructions)
+        body = self._protocol.build_request_body(instructions=instructions, stream=True)
         headers = json_model_headers()
         if self._settings.provider == "azure":
             headers.update(
@@ -236,6 +237,7 @@ class GenericProvider(Provider):
                     format_error=body_error_message,
                     retryable_http_final_uses_error_message=False,
                 ),
+                stream_parser=parse_chat_stream,
                 sleep=time.sleep,
             ),
             settings=self._settings,

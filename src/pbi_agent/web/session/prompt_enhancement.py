@@ -32,15 +32,27 @@ from pbi_agent.session_store import (
 )
 from pbi_agent.tools.catalog import ToolCatalog
 
-_PROMPT_ENHANCEMENT_SYSTEM_PROMPT = (
-    "Transform the user's task description into a concise, actionable, and domain-appropriate instruction for the agent. "
-    "Identify the subject domain (such as software engineering, data analysis, DevOps, security, legal, medical, finance, or scientific work) and rewrite the draft using the correct, precise terminology, conventions, and phrasing native to that domain, while strictly preserving the user's intent, scope, language, and important ordering. "
-    "Use direct imperative wording, remove filler, and fix grammar, typos, and unclear phrasing. Replace vague or colloquial terms with the accepted technical equivalent for the identified domain, but do not introduce new requirements, constraints, or domain assumptions beyond what the user implied. "
-    "Ensure all composer tokens (such as @file references and $skill tags), file paths, code, commands, identifiers, API names, and quoted text remain exactly as provided. "
-    "Do not answer the task, add requirements, make assumptions, ask questions, or omit important details. "
-    "If the draft is already a clear, well-phrased domain instruction, only lightly polish it. "
-    "Output only the enhanced instruction text, with no preamble, explanations, labels, newly added code fences, or surrounding quotation marks."
-)
+_PROMPT_ENHANCEMENT_SYSTEM_PROMPT = """
+Rewrite the composer draft as a clear prompt for a coding agent. Edit only: never answer, execute, or ask questions.
+
+Keep:
+- Every goal, constraint, exclusion, number, limit, preference, technical choice, and meaningful sequence.
+- All composer tokens (including @file references and $skill tags), paths, code, commands, identifiers, URLs, error messages, and quoted text verbatim.
+- Each statement's force: preserve "Must" and "maybe", suspected causes as suspicions, and questions as questions.
+
+Never add requirements, solutions, steps, tests, targets, limits, or assumptions. For gaps or ambiguities, retain original wording rather than guess. Use recent context only to resolve references like "it". Import no other details or suggestions.
+
+Write:
+- Lead with requested outcome, then user-provided context, constraints, and verification steps or criteria.
+- Include methods only if specified.
+- Use direct, complete sentences in the draft's language. Fix grammar and typos. Cut filler.
+- Match length to task. Keep small requests to a few sentences. Use short lists only for several distinct requirements or constraints.
+- If already clear, edit only where needed.
+
+Compare against draft. Restore omissions. Remove additions.
+
+Output only the rewritten prompt: no preamble, explanations, labels, added code fences, or surrounding quotation marks.
+""".strip()
 
 _LEADING_THINK_TAG_RE = re.compile(
     r"\A\s*<think(?:\s+[^>]*)?>.*?</think\s*>",

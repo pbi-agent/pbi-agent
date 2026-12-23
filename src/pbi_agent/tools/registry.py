@@ -12,8 +12,12 @@ ToolSpecFactory = Callable[..., ToolSpec]
 _REGISTRY: dict[str, tuple[ToolSpec | ToolSpecFactory, ToolHandler]] = {}
 
 # --- built-in function tools -----------------------------------------------
-from pbi_agent.tools.ask_user import SPEC as _au_spec
-from pbi_agent.tools.ask_user import handle as _au_handle
+from pbi_agent.tools.browser_use import SPEC as _bu_spec
+from pbi_agent.tools.browser_use import handle as _bu_handle
+from pbi_agent.tools.computer import SPEC as _computer_spec
+from pbi_agent.tools.computer import handle as _computer_handle
+from pbi_agent.tools.interact import SPEC as _interaction_spec
+from pbi_agent.tools.interact import handle as _interaction_handle
 from pbi_agent.tools.read_media import SPEC as _rm_spec
 from pbi_agent.tools.read_media import handle as _rm_handle
 from pbi_agent.tools.read_web_url import SPEC as _rwu_spec
@@ -29,7 +33,9 @@ _REGISTRY[_sh_spec.name] = (_sh_spec, _sh_handle)
 _REGISTRY[_rm_spec.name] = (_rm_spec, _rm_handle)
 _REGISTRY[_rwu_spec.name] = (_rwu_spec, _rwu_handle)
 _REGISTRY[_ws_spec.name] = (_ws_spec, _ws_handle)
-_REGISTRY[_au_spec.name] = (_au_spec, _au_handle)
+_REGISTRY[_bu_spec.name] = (_bu_spec, _bu_handle)
+_REGISTRY[_computer_spec.name] = (_computer_spec, _computer_handle)
+_REGISTRY[_interaction_spec.name] = (_interaction_spec, _interaction_handle)
 _REGISTRY["sub_agent"] = (_sa_build_spec, _sa_handle)
 
 
