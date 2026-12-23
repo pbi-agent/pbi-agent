@@ -4,6 +4,7 @@ import json
 import os
 import platform
 import shutil
+import subprocess
 import sys
 from collections.abc import Iterable
 from datetime import date
@@ -246,6 +247,34 @@ def _shell_label() -> str:
     return executable.replace("\\", "/").rsplit("/", 1)[-1]
 
 
+def _is_command_available(name: str) -> bool:
+    """Return whether *name* is on PATH and is not a Microsoft Store placeholder.
+
+    Windows ships ``python`` and ``python3`` aliases that only print an install
+    hint. A real Store Python uses the same kind of alias, so run it to tell.
+    """
+    executable = shutil.which(name)
+    if executable is None:
+        return False
+    if os.name != "nt" or not name.startswith("python"):
+        return True
+    if "/microsoft/windowsapps/" not in executable.replace("\\", "/").lower():
+        return True
+    try:
+        result = subprocess.run(
+            [executable, "--version"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
 def _append_system_info(base_prompt: str, *, shell_active: bool) -> str:
     """Append ``<system_info>``: current date, host OS, and `shell` tool shell."""
     today = date.today()
@@ -260,7 +289,7 @@ def _append_system_info(base_prompt: str, *, shell_active: bool) -> str:
         available = [
             name
             for name in ("rg", "git", "python3", "python", "jq", "uv", "bun")
-            if shutil.which(name)
+            if _is_command_available(name)
         ]
         if available:
             lines.append("On PATH: " + ", ".join(available))

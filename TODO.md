@@ -1,11 +1,1 @@
-- [x] Review and test PR #516 (`browser_use`) on Windows with Chrome and Edge.
-- [x] Fix scripts running twice, endless redirects, freezing event domains, typed text in traces, Space and Shift keys, replay scrolling, and live tests on Windows.
-- [x] Regression tests, docs, checks.
-- [x] Shorten the `browser_use` description in Settings and rebuild the bundle.
-- [x] Save image IDs with tool results and restore the images in later turns.
-- [x] Keep text written beside tool calls, and original arguments, when history is rebuilt.
-- [ ] Deleting a session leaves its tool images until the retention cleanup (user chose not to do it now).
-- [x] Validate Anthropic prompt caching live on Haiku 5.5 and replay turns with their thinking.
-- [x] Check ChatGPT prompt cache reuse live and against Codex; keep profile, tools and history when a background result wakes a session.
-- [x] Keep one system prompt per session; move hook, skill, command and agent additions into the message.
-- [x] Send the Copilot GPT system prompt as a developer message so that it is cached.
+- [x] Leave Microsoft Store Python placeholders out of the `On PATH` line in the system prompt.
