@@ -13,6 +13,7 @@ from pbi_agent.mcp.naming import parse_mcp_tool_name
 from pbi_agent.models.messages import TokenUsage, context_window_for_model
 
 TOOL_STYLE_MAP = {
+    "browser_use": "browser-use",
     "shell": "shell",
     "apply_patch": "apply-patch",
     "read_web_url": "read-web-url",
@@ -21,6 +22,7 @@ TOOL_STYLE_MAP = {
     "web_search": "web-search",
 }
 TOOL_ICONS: dict[str, str] = {
+    "browser-use": "\U0001f9ed",  # 🧭
     "shell": "\u25b6",  # ▶
     "apply-patch": "\u25a0",  # ■
     "read-web-url": "\U0001f310",  # 🌐
@@ -31,6 +33,7 @@ TOOL_ICONS: dict[str, str] = {
 }
 
 TOOL_BORDER_STYLES: dict[str, str] = {
+    "browser-use": "#22C55E",
     "shell": "blue",
     "apply-patch": "#F97316",
     "read-web-url": "#06B6D4",
@@ -413,6 +416,29 @@ def format_read_web_url_item(
     return "\n".join(lines)
 
 
+def format_browser_use_item(
+    arguments: dict[str, Any],
+    result: Any,
+    *,
+    verbose: bool = False,
+    status: str,
+    call_id: str = "",
+) -> str:
+    """Show what a browser action did, or its name while it runs."""
+    payload = to_dict(result)
+    body = to_dict(payload.get("result")) or payload
+    summary = body.get("summary") or arguments.get("action") or "browser"
+    lines = [
+        f"[#22C55E]\U0001f9ed[/#22C55E] "
+        f"[bold]{escape_markup_text(shorten(str(summary), 96))}[/bold]  {status}"
+    ]
+    detail = body.get("error") or body.get("url")
+    if isinstance(detail, str) and detail:
+        lines.append(f"[dim]{escape_markup_text(shorten(detail, 120))}[/dim]")
+    _append_verbose_call_id(lines, call_id, verbose)
+    return "\n".join(lines)
+
+
 def format_web_search_sources_item(
     sources: list[dict[str, str]],
     *,
@@ -518,6 +544,11 @@ def route_function_result(
             call_id=call_id,
         )
 
+    if name == "browser_use":
+        return name, format_browser_use_item(
+            args, result, verbose=verbose, status=status, call_id=call_id
+        )
+
     if name == "web_search":
         result_payload = to_dict(result)
         nested_result = result_payload.get("result")
@@ -562,6 +593,7 @@ __all__ = [
     "TOOL_ICONS",
     "compact_json",
     "escape_markup_text",
+    "format_browser_use_item",
     "format_context_tooltip",
     "format_generic_function_item",
     "format_patch_tool_item",

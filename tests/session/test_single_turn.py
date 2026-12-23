@@ -71,7 +71,7 @@ def test_run_single_turn_executes_tool_loop_and_aggregates_usage(monkeypatch) ->
         {
             "user_message": "Inspect the workspace",
             "tool_result_items": None,
-            "instructions": None,
+            "instructions": provider.request_calls[0]["instructions"],
             "session_id": outcome.session_id,
         },
         {
@@ -83,7 +83,7 @@ def test_run_single_turn_executes_tool_loop_and_aggregates_usage(monkeypatch) ->
                     "output": '{"ok": true, "result": "/workspace"}',
                 }
             ],
-            "instructions": None,
+            "instructions": provider.request_calls[0]["instructions"],
             "session_id": outcome.session_id,
         },
     ]
@@ -158,7 +158,10 @@ def test_run_single_turn_hook_context_keeps_global_user_profile(
     assert "</user_profile>\n\n<personal_memory>" in instructions
     assert "Preferred name: Ada" in instructions
     assert "Always report validation." in instructions
-    assert "<hook_context>\nstartup context\n</hook_context>" in instructions
+    assert "startup context" not in instructions
+    assert provider.request_calls[0]["user_message"] == (
+        "Inspect the workspace\n\n<hook_context>\nstartup context\n</hook_context>"
+    )
 
 
 def test_run_single_turn_clears_provider_checkpoint_after_completion(

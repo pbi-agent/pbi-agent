@@ -110,10 +110,13 @@ def test_run_session_loop_applies_session_start_context_once(
 
     assert exit_code == 0
     assert session_start_session_ids and session_start_session_ids[0]
-    assert "startup context" in str(provider.request_instructions[0])
+    assert provider.request_messages == [
+        "hello\n\n<hook_context>\nstartup context\n</hook_context>",
+        "again",
+    ]
     assert "<user_profile>" in str(provider.request_instructions[0])
     assert "Always report validation." in str(provider.request_instructions[0])
-    assert "startup context" not in str(provider.request_instructions[1])
+    assert provider.request_instructions[1] == provider.request_instructions[0]
 
 
 def test_run_session_loop_reports_resume_reason_for_resume_command(

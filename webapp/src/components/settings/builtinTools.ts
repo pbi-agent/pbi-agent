@@ -6,6 +6,7 @@ export const TOOL_VISIBILITY_OPTIONS = [
   { id: "sub_agent", description: "Delegate work to child agents." },
   { id: "web_search", description: "Search the web with Firecrawl." },
   { id: "read_web_url", description: "Fetch web pages by URL." },
+  { id: "browser_use", description: "Control your running Chrome." },
 ] as const;
 
 export type ToolName = (typeof TOOL_VISIBILITY_OPTIONS)[number]["id"];

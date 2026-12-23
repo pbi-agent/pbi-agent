@@ -8,7 +8,11 @@ if TYPE_CHECKING:
 
 CORE_TOOL_NAMES = frozenset({"shell", "read_media", "sub_agent"})
 UI_ONLY_TOOL_NAMES = frozenset({"interact"})
-CONFIGURABLE_TOOL_NAMES = CORE_TOOL_NAMES | {"read_web_url", "web_search"}
+CONFIGURABLE_TOOL_NAMES = CORE_TOOL_NAMES | {
+    "browser_use",
+    "read_web_url",
+    "web_search",
+}
 BUILTIN_TOOL_NAMES = CONFIGURABLE_TOOL_NAMES | UI_ONLY_TOOL_NAMES
 
 

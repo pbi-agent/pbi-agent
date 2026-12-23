@@ -1,2 +1,3 @@
-- [x] Add one-click quick replies (Go ahead, No go, Explain) to the text selection popover.
-- [x] Give each quick reply its own hover color.
+- [x] Make `bun run quality:ci` work on Windows.
+- [x] Make `bun run web:api-types` work on Windows.
+- [x] Update local Bun to the pinned 1.5.0.

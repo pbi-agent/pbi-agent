@@ -9,7 +9,6 @@ Advertised local tools are provider-policy filtered function tools.
 
 from __future__ import annotations
 
-import json
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -31,10 +30,12 @@ from pbi_agent.providers.base import Provider
 from pbi_agent.providers.endpoints import anthropic_messages_url
 from pbi_agent.providers.protocols.anthropic_messages import (
     ANTHROPIC_VERSION,
+    THINKING_BINDING_BETA,
     build_messages_body,
     normalize_http_error,
     render_messages_response,
 )
+from pbi_agent.providers.protocols.base import restored_tool_result
 from pbi_agent.providers.runtime import record_response_usage
 from pbi_agent.providers.tool_execution import execute_provider_tool_calls
 from pbi_agent.providers.transport import (
@@ -275,6 +276,13 @@ class AnthropicProvider(Provider):
             anthropic_version=ANTHROPIC_VERSION,
         )
         headers["Accept"] = "text/event-stream"
+        if "thinking" in body:
+            # Earlier thinking is replayed. After an edited AGENTS.md or tool list
+            # it no longer fits, and by default the whole request could fail.
+            headers["anthropic-beta"] = THINKING_BINDING_BETA
+            body["thinking"]["block_binding"] = {
+                "prefix_mismatch_behavior": "drop_block"
+            }
         response = self._transport.post(
             JsonRequestSpec(
                 provider=self._settings.provider,
@@ -478,8 +486,16 @@ def _anthropic_message_record_to_message(
     }
 
 
+def _text_blocks(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the text the model wrote before its tool calls."""
+    text = item.get("text")
+    return [{"type": "text", "text": text}] if text else []
+
+
 def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
     item_type = item.get("type")
+    if item_type == "provider_message":
+        return item["message"]
     if item_type == "message":
         message = item.get("message")
         if isinstance(message, MessageRecord) and _anthropic_message_record_can_restore(
@@ -495,12 +511,13 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
         return {
             "role": "assistant",
             "content": [
+                *_text_blocks(item),
                 {
                     "type": "tool_use",
                     "id": call_id,
                     "name": name,
                     "input": item.get("arguments") or {},
-                }
+                },
             ],
         }
     if item_type == "tool_call_group":
@@ -522,20 +539,13 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
             )
         if not tool_use_blocks:
             return None
-        return {"role": "assistant", "content": tool_use_blocks}
+        content = [*_text_blocks(item), *tool_use_blocks]
+        return {"role": "assistant", "content": content}
     if item_type == "tool_result":
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return None
-        output = item.get("output")
-        result_content = output if isinstance(output, str) else json.dumps(output)
-        result_block: dict[str, Any] = {
-            "type": "tool_result",
-            "tool_use_id": call_id,
-            "content": result_content,
-        }
-        if item.get("is_error"):
-            result_block["is_error"] = True
+        result_block = _anthropic_tool_result_item(restored_tool_result(item))
         return {"role": "user", "content": [result_block]}
     if item_type == "tool_result_group":
         result_blocks: list[dict[str, Any]] = []
@@ -545,15 +555,9 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
             call_id = str(result_item.get("call_id") or "")
             if not call_id:
                 continue
-            output = result_item.get("output")
-            grouped_result_block: dict[str, Any] = {
-                "type": "tool_result",
-                "tool_use_id": call_id,
-                "content": output if isinstance(output, str) else json.dumps(output),
-            }
-            if result_item.get("is_error"):
-                grouped_result_block["is_error"] = True
-            result_blocks.append(grouped_result_block)
+            result_blocks.append(
+                _anthropic_tool_result_item(restored_tool_result(result_item))
+            )
         if not result_blocks:
             return None
         return {"role": "user", "content": result_blocks}

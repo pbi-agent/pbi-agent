@@ -14,8 +14,10 @@ from pbi_agent.models.messages import (
     UserTurnInput,
     WebSearchSource,
 )
+from pbi_agent.providers.protocols.base import restored_tool_result
 from pbi_agent.providers.protocols.openai_responses import (
     response_history_item_for_input,
+    serialize_function_call_output,
 )
 from pbi_agent.session_store import MessageRecord
 from pbi_agent.tools.types import ToolResult
@@ -195,6 +197,12 @@ def anthropic_message_record_to_message(
     }
 
 
+def _text_blocks(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the text the model wrote before its tool calls."""
+    text = item.get("text")
+    return [{"type": "text", "text": text}] if text else []
+
+
 def anthropic_history_item_to_message(
     item: dict[str, Any], restore_message: Callable[[MessageRecord], dict[str, Any]]
 ) -> dict[str, Any] | None:
@@ -214,12 +222,13 @@ def anthropic_history_item_to_message(
         return {
             "role": "assistant",
             "content": [
+                *_text_blocks(item),
                 {
                     "type": "tool_use",
                     "id": call_id,
                     "name": name,
                     "input": item.get("arguments") or {},
-                }
+                },
             ],
         }
     if item_type == "tool_call_group":
@@ -241,19 +250,13 @@ def anthropic_history_item_to_message(
             )
         if not tool_use_blocks:
             return None
-        return {"role": "assistant", "content": tool_use_blocks}
+        content = [*_text_blocks(item), *tool_use_blocks]
+        return {"role": "assistant", "content": content}
     if item_type == "tool_result":
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return None
-        output = item.get("output")
-        result_block: dict[str, Any] = {
-            "type": "tool_result",
-            "tool_use_id": call_id,
-            "content": output if isinstance(output, str) else json.dumps(output),
-        }
-        if item.get("is_error"):
-            result_block["is_error"] = True
+        result_block = anthropic_tool_result_item(restored_tool_result(item))
         return {"role": "user", "content": [result_block]}
     if item_type == "tool_result_group":
         result_blocks: list[dict[str, Any]] = []
@@ -263,15 +266,9 @@ def anthropic_history_item_to_message(
             call_id = str(result_item.get("call_id") or "")
             if not call_id:
                 continue
-            output = result_item.get("output")
-            grouped_result_block: dict[str, Any] = {
-                "type": "tool_result",
-                "tool_use_id": call_id,
-                "content": output if isinstance(output, str) else json.dumps(output),
-            }
-            if result_item.get("is_error"):
-                grouped_result_block["is_error"] = True
-            result_blocks.append(grouped_result_block)
+            result_blocks.append(
+                anthropic_tool_result_item(restored_tool_result(result_item))
+            )
         if not result_blocks:
             return None
         return {"role": "user", "content": result_blocks}
@@ -349,6 +346,9 @@ def openai_responses_history_items_to_input_items(
 ) -> list[dict[str, Any]]:
     restored_items: list[dict[str, Any]] = []
     for item in items:
+        # Written by the model before its tool calls.
+        if text := item.get("text"):
+            restored_items.append({"role": "assistant", "content": text})
         if item.get("type") == "tool_call_group":
             child_items = item.get("calls", [])
         elif item.get("type") == "tool_result_group":
@@ -409,12 +409,7 @@ def openai_responses_history_item_to_input_item(
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return None
-        output = item.get("output")
-        return {
-            "type": "function_call_output",
-            "call_id": call_id,
-            "output": output if isinstance(output, str) else json.dumps(output),
-        }
+        return serialize_function_call_output(restored_tool_result(item))
     return None
 
 

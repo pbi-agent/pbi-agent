@@ -23,6 +23,8 @@ class ToolSpec:
     description: str
     parameters_schema: dict[str, Any] = field(default_factory=dict)
     is_destructive: bool = False
+    # Calls in one batch run in the order given, and a failure skips the rest.
+    ordered: bool = False
     prompt_usage: str | None = None
     # Renders the handler payload as model-facing text; ``None`` uses the
     # generic renderer in ``pbi_agent.tools.model_output``.
@@ -75,6 +77,8 @@ class ToolResult:
     output: str
     is_error: bool = False
     attachments: list[ImageAttachment] = field(default_factory=list)
+    # Where each attachment is stored, or "" when it could not be saved.
+    image_upload_ids: list[str] = field(default_factory=list)
     display_metadata: dict[str, Any] = field(default_factory=dict)
     # Structured envelope (``{"ok", "result"}`` or ``{"ok", "error", "tool"}``)
     # kept for display renderers and hooks; never sent to the model.

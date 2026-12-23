@@ -185,6 +185,8 @@ class _GitHubCopilotResponsesProvider(OpenAIProvider):
             include_prompt_cache_retention=False,
             include_context_management=False,
             stream=True,
+            # GPT-6.2+ never reads the top-level field from the prompt cache.
+            instructions_as_developer_input=True,
         )
 
     def reset_conversation(self) -> None:

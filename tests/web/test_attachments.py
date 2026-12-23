@@ -159,6 +159,7 @@ def test_read_media_image_survives_session_reopen(monkeypatch, tmp_path: Path) -
     from pbi_agent.tools import read_media
     from pbi_agent.tools.types import ToolContext, ToolResult
     from pbi_agent.web.session.state import LiveSessionSnapshot
+    from pbi_agent.web.uploads import store_image_attachment
 
     monkeypatch.chdir(tmp_path)
     db = tmp_path / "sessions.db"
@@ -181,6 +182,7 @@ def test_read_media_image_survives_session_reopen(monkeypatch, tmp_path: Path) -
         output="ok",
         payload={"ok": True, "result": output.result},
         attachments=output.attachments,
+        image_upload_ids=[store_image_attachment(output.attachments[0]).upload_id],
     )
     display_tool_result(display, ToolCall("read", "read_media", args), result)
     display.tool_group_end()

@@ -123,6 +123,7 @@ def test_run_single_turn_uses_generic_tool_history_across_providers(
         "call_id": "call_1",
         "name": "shell",
         "arguments": {"command": "pwd"},
+        "raw_arguments": '{"command": "pwd"}',
         "kind": "function",
     }
     assert provider.restored_history_items[2]["output"] == {

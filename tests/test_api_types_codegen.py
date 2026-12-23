@@ -160,6 +160,8 @@ def test_generated_api_unknown_responses_are_limited_to_streams_and_files() -> N
     }
 
     assert unknown_operations == {
+        '"GET /api/browser/recordings/{recording_id}"',
+        '"GET /api/browser/recordings/{recording_id}/video"',
         '"GET /api/events/sessions/{session_id}"',
         '"GET /api/events/{stream_id}"',
         '"GET /api/uploads/{upload_id}"',

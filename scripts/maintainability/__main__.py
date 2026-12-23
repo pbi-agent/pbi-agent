@@ -1,5 +1,7 @@
 import argparse
+import io
 import os
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -24,6 +26,9 @@ def main():
         help="Use QUALITY_BASE, write the Actions summary and fail on critical findings",
     )
     args = parser.parse_args()
+    # Redirected output on Windows defaults to a legacy code page without arrows.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf8")
     settings = config()
     sources = settings["sources"]
     ref = args.base or (os.getenv("QUALITY_BASE") if args.ci else None)

@@ -325,14 +325,19 @@ class FollowUpsMixin:
         item = self._pop_queued_follow_up(live_session, follow_up_id)
         self._publish_queued_follow_ups_updated(live_session)
         try:
-            if item.kind == "background_result" and not manual:
+            if item.kind == "background_result":
+                # Keep the session's own model, tools and history. Anything else
+                # answers with another profile or loses the prompt cache.
                 wakes = live_session.background_auto_wakes + 1
                 result = self.submit_session_input(
                     live_session.live_session_id,
                     text=item.text,
-                    include_tool_history=item.include_tool_history,
+                    profile_id=live_session.runtime.profile_id,
+                    interactive_mode=live_session.interactive_mode,
+                    include_tool_history=live_session.include_tool_history,
                 )
-                live_session.background_auto_wakes = wakes
+                if not manual:
+                    live_session.background_auto_wakes = wakes
                 return result
             return self.submit_session_input(
                 live_session.live_session_id,

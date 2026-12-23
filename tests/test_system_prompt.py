@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
+import subprocess
 from datetime import date
 from pathlib import Path
 
@@ -213,6 +214,36 @@ def test_system_info_reports_date_os_and_shell(
     prompt = system_prompt_module._append_system_info("Base.", shell_active=True)
 
     assert prompt == f"Base.\n\n{expected}"
+
+
+_STORE_ALIAS = "C:\\Users\\me\\AppData\\Local\\Microsoft\\WindowsApps\\python3.EXE"
+
+
+@pytest.mark.parametrize(
+    ("executable", "outcome", "expected"),
+    [
+        (_STORE_ALIAS, 9009, False),
+        (_STORE_ALIAS, 0, True),
+        (_STORE_ALIAS, OSError("cannot run"), False),
+        (_STORE_ALIAS, subprocess.TimeoutExpired("python3", 5), False),
+        ("C:\\Python314\\python3.exe", None, True),
+        (None, None, False),
+    ],
+)
+def test_windows_store_python_is_listed_only_when_it_runs(
+    monkeypatch, executable, outcome, expected
+):
+    def run(args, **_kwargs):
+        assert outcome is not None, "only Store aliases should be executed"
+        if isinstance(outcome, Exception):
+            raise outcome
+        return subprocess.CompletedProcess(args, outcome)
+
+    monkeypatch.setattr(system_prompt_module.os, "name", "nt")
+    monkeypatch.setattr(system_prompt_module.shutil, "which", lambda _name: executable)
+    monkeypatch.setattr(system_prompt_module.subprocess, "run", run)
+
+    assert system_prompt_module._is_command_available("python3") is expected
 
 
 def test_system_info_omits_shell_when_shell_tool_disabled(tmp_path):

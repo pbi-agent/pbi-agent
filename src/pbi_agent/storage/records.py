@@ -46,6 +46,8 @@ class MessageRecord:
     file_paths: list[str] = field(default_factory=list)
     image_attachments: list[MessageImageAttachment] = field(default_factory=list)
     is_local_command: bool = False
+    # Text sent to the model after the message, not shown in the chat.
+    prompt_context: str = ""
 
 
 @dataclass(slots=True)
