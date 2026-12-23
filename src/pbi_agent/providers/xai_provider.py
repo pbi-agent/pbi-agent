@@ -29,6 +29,7 @@ from pbi_agent.models.messages import (
 from pbi_agent.providers.auth_strategies import json_model_headers
 from pbi_agent.providers.base import Provider
 from pbi_agent.providers.endpoints import responses_url
+from pbi_agent.providers.protocols.base import restored_tool_result
 from pbi_agent.providers.protocols.openai_responses import (
     normalize_xai_http_error,
     response_history_item_for_input,
@@ -577,6 +578,9 @@ def _history_items_to_input_items(
 ) -> list[dict[str, Any]]:
     restored_items: list[dict[str, Any]] = []
     for item in items:
+        # Written by the model before its tool calls.
+        if text := item.get("text"):
+            restored_items.append({"role": "assistant", "content": text})
         if item.get("type") == "tool_call_group":
             child_items = item.get("calls", [])
         elif item.get("type") == "tool_result_group":
@@ -631,12 +635,7 @@ def _history_item_to_input_item(item: dict[str, Any]) -> dict[str, Any] | None:
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return None
-        output = item.get("output")
-        return {
-            "type": "function_call_output",
-            "call_id": call_id,
-            "output": output if isinstance(output, str) else json.dumps(output),
-        }
+        return serialize_function_call_output(restored_tool_result(item))
     return None
 
 

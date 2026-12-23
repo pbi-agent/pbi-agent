@@ -290,7 +290,10 @@ def test_anthropic_request_turn_preserves_history_and_wraps_tool_results(
     ]
     assert requests[0]["model"] == DEFAULT_ANTHROPIC_MODEL
     assert requests[0]["max_tokens"] == DEFAULT_MAX_TOKENS
-    assert requests[0]["thinking"] == {"type": "adaptive"}
+    assert requests[0]["thinking"] == {
+        "type": "adaptive",
+        "block_binding": {"prefix_mismatch_behavior": "drop_block"},
+    }
     assert requests[0]["output_config"] == {"effort": "max"}
     assert requests[0]["system"] == provider._system_prompt
     assert requests[0]["tools"]
@@ -328,12 +331,14 @@ def test_anthropic_request_turn_preserves_history_and_wraps_tool_results(
     assert display_spy.session_usage_snapshots[-1].cache_write_1h_tokens == 2
 
 
-def test_anthropic_request_turn_omits_adaptive_thinking_for_haiku_models(
-    monkeypatch,
-    display_spy,
-    make_http_response,
+@pytest.mark.parametrize(
+    ("model", "thinks"), [("claude-haiku-4-5", False), ("claude-haiku-5-5", True)]
+)
+def test_anthropic_thinking_fields_are_sent_only_to_models_that_take_them(
+    monkeypatch, display_spy, make_http_response, model: str, thinks: bool
 ) -> None:
     requests: list[dict[str, object]] = []
+    betas: list[str | None] = []
 
     def fake_urlopen(
         request: urllib.request.Request,
@@ -342,6 +347,7 @@ def test_anthropic_request_turn_omits_adaptive_thinking_for_haiku_models(
         del timeout
         payload = request.data.decode("utf-8") if request.data else "{}"
         requests.append(json.loads(payload))
+        betas.append(request.get_header("Anthropic-beta"))
         return make_http_response(
             {
                 "id": "msg_haiku",
@@ -355,9 +361,7 @@ def test_anthropic_request_turn_omits_adaptive_thinking_for_haiku_models(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
 
-    provider = AnthropicProvider(
-        _make_settings(model="claude-haiku-4-5", reasoning_effort="low")
-    )
+    provider = AnthropicProvider(_make_settings(model=model, reasoning_effort="low"))
     provider.request_turn(
         user_message="check bitcoin price",
         display=display_spy,
@@ -365,8 +369,10 @@ def test_anthropic_request_turn_omits_adaptive_thinking_for_haiku_models(
         turn_usage=TokenUsage(),
     )
 
-    assert "thinking" not in requests[0]
-    assert "output_config" not in requests[0]
+    assert ("thinking" in requests[0]) is thinks
+    assert requests[0].get("output_config") == ({"effort": "low"} if thinks else None)
+    # Without this header the API rejects block_binding.
+    assert betas == ["thinking-binding-controls-2026-08-01" if thinks else None]
 
 
 def test_anthropic_restore_messages_reuses_persisted_history(

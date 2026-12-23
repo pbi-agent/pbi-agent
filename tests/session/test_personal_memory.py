@@ -20,7 +20,7 @@ def memory_db(tmp_path: Path, monkeypatch):
     monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "profile.db"))
 
 
-def test_reload_across_projects_and_next_turn(tmp_path: Path, monkeypatch):
+def test_memory_changes_wait_for_the_next_session(tmp_path: Path, monkeypatch):
     handle(
         {"action": "add", "category": "technical", "content": "Prefers Go."},
         ToolContext(workspace_root=tmp_path),
@@ -50,7 +50,7 @@ def test_reload_across_projects_and_next_turn(tmp_path: Path, monkeypatch):
         "pbi_agent.agent.session._open_runtime_provider",
         _stub_runtime_provider(provider),
     )
-    display = _SessionDisplaySpy(["first", "second", "third", "quit"])
+    display = _SessionDisplaySpy(["first", "second", "/new", "third", "quit"])
     assert (
         run_session_loop(Settings(api_key="test"), display, workspace_root=other) == 0
     )
@@ -58,8 +58,8 @@ def test_reload_across_projects_and_next_turn(tmp_path: Path, monkeypatch):
     assert first and '1 technical:"Prefers Go."' in first
     assert "</user_profile>\n\n<personal_memory>" in first
     assert "</personal_memory>\n\n<project_rules>" in first
-    assert second and "Prefers Rust." in second and "Prefers Go." not in second
-    assert not third or "personal_memory" not in third
+    assert second == first
+    assert third and "personal_memory" not in third
     assert "memory" in provider.excluded_tools
 
 

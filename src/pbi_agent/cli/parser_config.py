@@ -439,7 +439,8 @@ def _add_profile_options(
         default=None,
         help=(
             "Comma-separated built-in tool names to allow "
-            "(default: shell, read_media, sub_agent; optional: web_search, read_web_url)."
+            "(default: shell, read_media, sub_agent; "
+            "optional: web_search, read_web_url, browser_use)."
         ),
     )
     target.add_argument("--max-tool-workers", type=int, default=None)

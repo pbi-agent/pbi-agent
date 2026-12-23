@@ -43,9 +43,8 @@ a small set of non-negotiable rules.
 
 ::: warning
 Removing `INSTRUCTIONS.md` or leaving it empty restores the default built-in
-prompt automatically. The file is re-read at each agent startup; in a live
-session, run [`/reload`](/customization/reload) to apply the change before the
-next model request.
+prompt automatically. The file is read when a session starts; in an existing
+session, run [`/reload`](/customization/reload) to apply the change.
 :::
 
 See [File constraints](/customization/file-constraints) for size, encoding, and

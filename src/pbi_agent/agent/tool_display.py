@@ -72,8 +72,8 @@ def _display_function_result(
     result: ToolResult,
 ) -> None:
     payload = result.payload
-    if call and not result.is_error and result.attachments:
-        payload = _with_saved_images(display, call.name, result)
+    if call and not result.is_error:
+        payload = _with_saved_images(call.name, result)
     display.function_result(
         name=call.name if call else "unknown",
         success=not result.is_error,
@@ -83,26 +83,23 @@ def _display_function_result(
     )
 
 
-def _with_saved_images(
-    display: DisplayProtocol, tool_name: str, result: ToolResult
-) -> dict[str, Any]:
-    """Keep what the model saw, so the timeline can show it later."""
-    save_image = getattr(display, "save_tool_image", None)
+def _with_saved_images(tool_name: str, result: ToolResult) -> dict[str, Any]:
+    """Name the stored images, so the timeline can show what the model saw."""
+    upload_ids = result.image_upload_ids
     body = result.payload.get("result")
-    if not callable(save_image) or not isinstance(body, dict):
+    if not upload_ids or not isinstance(body, dict):
         return result.payload
-    if tool_name == "read_media":
-        if upload_id := save_image(result.attachments[0]):
-            body = {**body, "tool_image_upload_id": upload_id}
-    elif tool_name == "computer":
-        images = zip(body.get("images") or (), result.attachments, strict=False)
+    if tool_name == "computer":
+        images = zip(body.get("images") or (), upload_ids, strict=False)
         body = {
             **body,
             "images": [
-                {**image, "tool_image_upload_id": save_image(attachment)}
-                for image, attachment in images
+                {**image, "tool_image_upload_id": upload_id or None}
+                for image, upload_id in images
             ],
         }
+    elif upload_ids[0]:
+        body = {**body, "tool_image_upload_id": upload_ids[0]}
     return {**result.payload, "result": body}
 
 

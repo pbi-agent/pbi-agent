@@ -5,7 +5,17 @@ from dataclasses import dataclass
 from typing import Any
 
 from pbi_agent.agent.session import generic_history
-from pbi_agent.agent.session.history_images import restore_input_images
+from pbi_agent.agent.session.history_anthropic import (
+    anthropic_history_items,
+    anthropic_turn_messages,
+)
+from pbi_agent.agent.session.history_images import (
+    mark_response_tool_images,
+    restore_input_images,
+    restore_tool_images,
+    tool_image_ids,
+)
+from pbi_agent.agent.session.session_prompt import message_as_sent
 from pbi_agent.agent.session.shared import (
     OPENAI_RESPONSES_HISTORY_FORMAT,
     PROVIDER_INPUT_HISTORY_ITEM,
@@ -366,7 +376,7 @@ def _messages_for_provider_restore(
         ]
     while restored and restored[-1].role == "user" and not preserve_trailing_user:
         restored.pop()
-    return restored
+    return [message_as_sent(message) for message in restored]
 
 
 def _history_items_for_provider_restore(
@@ -386,10 +396,17 @@ def _history_items_for_provider_restore(
             include_completed_tools=include_completed_tools,
         )
         if response_history_items:
+            restore_tool_images(response_history_items)
             return response_history_items
-    return _message_tool_history_items_for_provider_restore(
-        store, session_id, messages, include_completed_tools=include_completed_tools
+    history_items = _message_tool_history_items_for_provider_restore(
+        store,
+        session_id,
+        messages,
+        provider=provider,
+        include_completed_tools=include_completed_tools,
     )
+    restore_tool_images(history_items)
+    return history_items
 
 
 def _needs_run_history_lookup(messages: list[MessageRecord]) -> bool:
@@ -448,19 +465,29 @@ def _message_tool_history_items_for_provider_restore(
     session_id: str,
     messages: list[MessageRecord],
     *,
+    provider: Provider | None = None,
     include_completed_tools: bool = True,
 ) -> list[dict[str, Any]]:
     history_items: list[dict[str, Any]] = []
     run_tool_histories = _tool_history_by_run(
-        store, session_id, after=_compaction_history_cutoff(messages)
+        store,
+        session_id,
+        after=_compaction_history_cutoff(messages),
+        provider=provider,
     )
     for turn_messages, run_history in _history_turns_for_messages(
         run_tool_histories, messages
     ):
-        history_items.extend(_message_history_items(turn_messages))
         if run_history is None:
+            history_items.extend(_message_history_items(turn_messages))
             continue
-        run, items, _intermediate_text, _user_inputs = run_history
+        run, items, exact_turn, _user_inputs = run_history
+        if include_completed_tools and (
+            exact_items := anthropic_history_items(exact_turn, turn_messages)
+        ):
+            history_items.extend(exact_items)
+            continue
+        history_items.extend(_message_history_items(turn_messages))
         if _is_unfinished_run(run, turn_messages):
             history_items.extend(
                 _interrupted_generic_run_items(run, turn_messages[0], items)
@@ -548,6 +575,10 @@ def _response_history_items_for_provider_restore(
         )
         if not turn_items:
             return []
+        run_events = sorted(
+            [*events, *completed_tool_results.values()], key=lambda event: event.id
+        )
+        mark_response_tool_images(turn_items, tool_image_ids(run, run_events, provider))
         history_items.extend(turn_items)
         used_response_history = True
 
@@ -1077,8 +1108,9 @@ def _tool_history_by_run(
     session_id: str,
     *,
     after: str | None = None,
-) -> list[tuple[Any, list[dict[str, Any]], str, list[_RunUserInput]]]:
-    histories: list[tuple[Any, list[dict[str, Any]], str, list[_RunUserInput]]] = []
+    provider: Provider | None = None,
+) -> list[tuple[Any, ...]]:
+    histories = []
     for run in store.list_run_sessions(session_id):
         if run.parent_run_session_id or run.agent_name not in {None, "main"}:
             continue
@@ -1086,8 +1118,8 @@ def _tool_history_by_run(
             continue
         run_items: list[dict[str, Any]] = []
         seen_calls: dict[str, dict[str, Any]] = {}
-        intermediate_parts: list[str] = []
         run_events = store.list_observability_events(run_session_id=run.run_session_id)
+        image_ids = tool_image_ids(run, run_events, provider)
         for event in run_events:
             if after is not None and event.timestamp <= after:
                 continue
@@ -1097,9 +1129,7 @@ def _tool_history_by_run(
                 )
                 response_items = _group_response_tool_calls(response_items)
                 for item in response_items:
-                    if item.get("type") == "intermediate_text":
-                        intermediate_parts.append(str(item.get("content") or ""))
-                    elif item.get("type") == "tool_call":
+                    if item.get("type") == "tool_call":
                         seen_calls[item["call_id"]] = item
                     elif item.get("type") == "tool_call_group":
                         for call in item.get("calls", []):
@@ -1125,6 +1155,7 @@ def _tool_history_by_run(
                         "output": _json_field(event.tool_output_json),
                         "is_error": event.success == 0,
                         "error_message": event.error_message,
+                        "image_upload_ids": image_ids.get(event.tool_call_id, []),
                         "kind": seen_calls[event.tool_call_id].get(
                             "kind",
                             "function",
@@ -1136,7 +1167,9 @@ def _tool_history_by_run(
             (
                 run,
                 _group_parallel_tool_results(run_items),
-                "\n\n".join(intermediate_parts),
+                None
+                if after is not None and run.started_at <= after
+                else anthropic_turn_messages(run, run_events, provider),
                 _run_user_inputs(run_events),
             )
         )

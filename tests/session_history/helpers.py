@@ -23,6 +23,8 @@ def _record_tool_turn(
     status="completed",
     checkpoints=(),
     tool_output="tool result",
+    traced_tool_output=None,
+    tool_metadata=None,
     provider="openai",
     final_answer=True,
     history_prompt=None,
@@ -83,9 +85,14 @@ def _record_tool_turn(
         tool_input={"command": "pwd"},
         tool_output=tool_output,
         success=True,
+        metadata=tool_metadata,
     )
     next_input = [
-        {"type": "function_call_output", "call_id": run_id, "output": tool_output}
+        {
+            "type": "function_call_output",
+            "call_id": run_id,
+            "output": traced_tool_output or tool_output,
+        }
     ]
     if checkpoints:
         for checkpoint in checkpoints:

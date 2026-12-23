@@ -5,6 +5,7 @@ import {
   ImageIcon,
   MessageCircleQuestionMarkIcon,
   MonitorIcon,
+  MousePointerClickIcon,
   SearchIcon,
   TerminalIcon,
 } from "lucide-react";
@@ -14,6 +15,7 @@ export const toolIcons = {
   interact: MessageCircleQuestionMarkIcon,
   ask_form: MessageCircleQuestionMarkIcon,
   ask_user: MessageCircleQuestionMarkIcon,
+  browser_use: MousePointerClickIcon,
   memory: BrainIcon,
   read_media: ImageIcon,
   read_web_url: GlobeIcon,

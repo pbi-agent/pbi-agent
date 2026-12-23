@@ -40,7 +40,7 @@ def test_run_single_turn_keeps_base_prompt_through_command_tool_calls(
     )
 
     assert provider.request_calls[0]["user_message"] == "/plan inspect the workspace"
-    assert provider.request_calls[0]["instructions"] is None
+    assert "Plan before coding." not in provider.request_calls[0]["instructions"]
     assert provider.request_calls[0]["session_id"] is not None
     assert (
         provider.request_calls[1]["instructions"]
@@ -76,7 +76,7 @@ def test_run_single_turn_preserves_multiline_command_input(
     run_single_turn(prompt, settings, display)
 
     assert provider.request_calls[0]["user_message"] == prompt
-    assert provider.request_calls[0]["instructions"] is None
+    assert "Plan before coding." not in provider.request_calls[0]["instructions"]
 
 
 def test_run_single_turn_does_not_activate_command_when_command_file_is_missing(
@@ -101,7 +101,7 @@ def test_run_single_turn_does_not_activate_command_when_command_file_is_missing(
     run_single_turn("/plan inspect the workspace", settings, display)
 
     assert provider.request_calls[0]["user_message"] == "/plan inspect the workspace"
-    assert provider.request_calls[0]["instructions"] is None
+    assert "Plan before coding." not in provider.request_calls[0]["instructions"]
 
 
 def test_run_session_loop_keeps_static_prompt_across_command_and_follow_up(
@@ -131,7 +131,9 @@ def test_run_session_loop_keeps_static_prompt_across_command_and_follow_up(
         "continue",
         "hello",
     ]
-    assert provider.request_instructions == [None, None, None]
+    first, second, third = provider.request_instructions
+    assert first == second == third
+    assert "Plan before coding." not in str(first)
 
 
 def test_run_session_loop_preserves_multiline_command_input(
@@ -154,7 +156,7 @@ def test_run_session_loop_preserves_multiline_command_input(
 
     assert exit_code == 0
     assert provider.request_messages == [prompt]
-    assert provider.request_instructions == [None]
+    assert "Plan before coding." not in str(provider.request_instructions[0])
 
 
 def test_run_session_loop_accepts_command_only_turn(monkeypatch, tmp_path) -> None:

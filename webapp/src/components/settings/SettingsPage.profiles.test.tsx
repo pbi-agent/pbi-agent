@@ -461,10 +461,11 @@ describe("SettingsPage", () => {
       expect(screen.getByLabelText(name)).toBeChecked();
     }
     expect(screen.queryByLabelText("ask_user")).not.toBeInTheDocument();
-    for (const name of ["web_search", "read_web_url", "computer"]) {
+    for (const name of ["web_search", "read_web_url", "browser_use", "computer"]) {
       expect(screen.getByLabelText(name)).not.toBeChecked();
     }
     await user.click(screen.getByLabelText("web_search"));
+    await user.click(screen.getByLabelText("browser_use"));
     await user.click(screen.getByLabelText("computer"));
     await user.click(screen.getByLabelText("sub_agent"));
     await user.click(screen.getByRole("button", { name: "Add Profile" }));
@@ -472,7 +473,7 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(createModelProfile).toHaveBeenCalledWith(
         expect.objectContaining({
-          allowed_tools: ["shell", "read_media", "web_search", "computer"],
+          allowed_tools: ["shell", "read_media", "web_search", "browser_use", "computer"],
         }),
         "rev-1",
       ),

@@ -490,6 +490,8 @@ export type ApiOperationResponses = {
   "GET /api/board/stages": BoardStagesResponse;
   "PUT /api/board/stages": BoardStagesResponse;
   "GET /api/bootstrap": BootstrapResponse;
+  "GET /api/browser/recordings/{recording_id}": unknown;
+  "GET /api/browser/recordings/{recording_id}/video": unknown;
   "GET /api/channels": ChannelListResponse;
   "PUT /api/channels/telegram": ChannelListResponse;
   "POST /api/channels/telegram/restart": ChannelListResponse;
@@ -642,6 +644,8 @@ export type ApiJsonRequestBodies = {
 };
 
 export type ApiOperationPathParams = {
+  "GET /api/browser/recordings/{recording_id}": { recording_id: string };
+  "GET /api/browser/recordings/{recording_id}/video": { recording_id: string };
   "POST /api/config/agents/{agent_name}/enabled": { agent_name: string };
   "DELETE /api/config/model-profiles/{profile_id}": { profile_id: string };
   "PATCH /api/config/model-profiles/{profile_id}": { profile_id: string };

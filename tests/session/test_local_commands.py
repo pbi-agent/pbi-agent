@@ -335,13 +335,13 @@ def test_run_session_loop_handles_reload_command_locally(monkeypatch) -> None:
     assert reload_calls == 1
     assert display.markdown_calls == [
         "Reloaded workspace instructions, project rules, skills, sub-agents, "
-        "tool definitions, and file mention cache. MCP servers are not "
+        "tool definitions, and file mention cache. The next message uses a new system prompt and is not cached. MCP servers are not "
         "reloaded; restart the session after changing MCP config."
     ]
     assert display.assistant_start_calls == 0
 
 
-def test_run_session_loop_reload_refreshes_hook_prompt_fallback(
+def test_run_session_loop_adds_hook_context_to_the_message(
     monkeypatch, tmp_path
 ) -> None:
     from pbi_agent.hooks.runtime import HookRuntimeResult
@@ -350,7 +350,7 @@ def test_run_session_loop_reload_refreshes_hook_prompt_fallback(
     provider = _ChatProviderStub()
     display = _SessionDisplaySpy([RELOAD_COMMAND, "hello", "quit"])
     settings = Settings(api_key="test-key", provider="openai", max_tool_workers=2)
-    prompt_values = iter(["initial prompt", "updated prompt"])
+    prompt_values = iter(["initial prompt", "reloaded prompt", "session prompt"])
     monotonic_values = iter([5.0, 6.5])
 
     class FakeHookRuntime:
@@ -382,9 +382,10 @@ def test_run_session_loop_reload_refreshes_hook_prompt_fallback(
     exit_code = run_session_loop(settings, display, workspace_root=tmp_path)
 
     assert exit_code == 0
-    assert provider.system_prompts == ["updated prompt"]
-    assert provider.request_instructions == [
-        "updated prompt\n\n<hook_context>\nprompt context\n</hook_context>"
+    assert provider.system_prompts == ["reloaded prompt"]
+    assert provider.request_instructions == ["session prompt"]
+    assert provider.request_messages == [
+        "hello\n\n<hook_context>\nprompt context\n</hook_context>"
     ]
 
 
@@ -424,6 +425,6 @@ def test_run_session_loop_uses_transient_renderer_for_temporary_commands(
         "mcp output",
         "agents output",
         "Reloaded workspace instructions, project rules, skills, sub-agents, "
-        "tool definitions, and file mention cache. MCP servers are not "
+        "tool definitions, and file mention cache. The next message uses a new system prompt and is not cached. MCP servers are not "
         "reloaded; restart the session after changing MCP config.",
     ]

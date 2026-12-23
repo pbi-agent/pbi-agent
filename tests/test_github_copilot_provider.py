@@ -665,7 +665,9 @@ def test_github_copilot_responses_omits_tool_fields_without_tools() -> None:
     assert "parallel_tool_calls" not in body
     assert body["model"] == "gpt-5.4"
     assert body["stream"] is True
-    assert body["instructions"] == "rewrite only"
+    # GPT-6.2+ never caches the top-level field, so the prompt goes in the input.
+    assert "instructions" not in body
+    assert body["input"][0] == {"role": "developer", "content": "rewrite only"}
 
 
 @pytest.mark.parametrize(

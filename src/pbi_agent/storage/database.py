@@ -43,7 +43,8 @@ def sqlite_variable_batches(
 def serialize_json(value: object, *, default: str = "{}") -> str:
     if value is None:
         return default
-    return json.dumps(value, sort_keys=True)
+    # Keys keep their order: replayed tool calls must match what the model wrote.
+    return json.dumps(value)
 
 
 class Database:
@@ -116,6 +117,11 @@ class Database:
             self._conn.execute(
                 "ALTER TABLE messages "
                 "ADD COLUMN image_attachments_json TEXT NOT NULL DEFAULT '[]'"
+            )
+        if "prompt_context" not in message_columns:
+            self._conn.execute(
+                "ALTER TABLE messages "
+                "ADD COLUMN prompt_context TEXT NOT NULL DEFAULT ''"
             )
 
         run_session_columns = {

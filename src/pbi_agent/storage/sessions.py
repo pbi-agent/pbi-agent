@@ -110,6 +110,32 @@ class SessionsMixin(Database):
             self._conn.commit()
         return session_id
 
+    def session_prompt(self, session_id: str) -> str | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT system_prompt FROM session_prompts WHERE session_id = ?",
+                (session_id,),
+            ).fetchone()
+        return row["system_prompt"] if row is not None else None
+
+    def save_session_prompt(self, session_id: str, system_prompt: str) -> str:
+        """Save the prompt unless one is saved already. Return the saved one."""
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO session_prompts (session_id, system_prompt) "
+                "VALUES (?, ?)",
+                (session_id, system_prompt),
+            )
+            self._conn.commit()
+        return self.session_prompt(session_id) or system_prompt
+
+    def clear_session_prompt(self, session_id: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM session_prompts WHERE session_id = ?", (session_id,)
+            )
+            self._conn.commit()
+
     def fork_session(self, session_id: str, fork_message_id: int) -> str:
         """Create a new session containing messages through ``fork_message_id``."""
         new_session_id = uuid.uuid4().hex
@@ -157,6 +183,12 @@ class SessionsMixin(Database):
                         now,
                     ),
                 )
+                self._conn.execute(
+                    "INSERT INTO session_prompts (session_id, system_prompt) "
+                    "SELECT ?, system_prompt FROM session_prompts "
+                    "WHERE session_id = ?",
+                    (new_session_id, session_id),
+                )
                 rows = self._conn.execute(
                     "SELECT * FROM messages "
                     "WHERE session_id = ? AND id <= ? ORDER BY id ASC",
@@ -170,8 +202,9 @@ class SessionsMixin(Database):
                     self._conn.execute(
                         "INSERT INTO messages "
                         "(session_id, role, content, provider_id, profile_id, "
-                        "file_paths_json, image_attachments_json, is_local_command, created_at) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        "file_paths_json, image_attachments_json, is_local_command, "
+                        "prompt_context, created_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (
                             new_session_id,
                             row["role"],
@@ -181,6 +214,7 @@ class SessionsMixin(Database):
                             row["file_paths_json"],
                             image_attachments_json,
                             row["is_local_command"],
+                            row["prompt_context"],
                             row["created_at"],
                         ),
                     )
@@ -342,6 +376,10 @@ class SessionsMixin(Database):
             )
             self._conn.execute(
                 "DELETE FROM run_sessions WHERE session_id = ?",
+                (session_id,),
+            )
+            self._conn.execute(
+                "DELETE FROM session_prompts WHERE session_id = ?",
                 (session_id,),
             )
             self._conn.execute(

@@ -1,4 +1,4 @@
-import { toolArguments, objectValue } from "./timelineWork";
+import { toolArguments, objectValue } from "./toolValues";
 
 const CLICKS: Record<string, string> = {
   click: "Click",

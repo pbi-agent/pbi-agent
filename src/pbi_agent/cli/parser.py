@@ -353,7 +353,8 @@ def _add_run_parser(add_command_parser: CommandParserFactory) -> None:
         default=None,
         help=(
             "Comma-separated built-in tool names to allow for this run "
-            "(default: shell, read_media, sub_agent; optional: web_search, read_web_url)."
+            "(default: shell, read_media, sub_agent; "
+            "optional: web_search, read_web_url, browser_use)."
         ),
     )
 

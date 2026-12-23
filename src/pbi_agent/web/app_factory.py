@@ -21,6 +21,7 @@ from pbi_agent.config import (
 from pbi_agent.stt import local as local_stt
 from pbi_agent.web.api import (
     board_router,
+    browser_router,
     channels_router,
     config_router,
     events_router,
@@ -140,6 +141,7 @@ def create_app(
     app.include_router(hooks_router)
     app.include_router(tasks_router)
     app.include_router(board_router)
+    app.include_router(browser_router)
     app.include_router(stt_router)
     app.include_router(events_router)
     app.include_router(terminals_router)

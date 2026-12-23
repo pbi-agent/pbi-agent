@@ -81,13 +81,12 @@ def test_run_session_loop_explicit_disabled_skill_includes_skill_catalog(
     exit_code = run_session_loop(settings, display)
 
     assert exit_code == 0
-    assert provider.request_messages == ["$compress MEMORY.md"]
-    assert provider.request_instructions
-    instructions = provider.request_instructions[0]
-    assert instructions is not None
-    assert "<available_skills>" in instructions
-    assert "<name>compress</name>" in instructions
-    assert "<location>" in instructions
+    message = str(provider.request_messages[0])
+    assert message.startswith("$compress MEMORY.md\n\n")
+    assert "<available_skills>" in message
+    assert "<name>compress</name>" in message
+    assert "<location>" in message
+    assert "<name>compress</name>" not in str(provider.request_instructions[0])
 
 
 def test_run_session_loop_explicit_disabled_agent_includes_agent_context(
@@ -127,13 +126,12 @@ def test_run_session_loop_explicit_disabled_agent_includes_agent_context(
     exit_code = run_session_loop(settings, display)
 
     assert exit_code == 0
-    assert provider.request_messages == ["@reviewer (agent) check auth"]
+    message = str(provider.request_messages[0])
+    assert message.startswith("@reviewer (agent) check auth\n\n")
     assert provider_open_calls[-1]["explicit_agent_names"] == {"reviewer"}
-    assert provider.request_instructions
-    instructions = provider.request_instructions[0]
-    assert instructions is not None
-    assert "<available_sub_agents>" in instructions
-    assert "<name>reviewer</name>" in instructions
+    assert "<available_sub_agents>" in message
+    assert "<name>reviewer</name>" in message
+    assert "<name>reviewer</name>" not in str(provider.request_instructions[0])
 
 
 def test_run_session_loop_explicit_disabled_agent_reopens_provider_with_schema(
@@ -202,7 +200,8 @@ def test_run_session_loop_explicit_disabled_agent_reopens_provider_with_schema(
     turn_system_prompt = opened[1]["system_prompt"]
     assert isinstance(turn_system_prompt, str)
     assert "<available_sub_agents>" in turn_system_prompt
-    assert "<name>reviewer</name>" in turn_system_prompt
+    assert "<name>reviewer</name>" not in turn_system_prompt
+    assert "<name>reviewer</name>" in str(providers[1].request_messages[0])
     assert providers[1].request_instructions == [turn_system_prompt]
     initial_system_prompt = opened[0]["system_prompt"]
     assert isinstance(initial_system_prompt, str)

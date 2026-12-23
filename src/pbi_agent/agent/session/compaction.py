@@ -19,6 +19,7 @@ from pbi_agent.agent.session.history import (
 from pbi_agent.agent.session.history import (
     update_session_after_turn as _update_session_after_turn,
 )
+from pbi_agent.agent.session.session_prompt import save_prompt_context
 from pbi_agent.agent.session.shared import (
     COMPACTION_CONTINUATION_PROMPT,
     COMPACTION_MARKER,
@@ -247,7 +248,7 @@ def _rewrite_compacted_context(
     _add_message(store, session_id, runtime, "assistant", COMPACTION_MARKER)
     _add_message(store, session_id, runtime, "assistant", summary_content)
     for message in compaction_context.tail_messages:
-        _add_message(
+        message_id = _add_message(
             store,
             session_id,
             runtime,
@@ -256,6 +257,7 @@ def _rewrite_compacted_context(
             file_paths=message.file_paths,
             image_attachments=message.image_attachments,
         )
+        save_prompt_context(store, message_id, message.prompt_context)
 
 
 def _compact_live_session(

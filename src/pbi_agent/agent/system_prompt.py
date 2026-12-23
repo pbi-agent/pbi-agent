@@ -4,6 +4,7 @@ import json
 import os
 import platform
 import shutil
+import subprocess
 import sys
 from collections.abc import Iterable
 from datetime import date
@@ -14,8 +15,11 @@ from pbi_agent.agent.reference_resolution import (
     resolve_skill_references,
     resolve_sub_agent_references,
 )
-from pbi_agent.agent.skill_discovery import discover_project_skills
-from pbi_agent.agent.sub_agent_discovery import discover_project_sub_agents
+from pbi_agent.agent.skill_discovery import ProjectSkill, discover_project_skills
+from pbi_agent.agent.sub_agent_discovery import (
+    ProjectSubAgent,
+    discover_project_sub_agents,
+)
 from pbi_agent.models.visuals import EXAMPLES
 from pbi_agent.tools.availability import effective_excluded_tool_names
 from pbi_agent.tools.registry import get_tool_specs
@@ -243,6 +247,34 @@ def _shell_label() -> str:
     return executable.replace("\\", "/").rsplit("/", 1)[-1]
 
 
+def _is_command_available(name: str) -> bool:
+    """Return whether *name* is on PATH and is not a Microsoft Store placeholder.
+
+    Windows ships ``python`` and ``python3`` aliases that only print an install
+    hint. A real Store Python uses the same kind of alias, so run it to tell.
+    """
+    executable = shutil.which(name)
+    if executable is None:
+        return False
+    if os.name != "nt" or not name.startswith("python"):
+        return True
+    if "/microsoft/windowsapps/" not in executable.replace("\\", "/").lower():
+        return True
+    try:
+        result = subprocess.run(
+            [executable, "--version"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
 def _append_system_info(base_prompt: str, *, shell_active: bool) -> str:
     """Append ``<system_info>``: current date, host OS, and `shell` tool shell."""
     today = date.today()
@@ -257,7 +289,7 @@ def _append_system_info(base_prompt: str, *, shell_active: bool) -> str:
         available = [
             name
             for name in ("rg", "git", "python3", "python", "jq", "uv", "bun")
-            if shutil.which(name)
+            if _is_command_available(name)
         ]
         if available:
             lines.append("On PATH: " + ", ".join(available))
@@ -292,22 +324,25 @@ def _append_available_skills(
         )
     if not skills:
         return base_prompt
+    return f"{base_prompt}\n\n{_SKILL_LOADING_RULES}\n{skill_catalog(skills)}"
 
-    catalog_lines = ["<available_skills>"]
-    for skill in skills:
-        catalog_lines.extend(
-            [
-                "  <skill>",
-                f"    <name>{skill.name}</name>",
-                f"    <description>{skill.description}</description>",
-                f"    <location>{skill.location}</location>",
-                "  </skill>",
-            ]
-        )
-    catalog_lines.append("</available_skills>")
-    catalog = "\n".join(catalog_lines)
 
-    instructions = """
+def skill_entry(skill: ProjectSkill) -> str:
+    return (
+        "  <skill>\n"
+        f"    <name>{skill.name}</name>\n"
+        f"    <description>{skill.description}</description>\n"
+        f"    <location>{skill.location}</location>\n"
+        "  </skill>"
+    )
+
+
+def skill_catalog(skills: Iterable[ProjectSkill]) -> str:
+    entries = "\n".join(map(skill_entry, skills))
+    return f"<available_skills>\n{entries}\n</available_skills>"
+
+
+_SKILL_LOADING_RULES = """
 <skill_loading_rules>
 Project skills use progressive disclosure: catalog lists only each skill's name, description, SKILL.md location.
 - Use a skill when task matches its description or user names it.
@@ -318,8 +353,6 @@ Project skills use progressive disclosure: catalog lists only each skill's name,
 - Load referenced resources only when needed.
 </skill_loading_rules>
 """.strip()
-
-    return f"{base_prompt}\n\n{instructions}\n{catalog}"
 
 
 def _append_available_sub_agents(
@@ -351,19 +384,6 @@ def _append_available_sub_agents(
     if not agents:
         return base_prompt
 
-    catalog_lines = ["<available_sub_agents>"]
-    for agent in agents:
-        catalog_lines.extend(
-            [
-                "  <sub_agent>",
-                f"    <name>{agent.name}</name>",
-                f"    <description>{agent.description}</description>",
-                "  </sub_agent>",
-            ]
-        )
-    catalog_lines.append("</available_sub_agents>")
-    catalog = "\n".join(catalog_lines)
-
     default_rule = (
         "- Omit `agent` for the default generalist."
         if visible_agent_names is None
@@ -379,7 +399,21 @@ def _append_available_sub_agents(
 </sub_agent_loading_rules>
 """.strip()
 
-    return f"{base_prompt}\n\n{instructions}\n{catalog}"
+    return f"{base_prompt}\n\n{instructions}\n{sub_agent_catalog(agents)}"
+
+
+def sub_agent_entry(agent: ProjectSubAgent) -> str:
+    return (
+        "  <sub_agent>\n"
+        f"    <name>{agent.name}</name>\n"
+        f"    <description>{agent.description}</description>\n"
+        "  </sub_agent>"
+    )
+
+
+def sub_agent_catalog(agents: Iterable[ProjectSubAgent]) -> str:
+    entries = "\n".join(map(sub_agent_entry, agents))
+    return f"<available_sub_agents>\n{entries}\n</available_sub_agents>"
 
 
 def _append_project_commands(base_prompt: str, cwd: Path | None) -> str:

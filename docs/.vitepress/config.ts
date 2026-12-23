@@ -140,6 +140,7 @@ export default defineConfig({
             ]
           },
           { text: 'Built-in Tools', link: '/tools' },
+          { text: 'Browser Control', link: '/browser-use' },
           { text: 'Python Extensions', link: '/extensions' },
           { text: 'Environment Variables', link: '/environment' }
         ]

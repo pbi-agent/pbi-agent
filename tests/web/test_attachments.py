@@ -18,7 +18,7 @@ from pbi_agent.session_store import (
 from pbi_agent.tools.types import ToolResult
 from pbi_agent.web.display import WebDisplay
 from pbi_agent.web.serve import create_app
-from pbi_agent.web.uploads import load_uploaded_image
+from pbi_agent.web.uploads import load_uploaded_image, store_image_attachment
 
 from .helpers import _settings
 
@@ -165,6 +165,7 @@ def test_read_media_image_survives_session_reopen(monkeypatch, tmp_path: Path) -
     from pbi_agent.tools import read_media
     from pbi_agent.tools.types import ToolContext, ToolResult
     from pbi_agent.web.session.state import LiveSessionSnapshot
+    from pbi_agent.web.uploads import store_image_attachment
 
     monkeypatch.chdir(tmp_path)
     db = tmp_path / "sessions.db"
@@ -187,6 +188,7 @@ def test_read_media_image_survives_session_reopen(monkeypatch, tmp_path: Path) -
         output="ok",
         payload={"ok": True, "result": output.result},
         attachments=output.attachments,
+        image_upload_ids=[store_image_attachment(output.attachments[0]).upload_id],
     )
     display_tool_result(display, ToolCall("read", "read_media", args), result)
     display.tool_group_end()
@@ -230,6 +232,7 @@ def test_desktop_screenshots_are_kept_with_their_session(monkeypatch, tmp_path) 
         )
     )
     jpegs = [b"\xff\xd8\xffzoom", b"\xff\xd8\xffscreenshot"]
+    shots = [load_image_bytes("shot.jpg", jpeg) for jpeg in jpegs]
     result = ToolResult(
         call_id="desk",
         output="ok",
@@ -240,7 +243,8 @@ def test_desktop_screenshots_are_kept_with_their_session(monkeypatch, tmp_path) 
                 "images": [{"kind": "zoom"}, {"kind": "screenshot"}],
             },
         },
-        attachments=[load_image_bytes("shot.jpg", jpeg) for jpeg in jpegs],
+        attachments=shots,
+        image_upload_ids=[store_image_attachment(shot).upload_id for shot in shots],
     )
 
     display_tool_result(display, ToolCall("desk", "computer", {}), result)

@@ -13,7 +13,9 @@ UI_ONLY_TOOL_NAMES = frozenset({"interact"})
 # Only where someone can watch and stop the run: web chat and `pbi-agent run`.
 ATTENDED_TOOL_NAMES = frozenset({computer.TOOL_NAME})
 CONFIGURABLE_TOOL_NAMES = (
-    CORE_TOOL_NAMES | {"read_web_url", "web_search"} | ATTENDED_TOOL_NAMES
+    CORE_TOOL_NAMES
+    | {"browser_use", "read_web_url", "web_search"}
+    | ATTENDED_TOOL_NAMES
 )
 BUILTIN_TOOL_NAMES = CONFIGURABLE_TOOL_NAMES | UI_ONLY_TOOL_NAMES
 

@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "bun@1.5.0",
   "scripts": {
-    "quality": "uv run python3 -m scripts.maintainability",
+    "quality": "uv run python -m scripts.maintainability",
     "quality:changed": "bun run quality --base HEAD",
     "quality:diff": "bun run quality --base master",
     "quality:ci": "bun run quality --ci",
@@ -18,7 +18,7 @@
     "test:web:watch": "vitest --config webapp/vitest.config.ts",
     "test:web:coverage": "vitest run --coverage --config webapp/vitest.config.ts --maxWorkers=2",
     "typecheck": "tsc -p webapp/tsconfig.json --noEmit",
-    "web:api-types": "uv run python3 scripts/generate_api_types.py",
+    "web:api-types": "uv run python scripts/generate_api_types.py",
     "web:dev": "vite --config webapp/vite.config.ts",
     "web:build": "bun --bun vite build --config webapp/vite.config.ts",
     "web:preview": "vite preview --config webapp/vite.config.ts"
