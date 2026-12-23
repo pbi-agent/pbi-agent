@@ -1,4 +1,1 @@
-- [x] Add `/new-task` with scope and shipping approvals, main-session implementation and independent review.
-- [x] Validate command structure and workflow references.
-- [x] Support messages, GitHub issues, links, file references and attachment-only tasks.
-- [x] Compress `/new-task` while preserving approval gates.
+- [x] #519 Identify the CLI in the default system prompt and validate.

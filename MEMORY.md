@@ -66,3 +66,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Added `/new-task` with scope and shipping approvals and sub-agent review. Verified command discovery and dependencies; quality gate passed (Markdown only).
 - Expanded `/new-task` input sources; verified updated slash command discovery.
 - Condensed `/new-task`; checked workflow references and approval wording against original.
+- #519: Named the `pbi-agent` CLI as the harness runner in the default prompt. Prompt tests, Ruff, basedpyright and diff gate passed.
