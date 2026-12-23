@@ -1,1 +1,2 @@
-- [x] Release v0.75.0: #521 merged, tag, notes and PyPI upload verified.
+- [x] Let `interact` single-choice fields take `recommended` (validator, schema, web badge, docs, tests).
+- [x] Frame shipping questions better: `/commit` inspects and groups unpushed commits, allows a partial choice; `interact` guidance on asking.

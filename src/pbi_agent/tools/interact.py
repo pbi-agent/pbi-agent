@@ -18,7 +18,7 @@ _HELP = {
         "example": EXAMPLES["layout"],
     },
     "input": {
-        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use 1-30 unique options for single or multi; optional descriptions explain each option in the same order. A text field can suggest three options while accepting a custom answer; put the recommended option first, since the first is badged Recommended. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
+        "usage": "Supply title and fields. Include at least one editable field. Omit required or set true for mandatory fields. Default must match the value type. Use 1-30 unique options for single or multi; optional descriptions explain each option in the same order. For single, recommended badges one exact option without selecting it. A text field can suggest three options while accepting a custom answer; put the recommended option first, since the first is badged Recommended. For table selection, set selectable:true and use unique first-column strings as IDs. Answers and optional defaults are arrays of those IDs. For cards, set selectable:true to collect one ID. Only default preselects it.",
         "example": {
             "title": "Plan",
             "fields": [
@@ -51,7 +51,7 @@ _HELP = {
 
 SPEC = ToolSpec(
     name="interact",
-    prompt_usage='Use `interact` (mode="input") for necessary choices, mode="display" for standalone reports. Inline examples: send help alone.',
+    prompt_usage='Use `interact` (mode="input") for necessary choices, mode="display" for standalone reports. Ask only what is undecided, after checking facts that affect the answer; use multi for independent choices; name options by effect and state consequences. Inline examples: send help alone.',
     description=(
         "Compact JSON: title and fields. Input waits; group questions, required unless false. Never request secrets. "
         "Display is read-only; don't repeat it. Fields match inline visuals; set IDs on input fields to key answers."
@@ -107,7 +107,10 @@ SPEC = ToolSpec(
                             "description": "Which KPI direction is good; omit for neutral.",
                         },
                         "selectable": {"type": "boolean"},
-                        "recommended": {"type": "string"},
+                        "recommended": {
+                            "description": "single: exact option to badge. cards: row ID. Not for other kinds.",
+                            "type": "string",
+                        },
                         "presentation": {
                             "type": "string",
                             "enum": ["auto", "table", "cards"],

@@ -145,3 +145,17 @@ it("explains single and multiple choices but submits only option names", async (
   await user.click(screen.getByText("Continue"));
   expect(respond).toHaveBeenCalledWith({ status: "submitted", values: { db: "Postgres", checks: ["E2E"] } });
 });
+
+it("badges a recommended single choice without selecting it", async () => {
+  const user = userEvent.setup();
+  const respond = vi.fn();
+  const form: InteractionForm = { title: "Scope", fields: [
+    { id: "scope", kind: "single", label: "Scope", options: ["Only #517", "Everything"], recommended: "Only #517" },
+  ] };
+  expect(isInteractionForm(form)).toBe(true);
+  render(<InteractionFormPanel form={form} onRespond={respond} isSubmitting={false} />);
+  expect(screen.getByRole("radio", { name: /Recommended.*Only #517/ })).not.toBeChecked();
+  await user.click(screen.getByRole("radio", { name: "Everything" }));
+  await user.click(screen.getByText("Continue"));
+  expect(respond).toHaveBeenCalledWith({ status: "submitted", values: { scope: "Everything" } });
+});

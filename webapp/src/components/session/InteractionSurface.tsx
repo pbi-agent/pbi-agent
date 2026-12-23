@@ -147,7 +147,7 @@ function ComparisonCards({ field, value, onChange }: {
                 <FieldContent className="min-w-0">
                   {badge}
                   <FieldTitle>{title}</FieldTitle>
-                  <FieldDescription>{description}</FieldDescription>
+                  {description && <FieldDescription>{description}</FieldDescription>}
                 </FieldContent>
               </Field>
             </FieldLabel>

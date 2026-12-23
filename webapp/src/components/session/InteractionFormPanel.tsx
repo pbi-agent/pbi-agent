@@ -67,7 +67,7 @@ function FormControl({ field, value, onChange }: ControlProps) {
       </Field>
     );
   }
-  if (field.kind === "single" && field.descriptions) {
+  if (field.kind === "single" && (field.descriptions || field.recommended)) {
     const Cards = displayComponents.cards;
     const rows = field.options?.map((option, i) => [option, option, field.descriptions?.[i] ?? ""]);
     return <Cards field={{ ...field, kind: "cards", selectable: true, rows }} value={value} onChange={onChange} />;
