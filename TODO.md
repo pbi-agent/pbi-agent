@@ -1,6 +1,4 @@
-- [x] Study the browser-use skill, tool registry, profile toggles and Chrome's approval-mode connection.
-- [x] Build `browser_use`: CDP client, Chrome discovery, shared connection, tabs, input, screenshots, accessibility outline, JavaScript, raw CDP.
-- [x] Recordings: traces with frames, self-contained replay page, MP4 export.
-- [x] Per-profile toggle, API routes, timeline card and screenshots in the web UI.
-- [x] Tests, docs and CLI guides.
-- [x] Verify in headless, visible and the user's real Chrome; run all gates.
+- [x] Review and test PR #516 (`browser_use`) on Windows with Chrome and Edge.
+- [x] Fix scripts running twice, endless redirects, freezing event domains, typed text in traces, Space and Shift keys, replay scrolling, and live tests on Windows.
+- [x] Regression tests, docs, checks.
+- [x] Shorten the `browser_use` description in Settings and rebuild the bundle.

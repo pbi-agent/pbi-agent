@@ -58,6 +58,9 @@ def test_mod_is_command_on_macos_and_runs_the_edit_command() -> None:
         ("Ctrl++", "+", 2),
         ("+", "+", 8),
         ("Shift+p", "P", 8),
+        ("Shift+1", "!", 8),
+        ("Shift+/", "?", 8),
+        ("Shift+?", "?", 8),
         ("F5", "F5", 0),
     ],
 )

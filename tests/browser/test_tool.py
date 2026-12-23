@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -8,7 +9,7 @@ from typing import Any
 import pytest
 
 from pbi_agent.browser import browser as browser_module
-from pbi_agent.browser import scripts
+from pbi_agent.browser import page_session, scripts
 from pbi_agent.browser import tab as tab_module
 from pbi_agent.browser.browser import Browser
 from pbi_agent.tools import browser_use
@@ -302,6 +303,40 @@ def test_pages_that_never_finish_loading_cost_one_wait(
     assert time.monotonic() - started < 0.45
 
 
+def test_pages_that_keep_redirecting_cost_one_wait(
+    use: UseBrowser, shop: FakeChrome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(page_session, "LOAD_TIMEOUT_SECONDS", 0.3)
+    monkeypatch.setattr(page_session, "_CONTENT_TIMEOUT_SECONDS", 0.1)
+    use("open", url=SHOP)
+    use("snapshot")
+    stop = threading.Event()
+
+    def redirect() -> None:
+        # Each new load restarts the tab's own limit.
+        while not stop.wait(0.02):
+            shop.emit(
+                "Page.frameStartedLoading",
+                {"frameId": "target-1"},
+                "session-target-1",
+            )
+
+    loop = threading.Thread(target=redirect)
+    loop.start()
+    # Without a limit this call would not return until the redirects end.
+    guard = threading.Timer(5, stop.set)
+    guard.start()
+    try:
+        output = use("click", ref=2)
+        assert not stop.is_set()
+    finally:
+        guard.cancel()
+        stop.set()
+        loop.join()
+
+    assert output.result["notes"] == ["The page is still loading."]
+
+
 def test_elements_parked_off_screen_are_activated_by_script(
     use: UseBrowser, shop: FakeChrome
 ) -> None:
@@ -366,7 +401,10 @@ def test_scripts_accept_expressions_and_statements(
     use: UseBrowser, shop: FakeChrome, workspace: Path
 ) -> None:
     def evaluate(params: dict[str, Any]) -> dict[str, Any]:
-        if params["expression"] == "return 5":
+        if params["expression"] in {
+            "return 5",
+            scripts.parse_only("return 5", in_element=False),
+        }:
             error = {"className": "SyntaxError", "description": "Illegal return"}
             return {"result": {}, "exceptionDetails": {"exception": error}}
         return {"result": {"type": "string", "value": "héllo"}}
@@ -379,6 +417,30 @@ def test_scripts_accept_expressions_and_statements(
     saved = use("js", code="document.title", path="out/title.txt")
     assert _text(saved) == "Saved out/title.txt (1 KB)"
     assert (workspace / "out" / "title.txt").read_text(encoding="utf-8") == "héllo"
+
+
+@pytest.mark.parametrize("ref", [None, 1])
+def test_scripts_that_throw_a_syntax_error_run_once(
+    use: UseBrowser, shop: FakeChrome, ref: int | None
+) -> None:
+    code = "send() || JSON.parse('<')"
+    error = {"className": "SyntaxError", "description": "SyntaxError: Unexpected '<'"}
+    failure = {"result": {}, "exceptionDetails": {"exception": error}}
+    method = "Runtime.callFunctionOn" if ref else "Runtime.evaluate"
+    source = "functionDeclaration" if ref else "expression"
+    parse_only = scripts.parse_only(code, in_element=ref is not None)
+    use("open", url=SHOP)
+    use("snapshot")
+    shop.replies["Runtime.evaluate"] = lambda params: (
+        {"result": {}} if params["expression"] == parse_only else failure
+    )
+    shop.replies["Runtime.callFunctionOn"] = failure
+
+    output = use("js", code=code, ref=ref)
+
+    assert _text(output).startswith("error: JavaScript error: SyntaxError")
+    runs = [params[source] for params in shop.sent(method)]
+    assert len([run for run in runs if code in run and run != parse_only]) == 1
 
 
 def test_raw_commands_reach_the_tab_or_the_browser(
@@ -425,6 +487,36 @@ def test_events_show_problems_once(use: UseBrowser, shop: FakeChrome) -> None:
         "console.error: boom 3",
     ]
     assert _text(use("events")) == "No new events."
+
+
+def test_events_never_turn_on_domains_that_freeze_the_page(
+    use: UseBrowser, shop: FakeChrome
+) -> None:
+    use("open", url=SHOP)
+
+    assert "need Fetch.enable through cdp" in _text(use("events", method="Fetch"))
+    assert "Debugger.enable" in _text(use("events", method="Debugger.paused"))
+    assert not shop.sent("Fetch.enable")
+    assert not shop.sent("Debugger.enable")
+
+    # The agent turned it on itself, so its events are there to read.
+    shop.emit("Fetch.requestPaused", {"requestId": "1"}, "session-target-1")
+    use("js", code="1")
+    assert _text(use("events", method="Fetch")) == (
+        'Fetch.requestPaused {"requestId":"1"}'
+    )
+
+
+def test_a_space_presses_the_space_bar(use: UseBrowser, shop: FakeChrome) -> None:
+    use("open", url=SHOP)
+
+    use("press", key=" ")
+
+    assert [event["code"] for event in shop.sent("Input.dispatchKeyEvent")] == [
+        "Space",
+        "Space",
+    ]
+    assert _text(use("press", key="")) == 'error: Action "press" needs key.'
 
 
 def test_files_stay_inside_the_workspace(

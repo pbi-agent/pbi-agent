@@ -97,11 +97,13 @@ class Page(PageView):
         self._call_node(node, "DOM.setFileInputFiles", {"files": paths})
 
     def press(self, combos: str) -> None:
-        """Press keys or shortcuts, separated by spaces."""
+        """Press keys or shortcuts, separated by spaces. Only spaces: the space bar."""
+        if not combos:
+            raise BrowserError('Action "press" needs key.')
         self.before_input()
         mac = "Mac" in str(self.run("navigator.platform"))
         with self._no_file_dialog():
-            for combo in combos.split():
+            for combo in combos.split() or ["Space"]:
                 self._send_keys(keys.combo_events(combo, mac=mac))
 
     @contextmanager

@@ -298,6 +298,15 @@ let position = 0;
 let playing = false;
 let last = 0;
 
+// Not scrollIntoView: it also scrolls the page, away from the replay.
+function revealStep(button) {
+  const list = byId('steps');
+  const view = list.getBoundingClientRect();
+  const box = button.getBoundingClientRect();
+  if (box.top < view.top) list.scrollTop += box.top - view.top;
+  else if (box.bottom > view.bottom) list.scrollTop += box.bottom - view.bottom;
+}
+
 function show(time) {
   position = clamp(time, 0, duration);
   draw(screen, position);
@@ -307,7 +316,7 @@ function show(time) {
   const current = sceneAt(position).index;
   for (const button of document.querySelectorAll('#steps button')) {
     const active = Number(button.dataset.index) === current;
-    if (active && button.ariaCurrent !== 'true') button.scrollIntoView({ block: 'nearest' });
+    if (active && button.ariaCurrent !== 'true') revealStep(button);
     button.ariaCurrent = String(active);
   }
 }

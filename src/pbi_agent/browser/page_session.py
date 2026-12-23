@@ -10,7 +10,7 @@ from typing import Any
 from pbi_agent.browser import scripts
 from pbi_agent.browser.browser import Browser
 from pbi_agent.browser.cdp import BrowserError, CDPError
-from pbi_agent.browser.tab import Node, Tab
+from pbi_agent.browser.tab import LOAD_TIMEOUT_SECONDS, Node, Tab
 from pbi_agent.browser.wait import Wait
 
 CALL_TIMEOUT_SECONDS = 30.0
@@ -124,8 +124,12 @@ class PageSession:
         """Wait for what an action started. Return False if still loading."""
         self._wait.pause(REACTION_SECONDS)
         loaded_at = time.monotonic()
+        # The tab's own limit starts over whenever a page redirects itself.
+        deadline = loaded_at + LOAD_TIMEOUT_SECONDS + _CONTENT_TIMEOUT_SECONDS
         while self.tab.dialog is None:
             now = time.monotonic()
+            if now >= deadline:
+                return False
             if self.tab.loading:
                 loaded_at = now
             elif not self.tab.requests or now - loaded_at >= _CONTENT_TIMEOUT_SECONDS:
@@ -199,9 +203,25 @@ class PageSession:
                     f"JavaScript was stopped after {timeout:g}s."
                 ) from exc
             raise
-        if not statements and scripts.is_syntax_error(reply):
+        if (
+            not statements
+            and scripts.is_syntax_error(reply)
+            and not self._parses(code, in_element=node is not None)
+        ):
             raise scripts.NotAnExpression
         return checked_reply(reply)
+
+    def _parses(self, code: str, *, in_element: bool) -> bool:
+        """Tell code that never ran from code that threw a SyntaxError.
+
+        ``JSON.parse`` throws one too, and running that code again would repeat
+        whatever it did before, such as sending a request.
+        """
+        expression = scripts.parse_only(code, in_element=in_element)
+        reply = self.call(
+            "Runtime.evaluate", {"expression": expression, "replMode": True}
+        )
+        return not scripts.is_syntax_error(reply)
 
     def _describe(self, result: dict[str, Any], session_id: str) -> str:
         """Return a remote value as text: strings as they are, objects as JSON."""

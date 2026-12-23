@@ -54,6 +54,7 @@ _PUNCTUATION = {
     "/": ("Slash", 191),
 }
 _SHIFTED = dict(zip('~!@#$%^&*()_+{}|:"<>?', "`1234567890-=[]\\;',./", strict=True))
+_WITH_SHIFT = {base: char for char, base in _SHIFTED.items()}
 # macOS maps shortcuts to editing commands outside the page, which synthetic
 # keys bypass.
 _MAC_COMMANDS = {
@@ -130,7 +131,7 @@ def _main_key(name: str, combo: str, mask: int, *, mac: bool) -> list[KeyEvent]:
         # "Mod+A" means the shortcut, not Shift+A.
         key = name if mask & _SHIFT or not mask else name.lower()
         if mask & _SHIFT:
-            key = name.upper()
+            key = _WITH_SHIFT.get(name, name.upper())
         elif shifted and not mask:
             mask |= _SHIFT
         text = key

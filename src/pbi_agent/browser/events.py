@@ -11,6 +11,8 @@ from pbi_agent.browser.tab import Tab
 Event = tuple[str, dict[str, Any]]
 
 _ALWAYS_ON = frozenset({"DOM", "Inspector", "Network", "Page"})
+# Turning these on holds requests, stops at breakpoints or replaces security keys.
+_INTRUSIVE = frozenset({"Debugger", "Fetch", "WebAuthn"})
 _REPLAY_SECONDS = 0.1
 _MAX_LINE_CHARS = 500
 
@@ -22,7 +24,7 @@ def read_events(page: Page, method: str | None) -> str:
     raw events of that name or domain.
     """
     domains = {method.partition(".")[0]} if method else {"Log", "Runtime"}
-    for domain in domains - _ALWAYS_ON - page.tab.domains:
+    for domain in domains - _ALWAYS_ON - _INTRUSIVE - page.tab.domains:
         # Chrome replays the console messages it kept so far.
         page.call(f"{domain}.enable")
         page.tab.domains.add(domain)
@@ -36,6 +38,12 @@ def read_events(page: Page, method: str | None) -> str:
         lines = [f"{name} {_json(params)}" for name, params in matches]
         rest = [event for event in events if not event[0].startswith(method)]
         _drain(page.tab, len(events), keep=rest)
+        if not lines and domains <= _INTRUSIVE:
+            [domain] = domains
+            return (
+                f"No new events. {domain} events need {domain}.enable through cdp, "
+                "which can freeze the page. Use Network to see requests."
+            )
     return "\n".join(line[:_MAX_LINE_CHARS] for line in lines)
 
 

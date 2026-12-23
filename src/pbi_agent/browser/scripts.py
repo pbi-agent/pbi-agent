@@ -37,7 +37,8 @@ ACTIVATE = """function () {
 }"""
 
 # this: element, text: new content. Set what keys cannot; otherwise select the
-# old content for typing over it. Return "done", "ready", "click" or a problem.
+# old content for typing over it. Return "done", "ready", "click" or a problem,
+# which must not repeat the text: recordings keep it.
 PREPARE_FIELD = """function (text) {
   const changed = () => {
     for (const type of ['input', 'change']) {
@@ -56,7 +57,7 @@ PREPARE_FIELD = """function (text) {
       ?? options.find((o) => o.value.toLowerCase() === wanted);
     if (!option) {
       const names = options.slice(0, 30).map((o) => o.label.trim()).join(' | ');
-      return `it has no option "${text}", only ${names}`;
+      return `it has no such option, only ${names}`;
     }
     option.selected = true;
     return changed();
@@ -68,7 +69,7 @@ PREPARE_FIELD = """function (text) {
     set.call(this, text);
     if (this.value || !text) return changed();
     set.call(this, previous);
-    return `"${text}" is not a valid ${this.type} value`;
+    return `the text is not a valid ${this.type} value`;
   }
   this.focus();
   if (typeof this.select === 'function') {
@@ -116,6 +117,13 @@ def wrap(code: str) -> str:
 def wrap_element(code: str, statements: bool) -> str:
     body = code if statements else f"return ({code}\n);"
     return f"async function () {{ const el = this; {body}\n}}"
+
+
+def parse_only(code: str, *, in_element: bool) -> str:
+    """Return a script that parses ``code`` as an expression but never runs it."""
+    if in_element:
+        return f"({wrap_element(code, statements=False)})"
+    return f"if (false) {{\n{code}\n}}"
 
 
 def is_syntax_error(reply: dict[str, Any]) -> bool:
