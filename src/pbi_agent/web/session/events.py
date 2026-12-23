@@ -291,6 +291,10 @@ class EventsMixin:
         *,
         allow_after_end: bool = False,
     ) -> dict[str, Any] | None:
+        if event_type == "memory_changed":
+            # Personal memory is global, so every page hears about it, not only
+            # the session that changed it.
+            return self._app_stream.publish(event_type, payload)
         live_session = self._live_sessions[live_session_id]
         event: dict[str, Any] | None = None
         with live_session.event_lock:

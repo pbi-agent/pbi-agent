@@ -27,6 +27,8 @@ This page is separate from the [CLI Reference](/cli) and the [Built-in Tools](/t
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Web session composer | Starts or stops microphone dictation when a speech-to-text provider is configured. |
 | Paste over 100 characters | Web session composer | Holds the pasted text as a snippet card instead of inserting it; see [Pasted text snippets](#pasted-text-snippets). |
 | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Web session composer | Pastes the clipboard text inline, whatever its length. |
+| <kbd>Esc</kbd> <kbd>Esc</kbd> | Web session composer | Removes the most recently pasted snippet card. |
+| <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd> | Web session composer | Right after a paste that became a snippet card, removes that card. |
 
 ::: tip
 In the web composer, type `/` at the start of the message to search available slash commands. Type `@` in a normal prompt to search workspace files.
@@ -217,6 +219,8 @@ When you paste text longer than the paste snippet limit into the web composer, t
 
 - Each card shows a short preview (the first non-empty line, cut to 80 characters) and the size, for example `1,234 characters · 12 lines`.
 - Click a card to open the full pasted text in a dialog. Use the card's remove button to drop the snippet before sending.
+- From the input, press <kbd>Esc</kbd> twice quickly to remove the most recently pasted snippet. Repeat to remove earlier ones. Typed text stays. If a suggestion or follow-up menu is open, the first <kbd>Esc</kbd> only closes it.
+- Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>Cmd</kbd>+<kbd>Z</kbd> on macOS) right after pasting to remove the new card. Once you change the draft again, the shortcut undoes typing as usual.
 - You can paste several snippets into one message. They are kept in paste order.
 - A message can hold only snippets, with no typed text. Snippets are also sent with queued follow-ups.
 

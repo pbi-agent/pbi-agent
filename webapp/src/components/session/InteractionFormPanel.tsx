@@ -33,7 +33,7 @@ function MultiChoice({ field, label, value, onChange }: ControlProps & { label: 
   const selected = Array.isArray(value) ? value : [];
   return (
     <FieldSet>
-      <FieldLegend>{label}</FieldLegend>
+      <FieldLegend variant="label">{label}</FieldLegend>
       {field.options?.map((option, index) => (
         <Field key={option} orientation="horizontal">
           <Checkbox
@@ -67,7 +67,7 @@ function FormControl({ field, value, onChange }: ControlProps) {
       </Field>
     );
   }
-  if (field.kind === "single" && field.descriptions) {
+  if (field.kind === "single" && (field.descriptions || field.recommended)) {
     const Cards = displayComponents.cards;
     const rows = field.options?.map((option, i) => [option, option, field.descriptions?.[i] ?? ""]);
     return <Cards field={{ ...field, kind: "cards", selectable: true, rows }} value={value} onChange={onChange} />;

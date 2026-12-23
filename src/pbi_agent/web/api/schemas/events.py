@@ -378,6 +378,16 @@ class TurnActivitySseEventModel(SseEventBaseModel):
     payload: TurnActivitySseEventPayloadModel
 
 
+class MemoryChangedSseEventPayloadModel(BaseModel):
+    action: Literal["add", "update", "delete"]
+    content: str
+
+
+class MemoryChangedSseEventModel(SseEventBaseModel):
+    type: Literal["memory_changed"]
+    payload: MemoryChangedSseEventPayloadModel
+
+
 class LiveSessionLifecycleSseEventPayloadModel(BaseModel):
     live_session: LiveSessionModel
 
@@ -446,6 +456,7 @@ APP_SSE_EVENT_MODELS = [
     TaskUpdatedSseEventModel,
     TaskDeletedSseEventModel,
     TurnActivitySseEventModel,
+    MemoryChangedSseEventModel,
     LiveSessionStartedSseEventModel,
     LiveSessionUpdatedSseEventModel,
     LiveSessionBoundSseEventModel,

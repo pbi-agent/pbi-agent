@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { fetchPersonalMemory, changePersonalMemory } from "../../api";
 import { renderWithProviders } from "../../test/render";
+import { useSettingsDialog } from "../../hooks/useSettingsDialog";
 import { PersonalMemoryPanel } from "./PersonalMemoryPanel";
 
 vi.mock("../../api", () => ({
@@ -80,4 +81,19 @@ it("shows the pin icon only when pinned and marks Delete as destructive", async 
   const remove = screen.getByRole("button", { name: "Delete" });
   expect(remove).toHaveAttribute("data-variant", "destructive");
   expect(remove.querySelector("svg")).toBeInTheDocument();
+});
+
+it("scrolls into view once its entries load when memory is opened directly", async () => {
+  const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  let load: (state: Awaited<ReturnType<typeof fetchPersonalMemory>>) => void = () => {};
+  vi.mocked(fetchPersonalMemory).mockReturnValue(new Promise((resolve) => { load = resolve; }));
+  useSettingsDialog.getState().openMemory();
+  renderWithProviders(<PersonalMemoryPanel />);
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  load({ enabled: true, entries: [] });
+  await screen.findByRole("switch", { name: "Personal memory" });
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  expect(useSettingsDialog.getState().memoryRequested).toBe(false);
+  useSettingsDialog.setState(useSettingsDialog.getInitialState());
+  scrollIntoView.mockRestore();
 });

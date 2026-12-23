@@ -121,8 +121,9 @@ describe("AppSessionsContextPanel", () => {
     emit("turn_activity", "completed");
     expect(dot()).toBeInTheDocument();
     await user.click(screen.getByText("Planning session"));
+    // Opening a session is asynchronous, so the dot clears after navigation.
+    await waitFor(() => expect(dot()).toBeNull());
     expect(mocks.switchWorkspace).not.toHaveBeenCalled();
-    expect(dot()).toBeNull();
     emit("turn_activity", "completed");
     expect(dot()).toBeNull();
     focus.mockReturnValue(false);

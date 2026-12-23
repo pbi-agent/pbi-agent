@@ -9,6 +9,22 @@ function ShortcutHost() {
 }
 
 describe("useSidebarStore", () => {
+  it("pins a peeking sidebar on toggle and does not persist the peek", () => {
+    act(() => {
+      useSidebarStore.setState({ isOpen: false, isPeeking: false });
+    });
+
+    act(() => useSidebarStore.getState().peek());
+    expect(useSidebarStore.getState()).toMatchObject({ isOpen: false, isPeeking: true });
+    expect(JSON.parse(localStorage.getItem("pbi-agent.sidebar") ?? "{}")).toMatchObject({
+      state: { isOpen: false },
+    });
+    expect(localStorage.getItem("pbi-agent.sidebar")).not.toContain("isPeeking");
+
+    act(() => useSidebarStore.getState().toggle());
+    expect(useSidebarStore.getState()).toMatchObject({ isOpen: true, isPeeking: false });
+  });
+
   beforeEach(() => {
     act(() => {
       useSidebarStore.setState({ isOpen: true });

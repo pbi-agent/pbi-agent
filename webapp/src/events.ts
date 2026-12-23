@@ -30,6 +30,7 @@ const EVENT_TYPES = new Set([
   "task_updated",
   "task_deleted",
   "turn_activity",
+  "memory_changed",
   "live_session_started",
   "live_session_updated",
   "live_session_bound",
@@ -317,6 +318,8 @@ const payloadValidators: Partial<Record<string, PayloadValidator>> = {
   turn_activity: (payload) => isString(payload.live_session_id)
     && (payload.session_id === null || isString(payload.session_id))
     && (payload.activity === "running" || payload.activity === "completed"),
+  memory_changed: (payload) => isString(payload.content)
+    && (payload.action === "add" || payload.action === "update" || payload.action === "delete"),
   session_state: (payload) => payload.state === "starting"
     || payload.state === "running"
     || payload.state === "ended",

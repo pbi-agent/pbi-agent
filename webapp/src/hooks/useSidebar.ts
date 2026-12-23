@@ -1,9 +1,13 @@
-import { useEffect } from "react";
+import { type RefObject, useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type SidebarStore = {
+  /** Pinned open: takes up layout space and is remembered across reloads. */
   isOpen: boolean;
+  /** Opened by hover: floats over the page until the pointer leaves. */
+  isPeeking: boolean;
+  peek: () => void;
   toggle: () => void;
   open: () => void;
   close: () => void;
@@ -14,10 +18,13 @@ export const useSidebarStore = create<SidebarStore>()(
   persist(
     (set) => ({
       isOpen: true,
-      toggle: () => set((state) => ({ isOpen: !state.isOpen })),
-      open: () => set({ isOpen: true }),
-      close: () => set({ isOpen: false }),
-      setOpen: (next) => set({ isOpen: next }),
+      isPeeking: false,
+      peek: () => set((state) => ({ isPeeking: !state.isOpen })),
+      // While peeking, isOpen is still false, so toggling pins the sidebar open.
+      toggle: () => set((state) => ({ isOpen: !state.isOpen, isPeeking: false })),
+      open: () => set({ isOpen: true, isPeeking: false }),
+      close: () => set({ isOpen: false, isPeeking: false }),
+      setOpen: (next) => set({ isOpen: next, isPeeking: false }),
     }),
     {
       name: "pbi-agent.sidebar",
@@ -46,4 +53,46 @@ export function useSidebarShortcut() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+}
+
+// Popovers also have the dialog role, but the sidebar does not open any.
+const OPEN_LAYER_SELECTOR = ["menu", "dialog", "alertdialog"]
+  .map((role) => `[role="${role}"][data-state="open"]:not([data-slot="popover-content"])`)
+  .join(", ");
+
+/** Close a hover-opened sidebar once the pointer is outside the given bounds. */
+export function useSidebarPeekDismiss(boundsRef: RefObject<HTMLElement | null>) {
+  const isPeeking = useSidebarStore((state) => state.isPeeking);
+  useEffect(() => {
+    if (!isPeeking) return;
+
+    function dismiss() {
+      // Closing would unmount a menu or dialog that was opened from the sidebar.
+      if (document.querySelector(OPEN_LAYER_SELECTOR)) return;
+      // Closing would discard an unsaved session title.
+      if (document.querySelector("#app-sidebar [data-editing]")) return;
+      useSidebarStore.getState().close();
+    }
+
+    // Compare positions, not targets: tooltips over the sidebar are portaled to body.
+    function onPointer(event: PointerEvent) {
+      const rect = boundsRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const inside =
+        event.clientX >= rect.left && event.clientX < rect.right &&
+        event.clientY >= rect.top && event.clientY < rect.bottom;
+      if (!inside) dismiss();
+    }
+
+    const root = document.documentElement;
+    document.addEventListener("pointermove", onPointer);
+    // Entering an iframe sends no pointermove here, only pointerover.
+    document.addEventListener("pointerover", onPointer);
+    root.addEventListener("mouseleave", dismiss);
+    return () => {
+      document.removeEventListener("pointermove", onPointer);
+      document.removeEventListener("pointerover", onPointer);
+      root.removeEventListener("mouseleave", dismiss);
+    };
+  }, [isPeeking, boundsRef]);
 }

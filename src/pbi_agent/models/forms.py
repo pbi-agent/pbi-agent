@@ -193,8 +193,8 @@ class FormField(FormModel):
             raise ValueError("A KPI requires a nonempty value.")
         if self.selectable and self.kind not in ("table", "cards"):
             raise ValueError("Only tables and cards support selectable.")
-        if self.recommended is not None and self.kind != "cards":
-            raise ValueError("Only cards support recommended.")
+        if self.recommended is not None and self.kind not in ("single", "cards"):
+            raise ValueError("Only single and cards fields support recommended.")
 
     def _validate_options(self) -> None:
         if self.kind == "text" and self.options:
@@ -207,6 +207,12 @@ class FormField(FormModel):
             raise ValueError("Only single, multi and table fields require options.")
         if self.options and len(set(self.options)) != len(self.options):
             raise ValueError("Options must be unique.")
+        if (
+            self.kind == "single"
+            and self.recommended is not None
+            and self.recommended not in (self.options or [])
+        ):
+            raise ValueError("Recommended must match one of the options.")
         if self.descriptions and (
             self.kind not in ("single", "multi")
             or len(self.descriptions) != len(self.options or [])

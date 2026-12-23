@@ -61,7 +61,7 @@ class MemoryMixin(Database):
         change: MemoryChange,
         *,
         agent: bool = False,
-    ) -> int | None:
+    ) -> PersonalMemory | None:
         with self._lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
             if not agent and change.action == "settings":
@@ -96,7 +96,7 @@ class MemoryMixin(Database):
                     self._conn.execute(
                         "DELETE FROM personal_memories WHERE id=?", (old.id,)
                     )
-                    return old.id
+                    return old
             row = _new_entry(change, old, agent)
             if any(
                 m.id != row.id and m.content.casefold() == row.content.casefold()
@@ -105,7 +105,7 @@ class MemoryMixin(Database):
                 raise ValueError("Duplicate memory")
             return self._save_memory(row)
 
-    def _save_memory(self, row: PersonalMemory) -> int | None:
+    def _save_memory(self, row: PersonalMemory) -> PersonalMemory:
         cursor = self._conn.execute(
             """INSERT INTO personal_memories(id,category,content,source,pinned,created_at,updated_at)
             VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,content=excluded.content,
@@ -120,7 +120,7 @@ class MemoryMixin(Database):
                 row.updated_at,
             ),
         )
-        return row.id or cursor.lastrowid
+        return row.model_copy(update={"id": row.id or cursor.lastrowid})
 
 
 def _check_agent(change: MemoryChange, state: MemoryState) -> None:

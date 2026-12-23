@@ -65,7 +65,7 @@ For **steps**, use `"kind": "steps"` with 1–30 `items` of `title`, optional `d
 }
 ```
 
-To explain **choices**, add `descriptions` to a `single` or `multi` field, with one entry per option in the same order. Answers still contain only the option names.
+To explain **choices**, add `descriptions` to a `single` or `multi` field, with one entry per option in the same order. Answers still contain only the option names. On a `single` field, set `recommended` to one of the options to show a badge without choosing for the user.
 
 Workspace **file paths** in tables and notes open the in-app preview, for example `src/app.py` or `src/app.py:42`. A path needs a folder and a file extension. For a file at the workspace root, use `[README.md](README.md)`.
 

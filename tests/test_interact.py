@@ -577,3 +577,29 @@ def test_choice_descriptions(kind):
             form(descriptions=bad)
     with pytest.raises(ValueError):
         form(kind="text", options=None, descriptions=["A", "B"])
+
+
+def test_single_choice_recommendation():
+    field = dict(
+        id="scope",
+        kind="single",
+        label="Scope",
+        options=["Only #517", "Everything"],
+        recommended="Only #517",
+    )
+
+    def form(**changes):
+        return InteractionForm.model_validate(
+            dict(title="Scope", fields=[dict(field, **changes)])
+        )
+
+    # A recommendation is a badge, not an answer.
+    with pytest.raises(ValueError):
+        form().validate_response(FormResponse(status="submitted", values={}))
+    form().validate_response(
+        FormResponse(status="submitted", values={"scope": "Everything"})
+    )
+    with pytest.raises(ValueError, match="match one of the options"):
+        form(recommended="Nothing")
+    with pytest.raises(ValueError, match="Only single and cards"):
+        form(kind="multi")

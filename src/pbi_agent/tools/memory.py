@@ -58,6 +58,10 @@ def handle(
     if context.sub_agent_depth or "memory" in context.disabled_tool_names:
         raise ValueError("Memory unavailable")
     change = MemoryChange.model_validate(arguments)
-    memory_id = store.change_memory(change, agent=True)
+    entry = store.change_memory(change, agent=True)
+    assert entry is not None  # Only settings and clear return nothing.
+    notify = getattr(context.display, "memory_changed", None)
+    if callable(notify):
+        notify(change.action, entry.content)
     verb = {"add": "added", "update": "updated", "delete": "deleted"}[change.action]
-    return f"Memory #{memory_id} {verb}."
+    return f"Memory #{entry.id} {verb}."

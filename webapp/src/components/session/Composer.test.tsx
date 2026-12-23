@@ -2482,4 +2482,114 @@ describe("Composer paste snippets", () => {
       images: [],
     }));
   });
+
+  function pasteCard(textbox: HTMLElement, label: string) {
+    act(() => {
+      pasteText(textbox, `${label} ${"x".repeat(120)}`);
+    });
+  }
+
+  it("removes the most recent snippet on each double Escape and keeps typed text", async () => {
+    const user = userEvent.setup();
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    await user.type(textbox, "keep me");
+    pasteCard(textbox, "first");
+    pasteCard(textbox, "second");
+
+    await user.keyboard("{Escape}");
+    expect(pasteCards()).toHaveLength(2);
+    await user.keyboard("{Escape}");
+    expect(pasteCards()).toHaveLength(1);
+    expect(pasteCards()[0]).toHaveTextContent("first");
+
+    await user.keyboard("{Escape}");
+    expect(pasteCards()).toHaveLength(1);
+    await user.keyboard("{Escape}");
+    expect(pasteCards()).toHaveLength(0);
+    expect(textbox).toHaveValue("keep me");
+    expect(textbox).toHaveFocus();
+  });
+
+  it("ignores slow, interrupted and held Escape presses", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    pasteCard(textbox, "first");
+
+    fireEvent.keyDown(textbox, { key: "Escape" });
+    fireEvent.keyDown(textbox, { key: "Escape", repeat: true });
+    now.mockReturnValue(10_501);
+    fireEvent.keyDown(textbox, { key: "Escape" });
+    fireEvent.keyDown(textbox, { key: "a" });
+    fireEvent.keyDown(textbox, { key: "Escape" });
+    expect(pasteCards()).toHaveLength(1);
+
+    fireEvent.keyDown(textbox, { key: "Escape" });
+    expect(pasteCards()).toHaveLength(0);
+  });
+
+  it("does not count the Escape that closes a suggestion menu", async () => {
+    const user = userEvent.setup();
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    pasteCard(textbox, "first");
+    vi.mocked(searchSkillMentions).mockResolvedValue({
+      items: [{ name: "writer", description: "Write prose", path: ".agents/skills/writer/SKILL.md" }],
+    });
+    await user.type(textbox, "$w");
+    expect(await screen.findByRole("listbox", { name: "Skill suggestions" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}{Escape}");
+    expect(screen.queryByRole("listbox", { name: "Skill suggestions" })).not.toBeInTheDocument();
+    expect(pasteCards()).toHaveLength(1);
+    await user.keyboard("{Escape}");
+    expect(pasteCards()).toHaveLength(0);
+  });
+
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+  ] as const)("undoes snippet pastes with %s+Z, newest first, then leaves undo to the browser", (_label, modifier) => {
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    pasteCard(textbox, "first");
+    pasteCard(textbox, "second");
+
+    expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", ...modifier, shiftKey: true })).toBe(true);
+    expect(pasteCards()).toHaveLength(2);
+    expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", ...modifier })).toBe(false);
+    expect(pasteCards()).toHaveLength(1);
+    expect(pasteCards()[0]).toHaveTextContent("first");
+    expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", ...modifier })).toBe(false);
+    expect(pasteCards()).toHaveLength(0);
+    expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", ...modifier })).toBe(true);
+  });
+
+  it("matches the undo letter, not its position, except on non-Latin layouts", () => {
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    pasteCard(textbox, "first");
+
+    // AZERTY: W sits where QWERTY has Z.
+    expect(fireEvent.keyDown(textbox, { key: "w", code: "KeyZ", ctrlKey: true })).toBe(true);
+    expect(pasteCards()).toHaveLength(1);
+    expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyW", ctrlKey: true })).toBe(false);
+    expect(pasteCards()).toHaveLength(0);
+
+    pasteCard(textbox, "second");
+    expect(fireEvent.keyDown(textbox, { key: "я", code: "KeyZ", ctrlKey: true })).toBe(false);
+    expect(pasteCards()).toHaveLength(0);
+  });
+
+  it("leaves undo to the browser once the text changed after the paste", async () => {
+    const user = userEvent.setup();
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    pasteCard(textbox, "first");
+    await user.type(textbox, "a{Backspace}");
+
+    expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", ctrlKey: true })).toBe(true);
+    expect(pasteCards()).toHaveLength(1);
+  });
 });

@@ -8,12 +8,14 @@ import { useSidebarShortcut } from "../hooks/useSidebar";
 import { SessionAttentionContext, useSessionAttention } from "../hooks/useSessionAttention";
 import { useTaskEvents } from "../hooks/useTaskEvents";
 import { AskUserNotificationEffects } from "./notifications/AskUserNotificationEffects";
+import { showMemoryToast } from "./notifications/memoryToast";
 import { SessionEndedNotificationEffects } from "./notifications/SessionEndedNotificationEffects";
 import { SessionFinishedNotificationEffects } from "./notifications/SessionFinishedNotificationEffects";
 import { LoadingSpinner } from "./shared/LoadingSpinner";
 import { OnboardingModal } from "./OnboardingModal";
 import { AppSidebarLayout } from "./AppSidebar";
 import { Alert, AlertDescription } from "./ui/alert";
+import { Toaster } from "./ui/sonner";
 
 const SessionPage = lazy(() =>
   import("./session/SessionPage").then((m) => ({ default: m.SessionPage })),
@@ -55,6 +57,7 @@ export function AppShell() {
     bootstrap?.workspace_key,
     handleWorkspaceSwitched,
     onTurnActivity,
+    showMemoryToast,
   );
 
   const requiresOnboarding = configBootstrap
@@ -77,6 +80,8 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+      {/* Clear of the top bar controls and the composer. */}
+      <Toaster closeButton position="top-right" offset={{ top: 60 }} mobileOffset={{ top: 60 }} />
       <AskUserNotificationEffects />
       <SessionFinishedNotificationEffects />
       <SessionEndedNotificationEffects

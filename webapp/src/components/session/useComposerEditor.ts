@@ -21,6 +21,7 @@ import { useComposerHistory } from "./useComposerHistory";
 import { useComposerDictation } from "./useComposerDictation";
 import { useComposerImages } from "./useComposerImages";
 import { useComposerSuggestions } from "./useComposerSuggestions";
+import { usePasteSnippetKeys } from "./usePasteSnippetKeys";
 
 const PLAIN_PASTE_WINDOW_MS = 1000;
 export const DRAFT_CONFLICT = "Clear the current draft before starting another command.";
@@ -59,6 +60,9 @@ export function useComposerEditor({
 
   const images = useComposerImages(supportsImageInputs, textareaRef, setAttachmentMessage);
   const { pendingImages, appendFiles } = images;
+  const { addPasteSnippet, handlePasteSnippetKey } = usePasteSnippetKeys(
+    pasteSnippets, setPasteSnippets, input, pendingImages, replySnippets,
+  );
 
   const autoResize = useCallback(() => {
     const el = textareaRef.current;
@@ -262,10 +266,7 @@ export function useComposerEditor({
         const text = event.clipboardData.getData("text/plain");
         if (!shouldConvertPaste(text, getPasteSnippetLimit())) return;
         event.preventDefault();
-        setPasteSnippets((current) => [
-          ...current,
-          { id: `paste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, content: text },
-        ]);
+        addPasteSnippet(text);
         setAttachmentMessage(null);
         return;
       }
@@ -276,7 +277,7 @@ export function useComposerEditor({
       }
       appendFiles(clipboardImages, "clipboard");
     },
-    [appendFiles, isShellMode],
+    [addPasteSnippet, appendFiles, isShellMode],
   );
 
   return {
@@ -284,7 +285,7 @@ export function useComposerEditor({
     replySnippets, setReplySnippets, pasteSnippets, setPasteSnippets, hasSnippets,
     attachmentMessage, setAttachmentMessage, buildMessageText, images, suggestions,
     syncCursor, syncHighlightScroll, autoResize, applyInputState, resetHistoryBrowsing,
-    handleHistoryKey, trackPlainPaste, handleTextareaPaste, composerActions, composerInputAvailable,
+    handleHistoryKey, handlePasteSnippetKey, trackPlainPaste, handleTextareaPaste, composerActions, composerInputAvailable,
     dictationState, toggleDictation, getDictationFrequencyData, recording, dictationUnavailableReason,
   };
 }

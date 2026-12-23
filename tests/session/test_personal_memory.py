@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from pydantic import ValidationError
@@ -110,6 +111,21 @@ def test_capacity_and_validation():
 def handle(args, context):
     with SessionStore() as store:
         return memory_handle(args, context, store=store)
+
+
+def test_display_hears_about_successful_changes_only():
+    display = Mock()
+    context = ToolContext(display=display)
+    handle({"action": "add", "content": "Prefers  Go."}, context)
+    handle({"action": "update", "id": 1, "content": "Prefers Rust."}, context)
+    handle({"action": "delete", "id": 1}, context)
+    with pytest.raises(ValueError, match="Invalid memory ID"):
+        handle({"action": "delete", "id": 1}, context)
+    assert [call.args for call in display.memory_changed.call_args_list] == [
+        ("add", "Prefers Go."),
+        ("update", "Prefers Rust."),
+        ("delete", "Prefers Rust."),
+    ]
 
 
 def test_runtime_catalog_limits_memory_to_main_sessions(tmp_path):

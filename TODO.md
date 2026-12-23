@@ -1,5 +1,4 @@
-- [x] #517 Global session sidebar, grouping, switching and independent review.
-- [x] #517 Tooltip, shorter grouping labels and collapsible sections.
-- [x] #517 Compact folder headings with trailing chevrons.
-- [x] #517 Today and Yesterday date headings.
-- [x] #517 Limit sidebar to 50 sessions and load more on demand.
+- [x] #522: in-app toast when the agent uses the `memory` tool.
+- [x] #522: tests, checks and browser verification.
+- [x] #522: independent review and fixes.
+- [ ] #522: ship after approval.

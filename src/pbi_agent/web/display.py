@@ -334,6 +334,9 @@ class WebDisplay(_EventDisplayBase):
     def direct_shell_command_active(self) -> bool:
         return self._direct_shell_command.is_set()
 
+    def memory_changed(self, action: str, content: str) -> None:
+        self._publish("memory_changed", {"action": action, "content": content})
+
     def assistant_turn_active(self) -> bool:
         return self._assistant_active
 

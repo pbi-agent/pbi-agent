@@ -135,6 +135,25 @@ describe("useTaskEvents", () => {
     expect(result.current).toEqual([]);
   });
 
+  it("announces fresh memory changes once and refreshes saved memories", () => {
+    const onMemoryChanged = vi.fn();
+    const queryClient = new QueryClient();
+    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries");
+    renderHook(() => useTaskEvents("workspace", undefined, undefined, onMemoryChanged), {
+      wrapper: createWrapper(queryClient),
+    });
+    const source = MockEventSource.instances[0];
+    const event = { type: "memory_changed", payload: { action: "add", content: "Prefers Go." } };
+    act(() => {
+      emitAppEvent(source, { ...event, seq: 1, created_at: "2026-05-02T11:59:59.000Z" });
+      emitAppEvent(source, { ...event, seq: 2 });
+      emitAppEvent(source, { ...event, seq: 2 });
+    });
+    expect(onMemoryChanged).toHaveBeenCalledTimes(1);
+    expect(onMemoryChanged).toHaveBeenCalledWith(expect.objectContaining({ ...event, seq: 2 }));
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["personal-memory"] });
+  });
+
   it("returns fresh live-session lifecycle events for notification effects", () => {
     const queryClient = new QueryClient();
 
@@ -259,6 +278,7 @@ describe("useTaskEvents", () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["bootstrap"] });
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["dashboard-stats"] });
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["dashboard-runs"] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["personal-memory"] });
 
     vi.advanceTimersByTime(1000);
 
@@ -299,6 +319,7 @@ describe("useTaskEvents", () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["bootstrap"] });
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["dashboard-stats"] });
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["dashboard-runs"] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["personal-memory"] });
 
     source.onerror?.();
     vi.advanceTimersByTime(1000);

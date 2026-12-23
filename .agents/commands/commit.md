@@ -13,11 +13,13 @@ Invoking this command authorizes every step below. Do not ask for confirmation b
 
 1. **Commit**
    - Run `git status --short --branch`, `git fetch origin`, then `git rev-list --oneline origin/master..master`.
-   - If local `master` has unpushed commits, follow scope given for them: ship in PR (branch from `master`) or exclude (branch from `origin/master`). No scope given: stop.
-   - If on `master`, create branch first (`git switch -c <type>/<short-name>`; append `origin/master` to exclude unpushed commits).
+   - If local `master` has unpushed commits, follow scope given for them: ship all in PR (branch from `master`), exclude all, or ship some (both branch from `origin/master`).
+   - No scope given: inspect them first (`git log --stat origin/master..master`, diffs, known failures in `MEMORY.md`), then ask and wait. Current task ships either way, so ask only which unpushed work joins it. Group commits by purpose, one independent choice per group, named by effect. State hashes, known failures and any fix needed. Say that work left out stays on local `master`.
+   - If on `master`, create branch first (`git switch -c <type>/<short-name>`; append `origin/master` to exclude some or all unpushed commits).
    - Stage task-scoped paths explicitly (`git add <path> ...`). Never `git add .` unless every changed path is task-scoped.
    - Run `git diff --cached --check`, then commit with concise imperative message summarizing staged diff.
    - If issue provided (step 7), reference it in commit and PR body: `Closes #<n>` if change fully resolves it, else `Refs #<n>`.
+   - Shipping some unpushed commits: after task commit, `git cherry-pick <sha> ...` approved ones, oldest first. On conflict, `git cherry-pick --abort`, report, stop.
 
 2. **Push**
    - `git push -u origin HEAD`
@@ -48,7 +50,7 @@ Invoking this command authorizes every step below. Do not ask for confirmation b
 
 ## Stop conditions
 
-Stop and report if: no task-scoped changes, unrelated changes cannot be separated, merge/rebase in progress, local `master` has unpushed commits with no scope given, PR checks fail, diff contains secrets or accidental artifacts, or any command fails (CI included).
+Stop and report if: no task-scoped changes, unrelated changes cannot be separated, merge/rebase in progress, local `master` has unpushed commits and scope question goes unanswered, PR checks fail, diff contains secrets or accidental artifacts, or any command fails (CI included).
 
 ## Final response
 

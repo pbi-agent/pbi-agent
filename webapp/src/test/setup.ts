@@ -47,6 +47,20 @@ if (!("releasePointerCapture" in HTMLElement.prototype)) {
     value: () => {},
   });
 }
+// Sonner's toaster reads the system theme when it mounts.
+if (typeof window.matchMedia !== "function") {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  });
+}
+
 if (!("scrollIntoView" in Element.prototype)) {
   Object.defineProperty(Element.prototype, "scrollIntoView", {
     configurable: true,
