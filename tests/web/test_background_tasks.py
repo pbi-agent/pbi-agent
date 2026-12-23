@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import threading
 import time
+from dataclasses import replace
 from unittest.mock import patch
 
 import pytest
@@ -76,6 +77,47 @@ def test_turn_activity_waits_for_background_wake(monkeypatch, tmp_path) -> None:
         emit("processing_state", active=True)
         manager._finalize_live_session_locked(live)
         assert updates() == ["running", "completed", "running", "completed"]
+
+
+def test_background_wake_keeps_session_model_tools_and_history(
+    monkeypatch, tmp_path
+) -> None:
+    """Any other setting changes the prompt prefix, so the cache would be lost."""
+    from pbi_agent.tools.background_tasks import BackgroundTask
+
+    monkeypatch.chdir(tmp_path)
+    app = create_app(_settings())
+    with TestClient(app):
+        manager = app.state.manager
+        with patch("pbi_agent.web.session.live_sessions.threading.Thread"):
+            live_id = manager.create_live_session()["live_session_id"]
+        live = manager._live_sessions[live_id]
+        live.status = "running"
+        manager.submit_session_input(
+            live_id, text="Start", interactive_mode=True, include_tool_history=True
+        )
+        # The session runs on a profile that is not the default one.
+        live.runtime = replace(live.runtime, profile_id="session-profile")
+        live.snapshot.input_enabled = True
+        live.snapshot.processing = None
+        with patch.object(manager, "submit_session_input") as submit:
+            manager._deliver_background_result(
+                live_id,
+                BackgroundTask(
+                    "bg",
+                    "echo done",
+                    str(tmp_path),
+                    None,
+                    1000,
+                    time.time(),
+                    status="completed",
+                    exit_code=0,
+                ),
+            )
+        settings = submit.call_args.kwargs
+        assert settings["profile_id"] == "session-profile"
+        assert settings["interactive_mode"] is True
+        assert settings["include_tool_history"] is True
 
 
 def test_background_task_result_wakes_idle_session(monkeypatch, tmp_path) -> None:

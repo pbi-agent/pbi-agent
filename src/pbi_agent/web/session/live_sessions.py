@@ -267,6 +267,9 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 interactive_mode=interactive_mode,
                 include_tool_history=include_tool_history,
             )
+        # A background result wakes the session with these same settings.
+        live_session.interactive_mode = interactive_mode
+        live_session.include_tool_history = include_tool_history
         command_profile_id = self._command_profile_id_for_submission(
             text,
         )

@@ -45,6 +45,8 @@ class SessionLoop:
         )
         self.session_start_hook_sent = False
         self.session_start_hook_context: str | None = None
+        # The current session's system prompt, unchanged from its first turn.
+        self.system_prompt: str | None = None
         self.session_usage = self._reset_session(self.current_runtime)
         rt._bind_session(self.display, self.session_id)
         self.had_tool_errors = False
@@ -82,7 +84,7 @@ class SessionLoop:
 
     def run(self) -> int:
         while not self.should_exit:
-            self.provider_system_prompt = rt.get_system_prompt(
+            provider_system_prompt = self.system_prompt or rt.get_system_prompt(
                 settings=self.current_runtime.settings,
                 excluded_tools=self._turn_excluded_tools(interactive_mode=False),
                 cwd=self.workspace,
@@ -91,7 +93,7 @@ class SessionLoop:
             )
             with rt._open_runtime_provider(
                 self.current_runtime.settings,
-                system_prompt=self.provider_system_prompt,
+                system_prompt=provider_system_prompt,
                 memory_store=self.store,
                 excluded_tools=self._turn_excluded_tools(interactive_mode=False),
                 tool_availability_overridden=(
@@ -180,6 +182,7 @@ class SessionLoop:
                 )
                 self.had_tool_errors = False
                 self.session_id = None
+                self.system_prompt = None
                 self.title_set = False
                 self.provider_history_include_tool_history = None
                 self.session_start_hook_sent = False
@@ -195,6 +198,7 @@ class SessionLoop:
                 )
                 self.had_tool_errors = False
                 self.session_id = None
+                self.system_prompt = None
                 self.title_set = False
                 if self.store:
                     self.session_id = resume_id
@@ -262,7 +266,7 @@ class SessionLoop:
             results = rt.init_workspace_files(
                 workspace=self.workspace, force=init_force
             )
-            self.provider_system_prompt = rt._reload_provider_initialization(
+            rt._reload_provider_initialization(
                 provider,
                 self.workspace,
                 workspace_directory_key=self.workspace_directory_key,
@@ -273,7 +277,11 @@ class SessionLoop:
             self._render_temporary_command_markdown(rt.format_init_results(results))
             return True
         if normalized_command == rt.RELOAD_COMMAND:
-            self.provider_system_prompt = rt._reload_provider_initialization(
+            # The only way to change the prompt of a session that has started.
+            self.system_prompt = None
+            if self.store is not None and self.session_id is not None:
+                self.store.clear_session_prompt(self.session_id)
+            rt._reload_provider_initialization(
                 provider,
                 self.workspace,
                 workspace_directory_key=self.workspace_directory_key,
@@ -284,6 +292,7 @@ class SessionLoop:
             self._render_temporary_command_markdown(
                 "Reloaded workspace instructions, project rules, skills, "
                 "sub-agents, tool definitions, and file mention cache. "
+                "The next message uses a new system prompt and is not cached. "
                 "MCP servers are not reloaded; restart the session after "
                 "changing MCP config."
             )
@@ -366,6 +375,24 @@ class SessionLoop:
             )
             self.title_set = True
 
+    def ensure_system_prompt(
+        self, settings: rt.Settings, excluded_tools: set[str], personal_memory: str
+    ) -> str:
+        if self.system_prompt is None:
+            self.system_prompt = rt.session_system_prompt(
+                self.store,
+                self.session_id,
+                lambda: rt.get_system_prompt(
+                    personal_memory=personal_memory,
+                    settings=settings,
+                    excluded_tools=excluded_tools,
+                    cwd=self.workspace,
+                    workspace_directory_key=self.workspace_directory_key,
+                    chat_interface=True,
+                ),
+            )
+        return self.system_prompt
+
 
 class _SessionTurn:
     def __init__(
@@ -395,37 +422,6 @@ class _SessionTurn:
         personal_memory = rt.memory.turn_memory(
             self.session.store, self.turn_excluded_tools
         )
-        self.turn_instructions: str | None = None
-        if (
-            personal_memory
-            or explicit_skill_names
-            or self.explicit_agent_names
-            or self.item.interactive_mode
-            or self.turn_settings != self.session.current_runtime.settings
-            or (
-                active_command is not None
-                and (
-                    active_command.skills is not None
-                    or active_command.sub_agents is not None
-                )
-            )
-        ):
-            self.turn_instructions = rt.get_system_prompt(
-                personal_memory=personal_memory,
-                settings=self.turn_settings,
-                excluded_tools=self.turn_excluded_tools,
-                cwd=self.session.workspace,
-                explicit_skill_names=explicit_skill_names,
-                visible_skill_names=active_command.skills if active_command else None,
-                explicit_agent_names=self.explicit_agent_names,
-                visible_agent_names=(
-                    self.active_command.sub_agents
-                    if self.active_command is not None
-                    else None
-                ),
-                workspace_directory_key=self.session.workspace_directory_key,
-                chat_interface=True,
-            )
         self.turn_input = rt._build_user_turn_input(
             text=self.user_input,
             image_paths=self.item.image_paths,
@@ -435,6 +431,19 @@ class _SessionTurn:
         )
         self.turn_history_text = rt._user_turn_history_text(self.turn_input)
         session.ensure_session(self.turn_input, self.turn_settings)
+        self.system_prompt = session.ensure_system_prompt(
+            self.turn_settings, self.turn_excluded_tools, personal_memory
+        )
+        self.prompt_context = rt.turn_catalog(
+            self.system_prompt,
+            settings=self.turn_settings,
+            excluded_tools=self.turn_excluded_tools,
+            workspace=session.workspace,
+            directory_key=session.workspace_directory_key,
+            command=active_command,
+            skill_names=explicit_skill_names,
+            agent_names=self.explicit_agent_names,
+        )
 
     def run(self) -> None:
         turn_start = rt.time.monotonic()
@@ -469,13 +478,6 @@ class _SessionTurn:
             tracer=self.turn_tracer,
         )
         self.hook_coordinator = rt.SessionHookCoordinator(self.hook_runtime)
-        if self.session.session_start_hook_context:
-            self.turn_instructions = rt._append_hook_context_with_system_prompt(
-                self.turn_instructions,
-                self.session.session_start_hook_context,
-                self.session.provider_system_prompt,
-            )
-            self.session.session_start_hook_context = None
         self.session.display.assistant_start()
         self.user_message_id: int | None = None
         self.turn_provider = self.provider
@@ -530,7 +532,7 @@ class _SessionTurn:
             self.turn_provider = turn_provider_stack.enter_context(
                 rt._open_runtime_provider(
                     self.turn_settings,
-                    system_prompt=self.turn_instructions,
+                    system_prompt=self.system_prompt,
                     memory_store=self.session.store,
                     excluded_tools=self.turn_excluded_tools,
                     tool_availability_overridden=(
@@ -614,11 +616,14 @@ class _SessionTurn:
             )
             self.session.display.assistant_stop()
             return False
-        self.turn_instructions = rt._append_hook_context_with_system_prompt(
-            self.turn_instructions,
+        for hook_context in (
+            self.session.session_start_hook_context,
             prompt_hook.context_text,
-            self.session.provider_system_prompt,
-        )
+        ):
+            self.prompt_context = (
+                rt._append_hook_context(self.prompt_context, hook_context) or ""
+            )
+        self.session.session_start_hook_context = None
         self.user_message_id = rt._add_message(
             self.session.store,
             self.session.session_id,
@@ -627,6 +632,13 @@ class _SessionTurn:
             self.turn_history_text,
             file_paths=self.item.file_paths,
             image_attachments=self.item.image_attachments,
+        )
+        rt.save_prompt_context(
+            self.session.store, self.user_message_id, self.prompt_context
+        )
+        self.turn_input = rt.replace(
+            self.turn_input,
+            text=rt.with_prompt_context(self.turn_input.text, self.prompt_context),
         )
         rt._publish_persisted_message(
             self.session.display,
@@ -645,7 +657,7 @@ class _SessionTurn:
             provider=self.turn_provider,
             user_input=self.turn_input,
             session_id=self.session.session_id,
-            instructions=self.turn_instructions,
+            instructions=self.system_prompt,
             display=self.session.display,
             session_usage=self.session.session_usage,
             turn_usage=self.turn_usage,
@@ -666,7 +678,7 @@ class _SessionTurn:
             store=self.session.store,
             session_id=self.session.session_id,
             current_user_turn_text=self.turn_history_text,
-            instructions=self.turn_instructions,
+            instructions=self.system_prompt,
             tracer=self.turn_tracer,
             hook_runtime=self.hook_runtime,
             current_turn_tool_exchanges=[],
@@ -687,7 +699,7 @@ class _SessionTurn:
                 turn_usage=self.turn_usage,
                 store=self.session.store,
                 session_id=self.session.session_id,
-                instructions=self.turn_instructions,
+                instructions=self.system_prompt,
                 tracer=self.turn_tracer,
                 current_user_turn_text=self.turn_history_text,
                 run_tool_iterations=rt._run_tool_iterations,

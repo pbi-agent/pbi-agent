@@ -118,6 +118,11 @@ class Database:
                 "ALTER TABLE messages "
                 "ADD COLUMN image_attachments_json TEXT NOT NULL DEFAULT '[]'"
             )
+        if "prompt_context" not in message_columns:
+            self._conn.execute(
+                "ALTER TABLE messages "
+                "ADD COLUMN prompt_context TEXT NOT NULL DEFAULT ''"
+            )
 
         run_session_columns = {
             row["name"]

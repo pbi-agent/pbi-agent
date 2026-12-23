@@ -29,6 +29,12 @@ from pbi_agent.agent.session.background import (
 from pbi_agent.agent.session.hooks import (
     SessionHookCoordinator,
 )
+from pbi_agent.agent.session.session_prompt import (
+    save_prompt_context,
+    session_system_prompt,
+    turn_catalog,
+    with_prompt_context,
+)
 from pbi_agent.agent.session.shared import (
     INTERACTIVE_ONLY_TOOLS,
     SUB_AGENT_MAX_ELAPSED_SECONDS,
@@ -186,18 +192,6 @@ _build_parent_context_snapshot = _subagents.build_parent_context_snapshot
 _build_sub_agent_initial_message = _subagents.build_sub_agent_initial_message
 
 
-def _append_hook_context_with_system_prompt(
-    instructions: str | None,
-    context_text: str | None,
-    system_prompt: str,
-) -> str | None:
-    if not context_text:
-        return instructions
-    if instructions is None:
-        instructions = system_prompt
-    return _append_hook_context(instructions, context_text)
-
-
 def run_single_turn(
     prompt: str,
     settings: Settings | ResolvedRuntime,
@@ -223,9 +217,6 @@ def run_single_turn(
     if active_command is not None:
         runtime = _runtime_for_active_command(runtime, active_command)
         settings = runtime.settings
-    active_command_skill_names = (
-        active_command.skills if active_command is not None else None
-    )
     active_command_sub_agent_names = (
         active_command.sub_agents if active_command is not None else None
     )
@@ -287,16 +278,26 @@ def run_single_turn(
         tracer=tracer,
     )
     try:
-        system_prompt = get_system_prompt(
-            personal_memory=personal_memory,
+        system_prompt = session_system_prompt(
+            store,
+            session_id,
+            lambda: get_system_prompt(
+                personal_memory=personal_memory,
+                settings=settings,
+                excluded_tools=INTERACTIVE_ONLY_TOOLS,
+                cwd=workspace,
+                workspace_directory_key=workspace_directory_key,
+            ),
+        )
+        prompt_context = turn_catalog(
+            system_prompt,
             settings=settings,
-            excluded_tools=INTERACTIVE_ONLY_TOOLS,
-            cwd=workspace,
-            explicit_skill_names=explicit_skill_names,
-            visible_skill_names=active_command_skill_names,
-            visible_agent_names=active_command_sub_agent_names,
-            explicit_agent_names=explicit_agent_names,
-            workspace_directory_key=workspace_directory_key,
+            excluded_tools=exclusions,
+            workspace=workspace,
+            directory_key=workspace_directory_key,
+            command=active_command,
+            skill_names=explicit_skill_names,
+            agent_names=explicit_agent_names,
         )
         with (
             _open_runtime_provider(
@@ -326,6 +327,7 @@ def run_single_turn(
                 tracer=tracer,
                 hook_runtime=hook_runtime,
                 system_prompt=system_prompt,
+                prompt_context=prompt_context,
                 prompt_text=prompt_text,
                 user_input=user_input,
                 user_turn_history_text=user_turn_history_text,
@@ -361,6 +363,7 @@ def _execute_single_turn(
     tracer: RunTracer,
     hook_runtime: HookRuntime,
     system_prompt: str,
+    prompt_context: str,
     prompt_text: str,
     user_input: UserTurnInput,
     user_turn_history_text: str,
@@ -374,11 +377,6 @@ def _execute_single_turn(
     session_start_context = hook_coordinator.run_session_start(
         reason="resume" if resume_session_id else "startup",
         tracer=tracer,
-    )
-    turn_instructions = _append_hook_context_with_system_prompt(
-        None,
-        session_start_context,
-        system_prompt,
     )
     _resume_session(
         provider=provider,
@@ -409,12 +407,10 @@ def _execute_single_turn(
             tool_errors=True,
             session_id=session_id,
         )
-    turn_instructions = _append_hook_context_with_system_prompt(
-        turn_instructions,
-        prompt_hook.context_text,
-        system_prompt,
-    )
-    if persisted_user_message_id is None:
+    for hook_context in (session_start_context, prompt_hook.context_text):
+        prompt_context = _append_hook_context(prompt_context, hook_context) or ""
+    user_message_id = persisted_user_message_id
+    if user_message_id is None:
         user_message_id = _add_message(
             store,
             session_id,
@@ -423,6 +419,10 @@ def _execute_single_turn(
             user_turn_history_text,
         )
         _publish_persisted_message(display, store, user_message_id)
+    save_prompt_context(store, user_message_id, prompt_context)
+    user_input = replace(
+        user_input, text=with_prompt_context(user_input.text, prompt_context)
+    )
     tracer.log_event(
         "agent_step_start",
         metadata={"step": "initial_model_request"},
@@ -431,7 +431,7 @@ def _execute_single_turn(
         provider=provider,
         user_input=user_input,
         session_id=session_id,
-        instructions=turn_instructions,
+        instructions=system_prompt,
         display=display,
         session_usage=session_usage,
         turn_usage=turn_usage,
@@ -451,7 +451,7 @@ def _execute_single_turn(
         store=store,
         session_id=session_id,
         current_user_turn_text=user_turn_history_text,
-        instructions=turn_instructions,
+        instructions=system_prompt,
         tracer=tracer,
         hook_runtime=hook_runtime,
         current_turn_tool_exchanges=[],
@@ -466,7 +466,7 @@ def _execute_single_turn(
         turn_usage=turn_usage,
         tracer=tracer,
         session_id=session_id,
-        instructions=turn_instructions,
+        instructions=system_prompt,
         max_workers=settings.max_tool_workers,
         store=store,
         current_user_turn_text=user_turn_history_text,
@@ -485,7 +485,7 @@ def _execute_single_turn(
             turn_usage=turn_usage,
             store=store,
             session_id=session_id,
-            instructions=turn_instructions,
+            instructions=system_prompt,
             tracer=tracer,
             current_user_turn_text=user_turn_history_text,
             run_tool_iterations=_run_tool_iterations,

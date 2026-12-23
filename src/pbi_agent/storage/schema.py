@@ -35,6 +35,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
 );
+-- The exact system prompt a session started with. Kept out of ``sessions`` so
+-- that listing sessions does not load it.
+CREATE TABLE IF NOT EXISTS session_prompts (
+    session_id    TEXT PRIMARY KEY,
+    system_prompt TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_sessions_directory ON sessions(directory);
 CREATE INDEX IF NOT EXISTS idx_sessions_updated_at ON sessions(updated_at DESC);
 
@@ -48,6 +54,7 @@ CREATE TABLE IF NOT EXISTS messages (
     file_paths_json        TEXT NOT NULL DEFAULT '[]',
     image_attachments_json TEXT NOT NULL DEFAULT '[]',
     is_local_command       INTEGER NOT NULL DEFAULT 0,
+    prompt_context         TEXT NOT NULL DEFAULT '',
     created_at             TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session_id ON messages(session_id, id);

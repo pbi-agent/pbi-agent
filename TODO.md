@@ -6,3 +6,6 @@
 - [x] Keep text written beside tool calls, and original arguments, when history is rebuilt.
 - [ ] Deleting a session leaves its tool images until the retention cleanup (user chose not to do it now).
 - [x] Validate Anthropic prompt caching live on Haiku 5.5 and replay turns with their thinking.
+- [x] Check ChatGPT prompt cache reuse live and against Codex; keep profile, tools and history when a background result wakes a session.
+- [x] Keep one system prompt per session; move hook, skill, command and agent additions into the message.
+- [x] Send the Copilot GPT system prompt as a developer message so that it is cached.

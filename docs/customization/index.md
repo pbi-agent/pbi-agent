@@ -46,7 +46,7 @@ delegates, and command prompt blocks it needs.
 
 ## When changes take effect
 
-New one-shot runs and newly created sessions read customization files when their
-provider starts. A live session keeps its provider open between turns, so edits
-to workspace files are not applied until you run [`/reload`](/customization/reload)
-or restart the session.
+New sessions read customization files on their first message. A session then keeps
+the same system prompt, so later edits are not applied until you run
+[`/reload`](/customization/reload) or start a new session. Skills, commands and
+sub-agents you name in a message still work if they were added later.

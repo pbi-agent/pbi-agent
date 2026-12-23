@@ -231,6 +231,7 @@ class LiveSessionState:
     bound_session_id: str | None
     created_at: str
     include_tool_history: bool = False
+    interactive_mode: bool = False
     kind: str = "session"
     task_id: str | None = None
     project_dir: str = "."

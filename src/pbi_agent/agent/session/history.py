@@ -15,6 +15,7 @@ from pbi_agent.agent.session.history_images import (
     restore_tool_images,
     tool_image_ids,
 )
+from pbi_agent.agent.session.session_prompt import message_as_sent
 from pbi_agent.agent.session.shared import (
     OPENAI_RESPONSES_HISTORY_FORMAT,
     PROVIDER_INPUT_HISTORY_ITEM,
@@ -375,7 +376,7 @@ def _messages_for_provider_restore(
         ]
     while restored and restored[-1].role == "user" and not preserve_trailing_user:
         restored.pop()
-    return restored
+    return [message_as_sent(message) for message in restored]
 
 
 def _history_items_for_provider_restore(

@@ -45,6 +45,7 @@ def _message_record_from_row(row: sqlite3.Row) -> MessageRecord:
             data.get("image_attachments_json")
         ),
         is_local_command=bool(data["is_local_command"]),
+        prompt_context=data["prompt_context"],
         created_at=data["created_at"],
     )
 
@@ -83,6 +84,14 @@ class MessagesMixin(Database):
             )
             self._conn.commit()
         return cursor.lastrowid  # type: ignore[return-value]
+
+    def set_message_prompt_context(self, message_id: int, context: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE messages SET prompt_context = ? WHERE id = ?",
+                (context, message_id),
+            )
+            self._conn.commit()
 
     def delete_message(self, message_id: int) -> bool:
         with self._lock:
