@@ -1,5 +1,1 @@
-- [x] #517 Global session sidebar, grouping, switching and independent review.
-- [x] #517 Tooltip, shorter grouping labels and collapsible sections.
-- [x] #517 Compact folder headings with trailing chevrons.
-- [x] #517 Today and Yesterday date headings.
-- [x] #517 Limit sidebar to 50 sessions and load more on demand.
+- [x] Release v0.75.0: #521 merged, tag, notes and PyPI upload verified.

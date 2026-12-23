@@ -73,3 +73,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - #517: Local Today/Yesterday headings refresh at midnight without changing group keys. LA and Tokyo rollover tests, lint, typecheck, build and diff gate passed.
 - #517: Sidebar and search page 50 sessions at a time with Load more and API offsets. 1,215 frontend and 91 focused Python tests, static checks, build and both quality gates passed.
 - Shipping #517 with the approved prompt and new-task commits: aligned prompt assertion with plain CLI wording; 70 prompt tests passed.
+- v0.75.0 (#521) published to PyPI and GitHub, tag and notes verified. Local suites and CI passed; run 51366766815 succeeded after intermittent AppSessionsContextPanel.test.tsx:125 failure on first release run.
