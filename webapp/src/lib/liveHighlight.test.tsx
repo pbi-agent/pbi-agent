@@ -1,0 +1,45 @@
+import { act, render, waitFor } from "@testing-library/react";
+import { codeToHtml } from "shiki";
+import { expect, it } from "vitest";
+import { CodeBlock } from "@/components/ui/code-block";
+
+const CODE = "/* open\n\nstill open */\nconst s = `a\n${1 + 2}\nb`;\n\nfoo(s)";
+const styles = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>(".line")].map(line =>
+  [...line.querySelectorAll<HTMLElement>("span")].flatMap(token =>
+    [...(token.textContent ?? "")].filter(char => char.trim())
+      .map(char => `${char}${token.style.getPropertyValue("--shiki-light").toLowerCase()}`)));
+
+it("matches a full highlight at the end of a stream and keeps finished lines mounted", async () => {
+  const block = (value: string) => <CodeBlock live language="ts" value={value} />;
+  const { container, rerender } = render(block(CODE.slice(0, 12)));
+  await waitFor(() => expect(container.querySelector("[data-code-block='live']")).not.toBeNull());
+  const first = container.querySelector(".line");
+  for (let end = 13; end <= CODE.length; end++) {
+    rerender(block(CODE.slice(0, end)));
+    expect(container.textContent).toBe(CODE.slice(0, end));
+  }
+  expect(container.querySelector(".line")).toBe(first);
+  const expected = document.createElement("div");
+  expected.innerHTML = await codeToHtml(CODE, {
+    lang: "ts", themes: { light: "github-light", dark: "github-dark" }, defaultColor: false,
+  });
+  expect(styles(container)).toEqual(styles(expected));
+});
+
+it("catches up on long code in steps and always shows all of it", async () => {
+  const value = Array.from({ length: 900 }, (_, index) => `foo(${index});`).join("\n");
+  const { container } = render(<CodeBlock live language="ts" value={value} />);
+  expect(container.textContent).toBe(value);
+  await waitFor(() => expect(container.querySelectorAll(".line")).toHaveLength(900));
+  expect(container.textContent).toBe(value);
+});
+
+it("keeps unknown languages and replaced values readable", async () => {
+  const { container, rerender } = render(<CodeBlock live language="nope" value="a b" />);
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  expect(container.querySelector("[data-code-block='plain']")).toHaveTextContent("a b");
+  rerender(<CodeBlock live language="ts" value={"let a;\nlet b;"} />);
+  await waitFor(() => expect(container.querySelectorAll(".line")).toHaveLength(2));
+  rerender(<CodeBlock live language="ts" value="new" />);
+  expect(container.textContent).toBe("new");
+});

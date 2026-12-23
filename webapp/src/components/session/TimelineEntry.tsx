@@ -1,5 +1,4 @@
 import { createContext, memo, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
-import remend, { type RemendOptions } from "remend";
 import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
 import type { ImageAttachment, TimelineItem, TimelineMessageItem } from "../../types";
 import { Button } from "../ui/button";
@@ -13,7 +12,8 @@ import { SessionActionsContext } from "./sessionActions";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { sourceKey, type TurnEvidence } from "./turnEvidence";
 import { AnswerEvidence, SourcePreview } from "./AnswerEvidence";
-import { AnswerFence, AnswerSource } from "./AnswerFence";
+import { AnswerFence, AnswerStreaming } from "./AnswerFence";
+import { mendPreview } from "@/lib/markdownPreview";
 import { MarkdownContent, MarkdownLink } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
 import { parsePasteMessage } from "../../lib/pasteSnippets";
@@ -335,30 +335,6 @@ function TurnActions({ item, entryRole, onForkMessage }: {
   ) : null;
 }
 
-const PREVIEW_REPAIR: RemendOptions = {
-  linkMode: "text-only",
-  // Would hide everything after a literal `<x` until a `>` arrives.
-  htmlTags: false,
-  katex: false,
-  pendingInlineMarkers: true,
-  // Link repair also emits image placeholders; hold images back until complete.
-  handlers: [{
-    name: "pending-image",
-    priority: 25,
-    handle: text => text.replace(/!\[(?:(?!!\[)[\s\S])*\]\(streamdown:incomplete-image\)$/, ""),
-  }],
-};
-
-// Mend only the trailing prose block. Never synthesize a fence closer or alter
-// code, including indented code, or the offsets of the source before it.
-function mendPreview(source: string) {
-  if (/```|~~~/.test(source)) return source;
-  const head = /^[\s\S]*\n[ \t]*\r?\n/.exec(source)?.[0] ?? "";
-  const tail = source.slice(head.length);
-  if (/^(?: {0,3}#{1,6}[ \t][^\n]*\n)*(?: {4}| {0,3}\t)/.test(tail)) return source;
-  return head + remend(tail, PREVIEW_REPAIR);
-}
-
 function MessageMarkdown({ item, streaming, evidence }: {
   item: TimelineMessageItem;
   streaming: boolean;
@@ -369,16 +345,17 @@ function MessageMarkdown({ item, streaming, evidence }: {
   // Actions and the final render always use the source.
   const content = preview ? mendPreview(item.content) : item.content;
   return (
-    <AnswerSource value={{ content, streaming }}>
+    <AnswerStreaming value={streaming}>
       <CitationSources value={evidence?.sources}>
         <MarkdownContent
           content={content}
           streaming={preview}
+          incremental={assistant}
           copyable={assistant}
           components={assistant ? assistantComponents : undefined}
         />
       </CitationSources>
-    </AnswerSource>
+    </AnswerStreaming>
   );
 }
 

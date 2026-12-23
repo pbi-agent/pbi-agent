@@ -1,7 +1,14 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { downloadBlob } from "@/lib/download";
 import { MarkdownContent } from "./MarkdownContent";
 import { useTerminalStore } from "../terminal/terminalStore";
+
+vi.mock("@/lib/download", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/download")>(),
+  downloadBlob: vi.fn(),
+}));
 
 describe("MarkdownContent links", () => {
   it.each(["https://markdown.new/", "http://example.com/", "//example.com/"])(
@@ -82,11 +89,14 @@ describe("MarkdownContent tables", () => {
     const wrapper = screen.getByRole("table").parentElement;
     expect(wrapper).toHaveAttribute("data-markdown-table-scroll");
     expect(wrapper).toHaveClass("overflow-x-auto");
-    const snippet = wrapper?.parentElement;
+    const snippet = wrapper?.closest("[data-markdown-copyable-snippet]");
     expect(snippet).toHaveAttribute("data-markdown-copyable-snippet", "table");
     const button = screen.getByRole("button", { name: "Copy snippet" });
     expect(snippet).toContainElement(button);
     expect(wrapper).not.toContainElement(button);
+    // Controls sit in their own row above the table, never over its cells.
+    expect(wrapper?.previousElementSibling).toContainElement(button);
+    expect(wrapper?.previousElementSibling).toContainElement(screen.getByRole("button", { name: "Download table as CSV" }));
   });
 
   it("preserves full-width tables, one-line cells and vertical growth", () => {
@@ -122,5 +132,52 @@ describe("MarkdownContent Mermaid diagrams", () => {
     rerender(<MarkdownContent content={"```mermaid\ninvalid\n```"} />);
     expect(screen.queryByText("Hello")).toBeNull();
     expect(screen.getByText("invalid")).toBeInTheDocument();
+  });
+
+  it("opens diagrams fullscreen with zoom and downloads a standalone SVG", async () => {
+    const user = userEvent.setup();
+    render(<MarkdownContent copyable content={"```mermaid\nflowchart LR\n A[Desktop] --> B[Phone]\n```"} />);
+    const download = await screen.findByRole("button", { name: "Download diagram" });
+    expect([...download.parentElement!.querySelectorAll("button")].map(button => button.getAttribute("aria-label")))
+      .toEqual(["Download diagram", "View diagram fullscreen", "Copy snippet"]);
+    expect(screen.getAllByRole("button")).toHaveLength(3);
+    await user.click(download);
+    expect(downloadBlob).toHaveBeenCalledWith("diagram.svg", expect.stringMatching(/^<svg .*Desktop/s), "image/svg+xml");
+    await user.click(screen.getByRole("button", { name: "View diagram fullscreen" }));
+    expect(screen.getByRole("dialog", { name: "Diagram" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Diagram" })).toHaveAttribute("src", expect.stringMatching(/^data:image\/svg/));
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("150%");
+  });
+});
+
+describe("MarkdownContent downloads", () => {
+  it("saves tables as CSV and code with its extension", () => {
+    render(<MarkdownContent copyable content={"| a | b |\n|---|---|\n| `x, y` | 2 |\n\n```python\nprint(1)\n```"} />);
+    fireEvent.click(screen.getByRole("button", { name: "Download table as CSV" }));
+    expect(downloadBlob).toHaveBeenLastCalledWith("table.csv", "\uFEFFa,b\r\n\"x, y\",2\r\n", "text/csv");
+    fireEvent.click(screen.getByRole("button", { name: "Download snippet" }));
+    expect(downloadBlob).toHaveBeenLastCalledWith("snippet.py", "print(1)\n", "text/plain");
+  });
+});
+
+describe("MarkdownContent math", () => {
+  it("renders double-dollar formulas and leaves currency and code alone", async () => {
+    const { container } = render(
+      <MarkdownContent content={"Costs $5 and $6. Inline $$a^2$$.\n\n$$\nE = mc^2\n$$\n\n`$$x$$`"} />,
+    );
+    await waitFor(() => expect(container.querySelectorAll(".katex")).toHaveLength(2));
+    expect(container.querySelectorAll(".katex-display")).toHaveLength(1);
+    expect(container).toHaveTextContent("Costs $5 and $6.");
+    expect(screen.getByText("$$x$$").tagName).toBe("CODE");
+  });
+
+  it("copies a formula as its TeX source", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(<MarkdownContent copyable content={"- Area $$a^2$$"} />);
+    await waitFor(() => expect(container.querySelector(".katex")).not.toBeNull());
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy snippet" }));
+    expect(writeText).toHaveBeenCalledWith("- Area $$a^2$$");
   });
 });

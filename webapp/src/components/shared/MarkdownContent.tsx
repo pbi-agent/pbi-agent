@@ -1,10 +1,13 @@
 import {
   Children,
   createContext,
+  Fragment,
   isValidElement,
   memo,
   useContext,
   useMemo,
+  useRef,
+  useState,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -16,7 +19,12 @@ import remarkGfm from "remark-gfm";
 import { CodeBlock } from "@/components/ui/code-block";
 import { cn } from "@/lib/utils";
 import { StreamingEnd, StreamingProse } from "./StreamingProse";
-import { MermaidDiagram } from "./MermaidDiagram";
+import { splitMarkdown } from "@/lib/markdownBlocks";
+import { useMathPlugin } from "@/lib/mathPlugin";
+import { extensionForLanguage } from "@/lib/code-language";
+import { toCsv } from "@/lib/download";
+import { DownloadShortcut } from "./DownloadShortcut";
+import { DiagramActions, DiagramView, MermaidDiagram, useDiagram } from "./MermaidDiagram";
 import { CopyShortcut } from "./CopyShortcut";
 import { PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +33,8 @@ import {
   useTerminalStore,
 } from "@/components/terminal/terminalStore";
 
+/** Source of the block being rendered; node positions are offsets into it. */
+export const MarkdownSource = createContext("");
 const CopyableSnippetContext = createContext(false);
 
 type ElementWithChildren = ReactElement<{ children?: ReactNode }>;
@@ -54,9 +64,17 @@ function reactNodeToText(value: ReactNode): string {
     return (value as ReactNode[]).map((child) => reactNodeToText(child)).join("");
   }
   if (isElementWithChildren(value)) {
-    return reactNodeToText(value.props.children);
+    // KaTeX renders a formula twice; copy its TeX source once instead.
+    const { className, children } = value.props as { className?: string; children?: ReactNode };
+    return className === "katex" ? `$$${texSource(children)}$$` : reactNodeToText(children);
   }
   return "";
+}
+
+function texSource(value: ReactNode): string {
+  if (Array.isArray(value)) return (value as ReactNode[]).map(texSource).join("");
+  if (!isElementWithChildren(value)) return "";
+  return tagOf(value) === "annotation" ? reactNodeToText(value.props.children) : texSource(value.props.children);
 }
 
 function stripSingleTrailingNewline(value: string): string {
@@ -150,14 +168,8 @@ function collectTableRows(children: ReactNode): ReactNode[][] {
   return rows;
 }
 
-function tableChildrenToTsv(children: ReactNode): string {
-  const rows = collectTableRows(children);
-  if (rows.length === 0) {
-    return reactNodeToText(children).trim();
-  }
-  return rows
-    .map((row) => row.map((cell) => normalizeTableCell(cell)).join("\t"))
-    .join("\n");
+function tableChildrenToRows(children: ReactNode): string[][] {
+  return collectTableRows(children).map((row) => row.map(normalizeTableCell));
 }
 
 function collectListItems(children: ReactNode): ReactNode[] {
@@ -212,11 +224,14 @@ function CopyableSnippet({
   kind,
   text,
   inlineCopy = false,
+  actions,
 }: {
   children: ReactNode;
   kind: SnippetKind;
   text: string;
   inlineCopy?: boolean;
+  /** Extra controls shown next to the copy button. */
+  actions?: ReactNode;
 }) {
   const insideCopyableSnippet = useContext(CopyableSnippetContext);
   if (insideCopyableSnippet || text.trim().length === 0) {
@@ -232,9 +247,10 @@ function CopyableSnippet({
       data-markdown-copyable-snippet={kind}
     >
       {inlineCopy ? null : <div className={cn(
-        "pointer-events-none absolute z-10 flex opacity-0 transition-opacity group-focus-within/snippet:pointer-events-auto group-focus-within/snippet:opacity-100 group-hover/snippet:pointer-events-auto group-hover/snippet:opacity-100",
+        "pointer-events-none absolute z-10 flex gap-1 opacity-0 transition-opacity group-focus-within/snippet:pointer-events-auto group-focus-within/snippet:opacity-100 group-hover/snippet:pointer-events-auto group-hover/snippet:opacity-100",
         kind === "code" ? "top-1 right-1.5" : "top-2 right-2",
       )}>
+        {actions}
         <CopyShortcut
           text={text}
           ariaLabel="Copy snippet"
@@ -275,11 +291,23 @@ export function MarkdownCodeSnippet({
   text: string;
   streaming?: boolean;
 }) {
-  const source = <CodeBlock value={text} language={streaming ? undefined : language} variant="markdown" />;
+  // Streamed code keeps its live rendering once complete, so it never flashes.
+  const [live, setLive] = useState(streaming);
+  if (streaming && !live) setLive(true);
+  const source = <CodeBlock value={text} language={language} live={live} variant="markdown" />;
   const languageLabel = language ?? "text";
   const runnable = language !== undefined && SHELL_SNIPPET_LANGUAGES.has(language);
+  const diagram = useDiagram(!streaming && language === "mermaid" ? text : null);
+  const diagramRef = useRef<HTMLDivElement>(null);
+  const actions = streaming ? null : diagram ? <DiagramActions svg={diagram} container={diagramRef} /> : (
+    <DownloadShortcut
+      ariaLabel="Download snippet"
+      size="icon-xs"
+      file={() => ({ name: `snippet.${extensionForLanguage(language)}`, content: `${text}\n`, type: "text/plain" })}
+    />
+  );
   return (
-    <CopyableSnippet kind="code" text={text} inlineCopy={runnable}>
+    <CopyableSnippet kind="code" text={text} inlineCopy={runnable} actions={actions}>
       <div
         className="overflow-hidden rounded-md border border-border bg-muted"
         data-markdown-code-snippet
@@ -288,20 +316,21 @@ export function MarkdownCodeSnippet({
         <div
           className={cn(
             "flex min-h-8 items-center gap-2 border-b border-border py-1 pl-3",
-            runnable ? "pr-1.5" : "pr-10",
+            runnable ? "pr-1.5" : diagram ? "pr-24" : "pr-16",
           )}
         >
           <span className="font-mono text-xs text-muted-foreground" data-markdown-code-language>{languageLabel}</span>
           {runnable ? (
             <div className="ml-auto flex items-center gap-1">
-              <div className="pointer-events-none flex opacity-0 transition-opacity group-focus-within/snippet:pointer-events-auto group-focus-within/snippet:opacity-100 group-hover/snippet:pointer-events-auto group-hover/snippet:opacity-100">
+              <div className="pointer-events-none flex gap-1 opacity-0 transition-opacity group-focus-within/snippet:pointer-events-auto group-focus-within/snippet:opacity-100 group-hover/snippet:pointer-events-auto group-hover/snippet:opacity-100">
+                {actions}
                 <CopyShortcut text={text} ariaLabel="Copy snippet" size="icon-xs" />
               </div>
               <RunInTerminalButton command={text} />
             </div>
           ) : null}
         </div>
-        {!streaming && language === "mermaid" ? <MermaidDiagram text={text}>{source}</MermaidDiagram> : source}
+        {diagram ? <DiagramView ref={diagramRef} svg={diagram} /> : source}
       </div>
     </CopyableSnippet>
   );
@@ -423,11 +452,24 @@ const copyableMarkdownComponents: Components = {
     return <MarkdownCodeSnippet language={language} text={text} />;
   },
   table({ children }) {
+    const rows = tableChildrenToRows(children);
+    const text = rows.map(row => row.join("\t")).join("\n");
     return (
-      <CopyableSnippet kind="table" text={tableChildrenToTsv(children)}>
-        <MarkdownTableScroll>
-          <table className={tableClassName}>{children}</table>
-        </MarkdownTableScroll>
+      <CopyableSnippet kind="table" text={text} inlineCopy>
+        <div>
+          {/* Above the table, so the controls never cover a column title. */}
+          <div className="mb-1 flex justify-end gap-1">
+            <DownloadShortcut
+              ariaLabel="Download table as CSV"
+              size="icon-xs"
+              file={() => ({ name: "table.csv", content: toCsv(rows), type: "text/csv" })}
+            />
+            <CopyShortcut text={text} ariaLabel="Copy snippet" size="icon-xs" />
+          </div>
+          <div className="max-w-full min-w-0 overflow-x-auto" data-markdown-table-scroll="">
+            <table className={tableClassName}>{children}</table>
+          </div>
+        </div>
       </CopyableSnippet>
     );
   },
@@ -456,16 +498,44 @@ const copyableMarkdownComponents: Components = {
 
 const GFM_PLUGINS: PluggableList = [remarkGfm];
 
+const MarkdownBlock = memo(function MarkdownBlock({ text, streaming, plugins, components }: {
+  text: string;
+  streaming: boolean;
+  plugins: PluggableList;
+  components: Components;
+}) {
+  const math = useMathPlugin(text);
+  const remarkPlugins = useMemo(() => (math ? [...plugins, math.remarkPlugin] : plugins), [math, plugins]);
+  const rehypePlugins = useMemo(() => (math ? [math.rehypePlugin] : undefined), [math]);
+  return (
+    <MarkdownSource value={text}>
+      <StreamingEnd value={streaming ? text.trimEnd().length : undefined}>
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          components={components}
+          urlTransform={markdownUrlTransform}
+        >
+          {text}
+        </ReactMarkdown>
+      </StreamingEnd>
+    </MarkdownSource>
+  );
+});
+
 export const MarkdownContent = memo(function MarkdownContent({
   content,
   copyable = false,
   streaming = false,
+  incremental = false,
   remarkPlugins,
   components,
 }: {
   content: string;
   copyable?: boolean;
   streaming?: boolean;
+  /** Render block by block, so appended text leaves finished blocks alone. */
+  incremental?: boolean;
   /** Extra remark plugins, run after GFM. */
   remarkPlugins?: PluggableList;
   /** Element overrides layered on top of the default renderers. */
@@ -480,11 +550,19 @@ export const MarkdownContent = memo(function MarkdownContent({
     () => (components ? { ...defaults, ...components } : defaults),
     [components, defaults],
   );
-  return (
-    <StreamingEnd value={streaming ? content.trimEnd().length : undefined}>
-      <ReactMarkdown remarkPlugins={plugins} components={mergedComponents} urlTransform={markdownUrlTransform}>
-        {content}
-      </ReactMarkdown>
-    </StreamingEnd>
+  const blocks = useMemo(
+    () => (incremental ? splitMarkdown(content).blocks : [content]),
+    [content, incremental],
   );
+  return blocks.map((text, index) => (
+    <Fragment key={index}>
+      {index > 0 ? "\n" : null}
+      <MarkdownBlock
+        text={text}
+        streaming={streaming && index === blocks.length - 1}
+        plugins={plugins}
+        components={mergedComponents}
+      />
+    </Fragment>
+  ));
 });

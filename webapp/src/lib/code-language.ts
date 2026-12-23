@@ -116,6 +116,17 @@ export function languageForPath(path: string | undefined | null): string | undef
   return EXTENSION_LANGUAGES[ext];
 }
 
+const LANGUAGE_EXTENSIONS: Record<string, string> = { bash: "sh", mermaid: "mmd", shell: "sh", dax: "dax" };
+
+/** File extension for a fence's language label, `txt` when unknown. */
+export function extensionForLanguage(language: string | undefined): string {
+  if (!language) return "txt";
+  if (LANGUAGE_EXTENSIONS[language]) return LANGUAGE_EXTENSIONS[language];
+  if (EXTENSION_LANGUAGES[language]) return language;
+  return Object.keys(EXTENSION_LANGUAGES).find(extension => EXTENSION_LANGUAGES[extension] === language)
+    ?? "txt";
+}
+
 /**
  * Commands that print a file's contents verbatim to stdout. The first
  * non-flag argument is treated as the source path for language detection.

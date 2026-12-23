@@ -511,7 +511,7 @@ const visualMessage = (content: string): Extract<TimelineItem, { kind: "message"
   kind: "message", role: "assistant", itemId: "answer", markdown: true, content,
 });
 
-it("keeps citation links mounted and highlights only closed code while streaming", () => {
+it("keeps citation links mounted and highlights code before its fence closes", async () => {
   const url = "https://example.com/";
   const evidence = { sources: new Map([[url, { url, title: "Documentation", snippet: "", domain: "example.com" }]]), files: new Set<string>() };
   const start = `[Docs](${url})\n\n~~~python\nprint`;
@@ -520,18 +520,25 @@ it("keeps citation links mounted and highlights only closed code while streaming
   const code = start + "(42)";
   rerender(<TimelineEntry item={visualMessage(code)} evidence={evidence} streaming />);
   expect(screen.getByText("Docs")).toBe(link);
-  expect(screen.getByText("print(42)")).toBeVisible();
-  expect(highlightCodeMock).not.toHaveBeenCalled();
+  const block = () => document.querySelector("[data-code-block]");
+  expect(block()?.textContent).toBe("print(42)");
+  await waitFor(() => expect(block()).toHaveAttribute("data-code-block", "live"));
+  const line = document.querySelector(".line");
+  expect(screen.queryByRole("button", { name: "Download snippet" })).toBeNull();
   rerender(<TimelineEntry item={visualMessage(code + "\n~~~")} evidence={evidence} streaming />);
-  expect(highlightCodeMock).toHaveBeenCalledWith("print(42)", "python");
+  expect(screen.getByRole("button", { name: "Download snippet" })).toBeInTheDocument();
+  rerender(<TimelineEntry item={visualMessage(code + "\n~~~")} evidence={evidence} />);
+  expect(document.querySelector(".line")).toBe(line);
+  expect(highlightCodeMock).not.toHaveBeenCalled();
 });
 
 it.each(["    ~~~", "\t~~~", "> ~~~"])("keeps streaming when %j is code content", (line) => {
   const code = `~~~python\nprint(42)\n${line}`;
   const { rerender } = renderTimelineEntry(visualMessage(code), { streaming: true });
-  expect(highlightCodeMock).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Download snippet" })).toBeNull();
   rerender(<TimelineEntry item={visualMessage(code + "\n   ~~~~")} streaming />);
-  expect(highlightCodeMock).toHaveBeenCalledWith(`print(42)\n${line}`, "python");
+  expect(screen.getByRole("button", { name: "Download snippet" })).toBeInTheDocument();
+  expect(document.querySelector("[data-code-block]")?.textContent).toBe(`print(42)\n${line}`);
 });
 
 it("highlights explicitly closed code inside a streaming blockquote", () => {
@@ -633,7 +640,7 @@ it("previews incomplete formatting without leaking synthetic markup into the fin
   expect(container.querySelector("a")).toBeNull();
   expect(container.querySelector("p")).toHaveTextContent(/^See results$/);
   rerender(<TimelineEntry item={preview("~~~python\n**results")} streaming />);
-  expect(screen.getByText("**results")).toBeVisible();
+  expect(container.querySelector("[data-code-block]")?.textContent).toBe("**results");
   rerender(<TimelineEntry item={visualMessage("See **results")} />);
   expect(screen.getByText("See **results")).toBeVisible();
 });
@@ -662,4 +669,16 @@ it("bounds animation nodes without losing earlier text across many snapshots", (
   rerender(<TimelineEntry item={preview(content)} streaming={false} />);
   expect(container.querySelector(".stream-prose")).toBeNull();
   expect(container.querySelector("p")?.textContent).toBe(content);
+});
+
+it("keeps finished blocks mounted while later ones stream and the answer commits", () => {
+  const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+  const start = "First **bold**\n\n```sh\nls\n```\n\nThen";
+  const { container, rerender } = renderTimelineEntry(preview(start), { streaming: true });
+  const nodes = [container.querySelector("p"), container.querySelector("[data-markdown-code-snippet]")];
+  rerender(<TimelineEntry item={preview(`${start} **more`)} streaming />);
+  expect([...container.querySelectorAll("strong")].map(node => node.textContent)).toEqual(["bold", "more"]);
+  rerender(<TimelineEntry item={visualMessage(`${start} **more**\n\nEnd`)} />);
+  expect([container.querySelector("p"), container.querySelector("[data-markdown-code-snippet]")]).toEqual(nodes);
+  expect(container.querySelector("p")).toBe(nodes[0]);
 });

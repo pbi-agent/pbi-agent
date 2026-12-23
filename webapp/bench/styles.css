@@ -1,0 +1,3 @@
+@import "../src/styles/index.css";
+/* Tailwind scans this page's folder by default; the classes live in the app. */
+@source "../src";
