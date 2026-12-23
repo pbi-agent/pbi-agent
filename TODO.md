@@ -1,6 +1,4 @@
-- [x] Review PR 518, computer-use commit `a67aafef` only.
-- [x] Close a crashed desktop helper before a retry can reach it.
-- [x] Keep Shift for single keys sent in the background on Windows.
-- [x] Use the tool for real on Windows, with a browser, other apps and two models.
-- [x] Fix the relaunch of a closed app and three misleading messages.
-- [ ] Optional: draw browser menus without the black border in background screenshots (Windows).
+- [x] Add `/new-task` with scope and shipping approvals, main-session implementation and independent review.
+- [x] Validate command structure and workflow references.
+- [x] Support messages, GitHub issues, links, file references and attachment-only tasks.
+- [x] Compress `/new-task` while preserving approval gates.
