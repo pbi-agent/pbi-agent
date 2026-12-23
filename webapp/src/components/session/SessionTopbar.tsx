@@ -131,8 +131,8 @@ function WorkspaceControls({ route, panels, workspace }: Pick<SessionTopbarProps
         + `${workspaceExplorerShortcutLabel} to open.`
       : `Workspace explorer closed. Show workspace files. ${workspaceExplorerShortcutLabel} to open.`;
 
-  const runningBackgroundTaskCount = (sessionState?.backgroundTasks ?? [])
-    .filter((task) => task.status === "running" && task.mode !== "foreground").length;
+  const runningTaskCount = (sessionState?.backgroundTasks ?? [])
+    .filter((task) => task.status === "running").length;
 
   return (
     <div
@@ -224,7 +224,7 @@ function WorkspaceControls({ route, panels, workspace }: Pick<SessionTopbarProps
                 setSidePanel(pressed ? "background" : null)}
             >
               <LayersIcon aria-hidden="true" />
-              {runningBackgroundTaskCount > 0 && !backgroundPanelOpen ? (
+              {runningTaskCount > 0 && !backgroundPanelOpen ? (
                 <span
                   aria-hidden="true"
                   data-change-dot=""
@@ -234,8 +234,8 @@ function WorkspaceControls({ route, panels, workspace }: Pick<SessionTopbarProps
             </Toggle>
           </TooltipTrigger>
           <TooltipContent side="bottom" align="end">
-            {runningBackgroundTaskCount > 0
-              ? `Background tasks: ${runningBackgroundTaskCount} running`
+            {runningTaskCount > 0
+              ? `Background tasks: ${runningTaskCount} running`
               : "Background tasks"}
           </TooltipContent>
         </Tooltip>

@@ -1,1 +1,2 @@
+- [x] Show background tasks dot for every running task type
 - [x] Even out vertical spacing between session timeline blocks.
