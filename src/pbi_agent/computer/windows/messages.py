@@ -115,7 +115,10 @@ def keyboard_control(hwnd: int, clicked: int) -> int:
 
 
 def press(hwnd: int, key: str) -> None:
-    code, _ = virtual_key(key)
+    code, needs_shift = virtual_key(key)
+    if needs_shift:  # Messages cannot hold Shift, but they can carry its result.
+        type_character(hwnd, key)
+        return
     extended = 1 << 24 if code in EXTENDED_KEYS else 0
     pressed = 1 | scan_code(code) << 16 | extended
     _post(hwnd, _KEY_DOWN, code, pressed)

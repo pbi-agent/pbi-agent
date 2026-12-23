@@ -475,6 +475,33 @@ def test_reports_a_window_that_closed() -> None:
     assert "window closed" in result["notes"][0]
 
 
+@pytest.mark.parametrize("window", ["", "Shopping"])
+def test_closing_the_last_window_promises_no_other(window: str) -> None:
+    driver = FakeDriver(NOTE)
+    desk = Desk(driver)
+    desk.run(SHOT, app="Notes")
+    driver.react = lambda action: driver.stack.clear()
+
+    result = desk.run({"type": "key", "keys": "alt+f4"}, app="Notes", window=window)
+
+    assert (result["done"], result["images"]) == (1, [])
+    assert result["notes"] == ["No screenshot: The window closed. Notes has no other."]
+
+
+def test_asking_for_a_closed_window_does_not_start_the_app_again() -> None:
+    driver = FakeDriver(NOTE)
+    driver.installed["Notes"] = OTHER_NOTE
+    desk = Desk(driver)
+    desk.run(SHOT, app="Notes", window="Shopping")
+    driver.stack.clear()
+
+    gone = desk.run(SHOT, app="Notes", window="Shopping")
+    assert "was closed" in gone["error"]
+    assert driver.stack == []
+
+    assert desk.run(SHOT, app="Notes")["window"] == "Travel"
+
+
 def test_unknown_display_lists_the_available_ones() -> None:
     result = Desk(FakeDriver(NOTE)).run(SHOT, display=3)
 

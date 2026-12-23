@@ -110,6 +110,30 @@ def test_reports_a_crash_and_starts_again_next_time(helper, tmp_path: Path) -> N
     assert _run(session) == {"ok": 1}
 
 
+def test_a_retry_never_reaches_a_helper_that_is_still_ending(
+    helper, tmp_path: Path
+) -> None:
+    marker = tmp_path / "crashed"
+    session = helper(
+        f"""
+        import os
+        send(event="ready")
+        line = sys.stdin.readline()
+        if not os.path.exists({str(marker)!r}):
+            open({str(marker)!r}, "w").close()
+            os.close(1)
+            time.sleep(0.5)
+            os._exit(3)
+        send(id=json.loads(line)["id"], result={{"ok": 1}})
+        """
+    )
+
+    with pytest.raises(ComputerUnavailable, match="ended unexpectedly"):
+        _run(session)
+    assert session._process is None
+    assert _run(session, timeout=5) == {"ok": 1}
+
+
 def test_a_stuck_helper_is_ended(helper) -> None:
     session = helper('send(event="ready")\nwhile True: time.sleep(1)')
     started = time.monotonic()

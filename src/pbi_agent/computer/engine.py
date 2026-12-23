@@ -175,6 +175,12 @@ class Engine:
         copies = find_apps(self._driver.apps(), request.app)
         for app in copies:
             self._blocked.check_app(app)
+        if request.window and not copies and self._has_seen(request.app):
+            # A new start would show another window, such as the user's own profile.
+            raise DesktopError(
+                f"{request.app} was closed, and that window with it. Leave out window "
+                "to open the app again."
+            )
         copies = [app for app in copies if self._driver.windows(app)]
         copies.sort(key=self._last_look, reverse=True)
         if not copies:
@@ -185,6 +191,11 @@ class Engine:
         window = self._pick_window_among(copies, request.window)
         self._blocked.check(window)
         return self._driver.prepare(window)
+
+    def _has_seen(self, name: str) -> bool:
+        targets = [view.target for view in self._views.values()]
+        apps = [target.app for target in targets if isinstance(target, Window)]
+        return bool(find_apps(apps, name))
 
     def _last_look(self, app: App) -> int:
         view = self._views.get(f"app:{app.pid}")
@@ -211,7 +222,10 @@ class Engine:
                 for window in windows:
                     if match(window.title.casefold(), wanted):
                         return window
-            raise DesktopError(f"{app.name} has no window with that title.")
+            raise DesktopError(
+                f"{app.name} has no window with that title now. Titles change, for "
+                "example with the browser tab. Leave out window to see what is open."
+            )
         last = self._views.get(f"app:{app.pid}")
         if last is not None and last.front == windows[0].id:
             for window in windows:
@@ -438,9 +452,13 @@ class Engine:
         if batch.request.window and isinstance(current, Window):
             window = current
         else:
+            if current is None and not self._driver.windows(target.app):
+                raise DesktopError(
+                    f"The window closed. {target.app.name} has no other."
+                )
+            window = self._pick_window(target.app, "")
             if batch.request.window:
                 batch.notes.append("The window closed. This is the app's next one.")
-            window = self._pick_window(target.app, "")
         self._blocked.check(window)
         return self._driver.prepare(window)
 
@@ -511,7 +529,7 @@ def _key(target: Target) -> str:
 def _visible_center(element: Element, target: Target) -> Point:
     rect = element.rect
     if rect is None or rect.width <= 0 or rect.height <= 0:
-        raise DesktopError("That element is not visible.")
+        raise DesktopError("That element is not visible now. Scroll to it first.")
     if not target.rect.contains(*rect.center):
         raise DesktopError("That element is out of view. Scroll to it first.")
     return rect.center

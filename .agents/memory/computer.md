@@ -30,7 +30,7 @@ Added 2026-12-22. Code in `src/pbi_agent/computer/`, tool in `tools/computer.py`
 - Test scripts need a run loop turn before `NSWorkspace.frontmostApplication` is current. `chrome --new-window` brings Chrome to the front.
 
 ## Windows
-- Never run on Windows yet. Written against documented Win32/UI Automation and Chromium, WebRTC and PowerToys sources; `tests/computer/fake_windows.py` simulates the desktop and checks every call against the declared ctypes types. `test_windows_live.py` runs the real thing in the Windows CI job. [unverified]
+- Used for real on Windows 11, see `MEMORY.md` 2026-12-23. `PrintWindow` returns no transparency, so a browser menu's shadow comes out black. In manual full-screen tests, block the user's own apps first: a click can bring one of them forward and the next key goes there. Written against documented Win32/UI Automation and Chromium, WebRTC and PowerToys sources; `tests/computer/fake_windows.py` simulates the desktop and checks every call against the declared ctypes types. `test_windows_live.py` runs the real thing in the Windows CI job, where it passed. [verified 2026-12-23]
 - Browsers drop keys while inactive and wheel messages where another app covers them; WPF, WinUI/Store and Windows Forms ignore posted clicks. Those are pressed through UI Automation or borrow the front. Background drags always use the real mouse: a posted drag could drop at the user's cursor.
 - `SendInput` calls are atomic, pauses between them are not: position and click go in one call. UI Automation focuses what it presses unless `AutoSetFocus` is off. The taskbar counts as a cover for Chromium.
 - Apps that Windows enlarges draw and count in their own pixels: `win32.units_of` switches the thread's DPI context.

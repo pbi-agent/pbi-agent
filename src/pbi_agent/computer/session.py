@@ -103,6 +103,9 @@ class ComputerSession:
             except queue.Empty:
                 message = {}
             if message is _ENDED:
+                # Its output ends just before the process does. Without this, the
+                # next request could still go to the dying helper.
+                self.close()
                 raise ComputerUnavailable(self._crash_message())
             if message.get("id") == request_id:
                 if missing := message.get("missing_permissions"):

@@ -1,11 +1,6 @@
-- [x] Map the tool runtime, provider image handling and settings for a computer use tool.
-- [x] Check macOS and Windows capture and input options.
-- [x] Computer use design, approved by the user on 2026-12-22.
-- [x] Fix image tool results (Copilot, Vertex) and redact images in traces and compaction prompts.
-- [x] macOS trial: background clicks and typing, Retina, second display.
-- [x] Build `computer` for macOS: helper process, settings, stop controls, timeline, docs, tests.
-- [x] Add the Windows driver, checked on a simulated desktop only.
-- [x] Independent review: 12 findings fixed, each with a test.
-- [x] Live run on macOS after the fixes; four more bugs found and fixed.
-- [x] Full test suites, both quality gates, docs build.
-- [ ] First run on real Windows: the Windows CI job runs `tests/computer` after the next push.
+- [x] Review PR 518, computer-use commit `a67aafef` only.
+- [x] Close a crashed desktop helper before a retry can reach it.
+- [x] Keep Shift for single keys sent in the background on Windows.
+- [x] Use the tool for real on Windows, with a browser, other apps and two models.
+- [x] Fix the relaunch of a closed app and three misleading messages.
+- [ ] Optional: draw browser menus without the black border in background screenshots (Windows).

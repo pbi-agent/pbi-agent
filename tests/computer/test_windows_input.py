@@ -121,6 +121,25 @@ def test_text_goes_to_the_field_that_was_clicked(pc: Pc) -> None:
     assert (pc.desktop.foreground, pc.desktop.typed) == (1, [])
 
 
+def test_single_keys_in_the_background_keep_their_shift(pc: Pc) -> None:
+    add_user_app(pc)
+    add_form(pc)
+    pc.run({"type": "screenshot"}, app="Forms")
+    pc.run(
+        {"type": "click", "x": 30, "y": 30},
+        {"type": "key", "keys": "A", "repeat": 2},
+        {"type": "key", "keys": "a"},
+        app="Forms",
+    )
+
+    sent = [(message, key) for message, key, _ in pc.desktop.messages(11)]
+    assert sent[-4:] == [
+        *((CHARACTER, ord("A")), (CHARACTER, ord("A"))),
+        *((0x0100, 0x41), (0x0101, 0x41)),
+    ]
+    assert (pc.desktop.foreground, pc.desktop.typed) == (1, [])
+
+
 def test_text_never_goes_to_another_window_of_the_app(pc: Pc) -> None:
     add_user_app(pc)
     add_form(pc)
