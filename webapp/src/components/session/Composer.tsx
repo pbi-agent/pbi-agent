@@ -164,7 +164,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const {
     input, composerActions, composerInputAvailable,
     dictationState, toggleDictation, getDictationFrequencyData, recording, dictationUnavailableReason,
-    handleHistoryKey, trackPlainPaste,
+    handleHistoryKey, handlePasteSnippetKey, trackPlainPaste,
   } = editor;
   const { pendingImages, previewIndex, setPreviewIndex, appendFiles } = editor.images;
   const { completions, isShellMode, shellCommandPreview } = editor.suggestions;
@@ -188,7 +188,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     trackPlainPaste(event);
-    if (handleCompletionKey(event) || handleFollowUpKey(event)) return;
+    if (handleCompletionKey(event) || handleFollowUpKey(event) || handlePasteSnippetKey(event)) return;
     handleHistoryKey(event);
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
