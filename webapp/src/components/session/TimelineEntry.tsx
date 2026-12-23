@@ -286,6 +286,7 @@ function TurnActions({ item, entryRole, onForkMessage }: {
     <CopyShortcut
       text={item.content}
       variant="ghost"
+      size="icon-xs"
       ariaLabel="Copy turn"
     />
   ) : null;
@@ -295,7 +296,7 @@ function TurnActions({ item, entryRole, onForkMessage }: {
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon-xs"
           aria-label="Fork conversation"
           onClick={() => onForkMessage(item.messageId!)}
         >
@@ -308,8 +309,8 @@ function TurnActions({ item, entryRole, onForkMessage }: {
   return turnCopyAction || forkAction ? (
     <div
       className={cn(
-        "mt-1 flex gap-1 text-muted-foreground transition-opacity pointer-fine:pointer-events-none pointer-fine:opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
-        entryRole === "user" ? "justify-end" : "justify-start",
+        "mt-1 flex gap-1 text-muted-foreground transition-opacity pointer-fine:absolute pointer-fine:top-full pointer-fine:z-10 pointer-fine:mt-0 pointer-fine:pointer-events-none pointer-fine:opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
+        entryRole === "user" ? "right-0 justify-end" : "left-0 justify-start",
       )}
       data-timeline-actions
     >
@@ -320,7 +321,7 @@ function TurnActions({ item, entryRole, onForkMessage }: {
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
               aria-label="Reply to turn"
               onClick={event => actions.reply(item.content, event.currentTarget)}
             >
@@ -398,7 +399,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
 
   const entry = (
     <div
-      className={cn("group/entry", entryRole !== "assistant" && "animate-in fade-in", ENTRY_ROLE_CLASSES[entryRole])}
+      className={cn("group/entry relative", entryRole !== "assistant" && "animate-in fade-in", ENTRY_ROLE_CLASSES[entryRole])}
       data-timeline-entry={entryRole}
       data-timeline-item-id={item.itemId}
     >

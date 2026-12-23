@@ -1,1 +1,1 @@
-- [x] Auto-dismiss no-speech notice and test composer
+- [x] Even out vertical spacing between session timeline blocks.
