@@ -95,6 +95,19 @@ describe("AppSidebar", () => {
       expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     });
 
+    it("does not show a stale expand tooltip after peeking", async () => {
+      const user = userEvent.setup();
+      renderCollapsed();
+      const expand = screen.getByRole("button", { name: "Expand sidebar" });
+      await user.hover(expand);
+      expect(sidebar()).toHaveAttribute("data-state", "peek");
+
+      await user.unhover(expand);
+      movePointer(400);
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+
     it("closes when the pointer leaves the window", () => {
       renderCollapsed();
       hoverExpandButton();

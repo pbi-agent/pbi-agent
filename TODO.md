@@ -1,2 +1,1 @@
-- [x] Release v0.76.0: changelog, version bump and validation.
-- [x] Release v0.76.0: PR, merge, publish and verify.
+- [x] Fix lingering sidebar hover tooltip and test dismissal
