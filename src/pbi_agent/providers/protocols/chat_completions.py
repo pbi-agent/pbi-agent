@@ -17,7 +17,10 @@ from pbi_agent.models.messages import (
     ToolCall,
     UserTurnInput,
 )
-from pbi_agent.providers.protocols.base import ResponseProtocol
+from pbi_agent.providers.protocols.base import (
+    ResponseProtocol,
+    restored_tool_result,
+)
 from pbi_agent.providers.transport import SemanticResponseError
 from pbi_agent.session_store import MessageRecord
 from pbi_agent.tools.availability import (
@@ -197,21 +200,21 @@ class ChatCompletionsProtocol(ResponseProtocol):
             display.render_markdown(response.text)
 
     def serialize_tool_result(self, result: ToolResult) -> dict[str, object]:
-        content: str | list[dict[str, Any]] = result.output
-        if result.attachments:
-            content = [{"type": "text", "text": result.output}]
-            for attachment in result.attachments:
-                content.append(
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": data_url_for_image(attachment)},
-                    }
-                )
-        return {
-            "role": "tool",
-            "tool_call_id": result.call_id,
-            "content": content,
-        }
+        return _tool_message(result)
+
+
+def _tool_message(result: ToolResult) -> dict[str, Any]:
+    content: str | list[dict[str, Any]] = result.output
+    if result.attachments:
+        content = [{"type": "text", "text": result.output}]
+        for attachment in result.attachments:
+            content.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": data_url_for_image(attachment)},
+                }
+            )
+    return {"role": "tool", "tool_call_id": result.call_id, "content": content}
 
 
 def _response_model_name(response_json: dict[str, object]) -> str:
@@ -379,12 +382,7 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return None
-        output = item.get("output")
-        return {
-            "role": "tool",
-            "tool_call_id": call_id,
-            "content": output if isinstance(output, str) else json.dumps(output),
-        }
+        return _tool_message(restored_tool_result(item))
     return None
 
 

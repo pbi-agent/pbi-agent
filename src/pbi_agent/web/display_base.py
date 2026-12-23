@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -26,7 +25,7 @@ from pbi_agent.display.protocol import (
     QueuedRuntimeChange,
     UserQuestionAnswer,
 )
-from pbi_agent.models.messages import ImageAttachment, TokenUsage, WebSearchSource
+from pbi_agent.models.messages import TokenUsage, WebSearchSource
 from pbi_agent.session_store import MessageRecord
 from pbi_agent.web.display_payloads import (
     apply_patch_completed_summary,
@@ -708,17 +707,6 @@ class EventDisplayBase(DisplayProtocol):
             f"Tool call{'s' if count != 1 else ''}",
             function_count=count,
         )
-
-    def save_tool_image(self, image: ImageAttachment) -> str | None:
-        from pbi_agent.web.display import store_image_attachment
-
-        try:
-            return store_image_attachment(image).upload_id
-        except OSError:
-            logging.getLogger("pbi_agent.web.display").warning(
-                "Could not save tool image", exc_info=True
-            )
-            return None
 
     def function_result(
         self,

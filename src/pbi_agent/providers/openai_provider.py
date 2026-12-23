@@ -53,9 +53,11 @@ from pbi_agent.providers.chatgpt_codex_backend import (
 from pbi_agent.providers.chatgpt_codex_transport import (
     ChatGPTCodexWebSocketError as ChatGPTCodexWebSocketError,
 )
+from pbi_agent.providers.protocols.base import restored_tool_result
 from pbi_agent.providers.protocols.openai_responses import (
     response_history_item_for_input,
     responses_include,
+    serialize_function_call_output,
 )
 from pbi_agent.providers.tool_execution import execute_provider_tool_calls
 from pbi_agent.providers.wait_messages import waiting_message_for_input
@@ -701,16 +703,10 @@ def _history_item_to_input_item(item: dict[str, Any]) -> dict[str, Any] | None:
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return None
-        output = item.get("output")
-        return {
-            "type": (
-                "custom_tool_call_output"
-                if item.get("kind") == "custom"
-                else "function_call_output"
-            ),
-            "call_id": call_id,
-            "output": output if isinstance(output, str) else json.dumps(output),
-        }
+        restored = serialize_function_call_output(restored_tool_result(item))
+        if item.get("kind") == "custom":
+            restored["type"] = "custom_tool_call_output"
+        return restored
     return None
 
 

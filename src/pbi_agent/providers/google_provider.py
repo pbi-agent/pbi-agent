@@ -26,6 +26,7 @@ from pbi_agent.providers.auth_strategies import ApiKeyHeaderAuth, json_model_hea
 from pbi_agent.providers.base import Provider
 from pbi_agent.providers.endpoints import responses_url
 from pbi_agent.providers.google_stream import parse_interactions_stream
+from pbi_agent.providers.protocols.base import restored_tool_result
 from pbi_agent.providers.protocols.google_interactions import (
     normalize_http_error,
     render_interactions_response,
@@ -709,15 +710,7 @@ def _history_item_to_input_steps(item: dict[str, Any]) -> list[dict[str, Any]]:
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return []
-        output = item.get("output")
-        result_block = _google_function_result_history_step(
-            call_id=call_id,
-            name=str(item.get("name") or ""),
-            output=output,
-        )
-        if item.get("is_error"):
-            result_block["is_error"] = True
-        return [result_block]
+        return [_google_function_result_history_step(item)]
     if item_type == "tool_result_group":
         result_blocks: list[dict[str, Any]] = []
         for result_item in item.get("results", []):
@@ -726,15 +719,7 @@ def _history_item_to_input_steps(item: dict[str, Any]) -> list[dict[str, Any]]:
             call_id = str(result_item.get("call_id") or "")
             if not call_id:
                 continue
-            output = result_item.get("output")
-            grouped_result_block = _google_function_result_history_step(
-                call_id=call_id,
-                name=str(result_item.get("name") or ""),
-                output=output,
-            )
-            if result_item.get("is_error"):
-                grouped_result_block["is_error"] = True
-            result_blocks.append(grouped_result_block)
+            result_blocks.append(_google_function_result_history_step(result_item))
         return result_blocks
     return []
 
@@ -805,18 +790,9 @@ def _google_function_call_step(
     }
 
 
-def _google_function_result_history_step(
-    *,
-    call_id: str,
-    name: str,
-    output: Any,
-) -> dict[str, Any]:
-    return {
-        "type": "function_result",
-        "name": name,
-        "call_id": call_id,
-        "result": output if isinstance(output, str) else json.dumps(output),
-    }
+def _google_function_result_history_step(item: dict[str, Any]) -> dict[str, Any]:
+    step = _google_function_result_item(restored_tool_result(item), None)
+    return {**step, "name": str(item.get("name") or "")}
 
 
 def _google_function_result_value(result) -> str | list[dict[str, Any]]:

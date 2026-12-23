@@ -12,7 +12,6 @@ from pbi_agent.tools.types import ToolResult
 
 _APPLY_PATCH_TOOL_NAME = "apply_patch"
 _PATCH_DISPLAY_TOOL_NAMES = {_APPLY_PATCH_TOOL_NAME, "replace_in_file", "write_file"}
-_IMAGE_TOOL_NAMES = {"browser_use", "read_media"}
 
 
 def display_tool_execution_start(
@@ -73,21 +72,14 @@ def _display_function_result(
     result: ToolResult,
 ) -> None:
     payload = result.payload
+    body = payload.get("result")
     if (
-        call
-        and call.name in _IMAGE_TOOL_NAMES
-        and not result.is_error
-        and result.attachments
+        not result.is_error
+        and any(result.image_upload_ids[:1])
+        and isinstance(body, dict)
     ):
-        save_image = getattr(display, "save_tool_image", None)
-        body = payload.get("result")
-        if callable(save_image) and isinstance(body, dict):
-            upload_id = save_image(result.attachments[0])
-            if upload_id:
-                payload = {
-                    **payload,
-                    "result": {**body, "tool_image_upload_id": upload_id},
-                }
+        upload_id = result.image_upload_ids[0]
+        payload = {**payload, "result": {**body, "tool_image_upload_id": upload_id}}
     display.function_result(
         name=call.name if call else "unknown",
         success=not result.is_error,

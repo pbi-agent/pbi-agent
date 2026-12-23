@@ -43,6 +43,8 @@ main:
 
 It then acts on those numbers. They stop working when the page changes, so an old number never clicks something new. Cross-site frames and shadow DOM are included. CSS selectors and screenshot coordinates cover the rest.
 
+Screenshots stay part of the conversation, so you can ask about them in later messages. They are stored in `~/.pbi-agent/web_uploads/` and removed with old sessions, after 30 days by default. If you switch to another model, the agent takes a new one instead.
+
 Several calls in one turn run in order. If one fails, the rest are skipped, so a half-filled form is not submitted.
 
 | Action | Purpose |

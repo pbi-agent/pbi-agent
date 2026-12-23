@@ -9,7 +9,6 @@ Advertised local tools are provider-policy filtered function tools.
 
 from __future__ import annotations
 
-import json
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -35,6 +34,7 @@ from pbi_agent.providers.protocols.anthropic_messages import (
     normalize_http_error,
     render_messages_response,
 )
+from pbi_agent.providers.protocols.base import restored_tool_result
 from pbi_agent.providers.runtime import record_response_usage
 from pbi_agent.providers.tool_execution import execute_provider_tool_calls
 from pbi_agent.providers.transport import (
@@ -527,15 +527,7 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
         call_id = str(item.get("call_id") or "")
         if not call_id:
             return None
-        output = item.get("output")
-        result_content = output if isinstance(output, str) else json.dumps(output)
-        result_block: dict[str, Any] = {
-            "type": "tool_result",
-            "tool_use_id": call_id,
-            "content": result_content,
-        }
-        if item.get("is_error"):
-            result_block["is_error"] = True
+        result_block = _anthropic_tool_result_item(restored_tool_result(item))
         return {"role": "user", "content": [result_block]}
     if item_type == "tool_result_group":
         result_blocks: list[dict[str, Any]] = []
@@ -545,15 +537,9 @@ def _history_item_to_message(item: dict[str, Any]) -> dict[str, Any] | None:
             call_id = str(result_item.get("call_id") or "")
             if not call_id:
                 continue
-            output = result_item.get("output")
-            grouped_result_block: dict[str, Any] = {
-                "type": "tool_result",
-                "tool_use_id": call_id,
-                "content": output if isinstance(output, str) else json.dumps(output),
-            }
-            if result_item.get("is_error"):
-                grouped_result_block["is_error"] = True
-            result_blocks.append(grouped_result_block)
+            result_blocks.append(
+                _anthropic_tool_result_item(restored_tool_result(result_item))
+            )
         if not result_blocks:
             return None
         return {"role": "user", "content": result_blocks}

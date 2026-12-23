@@ -22,4 +22,6 @@ Migrated from `MEMORY.md` on 2026-11-07; entries predate verification tags.
 - `ToolSpec.ordered` runs calls of one batch in order and skips the rest after a failure.
 - Chrome reports a parse error and a thrown `SyntaxError` (`JSON.parse`) alike, so `js` asks it to parse the code without running it before retrying as statements. [verified 2026-12-23]
 - Live tests on Windows need the real `USERPROFILE`: with another one Chrome refuses remote debugging ("requires a non-default data directory"). Override only `HOME`. [verified 2026-12-23]
+- Tool images: `tool_runtime._save_images` → event metadata `image_upload_ids` → `history_images.restore_tool_images` → each provider's live serializer via `restored_tool_result`. Never store base64 or cap the count. [verified 2026-12-23]
+- `tests/session_history` fails 2–13 tests per run on Windows because timestamps collide on its coarse clock; with strictly increasing timestamps all pass. [verified 2026-12-23]
 - Tests use a fake DevTools server (`tests/browser/fake_chrome.py`). Real Chrome: `PBI_AGENT_TEST_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" HOME="$(mktemp -d)" uv run pytest tests/browser/test_live.py`. Something on this Mac ends headless browsers after about 32 s, so keep live tests short.

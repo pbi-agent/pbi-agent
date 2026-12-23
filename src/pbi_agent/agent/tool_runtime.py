@@ -12,11 +12,12 @@ from typing import Any
 
 from pbi_agent.hooks.schemas import HookEventName
 from pbi_agent.media import data_url_for_image
-from pbi_agent.models.messages import ToolCall
+from pbi_agent.models.messages import ImageAttachment, ToolCall
 from pbi_agent.tools.catalog import ToolCatalog
 from pbi_agent.tools.model_output import render_error, render_tool_output
 from pbi_agent.tools.registry import get_tool_handler, get_tool_spec
 from pbi_agent.tools.types import ToolContext, ToolOutput, ToolResult
+from pbi_agent.web.uploads import store_image_attachment
 
 _log = logging.getLogger(__name__)
 
@@ -348,6 +349,9 @@ def _execute_one_tool_call(
             tracer=tracer,
         )
         result = hooked_result.result
+        if hooked_result.attachment_count:
+            result.image_upload_ids = _save_images(result.attachments)
+            trace_metadata["image_upload_ids"] = result.image_upload_ids
         _log_tool_call(
             tracer=tracer,
             call=call,
@@ -385,6 +389,18 @@ def _execute_one_tool_call(
             exc,
         )
         return result
+
+
+def _save_images(images: list[ImageAttachment]) -> list[str]:
+    """Store images, so the chat and later turns can still show them."""
+    upload_ids: list[str] = []
+    for image in images:
+        try:
+            upload_ids.append(store_image_attachment(image).upload_id)
+        except OSError:
+            _log.warning("Could not save tool image", exc_info=True)
+            upload_ids.append("")
+    return upload_ids
 
 
 def _run_pre_tool_hooks(

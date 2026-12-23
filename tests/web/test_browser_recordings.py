@@ -64,10 +64,7 @@ def test_other_paths_are_not_served(client: TestClient, name: str) -> None:
     assert client.get(f"/api/browser/recordings/{name}").status_code == 404
 
 
-def test_screenshots_are_saved_for_the_chat(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr("pbi_agent.web.uploads._UPLOADS_ROOT", tmp_path / "uploads")
+def test_screenshots_are_shown_in_the_chat() -> None:
     groups = []
     display = WebDisplay(
         publish_event=lambda kind, data: (
@@ -80,10 +77,11 @@ def test_screenshots_are_saved_for_the_chat(
         output="ok",
         payload={"ok": True, "result": {"summary": "Take screenshot"}},
         attachments=[image],
+        image_upload_ids=["saved"],
     )
 
     call = ToolCall("shot", "browser_use", {"action": "screenshot"})
     display_tool_result(display, call, result)
 
     saved = groups[-1]["items"][0]["metadata"]["result"]
-    assert (tmp_path / "uploads" / f"{saved['tool_image_upload_id']}.bin").is_file()
+    assert saved["tool_image_upload_id"] == "saved"

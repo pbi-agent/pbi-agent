@@ -77,6 +77,8 @@ class ToolResult:
     output: str
     is_error: bool = False
     attachments: list[ImageAttachment] = field(default_factory=list)
+    # Where each attachment is stored, or "" when it could not be saved.
+    image_upload_ids: list[str] = field(default_factory=list)
     display_metadata: dict[str, Any] = field(default_factory=dict)
     # Structured envelope (``{"ok", "result"}`` or ``{"ok", "error", "tool"}``)
     # kept for display renderers and hooks; never sent to the model.
