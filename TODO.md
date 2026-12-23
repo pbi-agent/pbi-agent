@@ -1,1 +1,1 @@
-- [x] Reproduce and fix composer shortcut in Chrome
+- [x] Auto-dismiss no-speech notice and test composer

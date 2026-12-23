@@ -14,7 +14,7 @@ import { HIGHLIGHT_COLORS } from "./promptHighlights";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerQueue } from "./ComposerQueue";
 import { useComposerCompletionKeys } from "./useComposerCompletionKeys";
-import { DRAFT_CONFLICT, useComposerEditor, type ComposerEditor } from "./useComposerEditor";
+import { DRAFT_CONFLICT, NO_SPEECH, useComposerEditor, type ComposerEditor } from "./useComposerEditor";
 import { FOLLOW_UP_OPTIONS, useComposerSubmission, type FollowUpTiming } from "./useComposerSubmission";
 
 export interface ComposerHandle {
@@ -428,7 +428,9 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         value={input}
         onChange={(event) => {
           resetHistoryBrowsing();
-          if (attachmentMessage === DRAFT_CONFLICT) setAttachmentMessage(null);
+          if (attachmentMessage === DRAFT_CONFLICT || attachmentMessage === NO_SPEECH) {
+            setAttachmentMessage(null);
+          }
           setInput(event.target.value);
           composerActions.clearPromptEnhancementError();
           setCursorIndex(event.target.selectionStart ?? event.target.value.length);

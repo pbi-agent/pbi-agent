@@ -694,6 +694,25 @@ describe("Composer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it.each(["timeout", "typing"])("dismisses the no-speech notice on %s", async (trigger) => {
+    vi.useFakeTimers();
+    renderComposer({ onTranscribeDictation: vi.fn().mockResolvedValue("  ") });
+    for (const name of ["Start dictation", "Stop dictation recording"]) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+    expect(screen.getByText("No speech was detected.")).toBeInTheDocument();
+    if (trigger === "timeout") {
+      act(() => { vi.advanceTimersByTime(3000); });
+    } else {
+      fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Hi" } });
+    }
+    vi.useRealTimers();
+    expect(screen.queryByText("No speech was detected.")).not.toBeInTheDocument();
+  });
+
   it("shows transcription errors without changing input or attachments", async () => {
     const user = userEvent.setup();
     const onTranscribeDictation = vi.fn().mockRejectedValue(new Error("STT provider failed"));
