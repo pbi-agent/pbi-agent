@@ -206,6 +206,10 @@ function applyUsageEvent(
   }
 }
 
+function isTransient(payload: object) {
+  return "transient" in payload && payload.transient === true;
+}
+
 function applyMessageEvent(
   current: SessionRuntimeState,
   event: Extract<SessionWebEvent, { type: "message_added" | "message_rekeyed" }>,
@@ -217,6 +221,7 @@ function applyMessageEvent(
     item = {
       kind: "message",
       itemId: payload.item_id,
+      ...(isTransient(payload) ? { transient: true } : {}),
       createdAt: payload.created_at ?? event.created_at,
       updatedAt: event.created_at,
       messageId: payload.message_id ?? undefined,
@@ -446,7 +451,7 @@ export function reduceSessionEvent(
 ): ReduceSessionEventResult {
   const eventLiveId = options.eventLiveSessionId ?? eventLiveSessionId(event);
   const transient = (event.type === "message_added" || event.type === "message_removed")
-    && (event.payload as Record<string, unknown>).transient === true;
+    && isTransient(event.payload);
   if (eventLiveId && current.liveSessionId && current.liveSessionId !== eventLiveId) {
     return { state: current, applied: false, reason: "stale-live-session" };
   }

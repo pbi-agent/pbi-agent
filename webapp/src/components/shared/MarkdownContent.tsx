@@ -15,6 +15,7 @@ import remarkGfm from "remark-gfm";
 
 import { CodeBlock } from "@/components/ui/code-block";
 import { cn } from "@/lib/utils";
+import { StreamingEnd, StreamingProse } from "./StreamingProse";
 import { MermaidDiagram } from "./MermaidDiagram";
 import { CopyShortcut } from "./CopyShortcut";
 import { PlayIcon } from "lucide-react";
@@ -328,8 +329,10 @@ export function MarkdownLink({ children, href, title }: { children?: ReactNode; 
 }
 
 const baseMarkdownComponents: Components = {
-  p({ children }) {
-    return <p className="mb-3 leading-relaxed last:mb-0">{children}</p>;
+  p({ children, node }) {
+    return <p className="mb-3 leading-relaxed last:mb-0">
+      <StreamingProse end={node?.position?.end.offset}>{children}</StreamingProse>
+    </p>;
   },
   h1({ children }) {
     return <h1 className="mt-4 mb-2 text-xl font-semibold first:mt-0">{children}</h1>;
@@ -350,8 +353,10 @@ const baseMarkdownComponents: Components = {
   ol({ children }) {
     return <ol className="mt-2 mb-3 list-decimal pl-5">{children}</ol>;
   },
-  li({ children }) {
-    return <li className="mb-1 leading-relaxed last:mb-0">{children}</li>;
+  li({ children, node }) {
+    return <li className="mb-1 leading-relaxed last:mb-0">
+      <StreamingProse end={node?.position?.end.offset}>{children}</StreamingProse>
+    </li>;
   },
   blockquote({ children }) {
     return <blockquote className={blockquoteClassName}>{children}</blockquote>;
@@ -454,11 +459,13 @@ const GFM_PLUGINS: PluggableList = [remarkGfm];
 export const MarkdownContent = memo(function MarkdownContent({
   content,
   copyable = false,
+  streaming = false,
   remarkPlugins,
   components,
 }: {
   content: string;
   copyable?: boolean;
+  streaming?: boolean;
   /** Extra remark plugins, run after GFM. */
   remarkPlugins?: PluggableList;
   /** Element overrides layered on top of the default renderers. */
@@ -474,8 +481,10 @@ export const MarkdownContent = memo(function MarkdownContent({
     [components, defaults],
   );
   return (
-    <ReactMarkdown remarkPlugins={plugins} components={mergedComponents} urlTransform={markdownUrlTransform}>
-      {content}
-    </ReactMarkdown>
+    <StreamingEnd value={streaming ? content.trimEnd().length : undefined}>
+      <ReactMarkdown remarkPlugins={plugins} components={mergedComponents} urlTransform={markdownUrlTransform}>
+        {content}
+      </ReactMarkdown>
+    </StreamingEnd>
   );
 });

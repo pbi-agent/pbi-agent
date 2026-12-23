@@ -573,3 +573,93 @@ it("renders multiple saved visual blocks and isolates invalid or interrupted sou
   expect(screen.queryByText("Passed")).toBeNull();
   expect(screen.queryByRole("progressbar")).toBeNull();
 });
+
+it("stages only appended prose, keeps earlier reveals mounted and settles on commit", () => {
+  const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+  const { container, rerender } = renderTimelineEntry(preview("Hello"), { streaming: true });
+  const first = screen.getByText("Hello");
+  expect(first).toHaveClass("stream-prose");
+  const content = "Hello again 👋🏽 world";
+  rerender(<TimelineEntry item={preview(content)} streaming />);
+  expect(screen.getByText("Hello")).toBe(first);
+  expect(container.querySelector("p")?.textContent).toBe(content);
+  expect(screen.getByText("world").style.getPropertyValue("--reveal-delay")).toBe("40ms");
+  rerender(<TimelineEntry item={visualMessage(content)} streaming />);
+  expect(container.querySelector(".stream-prose")).toBeNull();
+  expect(container.querySelector("p")?.textContent).toBe(content);
+  // The same nodes stay mounted, so a selection in them survives the commit.
+  expect(screen.getByText("Hello")).toBe(first);
+});
+
+it("keeps settled paragraphs mounted when they gain text as the next one starts", () => {
+  const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+  const { container, rerender } = renderTimelineEntry(preview("Hello"), { streaming: true });
+  const first = screen.getByText("Hello");
+  rerender(<TimelineEntry item={preview("Hello world\n\nNext")} streaming />);
+  expect(screen.getByText("Hello")).toBe(first);
+  const paragraphs = [...container.querySelectorAll("p")];
+  expect(paragraphs.map(p => p.textContent)).toEqual(["Hello world", "Next"]);
+  expect(paragraphs[0].querySelector(".stream-prose")).toBeNull();
+});
+
+it.each([
+  ["a literal less-than sign", "Check x <y then go on.\n\nMore", "Check x <y then go on.More"],
+  ["an unfinished image", "See ![chart](out/ch", "See"],
+  ["an unfinished image in bold", "See **a ![chart](out/ch", "See a"],
+])("previews %s", (_name, content, expected) => {
+  const { container } = renderTimelineEntry(
+    { ...visualMessage(content), transient: true }, { streaming: true },
+  );
+  expect([...container.querySelectorAll("p")].map(p => p.textContent?.trim()).join("")).toBe(expected);
+  expect(container.querySelector("img")).toBeNull();
+});
+
+it.each([
+  ["trailing", "Run:\n\n    foo(**kw"],
+  ["after a heading", "# Run\n    foo(**kw"],
+  ["before prose", "Run:\n\n    foo(**kw\n\nThen **stop"],
+])("leaves indented code unchanged in previews: %s", (_name, content) => {
+  const { container } = renderTimelineEntry(
+    { ...visualMessage(content), transient: true }, { streaming: true },
+  );
+  expect(container.querySelector("[data-markdown-code-snippet] pre")?.textContent).toBe("foo(**kw");
+});
+
+it("previews incomplete formatting without leaking synthetic markup into the final answer", () => {
+  const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+  const { container, rerender } = renderTimelineEntry(preview("See **results"), { streaming: true });
+  expect(container.querySelector("strong")).toHaveTextContent("results");
+  rerender(<TimelineEntry item={preview("See [results](https://exam")} streaming />);
+  expect(container.querySelector("a")).toBeNull();
+  expect(container.querySelector("p")).toHaveTextContent(/^See results$/);
+  rerender(<TimelineEntry item={preview("~~~python\n**results")} streaming />);
+  expect(screen.getByText("**results")).toBeVisible();
+  rerender(<TimelineEntry item={visualMessage("See **results")} />);
+  expect(screen.getByText("See **results")).toBeVisible();
+});
+
+it("does not animate catch-up snapshots, revisions or completed paragraphs", () => {
+  const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+  const { container, rerender } = renderTimelineEntry(preview("Long answer. ".repeat(50)), { streaming: true });
+  expect(container.querySelector(".stream-prose")).toBeNull();
+  rerender(<TimelineEntry item={preview("Revised")} streaming />);
+  expect(container.querySelector(".stream-prose")).toBeNull();
+  rerender(<TimelineEntry item={preview("Revised\n\n- Latest update")} streaming />);
+  expect(container.querySelector("p .stream-prose")).toBeNull();
+  expect(container.querySelector("li .stream-prose")).toHaveTextContent("Latest");
+});
+
+it("bounds animation nodes without losing earlier text across many snapshots", () => {
+  const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+  let content = "First";
+  const { container, rerender } = renderTimelineEntry(preview(content), { streaming: true });
+  for (let index = 0; index < 32; index++) {
+    content += ` word${index}`;
+    rerender(<TimelineEntry item={preview(content)} streaming />);
+  }
+  expect(container.querySelector("p")?.textContent).toBe(content);
+  expect(container.querySelectorAll(".stream-prose")).toHaveLength(24);
+  rerender(<TimelineEntry item={preview(content)} streaming={false} />);
+  expect(container.querySelector(".stream-prose")).toBeNull();
+  expect(container.querySelector("p")?.textContent).toBe(content);
+});

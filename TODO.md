@@ -1,1 +1,2 @@
-- [x] Fix lingering sidebar hover tooltip and test dismissal
+- [x] Diagnose and smooth chat streaming; verify behavior with frontend tests
+- [x] Fix review findings: preview repair of `<x`, images and indented code; keep selections when streamed prose settles

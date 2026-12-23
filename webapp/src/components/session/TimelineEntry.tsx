@@ -1,4 +1,5 @@
-import { createContext, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
+import { createContext, memo, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
+import remend, { type RemendOptions } from "remend";
 import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
 import type { ImageAttachment, TimelineItem, TimelineMessageItem } from "../../types";
 import { Button } from "../ui/button";
@@ -334,6 +335,53 @@ function TurnActions({ item, entryRole, onForkMessage }: {
   ) : null;
 }
 
+const PREVIEW_REPAIR: RemendOptions = {
+  linkMode: "text-only",
+  // Would hide everything after a literal `<x` until a `>` arrives.
+  htmlTags: false,
+  katex: false,
+  pendingInlineMarkers: true,
+  // Link repair also emits image placeholders; hold images back until complete.
+  handlers: [{
+    name: "pending-image",
+    priority: 25,
+    handle: text => text.replace(/!\[(?:(?!!\[)[\s\S])*\]\(streamdown:incomplete-image\)$/, ""),
+  }],
+};
+
+// Mend only the trailing prose block. Never synthesize a fence closer or alter
+// code, including indented code, or the offsets of the source before it.
+function mendPreview(source: string) {
+  if (/```|~~~/.test(source)) return source;
+  const head = /^[\s\S]*\n[ \t]*\r?\n/.exec(source)?.[0] ?? "";
+  const tail = source.slice(head.length);
+  if (/^(?: {0,3}#{1,6}[ \t][^\n]*\n)*(?: {4}| {0,3}\t)/.test(tail)) return source;
+  return head + remend(tail, PREVIEW_REPAIR);
+}
+
+function MessageMarkdown({ item, streaming, evidence }: {
+  item: TimelineMessageItem;
+  streaming: boolean;
+  evidence?: TurnEvidence;
+}) {
+  const assistant = item.role === "assistant";
+  const preview = streaming && item.transient && assistant;
+  // Actions and the final render always use the source.
+  const content = preview ? mendPreview(item.content) : item.content;
+  return (
+    <AnswerSource value={{ content, streaming }}>
+      <CitationSources value={evidence?.sources}>
+        <MarkdownContent
+          content={content}
+          streaming={preview}
+          copyable={assistant}
+          components={assistant ? assistantComponents : undefined}
+        />
+      </CitationSources>
+    </AnswerSource>
+  );
+}
+
 function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, onForkMessage }: {
   item: TimelineMessageItem;
   skillNames: Set<string>;
@@ -373,7 +421,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
 
   const entry = (
     <div
-      className={cn("group/entry animate-in fade-in", ENTRY_ROLE_CLASSES[entryRole])}
+      className={cn("group/entry", entryRole !== "assistant" && "animate-in fade-in", ENTRY_ROLE_CLASSES[entryRole])}
       data-timeline-entry={entryRole}
       data-timeline-item-id={item.itemId}
     >
@@ -384,15 +432,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
         onClick={item.role === "assistant" && openWorkspaceFileLink ? handleAssistantContentClick : undefined}
       >
         {item.markdown && entryRole !== "user" ? (
-          <AnswerSource value={{ content: item.content, streaming }}>
-            <CitationSources value={evidence?.sources}>
-              <MarkdownContent
-                content={item.content}
-                copyable={item.role === "assistant"}
-                components={item.role === "assistant" ? assistantComponents : undefined}
-              />
-            </CitationSources>
-          </AnswerSource>
+          <MessageMarkdown item={item} streaming={streaming} evidence={evidence} />
         ) : (
           <UserMessageContent
             content={item.content}
@@ -422,7 +462,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
   return entry;
 }
 
-export function TimelineEntry({
+export const TimelineEntry = memo(function TimelineEntry({
   item,
   subAgentTitle,
   subAgentStatus,
@@ -617,4 +657,4 @@ export function TimelineEntry({
       </Collapsible>
     </div>
   );
-}
+});

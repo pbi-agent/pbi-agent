@@ -76,6 +76,7 @@ function timelineItemSignature(
       item.role,
       item.content,
       item.markdown ? "1" : "0",
+      item.transient === true,
       item.filePaths ?? [],
       item.imageAttachments?.map((attachment) => attachment.upload_id) ?? [],
       item.turnUsage ?? null,
