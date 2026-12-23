@@ -6,7 +6,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "../ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { ComposerActionButtons } from "./ComposerActions";
+import { ComposerActionButtons, composerShortcutLabel } from "./ComposerActions";
 import { COMPLETIONS_PANEL_CLASS, ComposerCompletionList } from "./ComposerCompletionList";
 import { DictationTimeline } from "./DictationTimeline";
 import { ImageLightbox } from "./ImageLightbox";
@@ -253,7 +253,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             <DictationTimeline
               className="w-full flex-none"
               getFrequencyData={getDictationFrequencyData}
-              label="Recording audio… Ctrl+Space to stop"
+              label={`Recording audio… ${composerShortcutLabel} to stop`}
             />
           ) : (
             <ComposerTextarea

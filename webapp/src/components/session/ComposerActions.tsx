@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
 } from "react";
 import {
   ArrowUpIcon,
@@ -20,7 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 export type ComposerDictationState = "idle" | "recording" | "transcribing";
 
-type ComposerActionShortcutEvent = {
+type ComposerActionShortcutEvent = Pick<KeyboardEvent, "preventDefault" | "stopPropagation"> & {
   key: string;
   code: string;
   ctrlKey: boolean;
@@ -56,7 +55,7 @@ export interface ComposerActionsController {
   promptEnhancementError: string | null;
   clearPromptEnhancementError: () => void;
   enhancePrompt: () => Promise<void>;
-  handleShortcut: (event: KeyboardEvent<HTMLElement>) => boolean;
+  handleShortcut: (event: ComposerActionShortcutEvent) => boolean;
   isPromptEnhancementPending: () => boolean;
 }
 
@@ -71,7 +70,10 @@ interface ComposerActionButtonsProps {
   toggleDictation: () => void;
 }
 
-export function isComposerActionShortcut(
+export const composerShortcutLabel = "Ctrl+Shift+E or Ctrl+Shift+Space";
+const composerShortcutKeys = "Control+Shift+E Control+Shift+Space";
+
+function isComposerActionShortcut(
   event: ComposerActionShortcutEvent,
 ): boolean {
   const key = event.key.toLowerCase();
@@ -79,9 +81,9 @@ export function isComposerActionShortcut(
     event.ctrlKey &&
     !event.altKey &&
     !event.metaKey &&
-    !event.shiftKey &&
+    event.shiftKey &&
     !event.repeat &&
-    (key === " " || key === "spacebar" || event.code === "Space")
+    (key === "e" || event.code === "KeyE" || key === " " || key === "spacebar" || event.code === "Space")
   );
 }
 
@@ -178,7 +180,7 @@ export function useComposerActions({
   }, [promptEnhancementError]);
 
   const handleShortcut = useCallback(
-    (event: KeyboardEvent<HTMLElement>) => {
+    (event: ComposerActionShortcutEvent) => {
       if (!isComposerActionShortcut(event)) return false;
       if (dictationState !== "recording" && !showDictationAction && !canEnhancePrompt) {
         return false;
@@ -201,6 +203,21 @@ export function useComposerActions({
       toggleDictation,
     ],
   );
+
+  useEffect(() => {
+    // Clicking the conversation clears textarea focus. While recording the
+    // textarea is unmounted, so stop must also work from other focus targets.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isComposerActionShortcut(event)) return;
+      if (dictationState !== "recording") {
+        if (event.target !== document.body || !canSend) return;
+        if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
+      }
+      handleShortcut(event);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [canSend, dictationState, handleShortcut]);
 
   const isPromptEnhancementPending = useCallback(
     () => promptEnhancementPendingRef.current,
@@ -255,11 +272,11 @@ export function ComposerActionButtons({
         : "Start dictation";
   const dictationTooltip =
     dictationState === "recording"
-      ? "Recording dictation… Ctrl+Space to stop."
+      ? `Recording dictation… ${composerShortcutLabel} to stop.`
       : dictationState === "transcribing"
         ? "Transcribing dictation…"
         : controller.canStartDictation
-          ? "Dictate a message (Ctrl+Space)"
+          ? `Dictate a message (${composerShortcutLabel})`
           : dictationUnavailableReason ??
             "Choose a speech-to-text provider in Settings to use dictation.";
   const dictationButtonDisabled =
@@ -300,7 +317,7 @@ export function ComposerActionButtons({
                 <InputGroupButton
                   type="button"
                   aria-label={dictationButtonLabel}
-                  aria-keyshortcuts="Control+Space"
+                  aria-keyshortcuts={composerShortcutKeys}
                   aria-pressed={dictationState === "recording"}
                   variant={dictationState === "recording" ? "destructive" : "default"}
                   data-state={dictationState}
@@ -335,7 +352,7 @@ export function ComposerActionButtons({
                           ? "Enhancing prompt"
                           : "Enhance prompt"
                       }
-                      aria-keyshortcuts="Control+Space"
+                      aria-keyshortcuts={composerShortcutKeys}
                       variant="secondary"
                       round
                       className={cn(
@@ -358,7 +375,7 @@ export function ComposerActionButtons({
                 <TooltipContent side="top">
                   {controller.promptEnhancementPending
                     ? "Enhancing prompt…"
-                    : "Enhance prompt (Ctrl+Space)"}
+                    : `Enhance prompt (${composerShortcutLabel})`}
                 </TooltipContent>
               </Tooltip>
             ) : null}

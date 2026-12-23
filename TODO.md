@@ -1,11 +1,1 @@
-- [x] Evaluate Streamdown and Remend against 6a81cea
-- [x] Repair prose after closed code fences in streamed previews
-- [x] Browser streaming benchmark (`bun run web:bench`)
-- [x] Incremental Markdown blocks, live code highlighting
-- [x] Table CSV and code downloads, diagram fullscreen/zoom/download
-- [x] Math rendering with KaTeX (`$$` only)
-- [-] CJK support: not requested
-- [x] One control group for diagrams; demo page uses the real theme provider
-- [x] Demo: add every `visual` block kind and `&from=`
-- [x] Tables: download and copy buttons above the table, no header bar
-- [x] Review fixes: splitter nesting rules, code-safe preview repair, strict CSV signed numbers
+- [x] Reproduce and fix composer shortcut in Chrome

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createWavRecorder, type WavRecorder } from "../../lib/audioRecorder";
-import { isComposerActionShortcut, type ComposerDictationState } from "./ComposerActions";
+import type { ComposerDictationState } from "./ComposerActions";
 
 function dictationErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof DOMException) {
@@ -86,19 +86,6 @@ export function useComposerDictation({
     () => dictationRecorderRef.current?.getFrequencyData() ?? null,
     [],
   );
-
-  // While recording, the textarea (and its key-capture) is replaced by the
-  // recording timeline, so the stop shortcut is handled at the document level instead.
-  useEffect(() => {
-    if (dictationState !== "recording") return;
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (!isComposerActionShortcut(event) || event.defaultPrevented) return;
-      event.preventDefault();
-      void stopDictation();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [dictationState, stopDictation]);
 
   useEffect(() => {
     return () => {
