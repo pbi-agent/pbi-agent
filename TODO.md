@@ -1,3 +1,3 @@
-- [x] Open the collapsed sidebar on hover and close it when the pointer leaves (store, layout, tests, bundle).
-- [x] Verify in the browser, get an independent review and fix its finding.
+- [x] Bump zod 4.3.6 to 4.6.7 (Dependabot #113) and refresh bun.lock.
+- [x] Run frontend checks, quality gate and rebuild the bundle.
 - [ ] Ship after approval.
