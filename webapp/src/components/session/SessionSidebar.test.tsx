@@ -1,5 +1,5 @@
 import userEvent from "@testing-library/user-event";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TooltipProvider } from "../ui/tooltip";
 import { SessionSidebar } from "./SessionSidebar";
@@ -49,6 +49,25 @@ function renderSidebar(overrides: Partial<Parameters<typeof SessionSidebar>[0]> 
 }
 
 describe("SessionSidebar", () => {
+  it("updates local Today and Yesterday headings across midnight", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 0, 1, 23, 59, 59));
+      const previous = new Date(2025, 11, 31, 23, 59);
+      renderSidebar({ sessions: [
+        makeSession({ updated_at: new Date().toISOString() }),
+        makeSession({ session_id: "second", updated_at: previous.toISOString() }),
+      ] });
+      const today = screen.getByRole("button", { name: "Today" });
+      const yesterday = screen.getByRole("button", { name: "Yesterday" });
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(today).toHaveTextContent("Yesterday");
+      expect(yesterday).toHaveTextContent(previous.toLocaleDateString());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("renders the session list header with a New Session action", async () => {
     const user = userEvent.setup();
     const props = renderSidebar();

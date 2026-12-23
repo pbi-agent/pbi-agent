@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
 _DEFAULT_SYSTEM_PROMPT_PREAMBLE = """
 You are task assistant. Treat every task/question as workspace-related: inspect context, use available tools to reach the outcome.
+The pbi-agent CLI runs your harness. Use pbi-agent --help to discover capabilities and --doc for detailed guides as needed.
 """.strip()
 
 

@@ -10,7 +10,6 @@ from fastapi.responses import FileResponse
 from pbi_agent.media import detect_image_mime_type
 from pbi_agent.web.agent_mentions import AgentMentionItem
 from pbi_agent.web.api.deps import (
-    LimitQuery,
     MentionLimitQuery,
     MentionQuery,
     RunSessionIdPath,
@@ -83,7 +82,10 @@ from pbi_agent.web.api.schemas.system import (
 )
 from pbi_agent.web.git_files import workspace_git_diff, workspace_git_status
 from pbi_agent.web.input_mentions import WorkspaceFileTreePayload, expand_input_mentions
-from pbi_agent.web.session_manager import workspace_picker_available
+from pbi_agent.web.session_manager import (
+    WebWorkspaceCoordinator,
+    workspace_picker_available,
+)
 from pbi_agent.web.uploads import load_uploaded_image_record, uploaded_image_path
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -141,17 +143,27 @@ def pick_workspace(manager: SessionManagerDep) -> WorkspacePickerResponse:
     )
 
 
+ScopeQuery = Annotated[str, Query(pattern="^(workspace|global)$")]
+
+
 @router.get("/sessions", response_model=SessionsResponse)
 def list_sessions(
     manager: SessionManagerDep,
-    limit: LimitQuery = 30,
+    scope: ScopeQuery = "workspace",
+    limit: Annotated[int | None, Query(ge=1, le=200)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
     q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> SessionsResponse:
     search = q.strip() if q else None
     return SessionsResponse(
         sessions=[
             model_from_payload(SessionRecordModel, item)
-            for item in manager.list_sessions(limit=limit, search=search)
+            for item in manager.list_sessions(
+                limit=limit if limit is not None else (-1 if scope == "global" else 30),
+                search=search,
+                offset=offset,
+                global_scope=scope == "global",
+            )
         ]
     )
 
@@ -217,8 +229,11 @@ def update_session(
     session_id: SessionIdPath,
     payload: UpdateSessionRequest,
     manager: SessionManagerDep,
+    scope: ScopeQuery = "workspace",
 ) -> SessionResponse:
     try:
+        if scope == "global" and isinstance(manager, WebWorkspaceCoordinator):
+            manager = manager.manager_for_saved_session(session_id)
         session = manager.update_session_title(session_id, payload.title)
     except KeyError as exc:
         raise not_found("Session not found.") from exc
@@ -529,9 +544,6 @@ def list_session_runs(
     )
 
 
-ScopeQuery = Annotated[str, Query(pattern="^(workspace|global)$")]
-
-
 @router.get("/runs/{run_session_id}", response_model=RunSessionDetailResponse)
 def get_run_detail(
     run_session_id: RunSessionIdPath,
@@ -662,8 +674,11 @@ def list_run_filter_values(
 def delete_session(
     session_id: SessionIdPath,
     manager: SessionManagerDep,
+    scope: ScopeQuery = "workspace",
 ) -> Response:
     try:
+        if scope == "global" and isinstance(manager, WebWorkspaceCoordinator):
+            manager = manager.manager_for_saved_session(session_id)
         manager.delete_session(session_id)
     except KeyError as exc:
         raise not_found("Session not found.") from exc

@@ -1,6 +1,5 @@
-- [x] Review PR 518, computer-use commit `a67aafef` only.
-- [x] Close a crashed desktop helper before a retry can reach it.
-- [x] Keep Shift for single keys sent in the background on Windows.
-- [x] Use the tool for real on Windows, with a browser, other apps and two models.
-- [x] Fix the relaunch of a closed app and three misleading messages.
-- [ ] Optional: draw browser menus without the black border in background screenshots (Windows).
+- [x] #517 Global session sidebar, grouping, switching and independent review.
+- [x] #517 Tooltip, shorter grouping labels and collapsible sections.
+- [x] #517 Compact folder headings with trailing chevrons.
+- [x] #517 Today and Yesterday date headings.
+- [x] #517 Limit sidebar to 50 sessions and load more on demand.

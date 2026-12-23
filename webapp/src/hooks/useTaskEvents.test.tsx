@@ -357,6 +357,23 @@ describe("useTaskEvents", () => {
     expect(source.close).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the selected session when the switch response beats the event", () => {
+    const queryClient = new QueryClient();
+    const onWorkspaceSwitched = vi.fn();
+    renderHook(() => useTaskEvents("old", onWorkspaceSwitched), {
+      wrapper: createWrapper(queryClient),
+    });
+    queryClient.setQueryData(["bootstrap"], { workspace_key: "new" });
+    act(() => {
+      emitAppEvent(MockEventSource.instances[0], {
+        type: "workspace_switched",
+        payload: { workspace_key: "new" },
+        seq: 0,
+      });
+    });
+    expect(onWorkspaceSwitched).not.toHaveBeenCalled();
+  });
+
   it("ignores replayed workspace-switched events for the current workspace", () => {
     const queryClient = new QueryClient();
     const onWorkspaceSwitched = vi.fn();

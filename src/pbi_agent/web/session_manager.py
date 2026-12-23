@@ -587,11 +587,36 @@ class WebWorkspaceCoordinator:
             for record in records
         ]
 
+    def manager_for_saved_session(self, session_id: str) -> WebSessionManager:
+        with SessionStore() as store:
+            session = store.get_session(session_id)
+        if session is None:
+            raise KeyError(session_id)
+        with self._lock:
+            owner = self._managers.get(session.directory)
+        if owner is not None:
+            return owner
+        # Editing history must not start workers or switch the active folder.
+        return WebSessionManager(
+            self._settings,
+            runtime_args=self._runtime_args,
+            workspace_context=workspace_context_from_root(
+                Path(session.project_dir), key=session.directory
+            ),
+        )
+
     def switch_to_recent_workspace(self, directory_key: str) -> dict[str, Any]:
         with SessionStore() as store:
             record = store.get_recent_workspace(directory_key)
-        if record is None:
-            raise KeyError(directory_key)
+            if record is None:
+                # CLI sessions can predate the web workspace registry.
+                path = store.saved_workspace_path(directory_key)
+                if not path or not Path(path).is_absolute():
+                    raise KeyError(directory_key)
+                root = Path(path).resolve()
+                if str(root).lower() != directory_key.lower():
+                    raise KeyError(directory_key)
+                return self.switch_to_folder(root)
         root = Path(record.root_path).expanduser()
         if not root.exists() or not root.is_dir():
             raise ValueError("Recent workspace folder is no longer available.")

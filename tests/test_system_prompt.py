@@ -23,6 +23,7 @@ from pbi_agent.config import CommandConfig, Settings, update_user_profile_config
 
 def _assert_builtin_prompt_base(prompt: str) -> None:
     assert prompt.startswith("You are task assistant.")
+    assert "The pbi-agent CLI runs your harness." in prompt
     assert "<tool_usage_rules>" in prompt
     assert "</tool_usage_rules>" in prompt
 

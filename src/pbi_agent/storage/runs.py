@@ -11,6 +11,7 @@ from pbi_agent.storage.database import (
     normalize_directory_key,
     now_iso,
     serialize_json,
+    sqlite_variable_batches,
 )
 from pbi_agent.storage.records import RunSessionRecord
 
@@ -317,6 +318,47 @@ class RunsMixin(Database):
                 (session_id,),
             ).fetchall()
         return [_run_session_record_from_row(row) for row in rows]
+
+    def latest_session_activity_runs(
+        self, session_ids: list[str]
+    ) -> tuple[
+        dict[str, RunSessionRecord],
+        dict[str, RunSessionRecord],
+        dict[str, RunSessionRecord],
+    ]:
+        """Fetch only the latest active, regular and web runs, without payloads."""
+        columns = ", ".join(
+            f"'{{}}' AS {name}"
+            if name in {"snapshot_json", "metadata_json"}
+            else f"r.{name}"
+            for name in _RUN_SESSION_RECORD_COLUMNS
+        )
+
+        def latest(predicate: str) -> dict[str, RunSessionRecord]:
+            runs: dict[str, RunSessionRecord] = {}
+            for batch in sqlite_variable_batches(session_ids):
+                placeholders = ",".join("?" for _ in batch)
+                # Probe the session/start-time index rather than rank all historical runs.
+                with self._lock:
+                    rows = self._conn.execute(
+                        f"SELECT {columns} FROM sessions s JOIN run_sessions r ON r.id = ("
+                        f"SELECT id FROM run_sessions WHERE session_id = s.session_id AND {predicate} "
+                        "ORDER BY started_at DESC, id DESC LIMIT 1) "
+                        f"WHERE s.session_id IN ({placeholders})",
+                        batch,
+                    ).fetchall()
+                runs.update(
+                    (row["session_id"], _run_session_record_from_row(row))
+                    for row in rows
+                )
+            return runs
+
+        regular = "agent_type NOT IN ('web_session', 'prompt_enhancement')"
+        return (
+            latest(f"{regular} AND status IN ({_ACTIVE_RUN_SESSION_STATUSES_SQL})"),
+            latest(regular),
+            latest("agent_type = 'web_session'"),
+        )
 
     def get_latest_session_run(
         self,
