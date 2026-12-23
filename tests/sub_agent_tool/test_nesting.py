@@ -174,7 +174,7 @@ def test_run_sub_agent_task_enables_scoped_nested_sub_agent_schema_and_prompt(
     )
 
     assert result["status"] == "completed"
-    assert captured["excluded_tools"] == {"memory", "interact"}
+    assert captured["excluded_tools"] == {"computer", "memory", "interact"}
     assert captured["enum"] == ["fixer"]
     assert "<available_sub_agents>" in str(captured["system_prompt"])
     assert "<name>fixer</name>" in str(captured["system_prompt"])

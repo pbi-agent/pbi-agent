@@ -13,7 +13,7 @@ Project-local MCP servers are discovered from `.agents/mcp.json` and their tools
 
 The default built-ins are exactly `shell`, `read_media`, and `sub_agent`.
 Select tools by name in **Tool visibility**, `--allowed-tools`, or `allowed_tools`.
-An explicit list replaces the defaults. An empty list disables all configurable tools. `web_search`, `read_web_url` and `browser_use` are independent opt-ins. MCP tools are configured separately.
+An explicit list replaces the defaults. An empty list disables all configurable tools. `web_search`, `read_web_url`, `browser_use` and `computer` are independent opt-ins. MCP tools are configured separately.
 
 **Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `interact` for questions, structured input and inline reports even with an empty tool list. Click the toggle or press Shift+Tab to turn it off for the next turn. Your browser remembers your choice. Do not list this tool in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
 
@@ -126,6 +126,7 @@ to the same tool visibility rules and the nested depth cap.
 | `read_web_url` | no | Fetch a public web page through Firecrawl scrape, falling back to markdown.new, and return Markdown. |
 | `web_search` | no | Search the public web through Firecrawl and return source results. |
 | `browser_use` | yes | Control your running Chrome, including signed-in sites, and record the work. |
+| `computer` | yes | See and control desktop apps on macOS and Windows. |
 
 ## MCP Tools
 
@@ -272,6 +273,46 @@ Work in your running Chrome: tabs, navigation, clicks, typing, screenshots, the 
 }
 ```
 
+## `computer`
+
+See and control desktop apps on macOS and Windows. It acts without asking, so read [Computer Use](/computer-use) before you turn it on.
+
+| Parameter | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `intent` | `string` | yes | Short 3-8 word summary shown in the UI. |
+| `actions` | `array` | yes | 1 to 50 actions. They run in order and stop at the first failure. |
+| `app` | `string` | no | App to control in the background. Omit it for the full screen. |
+| `window` | `string` | no | Part of a window title, if the app has several. |
+| `display` | `integer` | no | Full screen only. `1` is the main display. |
+
+```json
+{
+  "intent": "Add milk to the list",
+  "app": "Notes",
+  "actions": [
+    {"type": "find", "text": "Shopping"},
+    {"type": "click", "x": 210, "y": 96},
+    {"type": "type", "text": "milk"}
+  ]
+}
+```
+
+| Action | Fields |
+| --- | --- |
+| `screenshot`, `list_apps` | none |
+| `zoom` | `x`, `y`, `width`, `height` |
+| `find` | `text`; without it, all controls |
+| `click`, `double_click`, `triple_click`, `right_click` | `x` and `y`, or `ref` from `find`; optional `modifiers` |
+| `move` | `x`, `y` |
+| `drag` | `x`, `y`, `to_x`, `to_y` |
+| `scroll` | `direction`, `amount` in pixels; optional `x` and `y`, or `ref` |
+| `type` | `text`; optional `ref` |
+| `key` | `keys`, such as `cmd+s`; optional `repeat` |
+| `wait` | `seconds`, up to 30 |
+| `open_app` | app name in `text`; full screen only |
+
+Every call returns a new screenshot, also after a failure. Coordinates are pixels in the latest screenshot of the same app or display, whatever the display scaling. If a window or display has moved or changed size since, the action is refused and the new screenshot shows the current state. Text read from the screen reaches the model in a separate block marked as data.
+
 ## Parallel Tool Execution
 
 `pbi-agent` executes tool calls through a `ThreadPoolExecutor` when more than one tool call is returned and `--max-tool-workers` is greater than `1`.
@@ -282,6 +323,7 @@ Work in your running Chrome: tabs, navigation, clicks, typing, screenshots, the 
 | `--max-tool-workers 4` | Default parallel worker count |
 | multiple tool calls + workers > 1 | Execute concurrently and return results in call order |
 | several `browser_use` calls | Always run in the order given; after a failure the rest are skipped |
+| any `computer` call among them | Run all of them one after the other |
 
 ::: tip
 Parallelism is runtime-wide, not provider-specific. The provider decides how to represent tool calls, but actual execution happens in the shared tool runtime.

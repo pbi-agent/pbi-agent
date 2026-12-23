@@ -308,6 +308,56 @@ def test_web_display_discard_interrupted_turn_removes_turn_items() -> None:
     assert published == []
 
 
+def test_stopping_from_the_desktop_acts_like_the_chat_stop_button(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+
+    def fake_run_session_loop(_settings, display, **kwargs):
+        del _settings, kwargs
+        display.user_prompt()
+        display.assistant_start()
+        display.stop_turn()
+        return 0 if display.interrupt_requested() else 1
+
+    manager = WebSessionManager(_settings())
+    manager.start()
+    try:
+        with patch(
+            "pbi_agent.web.session.workers.run_session_loop", fake_run_session_loop
+        ):
+            live_id = manager.create_live_session()["live_session_id"]
+            live_session = manager._live_sessions[live_id]
+            manager.submit_session_input(live_id, text="Rename the sheet")
+            assert live_session.worker is not None
+            live_session.worker.join(timeout=5)
+    finally:
+        manager.shutdown()
+
+    assert live_session.exit_code == 0
+    # The prompt goes back to the composer instead of being lost.
+    assert [
+        event["payload"]["restore_input"]
+        for event in live_session.event_stream._events
+        if event["type"] == "message_removed" and "restore_input" in event["payload"]
+    ] == ["Rename the sheet"]
+
+
+def test_stopping_from_the_desktop_tolerates_a_finished_turn() -> None:
+    def finished() -> None:
+        raise RuntimeError("Live session has already ended.")
+
+    display = WebDisplay(publish_event=lambda *_: None, interrupt_turn=finished)
+    display.stop_turn()
+    assert not display.interrupt_requested()
+
+    # Runs outside the chat only have the flag.
+    display = WebDisplay(publish_event=lambda *_: None)
+    display.stop_turn()
+    assert display.interrupt_requested()
+
+
 def test_interrupt_restores_parent_user_message_not_sub_agent_prompt() -> None:
     from types import SimpleNamespace
 

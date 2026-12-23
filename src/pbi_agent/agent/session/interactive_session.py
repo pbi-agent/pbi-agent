@@ -484,7 +484,10 @@ class _SessionTurn:
         self.reset_provider_settings = False
         try:
             rt._raise_if_interrupted(self.session.display)
-            with rt.ExitStack() as turn_provider_stack:
+            with (
+                rt.computer_session(self.session.display),
+                rt.ExitStack() as turn_provider_stack,
+            ):
                 self._configure_provider(turn_provider_stack)
                 if not self._submit_prompt():
                     return

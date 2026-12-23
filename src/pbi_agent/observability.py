@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from pbi_agent.media import redact_inline_images
 from pbi_agent.session_store import SessionStore
 
 if TYPE_CHECKING:
@@ -49,7 +50,7 @@ def _coerce_json_value(value: Any) -> Any:
 
 
 def redacted_json(value: Any) -> Any:
-    return _coerce_json_value(value)
+    return _coerce_json_value(redact_inline_images(value))
 
 
 def _redacted_metadata(metadata: dict[str, Any] | None) -> dict[str, Any]:

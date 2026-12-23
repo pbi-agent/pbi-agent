@@ -38,11 +38,15 @@ from pbi_agent.config import ResolvedRuntime, Settings, effective_compact_thresh
 from pbi_agent.display.protocol import DisplayProtocol
 from pbi_agent.hooks.runtime import HookRuntime
 from pbi_agent.hooks.schemas import HookEventName
+from pbi_agent.media import count_inline_images, redact_inline_images
 from pbi_agent.models.messages import TokenUsage, ToolCall
 from pbi_agent.observability import RunTracer
 from pbi_agent.providers.base import Provider
 from pbi_agent.session_store import MessageRecord, SessionStore
 from pbi_agent.tools.catalog import ToolCatalog
+
+# Claude accepts 100 images per request in its smaller context windows.
+MAX_TURN_IMAGES = 80
 
 
 @contextmanager
@@ -139,6 +143,17 @@ def _should_auto_compact(
     if context_tokens <= 0:
         context_tokens = _estimate_active_context_tokens(store, session_id)
     return context_tokens >= threshold
+
+
+def _has_too_many_images(
+    settings: Settings,
+    tool_exchanges: list[tuple[list[ToolCall], list[dict[str, Any]]]],
+) -> bool:
+    """Providers limit images per request, which small screenshots reach first."""
+    if effective_compact_threshold(settings) <= 0:
+        return False
+    images = sum(count_inline_images(results) for _, results in tool_exchanges)
+    return images >= MAX_TURN_IMAGES
 
 
 def _estimate_active_context_tokens(
@@ -584,7 +599,9 @@ def _format_one_tool_exchange_for_compaction(
         for item in results:
             chunks.append(
                 _safe_json_dumps(
-                    _truncate_for_compaction(item, max_chars=tool_output_max_chars)
+                    _truncate_for_compaction(
+                        redact_inline_images(item), max_chars=tool_output_max_chars
+                    )
                 )
             )
         chunks.append("</tool_results>")
@@ -663,4 +680,5 @@ is_compaction_summary = _is_compaction_summary
 provider_has_server_side_compaction = _provider_has_server_side_compaction
 compaction_continuation_prompt = _compaction_continuation_prompt
 should_auto_compact = _should_auto_compact
+has_too_many_images = _has_too_many_images
 compact_live_session = _compact_live_session

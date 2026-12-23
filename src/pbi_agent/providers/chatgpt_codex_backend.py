@@ -208,7 +208,9 @@ class _NullChatGPTCodexBackend:
         response: CompletedResponse,
         results: list[ToolResult],
     ) -> list[dict[str, Any]]:
-        return to_function_call_output_items(results, response.function_calls)
+        return to_function_call_output_items(
+            results, response.function_calls, image_detail="original"
+        )
 
 
 class _EnabledChatGPTCodexBackend:
@@ -363,13 +365,19 @@ class _EnabledChatGPTCodexBackend:
         response: CompletedResponse,
         results: list[ToolResult],
     ) -> list[dict[str, Any]]:
-        return to_function_call_output_items(results, response.function_calls)
+        return to_function_call_output_items(
+            results, response.function_calls, image_detail="original"
+        )
 
 
 class ResponsesConversationReplay:
     def __init__(self) -> None:
         self._conversation_items: list[dict[str, Any]] = []
         self._active_turn_start: int | None = None
+
+    @property
+    def items(self) -> list[dict[str, Any]]:
+        return self._conversation_items
 
     def reset(self) -> None:
         self._conversation_items.clear()

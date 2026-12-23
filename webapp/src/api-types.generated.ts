@@ -81,7 +81,13 @@ export type CommandListResponse = { commands: CommandViewModel[]; config_revisio
 
 export type CommandViewModel = { id: string; name: string; slash_alias: string; description: string; instructions: string; path: string; model_profile_id: string | null; allowed_tools: string[] | null; skills: string[] | null; sub_agents: string[] | null };
 
-export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; maintenance: MaintenanceConfigModel; config_revision: string; options: ConfigOptionsModel };
+export type ComputerConfigModel = { full_screen: boolean; blocked_apps: string[] };
+
+export type ComputerConfigResponse = { computer: ComputerConfigModel; config_revision: string };
+
+export type ComputerStatusModel = { supported: boolean; missing_permissions?: string[]; host_app?: string };
+
+export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
@@ -499,6 +505,9 @@ export type ApiOperationResponses = {
   "GET /api/config/commands": CommandListResponse;
   "POST /api/config/commands/candidates": CommandCandidatesResponse;
   "POST /api/config/commands/install": CommandInstallResponse;
+  "PUT /api/config/computer": ComputerConfigResponse;
+  "POST /api/config/computer/permissions": ComputerStatusModel;
+  "GET /api/config/computer/status": ComputerStatusModel;
   "GET /api/config/kits": KitCatalogResponse;
   "POST /api/config/kits/install": KitInstallResponse;
   "PUT /api/config/maintenance": MaintenanceConfigResponse;
@@ -597,6 +606,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/agents/{agent_name}/enabled": SkillEnabledRequest;
   "POST /api/config/commands/candidates": CommandCandidateRequest;
   "POST /api/config/commands/install": CommandInstallRequest;
+  "PUT /api/config/computer": ComputerConfigModel;
   "POST /api/config/kits/install": KitInstallRequest;
   "PUT /api/config/maintenance": MaintenanceConfigModel;
   "POST /api/config/memory": MemoryChange;

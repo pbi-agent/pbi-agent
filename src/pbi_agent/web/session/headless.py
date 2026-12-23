@@ -14,6 +14,7 @@ import uuid
 from collections.abc import Callable
 from typing import Any, TypeVar, cast
 
+from pbi_agent.agent.session import SessionTurnInterrupted
 from pbi_agent.config import ResolvedRuntime
 from pbi_agent.display.protocol import DisplayProtocol
 from pbi_agent.web.display import WebDisplay
@@ -110,7 +111,7 @@ class HeadlessSessionChannel(LiveSessionsMixin, EventsMixin, WorkersMixin):
             if getattr(outcome, "tool_errors", False):
                 live_session.exit_code = 4
             return outcome
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, SessionTurnInterrupted):
             live_session.exit_code = 130
             live_session.terminal_status = "interrupted"
             raise

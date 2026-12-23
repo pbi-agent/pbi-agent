@@ -4,12 +4,14 @@ import {
   GlobeIcon,
   ImageIcon,
   MessageCircleQuestionMarkIcon,
+  MonitorIcon,
   MousePointerClickIcon,
   SearchIcon,
   TerminalIcon,
 } from "lucide-react";
 
 export const toolIcons = {
+  computer: MonitorIcon,
   interact: MessageCircleQuestionMarkIcon,
   ask_form: MessageCircleQuestionMarkIcon,
   ask_user: MessageCircleQuestionMarkIcon,

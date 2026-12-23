@@ -6,11 +6,13 @@ import pytest
 
 from pbi_agent.config import (
     USER_PROFILE_PREFERRED_NAME_MAX_LENGTH,
+    ComputerConfig,
     ConfigError,
     MaintenanceConfig,
     UserProfileConfig,
     load_internal_config,
     load_internal_config_snapshot,
+    update_computer_config,
     update_maintenance_config,
     update_user_profile_config,
 )
@@ -36,6 +38,45 @@ def test_internal_config_rejects_invalid_maintenance_days(
 
     with pytest.raises(ConfigError):
         update_maintenance_config(retention_days=0)
+
+
+def test_internal_config_computer_defaults_and_round_trips() -> None:
+    default = load_internal_config().computer
+    assert default.full_screen is True
+    assert {"pbi-agent", "1Password"} <= set(default.blocked_apps)
+
+    update_computer_config(full_screen=False)
+    update_computer_config(blocked_apps=(" My  Bank ", "", "My Bank", "Messages"))
+
+    saved = load_internal_config().computer
+    assert saved == ComputerConfig(
+        full_screen=False, blocked_apps=("My Bank", "Messages")
+    )
+    update_computer_config(blocked_apps=())
+    assert load_internal_config().computer.blocked_apps == ()
+
+
+@pytest.mark.parametrize(
+    ("stored", "full_screen", "keeps_default_blocks"),
+    [
+        (None, True, True),
+        ("on", True, True),
+        ({"full_screen": "false", "blocked_apps": "1Password"}, False, True),
+        ({"full_screen": True, "blocked_apps": [1]}, True, True),
+        ({"blocked_apps": []}, True, False),
+    ],
+)
+def test_damaged_computer_config_never_loosens_the_limits(
+    tmp_path, monkeypatch, stored, full_screen: bool, keeps_default_blocks: bool
+) -> None:
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"computer": stored}), encoding="utf-8")
+    monkeypatch.setenv("PBI_AGENT_INTERNAL_CONFIG_PATH", str(path))
+
+    config = load_internal_config().computer
+
+    assert config.full_screen is full_screen
+    assert ("1Password" in config.blocked_apps) is keeps_default_blocks
 
 
 def test_internal_config_user_profile_defaults_and_round_trips(

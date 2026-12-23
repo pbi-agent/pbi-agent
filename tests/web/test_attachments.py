@@ -1,18 +1,24 @@
 from __future__ import annotations
 
+import base64
 import threading
 from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from pbi_agent.agent.tool_display import display_tool_result
+from pbi_agent.media import load_image_bytes
+from pbi_agent.models.messages import ToolCall
 from pbi_agent.session_store import (
     SESSION_DB_PATH_ENV,
     MessageImageAttachment,
     SessionStore,
 )
+from pbi_agent.tools.types import ToolResult
 from pbi_agent.web.display import WebDisplay
 from pbi_agent.web.serve import create_app
+from pbi_agent.web.uploads import load_uploaded_image, store_image_attachment
 
 from .helpers import _settings
 
@@ -214,3 +220,55 @@ def test_read_media_image_survives_session_reopen(monkeypatch, tmp_path: Path) -
         assert client.get(f"/api/uploads/{upload_id}").content == png
     with SessionStore(db) as store:
         assert store.referenced_upload_ids() == {upload_id}
+
+
+def test_desktop_screenshots_are_kept_with_their_session(monkeypatch, tmp_path) -> None:
+    db = tmp_path / "sessions.db"
+    monkeypatch.setattr("pbi_agent.web.uploads._UPLOADS_ROOT", tmp_path / "uploads")
+    groups = []
+    display = WebDisplay(
+        publish_event=lambda kind, data: (
+            groups.append(data) if kind == "tool_group_added" else None
+        )
+    )
+    jpegs = [b"\xff\xd8\xffzoom", b"\xff\xd8\xffscreenshot"]
+    shots = [load_image_bytes("shot.jpg", jpeg) for jpeg in jpegs]
+    result = ToolResult(
+        call_id="desk",
+        output="ok",
+        payload={
+            "ok": True,
+            "result": {
+                "done": 1,
+                "images": [{"kind": "zoom"}, {"kind": "screenshot"}],
+            },
+        },
+        attachments=shots,
+        image_upload_ids=[store_image_attachment(shot).upload_id for shot in shots],
+    )
+
+    display_tool_result(display, ToolCall("desk", "computer", {}), result)
+    display.tool_group_end()
+
+    images = groups[-1]["items"][0]["metadata"]["result"]["images"]
+    assert [image["kind"] for image in images] == ["zoom", "screenshot"]
+    upload_ids = [image["tool_image_upload_id"] for image in images]
+    assert [
+        base64.b64decode(load_uploaded_image(upload_id).data_base64)
+        for upload_id in upload_ids
+    ] == jpegs
+    with SessionStore(db) as store:
+        store.create_run_session(
+            session_id=store.create_session(str(tmp_path), "openai", "gpt"),
+            agent_name=None,
+            agent_type="web_session",
+            provider=None,
+            provider_id=None,
+            profile_id=None,
+            model=None,
+            kind="web",
+            status="completed",
+            snapshot={"items": [{"kind": "tool_group", **groups[-1]}]},
+        )
+        # Cleanup must not remove what the timeline still shows.
+        assert store.referenced_upload_ids() == set(upload_ids)

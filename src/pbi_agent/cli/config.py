@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 
+from pbi_agent import computer
 from pbi_agent.auth.cli_flow import (
     run_provider_browser_auth_flow,
     run_provider_device_auth_flow,
@@ -25,6 +26,7 @@ from pbi_agent.auth.usage_limits import (
     UsageLimitWindow,
     get_provider_usage_limits,
 )
+from pbi_agent.computer.session import ComputerUnavailable, desktop_status
 from pbi_agent.config import (
     ConfigError,
     ModelProfileConfig,
@@ -39,6 +41,7 @@ from pbi_agent.config import (
     parse_csv_setting,
     select_active_model_profile,
     slugify,
+    update_computer_config,
     update_maintenance_config,
     update_model_profile_config,
     update_provider_config,
@@ -54,6 +57,8 @@ def _handle_config_command(args: argparse.Namespace) -> int:  # pyright: ignore[
         return _handle_config_profiles_command(args)
     if args.config_scope == "maintenance":
         return _handle_config_maintenance_command(args)
+    if args.config_scope == "computer":
+        return _handle_config_computer_command(args)
     raise ConfigError(f"Unknown config scope '{args.config_scope}'.")
 
 
@@ -67,6 +72,35 @@ def _handle_config_maintenance_command(args: argparse.Namespace) -> int:
         print(f"Updated maintenance retention to {config.retention_days} days.")
         return 0
     raise ConfigError(f"Unknown maintenance config action '{args.config_action}'.")
+
+
+def _handle_config_computer_command(args: argparse.Namespace) -> int:
+    if args.config_action == "set":
+        if args.full_screen is None and args.blocked_apps is None:
+            raise ConfigError("Pass --full-screen or --blocked-apps.")
+        update_computer_config(
+            full_screen=args.full_screen and args.full_screen == "on",
+            blocked_apps=parse_csv_setting(args.blocked_apps),
+        )
+    config = load_internal_config().computer
+    print(f"full_screen: {'on' if config.full_screen else 'off'}")
+    print(f"blocked_apps: {', '.join(config.blocked_apps) or '(none)'}")
+    if args.config_action == "show":
+        print(f"desktop: {_desktop_state()}")
+    return 0
+
+
+def _desktop_state() -> str:
+    if not computer.is_supported():
+        return "not supported here (macOS and Windows only)"
+    try:
+        status = desktop_status()
+    except ComputerUnavailable as exc:
+        return str(exc)
+    if missing := status["missing_permissions"]:
+        app = status["host_app"] or "the app you run pbi-agent from"
+        return f"{app} still needs {' and '.join(missing)}"
+    return "ready"
 
 
 def _handle_config_providers_command(args: argparse.Namespace) -> int:

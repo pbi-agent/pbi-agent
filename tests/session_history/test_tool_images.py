@@ -26,7 +26,7 @@ from pbi_agent.providers.protocols import chat_completions, gemini_generate_cont
 from pbi_agent.providers.protocols.openai_responses import (
     serialize_function_call_output,
 )
-from pbi_agent.session_store import SessionStore
+from pbi_agent.session_store import MessageImageAttachment, SessionStore
 from pbi_agent.tools.types import ToolContext, ToolResult
 from pbi_agent.web import uploads
 
@@ -304,3 +304,83 @@ def test_restored_results_match_what_the_provider_first_got(
     }
 
     assert restore(item) == live(result)
+
+
+@pytest.mark.parametrize("deleted", [False, True])
+def test_anthropic_turns_get_their_traced_images_back(
+    store: SessionStore, tmp_path: Path, display_spy, deleted: bool
+) -> None:
+    session_id = store.create_session(str(tmp_path), "anthropic", "claude-opus-5-6")
+    tracer = RunTracer.start(
+        store=store,
+        session_id=session_id,
+        agent_name="main",
+        agent_type="session_turn",
+        provider="anthropic",
+        provider_id=None,
+        profile_id=None,
+        model="claude-opus-5-6",
+    )
+    [photo, shot] = _save("a", "b")
+    attached = MessageImageAttachment(photo, "a.jpg", "image/jpeg", 5, "")
+    store.add_message(session_id, "user", "look", image_attachments=[attached])
+    block = google_gcp_payloads.anthropic_image_block
+    asked = {"role": "user", "content": [block(_image("a")), _text("look")]}
+    arguments = {"command": "pwd"}
+    called = [
+        {"type": "thinking", "thinking": "", "signature": "signed"},
+        {"type": "tool_use", "id": "call", "name": "shot", "input": arguments},
+    ]
+    seen = ToolResult("call", "ok", attachments=[_image("b")])
+    shown = {
+        "role": "user",
+        "content": [anthropic_provider._anthropic_tool_result_item(seen)],
+    }
+    live = [asked, {"role": "assistant", "content": called}, shown]
+    _trace_call(tracer, live[:1], called)
+    tracer.log_tool_call(
+        tool_name="shot",
+        tool_call_id="call",
+        tool_input=arguments,
+        tool_output="ok",
+        duration_ms=1,
+        success=True,
+        metadata={"image_upload_ids": [shot]},
+    )
+    _trace_call(tracer, live, [_text("Done.")])
+    tracer.finish(status="completed")
+    store.add_message(session_id, "assistant", "Done.")
+    if deleted:
+        uploads.delete_uploaded_images([shot])
+    provider = anthropic_provider.AnthropicProvider(
+        Settings(api_key="test", provider="anthropic", model="claude-opus-5-6")
+    )
+
+    _restore_history(provider, store, session_id, display_spy, "refresh", True)
+
+    sent = json.dumps(provider._messages)
+    assert "<redacted>" not in sent
+    if deleted:
+        assert OMITTED_IMAGE_NOTE in sent
+    else:
+        done = {"role": "assistant", "content": [_text("Done.")]}
+        assert sent == json.dumps([*live, done])
+
+
+def _text(text: str) -> dict[str, Any]:
+    return {"type": "text", "text": text}
+
+
+def _trace_call(
+    tracer: RunTracer, messages: list[dict[str, Any]], content: list[dict[str, Any]]
+) -> None:
+    tracer.log_model_call(
+        provider="anthropic",
+        model="claude-opus-5-6",
+        url="https://example.test",
+        request_config={},
+        request_payload={"messages": messages},
+        response_payload={"content": content},
+        duration_ms=1,
+        success=True,
+    )

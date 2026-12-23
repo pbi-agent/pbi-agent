@@ -19,6 +19,7 @@ import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
 import { AgentsSettingsSection } from "./AgentsSettingsSection";
 import { ChannelsSettingsSection } from "./ChannelsSettingsSection";
 import { CommandsSettingsSection } from "./CommandsSettingsSection";
+import { ComputerSettingsSection } from "./ComputerSettingsSection";
 import { ModelProfilesSettingsSection } from "./ModelProfilesSettingsSection";
 import { ModelProfileModal } from "./ModelProfileModal";
 import { MaintenanceSettingsSection } from "./MaintenanceSettingsSection";
@@ -48,6 +49,7 @@ type SettingsTabId =
   | "commands"
   | "agents"
   | "hooks"
+  | "computer"
   | "maintenance";
 
 const SETTINGS_NAV_GROUPS: Array<{
@@ -136,6 +138,11 @@ const SETTINGS_NAV_GROUPS: Array<{
           id: "notifications",
           label: "Notifications",
           description: "Desktop and sound alerts",
+        },
+        {
+          id: "computer",
+          label: "Computer use",
+          description: "Desktop control limits",
         },
       ],
     },
@@ -299,6 +306,7 @@ export function SettingsPage() {
     handleSetSttProvider,
     handleSetPromptEnhancementProfile,
     handleSaveMaintenance,
+    handleSaveComputer,
     handleSaveUserProfile,
     handleUserProfileDraftChange,
     modalProps,
@@ -370,6 +378,7 @@ export function SettingsPage() {
     stt_provider_id,
     prompt_enhancement_profile_id,
     maintenance,
+    computer,
     options,
   } = configData;
   const modelCapableProviders = providers.filter((provider) =>
@@ -513,6 +522,10 @@ export function SettingsPage() {
                     {activeTab === "hooks" && <HooksSettingsSection />}
 
                     {activeTab === "channels" && <ChannelsSettingsSection />}
+
+                    {activeTab === "computer" && (
+                      <ComputerSettingsSection computer={computer} onSave={handleSaveComputer} />
+                    )}
 
                     {activeTab === "maintenance" && (
                       <MaintenanceSettingsSection

@@ -1,6 +1,10 @@
 import pytest
 
-from pbi_agent.media import detect_image_mime_type, load_image_bytes
+from pbi_agent.media import (
+    detect_image_mime_type,
+    load_image_bytes,
+    redact_inline_images,
+)
 
 
 @pytest.mark.parametrize(
@@ -28,3 +32,54 @@ def test_load_image_bytes_accepts_heif_family_images() -> None:
     assert image.path == "photo.heic"
     assert image.mime_type == "image/heic"
     assert image.byte_count == len(raw_bytes)
+
+
+@pytest.mark.parametrize(
+    ("payload", "redacted"),
+    [
+        (
+            {"type": "input_image", "image_url": "data:image/png;base64,QUJD"},
+            {"type": "input_image", "image_url": "data:image/png;base64,<redacted>"},
+        ),
+        (
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,QUJD"}},
+            {
+                "type": "image_url",
+                "image_url": {"url": "data:image/png;base64,<redacted>"},
+            },
+        ),
+        (
+            {"source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}},
+            {
+                "source": {
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": "<redacted>",
+                }
+            },
+        ),
+        (
+            {"type": "image", "mime_type": "image/jpeg", "data": "QUJD"},
+            {"type": "image", "mime_type": "image/jpeg", "data": "<redacted>"},
+        ),
+        (
+            {"inlineData": {"mimeType": "image/png", "data": "QUJD"}},
+            {"inlineData": {"mimeType": "image/png", "data": "<redacted>"}},
+        ),
+    ],
+)
+def test_redact_inline_images_covers_provider_formats(
+    payload: dict[str, object], redacted: dict[str, object]
+) -> None:
+    assert redact_inline_images({"input": [payload]}) == {"input": [redacted]}
+
+
+def test_redact_inline_images_keeps_other_values() -> None:
+    payload = {
+        "text": "data:image/png;base64,QUJD",
+        "image_url": "https://example.test/chart.png",
+        "data": "QUJD",
+        "audio": {"mime_type": "audio/wav", "data": "QUJD"},
+    }
+
+    assert redact_inline_images(payload) == payload

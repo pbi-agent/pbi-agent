@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pbi_agent._config_models import (
+    ComputerConfig,
     MaintenanceConfig,
     ModelProfileConfig,
     ProviderConfig,
@@ -406,6 +407,27 @@ def update_maintenance_config(
         expected_revision=expected_revision,
     )
     return updated, revision
+
+
+def update_computer_config(
+    *,
+    full_screen: bool | None = None,
+    blocked_apps: tuple[str, ...] | None = None,
+    expected_revision: str | None = None,
+) -> tuple[ComputerConfig, str]:
+    from pbi_agent import config as cfg
+
+    config = cfg.load_internal_config()
+    if full_screen is not None:
+        config.computer.full_screen = full_screen
+    if blocked_apps is not None:
+        config.computer.blocked_apps = blocked_apps
+    config.computer.validate()
+    revision = cfg.save_internal_config_with_revision(
+        config,
+        expected_revision=expected_revision,
+    )
+    return config.computer, revision
 
 
 def update_user_profile_config(

@@ -144,6 +144,28 @@ def test_google_gcp_gemini_function_call_and_tool_result_shape() -> None:
     }
 
 
+def test_google_gcp_gemini_sends_tool_images_as_image_parts() -> None:
+    protocol = GeminiGenerateContentProtocol(_make_settings())
+    image = ImageAttachment(
+        path="chart.png", mime_type="image/png", data_base64="QUJD", byte_count=3
+    )
+
+    item = protocol.serialize_tool_result(
+        ToolResult(call_id="call_1", output="Captured.", attachments=[image]),
+        ToolCall(call_id="call_1", name="read_media", arguments={}),
+    )
+
+    assert item["parts"] == [
+        {
+            "functionResponse": {
+                "name": "read_media",
+                "response": {"call_id": "call_1", "output": "Captured."},
+                "parts": [{"inlineData": {"mimeType": "image/png", "data": "QUJD"}}],
+            }
+        }
+    ]
+
+
 def test_google_gcp_gemini_execute_tool_calls_serializes_function_response(
     monkeypatch,
     display_spy,

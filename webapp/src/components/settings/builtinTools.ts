@@ -7,6 +7,11 @@ export const TOOL_VISIBILITY_OPTIONS = [
   { id: "web_search", description: "Search the web with Firecrawl." },
   { id: "read_web_url", description: "Fetch web pages by URL." },
   { id: "browser_use", description: "Control your running Chrome." },
+  {
+    id: "computer",
+    description:
+      "See and control desktop apps without asking first. macOS and Windows. Limits are in Computer use.",
+  },
 ] as const;
 
 export type ToolName = (typeof TOOL_VISIBILITY_OPTIONS)[number]["id"];

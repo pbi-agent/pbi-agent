@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from pbi_agent._config_models import (
+    ComputerConfig,
     InternalConfig,
     MaintenanceConfig,
     ModelProfileConfig,
@@ -85,12 +86,14 @@ def load_internal_config() -> InternalConfig:
     user_profile = cfg._user_profile_config_from_payload(user_profile_payload)
     web = cfg._web_config_from_payload(web_payload)
     maintenance = cfg._maintenance_config_from_payload(maintenance_payload)
+    computer = computer_config_from_payload(payload.get("computer"))
     return cfg.InternalConfig(
         providers=providers,
         model_profiles=profiles,
         user_profile=user_profile,
         web=web,
         maintenance=maintenance,
+        computer=computer,
     )
 
 
@@ -313,6 +316,19 @@ def maintenance_config_from_payload(payload: object) -> MaintenanceConfig:
     return config
 
 
+def computer_config_from_payload(payload: object) -> ComputerConfig:
+    config = ComputerConfig()
+    if not isinstance(payload, dict):
+        return config
+    # Any other value counts as a wish to restrict, never as permission.
+    config.full_screen = payload.get("full_screen", True) is True
+    blocked = payload.get("blocked_apps")
+    if isinstance(blocked, list) and all(isinstance(name, str) for name in blocked):
+        config.blocked_apps = tuple(blocked)
+    config.validate()
+    return config
+
+
 def optional_string(value: object) -> str | None:
     if isinstance(value, str):
         return value
@@ -348,4 +364,8 @@ def internal_config_payload(config: InternalConfig) -> dict[str, Any]:
             "prompt_enhancement_profile_id": config.web.prompt_enhancement_profile_id,
         },
         "maintenance": {"retention_days": config.maintenance.retention_days},
+        "computer": {
+            "full_screen": config.computer.full_screen,
+            "blocked_apps": list(config.computer.blocked_apps),
+        },
     }

@@ -25,7 +25,7 @@ from pbi_agent.auth.service import (
 )
 from pbi_agent.config import Settings, effective_compact_threshold
 from pbi_agent.display.protocol import DisplayProtocol
-from pbi_agent.media import data_url_for_image
+from pbi_agent.media import data_url_for_image, redact_inline_images
 from pbi_agent.models.messages import (
     CompletedResponse,
     TokenUsage,
@@ -102,10 +102,7 @@ _should_retry_rate_limit = errors.should_retry_rate_limit
 _should_retry_missing_previous_response = errors.should_retry_missing_previous_response
 _extract_retry_after = errors.extract_retry_after
 _duration_ms = errors.duration_ms
-_redact_inline_image_url = errors._redact_inline_image_url
-_sanitize_request_payload_for_observability = (
-    errors._sanitize_request_payload_for_observability
-)
+_sanitize_request_payload_for_observability = redact_inline_images
 _trace_provider_call = errors.trace_provider_call
 _trace_provider_request_start = errors.trace_provider_request_start
 _trace_provider_retry = errors.trace_provider_retry

@@ -4,12 +4,9 @@ import json
 from collections.abc import Iterator
 from typing import Any
 
-from pbi_agent.agent.session.shared import (
-    PROVIDER_INPUT_HISTORY_ITEM,
-    REDACTED_INLINE_IMAGE_MARKER,
-)
+from pbi_agent.agent.session.shared import PROVIDER_INPUT_HISTORY_ITEM
 from pbi_agent.config import Settings
-from pbi_agent.media import data_url_for_image
+from pbi_agent.media import REDACTED_INLINE_IMAGE_MARKER, data_url_for_image
 from pbi_agent.models.messages import ImageAttachment
 from pbi_agent.session_store import MessageRecord
 from pbi_agent.web.uploads import load_uploaded_image
@@ -108,6 +105,7 @@ def _set_output(
     is_response_item = item.get("type") == PROVIDER_INPUT_HISTORY_ITEM
     target = item["item"] if is_response_item else item
     text = _output_text(target)
+    detail = _image_detail(target)
     if omitted:
         text = f"{text}\n{OMITTED_IMAGE_NOTE}"
     if not is_response_item:
@@ -118,10 +116,51 @@ def _set_output(
         target["output"] = [
             {"type": "input_text", "text": text},
             *(
-                {"type": "input_image", "image_url": data_url_for_image(image)}
+                {
+                    "type": "input_image",
+                    "image_url": data_url_for_image(image),
+                    **detail,
+                }
                 for image in images
             ),
         ]
+
+
+def _image_detail(item: dict[str, Any]) -> dict[str, Any]:
+    """The detail level the images were first sent with, if any."""
+    for part in _parts(item):
+        if isinstance(part, dict) and "detail" in part:
+            return {"detail": part["detail"]}
+    return {}
+
+
+def saved_tool_images(events: list[Any]) -> dict[str, list[str]]:
+    """Map each logged call to the images stored with it."""
+    return {
+        event.tool_call_id: _saved_upload_ids(event)
+        for event in events
+        if event.event_type == "tool_call" and event.tool_call_id
+    }
+
+
+def restore_image_blocks(content: Any, upload_ids: list[str]) -> bool:
+    """Put the bytes back into Anthropic image blocks that a trace left out."""
+    blocks = content if isinstance(content, list) else []
+    sources = [
+        block["source"]
+        for block in blocks
+        if block.get("type") == "image" and isinstance(block.get("source"), dict)
+    ]
+    if all(source.get("data") != REDACTED_INLINE_IMAGE_MARKER for source in sources):
+        return True
+    images = [_load(upload_id) for upload_id in upload_ids]
+    if len(images) != len(sources):
+        return False
+    for source, image in zip(sources, images, strict=True):
+        if image is None or image.mime_type != source.get("media_type"):
+            return False
+        source["data"] = image.data_base64
+    return True
 
 
 def _parts(item: dict[str, Any]) -> list[Any]:

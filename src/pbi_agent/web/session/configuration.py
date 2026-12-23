@@ -34,6 +34,7 @@ from pbi_agent.config import (
     OPENAI_SERVICE_TIERS,
     PROVIDER_KINDS,
     CommandConfig,
+    ComputerConfig,
     ConfigError,
     InternalConfig,
     MaintenanceConfig,
@@ -61,6 +62,9 @@ from pbi_agent.config import (
     select_prompt_enhancement_profile,
     select_stt_provider,
     slugify,
+)
+from pbi_agent.config import (
+    update_computer_config as save_computer_config,
 )
 from pbi_agent.config import (
     update_maintenance_config as save_maintenance_config,
@@ -147,6 +151,7 @@ class ConfigurationMixin(CatalogViewsMixin):
             "stt_provider_id": config.web.stt_provider_id,
             "prompt_enhancement_profile_id": config.web.prompt_enhancement_profile_id,
             "maintenance": self._maintenance_view(config.maintenance),
+            "computer": self._computer_view(config.computer),
             "config_revision": revision,
             "options": {
                 "provider_kinds": list(PROVIDER_KINDS),
@@ -172,6 +177,23 @@ class ConfigurationMixin(CatalogViewsMixin):
         )
         return {
             "maintenance": self._maintenance_view(config),
+            "config_revision": revision,
+        }
+
+    def update_computer_config(
+        self,
+        *,
+        full_screen: bool,
+        blocked_apps: list[str],
+        expected_revision: str,
+    ) -> dict[str, Any]:
+        config, revision = save_computer_config(
+            full_screen=full_screen,
+            blocked_apps=tuple(blocked_apps),
+            expected_revision=expected_revision,
+        )
+        return {
+            "computer": self._computer_view(config),
             "config_revision": revision,
         }
 
@@ -1094,6 +1116,12 @@ class ConfigurationMixin(CatalogViewsMixin):
 
     def _maintenance_view(self, config: MaintenanceConfig) -> dict[str, Any]:
         return {"retention_days": config.retention_days}
+
+    def _computer_view(self, config: ComputerConfig) -> dict[str, Any]:
+        return {
+            "full_screen": config.full_screen,
+            "blocked_apps": list(config.blocked_apps),
+        }
 
     def _user_profile_view(self, config: UserProfileConfig) -> dict[str, Any]:
         return {

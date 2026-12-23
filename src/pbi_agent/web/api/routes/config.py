@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Response
 
+from pbi_agent import computer
 from pbi_agent.agents.project_installer import ProjectAgentInstallError
 from pbi_agent.commands.project_installer import ProjectCommandInstallError
+from pbi_agent.computer.session import ComputerUnavailable, desktop_status
 from pbi_agent.kits.installer import KitPreviewChangedError, list_kits
 from pbi_agent.skills.project_installer import ProjectSkillInstallError
 from pbi_agent.storage.memory import MemoryChange, MemoryState
@@ -28,6 +30,9 @@ from pbi_agent.web.api.schemas.config import (
     CommandInstallResponse,
     CommandListResponse,
     CommandViewModel,
+    ComputerConfigModel,
+    ComputerConfigResponse,
+    ComputerStatusModel,
     ConfigBootstrapResponse,
     KitCatalogResponse,
     KitInstallRequest,
@@ -136,6 +141,44 @@ def update_maintenance_config(
         ),
         config_revision=str(payload["config_revision"]),
     )
+
+
+@router.put("/computer", response_model=ComputerConfigResponse)
+def update_computer_config(
+    request: ComputerConfigModel,
+    manager: SessionManagerDep,
+    expected_revision: ConfigRevisionHeader,
+) -> ComputerConfigResponse:
+    try:
+        payload = manager.update_computer_config(
+            full_screen=request.full_screen,
+            blocked_apps=request.blocked_apps,
+            expected_revision=expected_revision,
+        )
+    except Exception as exc:
+        raise config_http_error(exc) from exc
+    return model_from_payload(ComputerConfigResponse, payload)
+
+
+@router.get("/computer/status", response_model=ComputerStatusModel)
+def computer_status() -> ComputerStatusModel:
+    return _computer_status()
+
+
+@router.post("/computer/permissions", response_model=ComputerStatusModel)
+def request_computer_permissions() -> ComputerStatusModel:
+    """Show the system's own permission dialogs. Only the user can accept them."""
+    return _computer_status(request_permissions=True)
+
+
+def _computer_status(*, request_permissions: bool = False) -> ComputerStatusModel:
+    if not computer.is_supported():
+        return ComputerStatusModel(supported=False)
+    try:
+        status = desktop_status(request_permissions=request_permissions)
+    except ComputerUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return ComputerStatusModel(supported=True, **status)
 
 
 @router.get("/providers", response_model=ProviderListResponse)

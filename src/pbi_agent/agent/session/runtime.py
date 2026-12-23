@@ -36,7 +36,9 @@ from pbi_agent.agent.session.session_prompt import (
     with_prompt_context,
 )
 from pbi_agent.agent.session.shared import (
+    ATTENDED_TOOLS,
     INTERACTIVE_ONLY_TOOLS,
+    SERIAL_TOOLS,
     SUB_AGENT_MAX_ELAPSED_SECONDS,
     SessionTurnInterrupted,
     SubAgentRunError,
@@ -64,6 +66,7 @@ from pbi_agent.agent.system_prompt import (
 from pbi_agent.agent.system_prompt import (
     get_system_prompt,
 )
+from pbi_agent.computer.session import computer_session
 from pbi_agent.config import (
     ConfigError as ConfigError,
 )
@@ -153,6 +156,7 @@ _compact_live_session = _compaction.compact_live_session
 _compaction_continuation_prompt = _compaction.compaction_continuation_prompt
 _provider_has_server_side_compaction = _compaction.provider_has_server_side_compaction
 _should_auto_compact = _compaction.should_auto_compact
+_has_too_many_images = _compaction.has_too_many_images
 _add_message = _history.add_message
 _create_session = _history.create_session
 _discard_interrupted_turn = _history.discard_interrupted_turn
@@ -206,7 +210,9 @@ def run_single_turn(
     include_tool_history: bool = False,
     workspace_root: Path | None = None,
     workspace_directory_key: str | None = None,
+    attended: bool = False,
 ) -> AgentOutcome:
+    """Run one prompt. ``attended`` runs have someone who can watch and stop them."""
     runtime = _coerce_runtime(settings)
     store = _open_store(runtime.settings)
     settings = runtime.settings
@@ -222,7 +228,7 @@ def run_single_turn(
     )
     explicit_skill_names = extract_explicit_skill_names(prompt_text)
     explicit_agent_names = extract_explicit_agent_names(prompt_text)
-    exclusions = set(INTERACTIVE_ONLY_TOOLS)
+    exclusions = INTERACTIVE_ONLY_TOOLS | (set() if attended else ATTENDED_TOOLS)
     personal_memory = memory.turn_memory(store, exclusions)
     display.welcome(
         interactive=False,
@@ -284,7 +290,7 @@ def run_single_turn(
             lambda: get_system_prompt(
                 personal_memory=personal_memory,
                 settings=settings,
-                excluded_tools=INTERACTIVE_ONLY_TOOLS,
+                excluded_tools=exclusions,
                 cwd=workspace,
                 workspace_directory_key=workspace_directory_key,
             ),
@@ -312,6 +318,7 @@ def run_single_turn(
                 visible_sub_agent_names=active_command_sub_agent_names,
             ) as provider,
             run_background_tasks(display) as background,
+            computer_session(display),
         ):
             return _execute_single_turn(
                 provider=provider,
@@ -785,37 +792,38 @@ def _compact_after_tools(
     tool_exchanges: list[tuple[list[ToolCall], list[dict[str, Any]]]],
     hook_runtime: HookRuntime | None,
 ) -> bool:
-    if (
-        store is not None
-        and session_id is not None
-        and _should_auto_compact(
-            session_usage=session_usage,
-            settings=provider.settings,
-            store=store,
-            session_id=session_id,
-        )
-    ):
-        if _provider_has_server_side_compaction(provider):
+    if store is None or session_id is None:
+        return False
+    over_budget = _should_auto_compact(
+        session_usage=session_usage,
+        settings=provider.settings,
+        store=store,
+        session_id=session_id,
+    )
+    server_side = _provider_has_server_side_compaction(provider)
+    if server_side:
+        if over_budget:
             display.render_markdown(
                 "Context compaction is handled by the provider; "
                 "continuing with native tool results."
             )
-        else:
-            session_usage.context_tokens = _compact_live_session(
-                provider=provider,
-                store=store,
-                session_id=session_id,
-                runtime=_runtime_from_provider(provider),
-                display=display,
-                session_usage=session_usage,
-                reason="auto",
-                pending_tool_exchanges=tool_exchanges,
-                hook_runtime=hook_runtime,
-            )
-            tool_exchanges.clear()
-            display.session_usage(session_usage)
-            return True
-    return False
+        return False
+    if not over_budget and not _has_too_many_images(provider.settings, tool_exchanges):
+        return False
+    session_usage.context_tokens = _compact_live_session(
+        provider=provider,
+        store=store,
+        session_id=session_id,
+        runtime=_runtime_from_provider(provider),
+        display=display,
+        session_usage=session_usage,
+        reason="auto",
+        pending_tool_exchanges=tool_exchanges,
+        hook_runtime=hook_runtime,
+    )
+    tool_exchanges.clear()
+    display.session_usage(session_usage)
+    return True
 
 
 def _tool_follow_up_input(
@@ -908,10 +916,7 @@ def _run_tool_iterations(
                 )
             effective_max_workers = (
                 1
-                if any(
-                    call.name in INTERACTIVE_ONLY_TOOLS
-                    for call in response.function_calls
-                )
+                if any(call.name in SERIAL_TOOLS for call in response.function_calls)
                 else max_workers
             )
             tool_result_items, loop_errors = provider.execute_tool_calls(

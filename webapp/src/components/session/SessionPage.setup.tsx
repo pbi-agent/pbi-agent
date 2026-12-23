@@ -354,6 +354,7 @@ export function makeConfigBootstrap(
     stt_provider_id: null,
     prompt_enhancement_profile_id: null,
     maintenance: { retention_days: 30 },
+    computer: { full_screen: true, blocked_apps: ["pbi-agent", "1Password"] },
     user_profile: {
       preferred_name: "",
       role: "",

@@ -28,6 +28,7 @@ from pbi_agent._config_models import DEFAULT_MODEL as DEFAULT_MODEL
 from pbi_agent._config_models import DEFAULT_RESPONSES_URL as DEFAULT_RESPONSES_URL
 from pbi_agent._config_models import CommandConfig as CommandConfig
 from pbi_agent._config_models import CommandManifestError as CommandManifestError
+from pbi_agent._config_models import ComputerConfig as ComputerConfig
 from pbi_agent._config_models import ConfigConflictError as ConfigConflictError
 from pbi_agent._config_models import ConfigError as ConfigError
 from pbi_agent._config_models import InternalConfig as InternalConfig
@@ -85,6 +86,7 @@ from pbi_agent._config_updates import (
     select_prompt_enhancement_profile as select_prompt_enhancement_profile,
 )
 from pbi_agent._config_updates import select_stt_provider as select_stt_provider
+from pbi_agent._config_updates import update_computer_config as update_computer_config
 from pbi_agent._config_updates import (
     update_maintenance_config as update_maintenance_config,
 )

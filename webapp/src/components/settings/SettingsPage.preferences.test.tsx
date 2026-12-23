@@ -706,7 +706,7 @@ describe("SettingsPage", () => {
       ["Profile"],
       ["Providers", "Model Profiles", "Speech-to-text", "Prompt enhancement"],
       ["Commands", "Skills", "Agents", "Kits", "Hooks", "Channels"],
-      ["Appearance", "Notifications"],
+      ["Appearance", "Notifications", "Computer use"],
       ["Maintenance"],
     ]);
   });

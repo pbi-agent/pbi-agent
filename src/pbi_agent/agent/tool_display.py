@@ -72,14 +72,8 @@ def _display_function_result(
     result: ToolResult,
 ) -> None:
     payload = result.payload
-    body = payload.get("result")
-    if (
-        not result.is_error
-        and any(result.image_upload_ids[:1])
-        and isinstance(body, dict)
-    ):
-        upload_id = result.image_upload_ids[0]
-        payload = {**payload, "result": {**body, "tool_image_upload_id": upload_id}}
+    if call and not result.is_error:
+        payload = _with_saved_images(call.name, result)
     display.function_result(
         name=call.name if call else "unknown",
         success=not result.is_error,
@@ -87,6 +81,26 @@ def _display_function_result(
         arguments=call.arguments if call else None,
         result=payload,
     )
+
+
+def _with_saved_images(tool_name: str, result: ToolResult) -> dict[str, Any]:
+    """Name the stored images, so the timeline can show what the model saw."""
+    upload_ids = result.image_upload_ids
+    body = result.payload.get("result")
+    if not upload_ids or not isinstance(body, dict):
+        return result.payload
+    if tool_name == "computer":
+        images = zip(body.get("images") or (), upload_ids, strict=False)
+        body = {
+            **body,
+            "images": [
+                {**image, "tool_image_upload_id": upload_id or None}
+                for image, upload_id in images
+            ],
+        }
+    elif upload_ids[0]:
+        body = {**body, "tool_image_upload_id": upload_ids[0]}
+    return {**result.payload, "result": body}
 
 
 def display_tool_results(

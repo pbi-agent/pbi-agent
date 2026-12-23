@@ -107,7 +107,7 @@ You can inspect the discovered catalog without starting a model request:
 
 ## Sub-agent tool visibility
 
-`allowed_tools` uses comma-separated tool names, not groups. A child normally has `shell` and `read_media`; delegation requires explicit nesting. Web tools are independent opt-ins: `web_search`, `read_web_url`, `browser_use`. Shell access includes edits.
+`allowed_tools` uses comma-separated tool names, not groups. A child normally has `shell` and `read_media`; delegation requires explicit nesting. Web tools are independent opt-ins: `web_search`, `read_web_url`, `browser_use`. Sub-agents cannot use `computer`. Shell access includes edits.
 
 If `allowed_tools` is omitted, the child run inherits the effective tool
 visibility from its selected runtime. If a sub-agent sets `model_profile_id`,
