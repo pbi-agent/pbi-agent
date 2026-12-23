@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
+from pbi_agent import computer
 from pbi_agent.agent.session.runtime import _open_runtime_provider
 from pbi_agent.agents.state import set_agent_enabled
 from pbi_agent.config import Settings
@@ -36,6 +39,7 @@ def test_registry_exposes_only_core_and_optional_tools() -> None:
             "web_search",
             "read_web_url",
             "interact",
+            "computer",
         }
     )
     for name in (
@@ -50,7 +54,8 @@ def test_registry_exposes_only_core_and_optional_tools() -> None:
         assert registry.get_tool_handler(name) is None
 
 
-def test_raw_selection_never_adds_other_tools() -> None:
+def test_raw_selection_never_adds_other_tools(monkeypatch) -> None:
+    monkeypatch.setattr("pbi_agent.computer.is_supported", lambda: True)
     for provider in ("openai", "chatgpt", "anthropic", "google", "generic", "xai"):
         settings = Settings(provider=provider)
         assert BUILTIN_TOOL_NAMES - effective_excluded_tool_names(settings) == {
@@ -71,6 +76,44 @@ def test_raw_selection_never_adds_other_tools() -> None:
         assert BUILTIN_TOOL_NAMES - effective_excluded_tool_names(settings, set()) == {
             "interact",
         }
+
+
+@pytest.mark.parametrize("excluded", [None, set()])
+def test_computer_needs_an_opt_in_and_a_supported_desktop(
+    monkeypatch, excluded: set[str] | None
+) -> None:
+    opted_in = Settings(allowed_tools=("computer",))
+
+    monkeypatch.setattr("pbi_agent.computer.is_supported", lambda: False)
+    assert "computer" in effective_excluded_tool_names(opted_in, set())
+
+    monkeypatch.setattr("pbi_agent.computer.is_supported", lambda: True)
+    assert "computer" in effective_excluded_tool_names(Settings(), excluded)
+    # Without a word from the caller, a run counts as unattended.
+    assert ("computer" in effective_excluded_tool_names(opted_in, excluded)) is (
+        excluded is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("platform", "sandbox", "supported"),
+    [
+        ("darwin", None, True),
+        ("win32", None, True),
+        ("linux", None, False),
+        ("darwin", "1", False),
+    ],
+)
+def test_computer_support_by_platform(
+    monkeypatch, platform: str, sandbox: str | None, supported: bool
+) -> None:
+    monkeypatch.setattr("sys.platform", platform)
+    if sandbox is None:
+        monkeypatch.delenv("PBI_AGENT_SANDBOX", raising=False)
+    else:
+        monkeypatch.setenv("PBI_AGENT_SANDBOX", sandbox)
+
+    assert computer.is_supported() is supported
 
 
 def test_registry_sub_agent_schema_uses_project_agent_enum(

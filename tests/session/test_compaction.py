@@ -440,3 +440,28 @@ def test_format_tool_exchange_for_compaction_truncates_tool_output() -> None:
     assert "abcde" in transcript
     assert "fghij" not in transcript
     assert "[truncated for compaction: original_chars=26, kept_chars=5]" in transcript
+
+
+def test_format_tool_exchange_for_compaction_omits_image_bytes() -> None:
+    transcript = session_module._format_messages_for_compaction(
+        [],
+        pending_tool_calls=[
+            ToolCall(call_id="call_1", name="read_media", arguments={"path": "a.png"})
+        ],
+        pending_tool_result_items=[
+            {
+                "type": "function_call_output",
+                "call_id": "call_1",
+                "output": [
+                    {"type": "input_text", "text": "Captured."},
+                    {
+                        "type": "input_image",
+                        "image_url": "data:image/png;base64,QUJDREVG",
+                    },
+                ],
+            }
+        ],
+    )
+
+    assert "Captured." in transcript
+    assert "QUJDREVG" not in transcript

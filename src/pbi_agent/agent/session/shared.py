@@ -20,7 +20,7 @@ from pbi_agent.providers.base import Provider
 from pbi_agent.providers.github_copilot_backend import (
     github_copilot_backend_for_model,
 )
-from pbi_agent.tools.availability import UI_ONLY_TOOL_NAMES
+from pbi_agent.tools.availability import ATTENDED_TOOL_NAMES, UI_ONLY_TOOL_NAMES
 
 _log = logging.getLogger("pbi_agent.agent.session")
 _ACTIVE_MCP_TOOL_NAMES: ContextVar[frozenset[str]] = ContextVar(
@@ -36,6 +36,9 @@ SUB_AGENT_MAX_REQUESTS = 400
 SUB_AGENT_MAX_ELAPSED_SECONDS = 1800.0
 SUB_AGENT_MAX_DEPTH = 2
 INTERACTIVE_ONLY_TOOLS = set(UI_ONLY_TOOL_NAMES)
+ATTENDED_TOOLS = set(ATTENDED_TOOL_NAMES)
+# These own the user or the desktop: nothing else may run beside them.
+SERIAL_TOOLS = INTERACTIVE_ONLY_TOOLS | ATTENDED_TOOLS
 SUB_AGENT_DISABLED_TOOLS = {"sub_agent"} | INTERACTIVE_ONLY_TOOLS
 SKILLS_COMMAND = "/skills"
 MCP_COMMAND = "/mcp"
@@ -75,7 +78,6 @@ COMPACTION_CONTINUATION_PROMPT = (
 )
 PROVIDER_INPUT_HISTORY_ITEM = "provider_input_item"
 OPENAI_RESPONSES_HISTORY_FORMAT = "openai_responses"
-REDACTED_INLINE_IMAGE_MARKER = "<redacted>"
 
 
 class SubAgentRunError(RuntimeError):
@@ -180,6 +182,27 @@ def _agent_definition_declares_tool_availability(
 
 
 def _runtime_for_active_command(
+    base_runtime: ResolvedRuntime,
+    active_command: CommandConfig,
+) -> ResolvedRuntime:
+    runtime = _apply_active_command(base_runtime, active_command)
+    # Commands come from project files. They may drop desktop control, but only
+    # the user's own profile can turn it on.
+    granted = ATTENDED_TOOLS.intersection(base_runtime.settings.allowed_tools or ())
+    allowed = runtime.settings.allowed_tools
+    denied = ATTENDED_TOOLS.intersection(allowed or ()) - granted
+    if allowed is None or not denied:
+        return runtime
+    return replace(
+        runtime,
+        settings=_settings_with_tool_availability(
+            runtime.settings,
+            allowed_tools=tuple(name for name in allowed if name not in denied),
+        ),
+    )
+
+
+def _apply_active_command(
     base_runtime: ResolvedRuntime,
     active_command: CommandConfig,
 ) -> ResolvedRuntime:

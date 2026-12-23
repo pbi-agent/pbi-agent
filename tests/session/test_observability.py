@@ -124,3 +124,60 @@ def test_trace_provider_call_persists_usage_detail_fields(tmp_path) -> None:
     assert model_event.completion_tokens == 5
     assert model_event.reasoning_tokens == 4
     assert model_event.total_tokens == 22
+
+
+def test_run_tracer_never_stores_inline_image_bytes(tmp_path) -> None:
+    image_bytes = "QUJDREVG"
+    with SessionStore(db_path=tmp_path / "sessions.db") as store:
+        tracer = RunTracer.start(
+            store=store,
+            session_id=store.create_session(str(tmp_path), "anthropic", "model"),
+            agent_name="main",
+            agent_type="single_turn",
+            provider="anthropic",
+            provider_id=None,
+            profile_id=None,
+            model="model",
+        )
+        tracer.log_model_call(
+            provider="anthropic",
+            model="model",
+            url="https://example.test",
+            request_config={},
+            request_payload={
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "tool_result",
+                                "content": [
+                                    {
+                                        "type": "image",
+                                        "source": {
+                                            "type": "base64",
+                                            "media_type": "image/png",
+                                            "data": image_bytes,
+                                        },
+                                    },
+                                    {"type": "text", "text": "Captured."},
+                                ],
+                            }
+                        ],
+                    }
+                ]
+            },
+            response_payload={},
+            duration_ms=1,
+            success=True,
+        )
+        assert tracer.run_session_id is not None
+        payloads = [
+            event.request_payload_json or ""
+            for event in store.list_observability_events(
+                run_session_id=tracer.run_session_id
+            )
+        ]
+
+    assert not any(image_bytes in payload for payload in payloads)
+    assert any("Captured." in payload for payload in payloads)

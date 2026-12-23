@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pbi_agent.agent.session.shared import REDACTED_INLINE_IMAGE_MARKER
-from pbi_agent.media import data_url_for_image
+from pbi_agent.media import REDACTED_INLINE_IMAGE_MARKER, data_url_for_image
 from pbi_agent.session_store import MessageRecord
 from pbi_agent.web.uploads import load_uploaded_image
 

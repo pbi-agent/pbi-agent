@@ -142,6 +142,7 @@ def test_openai_execute_tool_calls_serializes_image_attachments(
                 {
                     "type": "input_image",
                     "image_url": "data:image/png;base64,QUJDRA==",
+                    "detail": "original",
                 },
             ],
         }

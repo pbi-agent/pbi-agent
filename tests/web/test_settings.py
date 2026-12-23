@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from pbi_agent.computer.session import ComputerUnavailable
 from pbi_agent.web.serve import create_app
 
 from .helpers import _runtime_args, _settings, _write_default_commands
@@ -285,6 +286,64 @@ def test_config_bootstrap_and_crud_endpoints_round_trip(
         }
         assert analysis_profile["is_active_default"] is True
         assert refreshed_payload["config_revision"] == revision
+
+
+def test_computer_limits_round_trip() -> None:
+    with TestClient(create_app(_settings())) as client:
+        bootstrap = client.get("/api/config/bootstrap").json()
+        assert bootstrap["computer"]["full_screen"] is True
+        assert "1Password" in bootstrap["computer"]["blocked_apps"]
+        limits = {"full_screen": False, "blocked_apps": ["Bank"]}
+
+        stale = client.put(
+            "/api/config/computer", headers={"If-Match": "old"}, json=limits
+        )
+        saved = client.put(
+            "/api/config/computer",
+            headers={"If-Match": bootstrap["config_revision"]},
+            json=limits,
+        )
+
+        assert stale.status_code == 409
+        assert saved.json()["computer"] == limits
+        assert client.get("/api/config/bootstrap").json()["computer"] == limits
+
+
+def test_computer_status_and_permission_request(monkeypatch) -> None:
+    calls: list[bool] = []
+
+    def status(*, request_permissions: bool = False) -> dict[str, object]:
+        calls.append(request_permissions)
+        return {"missing_permissions": ["Accessibility"], "host_app": "Terminal"}
+
+    monkeypatch.setattr("pbi_agent.computer.is_supported", lambda: True)
+    monkeypatch.setattr("pbi_agent.web.api.routes.config.desktop_status", status)
+    expected = {
+        "supported": True,
+        "missing_permissions": ["Accessibility"],
+        "host_app": "Terminal",
+    }
+    with TestClient(create_app(_settings())) as client:
+        assert client.get("/api/config/computer/status").json() == expected
+        assert client.post("/api/config/computer/permissions").json() == expected
+        assert calls == [False, True]
+
+        def fail(**_: object) -> dict[str, object]:
+            raise ComputerUnavailable("The desktop helper could not start.")
+
+        monkeypatch.setattr("pbi_agent.web.api.routes.config.desktop_status", fail)
+        broken = client.get("/api/config/computer/status")
+        assert (broken.status_code, broken.json()["detail"]) == (
+            503,
+            "The desktop helper could not start.",
+        )
+
+        monkeypatch.setattr("pbi_agent.computer.is_supported", lambda: False)
+        assert client.get("/api/config/computer/status").json() == {
+            "supported": False,
+            "missing_permissions": [],
+            "host_app": "",
+        }
 
 
 def test_config_writes_require_current_revision() -> None:

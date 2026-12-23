@@ -174,7 +174,7 @@ def _run_interruptible(
     context: ToolContext,
     tty: bool = False,
 ) -> dict[str, Any]:
-    if _interrupt_requested(context):
+    if context.interrupted():
         return _interrupted_payload(None)
 
     attached = spawn_attached_process(
@@ -196,7 +196,7 @@ def _run_interruptible(
     deadline = time.monotonic() + (async_after_ms / 1000.0)
     try:
         while True:
-            if _interrupt_requested(context):
+            if context.interrupted():
                 _stop_attached(attached)
                 final_status = "killed"
                 return _interrupted_payload(attached)
@@ -340,17 +340,6 @@ def _yield_or_kill(
         "error": f"Command killed after {async_after_ms}ms; {detail}",
         **({"handoff_error": reason} if reason else {}),
     }
-
-
-def _interrupt_requested(context: ToolContext) -> bool:
-    display = context.display
-    if display is None:
-        return False
-    if display.interrupt_requested():
-        return True
-    call_id = context.tool_call_id
-    checker = getattr(display, "tool_interrupt_requested", None)
-    return bool(call_id and callable(checker) and checker(call_id))
 
 
 def _stop_attached(attached: AttachedProcess) -> None:

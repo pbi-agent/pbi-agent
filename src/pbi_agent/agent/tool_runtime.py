@@ -169,6 +169,8 @@ def _executor_warmup_wait(release: threading.Event) -> None:
 def to_function_call_output_items(
     results: list[ToolResult],
     calls: list[ToolCall] | None = None,
+    *,
+    image_detail: str | None = None,
 ) -> list[dict[str, Any]]:
     calls_by_id = {call.call_id: call for call in calls or []}
     items: list[dict[str, Any]] = []
@@ -181,6 +183,7 @@ def to_function_call_output_items(
                     {
                         "type": "input_image",
                         "image_url": data_url_for_image(attachment),
+                        **({"detail": image_detail} if image_detail else {}),
                     }
                 )
         call = calls_by_id.get(result.call_id)

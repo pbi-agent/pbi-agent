@@ -374,7 +374,16 @@ Stored model profiles hold runnable model and runtime settings tied to one saved
 
 Profile options: `--model`, `--sub-agent-model`, `--reasoning-effort`, `--max-tokens`, `--service-tier`, `--allowed-tools`, `--max-tool-workers`, `--max-retries`, and `--compact-threshold`.
 
-`--allowed-tools` accepts comma-separated built-in tool names (`shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`) and stores the profile's tool visibility. When unset, the three core tools are available for the profile; when set, only the listed names are advertised and executable. See [Model Profiles](/model-profiles#profile-tool-visibility).
+`--allowed-tools` accepts comma-separated built-in tool names (`shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `computer`) and stores the profile's tool visibility. When unset, the three core tools are available for the profile; when set, only the listed names are advertised and executable. See [Model Profiles](/model-profiles#profile-tool-visibility).
+
+### `pbi-agent config computer`
+
+Limits for the `computer` tool. Model profiles turn the tool itself on. See [Computer Use](/computer-use).
+
+| Command | Purpose |
+| --- | --- |
+| `pbi-agent config computer show` | Print the limits and whether the desktop is ready. |
+| `pbi-agent config computer set [--full-screen on|off] [--blocked-apps APPS]` | Change the limits. `APPS` is a comma-separated list that replaces the saved one. |
 
 ## `pbi-agent web` (default)
 
@@ -451,7 +460,7 @@ pbi-agent run --prompt "Read the text in this image." --image ./general_ocr_002.
 | `--session-id ID` | none | Resume a previous saved session by ID. |
 | `--include-tool-history` | `false` | With `--session-id`, also include prior tool calls, tool arguments, tool results, and useful tool errors in the resumed model context. |
 | `--show-steps` | `false` | Display all intermediate steps (welcome panel, thinking, tool calls, sub-agents, usage). Without it, only the final assistant response is printed, followed by `session_id=...`. |
-| `--allowed-tools NAMES` | profile/default | Comma-separated built-in tool names for this run: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`. Replaces the selected profile's tool visibility for the run. |
+| `--allowed-tools NAMES` | profile/default | Comma-separated built-in tool names for this run: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `computer`. Replaces the selected profile's tool visibility for the run. |
 
 By default, resumed CLI runs include prior user and assistant messages only. Use
 `--include-tool-history` when the next prompt depends on previous tool-assisted

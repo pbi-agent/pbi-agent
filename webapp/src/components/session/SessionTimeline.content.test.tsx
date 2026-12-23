@@ -304,6 +304,80 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(dialog).toHaveTextContent("100%");
   });
 
+  it("shows what the agent saw and did on the desktop, also after a failure", () => {
+    const image = { width: 800, height: 600 };
+    render(
+      <SessionTimeline
+        items={[
+          {
+            kind: "tool_group",
+            itemId: "tool-desktop",
+            label: "computer",
+            status: "completed",
+            items: [
+              {
+                text: "computer done",
+                metadata: {
+                  tool_name: "computer",
+                  status: "completed",
+                  success: true,
+                  arguments: {
+                    intent: "Rename the sheet",
+                    app: "Numbers",
+                    actions: [
+                      { type: "double_click", x: 212, y: 64 },
+                      { type: "type", text: "Q3 sales" },
+                      { type: "key", keys: "enter" },
+                    ],
+                  },
+                  result: {
+                    done: 1,
+                    total: 3,
+                    window: "Budget",
+                    error: "The window closed.",
+                    failed: { index: 2, type: "type" },
+                    notes: ["Numbers had no open window, so it was opened."],
+                    images: [
+                      { kind: "zoom", ...image, tool_image_upload_id: "zoomed" },
+                      { kind: "screenshot", ...image, tool_image_upload_id: "shot" },
+                      { kind: "screenshot", ...image, tool_image_upload_id: null },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ]}
+        subAgents={{}}
+        connection="connected"
+        waitMessage={null}
+        processing={null}
+        itemsVersion={1}
+      />,
+    );
+
+    const gallery = screen.getByRole("listbox", { name: "Inspected images (2)" });
+    expect(within(gallery).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual([
+      "/api/uploads/zoomed",
+      "/api/uploads/shot",
+    ]);
+    expect(within(gallery).getByRole("option", { name: /Rename the sheet \(zoom\)/ })).toBeInTheDocument();
+
+    openWorking(0, false);
+    const trigger = screen
+      .getAllByRole("button")
+      .find((button) => button.getAttribute("data-working-trigger") === "tool");
+    fireEvent.click(trigger!);
+    const card = document.querySelector("[data-tool-result-card]");
+    expect(card).toHaveAttribute("data-status", "failed");
+    expect(card).toHaveTextContent("Numbers · Budget");
+    expect(card).toHaveTextContent("The window closed.");
+    expect(card).toHaveTextContent("Numbers had no open window, so it was opened.");
+    expect(card).toHaveTextContent("1. Double-click 212, 64");
+    expect(card).toHaveTextContent("2. Type “Q3 sales” (failed)");
+    expect(card).toHaveTextContent("3. Press enter (not run)");
+  });
+
   it("does not add failed read_media calls to the work-run gallery", () => {
     render(
       <SessionTimeline

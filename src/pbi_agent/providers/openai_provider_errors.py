@@ -202,35 +202,6 @@ def duration_ms(started_at: float) -> int:
     return provider_retry.duration_ms(started_at)
 
 
-def _redact_inline_image_url(value: str) -> str:
-    normalized = value.lower()
-    if not normalized.startswith("data:image/"):
-        return value
-    prefix, separator, _ = value.partition(",")
-    if not separator:
-        return value
-    return f"{prefix},<redacted>"
-
-
-def _sanitize_request_payload_for_observability(value: Any) -> Any:
-    if isinstance(value, dict):
-        sanitized = {
-            key: _sanitize_request_payload_for_observability(inner)
-            for key, inner in value.items()
-        }
-        image_url = sanitized.get("image_url")
-        if isinstance(image_url, str):
-            sanitized["image_url"] = _redact_inline_image_url(image_url)
-        return sanitized
-    if isinstance(value, list):
-        return [_sanitize_request_payload_for_observability(item) for item in value]
-    if isinstance(value, tuple):
-        return tuple(
-            _sanitize_request_payload_for_observability(item) for item in value
-        )
-    return value
-
-
 def trace_provider_call(
     *,
     tracer,

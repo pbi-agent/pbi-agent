@@ -22,6 +22,8 @@ _MIME_LABELS = {
     "image/heic": "HEIC",
     "image/heif": "HEIF",
 }
+REDACTED_INLINE_IMAGE_MARKER = "<redacted>"
+_INLINE_MIME_KEYS = ("media_type", "mime_type", "mimeType")
 _HEIC_BRANDS = {"heic", "heix", "hevc", "hevx", "heim", "heis"}
 _HEIF_BRANDS = {"mif1", "msf1", "heif"}
 
@@ -105,3 +107,49 @@ def _detect_heif_mime_type(raw_bytes: bytes) -> str | None:
 
 def data_url_for_image(image: ImageAttachment) -> str:
     return f"data:{image.mime_type};base64,{image.data_base64}"
+
+
+def redact_inline_images(value: Any) -> Any:
+    """Drop image bytes from a provider payload, keeping shape and MIME type."""
+    if isinstance(value, dict):
+        redacted = {key: redact_inline_images(item) for key, item in value.items()}
+        for key in _inline_image_keys(value):
+            prefix, separator, _ = value[key].partition(",")
+            kept = f"{prefix}{separator}" if key != "data" else ""
+            redacted[key] = f"{kept}{REDACTED_INLINE_IMAGE_MARKER}"
+        return redacted
+    if isinstance(value, (list, tuple)):
+        return [redact_inline_images(item) for item in value]
+    return value
+
+
+def count_inline_images(value: Any) -> int:
+    if isinstance(value, dict):
+        own = len(_inline_image_keys(value))
+        return own + sum(count_inline_images(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return sum(count_inline_images(item) for item in value)
+    return 0
+
+
+def _inline_image_keys(part: dict[str, Any]) -> list[str]:
+    """Keys that hold image bytes.
+
+    OpenAI formats use data URLs. Anthropic and Google formats put base64
+    ``data`` next to the MIME type.
+    """
+    keys = [
+        key
+        for key in ("image_url", "url")
+        if isinstance(url := part.get(key), str)
+        and url[:11].lower() == "data:image/"
+        and "," in url
+    ]
+    mime_type = next((part[key] for key in _INLINE_MIME_KEYS if key in part), None)
+    if (
+        isinstance(mime_type, str)
+        and mime_type.startswith("image/")
+        and isinstance(part.get("data"), str)
+    ):
+        keys.append("data")
+    return keys

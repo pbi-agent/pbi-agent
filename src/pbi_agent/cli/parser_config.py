@@ -33,6 +33,7 @@ def add_config_parser(
         metavar="<scope>",
     )
     _add_maintenance_parser(config_subparsers, formatter_class)
+    _add_computer_parser(config_subparsers, formatter_class)
     _add_providers_parser(config_subparsers, formatter_class)
     _add_profiles_parser(config_subparsers, formatter_class)
 
@@ -72,6 +73,48 @@ def _add_maintenance_parser(
         type=int,
         required=True,
         help="Days of log/session/upload data to retain (minimum: 1).",
+    )
+
+
+def _add_computer_parser(
+    config_subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    formatter_class: type[argparse.HelpFormatter],
+) -> None:
+    computer_parser = config_subparsers.add_parser(
+        "computer",
+        prog="pbi-agent config computer",
+        description="Manage limits for the computer tool.",
+        help="Manage desktop control limits.",
+        formatter_class=formatter_class,
+    )
+    computer_actions = computer_parser.add_subparsers(
+        dest="config_action",
+        required=True,
+        metavar="<action>",
+    )
+    computer_actions.add_parser(
+        "show",
+        prog="pbi-agent config computer show",
+        description="Show desktop control limits and permissions.",
+        help="Show desktop control limits and permissions.",
+        formatter_class=formatter_class,
+    )
+    computer_set = computer_actions.add_parser(
+        "set",
+        prog="pbi-agent config computer set",
+        description="Update desktop control limits.",
+        help="Update desktop control limits.",
+        formatter_class=formatter_class,
+    )
+    computer_set.add_argument(
+        "--full-screen",
+        choices=("on", "off"),
+        help="Allow the real mouse and keyboard, or only one app in the background.",
+    )
+    computer_set.add_argument(
+        "--blocked-apps",
+        metavar="APPS",
+        help="Comma-separated apps the agent may never see or control.",
     )
 
 

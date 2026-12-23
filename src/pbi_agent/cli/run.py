@@ -58,7 +58,7 @@ def _run_single_turn_command(
     show_steps: bool = False,
 ) -> int:
     from pbi_agent.agent.error_formatting import format_user_facing_error
-    from pbi_agent.agent.session import run_single_turn
+    from pbi_agent.agent.session import SessionTurnInterrupted, run_single_turn
     from pbi_agent.display.console_display import ConsoleDisplay
     from pbi_agent.web.session.headless import HeadlessSessionChannel
 
@@ -89,9 +89,10 @@ def _run_single_turn_command(
                 image_paths=image_paths,
                 resume_session_id=resume_session_id,
                 include_tool_history=include_tool_history,
+                attended=True,
             )
         )
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SessionTurnInterrupted):
         return 130
     except Exception as exc:
         _print_error(format_user_facing_error(exc))

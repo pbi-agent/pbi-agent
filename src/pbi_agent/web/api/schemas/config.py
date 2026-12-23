@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -367,6 +367,22 @@ class MaintenanceConfigResponse(BaseModel):
     config_revision: str
 
 
+class ComputerConfigModel(BaseModel):
+    full_screen: bool
+    blocked_apps: list[Annotated[str, Field(max_length=200)]] = Field(max_length=200)
+
+
+class ComputerConfigResponse(BaseModel):
+    computer: ComputerConfigModel
+    config_revision: str
+
+
+class ComputerStatusModel(BaseModel):
+    supported: bool
+    missing_permissions: list[str] = Field(default_factory=list)
+    host_app: str = ""
+
+
 class UserProfileConfigModel(BaseModel):
     preferred_name: str = Field(max_length=USER_PROFILE_PREFERRED_NAME_MAX_LENGTH)
     role: str = Field(max_length=USER_PROFILE_ROLE_MAX_LENGTH)
@@ -590,5 +606,6 @@ class ConfigBootstrapResponse(BaseModel):
     stt_provider_id: str | None
     prompt_enhancement_profile_id: str | None
     maintenance: MaintenanceConfigModel
+    computer: ComputerConfigModel
     config_revision: str
     options: ConfigOptionsModel

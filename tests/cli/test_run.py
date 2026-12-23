@@ -151,6 +151,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                 "image_paths": [],
                 "resume_session_id": None,
                 "include_tool_history": False,
+                "attended": True,
             },
         )
 
@@ -182,6 +183,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                 image_paths: list[str] | None = None,
                 resume_session_id: str | None = None,
                 include_tool_history: bool = False,
+                attended: bool = False,
             ) -> object:
                 del (
                     prompt,
@@ -191,6 +193,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                     image_paths,
                     resume_session_id,
                     include_tool_history,
+                    attended,
                 )
                 seen_cwds.append(Path.cwd())
                 return Mock(tool_errors=False)

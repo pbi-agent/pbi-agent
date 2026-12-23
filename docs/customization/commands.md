@@ -78,7 +78,7 @@ interactive sessions.
 
 ## Command tool visibility
 
-`allowed_tools` uses comma-separated tool names, not groups. Defaults are `shell`, `read_media`, and `sub_agent`. Web tools are independent opt-ins: `web_search`, `read_web_url`. Shell access includes edits.
+`allowed_tools` uses comma-separated tool names, not groups. Defaults are `shell`, `read_media`, and `sub_agent`. Web tools are independent opt-ins: `web_search`, `read_web_url`. `computer` works here only if the selected profile has it too. Shell access includes edits.
 
 If `allowed_tools` is omitted, the command turn uses the selected profile's tool
 visibility. If it is present, it replaces the selected profile's allow-list for

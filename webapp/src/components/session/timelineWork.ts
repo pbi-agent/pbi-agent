@@ -62,6 +62,7 @@ function toolNameFor(entry: TimelineToolGroupEntry, groupLabel: string) {
 
 function friendlyToolName(toolName: string) {
   const labels: Record<string, string> = {
+    computer: "Desktop",
     interact: "Interact",
     ask_form: "Ask form",
     ask_user: "Ask user",
@@ -81,12 +82,13 @@ function friendlyToolName(toolName: string) {
   );
 }
 
-type ToolCategory = "read" | "search" | "shell" | "sub-agent" | "question" | "other";
+type ToolCategory = "read" | "search" | "shell" | "desktop" | "sub-agent" | "question" | "other";
 
 function categorizeTool(toolName: string): ToolCategory {
   if (["read_media", "read_web_url"].includes(toolName)) return "read";
   if (toolName === "web_search") return "search";
   if (toolName === "shell") return "shell";
+  if (toolName === "computer") return "desktop";
   if (toolName === "sub_agent") return "sub-agent";
   if (toolName === "ask_user" || toolName === "ask_form") return "question";
   return "other";
@@ -97,11 +99,12 @@ function categoryCountItems(counts: Map<ToolCategory, number>): CountSummaryItem
     read: { singular: "read", plural: "reads" },
     search: { singular: "search", plural: "searches" },
     shell: { singular: "shell", plural: "shells" },
+    desktop: { singular: "desktop step", plural: "desktop steps" },
     "sub-agent": { singular: "agent", plural: "agents" },
     question: { singular: "question", plural: "questions" },
     other: { singular: "other", plural: "others" },
   };
-  return (["read", "search", "shell", "sub-agent", "question", "other"] as ToolCategory[]).map((category) => ({
+  return (["read", "search", "shell", "desktop", "sub-agent", "question", "other"] as ToolCategory[]).map((category) => ({
     key: category,
     count: counts.get(category) ?? 0,
     singular: labels[category].singular,
@@ -323,6 +326,10 @@ export function inspectedImages(items: WorkItem[]): ToolImage[] {
     if (item.kind !== "tool_group") continue;
     for (const entry of toolEntriesForGroup(item)) {
       const name = normalizeToolNameCandidate(entry.label);
+      if (name === "computer") {
+        images.push(...computerImages(entry));
+        continue;
+      }
       if (name !== "read_media") continue;
       const metadata = entry.entry.metadata;
       if (metadata?.success === false || entry.status === "failed") continue;
@@ -334,6 +341,19 @@ export function inspectedImages(items: WorkItem[]): ToolImage[] {
     }
   }
   return images;
+}
+
+/** What the agent saw, also when one of its actions failed. */
+function computerImages(entry: ToolListEntry): ToolImage[] {
+  const saved = objectValue(entry.entry.metadata?.result)?.images;
+  const intent = stringValue(toolArguments(entry.entry.metadata?.arguments)?.intent) ?? entry.displayLabel;
+  return (Array.isArray(saved) ? saved : []).flatMap((value, index) => {
+    const image = objectValue(value);
+    const uploadId = stringValue(image?.tool_image_upload_id);
+    if (!uploadId) return [];
+    const path = image?.kind === "zoom" ? `${intent} (zoom)` : intent;
+    return [{ key: `${entry.key}-${index}`, path, uploadId }];
+  });
 }
 
 export type LastWorkIntent = { text: string; toolName: string };

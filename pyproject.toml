@@ -13,6 +13,9 @@ dependencies = [
     "uvicorn==0.54.0",
     "websockets==17.4",
     "pywinpty==3.1.2; sys_platform == 'win32'",
+    "pyobjc-framework-applicationservices==13.1; sys_platform == 'darwin'",
+    "pyobjc-framework-screencapturekit==13.1; sys_platform == 'darwin'",
+    "comtypes==1.5.0; sys_platform == 'win32'",
 ]
 
 [project.scripts]

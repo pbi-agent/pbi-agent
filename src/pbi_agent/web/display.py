@@ -5,6 +5,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -126,6 +127,7 @@ class WebDisplay(_EventDisplayBase):
         reasoning_effort: str | None = None,
         bind_session: SessionBinder | None = None,
         accept_checkpoint_follow_up: CheckpointFollowUpAcceptor | None = None,
+        interrupt_turn: Callable[[], object] | None = None,
     ) -> None:
         super().__init__(publish_event=publish_event, verbose=verbose)
         # Every timeline item published during a turn (including sub-agent
@@ -156,6 +158,7 @@ class WebDisplay(_EventDisplayBase):
         self._reasoning_effort = reasoning_effort
         self._bind_session_callback = bind_session
         self._accept_checkpoint_follow_up = accept_checkpoint_follow_up
+        self._interrupt_turn = interrupt_turn
         self._input_enabled_state: bool | None = None
         self._input_state_lock = threading.RLock()
         self._input_block_prior_states: list[tuple[bool | None, int]] = []
@@ -465,6 +468,15 @@ class WebDisplay(_EventDisplayBase):
                     "restore_input": input_text or "",
                 },
             )
+
+    def stop_turn(self) -> None:
+        """Stop from outside the chat, exactly as its own Stop button does."""
+        if self._interrupt_turn is None:
+            self.request_interrupt()
+            return
+        # The turn may have ended by itself in the meantime.
+        with suppress(KeyError, RuntimeError):
+            self._interrupt_turn()
 
     def clear_interrupt(self) -> None:
         self._interrupt.clear()

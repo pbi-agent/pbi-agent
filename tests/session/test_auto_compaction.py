@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import pytest
+
 from pbi_agent.agent import session as session_module
 from pbi_agent.agent.session import run_session_loop
+from pbi_agent.agent.session.compaction import has_too_many_images
 from pbi_agent.config import DEFAULT_MODEL, Settings
 from pbi_agent.models.messages import CompletedResponse, TokenUsage, ToolCall
 
@@ -302,6 +305,22 @@ def test_run_session_loop_auto_compacts_between_tool_iterations(
         1
     ] == session_module._compaction_continuation_prompt("hello")
     assert any("Context compacted (auto)" in item for item in display.markdown_calls)
+
+
+@pytest.mark.parametrize(
+    ("images", "threshold", "expected"),
+    [(79, None, False), (80, None, True), (200, 0, False)],
+)
+def test_many_images_trigger_compaction_unless_it_is_off(
+    images: int, threshold: int | None, expected: bool
+) -> None:
+    result = {
+        "type": "function_call_output",
+        "output": [{"type": "input_image", "image_url": "data:image/jpeg;base64,QUJD"}],
+    }
+    settings = Settings(api_key="k", provider="openai", compact_threshold=threshold)
+
+    assert has_too_many_images(settings, [([], [result])] * images) is expected
 
 
 def test_format_messages_for_compaction_includes_pending_tool_exchange() -> None:

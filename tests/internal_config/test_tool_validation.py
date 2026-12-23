@@ -39,7 +39,7 @@ def test_cli_allowed_tools_rejects_removed_tool_name(group: str) -> None:
     message = str(exc_info.value)
     assert message.startswith("--allowed-tools has unknown tools:")
     assert f"unknown tools: {group}." in message
-    assert "Allowed tools: read_media," in message
+    assert "Allowed tools: computer, read_media," in message
 
 
 @pytest.mark.parametrize("group", _REMOVED_TOOL_NAMES)
@@ -57,7 +57,7 @@ def test_model_profile_rejects_removed_tool_name(group: str) -> None:
     message = str(exc_info.value)
     assert message.startswith("Model profile tool availability has unknown tools:")
     assert f"unknown tools: {group}." in message
-    assert "Allowed tools: read_media," in message
+    assert "Allowed tools: computer, read_media," in message
 
 
 @pytest.mark.parametrize("group", _REMOVED_TOOL_NAMES)
@@ -80,7 +80,7 @@ def test_command_frontmatter_rejects_removed_tool_name(group: str) -> None:
     message = str(exc_info.value)
     assert message.startswith("Command tool availability has unknown tools:")
     assert f"unknown tools: {group}." in message
-    assert "Allowed tools: read_media," in message
+    assert "Allowed tools: computer, read_media," in message
 
 
 @pytest.mark.parametrize("invalid", [["read"], ["shell", 42]])

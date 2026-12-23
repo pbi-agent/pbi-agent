@@ -15,6 +15,7 @@ import type {
   CommandCandidatesPayload,
   CommandInstallPayload,
   CommandListPayload,
+  ComputerConfig,
   ConfigBootstrapPayload,
   UserProfile,
   MaintenanceConfig,
@@ -682,6 +683,27 @@ export async function updateMaintenanceConfig(
         retention_days: retentionDays,
       }),
     },
+  );
+}
+
+export function updateComputerConfig(computer: ComputerConfig, configRevision: string) {
+  return apiRequest("PUT /api/config/computer", "/api/config/computer", {
+    method: "PUT",
+    headers: { "If-Match": configRevision },
+    body: jsonBody("PUT /api/config/computer", computer),
+  });
+}
+
+export function fetchComputerStatus() {
+  return apiRequest("GET /api/config/computer/status", "/api/config/computer/status");
+}
+
+/** Opens the system's own permission dialogs on the computer running pbi-agent. */
+export function requestComputerPermissions() {
+  return apiRequest(
+    "POST /api/config/computer/permissions",
+    "/api/config/computer/permissions",
+    { method: "POST" },
   );
 }
 

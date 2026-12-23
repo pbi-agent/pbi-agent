@@ -67,6 +67,18 @@ class ToolContext:
     # is killed instead of handed to the model's background tasks.
     background_handoff: bool = True
 
+    def interrupted(self) -> bool:
+        """Whether the user stopped the turn or this one call."""
+        display = self.display
+        if display is None:
+            return False
+        if display.interrupt_requested():
+            return True
+        checker = getattr(display, "tool_interrupt_requested", None)
+        return bool(
+            self.tool_call_id and callable(checker) and checker(self.tool_call_id)
+        )
+
 
 @dataclass(slots=True)
 class ToolResult:

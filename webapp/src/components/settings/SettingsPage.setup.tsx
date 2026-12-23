@@ -176,6 +176,9 @@ vi.mock("../../api", async (importOriginal) => {
     refreshProviderAuth: vi.fn(),
     logoutProviderAuth: vi.fn(),
     updateMaintenanceConfig: vi.fn(),
+    updateComputerConfig: vi.fn(),
+    fetchComputerStatus: vi.fn(),
+    requestComputerPermissions: vi.fn(),
     updateUserProfile: vi.fn(),
   };
 });

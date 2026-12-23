@@ -254,7 +254,8 @@ class _GitHubCopilotResponsesProvider(OpenAIProvider):
             ),
             **request_auth.headers,
         }
-        if _has_image_inputs(input_items):
+        # The body replays the conversation, so earlier images count too.
+        if _has_image_inputs([*self._conversation.items, *input_items]):
             headers["Copilot-Vision-Request"] = "true"
         if session_id:
             headers["session_id"] = session_id
@@ -744,14 +745,13 @@ def _is_user_initiated_request(input_items: list[dict[str, Any]]) -> bool:
 
 
 def _has_image_inputs(input_items: list[dict[str, Any]]) -> bool:
-    for item in input_items:
-        content = item.get("content")
-        if not isinstance(content, list):
-            continue
-        for part in content:
-            if isinstance(part, dict) and part.get("type") == "input_image":
-                return True
-    return False
+    return any(
+        isinstance(part, dict) and part.get("type") == "input_image"
+        for item in input_items
+        for content in (item.get("content"), item.get("output"))
+        if isinstance(content, list)
+        for part in content
+    )
 
 
 def _apply_copilot_reasoning_event(

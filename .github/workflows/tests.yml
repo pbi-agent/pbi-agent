@@ -78,8 +78,8 @@ jobs:
         run: bun run docs:build
 
   terminal-windows:
-    # The web terminal has a Windows-only ConPTY backend that the Ubuntu job
-    # cannot exercise.
+    # The web terminal has a Windows-only ConPTY backend, and desktop control a
+    # Windows driver. The Ubuntu job cannot exercise either.
     runs-on: windows-latest
 
     steps:
@@ -99,3 +99,6 @@ jobs:
 
       - name: Run web terminal tests
         run: uv run pytest -q --tb=short tests/test_web_terminal.py
+
+      - name: Run desktop control tests
+        run: uv run pytest -q --tb=short -rs --maxfail=20 tests/computer

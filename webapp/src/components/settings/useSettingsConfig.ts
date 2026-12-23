@@ -12,12 +12,14 @@ import {
   setActiveModelProfile,
   setPromptEnhancementProfile,
   setSttProvider,
+  updateComputerConfig,
   updateMaintenanceConfig,
   updateModelProfile,
   updateProvider,
   updateUserProfile,
 } from "../../api";
 import type {
+  ComputerConfig,
   ConfigBootstrapPayload,
   ModelProfileView,
   ProviderView,
@@ -224,6 +226,15 @@ export function useSettingsConfig() {
     }
   }
 
+  async function handleSaveComputer(computer: ComputerConfig): Promise<void> {
+    try {
+      await updateComputerConfig(computer, getRevision());
+      await invalidateBoth();
+    } catch (err) {
+      wrapStale(err);
+    }
+  }
+
   async function handleSaveUserProfile(
     profile: ConfigBootstrapPayload["user_profile"],
   ): Promise<void> {
@@ -270,6 +281,7 @@ export function useSettingsConfig() {
     handleSetSttProvider,
     handleSetPromptEnhancementProfile,
     handleSaveMaintenance,
+    handleSaveComputer,
     handleSaveUserProfile,
     handleUserProfileDraftChange,
     modalProps: {

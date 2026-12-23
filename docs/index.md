@@ -88,6 +88,7 @@ pbi-agent --api-key "$OPENAI_API_KEY"
 | [Speech-to-text](/speech-to-text) | STT provider setup and browser dictation |
 | [Kanban Dashboard](/kanban-dashboard) | Task board automation and observability dashboard |
 | [Model Profiles](/model-profiles) | Saved runtime presets and profile resolution |
+| [Computer Use](/computer-use) | Desktop app control on macOS and Windows, its limits and how to stop it |
 | [Session Commands](/session-commands) | Interactive `@file`, `!shell`, slash commands, and `/compact` behavior |
 | [CLI](/cli) | Terminal commands, flags, and runtime defaults |
 | [Customization](/customization/) | `INSTRUCTIONS.md`, `AGENTS.md`, project skills, commands, sub-agents, and MCP discovery |

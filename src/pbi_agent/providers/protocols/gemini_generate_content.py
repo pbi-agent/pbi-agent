@@ -220,19 +220,15 @@ class GeminiGenerateContentProtocol(ResponseProtocol):
         result: ToolResult,
         call: ToolCall | None = None,
     ) -> dict[str, Any]:
-        name = call.name if call is not None else ""
-        response_payload = _tool_result_response_payload(result)
-        return {
-            "role": "user",
-            "parts": [
-                {
-                    "functionResponse": {
-                        "name": name,
-                        "response": response_payload,
-                    }
-                }
-            ],
+        function_response: dict[str, Any] = {
+            "name": call.name if call is not None else "",
+            "response": _tool_result_response_payload(result),
         }
+        if result.attachments:
+            function_response["parts"] = [
+                _image_part(image) for image in result.attachments
+            ]
+        return {"role": "user", "parts": [{"functionResponse": function_response}]}
 
 
 def _message_record_to_content(message: MessageRecord) -> dict[str, Any] | None:
@@ -414,14 +410,6 @@ def _tool_result_response_payload(result: ToolResult) -> dict[str, Any]:
     }
     if result.is_error:
         payload["is_error"] = True
-    if result.attachments:
-        payload["attachments"] = [
-            {
-                "mime_type": attachment.mime_type,
-                "data": attachment.data_base64,
-            }
-            for attachment in result.attachments
-        ]
     return payload
 
 

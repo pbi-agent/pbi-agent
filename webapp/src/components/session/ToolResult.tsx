@@ -2,6 +2,7 @@ import {
   BotIcon,
   ChevronRightIcon,
   GlobeIcon,
+  MonitorIcon,
   SearchIcon,
   SquareIcon,
   TerminalIcon,
@@ -9,6 +10,7 @@ import {
 } from "lucide-react";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { CommandDiagnostics } from "./CommandDiagnostics";
+import { computerCall } from "./computerActions";
 import { ActivityFollow } from "./activityFollow";
 import { useContext, useState, type ReactNode } from "react";
 import { inferShellOutputLanguage } from "@/lib/code-language";
@@ -58,6 +60,9 @@ export function ToolResult({
   }
   if (toolName === "web_search") {
     return <WebSearchToolResult metadata={metadata} text={text} running={running} />;
+  }
+  if (toolName === "computer") {
+    return <ComputerToolResult metadata={metadata} text={text} running={running} />;
   }
   if (toolName === "sub_agent") {
     return <SubAgentToolResult metadata={metadata} text={text} running={running} />;
@@ -231,6 +236,37 @@ function WebSearchToolResult({ metadata, text, running }: ToolResultProps) {
           })}
         </div>
       ) : text ? <OutputBlock label="Summary" value={text} /> : null}
+    </ToolCard>
+  );
+}
+
+function computerSteps(steps: string[], result: Record<string, unknown> | undefined, running?: boolean) {
+  const done = running ? steps.length : numberValue(result?.done) ?? 0;
+  const failedAt = objectValue(result?.failed)?.index;
+  return steps.map((step, index) => {
+    const outcome = index < done ? "" : index + 1 === failedAt ? " (failed)" : " (not run)";
+    return `${index + 1}. ${step}${outcome}`;
+  }).join("\n");
+}
+
+function ComputerToolResult({ metadata, running }: ToolResultProps) {
+  const { intent, target, steps } = computerCall(metadata?.arguments);
+  const result = objectValue(metadata?.result);
+  const window = stringValue(result?.window);
+  return (
+    <ToolCard
+      metadata={metadata}
+      running={running}
+      icon={<MonitorIcon />}
+      title={intent}
+      description={window ? `${target} · ${window}` : target}
+      statusLabel={result?.stopped ? "Stopped" : undefined}
+    >
+      <ToolNotice tone="error" label="Error" value={errorText(metadata?.error ?? result?.error)} />
+      {arrayValue(result?.notes).map((note) => (
+        <ToolNotice key={String(note)} label="Note" value={String(note)} />
+      ))}
+      <OutputBlock label="Actions" value={computerSteps(steps, result, running)} />
     </ToolCard>
   );
 }

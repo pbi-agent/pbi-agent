@@ -153,6 +153,9 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 accept_checkpoint_follow_up=lambda follow_up_id, current=new_live_session_id: (
                     self.mark_checkpoint_follow_up_delivered(current, follow_up_id)
                 ),
+                interrupt_turn=lambda current=new_live_session_id: (
+                    self.interrupt_live_session(current)
+                ),
             )
             worker = threading.Thread(
                 target=self._run_session_worker,

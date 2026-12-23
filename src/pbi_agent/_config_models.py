@@ -8,6 +8,7 @@ from pbi_agent.auth.models import (
     AUTH_MODE_API_KEY,
     ResolvedProviderAuth,
 )
+from pbi_agent.computer import DEFAULT_BLOCKED_APPS
 
 DEFAULT_GENERIC_API_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MAX_TOKENS = 16384
@@ -410,6 +411,7 @@ class InternalConfig:
     user_profile: UserProfileConfig = field(default_factory=UserProfileConfig)
     web: WebConfig = field(default_factory=lambda: WebConfig())
     maintenance: MaintenanceConfig = field(default_factory=lambda: MaintenanceConfig())
+    computer: ComputerConfig = field(default_factory=lambda: ComputerConfig())
 
 
 @dataclass(slots=True)
@@ -428,6 +430,18 @@ class MaintenanceConfig:
 
         if self.retention_days < 1:
             raise cfg.ConfigError("Maintenance retention days must be at least 1.")
+
+
+@dataclass(slots=True)
+class ComputerConfig:
+    """Limits of the ``computer`` tool. Model profiles turn the tool itself on."""
+
+    full_screen: bool = True
+    blocked_apps: tuple[str, ...] = DEFAULT_BLOCKED_APPS
+
+    def validate(self) -> None:
+        names = (" ".join(name.split()) for name in self.blocked_apps)
+        self.blocked_apps = tuple(dict.fromkeys(name for name in names if name))
 
 
 @dataclass(slots=True)

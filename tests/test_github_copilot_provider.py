@@ -456,6 +456,56 @@ data: {"type":"response.completed","response":{"id":"resp_2","model":"gpt-5.4","
     assert any(item.get("type") == "function_call_output" for item in second_input)
 
 
+def test_github_copilot_vision_header_covers_new_and_replayed_tool_images(
+    monkeypatch,
+) -> None:
+    call_response = """event: response.output_item.done
+data: {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_%d","call_id":"call_%d","name":"read_media","arguments":"{}"}}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_%d","model":"gpt-5.4","usage":{}}}
+
+"""
+    vision_headers: list[str | None] = []
+
+    def fake_urlopen(
+        request: urllib.request.Request, timeout: float
+    ) -> _FakeHTTPResponse:
+        del timeout
+        vision_headers.append(request.get_header("Copilot-vision-request"))
+        index = len(vision_headers)
+        return _FakeHTTPResponse(call_response % (index, index, index))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    provider = GitHubCopilotProvider(_make_settings())
+    image_output = [
+        {"type": "input_text", "text": "Captured."},
+        {"type": "input_image", "image_url": "data:image/png;base64,QUJD"},
+    ]
+
+    def request(**turn: object) -> None:
+        provider.request_turn(
+            **turn,
+            display=_DisplayStub(),
+            session_usage=TokenUsage(model="gpt-5.4"),
+            turn_usage=TokenUsage(model="gpt-5.4"),
+        )
+
+    request(user_input=UserTurnInput(text="look"))
+    for index, output in enumerate([image_output, "text only"], start=1):
+        request(
+            tool_result_items=[
+                {
+                    "type": "function_call_output",
+                    "call_id": f"call_{index}",
+                    "output": output,
+                }
+            ]
+        )
+
+    assert vision_headers == [None, "true", "true"]
+
+
 def test_github_copilot_chat_provider_applies_interactive_tool_exclusions() -> None:
     provider = GitHubCopilotProvider(
         _make_settings(model="claude-sonnet-4", allowed_tools=("read_media", "shell")),
