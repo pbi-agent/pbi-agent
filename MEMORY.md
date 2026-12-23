@@ -95,3 +95,9 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer no-speech notice clears after 3s or typing. Web suite, revised composer tests, lint, types, build and diff gate passed. [verified 2026-12-23]
 - Background tasks icon: the dot and tooltip count now include every running task, foreground commands too, matching the panel (user decision). 1,323 web tests, lint, typecheck, build and diff gate passed; checked live with a foreground `sleep`. [verified 2026-12-23]
 - Session timeline: every block is 20px apart (`gap-5`). With a mouse, the copy/reply/fork row floats in the gap below a message (24px buttons, absolute) instead of reserving space; touch keeps it in the flow. Checked live on a copied session. [verified 2026-12-23]
+- v0.77.0 (#524) published to PyPI and GitHub, tag and notes verified. CI and run 51451206391 passed; local pytest passed on rerun after TTY timeout. [verified 2026-12-23]
+- ChatGPT WebSocket failures now fall back to HTTPS for one turn, with full replay. Provider/history tests, Ruff, types and quality gate passed; no live account test. [verified 2026-12-23]
+
+### 2026-12-24
+
+- ChatGPT HTTPS fallback also covers refused upgrades (not 401/429) and exhausted retryable `response.failed`; fallback requests time out after 300s idle. Provider tests, Ruff, types and diff gate passed; no live account test. [verified 2026-12-24]

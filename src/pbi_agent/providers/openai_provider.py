@@ -150,6 +150,7 @@ class OpenAIProvider(Provider):
             settings=self._settings,
             excluded_tools=self._excluded_tools,
         )
+        self._https_fallback = False
         self._previous_response_id: str | None = None
         self._branch_response_id: str | None = None
         self._restored_input_items: list[dict[str, Any]] = []
@@ -176,6 +177,7 @@ class OpenAIProvider(Provider):
         self._chatgpt_backend.close_websocket()
 
     def reset_conversation(self) -> None:
+        self._https_fallback = False
         self._previous_response_id = None
         self._branch_response_id = None
         self._chatgpt_backend.reset()
@@ -233,6 +235,7 @@ class OpenAIProvider(Provider):
             input_items = [_build_user_input_item(user_input)]
             self._previous_response_id = None
             self._turn_input_items = list(input_items)
+            self._https_fallback = False
             self._chatgpt_backend.start_turn(input_items)
         elif tool_result_items is not None:
             input_items = tool_result_items
@@ -249,7 +252,6 @@ class OpenAIProvider(Provider):
             tracer=tracer,
             is_user_turn=is_user_turn,
         )
-        self._previous_response_id = result.response_id
         self._record_exchange(input_items, result)
         if not result.has_tool_calls:
             # Only completed assistant responses are safe to branch from.
@@ -376,8 +378,8 @@ class OpenAIProvider(Provider):
             session_id=session_id,
             include_previous_response_id=include_previous_response_id,
         )
-        if self._chatgpt_backend.enabled:
-            return self._websocket_request(
+        if self._chatgpt_backend.enabled and not self._https_fallback:
+            result = self._websocket_request(
                 input_items=input_items,
                 instructions=instructions,
                 session_id=session_id,
@@ -385,6 +387,17 @@ class OpenAIProvider(Provider):
                 tracer=tracer,
                 is_user_turn=is_user_turn,
                 request_body=request_body,
+            )
+            if result is not None:
+                return result
+            self._https_fallback = True
+            display.wait_start("WebSocket unavailable. Using HTTPS for this turn...")
+            request_body = (
+                self._rebuild_chatgpt_websocket_request_without_previous_response(
+                    input_items=input_items,
+                    instructions=instructions,
+                    session_id=session_id,
+                )
             )
 
         from pbi_agent.providers.openai_provider_transport import send_http
@@ -427,7 +440,7 @@ class OpenAIProvider(Provider):
         tracer: RunTracer | None = None,
         is_user_turn: bool = False,
         request_body: dict[str, Any] | None = None,
-    ) -> CompletedResponse:
+    ) -> CompletedResponse | None:
         include_previous_response_id = not is_user_turn
         request_body = request_body or self._build_request_body(
             input_items=input_items,
@@ -541,6 +554,10 @@ class OpenAIProvider(Provider):
         input_items: list[dict[str, Any]],
         response: CompletedResponse,
     ) -> None:
+        # Stateless ChatGPT HTTPS requests replay all exchanges, never WS deltas.
+        self._previous_response_id = (
+            None if self._https_fallback else response.response_id
+        )
         self._chatgpt_backend.record_exchange(input_items, response)
 
     def _responses_request_options(self) -> ResponsesRequestOptions:

@@ -1,2 +1,3 @@
-- [x] Show background tasks dot for every running task type
-- [x] Even out vertical spacing between session timeline blocks.
+- [x] Diagnose session b3ad7115 against Codex transport and loop
+- [x] Implement turn-scoped ChatGPT HTTPS fallback and tests
+- [x] Fix HTTPS fallback review findings: upgrade rejections, exhausted response.failed, stall timeout
