@@ -1,9 +1,8 @@
-import { useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { AlertTriangleIcon, XIcon } from "lucide-react";
 import type { ConfigBootstrapPayload, ProviderView } from "../../types";
 import { useSettingsConfig } from "./useSettingsConfig";
-import { useSettingsDialog } from "../../hooks/useSettingsDialog";
+import { useSettingsDialog, type SettingsTabId } from "../../hooks/useSettingsDialog";
 import { cn } from "@/lib/utils";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -34,23 +33,6 @@ import { ProviderModal } from "./ProviderModal";
 import { KitsSettingsSection } from "./KitsSettingsSection";
 import { SkillsSettingsSection } from "./SkillsSettingsSection";
 import { SpeechSettingsSection } from "./SpeechSettingsSection";
-
-type SettingsTabId =
-  | "profile"
-  | "appearance"
-  | "notifications"
-  | "providers"
-  | "prompt-enhancement"
-  | "speech"
-  | "model-profiles"
-  | "kits"
-  | "skills"
-  | "channels"
-  | "commands"
-  | "agents"
-  | "hooks"
-  | "computer"
-  | "maintenance";
 
 const SETTINGS_NAV_GROUPS: Array<{
   label: string;
@@ -292,8 +274,7 @@ function SettingsNotices({ needsSetup, pageError }: {
 }
 
 export function SettingsPage() {
-  const { open, closeSettings } = useSettingsDialog();
-  const [activeTab, setActiveTab] = useState<SettingsTabId>("providers");
+  const { open, closeSettings, activeTab, setActiveTab } = useSettingsDialog();
   const {
     configQuery,
     pageError,

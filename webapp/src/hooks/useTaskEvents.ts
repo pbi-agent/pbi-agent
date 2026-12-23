@@ -66,15 +66,18 @@ function invalidateAppSnapshotQueries(client: ReturnType<typeof useQueryClient>)
   void client.invalidateQueries({ queryKey: ["bootstrap"] });
   void client.invalidateQueries({ queryKey: ["dashboard-stats"] });
   void client.invalidateQueries({ queryKey: ["dashboard-runs"] });
+  void client.invalidateQueries({ queryKey: ["personal-memory"] });
 }
 
 export function useTaskEvents(
   workspaceKey?: string,
   onWorkspaceSwitched?: () => void,
   onTurnActivity?: (event: WebEventOf<"turn_activity">) => void,
+  onMemoryChanged?: (event: WebEventOf<"memory_changed">) => void,
 ): LiveSessionLifecycleEvent[] {
   const client = useQueryClient();
   const notifyTurnActivity = useEffectEvent((event: WebEventOf<"turn_activity">) => onTurnActivity?.(event));
+  const notifyMemoryChanged = useEffectEvent((event: WebEventOf<"memory_changed">) => onMemoryChanged?.(event));
   const retryDelay = useRef(INITIAL_DELAY);
   const startedAtMs = useRef<number | null>(null);
   const latestHandledSeq = useRef(0);
@@ -122,6 +125,13 @@ export function useTaskEvents(
         if (event.seq > latestSeq && eventCreatedAtOrAfter(event, hookStartedAtMs)) {
           void client.invalidateQueries({ queryKey: ["sessions"] });
           notifyTurnActivity(event);
+        }
+        return;
+      }
+      if (event.type === "memory_changed") {
+        void client.invalidateQueries({ queryKey: ["personal-memory"] });
+        if (event.seq > latestSeq && eventCreatedAtOrAfter(event, hookStartedAtMs)) {
+          notifyMemoryChanged(event);
         }
         return;
       }

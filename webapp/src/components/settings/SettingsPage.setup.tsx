@@ -586,7 +586,7 @@ export function setupSettingsPage() {
 
   afterEach(() => {
     act(() => {
-      useSettingsDialog.getState().closeSettings();
+      useSettingsDialog.setState(useSettingsDialog.getInitialState());
     });
     restoreNotificationMock();
     restoreMatchMediaMock();

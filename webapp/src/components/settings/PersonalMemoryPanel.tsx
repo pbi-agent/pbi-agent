@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PinIcon, Trash2Icon } from "lucide-react";
+import { useSettingsDialog } from "../../hooks/useSettingsDialog";
 import { changePersonalMemory, fetchPersonalMemory } from "../../api";
 import type { MemoryChange, PersonalMemory } from "../../api-types.generated";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -26,6 +27,15 @@ export function PersonalMemoryPanel() {
     gcTime: 0,
   });
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const { memoryRequested, clearMemoryRequest } = useSettingsDialog();
+  const settled = Boolean(data || error);
+  // Wait for the entries: the panel is too short to reach the top without them.
+  useEffect(() => {
+    if (!memoryRequested || !settled) return;
+    panelRef.current?.scrollIntoView({ block: "start" });
+    clearMemoryRequest();
+  }, [memoryRequested, settled, clearMemoryRequest]);
   const save = useMutation({
     mutationFn: changePersonalMemory,
     onSuccess: (state) => {
@@ -41,6 +51,7 @@ export function PersonalMemoryPanel() {
   const message = error?.message ?? save.error?.message;
   return (
     <SettingsPanel
+      ref={panelRef}
       title="Personal memory"
       description="Automatically learn preferences and send saved memories to the model across projects. Turning this off keeps your entries."
       actions={

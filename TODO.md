@@ -1,3 +1,4 @@
-- [x] Bump zod 4.3.6 to 4.6.7 (Dependabot #113) and refresh bun.lock.
-- [x] Run frontend checks, quality gate and rebuild the bundle.
-- [ ] Ship after approval.
+- [x] #522: in-app toast when the agent uses the `memory` tool.
+- [x] #522: tests, checks and browser verification.
+- [x] #522: independent review and fixes.
+- [ ] #522: ship after approval.
