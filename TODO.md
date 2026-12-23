@@ -1,3 +1,3 @@
-- [x] Add double Escape and Ctrl/Cmd+Z to remove pasted-text snippets in the web composer (hook, tests, docs, bundle).
-- [x] Verify in the browser and get an independent review.
+- [x] Open the collapsed sidebar on hover and close it when the pointer leaves (store, layout, tests, bundle).
+- [x] Verify in the browser, get an independent review and fix its finding.
 - [ ] Ship after approval.

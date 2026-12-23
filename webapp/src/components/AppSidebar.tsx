@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode, SVGProps } from "react";
+import { type ComponentType, type ReactNode, type SVGProps, useRef } from "react";
 import {
   ChartNoAxesCombinedIcon,
   MessageSquareDotIcon,
@@ -11,7 +11,7 @@ import {
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useLastOpenedSessionPath } from "../hooks/useLastOpenedSession";
 import { useSettingsDialog } from "../hooks/useSettingsDialog";
-import { useSidebarStore } from "../hooks/useSidebar";
+import { useSidebarPeekDismiss, useSidebarStore } from "../hooks/useSidebar";
 import { AppSessionsContextPanel } from "./AppSessionsContextPanel";
 import { NEW_SESSION_SHORTCUT } from "./session/newSessionShortcut";
 import { WorkspaceBadge } from "./WorkspaceBadge";
@@ -103,7 +103,7 @@ export function AppSidebarLayout({ children, contextPanel }: AppSidebarLayoutPro
 
   return (
     <div
-      className="flex min-h-0 flex-1 overflow-hidden"
+      className="relative flex min-h-0 flex-1 overflow-hidden"
       data-sidebar-state={isOpen ? "open" : "collapsed"}
     >
       <AppSidebar contextPanel={contextPanel} />
@@ -114,62 +114,90 @@ export function AppSidebarLayout({ children, contextPanel }: AppSidebarLayoutPro
   );
 }
 
+const EXPANDED_WIDTH = "w-70 max-md:w-4/5";
+const COLLAPSED_WIDTH = "w-12";
+
 function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
   const isOpen = useSidebarStore((state) => state.isOpen);
+  const isPeeking = useSidebarStore((state) => state.isPeeking);
+  const isExpanded = isOpen || isPeeking;
+  const boundsRef = useRef<HTMLDivElement>(null);
+  useSidebarPeekDismiss(boundsRef);
   const resolvedContext = contextPanel ?? <AppSessionsContextPanel />;
   return (
-    <aside
-      id="app-sidebar"
-      data-state={isOpen ? "open" : "collapsed"}
-      className={cn(
-        "flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-r border-border bg-sidebar text-sidebar-foreground transition-all",
-        isOpen ? "w-70 max-md:w-4/5" : "w-12",
-      )}
-      aria-label="Application sidebar"
-    >
-      <AppSidebarHead />
-      {!isOpen ? <CollapsedNewSessionButton /> : null}
-      <AppSidebarNav collapsed={!isOpen} />
-      {isOpen ? (
-        <>
-          <Separator className="mx-3 w-auto shrink-0" />
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{resolvedContext}</div>
-        </>
-      ) : (
-        <div className="flex-1" aria-hidden="true" />
-      )}
-      <AppSidebarFooter collapsed={!isOpen} />
-    </aside>
+    <>
+      {/* Reserves the layout space, so peeking never shifts the page content. */}
+      <div
+        aria-hidden="true"
+        className={cn("shrink-0 transition-all", isOpen ? EXPANDED_WIDTH : COLLAPSED_WIDTH)}
+      />
+      {/* Final open area: a fast pointer can outrun the opening animation. */}
+      <div
+        ref={boundsRef}
+        data-sidebar-part="open-bounds"
+        aria-hidden="true"
+        className={cn("pointer-events-none invisible absolute inset-y-0 left-0", EXPANDED_WIDTH)}
+      />
+      <aside
+        id="app-sidebar"
+        data-state={isOpen ? "open" : isPeeking ? "peek" : "collapsed"}
+        className={cn(
+          "absolute inset-y-0 left-0 z-40 flex min-h-0 flex-col overflow-hidden border-r border-border bg-sidebar text-sidebar-foreground transition-all",
+          isExpanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
+          isPeeking && "shadow-lg",
+        )}
+        aria-label="Application sidebar"
+      >
+        <AppSidebarHead />
+        {!isExpanded ? <CollapsedNewSessionButton /> : null}
+        <AppSidebarNav collapsed={!isExpanded} />
+        {isExpanded ? (
+          <>
+            <Separator className="mx-3 w-auto shrink-0" />
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{resolvedContext}</div>
+          </>
+        ) : (
+          <div className="flex-1" aria-hidden="true" />
+        )}
+        <AppSidebarFooter collapsed={!isExpanded} />
+      </aside>
+    </>
   );
 }
 
 function AppSidebarHead() {
   const isOpen = useSidebarStore((state) => state.isOpen);
+  const isPeeking = useSidebarStore((state) => state.isPeeking);
+  const peek = useSidebarStore((state) => state.peek);
   const toggle = useSidebarStore((state) => state.toggle);
-  const toggleLabel = isOpen ? "Collapse sidebar" : "Expand sidebar";
+  const toggleLabel = isOpen
+    ? "Collapse sidebar"
+    : isPeeking ? "Keep sidebar open" : "Expand sidebar";
   return (
     <div
       data-sidebar-part="head"
       className={cn(
         "flex h-12 shrink-0 items-center gap-2 border-b border-border",
-        isOpen ? "px-3" : "justify-center",
+        isOpen ? "px-3" : isPeeking ? "pr-3 pl-1" : "justify-center",
       )}
     >
-      {isOpen ? (
+      {isOpen || isPeeking ? (
         <>
-          <div
-            data-sidebar-part="brand"
-            className="flex w-10 shrink-0 items-center"
-            aria-hidden="true"
-          >
-            <img
-              data-sidebar-part="brand-logo"
-              className="block size-7 shrink-0 rounded-lg object-cover"
-              src="/logo.jpg"
-              alt=""
-              draggable={false}
-            />
-          </div>
+          {isOpen ? (
+            <div
+              data-sidebar-part="brand"
+              className="flex w-10 shrink-0 items-center"
+              aria-hidden="true"
+            >
+              <img
+                data-sidebar-part="brand-logo"
+                className="block size-7 shrink-0 rounded-lg object-cover"
+                src="/logo.jpg"
+                alt=""
+                draggable={false}
+              />
+            </div>
+          ) : null}
           <div
             data-sidebar-part="workspace-slot"
             className="flex min-w-0 flex-1 items-center justify-center overflow-hidden"
@@ -184,10 +212,14 @@ function AppSidebarHead() {
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="group/nav size-10 shrink-0"
+            // While peeking, stay under the pointer so a click still pins the sidebar.
+            className={cn("group/nav size-10 shrink-0", isPeeking && "order-first")}
+            onPointerMove={(event) => {
+              if (!isOpen && !isPeeking && event.pointerType !== "touch") peek();
+            }}
             onClick={toggle}
             aria-label={toggleLabel}
-            aria-expanded={isOpen}
+            aria-expanded={isOpen || isPeeking}
             aria-controls="app-sidebar"
           >
             {isOpen ? (
@@ -197,10 +229,13 @@ function AppSidebarHead() {
             )}
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="right">
-          <span>{toggleLabel}</span>
-          <Kbd>{TOGGLE_SHORTCUT_HINT}</Kbd>
-        </TooltipContent>
+        {/* While peeking, the tooltip would cover the sidebar's own content. */}
+        {isPeeking ? null : (
+          <TooltipContent side="right">
+            <span>{toggleLabel}</span>
+            <Kbd>{TOGGLE_SHORTCUT_HINT}</Kbd>
+          </TooltipContent>
+        )}
       </Tooltip>
     </div>
   );

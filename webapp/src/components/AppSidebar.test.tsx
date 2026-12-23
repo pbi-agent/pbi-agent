@@ -1,7 +1,7 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import { renderWithProviders } from "../test/render";
 import { useSidebarStore } from "../hooks/useSidebar";
 import { AppSidebarLayout } from "./AppSidebar";
@@ -22,7 +22,7 @@ function renderSidebar(route: string) {
 describe("AppSidebar", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    useSidebarStore.setState({ isOpen: true });
+    useSidebarStore.setState({ isOpen: true, isPeeking: false });
   });
 
   it("remembers the current session route as the Sessions nav target", async () => {
@@ -55,5 +55,91 @@ describe("AppSidebar", () => {
     renderSidebar("/board");
 
     expect(screen.queryByRole("button", { name: "New session" })).not.toBeInTheDocument();
+  });
+
+  describe("hover", () => {
+    const sidebar = () => screen.getByRole("complementary", { name: "Application sidebar" });
+
+    function renderCollapsed(contextPanel = <div>Context panel</div>) {
+      useSidebarStore.setState({ isOpen: false });
+      const view = renderWithProviders(
+        <AppSidebarLayout contextPanel={contextPanel}>
+          <div>Main</div>
+        </AppSidebarLayout>,
+        { route: "/board" },
+      );
+      const bounds = view.container.querySelector('[data-sidebar-part="open-bounds"]')!;
+      vi.spyOn(bounds, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 280, 800));
+      return view;
+    }
+
+    function hoverExpandButton(pointerType = "mouse") {
+      fireEvent.pointerMove(screen.getByRole("button", { name: "Expand sidebar" }), {
+        pointerType, clientX: 24, clientY: 24,
+      });
+    }
+
+    const movePointer = (clientX: number) =>
+      fireEvent.pointerMove(document.body, { clientX, clientY: 100 });
+
+    it("opens from the expand button and closes when the pointer leaves", () => {
+      renderCollapsed();
+      hoverExpandButton();
+      expect(sidebar()).toHaveAttribute("data-state", "peek");
+      expect(screen.getByText("Context panel")).toBeInTheDocument();
+
+      movePointer(200);
+      expect(sidebar()).toHaveAttribute("data-state", "peek");
+
+      movePointer(400);
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    });
+
+    it("closes when the pointer leaves the window", () => {
+      renderCollapsed();
+      hoverExpandButton();
+      fireEvent.mouseLeave(document.documentElement);
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    });
+
+    it("does not open from the rest of the collapsed sidebar or from touch", () => {
+      renderCollapsed();
+      fireEvent.pointerMove(screen.getByRole("link", { name: "Kanban" }), { pointerType: "mouse" });
+      hoverExpandButton("touch");
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    });
+
+    it("stays open after a click on the button", () => {
+      renderCollapsed();
+      hoverExpandButton();
+      fireEvent.click(screen.getByRole("button", { name: "Keep sidebar open" }));
+      movePointer(400);
+      expect(sidebar()).toHaveAttribute("data-state", "open");
+    });
+
+    it.each(["menu", "dialog", "alertdialog"])("waits for an open %s before closing", (role) => {
+      renderCollapsed();
+      hoverExpandButton();
+      // Body pointer events stay enabled when a closing menu opens a dialog.
+      const layer = document.createElement("div");
+      layer.setAttribute("role", role);
+      layer.dataset.state = "open";
+      document.body.append(layer);
+      try {
+        movePointer(400);
+        expect(sidebar()).toHaveAttribute("data-state", "peek");
+      } finally {
+        layer.remove();
+      }
+      movePointer(400);
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    });
+
+    it("keeps an unsaved session title", () => {
+      renderCollapsed(<div data-editing>Title form</div>);
+      hoverExpandButton();
+      movePointer(400);
+      expect(screen.getByText("Title form")).toBeInTheDocument();
+    });
   });
 });
