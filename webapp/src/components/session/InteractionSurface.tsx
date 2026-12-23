@@ -124,7 +124,7 @@ function ComparisonCards({ field, value, onChange }: {
   const optional = selectable && field.required === false;
   return (
     <FieldSet className="@container min-w-0">
-      <FieldLegend>{field.label}{optional ? " (optional)" : ""}</FieldLegend>
+      <FieldLegend variant="label">{field.label}{optional ? " (optional)" : ""}</FieldLegend>
       <div className="grid gap-3 @md:grid-cols-2">
         {field.rows?.map(([id, title, description]) => {
           const badge = id === field.recommended ? <Badge variant="secondary">Recommended</Badge> : null;
@@ -132,8 +132,7 @@ function ComparisonCards({ field, value, onChange }: {
             return (
               <Card key={id} size="sm">
                 <CardHeader>
-                  {badge}
-                  <CardTitle>{title}</CardTitle>
+                  <CardTitle><div className="flex min-h-6 flex-wrap items-center gap-2">{title}{badge}</div></CardTitle>
                   <CardDescription>{description}</CardDescription>
                 </CardHeader>
               </Card>
@@ -142,11 +141,10 @@ function ComparisonCards({ field, value, onChange }: {
           return (
             <FieldLabel key={id}>
               <Field orientation="horizontal" className="h-full">
-                <input type="radio" name={name} value={id} checked={value === id}
+                <input type="radio" className="mt-1.5" name={name} value={id} checked={value === id}
                   data-checked={value === id ? "" : undefined} onChange={() => onChange(id)} />
                 <FieldContent className="min-w-0">
-                  {badge}
-                  <FieldTitle>{title}</FieldTitle>
+                  <FieldTitle className="min-h-6 flex-wrap">{title}{badge}</FieldTitle>
                   {description && <FieldDescription>{description}</FieldDescription>}
                 </FieldContent>
               </Field>

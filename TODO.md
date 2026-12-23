@@ -1,2 +1,3 @@
 - [x] Let `interact` single-choice fields take `recommended` (validator, schema, web badge, docs, tests).
 - [x] Frame shipping questions better: `/commit` inspects and groups unpushed commits, allows a partial choice; `interact` guidance on asking.
+- [x] Polish `interact` choice cards: badge beside the title, aligned radios, equal label sizes; verified in the browser.

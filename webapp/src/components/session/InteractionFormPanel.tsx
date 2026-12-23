@@ -33,7 +33,7 @@ function MultiChoice({ field, label, value, onChange }: ControlProps & { label: 
   const selected = Array.isArray(value) ? value : [];
   return (
     <FieldSet>
-      <FieldLegend>{label}</FieldLegend>
+      <FieldLegend variant="label">{label}</FieldLegend>
       {field.options?.map((option, index) => (
         <Field key={option} orientation="horizontal">
           <Checkbox
