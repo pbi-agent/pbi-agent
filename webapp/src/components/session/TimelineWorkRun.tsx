@@ -29,7 +29,7 @@ import { type WorkRunPhase } from "./useTimelineTiming";
 const CHEVRON_CLASSES = "transition-transform group-data-[state=open]/trigger:rotate-90";
 const COLLAPSIBLE_CHEVRON_CLASSES = CHEVRON_CLASSES;
 
-const WORK_RUN_BODY_CLASSES = "flex flex-col gap-3 pt-2 pb-2";
+const WORK_RUN_BODY_CLASSES = "flex flex-col gap-5 pt-2 pb-2";
 const TURN_SUMMARY_RULE_CLASSES = "h-px flex-1 bg-linear-to-r from-transparent via-border to-transparent";
 const WORK_RUN_PHASE_CLASSES: Record<string, string> = {
   "": "text-muted-foreground",
@@ -149,7 +149,7 @@ export function WorkRun({
 
   return (
     <div
-      className="@container/work my-1 animate-in fade-in"
+      className="@container/work animate-in fade-in"
       data-timeline-entry="work-run"
       data-timeline-item-id={lastItemId}
     >
