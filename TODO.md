@@ -15,4 +15,12 @@
 - [x] Simulated and live tests, docs, memory notes
 - [x] Python checks, live tests and quality gate
 - [ ] Windows: see a real administrator prompt once (only simulated)
-- [ ] Windows, later: WGC capture for full-screen 3D, MSAA for LibreOffice, names of nodes in older Windows Forms trees
+- [x] Windows: windows in exclusive full-screen 3D are no longer black (`composed.py`)
+- [x] Windows: LibreOffice lists and fields really react; it needs no MSAA reader
+- [x] Windows: menu items are named without their shortcut
+- [-] Windows: names of tree nodes in programs without visual styles (needs writing into the other process; click them by position)
+- [x] Review findings: `set` never types Enter or Tab on Windows; read-only fields and pick-only lists of LibreOffice
+- [x] Windows: classic menu bars open while their window is in the background
+- [ ] macOS, the user checks it on their Mac Mini: Enter and Tab in the text of `set` (it types into fields there), `Driver.area` and out-of-view elements
+- [x] Handoff document for the Linux driver (`.agents/memory/computer-linux.md`)
+- [ ] Linux driver for `computer`: start with sections 1 and 8 of that document

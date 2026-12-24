@@ -57,6 +57,8 @@ advapi32 = _WinDLL("advapi32", use_last_error=True)
 dwmapi = _WinDLL("dwmapi")
 version = _WinDLL("version")
 wtsapi32 = _WinDLL("wtsapi32")
+d3d11 = _WinDLL("d3d11")
+combase = _WinDLL("combase")
 
 EnumWindowsProc = WINFUNCTYPE(BOOL, HWND, LPARAM)
 EnumMonitorsProc = WINFUNCTYPE(BOOL, HANDLE, HANDLE, POINTER(RECT), LPARAM)
@@ -232,6 +234,7 @@ for _name, _result, _arguments in (
     ("GetWindow", HWND, (HWND, UINT)),
     ("GetWindowLongW", LONG, (HWND, c_int)),
     ("GetWindowRect", BOOL, (HWND, POINTER(RECT))),
+    ("GetClientRect", BOOL, (HWND, POINTER(RECT))),
     ("SetWindowPos", BOOL, (HWND, HWND, c_int, c_int, c_int, c_int, UINT)),
     ("ShowWindow", BOOL, (HWND, c_int)),
     ("GetForegroundWindow", HWND, ()),
@@ -334,6 +337,18 @@ _declare(
     *(BOOL, HANDLE, DWORD, c_int, POINTER(c_void_p), POINTER(DWORD)),
 )
 _declare(wtsapi32, "WTSFreeMemory", None, c_void_p)
+_declare(
+    d3d11,
+    "D3D11CreateDevice",
+    *(ctypes.HRESULT, c_void_p, c_int, HANDLE, UINT, c_void_p, UINT, UINT),
+    *(c_void_p, c_void_p, c_void_p),
+)
+_declare(
+    d3d11, "CreateDirect3D11DeviceFromDXGIDevice", ctypes.HRESULT, c_void_p, c_void_p
+)
+_declare(combase, "WindowsCreateString", ctypes.HRESULT, LPCWSTR, DWORD, c_void_p)
+_declare(combase, "WindowsDeleteString", ctypes.HRESULT, HANDLE)
+_declare(combase, "RoGetActivationFactory", ctypes.HRESULT, HANDLE, c_void_p, c_void_p)
 _declare(version, "GetFileVersionInfoSizeW", DWORD, LPCWSTR, c_void_p)
 _declare(version, "GetFileVersionInfoW", BOOL, LPCWSTR, DWORD, DWORD, c_void_p)
 _declare(

@@ -50,6 +50,10 @@ def is_drop_down(hwnd: int) -> bool:
     return bool(hwnd) and _DROP_DOWN.match(win32.class_name(hwnd)) is not None
 
 
+def is_libre_office(hwnd: int) -> bool:
+    return bool(hwnd) and win32.class_name(hwnd).startswith("SAL")
+
+
 def is_forms(hwnd: int) -> bool:
     return bool(hwnd) and _FORMS_ANY.match(win32.class_name(hwnd)) is not None
 

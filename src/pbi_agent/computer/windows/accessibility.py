@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import time
+import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from importlib import import_module
@@ -27,6 +28,7 @@ from pbi_agent.computer.windows.elements import (
     INTERACTIVE,
     NAME,
     PASSWORD_ROLE,
+    REFUSED,
     TIMED_OUT,
     TYPE,
     Elements,
@@ -64,8 +66,13 @@ _ARIA = 30102
 # here: they miss some posted clicks, because the real mouse is not over them.
 _FORMS_ITEMS = {"button", "menu item", "split button"}
 _ONE_LINE = (
-    "Enter may send what is in this field, so set takes only one line here. Use "
-    "type for each further line, after the keys shift+enter."
+    "This field takes only real typing, where Enter may send it and Tab leaves it. "
+    "So give set one line without tabs, not even at its end. For a further line, "
+    "use the keys shift+enter and then type."
+)
+_FAR_OPTION = (
+    "That option is not in view. Click the drop-down, scroll to the option in the "
+    "new screenshot and click it."
 )
 
 
@@ -138,6 +145,9 @@ class Accessibility:
             actions = (_INVOKE, _TOGGLE)  # Selecting it again would do nothing.
         # Others, such as web pages, need no long way up to their window.
         host = (own or self._host_of(element)) if framework in _CLASSIC else 0
+        if controls.is_libre_office(host):
+            # Selecting an item reports success there, but does nothing.
+            actions = tuple(action for action in _PRESSES if action != _SELECT)
         if selectable and controls.needs_clicks(host):
             self.scroll_into_view(element)
             if element.rect is None and controls.is_list(host):
@@ -156,6 +166,65 @@ class Accessibility:
         with self._answering_soon():
             return self._pattern(element, *action[:2]) is not None
         return False
+
+    def _set_in_libre_office(
+        self, element: Element, text: str, stop: Callable[[], bool]
+    ) -> bool:
+        """It would show a value set from outside, but not use it."""
+        field: Element | None = element
+        is_choice = element.role == "combo box"
+        with self._answering_soon(needed=True):
+            if is_choice:  # Only the field in it tells whether it takes text.
+                inside = self._elements.below(element.handle)
+                field = next((e for e in inside if e.role == "text field"), None)
+            value = self._pattern(field, *_TEXT_VALUE) if field else None
+            if field and value and not value.CurrentIsReadOnly:
+                # That is also what gets the focus.
+                element.role, element.handle = field.role, field.handle
+                element.rect = field.rect
+                return _needs_typing(text)
+        if not is_choice:
+            raise DesktopError(READ_ONLY if value else NOT_SETTABLE)
+        self._pick_in_libre_office(element, text, stop)
+        return True
+
+    def _pick_in_libre_office(
+        self, element: Element, text: str, stop: Callable[[], bool]
+    ) -> None:
+        """Click an option of a list that takes no text; nothing else picks it."""
+        before = {item.id for item in apps.surfaces()}
+        self._use(element, *_INVOKE)  # It lists its options only while open.
+        self._until(lambda: self._option(element, text) is not None, stop)
+        option = self._option(element, text)
+        if option is None or not self._click_in_new_window(option, before):
+            self._use(element, *_INVOKE)  # Closes it.
+            raise DesktopError(NO_OPTION if option is None else _FAR_OPTION)
+
+        def shows_it() -> bool:
+            now = self.refresh(element)  # The field in it still has the old value.
+            return now is not None and now.value == option.name
+
+        if not self._until(shows_it, stop):
+            raise DesktopError(OTHER_VALUE)
+
+    def _click_in_new_window(self, element: Element, before: set[int]) -> bool:
+        """Click it in the list that just opened. ``False`` when out of view."""
+        self.scroll_into_view(element)
+        if element.rect is None:
+            return False
+        x, y = element.rect.center
+        for item in apps.surfaces():
+            if item.id not in before and item.rect.contains(x, y):
+                messages.click(messages.control_at(item.id, x, y), "left", 1, ())
+                return True
+        return False
+
+    def _is_in_libre_office(self, element: Element) -> bool:
+        is_field = element.role in {"text field", "combo box", "spinner", PASSWORD_ROLE}
+        if not is_field or self._framework_of(element) not in _CLASSIC:
+            return False
+        host = self._window_of(element) or self._host_of(element)
+        return controls.is_libre_office(host)
 
     def _framework_of(self, element: Element) -> str | None:
         try:
@@ -236,6 +305,8 @@ class Accessibility:
         """
         if self._set_classic(element, text, stop):
             return True
+        if self._is_in_libre_office(element):
+            return self._set_in_libre_office(element, text, stop)
         if element.role == "combo box" and self._choose(element, text, stop):
             return True
         with self._answering_soon(needed=True):
@@ -404,7 +475,13 @@ class Accessibility:
             typed = self._pattern(element, pattern, interface)
             if typed is None:
                 return False
-            getattr(typed, action)()
+            try:
+                getattr(typed, action)()
+            except self._error as exc:
+                # Such as a classic menu while its window is not in front.
+                if exc.hresult & 0xFFFFFFFF != REFUSED:
+                    raise
+                return False
         return True
 
     def _pattern(self, element: Element, pattern: int, interface: str) -> Any:
@@ -428,7 +505,8 @@ class Accessibility:
 
 
 def _needs_typing(text: str) -> bool:
-    if "\n" in text.strip():
+    """``False``, for a text that is safe to type: each key is only a character."""
+    if any(unicodedata.category(character) == "Cc" for character in text):
         raise DesktopError(_ONE_LINE)
     return False
 

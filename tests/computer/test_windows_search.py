@@ -197,3 +197,28 @@ def test_a_selected_tab_of_a_page_still_hears_the_click(
     assert done == ([] if selected else ["Select"])
     clicked = [m for m, *_ in pc.desktop.messages(20) if m in {DOWN, UP}]
     assert clicked == ([DOWN, UP] if selected else [])
+
+
+@pytest.mark.parametrize(
+    ("shown", "name", "keys"),
+    [
+        ("Save\tCtrl+S", "Save", "Ctrl+S"),
+        ("Caractère... Alt+C", "Caractère...", "Alt+C"),
+        ("Style de page... Alt+Maj+P", "Style de page...", "Alt+Maj+P"),
+        ("Spelling... F7", "Spelling...", "F7"),
+        ("Notes on Ctrl keys", "Notes on Ctrl keys", None),
+        ("Go to F7 cell", "Go to F7 cell", None),
+    ],
+)
+def test_a_menu_item_is_named_without_its_shortcut(
+    pc: Pc, notes: Win, shown: str, name: str, keys: str | None
+) -> None:
+    pressed: list[str] = []
+    item = Node(50011, shown, patterns={INVOKE: lambda: pressed.append(name)})
+    notes.elements = [item, Node(BUTTON, "Set Ctrl+S")]
+
+    [found, button] = pc.run({"type": "find"}, app="Notes")["elements"]
+    assert (found["name"], found.get("value")) == (name, keys)
+    assert button["name"] == "Set Ctrl+S"
+    assert "error" not in pc.run({"type": "click", "name": name}, app="Notes")
+    assert pressed == [name]

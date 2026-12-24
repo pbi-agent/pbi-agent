@@ -50,6 +50,7 @@ class Win:
     top: int = 0
     number: int = 0
     menu: list[MenuEntry] = field(default_factory=list)
+    menu_height: int = 0  # Above the part that the app draws.
     disabled: bool = False
 
 
@@ -212,6 +213,7 @@ class FakeWindows:
         # How many events each SendInput call carried.
         self.batches: list[int] = []
         self.on_key: Callable[[], None] = lambda: None
+        self.on_click: Callable[[], None] = lambda: None
         # Time in milliseconds, and who used the mouse or keyboard last.
         self.now = 100_000
         self.last_input = 0
@@ -343,6 +345,13 @@ class FakeWindows:
         )
         return 1
 
+    def GetClientRect(self, hwnd: int, ref: Any) -> int:
+        window, scale = self.find(hwnd), self._scale()
+        height = window.rect.height - window.menu_height
+        part = Rect(0, 0, window.rect.width / scale, height / scale)
+        self._write_rect(ref._obj, part)
+        return 1
+
     def DwmGetWindowAttribute(
         self, hwnd: int, attribute: int, ref: Any, _size: int
     ) -> int:
@@ -422,14 +431,14 @@ class FakeWindows:
         point, window = ref._obj, self.find(hwnd)
         scale = self._scale()
         point.x -= round(window.rect.x / scale)
-        point.y -= round(window.rect.y / scale)
+        point.y -= round((window.rect.y + window.menu_height) / scale)
         return 1
 
     def ChildWindowFromPointEx(self, hwnd: int, point: Any, flags: int) -> int:
         assert flags == 7
         parent, scale = self.find(hwnd), self._scale()
         x = parent.rect.x + point.x * scale
-        y = parent.rect.y + point.y * scale
+        y = parent.rect.y + parent.menu_height + point.y * scale
         for child in self.controls:
             if child.parent == hwnd and child.rect.contains(x, y):
                 return child.hwnd
@@ -690,6 +699,8 @@ class FakeWindows:
         names = {2: "down", 4: "up", 8: "right down", 16: "right up"}
         if name := names.get(mouse.dwFlags):
             self.mouse.append((name, *self.cursor))
+            if name == "up":
+                self.on_click()
         elif mouse.dwFlags in {0x0800, 0x1000}:
             turn = ctypes.c_int32(mouse.mouseData).value
             kind = "wheel" if mouse.dwFlags == 0x0800 else "wheel sideways"
@@ -801,6 +812,16 @@ class FakeWindows:
             )
         pixels.raw = b"".join(rows)
         return 1
+
+    def D3D11CreateDevice(self, *_arguments: Any) -> int:
+        raise OSError("There is no graphics card here.")
+
+    def CreateDirect3D11DeviceFromDXGIDevice(self, *_arguments: Any) -> int:
+        raise AssertionError
+
+    WindowsCreateString = WindowsDeleteString = RoGetActivationFactory = (
+        CreateDirect3D11DeviceFromDXGIDevice
+    )
 
     # -- GDI+ ----------------------------------------------------------------
 

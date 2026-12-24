@@ -8,7 +8,7 @@ import pytest
 
 from pbi_agent.computer.driver import Rect
 from tests.computer.conftest import Pc
-from tests.computer.fake_windows import MenuEntry, Program, Win
+from tests.computer.fake_windows import ComError, MenuEntry, Node, Program, Win
 
 COMMAND, SAVE = 0x0111, 42
 GRAY, OWN_DRAWN, SEPARATOR = 3, 0x100, 0x800
@@ -122,3 +122,38 @@ def test_keys_stay_in_order_once_the_app_is_in_front(pc: Pc, notes: Win) -> None
 
     assert not _in_background(pc, notes)
     assert pc.desktop.typed
+
+
+@pytest.mark.parametrize("where", [{"name": "File"}, {"x": 30, "y": 15}])
+def test_a_menu_opens_with_the_real_mouse_and_stays_open(
+    pc: Pc, notes: Win, where: dict[str, Any]
+) -> None:
+    """In the background Windows refuses to open it, and hears no posted click."""
+
+    def refuse() -> None:
+        raise ComError(0x80131509 - (1 << 32))
+
+    def save() -> None:
+        done.append(pc.desktop.foreground)
+        pc.desktop.order.remove(menu)
+        pc.desktop.user_input()  # Windows sends input of its own.
+
+    done: list[int] = []
+    notes.menu_height = 30
+    file = Node(50011, "File", (110, 105, 40, 20), patterns={10000: refuse})
+    notes.elements = [file]
+    menu = Win(12, "#32768", Rect(110, 125, 90, 60), pid=10, owner=10)
+    menu.elements = [Node(50011, "Save\tCtrl+S", (112, 130, 80, 20))]
+    menu.elements[0].patterns = {10000: save}
+    pc.desktop.on_click = lambda: pc.desktop.order.insert(0, menu)
+    pc.run({"type": "screenshot"}, app="Notes")
+
+    result = pc.run(
+        {"type": "click", **where}, {"type": "click", "name": "Save"}, app="Notes"
+    )
+
+    assert result.get("error") is None
+    assert pc.desktop.mouse == [("down", 130, 115), ("up", 130, 115)]
+    assert pc.desktop.messages(10) == []
+    assert done == [10]
+    assert pc.desktop.foreground == 1

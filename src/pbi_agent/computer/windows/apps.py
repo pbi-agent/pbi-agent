@@ -324,6 +324,13 @@ def _languages(data: ctypes.Array[ctypes.c_char]) -> Iterator[str]:
     yield "040904b0"  # US English, Unicode: the common default.
 
 
+def is_filled(hwnd: int) -> bool:
+    """Whether the app is in its window yet. The frame of a Store app comes first,
+    and counts as another process until then."""
+    is_frame = win32.class_name(hwnd) == _STORE_FRAME
+    return not is_frame or bool(win32.find_child(hwnd, _STORE_CONTENT))
+
+
 def _content_pid(hwnd: int) -> int:
     """The process behind a window; for Store apps the one inside the frame."""
     pid = window_pid(hwnd)

@@ -130,6 +130,22 @@ def test_a_window_can_be_seen(computer: Computer) -> None:
     assert 480 <= image["width"] <= 500 and 385 <= image["height"] <= 400
 
 
+def test_the_other_way_to_take_a_picture_agrees(program: Program) -> None:
+    from pbi_agent.computer.windows import composed, win32
+
+    win32.user32.SetThreadDpiAwarenessContext(-4)
+    picture = composed.window_pixels(program.window)
+    if picture is None:
+        pytest.skip("Windows.Graphics.Capture is not available")
+    width, height, pixels = picture
+    outer = win32.window_rect(program.window)
+    assert outer is not None
+    assert outer.width - 30 <= width <= outer.width
+    # The window is light, and has no black areas.
+    middle = (height // 2 * width + width // 2) * 4
+    assert min(pixels[middle : middle + 3]) > 200
+
+
 def test_clicks_land_where_the_screenshot_showed(
     computer: Computer, program: Program
 ) -> None:
@@ -223,6 +239,16 @@ def test_a_field_with_several_lines_tells_its_program(
 def test_a_list_tells_its_program(computer: Computer, program: Program) -> None:
     background(computer, {"type": "click", "name": "Large"})
     assert program.wait_for("size")["index"] == 1
+
+
+def test_a_menu_command_can_be_named(
+    computer: Computer, program: Program, form: Program
+) -> None:
+    del form  # It is in front, so the menu is in the background.
+    background(
+        computer, {"type": "click", "name": "File"}, {"type": "click", "name": "Save"}
+    )
+    program.wait_for("saved")
 
 
 def test_a_shortcut_runs_the_command_of_the_menu(

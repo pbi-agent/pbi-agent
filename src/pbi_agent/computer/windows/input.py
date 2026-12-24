@@ -46,6 +46,10 @@ class ScreenInput:
             return math.inf
         return ((kernel32.GetTickCount() - tick) & 0xFFFFFFFF) / 1000
 
+    def count_as_own(self) -> None:
+        """Take the last input for the agent's, not the user's."""
+        self._own_tick = _last_input_tick()
+
     def touch(self) -> None:
         """An event without effect. The last program to send input may choose
         which window is in front."""
@@ -139,7 +143,7 @@ class ScreenInput:
             batch
         ):
             raise DesktopError("Windows refused the input.")
-        self._own_tick = _last_input_tick()
+        self.count_as_own()
         time.sleep(gap)
 
 

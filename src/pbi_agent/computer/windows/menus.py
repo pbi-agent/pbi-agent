@@ -23,8 +23,9 @@ _DRAWN_BY_PROGRAM, _SEPARATOR, _DISABLED = 0x0004 | 0x0100, 0x0800, 0x0003
 _ASK_STYLE, _BY_POSITION = 0x0010, 0x0800_0000
 _FIRST_SYSTEM_COMMAND = 0xF000
 # Menus name the keys in the language of the program.
-_MODIFIERS = {
+MODIFIERS = {
     **dict.fromkeys(("ctrl", "control", "strg"), "ctrl"),
+    "alt": "alt",
     **dict.fromkeys(("shift", "maj", "umschalt", "mayús", "maiusc"), "shift"),
 }
 
@@ -112,7 +113,7 @@ def _items(
 def _keys_in(label: str) -> frozenset[str]:
     """The shortcut that a label ends with, such as "Save\\tCtrl+S"."""
     *names, key = (part.strip() for part in label.partition("\t")[2].split("+"))
-    known = [_MODIFIERS.get(name.casefold()) for name in names]
+    known = [MODIFIERS.get(name.casefold()) for name in names]
     if None in known or not key:
         return frozenset()
     return frozenset((*(name for name in known if name), key.casefold()))

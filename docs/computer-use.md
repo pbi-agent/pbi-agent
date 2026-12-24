@@ -56,7 +56,7 @@ Every call ends with a new screenshot. It goes to your model provider and appear
 ## Good to know
 
 - The agent can fill in a form or click through a dialog in one go, by the names of the fields and buttons. It stops if a field does not show what it was given, for example because the app reformats phone numbers.
-- On Windows, rich text editors in web pages and Electron apps only notice real typing. The agent brings the app to the front for a moment to replace their text, one line at a time, because Enter may send a message.
+- On Windows, rich text editors in web pages and Electron apps, and fields in LibreOffice, only notice real typing. The agent brings the app to the front for a moment to replace their text, one line at a time, because Enter may send a message.
 - The screen must be unlocked. The agent only sees windows on the current Space or virtual desktop.
 - Browsers and Electron apps stop drawing when other windows cover them completely. The agent then moves such a window until a few pixels show, and moves it back when the turn ends.
 - On macOS, keys go to an app’s active window. While you work in one window of an app, the agent cannot type into another window of the same app.

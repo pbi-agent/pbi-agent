@@ -51,10 +51,12 @@ class Control:
     kind: str
     inside: tuple[int, int]
     on_screen: tuple[int, int]
+    # Its title bar, menu bar and borders belong to Windows, not to the app.
+    in_app_part: bool = True
 
     @property
     def takes_clicks(self) -> bool:
-        return hears(self.kind)
+        return self.in_app_part and hears(self.kind)
 
     @property
     def is_browser(self) -> bool:
@@ -86,7 +88,10 @@ def control_at(hwnd: int, x: float, y: float) -> Control:
             user32.ScreenToClient(hwnd, byref(inside))
             child = user32.ChildWindowFromPointEx(hwnd, inside, _SKIP_UNUSABLE)
             if not child or child == hwnd:
-                return Control(hwnd, kind_of(hwnd), (inside.x, inside.y), on_screen)
+                place, part = (inside.x, inside.y), win32.RECT()
+                user32.GetClientRect(hwnd, byref(part))
+                is_in = 0 <= inside.x < part.right and 0 <= inside.y < part.bottom
+                return Control(hwnd, kind_of(hwnd), place, on_screen, is_in)
             hwnd = child
 
 

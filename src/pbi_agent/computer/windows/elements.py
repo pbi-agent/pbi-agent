@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections import deque
 from collections.abc import Callable, Iterator
@@ -16,13 +17,13 @@ from pbi_agent.computer.driver import (
     Rect,
     Stopped,
 )
-from pbi_agent.computer.windows import apps
+from pbi_agent.computer.windows import apps, menus
 
 SEARCH_SECONDS = 5.0
 # How much of one list comes before what is around the list.
 LIST_PART = 100
 CHILDREN, DESCENDANTS = 2, 4
-TIMED_OUT = 0x80131505
+TIMED_OUT, REFUSED = 0x80131505, 0x80131509
 PASSWORD_ROLE = "secure text field"
 
 # UI Automation property and control identifiers
@@ -74,6 +75,10 @@ INTERACTIVE = {
     *("menu item", "radio button", "slider", "spinner", "tab", "tree item"),
     *("split button", PASSWORD_ROLE),
 }
+# Menus show it after a tab. Some programs make a space of that.
+_SHORTCUT = re.compile(
+    rf"(?:\t| (?=(?:{'|'.join(menus.MODIFIERS)})\+\S|f\d\d?$))(\S.*)$", re.IGNORECASE
+)
 _WAITING = (
     "The app does not answer, perhaps because it waits for a dialog of its own. "
     "Use x and y from the new screenshot, or keys, to close that first."
@@ -215,6 +220,9 @@ def describe(handle: Any) -> Element:
     # Windows calls a field with several lines a document, like a web page.
     if role == "document" and read(_HAS_VALUE) is True and read(_FIXED_VALUE) is False:
         role = "text field"
+    name, value = read(NAME), "" if secret else one_line(read(_VALUE))
+    if role == "menu item" and (keys := _SHORTCUT.search(name or "")):
+        name, value = name[: keys.start()], value or one_line(keys[1])
     states = []
     if read(_ENABLED) is False:
         states.append("disabled")
@@ -226,8 +234,8 @@ def describe(handle: Any) -> Element:
         states.append("on" if read(_TOGGLED) == 1 else "off")
     return Element(
         role=PASSWORD_ROLE if secret else role,
-        name=one_line(read(NAME)),
-        value="" if secret else one_line(read(_VALUE)),
+        name=one_line(name),
+        value=value,
         states=tuple(states),
         rect=None if read(_OFFSCREEN) is True else _to_rect(read(_RECT)),
         handle=handle,

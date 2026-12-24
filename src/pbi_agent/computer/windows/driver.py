@@ -44,6 +44,7 @@ FOCUS_SECONDS = 1.0
 _SHOW_NO_ACTIVATE, _RESTORE = 4, 9
 _NO_SIZE, _NO_ORDER, _NO_ACTIVATE = 0x0001, 0x0004, 0x0010
 _PRIMARY = 1
+_MENU = "#32768"
 _READ_OBJECTS, _OBJECT_NAME = 0x0001, 2
 _THIS_SESSION, _SESSION_INFO, _UNLOCKED = 0xFFFF_FFFF, 25, 1
 _LOCK_FRONT, _UNLOCK_FRONT = 1, 2
@@ -241,7 +242,8 @@ class WindowsDriver:
             running = self.apps()
             likely = find_apps(running, name) if waited < NAME_SECONDS else running
             for app in likely:
-                if any(window.id not in before for window in apps.app_windows(app)):
+                shown = {window.id for window in apps.app_windows(app)} - before
+                if any(map(apps.is_filled, shown)):
                     return app
             self._wait()
         raise DesktopError(f"{name} did not open a window in time.")
@@ -295,7 +297,10 @@ class WindowsDriver:
         return area
 
     def capture(self, target: Target, *, hide: Callable[[Window], bool]) -> Capture:
-        self._return_front()
+        over = apps.popups(target) if isinstance(target, Window) else []
+        # A menu would close, and the next action may be to choose from it.
+        if not any(popup.kind == _MENU for popup in over):
+            self._return_front()
         if isinstance(target, Display):
             return self._capture_display(target, hide)
         shown = capture.capture_window(target.id, target.rect)
@@ -348,7 +353,10 @@ class WindowsDriver:
         self._refuse_elevated(target)
         if "disabled" in element.states:
             raise DesktopError(DISABLED)
-        return self._elements().press(element)
+        pressed = self._elements().press(element)
+        if pressed and self._borrowed is not None and element.role == "menu item":
+            self._screen.count_as_own()  # Windows picks it with real input.
+        return pressed
 
     def focus(self, target: Target, element: Element) -> bool:
         # Asking for focus would bring the window forward. A click does not.
@@ -497,6 +505,8 @@ class WindowsDriver:
         return target.id
 
     def _keyboard_control(self, target: Window) -> int:
+        if self._borrowed is not None:
+            return 0  # Messages could overtake the real keys before them.
         return messages.keyboard_control(target.id, self._clicked.get(target.id, 0))
 
     def _refuse_elevated(
@@ -518,8 +528,9 @@ class WindowsDriver:
     def _borrow_front(self, target: Window, *places: tuple[float, float]) -> None:
         """Put the app in front between the user's own key presses.
 
-        It stays there while more input follows, until the next screenshot. The
-        real mouse is about to act at ``places``, so the app must show there.
+        It stays there while more input follows or a menu is open, until the next
+        screenshot. The real mouse is about to act at ``places``, so the app must
+        show there.
         """
         if self._borrowed is None:
             self._bring_forward(target)

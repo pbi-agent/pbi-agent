@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib import import_module
 from types import SimpleNamespace
 from typing import Any
 
@@ -290,11 +291,21 @@ def test_rich_text_is_typed_so_that_the_page_notices(pc: Pc, filled: bool) -> No
         assert value.CurrentValue == ""
 
 
-def test_enter_is_never_pressed_in_rich_text(pc: Pc) -> None:
-    node, _ = _rich(pc, filled=True)
+UNSAFE = ["Hi\nthere", "Hi\n", "\nHi", "Hi\r\n", "Hi\r", "Hi\tthere", "\tHi", "Hi\x1b"]
 
-    assert "only one line" in _set(pc, node, "Hi\nthere", PAGE)["error"]
-    assert (pc.desktop.typed, pc.desktop.keys) == ([], [])
+
+@pytest.mark.parametrize("text", UNSAFE)
+@pytest.mark.parametrize("kind", [PAGE, "SALFRAME"])
+def test_only_characters_are_typed_into_a_field(pc: Pc, kind: str, text: str) -> None:
+    """Enter could send a message or close a dialog, Tab goes to another field."""
+    node, _ = _rich(pc, filled=True)
+    if kind != PAGE:
+        node.CurrentFrameworkId = ""
+        node.parent = Node(50032, "Order", CurrentNativeWindowHandle=10)
+
+    assert "one line without tabs" in _set(pc, node, text, kind)["error"]
+    assert (pc.desktop.typed, pc.desktop.keys, pc.desktop.mouse) == ([], [], [])
+    assert pc.desktop.messages(10) == []
 
 
 def test_rich_text_without_the_focus_is_not_typed_over(pc: Pc) -> None:
@@ -311,3 +322,104 @@ def test_a_textarea_is_set_without_typing(pc: Pc) -> None:
 
     assert "error" not in _set(pc, node, "one\ntwo", PAGE)
     assert (value.CurrentValue, pc.desktop.typed) == ("one\ntwo", [])
+
+
+@pytest.mark.parametrize("kind", [FIELD, COMBO])
+def test_libre_office_gets_real_typing(pc: Pc, kind: int) -> None:
+    """It shows a value that is set from outside, but goes on with the old one."""
+    frame = Node(50032, "Order", CurrentNativeWindowHandle=10)
+    value = Value("12 pt", accept=lambda _: pytest.fail("LibreOffice ignores this."))
+    place = (50, 50, 90, 20)
+    size = Node(FIELD, "Size", place, patterns={TEXT: value}, focused=True)
+    if kind == COMBO:  # The field in it has the focus.
+        size = Node(COMBO, "Size", place, options=[size], patterns={TEXT: value})
+    size.parent = frame
+
+    def typed() -> None:
+        field = size.options[0] if size.options else size
+        field.value = "24"
+
+    pc.desktop.on_key = typed
+    result = _set(pc, size, "24", "SALFRAME")
+
+    assert result.get("error") is None
+    assert "".join(character for _, character in pc.desktop.typed) == "24"
+
+
+@pytest.mark.parametrize("kind", ["SALSUBFRAME", "Form"])
+def test_selecting_does_nothing_in_libre_office(pc: Pc, kind: str) -> None:
+    done: list[str] = []
+    item = Node(ITEM, "Effects")
+    item.patterns = {
+        SELECT: lambda: done.append("Select"),
+        10000: lambda: done.append("Invoke"),
+    }
+    item.parent = Node(50032, "Order", CurrentNativeWindowHandle=10)
+    window = Win(10, kind, Rect(40, 40, 200, 120), "Order", pid=10, elements=[item])
+    pc.desktop.add(window, program=Program(r"C:\Form\form.exe", "Form"))
+
+    pc.run({"type": "click", "name": "Effects"}, app="Form")
+
+    assert done == (["Invoke"] if kind.startswith("SAL") else ["Select"])
+
+
+def _no_input(pc: Pc) -> bool:
+    return (pc.desktop.typed, pc.desktop.keys, pc.desktop.mouse) == ([], [], [])
+
+
+@pytest.mark.parametrize("kind", [FIELD, SPINNER])
+def test_a_read_only_field_of_libre_office_is_left_alone(pc: Pc, kind: int) -> None:
+    field = Node(kind, "Size", (50, 50, 90, 20), patterns={TEXT: Value("12", True)})
+    field.parent = Node(50032, "Order", CurrentNativeWindowHandle=10)
+
+    assert "read-only" in _set(pc, field, "24", "SALFRAME")["error"]
+    assert _no_input(pc) and pc.desktop.messages(10) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "offscreen", "error"),
+    [("bold", False, None), ("Mauve", False, "no such option"), ("Bold", True, "view")],
+)
+def test_a_list_of_libre_office_that_takes_no_text(
+    pc: Pc,
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+    offscreen: bool,
+    error: str | None,
+) -> None:
+    """Its options do nothing when invoked or selected, only when clicked."""
+    popup = Win(12, "SALSUBFRAME", Rect(50, 70, 90, 60), pid=10, owner=10)
+    unused = {SELECT: _unused, 10000: _unused}
+    option = Node(ITEM, "Bold", (50, 90, 90, 20), patterns=unused, offscreen=offscreen)
+    field = Node(FIELD, "Style", (50, 50, 90, 20), patterns={TEXT: Value("None", True)})
+    combo = Node(COMBO, "Style", (50, 50, 90, 20), options=[field])
+    combo.parent = Node(50032, "Order", CurrentNativeWindowHandle=10)
+
+    def toggle() -> None:
+        if popup in pc.desktop.order:
+            pc.desktop.order.remove(popup)
+            combo.options.remove(option)
+        else:
+            pc.desktop.order.insert(0, popup)
+            combo.options.append(option)
+
+    combo.patterns = {TEXT: Value(""), 10000: toggle}
+    clicked: list[int] = []
+
+    def click(control: Any, *_: Any) -> None:
+        clicked.append(control.hwnd)
+        toggle()
+        combo.value = "Bold"
+
+    messages = import_module("pbi_agent.computer.windows.messages")
+    monkeypatch.setattr(messages, "click", click)
+    shown = _set(pc, combo, text, "SALFRAME").get("error")
+
+    assert (error in shown) if error else shown is None, shown
+    assert clicked == ([] if error else [12])
+    assert popup not in pc.desktop.order
+    assert _no_input(pc)
+
+
+def _unused() -> None:
+    raise AssertionError("LibreOffice ignores this.")
