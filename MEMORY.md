@@ -95,3 +95,10 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer no-speech notice clears after 3s or typing. Web suite, revised composer tests, lint, types, build and diff gate passed. [verified 2026-12-23]
 - Background tasks icon: the dot and tooltip count now include every running task, foreground commands too, matching the panel (user decision). 1,323 web tests, lint, typecheck, build and diff gate passed; checked live with a foreground `sleep`. [verified 2026-12-23]
 - Session timeline: every block is 20px apart (`gap-5`). With a mouse, the copy/reply/fork row floats in the gap below a message (24px buttons, absolute) instead of reserving space; touch keeps it in the flow. Checked live on a copied session. [verified 2026-12-23]
+- v0.77.0 (#524) published to PyPI and GitHub, tag and notes verified. CI and run 51451206391 passed; local pytest passed on rerun after TTY timeout. [verified 2026-12-23]
+- ChatGPT WebSocket failures now fall back to HTTPS for one turn, with full replay. Provider/history tests, Ruff, types and quality gate passed; no live account test. [verified 2026-12-23]
+
+### 2026-12-24
+
+- ChatGPT HTTPS fallback also covers refused upgrades (not 401/429) and exhausted retryable `response.failed`; fallback requests time out after 300s idle. Provider tests, Ruff, types and diff gate passed; no live account test. [verified 2026-12-24]
+- Home screen (`SessionWelcome.tsx`): the wand icon is gone. A pixel display (`ui/dot-matrix.tsx`, art in `welcomeGlyphs.ts` as half blocks like the CLI logo) shows PBI and changes to the hovered or focused action, in the composer's token color. Rows show the exact draft text; `$ / ! @` keys sit above the composer. The display is the only item that shrinks in short windows, so keep the others `shrink-0`. Pitfalls: ESLint rejects padding, gap and dynamic classes on `ui/` components at call sites, so put them on native elements; `bun run web:dev` answers 403 for the Geist font, so judge type on the built bundle. Checked live in three themes, 320 to 1440px, with keyboard and reduced motion; 1,326 web tests, lint, types, build and diff gate passed. [verified 2026-12-24]

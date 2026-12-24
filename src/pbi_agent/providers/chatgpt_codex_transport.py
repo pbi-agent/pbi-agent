@@ -53,7 +53,11 @@ class ChatGPTCodexWebSocketError(RuntimeError):
         connection_limit: bool = False,
         previous_response_not_found: bool = False,
         invalid_previous_response_id: bool = False,
+        message_too_large: bool = False,
+        upgrade_rejected: bool = False,
     ) -> None:
+        self.upgrade_rejected = upgrade_rejected
+        self.message_too_large = message_too_large
         self.status = status
         self.payload = payload or {}
         self.retryable = retryable
@@ -139,7 +143,8 @@ class ResponsesWebSocket:
                     f"WebSocket upgrade failed with status {status}",
                     status=status,
                     payload=_normalize_error_payload(status, payload),
-                    retryable=_is_retryable_status(status),
+                    retryable=status == 0 or _is_retryable_status(status),
+                    upgrade_rejected=True,
                 )
             return cls(sock, response_headers=response_headers, buffered=body)
         except ChatGPTCodexWebSocketError:
@@ -192,6 +197,10 @@ class ResponsesWebSocket:
                 ) from exc
             if opcode == _WS_OPCODE_CLOSE:
                 self.close()
+                if payload[:2] == struct.pack("!H", 1009):
+                    raise ChatGPTCodexWebSocketError(
+                        "WebSocket message too large", message_too_large=True
+                    )
                 raise ChatGPTCodexWebSocketError(
                     "websocket closed by server before response.completed",
                     retryable=True,

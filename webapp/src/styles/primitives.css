@@ -324,3 +324,31 @@
   overflow-y: hidden;
   padding-block: 0.25rem;
 }
+
+/* Pixel display: cells grow out of the dot grid, sweeping across the columns. */
+[data-slot="dot-matrix"] rect {
+  fill: currentColor;
+  opacity: 0;
+  scale: 0.25;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[data-slot="dot-matrix"] rect[data-lit] {
+  opacity: 1;
+  scale: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="dot-matrix"] rect {
+    transition: opacity 160ms ease-out, scale 260ms var(--ease-out);
+    transition-delay: calc(var(--column) * 8ms);
+  }
+
+  @starting-style {
+    [data-slot="dot-matrix"] rect[data-lit] {
+      opacity: 0;
+      scale: 0.25;
+    }
+  }
+}

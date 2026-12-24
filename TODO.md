@@ -1,2 +1,5 @@
-- [x] Show background tasks dot for every running task type
-- [x] Even out vertical spacing between session timeline blocks.
+- [x] Capture the current home screen in an isolated scratch server
+- [x] Redesign the home screen around a pixel display and remove the wand icon
+- [x] Update and extend the web tests
+- [x] Check themes, widths, short windows, keyboard and reduced motion live
+- [x] Run the web checks and rebuild the bundle

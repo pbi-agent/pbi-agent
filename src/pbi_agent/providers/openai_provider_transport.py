@@ -58,7 +58,10 @@ class _Attempt:
             session_id=session_id,
             input_items=input_items,
         )
-        return cls(
+        if not websocket and provider._chatgpt_backend.enabled:
+            headers.pop("OpenAI-Beta", None)
+            headers["Accept"] = "text/event-stream"
+        trace = cls(
             settings=provider._settings,
             tracer=tracer,
             url=request_auth.request_url,
@@ -68,6 +71,16 @@ class _Attempt:
             headers=headers,
             websocket=websocket,
         )
+        if provider._https_fallback:
+            api._trace_provider_request_start(
+                **trace.trace_fields(),
+                metadata={
+                    "attempt": index + 1,
+                    "transport": "https",
+                    "status": "started",
+                },
+            )
+        return trace
 
     def trace_fields(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         return dict(
@@ -91,6 +104,8 @@ class _Attempt:
         metadata: dict[str, Any] = {"attempt": self.index + 1}
         if self.websocket:
             metadata["transport"] = "websocket"
+        elif provider._https_fallback:
+            metadata["transport"] = "https"
         api._trace_provider_call(
             **self.trace_fields(),
             response_payload=response_json,
@@ -127,6 +142,12 @@ class _Attempt:
             metadata={"attempt": self.index + 1, **metadata},
         )
         if self.index >= max_retries:
+            if (
+                self.websocket
+                and isinstance(exc, api._ResponseFailedError)
+                and exc.retryable
+            ):
+                return  # The caller falls back to HTTPS.
             display.wait_stop()
             raise RuntimeError(str(exc)) from exc
         if self.websocket and incomplete:
@@ -257,6 +278,11 @@ def send_http(
     last_error_message: str | None = None
     retried_missing_previous_response = False
     retried_unauthorized_refresh = False
+    timeout = (
+        api._CHATGPT_WEBSOCKET_IDLE_TIMEOUT_SECS
+        if provider._https_fallback
+        else api._REQUEST_TIMEOUT_SECS
+    )
 
     for attempt in range(rate_limit_max_retries + 1):
         if attempt > 0:
@@ -280,7 +306,7 @@ def send_http(
                 headers=trace.headers,
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=api._REQUEST_TIMEOUT_SECS) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 provider._chatgpt_backend.capture_response_headers(resp)
                 response_json = read_response(
                     resp, provider._parse_http_stream, preview or (lambda _: None)
@@ -460,7 +486,8 @@ def send_websocket(
     display: DisplayProtocol,
     tracer: RunTracer | None = None,
     is_user_turn: bool = False,
-) -> CompletedResponse:
+) -> CompletedResponse | None:
+    """Return None only when the caller should replay this request over HTTPS."""
     max_retries = provider._settings.max_retries
     rate_limit_max_retries = max(max_retries, api._RATE_LIMIT_MAX_RETRIES)
     retry_notice_max_retries = max_retries
@@ -514,6 +541,8 @@ def send_websocket(
                     max_retries,
                     websocket_payload=sanitized_request_payload,
                 )
+                if attempt >= max_retries:
+                    return None
                 if provider._previous_response_id and not is_user_turn:
                     request_body = provider._rebuild_chatgpt_websocket_request_without_previous_response(
                         input_items=input_items,
@@ -563,6 +592,15 @@ def send_websocket(
                 retry_notice_max_retries = max_retries
                 continue
 
+            if exc.status in {200, 413, 426} or exc.message_too_large:
+                return None
+            # Proxies may refuse only the upgrade; error events stay terminal.
+            if (
+                exc.upgrade_rejected
+                and not exc.retryable
+                and exc.status not in {401, 429}
+            ):
+                return None
             if exc.status == 429:
                 if message := api._usage_limit_message(error_payload):
                     display.wait_stop()
@@ -571,15 +609,10 @@ def send_websocket(
                     display.wait_stop()
                     raise RuntimeError(last_error_message) from exc
             if exc.status == 503:
-                if attempt >= max_retries:
-                    display.wait_stop()
-                    raise RuntimeError(
-                        api._format_error_message(
-                            f"OpenAI API overloaded after {max_retries + 1} attempts",
-                            error_payload,
-                        )
-                    ) from exc
                 wait = api._extract_retry_after(exc, attempt)
+                if attempt >= max_retries:
+                    time.sleep(wait)
+                    return None
                 retry_notice_max_retries = max_retries
                 display.overload_notice(
                     wait_seconds=wait,
@@ -591,7 +624,7 @@ def send_websocket(
 
             if exc.status == 429 or exc.retryable:
                 if attempt >= max_retries:
-                    break
+                    return None
                 api._trace_provider_retry(
                     **trace.trace_fields(sanitized_request_payload),
                     status_code=exc.status,
