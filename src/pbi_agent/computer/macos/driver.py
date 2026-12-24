@@ -230,6 +230,9 @@ class MacDriver:
 
     # -- looking -------------------------------------------------------------
 
+    def area(self, target: Target) -> Rect:
+        return target.rect
+
     def capture(self, target: Target, *, hide: Callable[[Window], bool]) -> Capture:
         if isinstance(target, Display):
             return self._capture_display(target, hide)

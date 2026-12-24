@@ -156,7 +156,31 @@ def test_apps_start_from_the_start_menu(
     assert commands[0][0].lower().endswith(r"windows\explorer.exe")
     assert commands[0][1] == r"shell:AppsFolder\P"
 
+    # While it started, nothing could come to the front.
+    assert pc.desktop.front_locks == [1, 2]
+
+    # It is known under the name it was asked for now.
+    assert "error" not in pc.run({"type": "screenshot"}, app="paint")
+    assert len(commands) == 1
     assert "No app named" in pc.run({"type": "screenshot"}, app="Nope")["error"]
+
+
+def test_a_store_app_with_another_name_is_not_started_again(
+    pc: Pc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add_word(pc)
+    paint = Program(r"C:\Paint\mspaint.exe", "mspaint.exe", store_id="MS.Paint!App")
+    window = Win(50, "Editor", Rect(0, 0, 200, 200), "Untitled", pid=50)
+    pc.desktop.add(window, program=paint)
+    listed = json.dumps([{"Name": "Paint", "AppID": "MS.Paint!App"}]).encode()
+    monkeypatch.setattr(
+        subprocess, "run", lambda *_, **__: SimpleNamespace(stdout=listed)
+    )
+    monkeypatch.setattr(subprocess, "Popen", lambda *_, **__: pytest.fail("started"))
+
+    for _ in range(2):
+        result = pc.run({"type": "screenshot"}, app="Paint")
+        assert (result["app"], result["window"]) == ("mspaint.exe", "Untitled")
 
 
 def test_a_locked_screen_stops_everything(pc: Pc) -> None:
@@ -164,6 +188,15 @@ def test_a_locked_screen_stops_everything(pc: Pc) -> None:
     for name in ("Winlogon", "Screen-saver"):
         pc.desktop.desktop_name = name
         assert "screen is locked" in pc.run({"type": "screenshot"}, app="Word")["error"]
+
+
+def test_a_permission_prompt_is_not_called_a_locked_screen(pc: Pc) -> None:
+    add_word(pc)
+    pc.desktop.desktop_name, pc.desktop.locked = "Winlogon", False
+
+    error = pc.run({"type": "screenshot"}, app="Word")["error"]
+
+    assert "asks for permission" in error and "locked" not in error
 
 
 # -- pictures ----------------------------------------------------------------

@@ -375,7 +375,7 @@ class Engine:
             in_background = isinstance(target, Window) or center is None
             if plain and in_background and self._driver.press(target, element):
                 return
-            x, y = _visible_center(element, target)
+            x, y = _visible_center(element, self._driver.area(target))
         else:
             x, y = self._place(action.at, batch)
             target = self._input_target(batch, (x, y))
@@ -396,7 +396,7 @@ class Engine:
     def _scroll(self, action: Action, batch: _Batch) -> None:
         if found := self._element(action, batch):
             element = found.element
-            x, y = _visible_center(element, self._current(batch))
+            x, y = _visible_center(element, self._driver.area(self._current(batch)))
         elif action.at is not None:
             x, y = self._place(action.at, batch)
         else:
@@ -452,7 +452,7 @@ class Engine:
     def _focus(self, found: _Found, batch: _Batch) -> None:
         target = self._input_target(batch, found=found)
         if not self._driver.focus(target, found.element):
-            center = _visible_center(found.element, target)
+            center = _visible_center(found.element, self._driver.area(target))
             target = self._input_target(batch, center, found)
             self._driver.click(target, *center, button="left", clicks=1, modifiers=())
         self._pause(0.1, batch.stop)
@@ -651,11 +651,11 @@ def _key(target: Target) -> str:
     return f"display:{target.id}"
 
 
-def _visible_center(element: Element, target: Target) -> Point:
+def _visible_center(element: Element, area: Rect) -> Point:
     rect = element.rect
     if rect is None or rect.width <= 0 or rect.height <= 0:
         raise DesktopError("That element is not visible now. Scroll to it first.")
-    if not target.rect.contains(*rect.center):
+    if not area.contains(*rect.center):
         raise DesktopError("That element is out of view. Scroll to it first.")
     return rect.center
 

@@ -50,7 +50,7 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
     automation = Automation(desktop)
     patterns = (
         *("Invoke", "Toggle", "SelectionItem", "ExpandCollapse", "ScrollItem"),
-        *("Value", "RangeValue"),
+        *("Value", "RangeValue", "ItemContainer", "VirtualizedItem"),
     )
     types = SimpleNamespace(
         CUIAutomation8="automation",

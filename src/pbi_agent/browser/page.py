@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Any
 
 from pbi_agent.browser import keys, scripts
@@ -63,6 +63,7 @@ class Page(PageView):
         sessions = {self._session_id()}
         if isinstance(source, Node):
             sessions.add(source.session_id)
+        self._wait_until_drawn()
         Drag(self, self._browser, sessions).run(start, end)
         self.pointer = end
 
@@ -205,14 +206,36 @@ class Page(PageView):
 
     def _aim(self, target: Node | Box) -> Box | None:
         """Point at a target, making sure nothing else would take the click."""
+        # Only pages with frames that another process draws need to wait.
+        before = self._place_before(target) if self.tab.frames else None
         box = self._visible_box(target) if isinstance(target, Node) else target
         self.pointer = box
         if box is not None and isinstance(target, Node):
             problem = self.run_on(target, scripts.CLICK_PROBLEM)
             if problem:
                 raise BrowserError(f"{target.label} {problem}.")
+        if self.tab.frames and before != box:
+            self._wait_until_drawn()
         self.before_input()
         return box
+
+    def _place_before(self, target: Node | Box) -> Box | None:
+        """Where an element is before it is scrolled into view."""
+        if not isinstance(target, Node):
+            return target
+        with suppress(CDPError):
+            return self._measure(target)
+        return None
+
+    def _wait_until_drawn(self) -> None:
+        """Chrome finds the frame under the mouse in the last picture it drew.
+
+        After scrolling, that is an old one for a while: tabs in the background
+        are drawn only once a second.
+        """
+        self.call(
+            "Runtime.evaluate", {"expression": scripts.DRAWN, "awaitPromise": True}
+        )
 
     def _drop_box(self, node: Node) -> Box:
         """Where to let go, without scrolling the source away again."""

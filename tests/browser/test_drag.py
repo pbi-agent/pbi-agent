@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from pbi_agent.browser import scripts
 from pbi_agent.tools.browser_use import render_browser_output
 from tests.browser.conftest import UseBrowser
 from tests.browser.fake_chrome import FakeChrome, ax_nodes
@@ -85,10 +86,34 @@ def test_a_drag_of_the_page_is_played_inside_it(
     assert (enter, set(over), drop) == ("dragEnter", {"dragOver"}, "drop")
     last = board.sent("Input.dispatchDragEvent")[-1]
     assert (last["x"], last["y"], last["data"]) == (400, 450, DATA)
+    # The page has let go of the mouse: hover, press, one move and the release.
+    assert len(_mouse(board)) == 4
     # The user can drag in the tab again.
     assert [c["enabled"] for c in board.sent("Input.setInterceptDrags")] == [
         True,
         False,
+    ]
+
+
+def test_the_page_is_drawn_before_the_drag(use: UseBrowser, board: FakeChrome) -> None:
+    """Chrome would look for the frame under the mouse in an old picture."""
+    use("drag", ref=1, to_ref=2)
+
+    commands = [(c.method, c.params) for c in board.commands]
+    drawn = commands.index(
+        ("Runtime.evaluate", {"expression": scripts.DRAWN, "awaitPromise": True})
+    )
+    pressed = [method for method, _ in commands].index("Input.dispatchMouseEvent")
+    assert drawn < pressed
+
+
+def test_a_click_waits_for_drawing_only_in_frames_of_other_sites(
+    use: UseBrowser, board: FakeChrome
+) -> None:
+    use("click", ref=1)
+
+    assert scripts.DRAWN not in [
+        params.get("expression") for params in board.sent("Runtime.evaluate")
     ]
 
 

@@ -1,6 +1,18 @@
-- [x] `computer`: target controls by name when the action runs, wait for text
-- [x] `computer`: `set` action for fields, drop-downs and sliders
-- [x] `browser_use`: `drag` action, native drag and drop included
-- [x] Tests, live checks on macOS and in Chrome, docs, web timeline
-- [x] Python and web checks, quality gate, memory note
-- [ ] Windows: run the two new live tests in the CI job
+- [x] Windows review: live desktop tests, checks, WinForms/WPF/Win32/Chrome forms
+- [x] `computer` on Windows: Windows Forms buttons, menus and links that open a dialog no longer block
+- [x] `computer` on Windows: `set` tells the app (Win32, Windows Forms, web editors), CRLF and length limits
+- [x] `computer` on Windows: web number fields without limits, options out of view, missing options
+- [x] `browser_use`: clicks and drags in frames wait until the page is drawn
+- [x] Simulated and live tests, docs, memory notes
+- [x] Python checks, live tests and quality gate
+- [x] Compare the Windows driver with trycua/cua (read, then measured on this PC)
+- [x] Windows, wrong success: lists and tabs get a posted click, Tk apps the real mouse and keyboard, one click in Explorer selects
+- [x] Windows: file name field of the Open/Save dialog; dialogs larger than their owner
+- [x] Windows: ask web pages for a name directly; walk other programs step by step, so a search can end and be stopped
+- [x] Windows: permission prompt is told apart from a locked screen; an app that starts no longer takes the front
+- [x] Windows: shortcuts of a classic menu bar run in the background
+- [x] Windows: posted clicks were off by the display scale in apps that Windows enlarges; Store apps such as Paint opened again on every call
+- [x] Simulated and live tests, docs, memory notes
+- [x] Python checks, live tests and quality gate
+- [ ] Windows: see a real administrator prompt once (only simulated)
+- [ ] Windows, later: WGC capture for full-screen 3D, MSAA for LibreOffice, names of nodes in older Windows Forms trees

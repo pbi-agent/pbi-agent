@@ -135,6 +135,9 @@ class FakeDriver:
     def is_privacy_settings(self, window: Window) -> bool:
         return window.title in self.privacy_titles
 
+    def area(self, target: Target) -> Rect:
+        return target.rect
+
     def search(
         self, window: Window, text: str, limit: int, *, menus: bool = True
     ) -> tuple[list[Element], bool]:

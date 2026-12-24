@@ -140,7 +140,10 @@ class Driver(Protocol):
     def missing_permissions(self) -> list[str]: ...
 
     def locked(self) -> bool:
-        """Whether the desktop is behind a lock screen or another user's session."""
+        """Whether the desktop is behind a lock screen or another user's session.
+
+        Raises when something else covers it, such as a permission prompt.
+        """
         ...
 
     def apps(self) -> list[App]: ...
@@ -157,6 +160,10 @@ class Driver(Protocol):
 
     def current(self, target: Target) -> Target | None:
         """The same target as it is now, or ``None`` when it is gone."""
+        ...
+
+    def area(self, target: Target) -> Rect:
+        """The target with its menus and dialogs, which can be larger than it."""
         ...
 
     def prepare(self, window: Window) -> Window:

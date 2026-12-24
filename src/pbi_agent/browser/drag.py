@@ -40,8 +40,8 @@ class Drag:
             page.mouse("mousePressed", start, "left", 1)
             try:
                 for self._at in _path(start, end):
-                    page.mouse("mouseMoved", self._at, "left", held=True)
                     if not self._entered:
+                        page.mouse("mouseMoved", self._at, "left", held=True)
                         # The page may be about to start a drag of its own.
                         page.pause(REACTION_SECONDS / 2)
                     self._tell("dragOver")

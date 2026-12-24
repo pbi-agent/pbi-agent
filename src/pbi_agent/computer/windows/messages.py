@@ -23,11 +23,13 @@ from pbi_agent.computer.windows.keys import (
 from pbi_agent.computer.windows.win32 import user32
 
 GAP_SECONDS = 0.005
-# Store and WinUI apps read input elsewhere. WPF asks for the real button state,
-# Windows Forms for the window under the real position.
+# Store and WinUI apps read input elsewhere. WPF and Tk ask for the real button
+# state, Windows Forms for the window under the real position.
+_TK = "Tk"
 _DEAF = (
     *("ApplicationFrame", "Windows.UI.", "Microsoft.UI.", "InputSite"),
     *("WinUIDesktop", "HwndWrapper[", "WindowsForms10."),
+    _TK,
 )
 # Browsers drop keys while their window is inactive.
 _BROWSERS = ("Chrome_", "Mozilla")
@@ -52,11 +54,26 @@ class Control:
 
     @property
     def takes_clicks(self) -> bool:
-        return not self.kind.startswith(_DEAF)
+        return hears(self.kind)
 
     @property
     def is_browser(self) -> bool:
         return self.kind.startswith(_BROWSERS)
+
+
+def kind_of(hwnd: int) -> str:
+    """The class of a control, or of its window where only that one counts."""
+    return _TK if is_tk(hwnd) else win32.class_name(hwnd)
+
+
+def is_tk(hwnd: int) -> bool:
+    """Tk puts its own behavior on standard buttons, which then hear nothing."""
+    return win32.class_name(win32.root(hwnd)).startswith(_TK) if hwnd else False
+
+
+def hears(kind: str) -> bool:
+    """Whether windows of this class act on messages as on real input."""
+    return not kind.startswith(_DEAF)
 
 
 def control_at(hwnd: int, x: float, y: float) -> Control:
@@ -69,8 +86,7 @@ def control_at(hwnd: int, x: float, y: float) -> Control:
             user32.ScreenToClient(hwnd, byref(inside))
             child = user32.ChildWindowFromPointEx(hwnd, inside, _SKIP_UNUSABLE)
             if not child or child == hwnd:
-                kind = win32.class_name(hwnd)
-                return Control(hwnd, kind, (inside.x, inside.y), on_screen)
+                return Control(hwnd, kind_of(hwnd), (inside.x, inside.y), on_screen)
             hwnd = child
 
 
@@ -80,22 +96,22 @@ def click(
     down, up, again = _BUTTONS[button]
     held = sum(_KEY_STATE.get(name, 0) for name in modifiers)
     place = win32.signed_words(*control.inside)
-    _post(control.hwnd, _MOVE, held, place)
+    post(control.hwnd, _MOVE, held, place)
     for count in range(clicks):
         pressed = held | _BUTTON_STATE[button]
-        _post(control.hwnd, again if count % 2 else down, pressed, place)
-        _post(control.hwnd, up, held, place)
+        post(control.hwnd, again if count % 2 else down, pressed, place)
+        post(control.hwnd, up, held, place)
 
 
 def move(control: Control) -> None:
-    _post(control.hwnd, _MOVE, 0, win32.signed_words(*control.inside))
+    post(control.hwnd, _MOVE, 0, win32.signed_words(*control.inside))
 
 
 def scroll(control: Control, dx: float, dy: float) -> None:
     place = win32.signed_words(*control.on_screen)
     for horizontal, turn in wheel_steps(dx, dy):
         message = _HORIZONTAL_WHEEL if horizontal else _WHEEL
-        _post(control.hwnd, message, win32.signed_words(0, turn), place)
+        post(control.hwnd, message, win32.signed_words(0, turn), place)
 
 
 def keyboard_control(hwnd: int, clicked: int) -> int:
@@ -107,9 +123,9 @@ def keyboard_control(hwnd: int, clicked: int) -> int:
     thread = user32.GetWindowThreadProcessId(hwnd, None)
     user32.GetGUIThreadInfo(thread, byref(info))
     # The focus can also be in another window of the same app.
-    inside = win32.root_owner(info.hwndFocus or 0) == hwnd
+    inside = win32.belongs_to(info.hwndFocus or 0, hwnd)
     control = info.hwndFocus if inside else clicked if user32.IsWindow(clicked) else 0
-    if not control or win32.class_name(control).startswith((*_DEAF, *_BROWSERS)):
+    if not control or kind_of(control).startswith((*_DEAF, *_BROWSERS)):
         return 0
     return control
 
@@ -121,16 +137,19 @@ def press(hwnd: int, key: str) -> None:
         return
     extended = 1 << 24 if code in EXTENDED_KEYS else 0
     pressed = 1 | scan_code(code) << 16 | extended
-    _post(hwnd, _KEY_DOWN, code, pressed)
-    _post(hwnd, _KEY_UP, code, pressed | 0xC0000000)
+    post(hwnd, _KEY_DOWN, code, pressed)
+    post(hwnd, _KEY_UP, code, pressed | 0xC0000000)
 
 
 def type_character(hwnd: int, character: str) -> None:
     for unit in utf16_units("\r" if character == "\n" else character):
-        _post(hwnd, _CHARACTER, unit, 1)
+        post(hwnd, _CHARACTER, unit, 1)
 
 
-def _post(hwnd: int, message: int, wparam: int, lparam: int) -> None:
-    if not user32.PostMessageW(hwnd, message, wparam, lparam):
+def post(hwnd: int, message: int, wparam: int, lparam: int) -> None:
+    # Else Windows converts positions that are in the app's units already.
+    with win32.units_of(hwnd):
+        posted = user32.PostMessageW(hwnd, message, wparam, lparam)
+    if not posted:
         raise DesktopError("The app does not accept input in the background.")
     time.sleep(GAP_SECONDS)

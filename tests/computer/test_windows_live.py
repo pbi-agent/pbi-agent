@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import ctypes
 import json
+import os
 import queue
 import subprocess
 import sys
@@ -26,19 +27,23 @@ if sys.platform != "win32":
 
 ROOT = Path(__file__).parents[2]
 TITLE = "pbi-agent live test"
+FORM = "pbi-agent live form"
+_PYTHON = (sys.executable, "-m", "tests.computer.windows_app")
 
 
 class Program:
-    def __init__(self) -> None:
+    def __init__(self, command: tuple[str, ...] = _PYTHON) -> None:
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "tests.computer.windows_app"],
+            command,
             stdout=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
             cwd=ROOT,
+            creationflags=subprocess.CREATE_NO_WINDOW,
         )
         self._events: queue.Queue[dict[str, Any]] = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
-        self.window = self.wait_for("ready")["window"]
+        self.window = self.wait_for("ready").get("window", 0)
 
     def _read(self) -> None:
         assert self.process.stdout is not None
@@ -80,6 +85,17 @@ def program() -> Iterator[Program]:
     program = Program()
     yield program
     program.process.kill()
+
+
+@pytest.fixture
+def form() -> Iterator[Program]:
+    """Windows Forms, by way of the PowerShell that every Windows has."""
+    shell = Path(os.environ["SYSTEMROOT"], "System32/WindowsPowerShell/v1.0")
+    script = Path(__file__).with_name("windows_forms_app.ps1")
+    options = ("-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File")
+    form = Program((str(shell / "powershell.exe"), *options, str(script)))
+    yield form
+    form.process.kill()
 
 
 @pytest.fixture(scope="module")
@@ -159,6 +175,103 @@ def test_set_replaces_what_the_field_holds(
 def test_a_control_can_be_named(computer: Computer, program: Program) -> None:
     background(computer, {"type": "click", "name": "count"})
     program.wait_for("count")
+
+
+def in_form(computer: Computer, *actions: dict[str, Any]) -> dict[str, Any]:
+    return computer(*actions, app="Windows PowerShell", window=FORM)
+
+
+def test_a_form_hears_of_every_value(computer: Computer, form: Program) -> None:
+    in_form(
+        computer,
+        {"type": "set", "name": "Notes", "text": "one\ntwo"},
+        {"type": "set", "name": "Color", "text": "blue"},
+    )
+    assert form.wait_for("notes")["value"] == "one\r\ntwo"
+    assert form.wait_for("color")["value"] == "Blue"
+    with pytest.raises(AssertionError, match="something else"):
+        in_form(computer, {"type": "set", "name": "Short", "text": "abcdef"})
+    with pytest.raises(AssertionError, match="no such option"):
+        in_form(computer, {"type": "set", "name": "Color", "text": "Mauve"})
+
+
+@pytest.mark.parametrize("way", [("Open",), ("Tools", "Ask"), ("Help me",)])
+def test_one_call_opens_a_dialog_and_fills_it_in(
+    computer: Computer, form: Program, way: tuple[str, ...]
+) -> None:
+    computer(
+        *({"type": "click", "name": name} for name in way),
+        {"type": "set", "name": "Nickname", "text": "Bob"},
+        {"type": "click", "name": "Confirm"},
+        app="Windows PowerShell",
+    )
+    assert form.wait_for("closed")["value"] == "Bob"
+
+
+def test_a_drop_down_tells_its_program(computer: Computer, program: Program) -> None:
+    background(computer, {"type": "set", "name": "color", "text": "Blue"})
+    assert program.wait_for("color")["index"] == 1
+
+
+def test_a_field_with_several_lines_tells_its_program(
+    computer: Computer, program: Program
+) -> None:
+    background(computer, {"type": "set", "name": "notes", "text": "one\ntwo"})
+    assert program.wait_for("notes")["text"] == "one\r\ntwo"
+
+
+def test_a_list_tells_its_program(computer: Computer, program: Program) -> None:
+    background(computer, {"type": "click", "name": "Large"})
+    assert program.wait_for("size")["index"] == 1
+
+
+def test_a_shortcut_runs_the_command_of_the_menu(
+    computer: Computer, program: Program
+) -> None:
+    from pbi_agent.computer.windows.win32 import user32
+
+    before = user32.GetForegroundWindow()
+    background(computer, {"type": "key", "keys": "ctrl+s"})
+    program.wait_for("saved")
+    assert user32.GetForegroundWindow() == before
+
+
+@pytest.mark.parametrize(
+    ("name", "event"),
+    [("Fruit 2", "fruit"), ("Fruit 30", "fruit"), ("Second", "page")],
+)
+def test_a_form_hears_what_is_selected(
+    computer: Computer, form: Program, name: str, event: str
+) -> None:
+    in_form(computer, {"type": "click", "name": name})
+    assert form.wait_for(event)["value"] == name
+
+
+def test_a_dialog_can_be_larger_than_its_window(
+    computer: Computer, form: Program
+) -> None:
+    in_form(
+        computer,
+        {"type": "click", "name": "Large"},
+        {"type": "type", "name": "Last", "text": "x"},
+    )
+    assert form.wait_for("last")["value"] == "x"
+
+
+def test_a_file_dialog_takes_a_name(computer: Computer, form: Program) -> None:
+    in_form(computer, {"type": "click", "name": "Pick"}, {"type": "wait", "seconds": 1})
+    shown = in_form(computer, {"type": "find"})["elements"]
+    labels = ("File name", "Nom du fichier")
+    names = [e["name"] for e in shown if e["name"].startswith(labels)]
+    if not names:
+        pytest.skip("Windows uses another language")
+    open_it = "Open" if names[0].startswith("File") else "Ouvrir"
+    in_form(
+        computer,
+        {"type": "set", "name": names[0], "text": "new.txt"},
+        {"type": "click", "name": open_it},
+    )
+    assert form.wait_for("picked")["value"] == "new.txt"
 
 
 def test_scrolling_down_turns_the_wheel_towards_the_user(
