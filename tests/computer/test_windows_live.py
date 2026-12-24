@@ -146,6 +146,21 @@ def test_text_and_shortcuts_reach_the_field(
     program.wait_for("text", lambda e: e["text"] == "x")
 
 
+def test_set_replaces_what_the_field_holds(
+    computer: Computer, program: Program
+) -> None:
+    ref = element(computer, "text field")["ref"]
+    background(computer, {"type": "set", "ref": ref, "text": "first"})
+    background(computer, {"type": "set", "ref": ref, "text": "second"})
+    program.wait_for("text", lambda e: e["text"] == "second")
+    background(computer, {"type": "wait", "text": "second", "seconds": 5})
+
+
+def test_a_control_can_be_named(computer: Computer, program: Program) -> None:
+    background(computer, {"type": "click", "name": "count"})
+    program.wait_for("count")
+
+
 def test_scrolling_down_turns_the_wheel_towards_the_user(
     computer: Computer, program: Program
 ) -> None:

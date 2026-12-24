@@ -59,7 +59,7 @@ class ComError(Exception):
 
 @dataclass
 class Node:
-    """An interface element. ``patterns`` maps the ID to an outcome."""
+    """An interface element. ``patterns`` maps the ID to an outcome or object."""
 
     kind: int
     name: str
@@ -71,7 +71,9 @@ class Node:
     toggled: int = 2
     password: bool = False
     offscreen: bool = False
-    patterns: dict[int, Callable[[], None]] = field(default_factory=dict)
+    patterns: dict[int, Any] = field(default_factory=dict)
+    # What a drop-down lists right now.
+    options: list[Node] = field(default_factory=list)
     gone: bool = False
 
     def GetCachedPropertyValue(self, property_id: int) -> Any:
@@ -93,13 +95,33 @@ class Node:
             raise ComError(-2147220991)  # Element not available.
         return self
 
+    def FindAllBuildCache(self, scope: int, condition: str, _cache: Any) -> Any:
+        assert (scope, condition) == (4, "controls")
+        return SimpleNamespace(
+            Length=len(self.options), GetElement=self.options.__getitem__
+        )
+
     def GetCurrentPattern(self, pattern: int) -> Any:
         act = self.patterns.get(pattern)
         if act is None:
             return None
-        names = ("Invoke", "Toggle", "Select", "Expand", "ScrollIntoView")
-        typed = SimpleNamespace(**dict.fromkeys(names, act))
+        names = ("Invoke", "Toggle", "Select", "Expand", "Collapse", "ScrollIntoView")
+        typed = SimpleNamespace(**dict.fromkeys(names, act)) if callable(act) else act
         return SimpleNamespace(QueryInterface=lambda _interface: typed)
+
+
+@dataclass
+class Value:
+    """The value of a field or slider, as UI Automation offers it."""
+
+    CurrentValue: Any
+    CurrentIsReadOnly: bool = False
+    CurrentMinimum: float = 0
+    CurrentMaximum: float = 100
+    accept: Callable[[Any], Any] = lambda value: value
+
+    def SetValue(self, value: Any) -> None:
+        self.CurrentValue = self.accept(value)
 
 
 class Function:

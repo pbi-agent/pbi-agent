@@ -54,7 +54,8 @@ SPEC = ToolSpec(
                 "description": (
                     "open: new tab. show: bring tab to front, only if asked. type: "
                     "replace a field's content or choose a select option; without "
-                    "target, type at the caret. upload: files to a file input. cdp: "
+                    "target, type at the caret. drag: from the target to to_ref or "
+                    "to_x,to_y. upload: files to a file input. cdp: "
                     "raw DevTools command. events: console messages, errors, failed "
                     "requests since last read. wait: for text or selector."
                 ),
@@ -74,6 +75,9 @@ SPEC = ToolSpec(
                 "description": "Pixel in the last viewport screenshot, instead of ref.",
             },
             "y": {"type": "number"},
+            "to_ref": {"type": "integer", "description": "drag: where to drop."},
+            "to_x": {"type": "number"},
+            "to_y": {"type": "number"},
             "text": {
                 "type": "string",
                 "description": "For type, wait, or a prompt dialog.",

@@ -48,7 +48,10 @@ def _forget(name: str) -> None:
 def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
     desktop = FakeWindows()
     automation = Automation(desktop)
-    patterns = ("Invoke", "Toggle", "SelectionItem", "ExpandCollapse", "ScrollItem")
+    patterns = (
+        *("Invoke", "Toggle", "SelectionItem", "ExpandCollapse", "ScrollItem"),
+        *("Value", "RangeValue"),
+    )
     types = SimpleNamespace(
         CUIAutomation8="automation",
         IUIAutomation2="interface",

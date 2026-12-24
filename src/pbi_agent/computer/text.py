@@ -6,6 +6,8 @@ import re
 import unicodedata
 from collections.abc import Iterator
 
+from pbi_agent.computer.driver import MAX_VALUE_CHARS
+
 # How much is typed between two looks at where the text is going.
 PIECE_CLUSTERS = 25
 
@@ -24,3 +26,8 @@ def pieces(text: str) -> Iterator[str]:
     parts = clusters(text)
     for start in range(0, len(parts), PIECE_CLUSTERS):
         yield "".join(parts[start : start + PIECE_CLUSTERS])
+
+
+def same_text(shown: str, wanted: str) -> bool:
+    """Whether a value read from the screen, on one line and cut, is ``wanted``."""
+    return shown == " ".join(wanted.split())[:MAX_VALUE_CHARS]

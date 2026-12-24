@@ -278,6 +278,11 @@ class BrowserCall(CallContext):
         self._label(f"Point at {target_name(target)}")
         page.hover(target)
 
+    def _drag(self, page: Page) -> None:
+        source, target = self._need_target(page), self._destination(page)
+        self._label(f"Drag {target_name(source)} to {target_name(target)}")
+        page.drag(source, target)
+
     def _type(self, page: Page) -> None:
         text, target = str(self._need("text")), self._target(page)
         self._label(f"Type in {target_name(target)}" if target else "Type text")
@@ -411,6 +416,7 @@ _PAGE_ACTIONS: dict[str, Callable[[BrowserCall, Page], str | None]] = {
     "upload": BrowserCall._upload,
     "press": BrowserCall._press,
     "scroll": BrowserCall._scroll,
+    "drag": BrowserCall._drag,
     "wait": BrowserCall._wait_for,
     "dialog": BrowserCall._dialog,
     "js": BrowserCall._js,
@@ -423,6 +429,7 @@ _CHANGES = frozenset(
         "cdp",
         "click",
         "dialog",
+        "drag",
         "goto",
         "hover",
         "js",

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 from pbi_agent.computer.driver import (
+    DISABLED,
     SWITCHED,
     App,
     Capture,
@@ -21,7 +22,7 @@ from pbi_agent.computer.driver import (
 )
 from pbi_agent.computer.geometry import COVERED_NOTE, is_hidden, nearest_gap
 from pbi_agent.computer.macos import accessibility as ax
-from pbi_agent.computer.macos import capture, focus, windows
+from pbi_agent.computer.macos import capture, focus, values, windows
 from pbi_agent.computer.macos.frameworks import AX, AppKit, Foundation, Quartz
 from pbi_agent.computer.macos.input import BackgroundInput, ScreenInput, read_layout
 from pbi_agent.computer.macos.keyboard import (
@@ -346,7 +347,7 @@ class MacDriver:
     # -- elements ------------------------------------------------------------
 
     def search(
-        self, window: Window, text: str, limit: int
+        self, window: Window, text: str, limit: int, *, menus: bool = True
     ) -> tuple[list[Element], bool]:
         pid = window.app.pid
         app = ax.app_element(pid)
@@ -356,7 +357,7 @@ class MacDriver:
         if element is None and len(windows.app_windows(window.app)) > 1:
             raise DesktopError("The app does not describe this window.")
         root = app if element is None else element
-        menu_bar = ax.attribute(app, "AXMenuBar")
+        menu_bar = ax.attribute(app, "AXMenuBar") if menus else None
         return ax.search([root], menu_bar, text, limit, self._stop)
 
     def refresh(self, element: Element) -> Element | None:
@@ -372,7 +373,7 @@ class MacDriver:
                 raise DesktopError("The app does not offer this command now.")
             return True
         if "disabled" in element.states:
-            raise DesktopError("That element is disabled.")
+            raise DesktopError(DISABLED)
         return ax.can_press(element.handle) and ax.perform(element.handle, "AXPress")
 
     def focus(self, target: Target, element: Element) -> bool:
@@ -381,6 +382,32 @@ class MacDriver:
             ax.set_attribute(element.handle, "AXFocused", True)
             and ax.attribute(element.handle, "AXFocused") is True
         )
+
+    def set_value(self, target: Target, element: Element, text: str) -> bool:
+        if "disabled" in element.states:
+            raise DesktopError(DISABLED)
+        handle = element.handle
+        if values.is_field(handle):
+            return False
+        if not values.is_drop_down(handle):
+            values.set_number(handle, text, self._stop)
+        elif not values.shows_option(handle, text):
+            self._choose_option(target, element, text)
+        return True
+
+    def _choose_option(self, target: Target, element: Element, option: str) -> None:
+        if not self._is_chromium(ax.owner(element.handle)):
+            values.choose_option(element.handle, option, self._stop)
+            return
+        # A page keeps its options to itself, but picks one by its first letters.
+        if not values.take_focus(element.handle, self._stop):
+            raise DesktopError("That drop-down did not take the focus. Click it.")
+        self.type_text(target, option)
+        values.wait_for_option(element.handle, option, self._stop)
+
+    def select_content(self, target: Target, element: Element) -> bool:
+        del target
+        return values.select_content(element.handle, self._stop)
 
     # -- input ---------------------------------------------------------------
 

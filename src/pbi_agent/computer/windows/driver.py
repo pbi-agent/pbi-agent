@@ -9,6 +9,7 @@ from collections.abc import Callable
 from ctypes import byref
 
 from pbi_agent.computer.driver import (
+    DISABLED,
     SWITCHED,
     App,
     Capture,
@@ -296,8 +297,9 @@ class WindowsDriver:
     # -- elements ------------------------------------------------------------
 
     def search(
-        self, window: Window, text: str, limit: int
+        self, window: Window, text: str, limit: int, *, menus: bool = True
     ) -> tuple[list[Element], bool]:
+        del menus  # Closed menus are not described.
         if apps.is_browser(window):
             self._elements().wake_page(window.id, self._stop)
         hwnds = [window.id, *(popup.id for popup in apps.popups(window))]
@@ -309,7 +311,7 @@ class WindowsDriver:
     def press(self, target: Target, element: Element) -> bool:
         self._refuse_elevated(target)
         if "disabled" in element.states:
-            raise DesktopError("That element is disabled.")
+            raise DesktopError(DISABLED)
         return self._elements().press(element)
 
     def focus(self, target: Target, element: Element) -> bool:
@@ -317,6 +319,17 @@ class WindowsDriver:
         del target
         self._elements().scroll_into_view(element)
         return False
+
+    def set_value(self, target: Target, element: Element, text: str) -> bool:
+        self._refuse_elevated(target)
+        if "disabled" in element.states:
+            raise DesktopError(DISABLED)
+        self._elements().set_value(element, text, self._stop)
+        return True
+
+    def select_content(self, target: Target, element: Element) -> bool:
+        del target, element
+        return False  # Never needed: values are set without typing.
 
     def _elements(self) -> Accessibility:
         if self._accessibility is None:

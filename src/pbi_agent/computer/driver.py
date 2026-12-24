@@ -8,6 +8,16 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 SWITCHED = "Another app came to the front, so the rest was not typed."
+DISABLED = "That element is disabled."
+NO_OPTION = "It has no such option. Click it to see what it offers."
+NOT_SETTABLE = "That element has no value to set. Click it or use keys instead."
+READ_ONLY = "That element is read-only."
+OTHER_VALUE = (
+    "It shows something else than the value it was given, perhaps because the app "
+    "changed it. Look at the new screenshot."
+)
+# Longer names and values are cut.
+MAX_VALUE_CHARS = 200
 
 
 class DesktopError(Exception):
@@ -106,6 +116,8 @@ class Element:
     states: tuple[str, ...]
     rect: Rect | None
     handle: Any
+    # A control, not a label or a container.
+    interactive: bool = False
 
 
 class Capture(Protocol):
@@ -176,9 +188,12 @@ class Driver(Protocol):
     def is_privacy_settings(self, window: Window) -> bool: ...
 
     def search(
-        self, window: Window, text: str, limit: int
+        self, window: Window, text: str, limit: int, *, menus: bool = True
     ) -> tuple[list[Element], bool]:
-        """Matching elements and whether the search was cut short."""
+        """Matching elements and whether the search was cut short.
+
+        Without ``menus``, commands inside closed menus do not count.
+        """
         ...
 
     def refresh(self, element: Element) -> Element | None: ...
@@ -188,6 +203,17 @@ class Driver(Protocol):
         ...
 
     def focus(self, target: Target, element: Element) -> bool: ...
+
+    def set_value(self, target: Target, element: Element, text: str) -> bool:
+        """Set a field, drop-down or slider and make sure it took the value.
+
+        ``False`` when its content has to be replaced by typing instead.
+        """
+        ...
+
+    def select_content(self, target: Target, element: Element) -> bool:
+        """Select all text of a field. ``False`` when it does not have the focus."""
+        ...
 
     def click(
         self,

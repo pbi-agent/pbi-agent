@@ -4,17 +4,29 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from importlib import import_module
 from typing import Any
 
-from pbi_agent.computer.driver import DesktopError, Element, Rect, Stopped
+from pbi_agent.computer.driver import (
+    MAX_VALUE_CHARS,
+    NO_OPTION,
+    NOT_SETTABLE,
+    OTHER_VALUE,
+    READ_ONLY,
+    DesktopError,
+    Element,
+    Rect,
+    Stopped,
+)
+from pbi_agent.computer.text import same_text
 from pbi_agent.computer.windows import win32
 
 SEARCH_SECONDS = 5.0
 PAGE_SECONDS = 2.0
 ANSWER_MILLISECONDS = 8000
 PRESS_MILLISECONDS = 1500
-MAX_TEXT_CHARS = 200
+VALUE_SECONDS = 1.0
 
 # UI Automation property, pattern and control identifiers
 _RECT, _TYPE, _NAME, _FOCUSED = 30001, 30003, 30005, 30008
@@ -24,13 +36,18 @@ _PROPERTIES = (
     *(_RECT, _TYPE, _NAME, _FOCUSED, _ENABLED, _PASSWORD, _OFFSCREEN),
     *(_VALUE, _SELECTED, _TOGGLED),
 )
+_SELECT = (10010, "IUIAutomationSelectionItemPattern", "Select")
+_EXPAND = (10005, "IUIAutomationExpandCollapsePattern", "Expand")
+_COLLAPSE = (10005, "IUIAutomationExpandCollapsePattern", "Collapse")
 # In the order to try: each one is what a click on the element would do.
 _PRESSES = (
     (10000, "IUIAutomationInvokePattern", "Invoke"),
     (10015, "IUIAutomationTogglePattern", "Toggle"),
-    (10010, "IUIAutomationSelectionItemPattern", "Select"),
-    (10005, "IUIAutomationExpandCollapsePattern", "Expand"),
+    _SELECT,
+    _EXPAND,
 )
+_TEXT_VALUE = (10002, "IUIAutomationValuePattern")
+_NUMBER_VALUE = (10003, "IUIAutomationRangeValuePattern")
 _INTO_VIEW = (10017, "IUIAutomationScrollItemPattern", "ScrollIntoView")
 _CHILDREN, _DESCENDANTS = 2, 4
 _DOCUMENT = 50030
@@ -156,6 +173,87 @@ class Accessibility:
         if self._use(element, *_INTO_VIEW) and (now := self.refresh(element)):
             element.rect = now.rect
 
+    def set_value(self, element: Element, text: str, stop: Callable[[], bool]) -> None:
+        """Set a field, drop-down or slider, and check that it took the value."""
+        if element.role == "combo box" and self._choose(element, text, stop):
+            return
+        with self._answering_soon(needed=True):
+            if number := self._pattern(element, *_NUMBER_VALUE):
+                self._set_number(number, text, stop)
+            elif value := self._pattern(element, *_TEXT_VALUE):
+                self._set_text(element, value, text, stop)
+            else:
+                raise DesktopError(
+                    NO_OPTION if element.role == "combo box" else NOT_SETTABLE
+                )
+
+    def _choose(self, element: Element, text: str, stop: Callable[[], bool]) -> bool:
+        """Select an option. ``False`` when the drop-down does not list it."""
+        # Some list their options only while they are open.
+        option = self._option(element, text)
+        opened = option is None and self._use(element, *_EXPAND)
+        if opened:
+            self._until(lambda: self._option(element, text) is not None, stop)
+            option = self._option(element, text)
+        chosen = option is not None and self._use(option, *_SELECT)
+        if opened:
+            self._use(element, *_COLLAPSE)
+        return chosen
+
+    def _option(self, element: Element, text: str) -> Element | None:
+        wanted = " ".join(text.split()).casefold()
+        try:
+            found = element.handle.FindAllBuildCache(
+                _DESCENDANTS, self._automation.ControlViewCondition, self._cache
+            )
+            options = [_describe(found.GetElement(i)) for i in range(found.Length)]
+        except self._error:
+            return None
+        return next(
+            (
+                option
+                for option in options
+                if option.role == "list item" and option.name.casefold() == wanted
+            ),
+            None,
+        )
+
+    def _set_number(self, value: Any, text: str, stop: Callable[[], bool]) -> None:
+        if value.CurrentIsReadOnly:
+            raise DesktopError(READ_ONLY)
+        try:
+            number = float(text)
+        except ValueError:
+            raise DesktopError("That element takes a number.") from None
+        low, high = value.CurrentMinimum, value.CurrentMaximum
+        if not low <= number <= high:
+            raise DesktopError(f"That element takes a number from {low:g} to {high:g}.")
+        value.SetValue(number)
+        if not self._until(lambda: abs(value.CurrentValue - number) < 1e-3, stop):
+            raise DesktopError(OTHER_VALUE)
+
+    def _set_text(
+        self, element: Element, value: Any, text: str, stop: Callable[[], bool]
+    ) -> None:
+        if value.CurrentIsReadOnly:
+            raise DesktopError(NO_OPTION if element.role == "combo box" else READ_ONLY)
+        value.SetValue(text)
+        if element.role != _PASSWORD_ROLE and not self._until(
+            lambda: same_text(_one_line(value.CurrentValue), text), stop
+        ):
+            raise DesktopError(OTHER_VALUE)
+
+    @staticmethod
+    def _until(done: Callable[[], bool], stop: Callable[[], bool]) -> bool:
+        deadline = time.monotonic() + VALUE_SECONDS
+        while not done():
+            if stop():
+                raise Stopped
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.05)
+        return True
+
     def _elements(self, hwnds: list[int]) -> Iterator[Element]:
         for hwnd in hwnds:
             try:
@@ -171,20 +269,31 @@ class Accessibility:
         return self._automation.ElementFromHandle(hwnd)
 
     def _use(self, element: Element, pattern: int, interface: str, action: str) -> bool:
-        # A button that opens a dialog can stay busy until the dialog closes.
+        with self._answering_soon():
+            typed = self._pattern(element, pattern, interface)
+            if typed is None:
+                return False
+            getattr(typed, action)()
+        return True
+
+    def _pattern(self, element: Element, pattern: int, interface: str) -> Any:
+        found = element.handle.GetCurrentPattern(pattern)
+        return found.QueryInterface(getattr(self._types, interface)) if found else None
+
+    @contextmanager
+    def _answering_soon(self, *, needed: bool = False) -> Iterator[None]:
+        """A button that opens a dialog can stay busy until the dialog closes.
+
+        So no answer is fine, unless it is ``needed``.
+        """
         self._automation.TransactionTimeout = PRESS_MILLISECONDS
         try:
-            found = element.handle.GetCurrentPattern(pattern)
-            if not found:
-                return False
-            typed = found.QueryInterface(getattr(self._types, interface))
-            getattr(typed, action)()
+            yield
         except self._error as exc:
-            if exc.hresult & 0xFFFFFFFF != _TIMED_OUT:
+            if needed or exc.hresult & 0xFFFFFFFF != _TIMED_OUT:
                 raise DesktopError("The app did not accept that.") from None
         finally:
             self._automation.TransactionTimeout = ANSWER_MILLISECONDS
-        return True
 
 
 def _describe(handle: Any) -> Element:
@@ -207,11 +316,12 @@ def _describe(handle: Any) -> Element:
         states=tuple(states),
         rect=None if read(_OFFSCREEN) is True else _to_rect(read(_RECT)),
         handle=handle,
+        interactive=(_PASSWORD_ROLE if secret else role) in _INTERACTIVE,
     )
 
 
 def _one_line(text: Any) -> str:
-    return " ".join(text.split())[:MAX_TEXT_CHARS] if isinstance(text, str) else ""
+    return " ".join(text.split())[:MAX_VALUE_CHARS] if isinstance(text, str) else ""
 
 
 def _rank(element: Element, wanted: str) -> int | None:

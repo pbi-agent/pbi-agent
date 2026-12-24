@@ -18,6 +18,7 @@ _CONTENT_REQUESTS = frozenset({"Document", "Fetch", "Script", "XHR"})
 # Not kept for later reads: noise, or raw headers that carry cookies.
 _UNBUFFERED = frozenset(
     {
+        "Input.dragIntercepted",
         "Network.dataReceived",
         "Network.policyUpdated",
         "Network.requestWillBeSentExtraInfo",
@@ -109,6 +110,8 @@ class Tab:
     opened: list[Tab] = field(default_factory=list)
     downloads: list[str] = field(default_factory=list)
     file_inputs: list[int] = field(default_factory=list)
+    # What the page lets the agent drag, once such a drag has started.
+    dragged: dict[str, Any] | None = None
     events: deque[tuple[str, dict[str, Any]]] = field(
         default_factory=lambda: deque(maxlen=_MAX_EVENTS)
     )
@@ -156,6 +159,8 @@ class Tab:
                 self.downloads.append(str(params.get("suggestedFilename") or "file"))
             case "Page.fileChooserOpened" if "backendNodeId" in params:
                 self.file_inputs.append(params["backendNodeId"])
+            case "Input.dragIntercepted":
+                self.dragged = params["data"]
             case "Network.requestWillBeSent":
                 self._on_request(params)
             case "Network.loadingFinished" | "Network.loadingFailed":

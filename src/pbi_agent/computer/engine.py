@@ -13,6 +13,8 @@ from typing import Any
 
 from pbi_agent.computer.actions import CLICKS, Action, Point, Request
 from pbi_agent.computer.driver import (
+    DISABLED,
+    OTHER_VALUE,
     SWITCHED,
     App,
     Capture,
@@ -27,12 +29,17 @@ from pbi_agent.computer.driver import (
 )
 from pbi_agent.computer.policy import BlockedApps
 from pbi_agent.computer.screen import View, looks_same, screenshot_image, zoom_image
-from pbi_agent.computer.text import pieces
+from pbi_agent.computer.text import pieces, same_text
 
 FIND_LIMIT = 25
 OUTLINE_LIMIT = 60
 MAX_REFS = 500
 MAX_OTHER_WINDOWS = 10
+# How long a named control may take to appear, and how often to look for it.
+NAME_SECONDS = 3.0
+SEARCH_POLL_SECONDS = 0.25
+VALUE_SECONDS = 1.0
+SIMILAR_LIMIT = 10
 SETTLE_SECONDS = 1.5
 SETTLE_POLL_SECONDS = 0.12
 STOP_POLL_SECONDS = 0.05
@@ -64,6 +71,8 @@ class _Batch:
     images: list[dict[str, Any]] = field(default_factory=list)
     found: list[tuple[str, Element]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    # Whether an action may have changed the screen since it last settled.
+    changed: bool = False
 
 
 class Engine:
@@ -90,6 +99,7 @@ class Engine:
             "drag": self._drag,
             "scroll": self._scroll,
             "type": self._type,
+            "set": self._set,
             "key": self._key,
             "wait": self._wait,
             "open_app": self._open_app,
@@ -149,6 +159,7 @@ class Engine:
                 self._refuse_locked()
                 if handler := self._handlers.get(action.type):
                     handler(action, batch)
+                batch.changed |= action.type not in _READ_ONLY
                 result["done"] += 1
         except DesktopError as exc:
             failed = request.actions[result["done"]].type
@@ -297,7 +308,21 @@ class Engine:
         self._driver.open_app(action.text, front=True)
 
     def _wait(self, action: Action, batch: _Batch) -> None:
-        self._pause(action.seconds, batch.stop)
+        if not action.text:
+            self._pause(action.seconds, batch.stop)
+            return
+        self._settle_changes(batch)
+        deadline = self._clock() + action.seconds
+        while True:
+            _, found, partial = self._search(batch, action.text, 1, menus=False)
+            # A search cut short before it found anything proves nothing.
+            if bool(found) is not action.gone and (found or not partial):
+                return
+            if self._clock() >= deadline:
+                break
+            self._pause(SEARCH_POLL_SECONDS, batch.stop)
+        state = "is still there" if action.gone else "did not appear"
+        raise DesktopError(f'"{action.text}" {state} after {action.seconds:g} s.')
 
     def _zoom(self, action: Action, batch: _Batch) -> None:
         x, y = action.at or (0.0, 0.0)
@@ -311,29 +336,38 @@ class Engine:
         batch.images.append(zoom_image(self._capture(self._current(batch)), area))
 
     def _find(self, action: Action, batch: _Batch) -> None:
+        limit = FIND_LIMIT if action.text else OUTLINE_LIMIT
+        window, elements, partial = self._search(batch, action.text, limit)
+        self._list(elements, window, batch)
+        if not elements:
+            batch.notes.append("find: nothing matched. Try another word, or zoom.")
+        elif partial:
+            batch.notes.append("find: there may be more. Use a longer search text.")
+
+    def _search(
+        self, batch: _Batch, text: str, limit: int, *, menus: bool = True
+    ) -> tuple[Window, list[Element], bool]:
         target = self._current(batch)
         window = target if isinstance(target, Window) else self._driver.front_window()
         if window is None:
             raise DesktopError("No window is in front.")
         self._blocked.check(window)
-        limit = FIND_LIMIT if action.text else OUTLINE_LIMIT
-        elements, partial = self._driver.search(window, action.text, limit)
+        elements, partial = self._driver.search(window, text, limit, menus=menus)
         self._refuse_blocked(window)
+        return window, elements, partial
+
+    def _list(self, elements: list[Element], window: Window, batch: _Batch) -> None:
+        """Show elements to the model, each with a ref."""
         for element in elements:
             ref, self._next_ref = f"e{self._next_ref}", self._next_ref + 1
             self._found[ref] = _Found(element, window)
             batch.found.append((ref, element))
         while len(self._found) > MAX_REFS:
             self._found.pop(next(iter(self._found)))
-        if not elements:
-            batch.notes.append("find: nothing matched. Try another word, or zoom.")
-        elif partial:
-            batch.notes.append("find: there may be more. Use a longer search text.")
 
     def _click(self, action: Action, batch: _Batch) -> None:
         button, clicks = CLICKS[action.type]
-        if action.ref:
-            found = self._find_again(action.ref, batch)
+        if found := self._element(action, batch):
             element = found.element
             center = element.rect.center if element.rect is not None else None
             target = self._input_target(batch, center, found)
@@ -360,8 +394,8 @@ class Engine:
         self._driver.drag(self._input_target(batch, end), start, end)
 
     def _scroll(self, action: Action, batch: _Batch) -> None:
-        if action.ref:
-            element = self._find_again(action.ref, batch).element
+        if found := self._element(action, batch):
+            element = found.element
             x, y = _visible_center(element, self._current(batch))
         elif action.at is not None:
             x, y = self._place(action.at, batch)
@@ -379,19 +413,54 @@ class Engine:
             self._driver.scroll(target, x, y, 0, amount)
 
     def _type(self, action: Action, batch: _Batch) -> None:
-        if action.ref:
-            found = self._find_again(action.ref, batch)
-            target = self._input_target(batch, found=found)
-            if not self._driver.focus(target, found.element):
-                center = _visible_center(found.element, target)
-                target = self._input_target(batch, center, found)
-                self._driver.click(
-                    target, *center, button="left", clicks=1, modifiers=()
-                )
-            self._pause(0.1, batch.stop)
+        if found := self._element(action, batch):
+            self._focus(found, batch)
+        self._type_pieces(action.text, batch)
+
+    def _set(self, action: Action, batch: _Batch) -> None:
+        found = self._element(action, batch)
+        if found is None:
+            raise DesktopError("Needs a ref from find, or a name.")
+        target = self._input_target(batch, found=found)
+        if self._driver.set_value(target, found.element, action.text):
+            return
+        self._focus(found, batch)
+        target = self._input_target(batch, found=found)
+        if not self._driver.select_content(target, found.element):
+            raise DesktopError(
+                "That field did not take the focus, so nothing was typed. Click it "
+                "first, or use full screen."
+            )
+        if action.text:
+            self._type_pieces(action.text, batch)
+        else:
+            self._driver.key(self._input_target(batch, found=found), (), "backspace")
+        self._check_value(found.element, action.text, batch)
+
+    def _check_value(self, element: Element, text: str, batch: _Batch) -> None:
+        """The field must show what was typed, or the batch must not go on."""
+        if element.role == "secure text field":
+            return
+        deadline = self._clock() + VALUE_SECONDS
+        while now := self._driver.refresh(element):
+            if same_text(now.value, text):
+                return
+            if self._clock() >= deadline:
+                raise DesktopError(OTHER_VALUE)
+            self._pause(STOP_POLL_SECONDS, batch.stop)
+
+    def _focus(self, found: _Found, batch: _Batch) -> None:
+        target = self._input_target(batch, found=found)
+        if not self._driver.focus(target, found.element):
+            center = _visible_center(found.element, target)
+            target = self._input_target(batch, center, found)
+            self._driver.click(target, *center, button="left", clicks=1, modifiers=())
+        self._pause(0.1, batch.stop)
+
+    def _type_pieces(self, text: str, batch: _Batch) -> None:
         on_display = isinstance(batch.target, Display)
         front = self._driver.front_pid() if on_display else None
-        for piece in pieces(action.text):
+        for piece in pieces(text):
             target = self._input_target(batch)
             if on_display and self._driver.front_pid() != front:
                 raise DesktopError(SWITCHED)
@@ -402,6 +471,41 @@ class Engine:
             self._check_stop(batch.stop)
             target = self._input_target(batch)
             self._driver.key(target, action.modifiers, action.key)
+
+    def _element(self, action: Action, batch: _Batch) -> _Found | None:
+        """What the action names, if it names an element."""
+        if action.ref:
+            return self._find_again(action.ref, batch)
+        return self._find_named(action.name, batch) if action.name else None
+
+    def _find_named(self, name: str, batch: _Batch) -> _Found:
+        """The one control with this name, which may still be on its way."""
+        self._settle_changes(batch)
+        deadline = self._clock() + NAME_SECONDS
+        while True:
+            window, elements, _ = self._search(batch, name, FIND_LIMIT)
+            matches = _with_name(elements, name)
+            if len(matches) > 1:
+                self._list(matches, window, batch)
+                raise DesktopError(
+                    f'Several elements are named "{name}". Use the ref of one.'
+                )
+            if matches and "disabled" not in matches[0].states:
+                return _Found(matches[0], window)
+            if self._clock() >= deadline:
+                break
+            self._pause(SEARCH_POLL_SECONDS, batch.stop)
+        if matches:
+            raise DesktopError(DISABLED)
+        self._list(elements[:SIMILAR_LIMIT], window, batch)
+        hint = "Similar ones are listed." if elements else "Use find to see the names."
+        raise DesktopError(f'Nothing named "{name}" appeared. {hint}')
+
+    def _settle_changes(self, batch: _Batch) -> None:
+        """Let earlier actions finish, so that the old screen is not searched."""
+        if batch.changed:
+            self._settle(self._current(batch), batch.stop)
+            batch.changed = False
 
     def _find_again(self, ref: str, batch: _Batch) -> _Found:
         found = self._found.get(ref)
@@ -517,6 +621,27 @@ def find_apps(apps: list[App], wanted: str) -> list[App]:
         return exact
     close = [app for app in apps if app.name.casefold().startswith(name)]
     return close if len({app.name for app in close}) == 1 else []
+
+
+def _with_name(elements: list[Element], name: str) -> list[Element]:
+    """Exact matches of the best kind: controls, then other elements, then
+    commands inside a menu, whose names start with the menu's."""
+    wanted = " ".join(name.split()).casefold()
+    exact = [e for e in elements if e.name.casefold() == wanted]
+    inside = [e for e in elements if e.name.casefold().endswith(f" / {wanted}")]
+    best = [e for e in exact if e.interactive] or exact or inside
+    # A drop-down holds a field of the same name, a list row its own label.
+    outermost: list[Element] = []
+    for element in best:
+        if not any(_holds(other, element) for other in outermost):
+            outermost.append(element)
+    return outermost
+
+
+def _holds(outer: Element, inner: Element) -> bool:
+    if outer.rect is None or inner.rect is None:
+        return False
+    return outer.rect.union(inner.rect).near(outer.rect, 2)
 
 
 def _key(target: Target) -> str:

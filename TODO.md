@@ -1,5 +1,6 @@
-- [x] Capture the current home screen in an isolated scratch server
-- [x] Redesign the home screen around a pixel display and remove the wand icon
-- [x] Update and extend the web tests
-- [x] Check themes, widths, short windows, keyboard and reduced motion live
-- [x] Run the web checks and rebuild the bundle
+- [x] `computer`: target controls by name when the action runs, wait for text
+- [x] `computer`: `set` action for fields, drop-downs and sliders
+- [x] `browser_use`: `drag` action, native drag and drop included
+- [x] Tests, live checks on macOS and in Chrome, docs, web timeline
+- [x] Python and web checks, quality gate, memory note
+- [ ] Windows: run the two new live tests in the CI job

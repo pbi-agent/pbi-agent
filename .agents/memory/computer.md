@@ -13,6 +13,9 @@ Added 2026-12-22. Code in `src/pbi_agent/computer/`, tool in `tools/computer.py`
 - The web UI title ends with a zero-width space (`OWN_TITLE`, `webapp/index.html`). That is how its window is recognised in any browser and language, without blocking folders or editors named pbi-agent. WebKit keeps the character. [verified 2026-12-22]
 - The user's stop is final for the turn, inside the helper too. The helper runs in a session of its own, so Ctrl-C or a closed terminal cannot kill it half-way; it ends when its input closes and first puts windows back.
 
+- `name` settles the screen before it searches, or "Next" twice would press the same button. Exact names only; controls win over labels, those over menu commands; a part inside a match (the field in a combo box) does not count as a second one. [verified 2026-12-24]
+- `set` types over text fields on macOS, because apps miss a value written through accessibility; Windows uses UI Automation values. Any other value than asked stops the batch. Screen text never goes into error messages. [verified 2026-12-24]
+
 ## macOS pitfalls [verified 2026-12-22]
 - Background mouse events need `NSEvent.mouseEvent…windowNumber` plus `CGEventPostToPid`; bare `CGEvent`s carry no window and are ignored.
 - Inactive apps ignore shortcuts, so the matching menu item is pressed. Document commands (Save, Export) are disabled while an app is inactive: `focus.in_front` brings it forward for a moment, only with `full_screen` on and the user idle.
@@ -28,6 +31,8 @@ Added 2026-12-22. Code in `src/pbi_agent/computer/`, tool in `tools/computer.py`
 - An app's own windows cover each other too. macOS keeps moved windows below the menu bar, so gaps are looked for in `NSScreen.visibleFrame` only, and the place the window really took is what gets restored.
 - `AXFocusedApplication` often fails (-25204), so key presses are checked against every floating panel instead.
 - Test scripts need a run loop turn before `NSWorkspace.frontmostApplication` is current. `chrome --new-window` brings Chrome to the front.
+- Web sliders accept `AXValue` without error and ignore it, native steppers have none: both move by `AXIncrement`/`AXDecrement`. Chromium reports a new focus late, so poll. A closed web drop-down takes the first letters of an option; a native one lists its options only while open. [verified 2026-12-24]
+- With the screen locked, apps describe no windows: live checks need it unlocked. [verified 2026-12-24]
 
 ## Windows
 - Used for real on Windows 11, see `MEMORY.md` 2026-12-23. `PrintWindow` returns no transparency, so a browser menu's shadow comes out black. In manual full-screen tests, block the user's own apps first: a click can bring one of them forward and the next key goes there. Written against documented Win32/UI Automation and Chromium, WebRTC and PowerToys sources; `tests/computer/fake_windows.py` simulates the desktop and checks every call against the declared ctypes types. `test_windows_live.py` runs the real thing in the Windows CI job, where it passed. [verified 2026-12-23]

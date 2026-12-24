@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pbi_agent.computer.driver import Element, Rect, Stopped
+from pbi_agent.computer.driver import MAX_VALUE_CHARS, Element, Rect, Stopped
 from pbi_agent.computer.macos.frameworks import AX
 
 CALL_TIMEOUT_SECONDS = 2.0
@@ -17,7 +17,6 @@ SEARCH_SECONDS = 5.0
 SEARCH_NODES = 12_000
 WEB_CONTENT_SECONDS = 3.0
 INSERT_SECONDS = 0.5
-MAX_VALUE_CHARS = 200
 # A press that opens a menu or dialog returns only once it closes again.
 _CANNOT_COMPLETE = -25204
 
@@ -95,6 +94,12 @@ def app_element(pid: int) -> Any:
     element = AX.AXUIElementCreateApplication(pid)
     AX.AXUIElementSetMessagingTimeout(element, CALL_TIMEOUT_SECONDS)
     return element
+
+
+def owner(element: Any) -> int:
+    """The process an element belongs to."""
+    error, pid = AX.AXUIElementGetPid(element, None)
+    return int(pid) if error == 0 else 0
 
 
 def attribute(element: Any, name: str) -> Any:
@@ -197,7 +202,7 @@ def select_all(app: Any, window: Any) -> bool:
     if field is None:
         return False
     element, value, _ = field
-    return _select(element, 0, _units(value))
+    return select(element, 0, _units(value))
 
 
 def insert_text(app: Any, window: Any, text: str) -> bool:
@@ -217,7 +222,7 @@ def insert_text(app: Any, window: Any, text: str) -> bool:
         if time.monotonic() > deadline:
             return False
         time.sleep(0.02)
-    return _select(element, start + _units(text), 0)
+    return select(element, start + _units(text), 0)
 
 
 def _focused_text(app: Any, window: Any) -> tuple[Any, str, tuple[int, int]] | None:
@@ -235,7 +240,7 @@ def _focused_text(app: Any, window: Any) -> tuple[Any, str, tuple[int, int]] | N
     return element, value, (start, length)
 
 
-def _select(element: Any, start: int, length: int) -> bool:
+def select(element: Any, start: int, length: int) -> bool:
     selection = AX.AXValueCreate(AX.kAXValueCFRangeType, (start, length))
     return set_attribute(element, "AXSelectedTextRange", selection)
 
@@ -323,6 +328,7 @@ def _element(handle: Any, values: dict[str, Any], path: tuple[str, ...]) -> Elem
         states=tuple(states),
         rect=_to_rect(values["AXPosition"], values["AXSize"]),
         handle=handle,
+        interactive=role in _INTERACTIVE,
     )
 
 

@@ -20,6 +20,7 @@ ActionName = Literal[
     "upload",
     "press",
     "scroll",
+    "drag",
     "wait",
     "dialog",
     "js",
@@ -39,6 +40,9 @@ class Arguments(BaseModel):
     selector: str | None = None
     x: float | None = None
     y: float | None = None
+    to_ref: int | None = None
+    to_x: float | None = None
+    to_y: float | None = None
     text: str | None = None
     submit: bool = False
     key: str | None = None

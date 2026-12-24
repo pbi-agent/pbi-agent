@@ -13,6 +13,7 @@ function word(value: unknown, fallback = "") {
 
 function place(action: Record<string, unknown>, x = "x", y = "y") {
   if (action.ref) return word(action.ref);
+  if (action.name) return `“${word(action.name)}”`;
   return action[x] === undefined ? "" : `${Math.round(Number(action[x]))}, ${Math.round(Number(action[y]))}`;
 }
 
@@ -26,9 +27,13 @@ const DESCRIPTIONS: Record<string, (action: Record<string, unknown>) => string> 
   drag: (action) => `Drag ${place(action)} to ${place(action, "to_x", "to_y")}`,
   scroll: (action) => `Scroll ${word(action.direction, "down")}`,
   type: (action) => `Type ${quoted(action)}`,
+  set: (action) => `Set ${place(action)} to ${quoted(action)}`,
   key: (action) =>
     `Press ${word(action.keys)}${Number(action.repeat) > 1 ? ` ${word(action.repeat)} times` : ""}`,
-  wait: (action) => `Wait ${word(action.seconds, "1")} s`,
+  wait: (action) =>
+    action.text
+      ? `Wait for ${quoted(action)}${action.gone ? " to go away" : ""}`
+      : `Wait ${word(action.seconds, "1")} s`,
   open_app: (action) => `Open ${quoted(action)}`,
   list_apps: () => "List running apps",
 };
