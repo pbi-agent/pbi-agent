@@ -378,7 +378,7 @@ function TimelineTranscript({
     <MessageScroller.Root className="group/transcript relative flex min-h-0 flex-1 flex-col">
       <MessageJumpMenu units={displayRenderUnits} />
       <MessageScroller.Viewport className={SCROLL_AREA_CLASSES} data-session-scroll-area ref={containerRef} onScroll={handleTranscriptScroll}>
-        {welcome && <div className={TIMELINE_CLASSES}><SessionWelcome /></div>}
+        {welcome && <div className={cn(TIMELINE_CLASSES, "h-full pb-1")}><SessionWelcome /></div>}
         <MessageScroller.Content className={welcome ? "hidden" : cn(TIMELINE_CLASSES, "pe-14 md:pe-14")} aria-busy={sessionIsActive}>
           {displayRenderUnits.map((unit, index) => {
             const unitKey = unit.kind === "intermediate_results" ? unit.key : renderUnitKey(unit);

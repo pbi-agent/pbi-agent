@@ -1,3 +1,5 @@
-- [x] Diagnose session b3ad7115 against Codex transport and loop
-- [x] Implement turn-scoped ChatGPT HTTPS fallback and tests
-- [x] Fix HTTPS fallback review findings: upgrade rejections, exhausted response.failed, stall timeout
+- [x] Capture the current home screen in an isolated scratch server
+- [x] Redesign the home screen around a pixel display and remove the wand icon
+- [x] Update and extend the web tests
+- [x] Check themes, widths, short windows, keyboard and reduced motion live
+- [x] Run the web checks and rebuild the bundle

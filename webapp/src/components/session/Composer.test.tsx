@@ -174,13 +174,13 @@ describe("Composer", () => {
       </SessionActionsContext.Provider>,
     );
     const input = screen.getByRole("textbox", { name: "Message" });
-    await user.click(screen.getByRole("button", { name: "Review changes" }));
+    await user.click(screen.getByRole("button", { name: /Review changes/ }));
     await waitFor(() => expect(input).toHaveFocus());
     expect(input).toHaveValue("Review the current changes for bugs and missing tests.");
-    await user.click(screen.getByRole("button", { name: /Run a shell command/ }));
+    await user.click(screen.getByRole("button", { name: /Shell/ }));
     expect(input).toHaveValue("Review the current changes for bugs and missing tests.");
     await user.clear(input);
-    await user.click(screen.getByRole("button", { name: /Use a skill/ }));
+    await user.click(screen.getByRole("button", { name: /Skill/ }));
     expect(input).toHaveValue("$");
     expect(onSubmit).not.toHaveBeenCalled();
   });

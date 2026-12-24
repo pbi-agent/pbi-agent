@@ -56,7 +56,7 @@ describe("SessionTimeline", () => {
     );
 
     expect(screen.getByText(/work smart/i)).toBeInTheDocument();
-    expect(screen.getByText("Send any prompt to begin")).toBeInTheDocument();
+    expect(screen.getByText("Type a prompt below, or start from a draft.")).toBeInTheDocument();
   });
 
   it("exposes a failed command before opening its trace and keeps successful stderr neutral", () => {

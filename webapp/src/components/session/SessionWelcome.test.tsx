@@ -1,41 +1,75 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { SessionActionsContext } from "./sessionActions";
 import { SessionWelcome } from "./SessionWelcome";
+
+function renderWithActions() {
+  const suggest = vi.fn();
+  const { container } = render(
+    <SessionActionsContext.Provider value={{ suggest, reply: vi.fn() }}>
+      <SessionWelcome />
+    </SessionActionsContext.Provider>,
+  );
+  const picture = () => Array.from(container.querySelectorAll('[data-slot="dot-matrix"] rect'), (cell) =>
+    cell.hasAttribute("data-lit") ? "#" : ".").join("");
+  return { suggest, picture };
+}
 
 describe("SessionWelcome", () => {
   it("renders the welcome heading", () => {
     render(<SessionWelcome />);
 
-    expect(screen.getByText(/work smart/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /work smart/i })).toBeInTheDocument();
+    expect(screen.getByText("Type a prompt below, or start from a draft.")).toBeInTheDocument();
   });
 
-  it("lists the composer hints with their keyboard hints", () => {
+  it("lists the composer keys without actions while the composer is unavailable", () => {
     render(<SessionWelcome />);
 
-    const tipsList = screen.getByRole("list");
-    const tips = within(tipsList).getAllByRole("listitem");
-    expect(tips).toHaveLength(4);
+    const keys = within(screen.getByRole("list", { name: "Composer keys" })).getAllByRole("listitem");
+    expect(keys.map((key) => key.textContent)).toEqual(["$Skill", "/Command", "!Shell", "@File"]);
+    expect(keys.map((key) => key.querySelector("kbd")?.textContent)).toEqual(["$", "/", "!", "@"]);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Drafts" })).not.toBeInTheDocument();
+  });
 
-    expect(screen.getByText("Send any prompt to begin")).toBeInTheDocument();
-    expect(within(tips[0]).getByText("Use a skill")).toBeInTheDocument();
+  it("shows each draft in full and suggests exactly that text", async () => {
+    const user = userEvent.setup();
+    const { suggest } = renderWithActions();
 
-    const slashTip = tips.find((tip) =>
-      within(tip).queryByText("Insert a saved command"),
-    );
-    expect(slashTip).toBeDefined();
-    expect(slashTip!.querySelector("kbd")).toHaveTextContent("/");
+    const drafts = within(screen.getByRole("list", { name: "Drafts" })).getAllByRole("button");
+    expect(drafts).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: /Run tests/ }));
 
-    const shellTip = tips.find((tip) =>
-      within(tip).queryByText("Run a shell command"),
-    );
-    expect(shellTip).toBeDefined();
-    expect(shellTip!.querySelector("kbd")).toHaveTextContent("!");
+    const prompt = "Run the relevant tests and summarize any failures.";
+    expect(screen.getByRole("button", { name: /Run tests/ })).toHaveTextContent(prompt);
+    expect(suggest).toHaveBeenCalledExactlyOnceWith(prompt);
+  });
 
-    const mentionTip = tips.find((tip) =>
-      within(tip).queryByText("Reference a workspace file"),
-    );
-    expect(mentionTip).toBeDefined();
-    expect(mentionTip!.querySelector("kbd")).toHaveTextContent("@");
+  it("draws the hovered or focused action on the display, then the logo again", async () => {
+    const user = userEvent.setup();
+    const { picture } = renderWithActions();
+    const logo = picture();
+    const pictures = new Set([logo]);
+
+    for (const button of screen.getAllByRole("button")) {
+      await user.hover(button);
+      pictures.add(picture());
+      await user.unhover(button);
+      expect(picture()).toBe(logo);
+    }
+    expect(pictures.size).toBe(8);
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: /Explore workspace/ })).toHaveFocus();
+    const explore = picture();
+    expect(explore).not.toBe(logo);
+    // The pointer wins while both apply.
+    await user.hover(screen.getByRole("button", { name: /Shell/ }));
+    expect(picture()).not.toBe(explore);
+    await user.unhover(screen.getByRole("button", { name: /Shell/ }));
+    expect(picture()).toBe(explore);
   });
 
   it("uses a polite live region so assistive tech announces it", () => {
