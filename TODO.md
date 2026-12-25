@@ -1,3 +1,6 @@
 - [x] Audit web app UI for #530 (report only)
 - [x] Implement approved #530 UI changes and validate
 - [x] Keep completed sub-agent answers visible and validate
+- [x] Simplify and redesign context run list; validate
+- [x] Move context card from hover into click menu; validate
+- [x] Show cached share of input tokens in context card; validate

@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/render";
+import { RunHistory } from "./RunHistory";
 import { UsageBar } from "./UsageBar";
 import type { UsagePayload } from "../../types";
 
@@ -30,10 +31,11 @@ function makeUsage(overrides: Partial<UsagePayload> = {}): UsagePayload {
 }
 
 describe("UsageBar", () => {
-  it("shows the rounded context percentage and reveals token counts on hover", async () => {
+  it("shows the rounded context percentage and reveals token counts only on click", async () => {
     const user = userEvent.setup();
     renderWithProviders(
-      <UsageBar
+      <RunHistory
+        sessionId={null}
         compactThreshold={128000}
         usage={makeUsage({
           context_tokens: 10700,
@@ -47,15 +49,35 @@ describe("UsageBar", () => {
     expect(button).toHaveTextContent("8% context");
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     await user.hover(button);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    await user.click(button);
     const progress = await screen.findByRole("progressbar", { name: "Context used" });
     expect(progress).toHaveAttribute("aria-valuenow", "8");
     expect(screen.getByText("10.7k / 128k")).toBeInTheDocument();
     expect(button).toHaveClass("rounded-full");
     expect(progress).toHaveClass("h-2");
-    expect(progress.closest('[data-slot="hover-card-content"]')).toHaveClass("rounded-3xl");
+    expect(progress.closest('[role="menu"]')).not.toBeNull();
+    expect(screen.queryByText("Runs")).not.toBeInTheDocument();
     expect(screen.getByText("Input").nextElementSibling).toHaveTextContent("8.4k");
     expect(screen.getByText("Output").nextElementSibling).toHaveTextContent("1.3k");
     expect(screen.getByText("Reasoning").nextElementSibling).toHaveTextContent("980");
+  });
+
+  it.each([
+    [0, "8.4k"],
+    [6300, "75% cached8.4k"],
+    [8399, "99% cached8.4k"],
+  ])("shows the cached share of input (%i cached)", async (cached_input_tokens, text) => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <RunHistory
+        sessionId={null}
+        compactThreshold={128000}
+        usage={makeUsage({ context_tokens: 10700, input_tokens: 8400, cached_input_tokens })}
+      />,
+    );
+    await user.click(screen.getByRole("button"));
+    expect((await screen.findByText("Input")).nextElementSibling?.textContent).toBe(text);
   });
 
   it("updates its color as the remaining context changes", () => {
@@ -77,13 +99,14 @@ describe("UsageBar", () => {
     }
   });
 
-  it("clamps the bar but preserves over-limit usage on keyboard focus", async () => {
+  it("clamps the bar but preserves over-limit usage when opened by keyboard", async () => {
     const user = userEvent.setup();
     renderWithProviders(
-      <UsageBar compactThreshold={1000} usage={makeUsage({ context_tokens: 1250 })} />,
+      <RunHistory sessionId={null} compactThreshold={1000} usage={makeUsage({ context_tokens: 1250 })} />,
     );
     await user.tab();
     expect(screen.getByRole("button")).toHaveTextContent("125% context");
+    await user.keyboard("{Enter}");
     expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText("1.3k / 1k")).toHaveAttribute("title", "1,250 / 1,000 tokens before compaction");
   });
@@ -94,11 +117,11 @@ describe("UsageBar", () => {
     [makeUsage({ context_tokens: 500 }), 0, "Compaction threshold unavailable"],
   ] as const)("avoids misleading percentages when data is missing (%#)", async (usage, limit, message) => {
     const user = userEvent.setup();
-    renderWithProviders(<UsageBar compactThreshold={limit} usage={usage} />);
+    renderWithProviders(<RunHistory sessionId={null} compactThreshold={limit} usage={usage} />);
     const trigger = screen.getByRole("button");
     expect(trigger).toHaveTextContent(/^Context$/);
     expect(trigger).not.toHaveClass("border-current/40");
-    await user.hover(trigger);
+    await user.click(trigger);
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });

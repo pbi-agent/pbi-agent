@@ -10,6 +10,7 @@ vi.mock("../../api", async (importOriginal) => {
   return {
     ...actual,
     fetchSessionRuns: vi.fn(),
+    fetchRunDetail: vi.fn(() => new Promise(() => {})),
   };
 });
 
@@ -65,11 +66,12 @@ describe("RunHistory", () => {
     const trigger = await screen.findByRole("button", { name: /run history/i });
     expect(trigger).toHaveTextContent("Context");
     await user.hover(trigger);
-    await screen.findByText("No response usage yet");
-    await user.click(trigger);
     expect(screen.queryByText("No response usage yet")).not.toBeInTheDocument();
+    await user.click(trigger);
+    expect(await screen.findByText("No response usage yet")).toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
-    await screen.findByText(/gpt-5\.4/);
+    await user.click(await screen.findByRole("menuitem", { name: /Agent/ }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("refetches on open and shows newest run first with final status", async () => {
@@ -90,9 +92,9 @@ describe("RunHistory", () => {
         }),
         makeRun({
           run_session_id: "new-run",
+          agent_name: "Newest",
           status: "completed",
           started_at: "2026-04-27T10:05:00Z",
-          model: "gpt-5.5",
         }),
       ]);
 
@@ -105,62 +107,40 @@ describe("RunHistory", () => {
     await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "true"));
 
     await waitFor(() => expect(mockFetchSessionRuns).toHaveBeenCalledTimes(2));
-    await screen.findByText(/gpt-5\.5/);
+    await screen.findByText("Newest");
 
-    const statuses = screen.getAllByText("completed");
-    expect(statuses[0].closest("button")).toHaveTextContent("gpt-5.5");
+    const rows = screen.getAllByRole("menuitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["Newest1s$0.00", "Agent1s$0.00"]);
   });
 
-  it("shows duration in the header and a minimal model, tokens, and cost summary", async () => {
+  it("shows only agent, duration, and cost for completed runs", async () => {
     const user = userEvent.setup();
     mockFetchSessionRuns.mockResolvedValue([
-      makeRun({
-        input_tokens: 100,
-        output_tokens: 20,
-        reasoning_tokens: 3,
-        provider_total_tokens: 0,
-        estimated_cost_usd: 0.8467,
-        total_duration_ms: 65_000,
-        total_api_calls: 4,
-        total_tool_calls: 2,
-        error_count: 1,
-      }),
+      makeRun({ estimated_cost_usd: 0.8467, total_duration_ms: 65_000, error_count: 1 }),
     ]);
 
     renderWithProviders(
       <RunHistory sessionId="session-1" compactThreshold={null} usage={null} />,
     );
-
     await user.click(await screen.findByRole("button", { name: /run history/i }));
 
-    const summary = await screen.findByText("gpt-5.4 · 123 tok · $0.85");
-    const runButton = summary.closest("button");
-    if (!runButton) throw new Error("Run summary button not found");
-    expect(summary).not.toHaveAttribute("data-slot", "badge");
-    expect(runButton).not.toHaveTextContent("openai");
-    expect(runButton).not.toHaveTextContent("API");
-    expect(runButton).not.toHaveTextContent("tools");
-    expect(runButton).not.toHaveTextContent("err");
-    expect(runButton).toHaveTextContent("1m5s");
+    expect((await screen.findByRole("menuitem")).textContent).toBe("Agent1m5s$0.85");
   });
 
-  it("shows completed runs without a badge", async () => {
+  it.each([
+    ["started", "Agentrunning"],
+    ["waiting_for_input", "Agentneeds input"],
+    ["failed", "Agentfailed1s<$0.01"],
+    ["interrupted", "Agentinterrupted1s<$0.01"],
+  ] as const)("highlights %s runs", async (status, text) => {
     const user = userEvent.setup();
-    mockFetchSessionRuns.mockResolvedValue([
-      makeRun({
-        run_session_id: "web-run",
-        status: "completed",
-        started_at: "2026-04-27T10:00:00Z",
-      }),
-    ]);
+    mockFetchSessionRuns.mockResolvedValue([makeRun({ status, estimated_cost_usd: 0.004 })]);
 
     renderWithProviders(
       <RunHistory sessionId="session-1" compactThreshold={null} usage={null} />,
     );
-
     await user.click(await screen.findByRole("button", { name: /run history/i }));
 
-    const status = await screen.findByText("completed");
-    expect(status.closest('[data-slot="badge"]')).toBeNull();
+    expect((await screen.findByRole("menuitem")).textContent).toBe(text);
   });
 });
