@@ -73,3 +73,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Mermaid: progressive reveal with endpoint-aware connectors, raw/image copy and SVG/PNG downloads. Chrome verified menu and PNG with intercepted clipboard; regression test and independent follow-up review passed. [verified 2026-12-25]
 - Mermaid reveal slowed to 440 ms steps, 640 ms fades and a 6 s stagger budget. Rebuilt; 1,350 tests, lint, types and quality gate passed.
 - Live Mermaid waits behind a skeleton for a closed fence and SVG, then grows with each step. Chrome verified scroll-follow and manual scroll-away; added timeline regression. [verified 2026-12-25]
+- Web tests: separated profile focus changes, awaited live highlighting and clipboard feedback, wrapped store reset, and scoped canvas/KaTeX settings. All 122 affected tests passed twice without warnings. [verified 2026-12-25]

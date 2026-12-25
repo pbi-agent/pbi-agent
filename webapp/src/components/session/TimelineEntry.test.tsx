@@ -512,6 +512,7 @@ const visualMessage = (content: string): Extract<TimelineItem, { kind: "message"
 });
 
 it("holds Mermaid behind a skeleton until a real closing fence and SVG are ready", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   const open = "```mermaid\ngraph TD\nA[Start] --> B[End]";
   const preview = (content: string) => ({ ...visualMessage(content), transient: true });
   const { container, rerender } = renderTimelineEntry(preview(open), { streaming: true });
@@ -549,12 +550,13 @@ it("keeps citation links mounted and highlights code before its fence closes", a
   expect(highlightCodeMock).not.toHaveBeenCalled();
 });
 
-it.each(["    ~~~", "\t~~~", "> ~~~"])("keeps streaming when %j is code content", (line) => {
+it.each(["    ~~~", "\t~~~", "> ~~~"])("keeps streaming when %j is code content", async (line) => {
   const code = `~~~python\nprint(42)\n${line}`;
   const { rerender } = renderTimelineEntry(visualMessage(code), { streaming: true });
   expect(screen.queryByRole("button", { name: "Download snippet" })).toBeNull();
   rerender(<TimelineEntry item={visualMessage(code + "\n   ~~~~")} streaming />);
   expect(screen.getByRole("button", { name: "Download snippet" })).toBeInTheDocument();
+  await waitFor(() => expect(document.querySelector("[data-code-block]")).toHaveAttribute("data-code-block", "live"));
   expect(document.querySelector("[data-code-block]")?.textContent).toBe(`print(42)\n${line}`);
 });
 
