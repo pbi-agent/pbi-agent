@@ -1,9 +1,11 @@
 import { ChevronLeftIcon, ChevronRightIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 
 const MAX_ZOOM = 4;
+// Smaller movements still count as a click.
+const DRAG_THRESHOLD = 4;
 
 export function ImageLightbox({
   images,
@@ -21,6 +23,8 @@ export function ImageLightbox({
   const imageButton = useRef<HTMLButtonElement>(null);
   const zoomIn = useRef<HTMLButtonElement>(null);
   const zoomOut = useRef<HTMLButtonElement>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const dragged = useRef(false);
   const image = images[index];
   const count = images.length;
 
@@ -47,6 +51,39 @@ export function ImageLightbox({
 
   function changeZoom(delta: number) {
     setZoom(Math.min(MAX_ZOOM, Math.max(1, zoom + delta)));
+  }
+
+  function startDrag(event: PointerEvent<HTMLButtonElement>) {
+    dragged.current = false;
+    const el = viewport.current;
+    // Touch already pans through native scrolling.
+    if (!el || zoom === 1 || event.button !== 0 || event.pointerType === "touch") return;
+    drag.current = { x: event.clientX, y: event.clientY, left: el.scrollLeft, top: el.scrollTop };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event: PointerEvent) {
+    const el = viewport.current;
+    if (!el || !drag.current) return;
+    const dx = event.clientX - drag.current.x;
+    const dy = event.clientY - drag.current.y;
+    if (!dragged.current && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    dragged.current = true;
+    el.scrollLeft = drag.current.left - dx;
+    el.scrollTop = drag.current.top - dy;
+  }
+
+  function handleImageClick(event: MouseEvent) {
+    // Releasing a drag also fires a click; keyboard clicks have no detail.
+    if (dragged.current && event.detail > 0) return;
+    setZoom(zoom === 1 ? 2 : 1);
+  }
+
+  function handleContextMenu(event: MouseEvent<HTMLButtonElement, globalThis.PointerEvent>) {
+    // At fit size, and for a touch long press, keep the browser's image menu.
+    if (zoom === 1 || event.nativeEvent.pointerType === "touch") return;
+    event.preventDefault();
+    changeZoom(-0.5);
   }
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -83,6 +120,7 @@ export function ImageLightbox({
             )}
             <span>+/− zoom</span>
             <span>0 fit</span>
+            {zoom > 1 && <><span>Drag to move</span><span>Right-click to zoom out</span></>}
           </span>
         </DialogDescription>
         <div ref={viewport} className="min-h-0 flex-1 overflow-auto overscroll-contain">
@@ -90,12 +128,16 @@ export function ImageLightbox({
             ref={imageButton}
             type="button"
             aria-label={zoom === 1 ? "Enlarge image" : "Fit image"}
-            className="block size-(--image-zoom) cursor-zoom-in data-[zoomed=true]:cursor-zoom-out"
+            className="block size-(--image-zoom) cursor-zoom-in data-[zoomed=true]:cursor-grab data-[zoomed=true]:active:cursor-grabbing"
             data-zoomed={zoom > 1}
             style={{ "--image-zoom": `${zoom * 100}%` } as CSSProperties}
-            onClick={() => setZoom(zoom === 1 ? 2 : 1)}
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onLostPointerCapture={() => { drag.current = null; }}
+            onClick={handleImageClick}
+            onContextMenu={handleContextMenu}
           >
-            <img src={image.src} alt={image.name} className="size-full object-contain" />
+            <img src={image.src} alt={image.name} draggable={false} className="size-full object-contain" />
           </button>
         </div>
         <div className="flex items-center justify-center gap-1">

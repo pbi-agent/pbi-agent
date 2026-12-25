@@ -1,8 +1,2 @@
-- [x] Redesign the main chat session screen
-  - [x] Replace the header with a title line and a status line under the composer
-  - [x] Group tools and in-between notes into one activity trail per turn, with smooth live, settled and folded states
-  - [x] Add a turn navigator on the right edge
-  - [x] Restyle visual blocks and `interact` surfaces
-  - [x] Update tests and docs, verify in the browser, run the quality gate and rebuild the web bundle
-- [x] Redesign the quick action menu for text selected in an answer
-- [x] Make hover clearly visible across the app
+- [x] Drag to move around a zoomed image in the preview
+- [x] Right-click zooms the image preview out one step
