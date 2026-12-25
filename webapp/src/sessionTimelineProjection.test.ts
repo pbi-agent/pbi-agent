@@ -243,3 +243,14 @@ describe("session timeline projection", () => {
     expect(base).not.toBe(updated);
   });
 });
+
+it("keeps calls separate but opens their shared ordered conversation", () => {
+  const first = { ...message("1", "start"), subAgentId: "sa_abc.one" };
+  const second = { ...message("2", "follow up"), subAgentId: "sa_abc.two" };
+  const items = [first, second, message("3", "parent")];
+  expect(projectMainTimelineItems(items).items.map(item => item.subAgentId))
+    .toEqual([first.subAgentId, second.subAgentId, undefined]);
+  for (const id of [first.subAgentId, second.subAgentId, "sa_abc"]) {
+    expect(projectSubAgentTimelineItems(items, id).items).toEqual([first, second]);
+  }
+});

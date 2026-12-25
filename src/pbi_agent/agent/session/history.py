@@ -592,11 +592,7 @@ def _response_model_call_history_by_run(
     after: str | None = None,
 ) -> list[tuple[Any, list[Any], dict[str, Any], list[_RunUserInput]]]:
     histories: list[tuple[Any, list[Any], dict[str, Any], list[_RunUserInput]]] = []
-    for run in store.list_run_sessions(session_id):
-        if run.parent_run_session_id or run.agent_name not in {None, "main"}:
-            continue
-        if run.agent_type not in {"session_turn", "single_turn"}:
-            continue
+    for run in store.history_runs(session_id):
         run_events = store.list_observability_events(run_session_id=run.run_session_id)
         user_inputs = _run_user_inputs(run_events)
         if after is not None:
@@ -1111,11 +1107,7 @@ def _tool_history_by_run(
     provider: Provider | None = None,
 ) -> list[tuple[Any, ...]]:
     histories = []
-    for run in store.list_run_sessions(session_id):
-        if run.parent_run_session_id or run.agent_name not in {None, "main"}:
-            continue
-        if run.agent_type not in {"session_turn", "single_turn"}:
-            continue
+    for run in store.history_runs(session_id):
         run_items: list[dict[str, Any]] = []
         seen_calls: dict[str, dict[str, Any]] = {}
         run_events = store.list_observability_events(run_session_id=run.run_session_id)

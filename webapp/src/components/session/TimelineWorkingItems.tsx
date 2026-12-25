@@ -3,6 +3,7 @@ import { BotIcon, BrainIcon, WrenchIcon } from "lucide-react";
 import { Accordion as AccordionPrimitive } from "radix-ui";
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { conversationId } from "../../sessionTimelineProjection";
 import { isInteractionForm } from "../../events";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { MarkdownContent } from "../shared/MarkdownContent";
@@ -161,7 +162,7 @@ function SubAgentCard({
       aria-label={`Open ${label} agent session${ariaDetail ? `, ${ariaDetail}` : ""}`}
       onClick={() => {
         if (parentSessionId) {
-          void navigate(`/sessions/${encodeURIComponent(parentSessionId)}/sub-agents/${encodeURIComponent(group.subAgentId)}`);
+          void navigate(`/sessions/${encodeURIComponent(parentSessionId)}/sub-agents/${encodeURIComponent(conversationId(group.subAgentId))}`);
         }
       }}
       disabled={!parentSessionId}

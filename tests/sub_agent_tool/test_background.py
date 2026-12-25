@@ -13,7 +13,7 @@ from .helpers import _ChildDisplay
 def test_sub_agent_spec_requires_only_task_and_exposes_background() -> None:
     schema = sub_agent_tool.build_spec(agent_type_values=("default",)).parameters_schema
     assert schema["required"] == ["task"]
-    assert set(schema["properties"]) == {"task", "agent", "background"}
+    assert set(schema["properties"]) == {"task", "agent", "background", "session_id"}
     assert schema["properties"]["background"]["type"] == "boolean"
 
 

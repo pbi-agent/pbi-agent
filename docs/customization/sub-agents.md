@@ -9,6 +9,26 @@ description: 'Define project-local specialist child agents for the sub_agent too
 to the main agent as specialized delegated worker choices for the `sub_agent`
 tool.
 
+## Continuing a conversation
+
+Use the [sub_agent tool](/tools#sub-agent) with `session_id` and a new `task`
+to follow up in the foreground or background. For example:
+
+```json
+{"session_id": "<id from the previous result>", "task": "Which finding should we fix first?"}
+```
+
+The child keeps its name, messages and tool history. Each call uses the current
+agent definition, model and tools. Web chat shows one card per call; each opens
+the same ordered conversation. Only the original caller in the parent session
+can continue it, even after a restart. Children are hidden from session lists,
+deleted with their parent and not copied into forks.
+
+Auto-compaction uses the child's model and threshold (`0` disables it). It can
+run after tools or before a follow-up. A saved summary replaces older context,
+so exact tool output may no longer be available. The parent is not compacted
+by the child.
+
 ## Manage agents from the web UI
 
 Open **Settings → Project → Agents**. The add dialog follows the same workflow

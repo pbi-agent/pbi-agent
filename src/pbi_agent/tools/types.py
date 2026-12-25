@@ -68,6 +68,7 @@ class ToolContext:
     # False for user-typed shell commands: a command outliving its yield time
     # is killed instead of handed to the model's background tasks.
     background_handoff: bool = True
+    child_claims: dict[str, object] | None = None
 
     def interrupted(self) -> bool:
         """Whether the user stopped the turn or this one call."""

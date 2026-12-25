@@ -52,6 +52,8 @@ def execute_tool_calls(
     if not calls:
         return ToolExecutionBatch(results=[], had_errors=False)
 
+    if context is not None and len(calls) > 1:
+        context = replace(context, child_claims={})
     tool_catalog = context.tool_catalog if context is not None else None
 
     if len(calls) == 1 or max_workers == 1:

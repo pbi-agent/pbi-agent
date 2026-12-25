@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS session_prompts (
 CREATE INDEX IF NOT EXISTS idx_sessions_directory ON sessions(directory);
 CREATE INDEX IF NOT EXISTS idx_sessions_updated_at ON sessions(updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS child_conversations (
+    id TEXT PRIMARY KEY, parent TEXT NOT NULL, owner TEXT NOT NULL,
+    agent TEXT, name TEXT NOT NULL, messages TEXT NOT NULL,
+    context_tokens INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'completed'
+);
+CREATE INDEX IF NOT EXISTS idx_child_parent ON child_conversations(parent);
+CREATE TRIGGER IF NOT EXISTS delete_children AFTER DELETE ON sessions BEGIN
+    DELETE FROM child_conversations WHERE parent=OLD.session_id;
+END;
+
 CREATE TABLE IF NOT EXISTS messages (
     id                     INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id             TEXT NOT NULL REFERENCES sessions(session_id),

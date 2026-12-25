@@ -8,11 +8,18 @@ from pathlib import Path
 from typing import Any
 
 from pbi_agent.agent.session import runtime as rt
+from pbi_agent.agent.session.compaction import ChildCompaction
+from pbi_agent.agent.session.history import (
+    history_items_for_provider_restore,
+    messages_for_provider_restore,
+)
 from pbi_agent.agent.sub_agent_discovery import ProjectSubAgent
+from pbi_agent.storage.sub_agents import ChildConversation
 
 
 @dataclass(kw_only=True)
 class SubAgentTask:
+    conversation: ChildConversation
     task_instruction: str
     settings: rt.Settings
     display: rt.DisplayProtocol
@@ -33,6 +40,41 @@ class SubAgentTask:
     on_started: Callable[[str | None], None] | None = None
 
     def run(self) -> dict[str, Any]:
+        parent = self.parent_tracer
+        self.store = parent.store if parent else None
+        self.parent_id = parent.session_id if parent else None
+        status = "failed"
+        try:
+            result = self._run()
+            status = result["status"]
+            if result.get("error", {}).get("type") == "interrupted" and not getattr(
+                self.cancel_event, "timed_out", False
+            ):
+                status = "interrupted"
+        except KeyboardInterrupt:
+            # Ctrl-C in the CLI: keep the last completed call usable.
+            status = "interrupted"
+            raise
+        finally:
+            saved = self._save(status)
+        if saved:
+            result["session_id"] = self.conversation.id
+        return result
+
+    def _save(self, status: str) -> bool:
+        parent = self.parent_tracer
+        if not parent or not self.store or not self.parent_id:
+            return False
+        try:
+            return self.store.finish_child(
+                self.parent_id, parent.child_id, self.conversation, status
+            )
+        except Exception:
+            # The answer is still good, it just cannot be continued.
+            rt._log.warning("Failed to save sub-agent conversation", exc_info=True)
+            return False
+
+    def _run(self) -> dict[str, Any]:
         self.workspace = (self.workspace_root or Path.cwd()).resolve()
         failure = self._resolve_definition()
         if failure is not None:
@@ -47,11 +89,12 @@ class SubAgentTask:
         )
         from pbi_agent.agent.names import pick_deity_name
 
-        self.child_name = (
+        self.child_name = self.conversation.name or (
             self.agent_definition.name
             if self.agent_definition is not None
             else pick_deity_name()
         )
+        self.conversation.name = self.child_name
         self.child_display: rt.DisplayProtocol | None = None
         self.child_tracer: rt.RunTracer | None = None
         self.child_session_usage: rt.TokenUsage | None = None
@@ -194,6 +237,11 @@ class SubAgentTask:
             reasoning_effort=child_settings.reasoning_effort,
             name=self.child_name,
             intent=self.intent,
+            **(
+                {"conversation_id": self.conversation.id}
+                if self.store and self.parent_id
+                else {}
+            ),
         )
         if self.on_started is not None:
             self.on_started(getattr(self.child_display, "sub_agent_id", None))
@@ -217,6 +265,7 @@ class SubAgentTask:
                 model=rt._selected_model(child_settings),
                 metadata={
                     **rt._run_reasoning_metadata(child_settings),
+                    "child_id": self.conversation.id,
                     "include_context": self.include_context,
                     **(
                         {"parent_tool_call_id": self.parent_tool_call_id}
@@ -253,6 +302,11 @@ class SubAgentTask:
             reasoning_effort=self.settings.reasoning_effort,
             name=self.child_name,
             intent=self.intent,
+            **(
+                {"conversation_id": self.conversation.id}
+                if self.store and self.parent_id
+                else {}
+            ),
         )
         _fallback_tier = self.settings.service_tier or ""
         self.child_session_usage = self.child_session_usage or rt.TokenUsage(
@@ -362,6 +416,43 @@ class SubAgentTask:
                 child_turn_usage,
             )
 
+    def _restore(
+        self,
+        provider: Any,
+        compact: ChildCompaction,
+        child_display: rt.DisplayProtocol,
+        child_session_usage: rt.TokenUsage,
+        child_hook_runtime: rt.HookRuntime,
+    ) -> int:
+        if self.conversation.messages and self.store:
+            items = history_items_for_provider_restore(
+                self.store,
+                self.conversation.id,
+                messages_for_provider_restore(self.conversation.messages),
+                provider=provider,
+            )
+            provider.restore_history_items(items)
+            compact.restored_tokens = (
+                self.conversation.context_tokens or len(str(items)) // 4
+            )
+            rt._compact_after_tools(
+                provider=provider,
+                store=self.store,
+                session_id=self.conversation.id,
+                display=child_display,
+                session_usage=child_session_usage,
+                tool_exchanges=[],
+                hook_runtime=child_hook_runtime,
+                child=compact,
+            )
+            request_count = self.conversation.summaries
+            if request_count >= rt.SUB_AGENT_MAX_REQUESTS:
+                raise rt.SubAgentRunError(
+                    "request_limit_exceeded",
+                    "Sub-agent exceeded the maximum provider request limit.",
+                )
+        return self.conversation.summaries
+
     def _request_turns(
         self,
         provider: Any,
@@ -372,7 +463,6 @@ class SubAgentTask:
         child_session_usage: rt.TokenUsage,
         child_turn_usage: rt.TokenUsage,
     ) -> dict[str, Any]:
-        request_count = 0
         child_hook_runtime = rt.HookRuntime(
             workspace=self.workspace,
             settings=child_settings,
@@ -390,6 +480,10 @@ class SubAgentTask:
             provider_name=child_settings.provider,
             include_context=self.include_context,
             parent_context=self.parent_context,
+        )
+        compact = ChildCompaction(self.conversation, child_tracer, child_turn_usage)
+        request_count = self._restore(
+            provider, compact, child_display, child_session_usage, child_hook_runtime
         )
         start_hook_context = child_hooks.run_subagent_start(
             agent_type=self.agent_type or "default",
@@ -411,48 +505,48 @@ class SubAgentTask:
                 )
                 or child_user_message
             )
+        self.conversation.append("user", child_user_message)
         child_display.render_user_message(child_user_message)
         rt._raise_if_sub_agent_timed_out(self.started_at)
         response = provider.request_turn(
             user_message=child_user_message,
+            session_id=self.conversation.id,
             display=child_display,
             session_usage=child_session_usage,
             turn_usage=child_turn_usage,
             tracer=child_tracer,
         )
         request_count += 1
-        response, had_tool_errors, request_count = rt._run_tool_iterations(
+        # All three paths share the same child context, pending exchanges and budget.
+        loop: dict[str, Any] = dict(
             provider=provider,
-            response=response,
             max_workers=child_settings.max_tool_workers,
             display=child_display,
             session_usage=child_session_usage,
             turn_usage=child_turn_usage,
             sub_agent_depth=self.sub_agent_depth + 1,
             max_requests=rt.SUB_AGENT_MAX_REQUESTS,
-            request_count=request_count,
             started_at=self.started_at,
             max_elapsed_seconds=rt.SUB_AGENT_MAX_ELAPSED_SECONDS,
+            child=compact,
+            store=self.store,
+            session_id=self.conversation.id,
+            current_user_turn_text=self.task_instruction,
             tracer=child_tracer,
             hook_runtime=child_hook_runtime,
             background=background,
+            current_turn_tool_exchanges=[],
+        )
+        response, had_tool_errors, request_count = rt._run_tool_iterations(
+            response=response,
+            request_count=request_count,
+            **loop,
         )
         response, wake_had_errors, request_count = rt._wake_on_background_results(
-            background=background,
-            provider=provider,
             response=response,
-            display=child_display,
-            session_usage=child_session_usage,
-            turn_usage=child_turn_usage,
-            tracer=child_tracer,
-            deadline=self.started_at + rt.SUB_AGENT_MAX_ELAPSED_SECONDS,
             request_count=request_count,
-            max_requests=rt.SUB_AGENT_MAX_REQUESTS,
-            max_workers=child_settings.max_tool_workers,
-            sub_agent_depth=self.sub_agent_depth + 1,
-            started_at=self.started_at,
-            max_elapsed_seconds=rt.SUB_AGENT_MAX_ELAPSED_SECONDS,
-            hook_runtime=child_hook_runtime,
+            deadline=self.started_at + rt.SUB_AGENT_MAX_ELAPSED_SECONDS,
+            **loop,
         )
         had_tool_errors = had_tool_errors or wake_had_errors
         stop_hook_result = child_hooks.run_subagent_stop(
@@ -468,9 +562,11 @@ class SubAgentTask:
         ):
             rt._raise_if_sub_agent_timed_out(self.started_at)
             continuation_prompt = stop_hook_result.continuation_prompt
+            self.conversation.append("user", continuation_prompt)
             child_display.render_user_message(continuation_prompt)
             response = provider.request_turn(
                 user_message=continuation_prompt,
+                session_id=self.conversation.id,
                 display=child_display,
                 session_usage=child_session_usage,
                 turn_usage=child_turn_usage,
@@ -478,22 +574,15 @@ class SubAgentTask:
             )
             request_count += 1
             response, continuation_tool_errors, request_count = rt._run_tool_iterations(
-                provider=provider,
                 response=response,
-                max_workers=child_settings.max_tool_workers,
-                display=child_display,
-                session_usage=child_session_usage,
-                turn_usage=child_turn_usage,
-                sub_agent_depth=self.sub_agent_depth + 1,
-                max_requests=rt.SUB_AGENT_MAX_REQUESTS,
                 request_count=request_count,
-                started_at=self.started_at,
-                max_elapsed_seconds=rt.SUB_AGENT_MAX_ELAPSED_SECONDS,
-                tracer=child_tracer,
-                hook_runtime=child_hook_runtime,
-                background=background,
+                **loop,
             )
             had_tool_errors = had_tool_errors or continuation_tool_errors
+        rt._raise_if_interrupted(child_display)
+        rt._raise_if_sub_agent_timed_out(self.started_at)
+        self.conversation.append("assistant", response.text)
+        self.conversation.context_tokens = child_session_usage.context_tokens
         elapsed = rt.time.monotonic() - self.started_at
         child_display.turn_usage(child_turn_usage, elapsed)
         child_display.finish_sub_agent(status="completed")

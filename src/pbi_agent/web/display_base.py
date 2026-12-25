@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from uuid import uuid4
 
 from pbi_agent.display.formatting import (
     REDACTED_THINKING_NOTICE,
@@ -253,14 +254,19 @@ class EventDisplayBase(DisplayProtocol):
         reasoning_effort: str | None = None,
         name: str = "sub_agent",
         intent: str | None = None,
+        conversation_id: str | None = None,
     ) -> DisplayProtocol:
         label = (intent or "").strip() or task_instruction.strip() or "task"
         summary = shorten(label, 72)
         title = f"{name} · {summary}"
         if reasoning_effort:
             title = f"{title} · {reasoning_effort}"
-        sub_agent_id = self._next_id("subagent")
-        self._publish(
+        sub_agent_id = (
+            f"{conversation_id}.{uuid4().hex}"
+            if conversation_id
+            else self._next_id("subagent")
+        )
+        self._publish_event(
             "sub_agent_state",
             {
                 "sub_agent_id": sub_agent_id,

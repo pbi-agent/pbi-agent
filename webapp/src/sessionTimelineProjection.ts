@@ -146,11 +146,32 @@ export function projectMainTimelineItems(items: TimelineItem[]): TimelineProject
   };
 }
 
+// Persistent cards have a conversation key and a distinct call suffix.
+export function conversationId(callId: string): string {
+  return callId.startsWith("sa_") ? callId.split(".")[0] : callId;
+}
+
+/** The route names a conversation; a running tool belongs to one of its calls. */
+export function toolCallSubAgentId(
+  items: TimelineItem[],
+  routeSubAgentId: string,
+  toolCallId: string,
+): string | undefined {
+  return projectSubAgentTimelineItems(items, routeSubAgentId).items.findLast((item) =>
+    item.kind === "tool_group"
+    && item.items.some((entry) => entry.metadata?.call_id === toolCallId),
+  )?.subAgentId;
+}
+
 export function projectSubAgentTimelineItems(
   items: TimelineItem[],
   subAgentId: string,
 ): TimelineProjection {
-  const projected = items.filter((item) => timelineItemSubAgentId(item) === subAgentId);
+  const selected = conversationId(subAgentId);
+  const projected = items.filter((item) => {
+    const id = timelineItemSubAgentId(item);
+    return id && conversationId(id) === selected;
+  });
   return {
     items: projected,
     signature: projectionSignature(projected),

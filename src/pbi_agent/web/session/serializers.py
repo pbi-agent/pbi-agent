@@ -429,6 +429,8 @@ def _copy_timeline_item_for_run(
 
 
 def _namespace_run_value(run_session_id: str, value: str) -> str:
+    if value.startswith("sa_"):
+        return value
     return f"{run_session_id}:{value}"
 
 

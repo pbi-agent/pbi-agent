@@ -173,6 +173,7 @@ class ConsoleDisplay(DisplayProtocol):
         reasoning_effort: str | None = None,
         name: str = "sub_agent",
         intent: str | None = None,
+        conversation_id: str | None = None,
     ) -> DisplayProtocol:
         from pbi_agent.display.console_sub_agent_display import ConsoleSubAgentDisplay
 

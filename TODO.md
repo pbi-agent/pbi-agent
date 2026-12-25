@@ -1,29 +1,5 @@
-- [x] Windows review: live desktop tests, checks, WinForms/WPF/Win32/Chrome forms
-- [x] `computer` on Windows: Windows Forms buttons, menus and links that open a dialog no longer block
-- [x] `computer` on Windows: `set` tells the app (Win32, Windows Forms, web editors), CRLF and length limits
-- [x] `computer` on Windows: web number fields without limits, options out of view, missing options
-- [x] `browser_use`: clicks and drags in frames wait until the page is drawn
-- [x] Simulated and live tests, docs, memory notes
-- [x] Python checks, live tests and quality gate
-- [x] Compare the Windows driver with trycua/cua (read, then measured on this PC)
-- [x] Windows, wrong success: lists and tabs get a posted click, Tk apps the real mouse and keyboard, one click in Explorer selects
-- [x] Windows: file name field of the Open/Save dialog; dialogs larger than their owner
-- [x] Windows: ask web pages for a name directly; walk other programs step by step, so a search can end and be stopped
-- [x] Windows: permission prompt is told apart from a locked screen; an app that starts no longer takes the front
-- [x] Windows: shortcuts of a classic menu bar run in the background
-- [x] Windows: posted clicks were off by the display scale in apps that Windows enlarges; Store apps such as Paint opened again on every call
-- [x] Simulated and live tests, docs, memory notes
-- [x] Python checks, live tests and quality gate
-- [ ] Windows: see a real administrator prompt once (only simulated)
-- [x] Windows: windows in exclusive full-screen 3D are no longer black (`composed.py`)
-- [x] Windows: LibreOffice lists and fields really react; it needs no MSAA reader
-- [x] Windows: menu items are named without their shortcut
-- [-] Windows: names of tree nodes in programs without visual styles (needs writing into the other process; click them by position)
-- [x] Review findings: `set` never types Enter or Tab on Windows; read-only fields and pick-only lists of LibreOffice
-- [x] Windows: classic menu bars open while their window is in the background
-- [x] macOS, checked live on the Mac Mini: Enter and Tab in the text of `set`, `Driver.area` and out-of-view elements; all three had bugs, fixed
-- [x] macOS, review findings: focus is checked right before writing into a WebKit page, refused editors keep their content
-- [ ] macOS: elements scrolled out of an inner list of a WebKit page (Safari) are still taken for visible
-- [x] Windows CI: a live test found several elements named "Open": the test form had one besides the file dialog; renamed (needs the `terminal-windows` job to confirm)
-- [x] Handoff document for the Linux driver (`.agents/memory/computer-linux.md`)
-- [ ] Linux driver for `computer`: start with sections 1 and 8 of that document
+- [x] #531 Persistent sub-agent sessions, tool contract and isolated auto-compaction
+- [x] Per-call timeline cards, shared conversation, documentation and provider tests
+- [x] Independent review: fix abandoned claims, context estimates, background replay and web retention
+- [x] Final validation: 3,697 Python tests passed (20 skipped), 1,327 web tests passed, static checks, builds and both gates passed
+- [x] #531 review fixes: shell stop in the shared sub-agent view, Ctrl-C keeps the last completed call, a failed save keeps the answer, one session ID per child

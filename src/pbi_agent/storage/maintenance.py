@@ -73,7 +73,8 @@ class MaintenanceMixin(Database):
                 for row in self._conn.execute(
                     "SELECT rs.run_session_id FROM run_sessions rs "
                     "LEFT JOIN sessions s ON rs.session_id = s.session_id "
-                    "WHERE rs.started_at < ? "
+                    "WHERE (rs.started_at < ? AND NOT EXISTS (SELECT 1 FROM child_conversations c "
+                    "WHERE c.parent=rs.session_id AND (rs.agent_type='web_session' OR c.id=json_extract(rs.metadata_json,'$.child_id')))) "
                     "OR (rs.session_id IS NOT NULL AND s.session_id IS NULL) "
                     "OR rs.session_id IN "
                     "(SELECT session_id FROM sessions WHERE updated_at < ?)",
@@ -83,7 +84,9 @@ class MaintenanceMixin(Database):
             old_event_ids = [
                 int(row["id"])
                 for row in self._conn.execute(
-                    "SELECT id FROM observability_events WHERE timestamp < ?",
+                    "SELECT e.id FROM observability_events e WHERE e.timestamp < ? AND NOT EXISTS ("
+                    "SELECT 1 FROM run_sessions r JOIN child_conversations c ON c.parent=r.session_id "
+                    "WHERE r.run_session_id=e.run_session_id AND (r.agent_type='web_session' OR c.id=json_extract(r.metadata_json,'$.child_id')))",
                     (cutoff_iso,),
                 ).fetchall()
             ]

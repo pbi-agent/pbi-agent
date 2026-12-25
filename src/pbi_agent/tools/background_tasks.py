@@ -39,6 +39,10 @@ MAX_CONCURRENT_BACKGROUND_TASKS = 4
 OUTPUT_SETTLE_MS = 300
 
 
+class ChildCancellation(threading.Event):
+    timed_out = False
+
+
 @dataclass(slots=True)
 class BackgroundTask:
     task_id: str
@@ -374,7 +378,7 @@ class BackgroundTaskManager:
                 timeout_ms=timeout_ms,
                 started_at=time.time(),
                 kind="sub_agent",
-                cancel_event=threading.Event(),
+                cancel_event=ChildCancellation(),
             )
             self._tasks[task.task_id] = task
         threading.Thread(
@@ -511,6 +515,8 @@ class BackgroundTaskManager:
         if task.kind == "sub_agent":
             if task.status == "running" and task.cancel_event is not None:
                 task.kill_reason = reason
+                if isinstance(task.cancel_event, ChildCancellation):
+                    task.cancel_event.timed_out = reason == "timed_out"
                 task.cancel_event.set()
             return
         process = task.process
@@ -601,7 +607,9 @@ class BackgroundTaskManager:
             timer.cancel()
         final_output = result.get("final_output")
         if isinstance(final_output, str):
-            task.stdout.append(final_output)
+            from pbi_agent.tools.model_output import render_sub_agent_output
+
+            task.stdout.append(render_sub_agent_output(result))
         error = result.get("error")
         if isinstance(error, dict) and error.get("message"):
             task.stderr.append(str(error["message"]))

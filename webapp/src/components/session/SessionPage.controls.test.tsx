@@ -583,6 +583,44 @@ describe("SessionPage", () => {
     );
   });
 
+  it("stops a shell in the call that owns it when the route names the conversation", async () => {
+    const shell = (subAgentId: string, callId: string) => ({
+      kind: "tool_group" as const,
+      itemId: `${subAgentId}-tools`,
+      label: "Running 1 local tool",
+      items: [{ text: "shell", metadata: { tool_name: "shell", call_id: callId } }],
+      subAgentId,
+    });
+    useSessionStore.setState((state) => ({
+      ...state,
+      sessionIndex: { "session-1": getSavedSessionKey("session-1") },
+      sessionsByKey: {
+        [getSavedSessionKey("session-1")]: {
+          ...createEmptySessionState(),
+          key: getSavedSessionKey("session-1"),
+          sessionId: "session-1",
+          connection: "connected",
+          items: [shell("sa_abc.one", "call-1"), shell("sa_abc.two", "call-2"), shell("sa_other.one", "call-2")],
+          subAgents: {
+            "sa_abc.one": { title: "Researcher", status: "completed" },
+            "sa_abc.two": { title: "Researcher", status: "running" },
+          },
+          itemsVersion: 1,
+        },
+      },
+    }));
+
+    renderSessionRoute("/sessions/session-1/sub-agents/sa_abc");
+
+    await screen.findByText("Timeline 2");
+    act(() => {
+      (latestSessionTimelineProps().onInterruptShellTool as (callId: string) => void)("call-2");
+    });
+    await waitFor(() => {
+      expect(interruptSessionToolCall).toHaveBeenCalledWith("session-1", "call-2", "sa_abc.two");
+    });
+  });
+
   it("shows parent context usage on the main session route", async () => {
     const parentUsage = makeUsage({ context_tokens: 120000 });
     const subAgentUsage = makeUsage({ context_tokens: 5000 });

@@ -196,7 +196,8 @@ override the child runtime and built-in tool visibility for that delegated run.
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `task` | `string` | yes | Self-contained task, context and expected result. |
+| `task` | `string` | yes | Initial task or follow-up message. |
+| `session_id` | `string` | no | Continue a completed child conversation. |
 | `agent` | `string` | scoped catalogs only | Project agent name. Omit for the generalist when unscoped. |
 | `background` | `boolean` | no | Return a task ID and deliver the result later. |
 
@@ -209,13 +210,15 @@ override the child runtime and built-in tool visibility for that delegated run.
 
 Runtime behavior:
 
-- Child runs have isolated conversations.
+- Saved results end with `[sub-agent session: <id>]`, including background results. Pass that ID as `session_id` with the next `task`. Omit the ID to start a new isolated conversation.
+- A follow-up defaults to the original agent. Scoped catalogs still require an allowed `agent`. An unknown ID, wrong owner or different agent returns `unknown_sub_agent_session`; concurrent calls return `sub_agent_session_busy`.
+- An interrupted follow-up leaves the last completed call intact. After a failure or timeout, start a new child (`sub_agent_session_not_completed`).
 - The default child uses `PBI_AGENT_SUB_AGENT_MODEL` or `--sub-agent-model` by default.
 - A project sub-agent with `model_profile_id` uses that saved profile for the child run. Without it, the child inherits the parent runtime and switches to the configured sub-agent model.
 - A project sub-agent with `allowed_tools` replaces the inherited/profile built-in tool allow-list for the child run. Without it, the effective parent/profile tool visibility applies.
 - Nested delegation requires an explicit scoped list and the `sub_agent` tool.
 - Unknown `agent` values are rejected before the child session starts.
-- The child session is bounded to `400` provider requests or `1800` elapsed seconds, whichever happens first.
+- Each call, including any compaction, is bounded to `400` provider requests or `1800` elapsed seconds, whichever happens first.
 
 See [Project Sub-agents](/customization/sub-agents#sub-agent-tool-visibility)
 for sub-agent `allowed_tools` frontmatter.

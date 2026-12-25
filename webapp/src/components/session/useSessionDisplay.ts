@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  conversationId,
   projectMainTimelineItems,
   projectSubAgentTimelineItems,
   timelineItemSubAgentId,
@@ -40,22 +41,10 @@ function useSubAgentDisplayMap(
   routeSubAgentId: string | null,
 ): SubAgentDisplayMap {
   return useMemo(() => {
-    if (routeSubAgentId) {
-      const selected = subAgents[routeSubAgentId] ?? {
-        title: routeSubAgentId,
-        status: "completed",
-      };
-      return {
-        [routeSubAgentId]: {
-          title: selected.title,
-          status: selected.status,
-          intent: selected.intent ?? null,
-          turnElapsedSeconds: selected.turnUsage?.elapsedSeconds ?? null,
-        },
-      };
-    }
     return Object.fromEntries(
-      Object.entries(subAgents).map(([subAgentId, subAgent]) => [
+      Object.entries(subAgents)
+        .filter(([id]) => !routeSubAgentId || conversationId(id) === conversationId(routeSubAgentId))
+        .map(([subAgentId, subAgent]) => [
         subAgentId,
         {
           title: subAgent.title,
@@ -90,9 +79,12 @@ export function useSessionDisplay(
   routeSubAgentId: string | undefined,
 ) {
   const agentId = routeSubAgentId || null;
-  const selectedSubAgent = agentId
-    ? sessionState?.subAgents[agentId] ?? null
-    : null;
+  const selectedSubAgent = useMemo(() => {
+    if (!agentId || !sessionState) return null;
+    const selected = conversationId(agentId);
+    return Object.entries(sessionState.subAgents).reverse()
+      .find(([id]) => conversationId(id) === selected)?.[1] ?? null;
+  }, [agentId, sessionState]);
   const rawTimelineItems = sessionState?.items ?? EMPTY_TIMELINE_ITEMS;
   const {
     items: displayedItems,
