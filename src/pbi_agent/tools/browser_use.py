@@ -102,8 +102,9 @@ SPEC = ToolSpec(
             "path": {
                 "type": "string",
                 "description": (
-                    "Workspace file to save a screenshot, js or cdp result (PDF), or "
-                    "exported video."
+                    "Screenshot filename (including Page.captureScreenshot) saved under "
+                    "~/.pbi-agent/browser-screenshots/. Workspace path for other cdp "
+                    "results, js or exported video."
                 ),
             },
             "paths": {

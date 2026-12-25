@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -134,6 +135,19 @@ class CallContext:
         if not path.is_relative_to(self._workspace):
             raise BrowserError(f"{raw_path} is outside the workspace.")
         return path
+
+    def _save_screenshot(self, data: bytes) -> str:
+        """Keep captures out of the workspace, even for nested export paths."""
+        raw = self._need("path")
+        self._workspace_path(raw)
+        name = Path(raw).name
+        if not name or name == "..":
+            raise BrowserError("Screenshot path needs a filename.")
+        root = Path.home() / ".pbi-agent" / "browser-screenshots"
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path = Path(tempfile.mkdtemp(dir=root)) / name
+        path.write_bytes(data)
+        return f"Saved {path} ({size_label(len(data))})"
 
     def _save(self, data: bytes) -> str:
         """Write to the workspace file the call asked for."""
