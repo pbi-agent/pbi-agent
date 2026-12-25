@@ -24,7 +24,7 @@ import { useMathPlugin } from "@/lib/mathPlugin";
 import { extensionForLanguage } from "@/lib/code-language";
 import { toCsv } from "@/lib/download";
 import { DownloadShortcut } from "./DownloadShortcut";
-import { DiagramActions, DiagramView, MermaidDiagram, useDiagram } from "./MermaidDiagram";
+import { DiagramActions, DiagramSkeleton, DiagramView, MermaidDiagram, useDiagram } from "./MermaidDiagram";
 import { CopyShortcut } from "./CopyShortcut";
 import { PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -282,24 +282,34 @@ function RunInTerminalButton({ command }: { command: string }) {
   );
 }
 
+function useSnippetDiagram(language: string | undefined, text: string, streaming: boolean) {
+  const mermaid = language === "mermaid";
+  const svg = useDiagram(mermaid && !streaming ? text : null);
+  return mermaid ? svg : null;
+}
+
 export function MarkdownCodeSnippet({
   language,
   text,
   streaming = false,
+  liveAnswer = streaming,
 }: {
   language?: string;
   text: string;
+  liveAnswer?: boolean;
   streaming?: boolean;
 }) {
   // Streamed code keeps its live rendering once complete, so it never flashes.
-  const [live, setLive] = useState(streaming);
+  const [live, setLive] = useState(liveAnswer);
   if (streaming && !live) setLive(true);
   const source = <CodeBlock value={text} language={language} live={live} variant="markdown" />;
   const languageLabel = language ?? "text";
   const runnable = language !== undefined && SHELL_SNIPPET_LANGUAGES.has(language);
-  const diagram = useDiagram(!streaming && language === "mermaid" ? text : null);
+  const diagram = useSnippetDiagram(language, text, streaming);
+  const inlineActions = runnable || !!diagram;
   const diagramRef = useRef<HTMLDivElement>(null);
-  const actions = streaming ? null : diagram ? <DiagramActions svg={diagram} container={diagramRef} /> : (
+  if (diagram === undefined) return <DiagramSkeleton />;
+  const actions = streaming ? null : diagram ? <DiagramActions text={text} svg={diagram} container={diagramRef} /> : (
     <DownloadShortcut
       ariaLabel="Download snippet"
       size="icon-xs"
@@ -307,7 +317,7 @@ export function MarkdownCodeSnippet({
     />
   );
   return (
-    <CopyableSnippet kind="code" text={text} inlineCopy={runnable} actions={actions}>
+    <CopyableSnippet kind="code" text={text} inlineCopy={inlineActions} actions={actions}>
       <div
         className="overflow-hidden rounded-md border border-border bg-muted"
         data-markdown-code-snippet
@@ -316,10 +326,11 @@ export function MarkdownCodeSnippet({
         <div
           className={cn(
             "flex min-h-8 items-center gap-2 border-b border-border py-1 pl-3",
-            runnable ? "pr-1.5" : diagram ? "pr-24" : "pr-16",
+            inlineActions ? "pr-1.5" : "pr-16",
           )}
         >
           <span className="font-mono text-xs text-muted-foreground" data-markdown-code-language>{languageLabel}</span>
+          {diagram ? <div className="ml-auto flex items-center gap-1">{actions}</div> : null}
           {runnable ? (
             <div className="ml-auto flex items-center gap-1">
               <div className="pointer-events-none flex gap-1 opacity-0 transition-opacity group-focus-within/snippet:pointer-events-auto group-focus-within/snippet:opacity-100 group-hover/snippet:pointer-events-auto group-hover/snippet:opacity-100">
@@ -330,7 +341,7 @@ export function MarkdownCodeSnippet({
             </div>
           ) : null}
         </div>
-        {diagram ? <DiagramView ref={diagramRef} svg={diagram} /> : source}
+        {diagram ? <DiagramView expand={live} ref={diagramRef} svg={diagram} /> : source}
       </div>
     </CopyableSnippet>
   );

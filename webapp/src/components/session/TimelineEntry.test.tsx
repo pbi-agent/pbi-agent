@@ -511,6 +511,23 @@ const visualMessage = (content: string): Extract<TimelineItem, { kind: "message"
   kind: "message", role: "assistant", itemId: "answer", markdown: true, content,
 });
 
+it("holds Mermaid behind a skeleton until a real closing fence and SVG are ready", async () => {
+  const open = "```mermaid\ngraph TD\nA[Start] --> B[End]";
+  const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+  const { container, rerender } = renderTimelineEntry(preview(open), { streaming: true });
+  expect(screen.getByLabelText("Preparing diagram")).toBeVisible();
+  expect(container).not.toHaveTextContent("graph TD");
+  rerender(<TimelineEntry item={preview(open + "\n``")} streaming />);
+  expect(screen.getByLabelText("Preparing diagram")).toBeVisible();
+  rerender(<TimelineEntry item={preview(open + "\n```")} streaming />);
+  expect(screen.getByLabelText("Preparing diagram")).toBeVisible();
+  expect(container).not.toHaveTextContent("graph TD");
+  const svg = (await screen.findByText("Start")).closest("svg");
+  expect(svg).toBeInTheDocument();
+  rerender(<TimelineEntry item={visualMessage(open + "\n```\n\nDone")} />);
+  expect(screen.getByText("Start").closest("svg")).toBe(svg);
+});
+
 it("keeps citation links mounted and highlights code before its fence closes", async () => {
   const url = "https://example.com/";
   const evidence = { sources: new Map([[url, { url, title: "Documentation", snippet: "", domain: "example.com" }]]), files: new Set<string>() };
