@@ -11,6 +11,7 @@ import queue
 from collections.abc import Callable
 from ctypes import wintypes
 from dataclasses import dataclass, field
+from importlib import import_module
 from types import SimpleNamespace
 from typing import Any
 
@@ -42,6 +43,25 @@ class Win:
     scale: float = 1.0
     color: int = 0x40
     elements: list[Node] = field(default_factory=list)
+    # A field's text and its limit, or what a drop-down offers and shows.
+    text: str = ""
+    limit: int = 30_000
+    items: list[str] = field(default_factory=list)
+    chosen: int = -1
+    top: int = 0
+    number: int = 0
+    menu: list[MenuEntry] = field(default_factory=list)
+    menu_height: int = 0  # Above the part that the app draws.
+    disabled: bool = False
+
+
+@dataclass
+class MenuEntry:
+    label: str
+    command: int = 0
+    kind: int = 0
+    state: int = 0
+    inner: list[MenuEntry] = field(default_factory=list)
 
 
 @dataclass
@@ -49,6 +69,7 @@ class Program:
     path: str
     description: str = ""
     elevated: bool = False
+    store_id: str = ""
 
 
 class ComError(Exception):
@@ -59,7 +80,7 @@ class ComError(Exception):
 
 @dataclass
 class Node:
-    """An interface element. ``patterns`` maps the ID to an outcome."""
+    """An interface element. ``patterns`` maps the ID to an outcome or object."""
 
     kind: int
     name: str
@@ -71,12 +92,26 @@ class Node:
     toggled: int = 2
     password: bool = False
     offscreen: bool = False
-    patterns: dict[int, Callable[[], None]] = field(default_factory=dict)
+    patterns: dict[int, Any] = field(default_factory=dict)
+    # What a drop-down lists right now.
+    options: list[Node] = field(default_factory=list)
     gone: bool = False
+    # The control's own window, the element around it, and who describes it.
+    CurrentNativeWindowHandle: int = 0
+    parent: Any = None
+    CurrentFrameworkId: str = ""
+    aria: str = ""
+    child: Any = None
+    following: Any = None
+
+    def GetCurrentPropertyValue(self, property_id: int) -> str:
+        assert property_id == 30102
+        return self.aria
 
     def GetCachedPropertyValue(self, property_id: int) -> Any:
         return {
             30001: self.rect,
+            30020: self.CurrentNativeWindowHandle,
             30003: self.kind,
             30005: self.name,
             30008: self.focused,
@@ -86,6 +121,8 @@ class Node:
             30045: self.value,
             30079: self.selected,
             30086: self.toggled,
+            30043: 10002 in self.patterns,
+            30046: getattr(self.patterns.get(10002), "CurrentIsReadOnly", False),
         }[property_id]
 
     def BuildUpdatedCache(self, _cache: Any) -> Node:
@@ -93,13 +130,34 @@ class Node:
             raise ComError(-2147220991)  # Element not available.
         return self
 
+    def FindAllBuildCache(self, scope: int, condition: str, _cache: Any) -> Any:
+        assert (scope, condition) == (4, "controls")
+        return SimpleNamespace(
+            Length=len(self.options), GetElement=self.options.__getitem__
+        )
+
     def GetCurrentPattern(self, pattern: int) -> Any:
         act = self.patterns.get(pattern)
         if act is None:
             return None
-        names = ("Invoke", "Toggle", "Select", "Expand", "ScrollIntoView")
-        typed = SimpleNamespace(**dict.fromkeys(names, act))
+        names = ("Invoke", "Toggle", "Select", "Expand", "Collapse")
+        names += ("ScrollIntoView", "Realize")
+        typed = SimpleNamespace(**dict.fromkeys(names, act)) if callable(act) else act
         return SimpleNamespace(QueryInterface=lambda _interface: typed)
+
+
+@dataclass
+class Value:
+    """The value of a field or slider, as UI Automation offers it."""
+
+    CurrentValue: Any
+    CurrentIsReadOnly: bool = False
+    CurrentMinimum: float = 0
+    CurrentMaximum: float = 100
+    accept: Callable[[Any], Any] = lambda value: value
+
+    def SetValue(self, value: Any) -> None:
+        self.CurrentValue = self.accept(value)
 
 
 class Function:
@@ -140,6 +198,11 @@ class FakeWindows:
         self.foreground = 0
         self.cursor = (500, 500)
         self.desktop_name = "Default"
+        self.locked = True  # Counts while another desktop is shown.
+        self.menus: dict[int, list[MenuEntry]] = {}
+        # Whether programs may come forward, as asked, oldest first.
+        self.front_locks: list[int] = []
+        self.on_menu: Callable[[], None] = lambda: None
         self.runs_elevated = False
         self.swapped_buttons = 0
         self.focus: dict[int, int] = {}
@@ -151,6 +214,7 @@ class FakeWindows:
         # How many events each SendInput call carried.
         self.batches: list[int] = []
         self.on_key: Callable[[], None] = lambda: None
+        self.on_click: Callable[[], None] = lambda: None
         # Time in milliseconds, and who used the mouse or keyboard last.
         self.now = 100_000
         self.last_input = 0
@@ -260,10 +324,10 @@ class FakeWindows:
 
     def GetWindow(self, hwnd: int, relation: int) -> int:
         assert relation == 4
-        return self.find(hwnd).owner
+        return self.find(hwnd).owner if self.IsWindow(hwnd) else 0
 
     def GetWindowLongW(self, hwnd: int, index: int) -> int:
-        assert index == -20
+        assert index in {-20, -16}
         return self.find(hwnd).style
 
     def GetWindowRect(self, hwnd: int, ref: Any) -> int:
@@ -280,6 +344,13 @@ class FakeWindows:
                 (window.rect.height + 2 * edge) / scale,
             ),
         )
+        return 1
+
+    def GetClientRect(self, hwnd: int, ref: Any) -> int:
+        window, scale = self.find(hwnd), self._scale()
+        height = window.rect.height - window.menu_height
+        part = Rect(0, 0, window.rect.width / scale, height / scale)
+        self._write_rect(ref._obj, part)
         return 1
 
     def DwmGetWindowAttribute(
@@ -361,14 +432,14 @@ class FakeWindows:
         point, window = ref._obj, self.find(hwnd)
         scale = self._scale()
         point.x -= round(window.rect.x / scale)
-        point.y -= round(window.rect.y / scale)
+        point.y -= round((window.rect.y + window.menu_height) / scale)
         return 1
 
     def ChildWindowFromPointEx(self, hwnd: int, point: Any, flags: int) -> int:
         assert flags == 7
         parent, scale = self.find(hwnd), self._scale()
         x = parent.rect.x + point.x * scale
-        y = parent.rect.y + point.y * scale
+        y = parent.rect.y + parent.menu_height + point.y * scale
         for child in self.controls:
             if child.parent == hwnd and child.rect.contains(x, y):
                 return child.hwnd
@@ -384,6 +455,10 @@ class FakeWindows:
 
     def GetCurrentProcess(self) -> int:
         return 1
+
+    def GetApplicationUserModelId(self, pid: int, _size: Any, buffer: Any) -> int:
+        buffer.value = self.programs[pid].store_id
+        return 0 if buffer.value else 15700  # It is no Store app.
 
     def QueryFullProcessImageNameW(
         self, pid: int, _flags: int, buffer: Any, _size: Any
@@ -459,6 +534,56 @@ class FakeWindows:
         buffer.value = self.desktop_name
         return 1
 
+    def WTSQuerySessionInformationW(
+        self, _server: Any, session: int, kind: int, info: Any, size: Any
+    ) -> int:
+        assert (session, kind) == (0xFFFFFFFF, 25)
+        flags = 0 if self.locked else 1
+        # Numbers have other sizes outside Windows, so not laid out by hand.
+        win32 = import_module("pbi_agent.computer.windows.win32")
+        self._session = win32.SessionInfo(1, 0, 2, 0, flags)
+        info._obj.value = ctypes.addressof(self._session)
+        size._obj.value = ctypes.sizeof(self._session)
+        return 1
+
+    def WTSFreeMemory(self, _info: Any) -> None:
+        return None
+
+    def LockSetForegroundWindow(self, how: int) -> int:
+        assert how in {1, 2}
+        self.front_locks.append(how)
+        return int(self.agent_was_last)
+
+    # -- menus ---------------------------------------------------------------
+
+    def IsWindowEnabled(self, hwnd: int) -> int:
+        return int(not self.find(hwnd).disabled)
+
+    def _menu(self, entries: list[MenuEntry]) -> int:
+        handle = 7000 + id(entries) % 100_000
+        self.menus[handle] = entries
+        return handle
+
+    def GetMenu(self, hwnd: int) -> int:
+        entries = self.find(hwnd).menu
+        return self._menu(entries) if entries else 0
+
+    def GetMenuInfo(self, menu: int, ref: Any) -> int:
+        assert ref._obj.fMask == 0x10
+        return int(menu in self.menus)
+
+    def GetMenuItemCount(self, menu: int) -> int:
+        return len(self.menus[menu])
+
+    def GetMenuItemInfoW(self, menu: int, place: int, by_place: bool, ref: Any) -> int:
+        assert by_place
+        item, entry = ref._obj, self.menus[menu][place]
+        item.fType, item.fState, item.wID = entry.kind, entry.state, entry.command
+        item.hSubMenu = self._menu(entry.inner) if entry.inner else None
+        label = ctypes.create_unicode_buffer(entry.label)
+        ctypes.memmove(item.dwTypeData, label, ctypes.sizeof(label))
+        return 1
+
     def CloseDesktop(self, _desktop: int) -> int:
         return 1
 
@@ -486,10 +611,54 @@ class FakeWindows:
     def PostMessageW(self, hwnd: int, message: int, wparam: int, lparam: int) -> int:
         if not self.IsWindow(hwnd):
             return 0
-        self.posted.append((hwnd, message, wparam, lparam))
         control = self.find(hwnd)
+        if 0x0200 <= message <= 0x020E:  # Windows converts positions of the mouse.
+            place = (lparam & 0xFFFF, lparam >> 16)
+            x, y = (ctypes.c_short(part).value for part in place)
+            ratio = self._scale() / control.scale
+            low, high = (round(part * ratio) & 0xFFFF for part in (x, y))
+            lparam = high << 16 | low
+        self.posted.append((hwnd, message, wparam, lparam))
         if message == 0x0201 and control.kind == "Edit":
             self.focus[control.pid * 10] = hwnd
+        return 1
+
+    def GetParent(self, hwnd: int) -> int:
+        return self.find(hwnd).parent
+
+    def GetDlgCtrlID(self, hwnd: int) -> int:
+        return self.find(hwnd).number
+
+    def SendMessageTimeoutW(self, *arguments: Any) -> int:
+        """What controls of Windows itself do with a message."""
+        hwnd, message, wparam, lparam, flags, limit, answer = arguments
+        assert flags == 2 and limit > 0
+        control = self.find(hwnd)
+        if control.hung:
+            return 0
+        result = 0
+        if message == 0x000E:
+            result = len(control.text)
+        elif message == 0x000D:
+            shown = ctypes.create_unicode_buffer(control.text[: wparam - 1], wparam)
+            ctypes.memmove(lparam, shown, ctypes.sizeof(shown))
+        elif message == 0x00B1:
+            assert (wparam, lparam) == (0, -1)
+        elif message == 0x00C2:
+            control.text = ctypes.wstring_at(lparam)[: control.limit]
+        elif message in {0x0116, 0x0117}:
+            self.on_menu()
+        elif message == 0x0197:
+            control.top = wparam
+            self.on_menu()
+        elif message in {0x0158, 0x01A2}:
+            wanted = ctypes.wstring_at(lparam).casefold()
+            known = [item.casefold() for item in control.items]
+            result = known.index(wanted) if wanted in known else -1
+        else:
+            assert message == 0x014E, hex(message)
+            control.chosen = wparam
+        answer._obj.value = result
         return 1
 
     def VkKeyScanW(self, key: str) -> int:
@@ -533,6 +702,8 @@ class FakeWindows:
         names = {2: "down", 4: "up", 8: "right down", 16: "right up"}
         if name := names.get(mouse.dwFlags):
             self.mouse.append((name, *self.cursor))
+            if name == "up":
+                self.on_click()
         elif mouse.dwFlags in {0x0800, 0x1000}:
             turn = ctypes.c_int32(mouse.mouseData).value
             kind = "wheel" if mouse.dwFlags == 0x0800 else "wheel sideways"
@@ -644,6 +815,16 @@ class FakeWindows:
             )
         pixels.raw = b"".join(rows)
         return 1
+
+    def D3D11CreateDevice(self, *_arguments: Any) -> int:
+        raise OSError("There is no graphics card here.")
+
+    def CreateDirect3D11DeviceFromDXGIDevice(self, *_arguments: Any) -> int:
+        raise AssertionError
+
+    WindowsCreateString = WindowsDeleteString = RoGetActivationFactory = (
+        CreateDirect3D11DeviceFromDXGIDevice
+    )
 
     # -- GDI+ ----------------------------------------------------------------
 
@@ -764,6 +945,10 @@ class FakeWindows:
         return 1
 
 
+def _meets(node: Node, condition: Any) -> bool:
+    return condition == "controls" or condition(node)
+
+
 class Automation:
     """UI Automation as comtypes offers it."""
 
@@ -774,6 +959,21 @@ class Automation:
         self.AutoSetFocus = True
         # Queries until a browser starts to describe its page.
         self.page_after = 0
+        self.RawViewWalker = SimpleNamespace(
+            GetParentElement=lambda node: node.parent,
+            GetFirstChildElement=lambda node: node.child,
+        )
+        self.ControlViewWalker = SimpleNamespace(
+            GetFirstChildElementBuildCache=self._first,
+            GetNextSiblingElementBuildCache=self._next,
+        )
+        self._around: dict[int, list[Node]] = {}
+        # Elements read one by one, and conditions given for all at once.
+        self.steps = 0
+        self.asked: list[Any] = []
+        # Whether the app waits for a dialog of its own, or never runs out of items.
+        self.stuck = False
+        self.endless = False
 
     def CreateCacheRequest(self) -> Any:
         return SimpleNamespace(AddProperty=lambda _property: None)
@@ -781,22 +981,59 @@ class Automation:
     def CreateTrueCondition(self) -> str:
         return "anything"
 
-    def CreatePropertyCondition(self, property_id: int, value: int) -> int:
-        assert property_id == 30003
-        return value
+    def CreatePropertyCondition(self, property_id: int, value: Any) -> Any:
+        return lambda node: node.GetCachedPropertyValue(property_id) == value
+
+    def CreatePropertyConditionEx(self, property_id: int, value: str, how: int) -> Any:
+        assert how == 3  # Any case, any part.
+        wanted = value.casefold()
+        return lambda node: (
+            wanted in node.GetCachedPropertyValue(property_id).casefold()
+        )
+
+    def CreateAndCondition(self, one: Any, other: Any) -> Any:
+        return lambda node: _meets(node, one) and _meets(node, other)
+
+    def CreateOrCondition(self, one: Any, other: Any) -> Any:
+        return lambda node: _meets(node, one) or _meets(node, other)
+
+    def _first(self, origin: Any, _cache: Any) -> Any:
+        if self.stuck:
+            raise ComError(0x80131505 - (1 << 32))
+        self.steps += 1
+        inside = getattr(origin, "elements", None)
+        inside = origin.options if inside is None else inside
+        self._around[id(inside)] = inside
+        for index, node in enumerate(inside):
+            node.following = (id(inside), index + 1)
+        return inside[0] if inside else None
+
+    def _next(self, origin: Any, _cache: Any) -> Any:
+        self.steps += 1
+        if self.endless:
+            return origin
+        if origin.gone:
+            raise ComError(-2147220991)
+        key, index = origin.following
+        around = self._around[key]
+        return around[index] if index < len(around) else None
 
     def ElementFromHandle(self, hwnd: int) -> Any:
         elements = self._desktop.find(hwnd).elements
 
-        def find_all(scope: int, condition: str, _cache: Any) -> Any:
-            assert (scope, condition) == (4, "controls")
-            return SimpleNamespace(
-                Length=len(elements), GetElement=elements.__getitem__
-            )
+        def find_all(scope: int, condition: Any, _cache: Any) -> Any:
+            assert scope == 4
+            if self.stuck:
+                raise ComError(0x80131505 - (1 << 32))
+            self.asked.append(condition)
+            found = [node for node in elements if _meets(node, condition)]
+            return SimpleNamespace(Length=len(found), GetElement=found.__getitem__)
 
         def find_first(_scope: int, _condition: Any) -> Any:
             self.page_after -= 1
             child = object() if self.page_after < 0 else None
             return SimpleNamespace(FindFirst=lambda _scope, _condition: child)
 
-        return SimpleNamespace(FindAllBuildCache=find_all, FindFirst=find_first)
+        return SimpleNamespace(
+            FindAllBuildCache=find_all, FindFirst=find_first, elements=elements
+        )

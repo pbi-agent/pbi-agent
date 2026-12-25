@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from ctypes import byref
+from dataclasses import replace
 
 from pbi_agent.computer.driver import (
+    DISABLED,
     SWITCHED,
     App,
     Capture,
@@ -21,27 +24,37 @@ from pbi_agent.computer.driver import (
     Window,
 )
 from pbi_agent.computer.geometry import COVERED_NOTE, gaps, is_hidden, nearest_gap
-from pbi_agent.computer.windows import apps, capture, messages, win32
+from pbi_agent.computer.windows import apps, capture, controls, menus, messages, win32
 from pbi_agent.computer.windows.accessibility import Accessibility
+from pbi_agent.computer.windows.elements import NoAnswer
 from pbi_agent.computer.windows.input import ScreenInput
 from pbi_agent.computer.windows.stop_controls import StopControls
-from pbi_agent.computer.windows.win32 import user32
+from pbi_agent.computer.windows.win32 import user32, wtsapi32
 
 POLL_SECONDS = 0.1
 WINDOW_SECONDS = 25.0
 NAME_SECONDS = 2.0
+START_SECONDS = 0.5
 UNCOVER_SECONDS = 0.6
 QUIET_SECONDS = 0.7
 QUIET_WAIT_SECONDS = 5.0
 SWITCH_SECONDS = 1.0
 SETTLE_SECONDS = 0.15
+FOCUS_SECONDS = 1.0
 _SHOW_NO_ACTIVATE, _RESTORE = 4, 9
 _NO_SIZE, _NO_ORDER, _NO_ACTIVATE = 0x0001, 0x0004, 0x0010
 _PRIMARY = 1
+_MENU = "#32768"
 _READ_OBJECTS, _OBJECT_NAME = 0x0001, 2
+_THIS_SESSION, _SESSION_INFO, _UNLOCKED = 0xFFFF_FFFF, 25, 1
+_LOCK_FRONT, _UNLOCK_FRONT = 1, 2
 _ELEVATED = (
     "This app runs as administrator, so Windows does not let pbi-agent control it. "
     "Tell the user; do not try to work around it."
+)
+_SECURE_PROMPT = (
+    "Windows asks for permission on a screen of its own, which only the user can "
+    "answer. Ask the user to look at it; do not try to work around it."
 )
 _NEEDS_FRONT = (
     "This app only accepts that while it is in front, and full-screen control is "
@@ -64,6 +77,8 @@ class WindowsDriver:
         self._may_take_focus = False
         self._stop: Callable[[], bool] = lambda: False
         self._touched: set[int] = set()
+        # process -> the name it was asked for, which can be unlike its own
+        self._asked_as: dict[int, str] = {}
         self._prepared: set[int] = set()
         # window -> where it was and where it is now
         self._moved: dict[int, tuple[Rect, tuple[float, float]]] = {}
@@ -76,17 +91,11 @@ class WindowsDriver:
         return []  # Windows has none; administrator apps are refused one by one.
 
     def locked(self) -> bool:
-        desktop = user32.OpenInputDesktop(0, False, _READ_OBJECTS)
-        if not desktop:
-            return True
-        try:
-            name = ctypes.create_unicode_buffer(64)
-            user32.GetUserObjectInformationW(
-                desktop, _OBJECT_NAME, name, ctypes.sizeof(name), None
-            )
-            return name.value.casefold() != "default"
-        finally:
-            user32.CloseDesktop(desktop)
+        if _shows_desktop():
+            return False
+        if _is_unlocked():
+            raise DesktopError(_SECURE_PROMPT)
+        return True
 
     # -- batches -------------------------------------------------------------
 
@@ -136,7 +145,11 @@ class WindowsDriver:
     # -- targets -------------------------------------------------------------
 
     def apps(self) -> list[App]:
-        return apps.running_apps()
+        return [
+            replace(app, aliases=(*app.aliases, name)) if name else app
+            for app in apps.running_apps()
+            for name in [self._asked_as.get(app.pid)]
+        ]
 
     def windows(self, app: App) -> list[Window]:
         self._touched.add(app.pid)
@@ -195,8 +208,19 @@ class WindowsDriver:
 
         app = next(iter(find_apps(self.apps(), name)), None)
         if app is None:
-            app = self._launch(name)
-        elif not apps.app_windows(app):
+            app_id = apps.installed(name)
+            if not app_id:
+                raise DesktopError(
+                    f"No app named {name!r} is running or in the Start menu. "
+                    "list_apps shows the running ones."
+                )
+            running = (a for a in self.apps() if apps.store_id(a.pid) == app_id)
+            app = next(running, None)
+            if app is None:
+                with contextlib.nullcontext() if front else self._front_kept():
+                    app = self._launch(name, app_id)
+            self._asked_as[app.pid] = name
+        if not apps.app_windows(app):
             for hwnd in apps.minimized_windows(app)[:1]:
                 user32.ShowWindow(hwnd, _RESTORE if front else _SHOW_NO_ACTIVATE)
         self._touched.add(app.pid)
@@ -207,25 +231,33 @@ class WindowsDriver:
             self._bring_to_front(shown[0].id)
         return app
 
-    def _launch(self, name: str) -> App:
+    def _launch(self, name: str, app_id: str) -> App:
         """Start an app and wait for its window, which may use another name."""
         from pbi_agent.computer.engine import find_apps
 
         before = {item.id for item in apps.surfaces()}
-        if not apps.open_installed(name):
-            raise DesktopError(
-                f"No app named {name!r} is running or in the Start menu. "
-                "list_apps shows the running ones."
-            )
+        apps.start(app_id)
         started = time.monotonic()
         while (waited := time.monotonic() - started) < WINDOW_SECONDS:
             running = self.apps()
             likely = find_apps(running, name) if waited < NAME_SECONDS else running
             for app in likely:
-                if any(window.id not in before for window in apps.app_windows(app)):
+                shown = {window.id for window in apps.app_windows(app)} - before
+                if any(map(apps.is_filled, shown)):
                     return app
             self._wait()
         raise DesktopError(f"{name} did not open a window in time.")
+
+    @contextlib.contextmanager
+    def _front_kept(self) -> Iterator[None]:
+        """Keep a starting app from coming forward. The user's next click ends it."""
+        self._screen.touch()  # Only the program of the last input may do this.
+        user32.LockSetForegroundWindow(_LOCK_FRONT)
+        try:
+            yield
+            time.sleep(START_SECONDS)
+        finally:
+            user32.LockSetForegroundWindow(_UNLOCK_FRONT)
 
     def _wait(self) -> None:
         if self._stop():
@@ -238,7 +270,7 @@ class WindowsDriver:
             return window
         self._prepared.add(window.id)
         covers = apps.covers(window)
-        if not is_hidden(window.rect, covers) or not apps.is_browser(window):
+        if not is_hidden(window.rect, covers) or not apps.is_browser(window.id):
             return window
         areas = [display.rect for display in self.displays()]
         move = nearest_gap(window.rect, covers, areas)
@@ -257,8 +289,18 @@ class WindowsDriver:
 
     # -- looking -------------------------------------------------------------
 
+    def area(self, target: Target) -> Rect:
+        area = target.rect
+        if isinstance(target, Window):
+            for popup in apps.popups(target):
+                area = area.union(popup.rect)
+        return area
+
     def capture(self, target: Target, *, hide: Callable[[Window], bool]) -> Capture:
-        self._return_front()
+        over = apps.popups(target) if isinstance(target, Window) else []
+        # A menu would close, and the next action may be to choose from it.
+        if not any(popup.kind == _MENU for popup in over):
+            self._return_front()
         if isinstance(target, Display):
             return self._capture_display(target, hide)
         shown = capture.capture_window(target.id, target.rect)
@@ -288,7 +330,7 @@ class WindowsDriver:
         if (
             isinstance(target, Window)
             and is_hidden(target.rect, apps.covers(target))
-            and apps.is_browser(target)
+            and apps.is_browser(target.id)
         ):
             return [COVERED_NOTE]
         return []
@@ -296,9 +338,10 @@ class WindowsDriver:
     # -- elements ------------------------------------------------------------
 
     def search(
-        self, window: Window, text: str, limit: int
+        self, window: Window, text: str, limit: int, *, menus: bool = True
     ) -> tuple[list[Element], bool]:
-        if apps.is_browser(window):
+        del menus  # Closed menus are not described.
+        if apps.is_browser(window.id):
             self._elements().wake_page(window.id, self._stop)
         hwnds = [window.id, *(popup.id for popup in apps.popups(window))]
         return self._elements().search(hwnds, text, limit, self._stop)
@@ -309,14 +352,35 @@ class WindowsDriver:
     def press(self, target: Target, element: Element) -> bool:
         self._refuse_elevated(target)
         if "disabled" in element.states:
-            raise DesktopError("That element is disabled.")
-        return self._elements().press(element)
+            raise DesktopError(DISABLED)
+        pressed = self._elements().press(element)
+        if pressed and self._borrowed is not None and element.role == "menu item":
+            self._screen.count_as_own()  # Windows picks it with real input.
+        return pressed
 
     def focus(self, target: Target, element: Element) -> bool:
         # Asking for focus would bring the window forward. A click does not.
         del target
         self._elements().scroll_into_view(element)
         return False
+
+    def set_value(self, target: Target, element: Element, text: str) -> bool:
+        self._refuse_elevated(target)
+        if "disabled" in element.states:
+            raise DesktopError(DISABLED)
+        return self._elements().set_value(element, text, self._stop)
+
+    def select_content(self, target: Target, element: Element) -> bool:
+        """Only for rich text in web pages; other fields are set without typing."""
+        if isinstance(target, Window):
+            self._borrow_front(target)  # An inactive window has no focus.
+        deadline = time.monotonic() + FOCUS_SECONDS
+        while not ((now := self.refresh(element)) and "focused" in now.states):
+            if time.monotonic() > deadline:
+                return False
+            self._wait()
+        self.key(target, ("ctrl",), "a")
+        return True
 
     def _elements(self) -> Accessibility:
         if self._accessibility is None:
@@ -343,10 +407,12 @@ class WindowsDriver:
         top = self._top_window(target, x, y)
         control = messages.control_at(top, x, y)
         plain = button == "left" and clicks == 1 and not modifiers
+        if plain and controls.press(control.hwnd):
+            return
         if control.takes_clicks:
             messages.click(control, button, clicks, modifiers)
             self._clicked[target.id] = control.hwnd
-        elif plain and self._elements().press_at(top, x, y):
+        elif plain and self._press_at(top, x, y):
             return
         elif button == "right":
             raise DesktopError(
@@ -356,6 +422,12 @@ class WindowsDriver:
         else:
             self._borrow_front(target, (x, y))
             self._screen.click(x, y, button, clicks, modifiers)
+
+    def _press_at(self, hwnd: int, x: float, y: float) -> bool:
+        try:
+            return self._elements().press_at(hwnd, x, y, self._stop)
+        except NoAnswer:
+            return False  # The real mouse still works.
 
     def move(self, target: Target, x: float, y: float) -> None:
         self._refuse_elevated(target, (x, y))
@@ -394,6 +466,11 @@ class WindowsDriver:
             if control:
                 messages.press(control, key)
                 return
+            # With the front borrowed, real keys keep the order. An open dialog
+            # would get them instead of the window.
+            in_background = self._borrowed is None and not apps.popups(target)
+            if in_background and menus.run(target.id, modifiers, key):
+                return
             self._borrow_front(target)
         self._screen.press(modifiers, key)
 
@@ -428,6 +505,8 @@ class WindowsDriver:
         return target.id
 
     def _keyboard_control(self, target: Window) -> int:
+        if self._borrowed is not None:
+            return 0  # Messages could overtake the real keys before them.
         return messages.keyboard_control(target.id, self._clicked.get(target.id, 0))
 
     def _refuse_elevated(
@@ -449,8 +528,9 @@ class WindowsDriver:
     def _borrow_front(self, target: Window, *places: tuple[float, float]) -> None:
         """Put the app in front between the user's own key presses.
 
-        It stays there while more input follows, until the next screenshot. The
-        real mouse is about to act at ``places``, so the app must show there.
+        It stays there while more input follows or a menu is open, until the next
+        screenshot. The real mouse is about to act at ``places``, so the app must
+        show there.
         """
         if self._borrowed is None:
             self._bring_forward(target)
@@ -499,6 +579,36 @@ class WindowsDriver:
         user32.SetForegroundWindow(hwnd)
 
 
+def _shows_desktop() -> bool:
+    """``False`` behind a lock screen or a permission prompt of Windows."""
+    desktop = user32.OpenInputDesktop(0, False, _READ_OBJECTS)
+    if not desktop:
+        return False
+    try:
+        name = ctypes.create_unicode_buffer(64)
+        user32.GetUserObjectInformationW(
+            desktop, _OBJECT_NAME, name, ctypes.sizeof(name), None
+        )
+        return name.value.casefold() == "default"
+    finally:
+        user32.CloseDesktop(desktop)
+
+
+def _is_unlocked() -> bool:
+    info, size = ctypes.c_void_p(), win32.DWORD()
+    if not wtsapi32.WTSQuerySessionInformationW(
+        None, _THIS_SESSION, _SESSION_INFO, byref(info), byref(size)
+    ):
+        return False
+    try:
+        if size.value < ctypes.sizeof(win32.SessionInfo) or not info.value:
+            return False
+        session = win32.SessionInfo.from_address(info.value)
+        return session.Level == 1 and session.SessionFlags == _UNLOCKED
+    finally:
+        wtsapi32.WTSFreeMemory(info)
+
+
 def _visible_parts(hide: Callable[[Window], bool]) -> list[Rect]:
     """Where windows that ``hide`` accepts can be seen."""
     parts: list[Rect] = []
@@ -515,14 +625,14 @@ def _visible_parts(hide: Callable[[Window], bool]) -> list[Rect]:
 def _shows(window: Window, place: tuple[float, float]) -> bool:
     """Whether a click at ``place`` reaches the window or a menu of it."""
     hwnd = _control_under(*place)
-    return win32.root_owner(hwnd) == window.id or win32.root(hwnd) in {
+    return win32.belongs_to(hwnd, window.id) or win32.root(hwnd) in {
         popup.id for popup in apps.popups(window)
     }
 
 
 def _is_in_front(window: Window) -> bool:
     """Also when one of its dialogs is."""
-    return win32.root_owner(user32.GetForegroundWindow() or 0) == window.id
+    return win32.belongs_to(user32.GetForegroundWindow() or 0, window.id)
 
 
 def _control_under(x: float, y: float) -> int:

@@ -95,14 +95,27 @@ class CallContext:
 
     def _target(self, page: Page) -> Node | Box | None:
         args = self._args
-        if args.ref is not None:
-            return page.tab.refs.get(args.ref)
-        if args.selector:
+        if args.ref is None and args.selector:
             return page.find(args.selector)
-        if args.x is not None and args.y is not None:
-            scale = page.tab.screenshot_scale
-            return Box(args.x / scale, args.y / scale)
-        return None
+        return self._place(page, args.ref, args.x, args.y)
+
+    def _destination(self, page: Page) -> Node | Box:
+        args = self._args
+        place = self._place(page, args.to_ref, args.to_x, args.to_y)
+        if place is None:
+            raise BrowserError('Action "drag" needs to_ref, or to_x and to_y.')
+        return place
+
+    @staticmethod
+    def _place(
+        page: Page, ref: int | None, x: float | None, y: float | None
+    ) -> Node | Box | None:
+        if ref is not None:
+            return page.tab.refs.get(ref)
+        if x is None or y is None:
+            return None
+        scale = page.tab.screenshot_scale
+        return Box(x / scale, y / scale)
 
     def _need_target(self, page: Page) -> Node | Box:
         target = self._target(page)

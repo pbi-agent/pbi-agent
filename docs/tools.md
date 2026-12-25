@@ -290,9 +290,9 @@ See and control desktop apps on macOS and Windows. It acts without asking, so re
   "intent": "Add milk to the list",
   "app": "Notes",
   "actions": [
-    {"type": "find", "text": "Shopping"},
-    {"type": "click", "x": 210, "y": 96},
-    {"type": "type", "text": "milk"}
+    {"type": "click", "name": "New Item"},
+    {"type": "set", "name": "Title", "text": "Milk"},
+    {"type": "wait", "text": "Saved"}
   ]
 }
 ```
@@ -302,14 +302,17 @@ See and control desktop apps on macOS and Windows. It acts without asking, so re
 | `screenshot`, `list_apps` | none |
 | `zoom` | `x`, `y`, `width`, `height` |
 | `find` | `text`; without it, all controls |
-| `click`, `double_click`, `triple_click`, `right_click` | `x` and `y`, or `ref` from `find`; optional `modifiers` |
+| `click`, `double_click`, `triple_click`, `right_click` | `x` and `y`, `ref` from `find`, or `name`; optional `modifiers` |
 | `move` | `x`, `y` |
 | `drag` | `x`, `y`, `to_x`, `to_y` |
-| `scroll` | `direction`, `amount` in pixels; optional `x` and `y`, or `ref` |
-| `type` | `text`; optional `ref` |
+| `scroll` | `direction`, `amount` in pixels; optional `x` and `y`, `ref` or `name` |
+| `type` | `text` to insert; optional `ref` or `name` |
+| `set` | `ref` or `name`, and `text`: the new content of a field, a drop-down option, or a number for a slider |
 | `key` | `keys`, such as `cmd+s`; optional `repeat` |
-| `wait` | `seconds`, up to 30 |
+| `wait` | `seconds`, up to 30; or `text` to wait for, with `gone` until it disappears |
 | `open_app` | app name in `text`; full screen only |
+
+A `name` is the full name of an element, ignoring upper and lower case. It is looked up when the action runs, for up to three seconds, so one call can open a dialog and fill it in. If several elements have the name, or none, the batch stops and lists candidates with a `ref`. `set` checks what the element shows afterwards and stops the batch if that is something else.
 
 Every call returns a new screenshot, also after a failure. Coordinates are pixels in the latest screenshot of the same app or display, whatever the display scaling. If a window or display has moved or changed size since, the action is refused and the new screenshot shows the current state. Text read from the screen reaches the model in a separate block marked as data.
 

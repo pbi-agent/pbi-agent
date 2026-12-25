@@ -53,6 +53,36 @@ _PAGE = """<!doctype html><title>Order</title><style>body {{ margin: 0 }}</style
 _FRAME = """<!doctype html><button onclick="this.textContent = 'Paid'">Pay</button>
 <input aria-label=Card>"""
 
+# One list the browser drags, one that follows the pointer, and a frame.
+_DRAG_PAGE = """<!doctype html><title>Board</title><style>
+body {{ margin: 0 }} .far {{ height: 500px }} section {{ height: 80px; width: 200px }}
+</style><div class=far></div>
+<div role=button id=card draggable=true tabindex=0>Card</div>
+<section role=group aria-label=Done tabindex=0 id=done>Done</section>
+<div role=slider id=knob aria-label=Knob tabindex=0
+  style="position: absolute; left: 300px; top: 20px; width: 40px; height: 40px"></div>
+<iframe title=Frame src="http://localhost:{port}/dragframe"
+  style="position: absolute; left: 500px; top: 100px"></iframe>
+<script>
+const log = [];
+for (const type of ['dragstart', 'dragenter', 'drop', 'dragend', 'click', 'mouseup'])
+  document.addEventListener(type, (e) => log.push(type + ':' + e.target.id));
+card.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', 'card'));
+done.addEventListener('dragover', (e) => e.preventDefault());
+done.addEventListener('drop', (e) => {{
+  e.preventDefault(); done.append(e.dataTransfer.getData('text/plain')); }});
+knob.addEventListener('pointerdown', (e) => {{
+  knob.setPointerCapture(e.pointerId);
+  knob.onpointermove = (m) => {{
+    if (m.buttons === 1) knob.style.left = m.clientX - 20 + 'px'; }};
+  knob.onpointerup = () => {{ knob.onpointermove = null; }}; }});
+</script>"""
+_DRAG_FRAME = """<!doctype html><div role=button tabindex=0 draggable=true id=a>Inner</div>
+<div role=button tabindex=0 id=b style="margin-top: 40px">Bin</div><script>
+b.ondragover = (e) => e.preventDefault();
+b.ondrop = () => { b.textContent = 'Dropped'; };
+</script>"""
+
 
 _NARROW = '{"width": 500, "height": 300, "deviceScaleFactor": 1, "mobile": false}'
 
@@ -60,7 +90,12 @@ _NARROW = '{"width": 500, "height": 300, "deviceScaleFactor": 1, "mobile": false
 class _Pages(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         port = self.server.server_address[1]
-        body = (_FRAME if self.path == "/frame" else _PAGE.format(port=port)).encode()
+        pages = {
+            "/frame": _FRAME,
+            "/drag": _DRAG_PAGE.format(port=port),
+            "/dragframe": _DRAG_FRAME,
+        }
+        body = pages.get(self.path, _PAGE.format(port=port)).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -167,6 +202,23 @@ def test_forms_frames_shadow_dom_and_dialogs(live: Live) -> None:
     assert "Sure?" in live.text("click", ref=live.ref("button: Ask"))
     live.use("dialog", accept=True)
     assert live.text("js", code="document.title") == "confirmed"
+
+
+def test_drags_reach_pages_however_they_listen(live: Live) -> None:
+    live.use("open", url=f"{live.url}drag")
+    knob, done = live.ref("slider: Knob"), live.ref("group: Done")
+    live.use("drag", ref=knob, to_x=160, to_y=40)
+    live.use("drag", ref=live.ref("button: Card"), to_ref=done)
+    assert "drop:done dragend:card" in live.text("js", code="log.join(' ')")
+    assert live.text("js", code="[knob.style.left, done.textContent]") == (
+        '["140px","Donecard"]'
+    )
+    live.use("drag", ref=live.ref("button: Inner"), to_ref=live.ref("button: Bin"))
+    assert "button: Dropped" in live.text("snapshot")
+    # The tab works on as before.
+    live.use("js", code="log.length = 0")
+    live.use("click", ref=live.ref("button: Card"))
+    assert live.text("js", code="log.join(' ')") == "mouseup:card click:card"
 
 
 def test_failing_scripts_run_once(live: Live) -> None:

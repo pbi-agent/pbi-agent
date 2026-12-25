@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Any
 
 from pbi_agent.browser import keys, scripts
 from pbi_agent.browser.browser import Browser
 from pbi_agent.browser.cdp import BrowserError, CDPError
+from pbi_agent.browser.drag import Drag
 from pbi_agent.browser.page_session import (
     CALL_TIMEOUT_SECONDS,
     POLL_SECONDS,
@@ -40,16 +41,31 @@ class Page(PageView):
             # Styled checkboxes and native options have no area to click.
             self.run_on(target, scripts.ACTIVATE)
             return
-        self._mouse("mouseMoved", self.pointer)
+        self.mouse("mouseMoved", self.pointer)
         with self._no_file_dialog():
             for number in range(1, count + 1):
-                self._mouse("mousePressed", self.pointer, button, number)
-                self._mouse("mouseReleased", self.pointer, button, number)
+                self.mouse("mousePressed", self.pointer, button, number)
+                self.mouse("mouseReleased", self.pointer, button, number)
 
     def hover(self, target: Node | Box) -> None:
         if self._aim(target) is None:
             raise BrowserError("That element has no visible area to point at.")
-        self._mouse("mouseMoved", self.pointer)
+        self.mouse("mouseMoved", self.pointer)
+
+    def drag(self, source: Node | Box, target: Node | Box) -> None:
+        """Drag with the mouse, also what the page hands to the system to drag."""
+        if isinstance(target, Node):
+            self._visible_box(target)  # Scrolls there; the source counts more.
+        start = self._aim(source)
+        if start is None:
+            raise BrowserError("That element has no visible area to drag.")
+        end = self._drop_box(target) if isinstance(target, Node) else target
+        sessions = {self._session_id()}
+        if isinstance(source, Node):
+            sessions.add(source.session_id)
+        self._wait_until_drawn()
+        Drag(self, self._browser, sessions).run(start, end)
+        self.pointer = end
 
     def scroll(self, target: Node | Box | None, dx: float, dy: float) -> None:
         """Turn the wheel over a target, or over the middle of the page."""
@@ -61,7 +77,7 @@ class Page(PageView):
             view = self.call("Page.getLayoutMetrics")["cssVisualViewport"]
             self.pointer = Box(0, 0, view["clientWidth"], view["clientHeight"])
         if dx or dy:
-            self._mouse("mouseWheel", self.pointer, deltaX=dx, deltaY=dy)
+            self.mouse("mouseWheel", self.pointer, deltaX=dx, deltaY=dy)
 
     def type_text(self, text: str, target: Node | Box | None) -> str | None:
         """Type at the caret, or replace the content of a field.
@@ -143,12 +159,14 @@ class Page(PageView):
         for event in events:
             self.call("Input.dispatchKeyEvent", event)
 
-    def _mouse(
+    def mouse(
         self,
         kind: str,
         box: Box | None,
         button: str = "none",
         count: int = 0,
+        *,
+        held: bool = False,
         **extra: float,
     ) -> None:
         x, y = box.center if box else (0, 0)
@@ -159,7 +177,7 @@ class Page(PageView):
                 "x": x,
                 "y": y,
                 "button": button,
-                "buttons": _BUTTONS[button] if kind == "mousePressed" else 0,
+                "buttons": _BUTTONS[button] if held or kind == "mousePressed" else 0,
                 "clickCount": count,
                 **extra,
             },
@@ -188,13 +206,48 @@ class Page(PageView):
 
     def _aim(self, target: Node | Box) -> Box | None:
         """Point at a target, making sure nothing else would take the click."""
+        # Only pages with frames that another process draws need to wait.
+        before = self._place_before(target) if self.tab.frames else None
         box = self._visible_box(target) if isinstance(target, Node) else target
         self.pointer = box
         if box is not None and isinstance(target, Node):
             problem = self.run_on(target, scripts.CLICK_PROBLEM)
             if problem:
                 raise BrowserError(f"{target.label} {problem}.")
+        if self.tab.frames and before != box:
+            self._wait_until_drawn()
         self.before_input()
+        return box
+
+    def _place_before(self, target: Node | Box) -> Box | None:
+        """Where an element is before it is scrolled into view."""
+        if not isinstance(target, Node):
+            return target
+        with suppress(CDPError):
+            return self._measure(target)
+        return None
+
+    def _wait_until_drawn(self) -> None:
+        """Chrome finds the frame under the mouse in the last picture it drew.
+
+        After scrolling, that is an old one for a while: tabs in the background
+        are drawn only once a second.
+        """
+        self.call(
+            "Runtime.evaluate", {"expression": scripts.DRAWN, "awaitPromise": True}
+        )
+
+    def _drop_box(self, node: Node) -> Box:
+        """Where to let go, without scrolling the source away again."""
+        box = self._measure(node)
+        if min(box.width, box.height) < _MIN_CLICK_SIZE:
+            raise BrowserError(
+                f"{node.label} is not on screen together with what to drag. Scroll "
+                "so that both show and use x,y, or drag in two steps."
+            )
+        problem = self.run_on(node, scripts.CLICK_PROBLEM)
+        if problem:
+            raise BrowserError(f"{node.label} {problem}.")
         return box
 
     def _visible_box(self, node: Node) -> Box | None:

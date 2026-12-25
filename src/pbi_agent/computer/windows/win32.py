@@ -56,6 +56,9 @@ kernel32 = _WinDLL("kernel32", use_last_error=True)
 advapi32 = _WinDLL("advapi32", use_last_error=True)
 dwmapi = _WinDLL("dwmapi")
 version = _WinDLL("version")
+wtsapi32 = _WinDLL("wtsapi32")
+d3d11 = _WinDLL("d3d11")
+combase = _WinDLL("combase")
 
 EnumWindowsProc = WINFUNCTYPE(BOOL, HWND, LPARAM)
 EnumMonitorsProc = WINFUNCTYPE(BOOL, HANDLE, HANDLE, POINTER(RECT), LPARAM)
@@ -162,7 +165,49 @@ class WindowClass(Structure):
     ]
 
 
+class MenuInfo(Structure):
+    _fields_ = [
+        ("cbSize", DWORD),
+        ("fMask", DWORD),
+        ("dwStyle", DWORD),
+        ("cyMax", UINT),
+        ("hbrBack", HANDLE),
+        ("dwContextHelpID", DWORD),
+        ("dwMenuData", c_size_t),
+    ]
+
+
+class MenuItemInfo(Structure):
+    _fields_ = [
+        ("cbSize", UINT),
+        ("fMask", UINT),
+        ("fType", UINT),
+        ("fState", UINT),
+        ("wID", UINT),
+        ("hSubMenu", HANDLE),
+        ("hbmpChecked", HANDLE),
+        ("hbmpUnchecked", HANDLE),
+        ("dwItemData", c_size_t),
+        ("dwTypeData", c_void_p),
+        ("cch", UINT),
+        ("hbmpItem", HANDLE),
+    ]
+
+
+class SessionInfo(Structure):
+    """The start of WTSINFOEXW, which goes on with names and times."""
+
+    _fields_ = [
+        ("Level", DWORD),
+        ("_padding", DWORD),
+        ("SessionId", DWORD),
+        ("SessionState", c_int),
+        ("SessionFlags", LONG),
+    ]
+
+
 _ROOT, _ROOT_OWNER = 2, 3  # GetAncestor
+_OWNER = 4  # GetWindow
 
 
 def _declare(library: Any, name: str, result: Any, *arguments: Any) -> None:
@@ -189,10 +234,12 @@ for _name, _result, _arguments in (
     ("GetWindow", HWND, (HWND, UINT)),
     ("GetWindowLongW", LONG, (HWND, c_int)),
     ("GetWindowRect", BOOL, (HWND, POINTER(RECT))),
+    ("GetClientRect", BOOL, (HWND, POINTER(RECT))),
     ("SetWindowPos", BOOL, (HWND, HWND, c_int, c_int, c_int, c_int, UINT)),
     ("ShowWindow", BOOL, (HWND, c_int)),
     ("GetForegroundWindow", HWND, ()),
     ("SetForegroundWindow", BOOL, (HWND,)),
+    ("LockSetForegroundWindow", BOOL, (UINT,)),
     ("GetCursorPos", BOOL, (POINTER(POINT),)),
     ("SetCursorPos", BOOL, (c_int, c_int)),
     ("WindowFromPoint", HWND, (POINT,)),
@@ -205,6 +252,18 @@ for _name, _result, _arguments in (
     ("SendInput", UINT, (UINT, POINTER(Input), c_int)),
     ("PostMessageW", BOOL, (HWND, UINT, WPARAM, LPARAM)),
     ("SendMessageW", c_ssize_t, (HWND, UINT, WPARAM, LPARAM)),
+    (
+        "SendMessageTimeoutW",
+        c_ssize_t,
+        (HWND, UINT, WPARAM, LPARAM, UINT, UINT, POINTER(c_ssize_t)),
+    ),
+    ("GetParent", HWND, (HWND,)),
+    ("GetDlgCtrlID", c_int, (HWND,)),
+    ("IsWindowEnabled", BOOL, (HWND,)),
+    ("GetMenu", HANDLE, (HWND,)),
+    ("GetMenuInfo", BOOL, (HANDLE, POINTER(MenuInfo))),
+    ("GetMenuItemCount", c_int, (HANDLE,)),
+    ("GetMenuItemInfoW", BOOL, (HANDLE, UINT, BOOL, POINTER(MenuItemInfo))),
     ("VkKeyScanW", SHORT, (ctypes.c_wchar,)),
     ("MapVirtualKeyW", UINT, (UINT, UINT)),
     ("GetSystemMetrics", c_int, (c_int,)),
@@ -257,6 +316,7 @@ for _name, _result, _arguments in (
     ("OpenProcess", HANDLE, (DWORD, BOOL, DWORD)),
     ("CloseHandle", BOOL, (HANDLE,)),
     ("QueryFullProcessImageNameW", BOOL, (HANDLE, DWORD, LPWSTR, POINTER(DWORD))),
+    ("GetApplicationUserModelId", LONG, (HANDLE, POINTER(UINT), LPWSTR)),
     ("GetCurrentProcess", HANDLE, ()),
     ("GetCurrentThreadId", DWORD, ()),
     ("GetTickCount", DWORD, ()),
@@ -271,6 +331,24 @@ _declare(
     *(BOOL, HANDLE, c_int, c_void_p, DWORD, POINTER(DWORD)),
 )
 _declare(dwmapi, "DwmGetWindowAttribute", LONG, HWND, DWORD, c_void_p, DWORD)
+_declare(
+    wtsapi32,
+    "WTSQuerySessionInformationW",
+    *(BOOL, HANDLE, DWORD, c_int, POINTER(c_void_p), POINTER(DWORD)),
+)
+_declare(wtsapi32, "WTSFreeMemory", None, c_void_p)
+_declare(
+    d3d11,
+    "D3D11CreateDevice",
+    *(ctypes.HRESULT, c_void_p, c_int, HANDLE, UINT, c_void_p, UINT, UINT),
+    *(c_void_p, c_void_p, c_void_p),
+)
+_declare(
+    d3d11, "CreateDirect3D11DeviceFromDXGIDevice", ctypes.HRESULT, c_void_p, c_void_p
+)
+_declare(combase, "WindowsCreateString", ctypes.HRESULT, LPCWSTR, DWORD, c_void_p)
+_declare(combase, "WindowsDeleteString", ctypes.HRESULT, HANDLE)
+_declare(combase, "RoGetActivationFactory", ctypes.HRESULT, HANDLE, c_void_p, c_void_p)
 _declare(version, "GetFileVersionInfoSizeW", DWORD, LPCWSTR, c_void_p)
 _declare(version, "GetFileVersionInfoW", BOOL, LPCWSTR, DWORD, DWORD, c_void_p)
 _declare(
@@ -310,6 +388,14 @@ def find_child(hwnd: int, kind: str) -> int:
 def root_owner(hwnd: int) -> int:
     """The main window behind a control, menu or dialog, or 0."""
     return (user32.GetAncestor(hwnd, _ROOT_OWNER) or 0) if hwnd else 0
+
+
+def belongs_to(hwnd: int, window: int) -> bool:
+    """Whether it is part of ``window``, or of a dialog or menu that this owns."""
+    top = root(hwnd)
+    while top and top != window:  # GetAncestor knows only owners of popups.
+        top = root(user32.GetWindow(top, _OWNER) or 0)
+    return bool(top)
 
 
 def root(hwnd: int) -> int:

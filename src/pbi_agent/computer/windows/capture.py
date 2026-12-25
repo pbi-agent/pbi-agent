@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from pbi_agent.computer.driver import DesktopError, Rect
-from pbi_agent.computer.windows import win32
+from pbi_agent.computer.windows import composed, win32
 from pbi_agent.computer.windows.win32 import gdi32, gdiplus, user32
 
 JPEG_QUALITY = 85
@@ -103,6 +103,12 @@ class Bitmap:
             for x in range(columns)
         )
 
+    def is_black(self) -> bool:
+        if any(self.thumbnail()):  # Nearly always, and much faster.
+            return False
+        size = self.width * self.height
+        return all(self._pixels[color::4].count(0) == size for color in range(3))
+
     def paste(self, other: Bitmap) -> None:
         """Draw ``other`` at its own place, cut at the edges."""
         self._copy(other.rect, other)
@@ -145,6 +151,11 @@ def capture_window(hwnd: int, frame: Rect) -> Bitmap:
     # Windows also has invisible borders around a window for resizing it.
     shown = Bitmap.blank(frame)
     shown.paste(bitmap)
+    if shown.is_black() and (picture := composed.window_pixels(hwnd)):
+        width, height, pixels = picture
+        whole = (width, height) == (bitmap.width, bitmap.height)
+        corner = outer if whole else frame
+        shown.paste(Bitmap(Rect(corner.x, corner.y, width, height), pixels))
     return shown
 
 

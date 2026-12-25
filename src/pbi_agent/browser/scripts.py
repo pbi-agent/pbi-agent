@@ -26,6 +26,12 @@ CLICK_PROBLEM = """function () {
   return `is covered by ${cover}. Close or move that first, or click by x,y`;
 }"""
 
+# Resolves once the page is drawn as it is now. Hidden pages may never draw.
+DRAWN = """new Promise((done) => {
+  requestAnimationFrame(() => requestAnimationFrame(done));
+  setTimeout(done, 3000);
+}).then(() => true)"""
+
 # this: element without a clickable area.
 ACTIVATE = """function () {
   if (this.localName !== 'option') return this.click();

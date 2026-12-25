@@ -379,3 +379,38 @@ def test_keys_that_need_altgr_ask_for_the_type_action(pc: Pc) -> None:
     pc.run({"type": "type", "text": "#\n"})
     assert pc.desktop.typed == [(1, "#")]
     assert pc.desktop.keys[0][1] == 0x0D
+
+
+def test_clicks_count_in_the_units_of_an_enlarged_app(pc: Pc) -> None:
+    window = Win(10, "Old", Rect(100, 100, 500, 400), "Old", pid=10, scale=1.25)
+    pc.desktop.add(window, program=Program(r"C:\Old\old.exe", "Old"))
+    pc.run({"type": "screenshot"}, app="Old")
+
+    pc.run({"type": "click", "x": 200, "y": 250}, app="Old")
+
+    place = 200 << 16 | 160
+    assert pc.desktop.messages(10)[-2:] == [(0x0201, 1, place), (0x0202, 0, place)]
+
+
+@pytest.mark.parametrize("described", [True, False])
+def test_tk_gets_the_real_mouse_and_keyboard(pc: Pc, described: bool) -> None:
+    """Its buttons are buttons of Windows, but do not act like them."""
+    window = Win(10, "TkTopLevel", Rect(100, 100, 400, 300), "Tool", pid=10)
+    pc.desktop.add(window, program=Program(r"C:\Py\python.exe", "python"))
+    pc.desktop.controls.append(
+        Win(11, "Button", Rect(120, 150, 80, 30), pid=10, parent=10)
+    )
+    if described:
+        button = Node(50000, "", (120, 150, 80, 30), CurrentNativeWindowHandle=11)
+        button.patterns = {10000: lambda: pytest.fail("Tk does not hear this.")}
+        window.elements = [button]
+    pc.run({"type": "screenshot"}, app="python")
+
+    result = pc.run(
+        {"type": "click", "x": 40, "y": 65}, {"type": "type", "text": "a"}, app="python"
+    )
+
+    assert "error" not in result
+    assert pc.desktop.mouse == [("down", 140, 165), ("up", 140, 165)]
+    assert pc.desktop.typed
+    assert pc.desktop.messages(11) == []

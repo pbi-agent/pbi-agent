@@ -8,6 +8,25 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 SWITCHED = "Another app came to the front, so the rest was not typed."
+DISABLED = "That element is disabled."
+NO_OPTION = "It has no such option. Click it to see what it offers."
+NOT_SETTABLE = "That element has no value to set. Click it or use keys instead."
+READ_ONLY = "That element is read-only."
+OTHER_VALUE = (
+    "It shows something else than the value it was given, perhaps because the app "
+    "changed it. Look at the new screenshot."
+)
+ONE_LINE = (
+    "This field takes only real typing, where Enter may send it and Tab leaves it. "
+    "So give set one line without tabs, not even at its end. For a further line, "
+    "use the keys shift+enter and then type."
+)
+NO_FOCUS = (
+    "That field did not take the focus, so nothing was typed. Click it first, or use "
+    "full screen."
+)
+# Longer names and values are cut.
+MAX_VALUE_CHARS = 200
 
 
 class DesktopError(Exception):
@@ -106,6 +125,8 @@ class Element:
     states: tuple[str, ...]
     rect: Rect | None
     handle: Any
+    # A control, not a label or a container.
+    interactive: bool = False
 
 
 class Capture(Protocol):
@@ -128,7 +149,10 @@ class Driver(Protocol):
     def missing_permissions(self) -> list[str]: ...
 
     def locked(self) -> bool:
-        """Whether the desktop is behind a lock screen or another user's session."""
+        """Whether the desktop is behind a lock screen or another user's session.
+
+        Raises when something else covers it, such as a permission prompt.
+        """
         ...
 
     def apps(self) -> list[App]: ...
@@ -145,6 +169,10 @@ class Driver(Protocol):
 
     def current(self, target: Target) -> Target | None:
         """The same target as it is now, or ``None`` when it is gone."""
+        ...
+
+    def area(self, target: Target) -> Rect:
+        """The target with its menus and dialogs, which can be larger than it."""
         ...
 
     def prepare(self, window: Window) -> Window:
@@ -176,9 +204,12 @@ class Driver(Protocol):
     def is_privacy_settings(self, window: Window) -> bool: ...
 
     def search(
-        self, window: Window, text: str, limit: int
+        self, window: Window, text: str, limit: int, *, menus: bool = True
     ) -> tuple[list[Element], bool]:
-        """Matching elements and whether the search was cut short."""
+        """Matching elements and whether the search was cut short.
+
+        Without ``menus``, commands inside closed menus do not count.
+        """
         ...
 
     def refresh(self, element: Element) -> Element | None: ...
@@ -188,6 +219,17 @@ class Driver(Protocol):
         ...
 
     def focus(self, target: Target, element: Element) -> bool: ...
+
+    def set_value(self, target: Target, element: Element, text: str) -> bool:
+        """Set a field, drop-down or slider and make sure it took the value.
+
+        ``False`` when its content has to be replaced by typing instead.
+        """
+        ...
+
+    def select_content(self, target: Target, element: Element) -> bool:
+        """Select all text of a field. ``False`` when it does not have the focus."""
+        ...
 
     def click(
         self,

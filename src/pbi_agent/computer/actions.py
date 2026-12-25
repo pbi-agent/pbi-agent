@@ -9,6 +9,7 @@ from typing import Any
 MAX_ACTIONS = 50
 MAX_TEXT_CHARS = 10_000
 MAX_WAIT_SECONDS = 30.0
+TEXT_WAIT_SECONDS = 10.0
 MAX_KEY_REPEAT = 50
 MAX_SCROLL_PIXELS = 10_000
 DEFAULT_SCROLL_PIXELS = 400
@@ -29,6 +30,7 @@ ACTION_TYPES = (
     "drag",
     "scroll",
     "type",
+    "set",
     "key",
     "wait",
     "open_app",
@@ -97,6 +99,8 @@ class Action:
     to: Point | None = None
     size: Point = (0.0, 0.0)
     ref: str = ""
+    # A control to look for when the action runs, not before.
+    name: str = ""
     text: str = ""
     key: str = ""
     modifiers: tuple[str, ...] = ()
@@ -104,6 +108,7 @@ class Action:
     amount: float = DEFAULT_SCROLL_PIXELS
     seconds: float = 1.0
     repeat: int = 1
+    gone: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,11 +155,11 @@ def _parse_action(raw: object, index: int) -> Action:
 
 
 def _parse_click(kind: str, raw: dict[str, Any], label: str) -> Action:
-    at, ref = _place(raw, label)
-    if at is None and not ref:
-        raise InvalidRequest(f"{label}: needs x and y, or a ref from find.")
+    at, ref, name = _place(raw, label)
+    if at is None and not ref and not name:
+        raise InvalidRequest(f"{label}: needs x and y, a ref from find, or a name.")
     modifiers = _modifiers(raw.get("modifiers"), label)
-    return Action(kind, at=at, ref=ref, modifiers=modifiers)
+    return Action(kind, at=at, ref=ref, name=name, modifiers=modifiers)
 
 
 def _parse_move(kind: str, raw: dict[str, Any], label: str) -> Action:
@@ -174,23 +179,29 @@ def _parse_zoom(kind: str, raw: dict[str, Any], label: str) -> Action:
 
 
 def _parse_scroll(kind: str, raw: dict[str, Any], label: str) -> Action:
-    at, ref = _place(raw, label)
+    at, ref, name = _place(raw, label)
     direction = raw.get("direction", "down")
     if direction not in DIRECTIONS:
         raise InvalidRequest(f"{label}: direction must be {', '.join(DIRECTIONS)}.")
     amount = _number(raw.get("amount", DEFAULT_SCROLL_PIXELS), f"{label}: amount")
     if not 0 < amount <= MAX_SCROLL_PIXELS:
         raise InvalidRequest(f"{label}: amount must be 1 to {MAX_SCROLL_PIXELS} px.")
-    return Action(kind, at=at, ref=ref, direction=direction, amount=amount)
+    return Action(kind, at=at, ref=ref, name=name, direction=direction, amount=amount)
 
 
 def _parse_type(kind: str, raw: dict[str, Any], label: str) -> Action:
-    text = raw.get("text")
-    if not isinstance(text, str) or not text:
+    text = _content(raw, label)
+    if not text:
         raise InvalidRequest(f"{label}: needs text.")
-    if len(text) > MAX_TEXT_CHARS:
-        raise InvalidRequest(f"{label}: at most {MAX_TEXT_CHARS} characters.")
-    return Action(kind, text=text, ref=_text(raw.get("ref"), f"{label}: ref"))
+    ref, name = _element(raw, label)
+    return Action(kind, text=text, ref=ref, name=name)
+
+
+def _parse_set(kind: str, raw: dict[str, Any], label: str) -> Action:
+    ref, name = _element(raw, label)
+    if not ref and not name:
+        raise InvalidRequest(f"{label}: needs a ref from find, or a name.")
+    return Action(kind, text=_content(raw, label), ref=ref, name=name)
 
 
 def _parse_key(kind: str, raw: dict[str, Any], label: str) -> Action:
@@ -202,10 +213,16 @@ def _parse_key(kind: str, raw: dict[str, Any], label: str) -> Action:
 
 
 def _parse_wait(kind: str, raw: dict[str, Any], label: str) -> Action:
-    seconds = _number(raw.get("seconds", 1), f"{label}: seconds")
+    text, gone = _text(raw.get("text"), f"{label}: text"), raw.get("gone") or False
+    if not isinstance(gone, bool):
+        raise InvalidRequest(f"{label}: gone must be true or false.")
+    if gone and not text:
+        raise InvalidRequest(f"{label}: gone needs text.")
+    default = TEXT_WAIT_SECONDS if text else 1
+    seconds = _number(raw.get("seconds", default), f"{label}: seconds")
     if not 0 < seconds <= MAX_WAIT_SECONDS:
         raise InvalidRequest(f"{label}: seconds must be up to {MAX_WAIT_SECONDS:g}.")
-    return Action(kind, seconds=seconds)
+    return Action(kind, seconds=seconds, text=text, gone=gone)
 
 
 def _parse_find(kind: str, raw: dict[str, Any], label: str) -> Action:
@@ -226,6 +243,7 @@ _PARSERS: dict[str, Callable[[str, dict[str, Any], str], Action]] = {
     "zoom": _parse_zoom,
     "scroll": _parse_scroll,
     "type": _parse_type,
+    "set": _parse_set,
     "key": _parse_key,
     "wait": _parse_wait,
     "find": _parse_find,
@@ -276,12 +294,28 @@ def _modifiers(raw: object, label: str) -> tuple[str, ...]:
     return tuple(name for name in MODIFIERS if name in names)
 
 
-def _place(raw: dict[str, Any], label: str) -> tuple[Point | None, str]:
-    """Where to act: a ref wins, then x and y, else nowhere in particular."""
+def _place(raw: dict[str, Any], label: str) -> tuple[Point | None, str, str]:
+    """Where to act: an element wins, then x and y, else nowhere in particular."""
+    ref, name = _element(raw, label)
+    if ref or name or (raw.get("x") is None and raw.get("y") is None):
+        return None, ref, name
+    return _point(raw, "x", "y", label), "", ""
+
+
+def _element(raw: dict[str, Any], label: str) -> tuple[str, str]:
+    """A ref or else a name, never both: the ref is surer."""
     ref = _text(raw.get("ref"), f"{label}: ref")
-    if ref or (raw.get("x") is None and raw.get("y") is None):
-        return None, ref
-    return _point(raw, "x", "y", label), ""
+    return ref, "" if ref else _text(raw.get("name"), f"{label}: name")
+
+
+def _content(raw: dict[str, Any], label: str) -> str:
+    """Text for a field, spaces at its ends included."""
+    text = raw.get("text")
+    if not isinstance(text, str):
+        raise InvalidRequest(f"{label}: needs text.")
+    if len(text) > MAX_TEXT_CHARS:
+        raise InvalidRequest(f"{label}: at most {MAX_TEXT_CHARS} characters.")
+    return text
 
 
 def _point(raw: dict[str, Any], first: str, second: str, label: str) -> Point:

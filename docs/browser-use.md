@@ -54,6 +54,7 @@ Several calls in one turn run in order. If one fails, the rest are skipped, so a
 | `snapshot` | Read the outline. `query` returns only matching elements, `ref` one part of the page. |
 | `screenshot` | Look at the viewport, one element, or the `full` page. `path` also saves a PNG, JPEG or WebP. |
 | `click`, `hover`, `scroll`, `press` | Use the mouse and keyboard. Shortcuts look like `Mod+A`. |
+| `drag` | Drag an element or point to another one: cards, list items, sliders. Your own mouse is not used. |
 | `type` | Replace the content of a field, choose a drop-down option, or set a date. |
 | `upload` | Put workspace files into a file input. |
 | `wait` | Wait for text or a selector to appear, or to go away. |

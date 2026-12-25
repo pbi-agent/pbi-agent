@@ -56,6 +56,9 @@ class FakeDriver:
         self.gone: set[int] = set()
         self.pressable = True
         self.focusable = True
+        # Fields whose content has to be typed over, and what they hold.
+        self.typed_fields: set[str] = set()
+        self.selectable = True
         self.is_locked = False
         self.may_take_focus = False
         self.missing: list[str] = []
@@ -65,6 +68,7 @@ class FakeDriver:
         self.react: Callable[[str], None] = lambda action: None
         self.on_prepare: Callable[[], None] = lambda: None
         self.on_capture: Callable[[], None] = lambda: None
+        self.on_search: Callable[[], None] = lambda: None
 
     def missing_permissions(self) -> list[str]:
         return self.missing
@@ -131,11 +135,19 @@ class FakeDriver:
     def is_privacy_settings(self, window: Window) -> bool:
         return window.title in self.privacy_titles
 
+    def area(self, target: Target) -> Rect:
+        return target.rect
+
     def search(
-        self, window: Window, text: str, limit: int
+        self, window: Window, text: str, limit: int, *, menus: bool = True
     ) -> tuple[list[Element], bool]:
         self.searched.append(window.id)
-        matches = [e for e in self.elements if text.casefold() in e.name.casefold()]
+        self.on_search()
+        matches = [
+            e
+            for e in self.elements
+            if text.casefold() in e.name.casefold() and (menus or " / " not in e.name)
+        ]
         return matches[:limit], len(matches) > limit
 
     def refresh(self, element: Element) -> Element | None:
@@ -152,6 +164,19 @@ class FakeDriver:
         if self.focusable:
             self._did("focus", element.name)
         return self.focusable
+
+    def set_value(self, target: Target, element: Element, text: str) -> bool:
+        del target
+        if element.name in self.typed_fields:
+            return False
+        self._did("set", element.name, text)
+        return True
+
+    def select_content(self, target: Target, element: Element) -> bool:
+        del target
+        if self.selectable:
+            self._did("select", element.name)
+        return self.selectable
 
     def click(
         self,
@@ -245,4 +270,4 @@ class Desk:
 
 
 def button(name: str, rect: Rect | None = None, handle: Any = None) -> Element:
-    return Element("button", name, "", (), rect, handle or name)
+    return Element("button", name, "", (), rect, handle or name, interactive=True)

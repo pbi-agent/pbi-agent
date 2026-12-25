@@ -141,15 +141,16 @@ def in_front_of(window: Window) -> list[Surface]:
 
 def popups(window: Window) -> list[Surface]:
     """Menus and dialogs the app shows over ``window``, front to back."""
-    return [
-        item
-        for item in in_front_of(window)
-        if item.pid == window.app.pid
-        and not item.is_main
-        and min(item.rect.width, item.rect.height) >= 10
+    found = []
+    for item in in_front_of(window):
         # Another window of the app can have its own.
-        and win32.root_owner(item.id) in {window.id, item.id}
-    ]
+        belongs = win32.belongs_to(item.id, window.id) or (
+            not item.is_main and win32.root_owner(item.id) == item.id
+        )
+        big_enough = min(item.rect.width, item.rect.height) >= 10
+        if belongs and big_enough and item.pid == window.app.pid:
+            found.append(item)
+    return found
 
 
 def covers(window: Window) -> list[Rect]:
@@ -161,11 +162,11 @@ def covers(window: Window) -> list[Rect]:
     ]
 
 
-def is_browser(window: Window) -> bool:
+def is_browser(hwnd: int) -> bool:
     """Whether Chromium draws it: browsers, Electron apps, embedded web views."""
-    if win32.class_name(window.id).startswith(_BROWSER_WINDOW):
+    if win32.class_name(hwnd).startswith(_BROWSER_WINDOW):
         return True
-    return bool(win32.find_child(window.id, _BROWSER_PAGE))
+    return bool(win32.find_child(hwnd, _BROWSER_PAGE))
 
 
 def window_for(hwnd: int) -> Window | None:
@@ -176,20 +177,34 @@ def window_for(hwnd: int) -> Window | None:
     return Window(item.id, _app(item), item.title, item.rect)
 
 
-def open_installed(name: str) -> bool:
-    """Start an app from the Start menu, by name."""
+def installed(name: str) -> str:
+    """The ID of an app in the Start menu, or nothing."""
     wanted = name.casefold().removesuffix(".exe")
     apps = _start_menu()
     exact = [app_id for title, app_id in apps if title.casefold() == wanted]
     close = [app_id for title, app_id in apps if title.casefold().startswith(wanted)]
     matches = exact or (close if len(close) == 1 else [])
-    if not matches:
-        return False
+    return matches[0] if matches else ""
+
+
+def start(app_id: str) -> None:
     subprocess.Popen(
-        [_EXPLORER, f"shell:AppsFolder\\{matches[0]}"],
-        creationflags=_CREATE_NO_WINDOW,
+        [_EXPLORER, f"shell:AppsFolder\\{app_id}"], creationflags=_CREATE_NO_WINDOW
     )
-    return True
+
+
+def store_id(pid: int) -> str:
+    """The Start menu ID of a running Store app, or nothing for other programs."""
+    process = kernel32.OpenProcess(_QUERY_LIMITED, False, pid)
+    if not process:
+        return ""
+    try:
+        size = win32.UINT(256)
+        buffer = ctypes.create_unicode_buffer(size.value)
+        failed = kernel32.GetApplicationUserModelId(process, byref(size), buffer)
+        return "" if failed else buffer.value
+    finally:
+        kernel32.CloseHandle(process)
 
 
 def _start_menu() -> list[tuple[str, str]]:
@@ -307,6 +322,13 @@ def _languages(data: ctypes.Array[ctypes.c_char]) -> Iterator[str]:
         language, code_page = (ctypes.c_uint16 * 2).from_address(value.value)
         yield f"{language:04x}{code_page:04x}"
     yield "040904b0"  # US English, Unicode: the common default.
+
+
+def is_filled(hwnd: int) -> bool:
+    """Whether the app is in its window yet. The frame of a Store app comes first,
+    and counts as another process until then."""
+    is_frame = win32.class_name(hwnd) == _STORE_FRAME
+    return not is_frame or bool(win32.find_child(hwnd, _STORE_CONTENT))
 
 
 def _content_pid(hwnd: int) -> int:

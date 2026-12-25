@@ -48,7 +48,10 @@ def _forget(name: str) -> None:
 def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
     desktop = FakeWindows()
     automation = Automation(desktop)
-    patterns = ("Invoke", "Toggle", "SelectionItem", "ExpandCollapse", "ScrollItem")
+    patterns = (
+        *("Invoke", "Toggle", "SelectionItem", "ExpandCollapse", "ScrollItem"),
+        *("Value", "RangeValue", "ItemContainer", "VirtualizedItem"),
+    )
     types = SimpleNamespace(
         CUIAutomation8="automation",
         IUIAutomation2="interface",
@@ -61,6 +64,7 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
     monkeypatch.setattr(
         ctypes, "WinDLL", lambda _name, **_options: Library(desktop), raising=False
     )
+    monkeypatch.setattr(ctypes, "HRESULT", ctypes.c_long, raising=False)
     monkeypatch.setattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)
     monkeypatch.setitem(sys.modules, "comtypes", SimpleNamespace(COMError=ComError))
     monkeypatch.setitem(sys.modules, "comtypes.client", client)

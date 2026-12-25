@@ -5,6 +5,8 @@ from __future__ import annotations
 import ctypes
 import json
 import subprocess
+import time
+from importlib import import_module
 from types import SimpleNamespace
 from typing import Any
 
@@ -156,7 +158,64 @@ def test_apps_start_from_the_start_menu(
     assert commands[0][0].lower().endswith(r"windows\explorer.exe")
     assert commands[0][1] == r"shell:AppsFolder\P"
 
+    # While it started, nothing could come to the front.
+    assert pc.desktop.front_locks == [1, 2]
+
+    # It is known under the name it was asked for now.
+    assert "error" not in pc.run({"type": "screenshot"}, app="paint")
+    assert len(commands) == 1
     assert "No app named" in pc.run({"type": "screenshot"}, app="Nope")["error"]
+
+
+def test_a_store_app_counts_as_open_once_it_is_in_its_frame(
+    pc: Pc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Until then, the frame belongs to a program that shows many apps."""
+    add_word(pc)
+    frame = Win(50, "ApplicationFrameWindow", Rect(0, 0, 200, 200), "Calc", pid=50)
+    content = Win(51, "Windows.UI.Core.CoreWindow", Rect(0, 30, 200, 170), pid=51)
+    content.parent = 50
+    host = Program(r"C:\Windows\ApplicationFrameHost.exe", "Frame Host")
+    pc.desktop.programs[51] = Program(r"C:\Calc\calc.exe", "Calc")
+    waits: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) == 5:
+            pc.desktop.controls.append(content)
+        pc.desktop.sleep(seconds)
+
+    listed = json.dumps([{"Name": "Calc", "AppID": "Calc!App"}]).encode()
+    monkeypatch.setattr(
+        subprocess, "run", lambda *_, **__: SimpleNamespace(stdout=listed)
+    )
+    monkeypatch.setattr(
+        subprocess, "Popen", lambda *_, **__: pc.desktop.add(frame, program=host)
+    )
+    monkeypatch.setattr(time, "sleep", sleep)
+
+    result = pc.run({"type": "screenshot"}, app="Calc")
+
+    assert "error" not in result
+    assert pc.driver.windows(pc.driver.apps()[-1])[0].app.pid == 51
+
+
+def test_a_store_app_with_another_name_is_not_started_again(
+    pc: Pc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add_word(pc)
+    paint = Program(r"C:\Paint\mspaint.exe", "mspaint.exe", store_id="MS.Paint!App")
+    window = Win(50, "Editor", Rect(0, 0, 200, 200), "Untitled", pid=50)
+    pc.desktop.add(window, program=paint)
+    listed = json.dumps([{"Name": "Paint", "AppID": "MS.Paint!App"}]).encode()
+    monkeypatch.setattr(
+        subprocess, "run", lambda *_, **__: SimpleNamespace(stdout=listed)
+    )
+    monkeypatch.setattr(subprocess, "Popen", lambda *_, **__: pytest.fail("started"))
+
+    for _ in range(2):
+        result = pc.run({"type": "screenshot"}, app="Paint")
+        assert (result["app"], result["window"]) == ("mspaint.exe", "Untitled")
 
 
 def test_a_locked_screen_stops_everything(pc: Pc) -> None:
@@ -164,6 +223,15 @@ def test_a_locked_screen_stops_everything(pc: Pc) -> None:
     for name in ("Winlogon", "Screen-saver"):
         pc.desktop.desktop_name = name
         assert "screen is locked" in pc.run({"type": "screenshot"}, app="Word")["error"]
+
+
+def test_a_permission_prompt_is_not_called_a_locked_screen(pc: Pc) -> None:
+    add_word(pc)
+    pc.desktop.desktop_name, pc.desktop.locked = "Winlogon", False
+
+    error = pc.run({"type": "screenshot"}, app="Word")["error"]
+
+    assert "asks for permission" in error and "locked" not in error
 
 
 # -- pictures ----------------------------------------------------------------
@@ -178,6 +246,40 @@ def test_a_window_is_captured_without_its_invisible_border(pc: Pc) -> None:
     assert {pixel(capture, x, y) for x, y in corners} == {0x55}
     # Nothing stays allocated.
     assert (pc.desktop.canvases, pc.desktop.selected) == ({}, {})
+
+
+@pytest.mark.parametrize("edge", [0, 8])
+def test_a_black_picture_is_taken_again_another_way(
+    pc: Pc, monkeypatch: pytest.MonkeyPatch, edge: int
+) -> None:
+    """Such as full-screen 3D. That picture can have the invisible border, too."""
+    add_word(pc, border=8, color=0)
+    size = (200 + 2 * edge, 120 + 2 * edge)
+    inside = bytes([0x77]) * 200 * 4
+    row = b"\0" * 4 * edge + inside + b"\0" * 4 * edge
+    blank = b"\0" * len(row) * edge
+    asked: list[int] = []
+
+    def picture(hwnd: int) -> tuple[int, int, bytearray]:
+        asked.append(hwnd)
+        return (*size, bytearray(blank + row * 120 + blank))
+
+    composed = import_module("pbi_agent.computer.windows.composed")
+    monkeypatch.setattr(composed, "window_pixels", picture)
+    window = pc.driver.windows(pc.driver.apps()[0])[0]
+
+    capture = pc.driver.capture(window, hide=lambda _: False)
+
+    assert (capture.width, capture.height, asked) == (200, 120, [10])
+    corners = [(0, 0), (199, 0), (0, 119), (199, 119)]
+    assert {pixel(capture, x, y) for x, y in corners} == {0x77}
+
+
+def test_a_window_that_is_really_black_stays_so(pc: Pc) -> None:
+    add_word(pc, color=0)
+    window = pc.driver.windows(pc.driver.apps()[0])[0]
+    capture = pc.driver.capture(window, hide=lambda _: False)
+    assert capture.is_black()
 
 
 def test_pictures_are_encoded_from_the_right_part(pc: Pc) -> None:

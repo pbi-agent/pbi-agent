@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pbi_agent.computer.driver import Element, Rect, Stopped
+from pbi_agent.computer.driver import MAX_VALUE_CHARS, Element, Rect, Stopped
 from pbi_agent.computer.macos.frameworks import AX
 
 CALL_TIMEOUT_SECONDS = 2.0
@@ -17,7 +17,9 @@ SEARCH_SECONDS = 5.0
 SEARCH_NODES = 12_000
 WEB_CONTENT_SECONDS = 3.0
 INSERT_SECONDS = 0.5
-MAX_VALUE_CHARS = 200
+MAX_PARENTS = 100
+SLIVER = 1.0
+_NOWHERE = Rect(0, 0, 0, 0)
 # A press that opens a menu or dialog returns only once it closes again.
 _CANNOT_COMPLETE = -25204
 
@@ -79,6 +81,9 @@ _INTERACTIVE = {
     "AXTextArea",
     "AXTextField",
 }
+# What scrolls clips its content; these are drawn over it instead.
+_CLIPS = "AXScrollArea"
+_FLOATING = {"AXMenu", "AXPopover", "AXSheet", "AXWindow"}
 _LISTS = {"AXBrowser", "AXList", "AXOutline", "AXTable"}
 _VALUE_ROLES = _INTERACTIVE - {"AXButton", "AXLink", "AXMenuItem"}
 _TOGGLES = {"AXCheckBox", "AXRadioButton"}
@@ -89,12 +94,19 @@ class _Node:
     handle: Any
     menu_path: tuple[str, ...] = ()
     inside: str = ""
+    clip: Rect | None = None
 
 
 def app_element(pid: int) -> Any:
     element = AX.AXUIElementCreateApplication(pid)
     AX.AXUIElementSetMessagingTimeout(element, CALL_TIMEOUT_SECONDS)
     return element
+
+
+def owner(element: Any) -> int:
+    """The process an element belongs to."""
+    error, pid = AX.AXUIElementGetPid(element, None)
+    return int(pid) if error == 0 else 0
 
 
 def attribute(element: Any, name: str) -> Any:
@@ -127,7 +139,9 @@ def can_press(element: Any) -> bool:
 
 def describe(handle: Any, path: tuple[str, ...] = ()) -> Element | None:
     values = _attributes(handle, _ATTRIBUTES)
-    return _element(handle, values, path) if values["AXRole"] else None
+    if not values["AXRole"]:
+        return None
+    return _element(handle, values, path, _clip_of(handle, values["AXRole"]))
 
 
 def search(
@@ -151,7 +165,7 @@ def search(
         if count >= SEARCH_NODES or time.monotonic() > deadline:
             complete = False
             break
-        element = _element(node.handle, values, node.menu_path)
+        element = _element(node.handle, values, node.menu_path, node.clip)
         rank = _rank(element, values, wanted, node.inside)
         if rank is not None:
             found.append((rank, element))
@@ -197,7 +211,7 @@ def select_all(app: Any, window: Any) -> bool:
     if field is None:
         return False
     element, value, _ = field
-    return _select(element, 0, _units(value))
+    return select(element, 0, _units(value))
 
 
 def insert_text(app: Any, window: Any, text: str) -> bool:
@@ -217,7 +231,7 @@ def insert_text(app: Any, window: Any, text: str) -> bool:
         if time.monotonic() > deadline:
             return False
         time.sleep(0.02)
-    return _select(element, start + _units(text), 0)
+    return select(element, start + _units(text), 0)
 
 
 def _focused_text(app: Any, window: Any) -> tuple[Any, str, tuple[int, int]] | None:
@@ -235,7 +249,7 @@ def _focused_text(app: Any, window: Any) -> tuple[Any, str, tuple[int, int]] | N
     return element, value, (start, length)
 
 
-def _select(element: Any, start: int, length: int) -> bool:
+def select(element: Any, start: int, length: int) -> bool:
     selection = AX.AXValueCreate(AX.kAXValueCFRangeType, (start, length))
     return set_attribute(element, "AXSelectedTextRange", selection)
 
@@ -268,7 +282,8 @@ def _walk(nodes: list[_Node]) -> Iterator[tuple[_Node, dict[str, Any]]]:
                 continue  # Sleep, Shut Down and Log Out are not the app's.
             path = (*path, title)
         inside = _name(values) if role in _INTERACTIVE else node.inside
-        queue.extend(_Node(child, path, inside) for child in children)
+        clip = _clip_inside(values, node.clip)
+        queue.extend(_Node(child, path, inside, clip) for child in children)
 
 
 def _rank(
@@ -277,7 +292,8 @@ def _rank(
     role = values["AXRole"]
     interactive = role in _INTERACTIVE
     if not wanted:
-        shown = element.rect is not None and element.rect.width > 0
+        rect = _to_rect(values["AXPosition"], values["AXSize"])
+        shown = rect is not None and rect.width > 0
         return 0 if interactive and shown and role != "AXMenuItem" else None
     if not interactive and element.name == inside:
         return None  # The label drawn inside a button we list already.
@@ -295,7 +311,54 @@ def _rank(
     return rank * 2 + (0 if interactive else 1)
 
 
-def _element(handle: Any, values: dict[str, Any], path: tuple[str, ...]) -> Element:
+def _clip_inside(values: dict[str, Any], clip: Rect | None) -> Rect | None:
+    """Where the children of an element can show, ``None`` for anywhere."""
+    if values["AXRole"] in _FLOATING:
+        return None
+    if values["AXRole"] != _CLIPS:
+        return clip
+    rect = _to_rect(values["AXPosition"], values["AXSize"])
+    if rect is None or min(rect.width, rect.height) <= 0:
+        return clip
+    return rect if clip is None else clip.overlap(rect) or _NOWHERE
+
+
+def _clip_of(handle: Any, role: str) -> Rect | None:
+    """The same for one element, looked up from the inside out."""
+    clip = None
+    for _ in range(MAX_PARENTS):
+        handle = None if role in _FLOATING else attribute(handle, "AXParent")
+        if handle is None:
+            break
+        values = _attributes(handle, ("AXRole", "AXPosition", "AXSize"))
+        role = values["AXRole"]
+        if role == _CLIPS:
+            clip = _clip_inside(values, clip)
+    return clip
+
+
+def in_page(element: Any) -> bool:
+    """Whether an element is part of a web page."""
+    for _ in range(MAX_PARENTS):
+        element = attribute(element, "AXParent")
+        if element is None:
+            return False
+        if attribute(element, "AXRole") == "AXWebArea":
+            return True
+    return False
+
+
+def _visible(rect: Rect | None, clip: Rect | None) -> Rect | None:
+    """The part that shows. Chromium leaves a sliver at the edge of a hidden one."""
+    if rect is None or min(rect.width, rect.height) <= 0:
+        return rect
+    part = rect if clip is None else rect.overlap(clip)
+    return part if part and min(part.width, part.height) > SLIVER else None
+
+
+def _element(
+    handle: Any, values: dict[str, Any], path: tuple[str, ...], clip: Rect | None
+) -> Element:
     role = values["AXRole"]
     subrole = values["AXSubrole"]
     secure = subrole == "AXSecureTextField"
@@ -311,6 +374,10 @@ def _element(handle: Any, values: dict[str, Any], path: tuple[str, ...]) -> Elem
         states.append("focused")
     if values["AXSelected"] is True:
         states.append("selected")
+    rect = _to_rect(values["AXPosition"], values["AXSize"])
+    visible = _visible(rect, clip)
+    if rect is not None and visible is None:
+        states.append("out of view")
     value = ""
     if role in _TOGGLES or subrole in {"AXSwitch", "AXToggle"}:
         states.append("on" if values["AXValue"] in {1, "1"} else "off")
@@ -321,8 +388,9 @@ def _element(handle: Any, values: dict[str, Any], path: tuple[str, ...]) -> Elem
         name=name,
         value=value,
         states=tuple(states),
-        rect=_to_rect(values["AXPosition"], values["AXSize"]),
+        rect=visible,
         handle=handle,
+        interactive=role in _INTERACTIVE,
     )
 
 

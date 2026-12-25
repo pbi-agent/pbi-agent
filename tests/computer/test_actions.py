@@ -59,7 +59,7 @@ def test_parse_keys(raw: str, modifiers: tuple[str, ...], key: str) -> None:
 @pytest.mark.parametrize(
     ("action", "message"),
     [
-        ({"type": "click"}, "needs x and y, or a ref"),
+        ({"type": "click"}, "needs x and y, a ref from find, or a name"),
         ({"type": "click", "x": 5}, "needs y"),
         ({"type": "click", "x": True, "y": 1}, "must be a number"),
         ({"type": "click", "x": "nan", "y": 1}, "must be a number"),
@@ -69,6 +69,10 @@ def test_parse_keys(raw: str, modifiers: tuple[str, ...], key: str) -> None:
         ({"type": "scroll", "direction": "sideways"}, "direction must be"),
         ({"type": "scroll", "amount": -5}, "amount must be"),
         ({"type": "type", "text": ""}, "needs text"),
+        ({"type": "set", "text": "x"}, "needs a ref from find, or a name"),
+        ({"type": "set", "name": "Email"}, "needs text"),
+        ({"type": "wait", "gone": True}, "gone needs text"),
+        ({"type": "wait", "text": "x", "gone": "no"}, "true or false"),
         ({"type": "key", "keys": "banana"}, "unknown key"),
         ({"type": "key"}, "needs keys"),
         ({"type": "key", "keys": "a", "repeat": 999}, "repeat must be"),
@@ -95,6 +99,19 @@ def test_rejects_invalid_actions(action: dict[str, Any], message: str) -> None:
 def test_rejects_invalid_requests(arguments: dict[str, Any]) -> None:
     with pytest.raises(InvalidRequest):
         parse_request(arguments)
+
+
+def test_an_element_is_named_by_ref_or_name() -> None:
+    both = _parse(type="click", ref="e1", name="Save", x=1, y=2)
+    named = _parse(type="set", name=" Email ", text="")
+
+    assert (both.ref, both.name, both.at) == ("e1", "", None)
+    assert (named.name, named.text) == ("Email", "")
+
+
+def test_waiting_for_text_takes_longer_by_default() -> None:
+    assert _parse(type="wait").seconds == 1
+    assert _parse(type="wait", text="Done").seconds == 10
 
 
 def test_scroll_works_without_a_place() -> None:
