@@ -1,1 +1,1 @@
-- [x] Fix checkout cleanup for stray Claude worktree gitlink
+- [x] Fix Dependabot Bun update failure
