@@ -58,3 +58,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Added standalone advisor; CLI discovery and live same-session critique → agreement passed. Orchestration left to separate workflow.
 - Advisor uses opus-5.6 (ID `opus-5-5`); verified saved profile and agent discovery.
 - Advisor can approve sound plans immediately; checked verdict rules and CLI discovery.
+- /new-task validates the plan with advisor after scope approval; checked step order and approval gates.
