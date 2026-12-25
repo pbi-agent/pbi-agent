@@ -16,6 +16,15 @@ OTHER_VALUE = (
     "It shows something else than the value it was given, perhaps because the app "
     "changed it. Look at the new screenshot."
 )
+ONE_LINE = (
+    "This field takes only real typing, where Enter may send it and Tab leaves it. "
+    "So give set one line without tabs, not even at its end. For a further line, "
+    "use the keys shift+enter and then type."
+)
+NO_FOCUS = (
+    "That field did not take the focus, so nothing was typed. Click it first, or use "
+    "full screen."
+)
 # Longer names and values are cut.
 MAX_VALUE_CHARS = 200
 

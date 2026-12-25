@@ -64,6 +64,7 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
     monkeypatch.setattr(
         ctypes, "WinDLL", lambda _name, **_options: Library(desktop), raising=False
     )
+    monkeypatch.setattr(ctypes, "HRESULT", ctypes.c_long, raising=False)
     monkeypatch.setattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)
     monkeypatch.setitem(sys.modules, "comtypes", SimpleNamespace(COMError=ComError))
     monkeypatch.setitem(sys.modules, "comtypes.client", client)

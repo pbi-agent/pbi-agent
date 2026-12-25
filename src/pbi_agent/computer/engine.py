@@ -14,6 +14,7 @@ from typing import Any
 from pbi_agent.computer.actions import CLICKS, Action, Point, Request
 from pbi_agent.computer.driver import (
     DISABLED,
+    NO_FOCUS,
     OTHER_VALUE,
     SWITCHED,
     App,
@@ -427,10 +428,7 @@ class Engine:
         self._focus(found, batch)
         target = self._input_target(batch, found=found)
         if not self._driver.select_content(target, found.element):
-            raise DesktopError(
-                "That field did not take the focus, so nothing was typed. Click it "
-                "first, or use full screen."
-            )
+            raise DesktopError(NO_FOCUS)
         if action.text:
             self._type_pieces(action.text, batch)
         else:

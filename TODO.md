@@ -21,6 +21,9 @@
 - [-] Windows: names of tree nodes in programs without visual styles (needs writing into the other process; click them by position)
 - [x] Review findings: `set` never types Enter or Tab on Windows; read-only fields and pick-only lists of LibreOffice
 - [x] Windows: classic menu bars open while their window is in the background
-- [ ] macOS, the user checks it on their Mac Mini: Enter and Tab in the text of `set` (it types into fields there), `Driver.area` and out-of-view elements
+- [x] macOS, checked live on the Mac Mini: Enter and Tab in the text of `set`, `Driver.area` and out-of-view elements; all three had bugs, fixed
+- [x] macOS, review findings: focus is checked right before writing into a WebKit page, refused editors keep their content
+- [ ] macOS: elements scrolled out of an inner list of a WebKit page (Safari) are still taken for visible
+- [x] Windows CI: a live test found several elements named "Open": the test form had one besides the file dialog; renamed (needs the `terminal-windows` job to confirm)
 - [x] Handoff document for the Linux driver (`.agents/memory/computer-linux.md`)
 - [ ] Linux driver for `computer`: start with sections 1 and 8 of that document

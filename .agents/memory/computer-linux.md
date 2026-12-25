@@ -177,5 +177,5 @@ Windows uses `ctypes` for system calls and one small dependency for COM. The sam
 ## 10. State at handoff
 
 - Branch `feat/computer-batches-set-browser-drag`: Windows and macOS work, committed. It must be **pushed** before another machine can see it.
-- Open on macOS, **the user checks this on their Mac Mini, leave it alone on Linux**: `set` types into fields there, so check Enter and Tab in its text (section 3, point 5). Also run a quick check of the small shared changes: `Driver.area` and out-of-view elements.
+- macOS was checked on a Mac Mini on 2026-12-24 and fixed: `set` never presses Enter or Tab, `area` includes dialogs, scrolled-out elements have no place. Details: `computer.md`, macOS pitfalls. On Linux, check clipped elements too.
 - Open on Windows: the message for an administrator prompt was only simulated.

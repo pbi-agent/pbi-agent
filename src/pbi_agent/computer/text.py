@@ -28,6 +28,11 @@ def pieces(text: str) -> Iterator[str]:
         yield "".join(parts[start : start + PIECE_CLUSTERS])
 
 
+def has_controls(text: str) -> bool:
+    """Whether typing ``text`` presses keys that do more than add a character."""
+    return any(unicodedata.category(character) == "Cc" for character in text)
+
+
 def same_text(shown: str, wanted: str) -> bool:
     """Whether a value read from the screen, on one line and cut, is ``wanted``."""
     return shown == " ".join(wanted.split())[:MAX_VALUE_CHARS]

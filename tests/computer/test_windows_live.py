@@ -211,7 +211,7 @@ def test_a_form_hears_of_every_value(computer: Computer, form: Program) -> None:
         in_form(computer, {"type": "set", "name": "Color", "text": "Mauve"})
 
 
-@pytest.mark.parametrize("way", [("Open",), ("Tools", "Ask"), ("Help me",)])
+@pytest.mark.parametrize("way", [("Start",), ("Tools", "Ask"), ("Help me",)])
 def test_one_call_opens_a_dialog_and_fills_it_in(
     computer: Computer, form: Program, way: tuple[str, ...]
 ) -> None:

@@ -172,3 +172,225 @@ def test_content_is_selected_only_in_the_focused_field(mac: Any) -> None:
     field["AXFocused"] = True
     assert mac.select_content(WINDOW, element) is True
     assert field["AXSelectedTextRange"] == (0, 3)
+
+
+def _editor(mac: Any, *, web: bool = False, rich: bool = False) -> Item:
+    """A field of several lines. A rich one shows its parts once it has text."""
+    mac._chromium[7] = web
+    editor = Item("AXTextArea", AXValue="")
+    if rich:
+        editor.accept = lambda value: (
+            editor.update(AXChildren=["part"] if value else []) or value
+        )
+    return editor
+
+
+def test_lines_go_into_a_native_editor_without_key_presses(
+    mac: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pbi_agent.computer.macos import accessibility as ax
+
+    monkeypatch.setattr(mac, "type_text", lambda *_: pytest.fail("typed"))
+    editor = _editor(mac)
+    editor["AXValue"] = "old"
+    edits: list[str] = []
+
+    def set_attribute(element: Item, name: str, value: Any) -> bool:
+        if name == "AXSelectedText":
+            assert element["AXSelectedTextRange"] == (0, 3)
+            edits.append(value)
+            name = "AXValue"
+        element[name] = value
+        return True
+
+    monkeypatch.setattr(ax, "set_attribute", set_attribute)
+
+    assert _set(mac, editor, "a\r\n\tb\n") is True
+    assert edits == ["a\n\tb\n"]
+    # One line is typed, which every app notices.
+    assert _set(mac, editor, "a") is False
+
+
+def test_lines_an_editor_does_not_take_are_reported(mac: Any) -> None:
+    editor = _editor(mac)  # Ignores the edit, as nothing here handles it.
+
+    with pytest.raises(DesktopError, match="something else"):
+        _set(mac, editor, "a\nb")
+
+
+@pytest.mark.parametrize("chromium", [True, False])
+def test_lines_are_written_into_a_web_text_area(mac: Any, chromium: bool) -> None:
+    editor = _editor(mac, web=chromium)
+    if not chromium:  # WebKit pages notice a new value, but no edit.
+        page = Item("AXWebArea")
+        editor.update(AXParent=Item("AXGroup", AXParent=page), AXChildren=["text"])
+
+    assert _set(mac, editor, "a\nb") is True
+    assert (editor["AXValue"], editor["AXFocused"]) == ("a\nb", True)
+
+
+@pytest.mark.parametrize("before", ["", "old"])
+def test_lines_are_refused_by_a_rich_web_editor(mac: Any, before: str) -> None:
+    """It would show them without the page noticing, and Enter may send."""
+    editor = _editor(mac, web=True, rich=True)
+    editor.update(AXValue=before, AXChildren=["part"] if before else [])
+
+    with pytest.raises(DesktopError, match="one line without tabs"):
+        _set(mac, editor, "Hi\n")
+    assert editor["AXValue"] == before
+
+
+UNSAFE = ["Hi\nthere", "Hi\n", "\nHi", "Hi\r\n", "Hi\r", "Hi\tthere", "\tHi", "Hi\x1b"]
+
+
+@pytest.mark.parametrize("text", UNSAFE)
+@pytest.mark.parametrize("role", ["AXTextField", "AXComboBox"])
+def test_a_field_of_one_line_gets_no_enter_or_tab(
+    mac: Any, role: str, text: str
+) -> None:
+    field = Item(role, AXValue="old")
+
+    with pytest.raises(DesktopError, match="one line without tabs"):
+        _set(mac, field, text)
+    assert field["AXValue"] == "old"
+    assert "AXFocused" not in field
+
+
+@pytest.mark.parametrize("text", ["Hi\r", "Hi\x1b"])
+def test_other_control_characters_are_refused_everywhere(mac: Any, text: str) -> None:
+    with pytest.raises(DesktopError, match="one line without tabs"):
+        _set(mac, _editor(mac), text)
+
+
+@pytest.mark.parametrize("web", [True, False])
+def test_lines_need_the_focus(
+    mac: Any, monkeypatch: pytest.MonkeyPatch, web: bool
+) -> None:
+    """WebKit would write them into the field that has it."""
+    from pbi_agent.computer.macos import values
+
+    monkeypatch.setattr(values, "take_focus", lambda *_: False)
+    editor = _editor(mac, web=web)
+
+    with pytest.raises(DesktopError, match="did not take the focus"):
+        _set(mac, editor, "a\nb")
+    assert editor["AXValue"] == ""
+
+
+def test_nothing_comes_between_the_focus_and_writing_into_a_page(
+    mac: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WebKit would write into the field that took the focus meanwhile."""
+    from pbi_agent.computer.macos import accessibility as ax
+
+    editor = _editor(mac)
+    editor["AXParent"] = Item("AXWebArea")
+    calls: list[tuple[str, str]] = []
+    read, write = ax.attribute, ax.set_attribute
+
+    def attribute(element: Item, name: str) -> Any:
+        calls.append(("read", name))
+        return read(element, name)
+
+    def set_attribute(element: Item, name: str, value: Any) -> bool:
+        calls.append(("write", name))
+        return write(element, name, value)
+
+    monkeypatch.setattr(ax, "attribute", attribute)
+    monkeypatch.setattr(ax, "set_attribute", set_attribute)
+
+    assert _set(mac, editor, "a\nb") is True
+    written = calls.index(("write", "AXValue"))
+    assert calls[written - 1] == ("read", "AXFocused")
+
+
+def test_a_page_that_moves_the_focus_on_gets_no_text(
+    mac: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pbi_agent.computer.macos import values
+
+    editor = _editor(mac)
+    editor["AXParent"] = Item("AXWebArea")
+    monkeypatch.setattr(
+        values.time, "sleep", lambda _seconds: editor.update(AXFocused=False)
+    )
+
+    with pytest.raises(DesktopError, match="did not take the focus"):
+        _set(mac, editor, "a\nb")
+    assert editor["AXValue"] == ""
+
+
+def _on_write(
+    monkeypatch: pytest.MonkeyPatch, name: str, then: Callable[[Item], None]
+) -> list[Any]:
+    """Have the page do something once ``name`` is set. Returns values written."""
+    from pbi_agent.computer.macos import accessibility as ax
+
+    write, values = ax.set_attribute, []
+
+    def set_attribute(element: Item, attribute: str, value: Any) -> bool:
+        done = write(element, attribute, value)
+        if attribute == "AXValue":
+            values.append(value)
+        if attribute == name:
+            then(element)
+        return done
+
+    monkeypatch.setattr(ax, "set_attribute", set_attribute)
+    return values
+
+
+def _load_draft(editor: Item) -> None:
+    editor.update(AXValue="saved draft", AXChildren=["part"])
+
+
+def test_a_draft_loaded_on_focus_is_kept(
+    mac: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    editor = _editor(mac, web=True, rich=True)
+    values = _on_write(monkeypatch, "AXFocused", _load_draft)
+
+    with pytest.raises(DesktopError, match="one line without tabs"):
+        _set(mac, editor, "a\nb")
+    assert (editor["AXValue"], values) == ("saved draft", [])
+
+
+def test_a_draft_loaded_while_writing_is_kept(
+    mac: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    editor = _editor(mac, web=True, rich=True)
+    values = _on_write(monkeypatch, "AXValue", _load_draft)
+
+    with pytest.raises(DesktopError, match="something else"):
+        _set(mac, editor, "a\nb")
+    assert (editor["AXValue"], values) == ("saved draft", ["a\nb"])
+
+
+def test_a_draft_loaded_after_writing_is_kept(
+    mac: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pbi_agent.computer.macos import accessibility as ax
+
+    editor = _editor(mac, web=True, rich=True)
+    read = ax.attribute
+
+    def attribute(element: Item, name: str) -> Any:
+        value = read(element, name)
+        if name == "AXValue" and value == "a\nb":
+            _load_draft(element)  # Right after the look that found our text.
+        return value
+
+    monkeypatch.setattr(ax, "attribute", attribute)
+
+    with pytest.raises(DesktopError, match="something else"):
+        _set(mac, editor, "a\nb")
+    assert editor["AXValue"] == "saved draft"
+
+
+def test_a_refused_rich_editor_gets_its_own_content_back(mac: Any) -> None:
+    editor = _editor(mac, web=True, rich=True)
+    editor["AXValue"] = "\n"  # Empty, but for a line break of its own.
+
+    with pytest.raises(DesktopError, match="one line without tabs"):
+        _set(mac, editor, "a\nb")
+    assert editor["AXValue"] == "\n"

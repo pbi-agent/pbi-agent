@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 import time
-import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from importlib import import_module
@@ -13,13 +12,14 @@ from typing import Any
 from pbi_agent.computer.driver import (
     NO_OPTION,
     NOT_SETTABLE,
+    ONE_LINE,
     OTHER_VALUE,
     READ_ONLY,
     DesktopError,
     Element,
     Stopped,
 )
-from pbi_agent.computer.text import same_text
+from pbi_agent.computer.text import has_controls, same_text
 from pbi_agent.computer.windows import apps, controls, messages, win32
 from pbi_agent.computer.windows.elements import (
     CHILDREN,
@@ -65,11 +65,6 @@ _ARIA = 30102
 # What Windows Forms draws itself, without a window for each. Links are not
 # here: they miss some posted clicks, because the real mouse is not over them.
 _FORMS_ITEMS = {"button", "menu item", "split button"}
-_ONE_LINE = (
-    "This field takes only real typing, where Enter may send it and Tab leaves it. "
-    "So give set one line without tabs, not even at its end. For a further line, "
-    "use the keys shift+enter and then type."
-)
 _FAR_OPTION = (
     "That option is not in view. Click the drop-down, scroll to the option in the "
     "new screenshot and click it."
@@ -506,8 +501,8 @@ class Accessibility:
 
 def _needs_typing(text: str) -> bool:
     """``False``, for a text that is safe to type: each key is only a character."""
-    if any(unicodedata.category(character) == "Cc" for character in text):
-        raise DesktopError(_ONE_LINE)
+    if has_controls(text):
+        raise DesktopError(ONE_LINE)
     return False
 
 

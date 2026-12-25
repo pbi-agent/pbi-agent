@@ -7,8 +7,10 @@ from collections.abc import Callable
 from typing import Any
 
 from pbi_agent.computer.driver import (
+    NO_FOCUS,
     NO_OPTION,
     NOT_SETTABLE,
+    ONE_LINE,
     OTHER_VALUE,
     READ_ONLY,
     DesktopError,
@@ -16,14 +18,17 @@ from pbi_agent.computer.driver import (
 )
 from pbi_agent.computer.macos import accessibility as ax
 from pbi_agent.computer.macos.frameworks import AX
-from pbi_agent.computer.text import same_text
+from pbi_agent.computer.text import has_controls, same_text
 
 ANSWER_SECONDS = 1.0
 POLL_SECONDS = 0.02
+# WebKit can report the focus before its page has moved it.
+FOCUS_SECONDS = 0.1
 # A press that opens a menu answers only after the menu closed again.
 MENU_PRESS_SECONDS = 0.5
 MAX_STEPS = 200
-_FIELDS = {"AXTextField", "AXTextArea", "AXComboBox"}
+_LINES = "AXTextArea"
+_FIELDS = {"AXTextField", _LINES, "AXComboBox"}
 _NUMBERS = {"AXSlider", "AXIncrementor"}
 _DROP_DOWN = "AXPopUpButton"
 
@@ -37,6 +42,57 @@ def is_field(element: Any) -> bool:
     if not _settable(element):
         raise DesktopError(READ_ONLY)
     return True
+
+
+def write_lines(element: Any, text: str, stop: Stop, *, chromium: bool) -> None:
+    """Fill a field of several lines without a key press.
+
+    Enter could send a message or close a dialog, and Tab goes to another field.
+    """
+
+    def rich() -> bool:
+        """Editors in Chromium pages, which miss a value set from outside.
+
+        They look like a ``textarea``, but have parts inside once they hold text.
+        """
+        return chromium and bool(ax.attribute(element, "AXChildren"))
+
+    text = text.replace("\r\n", "\n")
+    controls = has_controls(text.replace("\n", "").replace("\t", ""))
+    if controls or ax.attribute(element, "AXRole") != _LINES or rich():
+        raise DesktopError(ONE_LINE)
+    in_page = not chromium and ax.in_page(element)
+    before = ""
+    # WebKit writes into the field that has the focus, whichever one is asked. So
+    # nothing slow may come between this look at the focus and the writing.
+    if not take_focus(element, stop):
+        raise DesktopError(NO_FOCUS)
+    if in_page:
+        time.sleep(FOCUS_SECONDS)
+        if ax.attribute(element, "AXFocused") is not True:
+            raise DesktopError(NO_FOCUS)
+        ax.set_attribute(element, "AXValue", text)
+    elif chromium:
+        if rich():  # It may load a draft once it has the focus.
+            raise DesktopError(ONE_LINE)
+        before = ax.attribute(element, "AXValue") or ""
+        ax.set_attribute(element, "AXValue", text)
+    elif select_content(element, stop):
+        # Unlike a new value, this counts as an edit, so the app notices it.
+        ax.set_attribute(element, "AXSelectedText", text)
+    else:
+        raise DesktopError(NO_FOCUS)
+
+    def written() -> bool:
+        return ax.attribute(element, "AXValue") == text
+
+    if not _until(written, stop):
+        raise DesktopError(OTHER_VALUE)
+    if rich():
+        if not written():  # Not ours to take back.
+            raise DesktopError(OTHER_VALUE)
+        ax.set_attribute(element, "AXValue", before)
+        raise DesktopError(ONE_LINE)
 
 
 def is_drop_down(element: Any) -> bool:

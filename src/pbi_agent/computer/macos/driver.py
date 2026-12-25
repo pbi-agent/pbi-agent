@@ -31,7 +31,7 @@ from pbi_agent.computer.macos.keyboard import (
     modifier_flags,
 )
 from pbi_agent.computer.macos.stop_controls import OnMain, StopControls
-from pbi_agent.computer.text import clusters
+from pbi_agent.computer.text import clusters, has_controls
 
 LAUNCH_SECONDS = 20.0
 WINDOW_SECONDS = 10.0
@@ -231,7 +231,8 @@ class MacDriver:
     # -- looking -------------------------------------------------------------
 
     def area(self, target: Target) -> Rect:
-        return target.rect
+        over = windows.popups(target) if isinstance(target, Window) else []
+        return _with_popups(target.rect, over)
 
     def capture(self, target: Target, *, hide: Callable[[Window], bool]) -> Capture:
         if isinstance(target, Display):
@@ -239,9 +240,7 @@ class MacDriver:
         popups = windows.popups(target)
         if not popups:
             return capture.capture_window(target.id)
-        area = target.rect
-        for popup in popups:
-            area = area.union(popup.rect)
+        area = _with_popups(target.rect, popups)
         ids = [target.id, *(popup.id for popup in popups)]
         return capture.capture_windows(ids, area, self._display_of(target).id)
 
@@ -391,7 +390,11 @@ class MacDriver:
             raise DesktopError(DISABLED)
         handle = element.handle
         if values.is_field(handle):
-            return False
+            if not has_controls(text):
+                return False
+            chromium = self._is_chromium(ax.owner(handle))
+            values.write_lines(handle, text, self._stop, chromium=chromium)
+            return True
         if not values.is_drop_down(handle):
             values.set_number(handle, text, self._stop)
         elif not values.shows_option(handle, text):
@@ -569,6 +572,12 @@ class MacDriver:
 def _bounds(display_id: int) -> Rect:
     bounds = Quartz.CGDisplayBounds(display_id)
     return Rect(bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height)
+
+
+def _with_popups(area: Rect, popups: list[windows.Surface]) -> Rect:
+    for popup in popups:
+        area = area.union(popup.rect)
+    return area
 
 
 def _to_windows(surfaces: list[windows.Surface]) -> list[Window]:

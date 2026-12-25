@@ -11,6 +11,7 @@ import queue
 from collections.abc import Callable
 from ctypes import wintypes
 from dataclasses import dataclass, field
+from importlib import import_module
 from types import SimpleNamespace
 from typing import Any
 
@@ -538,7 +539,9 @@ class FakeWindows:
     ) -> int:
         assert (session, kind) == (0xFFFFFFFF, 25)
         flags = 0 if self.locked else 1
-        self._session = (ctypes.c_int32 * 58)(1, 0, 2, 0, flags)
+        # Numbers have other sizes outside Windows, so not laid out by hand.
+        win32 = import_module("pbi_agent.computer.windows.win32")
+        self._session = win32.SessionInfo(1, 0, 2, 0, flags)
         info._obj.value = ctypes.addressof(self._session)
         size._obj.value = ctypes.sizeof(self._session)
         return 1

@@ -31,8 +31,9 @@ $color = Add-Control $form 'ComboBox' 'Color' 150
 $color.DropDownStyle = 'DropDownList'
 [void]$color.Items.AddRange(@('Red', 'Green', 'Blue'))
 $color.Add_SelectedIndexChanged({ Report 'color' $color.Text })
-$open = Add-Control $form 'Button' 'Open' 190
-$open.Text = 'Open'
+# Not "Open", which the file dialog has too: both windows are searched.
+$start = Add-Control $form 'Button' 'Start' 190
+$start.Text = 'Start'
 $link = Add-Control $form 'LinkLabel' 'Link' 230
 $link.Text = 'Help me'
 
@@ -75,7 +76,7 @@ $askName = {
     [void]$dialog.ShowDialog($form)
     Report 'closed' $nickname.Text
 }
-$open.Add_Click($askName)
+$start.Add_Click($askName)
 $ask.Add_Click($askName)
 $link.Add_LinkClicked($askName)
 $form.Add_Shown({ Report 'ready' '' })
