@@ -121,27 +121,83 @@ describe("MarkdownContent Mermaid diagrams", () => {
     const diagram = (await screen.findByText("Desktop")).closest("svg");
     expect(diagram).toHaveClass("pele-flowchart");
     expect(diagram?.querySelector("a")).toBeNull();
-    expect(screen.getByRole("button", { name: "Copy snippet" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy snippet" })).toBeNull();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Diagram actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Copy raw content" }));
+    expect(await navigator.clipboard.readText()).toBe(content.split("\n").slice(1, -1).join("\n"));
+    expect(screen.getByRole("status")).toHaveTextContent("Copied");
+  });
+
+  it("staggers messages, waits for flowchart endpoints and respects reduced motion", async () => {
+    const cancel = vi.fn();
+    const animate = vi.fn(() => ({ cancel }));
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
+    Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const match = vi.spyOn(window, "matchMedia");
+    const content = "```mermaid\nsequenceDiagram\n A->>B: Hello\n B->>A: Bye\n```";
+    try {
+      const view = render(<MarkdownContent content={content} />);
+      await screen.findByText("Bye");
+      expect(animate).toHaveBeenNthCalledWith(1, expect.anything(), expect.objectContaining({ delay: 0 }));
+      expect(animate).toHaveBeenNthCalledWith(3, expect.anything(), expect.objectContaining({ delay: 440 }));
+      view.unmount();
+      expect(cancel).toHaveBeenCalled();
+      animate.mockClear();
+      const chart = render(<MarkdownContent content={"```mermaid\ngraph TD\n A\n B\n C\n D_1[Target]\n A-->|Link|D_1\n```"} />);
+      await screen.findByText("Target");
+      expect(animate).toHaveBeenCalledTimes(6);
+      for (const call of [4, 5, 6]) {
+        expect(animate).toHaveBeenNthCalledWith(call, expect.anything(), expect.objectContaining({ delay: 1320 }));
+      }
+      chart.unmount();
+      animate.mockClear();
+      match.mockReturnValue({ ...media, matches: true });
+      render(<MarkdownContent content={content} />);
+      await screen.findByText("Bye");
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      match.mockRestore();
+      if (original) Object.defineProperty(Element.prototype, "animate", original);
+      else Reflect.deleteProperty(Element.prototype, "animate");
+    }
+  });
+
+  it("reports unavailable image clipboard and failed PNG rendering", async () => {
+    const user = userEvent.setup();
+    render(<MarkdownContent copyable content={"```mermaid\ngraph TD\n A-->B\n```"} />);
+    const menu = await screen.findByRole("button", { name: "Diagram actions" });
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const write = vi.spyOn(navigator.clipboard, "write").mockRejectedValue(new Error("Denied"));
+    try {
+      await user.click(menu);
+      await user.click(screen.getByRole("menuitem", { name: "Copy as image" }));
+      expect(await screen.findByText("Copy failed")).toBeVisible();
+      await user.click(menu);
+      await user.click(screen.getByRole("menuitem", { name: "Download as PNG" }));
+      expect(await screen.findByText("Download failed")).toBeVisible();
+    } finally {
+      context.mockRestore();
+      write.mockRestore();
+    }
   });
 
   it("falls back to source on invalid input and recovers after a streaming update", async () => {
     const { rerender } = render(<MarkdownContent content={"```mermaid\ninvalid\n```"} />);
-    expect(screen.getByText("invalid")).toBeInTheDocument();
+    expect(await screen.findByText("invalid")).toBeInTheDocument();
     rerender(<MarkdownContent content={"```mermaid\nsequenceDiagram\n A->>B: Hello\n```"} />);
     expect((await screen.findByText("Hello")).closest("svg")).toBeInTheDocument();
     rerender(<MarkdownContent content={"```mermaid\ninvalid\n```"} />);
     expect(screen.queryByText("Hello")).toBeNull();
-    expect(screen.getByText("invalid")).toBeInTheDocument();
+    expect(await screen.findByText("invalid")).toBeInTheDocument();
   });
 
   it("opens diagrams fullscreen with zoom and downloads a standalone SVG", async () => {
     const user = userEvent.setup();
     render(<MarkdownContent copyable content={"```mermaid\nflowchart LR\n A[Desktop] --> B[Phone]\n```"} />);
-    const download = await screen.findByRole("button", { name: "Download diagram" });
-    expect([...download.parentElement!.querySelectorAll("button")].map(button => button.getAttribute("aria-label")))
-      .toEqual(["Download diagram", "View diagram fullscreen", "Copy snippet"]);
-    expect(screen.getAllByRole("button")).toHaveLength(3);
-    await user.click(download);
+    await user.click(await screen.findByRole("button", { name: "Diagram actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Download as SVG" }));
     expect(downloadBlob).toHaveBeenCalledWith("diagram.svg", expect.stringMatching(/^<svg .*Desktop/s), "image/svg+xml");
     await user.click(screen.getByRole("button", { name: "View diagram fullscreen" }));
     expect(screen.getByRole("dialog", { name: "Diagram" })).toBeVisible();

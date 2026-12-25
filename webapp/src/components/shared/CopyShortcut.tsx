@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/
 type CopyStatus = "idle" | "copied" | "failed";
 const COPY_FEEDBACK_DURATION_MS = 3000;
 
-async function writeClipboardText(text: string): Promise<void> {
+export async function writeClipboardText(text: string): Promise<void> {
   if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
     throw new Error("Clipboard is unavailable");
   }

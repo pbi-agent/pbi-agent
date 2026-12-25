@@ -24,7 +24,7 @@ export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) 
   const position = node?.position;
   const closed = position && explicitlyClosed(block, text, position.end.line - position.start.line);
   if (language !== "visual") {
-    return <MarkdownCodeSnippet language={language} text={text} streaming={streaming && !closed} />;
+    return <MarkdownCodeSnippet language={language} text={text} streaming={streaming && !closed} liveAnswer={language === "mermaid" ? streaming : undefined} />;
   }
   const loading = <Skeleton className="my-3 h-24" role="status" aria-label="Preparing visual" />;
   if (!closed && streaming) return loading;

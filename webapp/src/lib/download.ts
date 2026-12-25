@@ -1,5 +1,5 @@
-export function downloadBlob(filename: string, content: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: `${type};charset=utf-8` }));
+export function downloadBlob(filename: string, content: string | Blob, type: string): void {
+  const url = URL.createObjectURL(typeof content === "string" ? new Blob([content], { type: `${type};charset=utf-8` }) : content);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
