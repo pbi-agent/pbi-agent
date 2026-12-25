@@ -243,6 +243,7 @@ class TelegramDisplay:
         reasoning_effort: str | None = None,
         name: str = "sub_agent",
         intent: str | None = None,
+        conversation_id: str | None = None,
     ) -> TelegramDisplay:
         return TelegramDisplay()
 

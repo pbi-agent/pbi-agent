@@ -309,6 +309,24 @@ class RunsMixin(Database):
             ).fetchall()
         return [_run_session_record_from_row(row) for row in rows]
 
+    def history_runs(self, session_id: str) -> list[RunSessionRecord]:
+        if not session_id.startswith("sa_"):
+            return [
+                run
+                for run in self.list_run_sessions(session_id)
+                if not run.parent_run_session_id
+                and run.agent_name in {None, "main"}
+                and run.agent_type in {"session_turn", "single_turn"}
+            ]
+        with self._lock:
+            rows = self._conn.execute(
+                """SELECT r.* FROM run_sessions r JOIN child_conversations c ON c.parent=r.session_id
+                WHERE c.id=? AND r.status='completed' AND json_extract(r.metadata_json,'$.child_id')=c.id
+                ORDER BY r.started_at, r.id""",
+                (session_id,),
+            ).fetchall()
+        return [_run_session_record_from_row(row) for row in rows]
+
     def list_run_sessions(self, session_id: str) -> list[RunSessionRecord]:
         with self._lock:
             rows = self._conn.execute(

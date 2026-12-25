@@ -115,6 +115,7 @@ class ConsoleSubAgentDisplay(DisplayProtocol):
         reasoning_effort: str | None = None,
         name: str = "sub_agent",
         intent: str | None = None,
+        conversation_id: str | None = None,
     ) -> DisplayProtocol:
         del task_instruction, reasoning_effort, name, intent
         return self

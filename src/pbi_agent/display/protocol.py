@@ -195,6 +195,7 @@ class DisplayProtocol(Protocol):
         reasoning_effort: str | None = None,
         name: str = "sub_agent",
         intent: str | None = None,
+        conversation_id: str | None = None,
     ) -> DisplayProtocol: ...
 
     def finish_sub_agent(self, *, status: str) -> None: ...

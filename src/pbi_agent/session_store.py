@@ -47,6 +47,7 @@ from pbi_agent.storage.runs import (
 )
 from pbi_agent.storage.schema import _SCHEMA as _SCHEMA
 from pbi_agent.storage.sessions import SessionsMixin
+from pbi_agent.storage.sub_agents import SubAgentsMixin
 from pbi_agent.storage.workspaces import WorkspacesMixin
 
 __all__ = [
@@ -78,6 +79,7 @@ __all__ = [
 
 
 class SessionStore(
+    SubAgentsMixin,
     WorkspacesMixin,
     ChannelsMixin,
     MaintenanceMixin,

@@ -218,7 +218,10 @@ def render_sub_agent_output(payload: Any) -> str:
         return render_generic(payload)
     status = payload.get("status")
     if status == "completed" and isinstance(payload.get("final_output"), str):
-        return payload["final_output"] or "(no output)"
+        text = payload["final_output"] or "(no output)"
+        if session_id := payload.get("session_id"):
+            return f"{text}\n[sub-agent session: {session_id}]"
+        return text
     if status == "running" and payload.get("task_id"):
         return f"background {payload['task_id']}"
     error = payload.get("error")

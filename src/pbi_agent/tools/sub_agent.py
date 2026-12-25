@@ -88,6 +88,10 @@ def build_spec(
                     "enum": list(agent_type_values),
                     "description": agent_type_description,
                 },
+                "session_id": {
+                    "type": "string",
+                    "description": "Continue a completed sub-agent by ID; task is the follow-up message.",
+                },
                 "background": {
                     "type": "boolean",
                     "description": "Return a task ID now; result arrives automatically.",
@@ -113,8 +117,13 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
             "error": {"type": "invalid_arguments", "message": message},
         }
 
-    if arguments.keys() - {"task", "agent", "background"}:
-        return invalid("Expected only 'task', 'agent', and 'background'.")
+    if arguments.keys() - {"task", "agent", "background", "session_id"}:
+        return invalid("Expected only 'task', 'agent', 'session_id', and 'background'.")
+    child_id = arguments.get("session_id", "")
+    if not isinstance(child_id, str) or (
+        "session_id" in arguments and not child_id.strip()
+    ):
+        return invalid("'session_id' must be a non-empty string when provided.")
     task = arguments.get("task")
     if not isinstance(task, str) or not task.strip():
         return invalid("'task' must be a non-empty string.")
@@ -182,31 +191,12 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
                 },
             }
 
-    if settings is None:
-        return {
-            "status": "failed",
-            "error": {
-                "type": "invalid_runtime_context",
-                "message": "sub_agent requires runtime settings, display, session_usage, and turn_usage context.",
-            },
-        }
-    if display is None:
-        return {
-            "status": "failed",
-            "error": {
-                "type": "invalid_runtime_context",
-                "message": "sub_agent requires runtime settings, display, session_usage, and turn_usage context.",
-            },
-        }
-    if session_usage is None:
-        return {
-            "status": "failed",
-            "error": {
-                "type": "invalid_runtime_context",
-                "message": "sub_agent requires runtime settings, display, session_usage, and turn_usage context.",
-            },
-        }
-    if turn_usage is None:
+    if (
+        settings is None
+        or display is None
+        or session_usage is None
+        or turn_usage is None
+    ):
         return {
             "status": "failed",
             "error": {
@@ -217,10 +207,42 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
 
     from pbi_agent.agent.session import run_sub_agent_task
 
+    child = None
+    if child_id:
+
+        def rejected(code: str) -> dict[str, Any]:
+            return {
+                "status": "failed",
+                "error": {
+                    "type": code,
+                    "message": "Cannot continue this sub-agent session.",
+                },
+            }
+
+        if not parent_tracer or not parent_tracer.store or not parent_tracer.session_id:
+            return rejected("unknown_sub_agent_session")
+        token = object()
+        if (
+            context.child_claims is not None
+            and context.child_claims.setdefault(child_id, token) is not token
+        ):
+            return rejected("sub_agent_session_busy")
+        claim = parent_tracer.store.claim_child(
+            parent_tracer.session_id,
+            parent_tracer.child_id,
+            child_id,
+            agent if "agent" in arguments else None,
+        )
+        if isinstance(claim, str):
+            return rejected(claim)
+        child = claim
+        agent_type = child.agent
+
     def run(
         cancel_event: threading.Event | None = None,
         on_started: Callable[[str | None], None] | None = None,
     ) -> dict[str, Any]:
+        extra: dict[str, Any] = {"conversation": child} if child else {}
         return run_sub_agent_task(
             task,
             settings,
@@ -238,11 +260,23 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
             intent=intent,
             cancel_event=cancel_event,
             on_started=on_started,
+            **extra,
         )
 
     if not run_in_background:
         return run()
-    return _start_background(run, task, intent, context)
+    result = _start_background(run, task, intent, context)
+    if (
+        child
+        and result.get("status") == "failed"
+        and parent_tracer
+        and parent_tracer.store
+        and parent_tracer.session_id
+    ):
+        parent_tracer.store.finish_child(
+            parent_tracer.session_id, parent_tracer.child_id, child, "interrupted"
+        )
+    return result
 
 
 def _start_background(

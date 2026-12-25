@@ -153,6 +153,10 @@ class RunTracer:
         )
         return tracer
 
+    @property
+    def child_id(self) -> str:
+        return str(self._run_metadata.get("child_id") or "")
+
     def child(
         self,
         *,

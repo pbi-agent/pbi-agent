@@ -14,6 +14,7 @@ class _ChildDisplay:
         reasoning_effort: str | None = None,
         name: str = "sub_agent",
         intent: str | None = None,
+        conversation_id: str | None = None,
     ) -> _ChildDisplay:
         del task_instruction, reasoning_effort, name, intent
         return self
@@ -109,6 +110,7 @@ class _ParentDisplay:
         reasoning_effort: str | None = None,
         name: str = "sub_agent",
         intent: str | None = None,
+        conversation_id: str | None = None,
     ) -> _ChildDisplay:
         self.sub_agent_calls.append(
             {
@@ -146,12 +148,13 @@ class _ProviderStub:
         user_message: str | None = None,
         tool_result_items=None,
         instructions: str | None = None,
+        session_id: str | None = None,
         display,
         session_usage: TokenUsage,
         turn_usage: TokenUsage,
         tracer=None,
     ) -> CompletedResponse:
-        del tool_result_items, display, tracer
+        del tool_result_items, session_id, display, tracer
         self.request_messages.append(user_message)
         self.instructions = instructions
         response = CompletedResponse(

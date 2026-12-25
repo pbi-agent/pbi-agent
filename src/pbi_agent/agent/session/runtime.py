@@ -26,6 +26,7 @@ from pbi_agent.agent.session.background import (
     RunBackgroundTasks,
     run_background_tasks,
 )
+from pbi_agent.agent.session.compaction import ChildCompaction
 from pbi_agent.agent.session.hooks import (
     SessionHookCoordinator,
 )
@@ -120,6 +121,7 @@ from pbi_agent.providers import create_provider
 from pbi_agent.providers.retry import UsageLimitReached
 from pbi_agent.session_store import MessageImageAttachment as MessageImageAttachment
 from pbi_agent.session_store import SessionStore
+from pbi_agent.storage.sub_agents import ChildConversation
 from pbi_agent.tools import memory
 from pbi_agent.tools.catalog import ToolCatalog, ToolCatalogEntry
 from pbi_agent.tools.types import ParentContextSnapshot
@@ -568,6 +570,7 @@ def run_sub_agent_task(
     settings: Settings,
     display: DisplayProtocol,
     *,
+    conversation: ChildConversation | None = None,
     parent_session_usage: TokenUsage,
     parent_turn_usage: TokenUsage,
     sub_agent_depth: int = 0,
@@ -587,6 +590,7 @@ def run_sub_agent_task(
     from pbi_agent.agent.session.sub_agent_task import SubAgentTask
 
     return SubAgentTask(
+        conversation=conversation or ChildConversation(agent=agent_type),
         task_instruction=task_instruction,
         settings=settings,
         display=display,
@@ -791,11 +795,16 @@ def _compact_after_tools(
     session_usage: TokenUsage,
     tool_exchanges: list[tuple[list[ToolCall], list[dict[str, Any]]]],
     hook_runtime: HookRuntime | None,
+    child: ChildCompaction | None = None,
 ) -> bool:
-    if store is None or session_id is None:
+    if not child and (store is None or session_id is None):
         return False
+    # An estimate must never masquerade as provider usage on the next step.
+    budget_usage = session_usage
+    if child and not session_usage.context_tokens:
+        budget_usage = TokenUsage(context_tokens=child.estimate_tokens(tool_exchanges))
     over_budget = _should_auto_compact(
-        session_usage=session_usage,
+        session_usage=budget_usage,
         settings=provider.settings,
         store=store,
         session_id=session_id,
@@ -810,6 +819,7 @@ def _compact_after_tools(
         return False
     if not over_budget and not _has_too_many_images(provider.settings, tool_exchanges):
         return False
+    prior_messages = child.conversation.messages if child else None
     session_usage.context_tokens = _compact_live_session(
         provider=provider,
         store=store,
@@ -818,9 +828,12 @@ def _compact_after_tools(
         display=display,
         session_usage=session_usage,
         reason="auto",
+        child=child,
         pending_tool_exchanges=tool_exchanges,
         hook_runtime=hook_runtime,
     )
+    if child and prior_messages is child.conversation.messages:
+        return False
     tool_exchanges.clear()
     display.session_usage(session_usage)
     return True
@@ -869,6 +882,7 @@ def _run_tool_iterations(
     started_at: float | None = None,
     max_elapsed_seconds: float | None = None,
     store: SessionStore | None = None,
+    child: ChildCompaction | None = None,
     session_id: str | None = None,
     current_user_turn_text: str | None = None,
     instructions: str | None = None,
@@ -942,6 +956,12 @@ def _run_tool_iterations(
                 (list(response.function_calls), list(tool_result_items))
             )
 
+        if child and max_requests is not None and request_count >= max_requests:
+            raise SubAgentRunError(
+                "request_limit_exceeded",
+                f"Sub-agent exceeded the maximum provider request limit ({max_requests}).",
+            )
+        summaries = child.conversation.summaries if child else 0
         compacted_after_tools = bool(tool_result_items) and _compact_after_tools(
             provider=provider,
             store=store,
@@ -949,9 +969,18 @@ def _run_tool_iterations(
             display=display,
             session_usage=session_usage,
             tool_exchanges=tool_exchanges,
+            child=child,
             hook_runtime=hook_runtime,
         )
 
+        if child:
+            request_count += child.conversation.summaries - summaries
+            if started_at is not None:
+                _raise_if_sub_agent_timed_out(started_at)
+            if compacted_after_tools:
+                child.conversation.append(
+                    "user", _compaction_continuation_prompt(current_user_turn_text)
+                )
         if not tool_result_items:
             _log.debug("No tool_result_items returned; stopping tool loop")
             if tracer is not None:
@@ -980,6 +1009,8 @@ def _run_tool_iterations(
             background.drain_results() if background is not None else None
         )
         if background_results:
+            if child:
+                child.conversation.append("user", background_results)
             steer_user_input = UserTurnInput(
                 text=(
                     f"{steer_user_input.text}\n\n{background_results}"
@@ -1054,6 +1085,9 @@ def _wake_on_background_results(
         _raise_if_interrupted(display)
         if results is None:
             break
+        child = tool_iteration_kwargs.get("child")
+        if child:
+            child.conversation.append("user", results)
         display.render_user_message(results)
         response = provider.request_turn(
             user_message=results,

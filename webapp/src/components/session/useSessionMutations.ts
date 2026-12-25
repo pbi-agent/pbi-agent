@@ -15,6 +15,7 @@ import {
   submitSessionQuestionResponse,
 } from "../../api";
 import type { FormResponse } from "../../api-types.generated";
+import { toolCallSubAgentId } from "../../sessionTimelineProjection";
 import type { SessionRuntimeState } from "../../store";
 import { getSavedSessionKey, useSessionStore } from "../../store";
 import type { SessionDetailPayload, SessionRecord, UserQuestionAnswer } from "../../types";
@@ -92,7 +93,9 @@ export function useSessionMutations({
       return interruptSessionToolCall(
         sessionId,
         callId,
-        routeSubAgentId ?? null,
+        routeSubAgentId
+          ? toolCallSubAgentId(sessionState?.items ?? [], routeSubAgentId, callId) ?? routeSubAgentId
+          : null,
       );
     },
     onSuccess: (session) => {

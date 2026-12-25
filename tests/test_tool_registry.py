@@ -131,7 +131,12 @@ def test_registry_sub_agent_schema_uses_project_agent_enum(
 
     spec = registry.get_tool_spec("sub_agent")
     assert spec is not None
-    assert set(spec.parameters_schema["properties"]) == {"task", "agent", "background"}
+    assert set(spec.parameters_schema["properties"]) == {
+        "task",
+        "agent",
+        "background",
+        "session_id",
+    }
     assert spec.parameters_schema["properties"]["agent"]["enum"] == [
         "default",
         "reviewer",

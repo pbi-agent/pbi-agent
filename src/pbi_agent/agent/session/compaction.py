@@ -43,6 +43,7 @@ from pbi_agent.models.messages import TokenUsage, ToolCall
 from pbi_agent.observability import RunTracer
 from pbi_agent.providers.base import Provider
 from pbi_agent.session_store import MessageRecord, SessionStore
+from pbi_agent.storage.sub_agents import ChildConversation
 from pbi_agent.tools.catalog import ToolCatalog
 
 # Claude accepts 100 images per request in its smaller context windows.
@@ -260,6 +261,54 @@ def _rewrite_compacted_context(
         save_prompt_context(store, message_id, message.prompt_context)
 
 
+@dataclass
+class ChildCompaction:
+    conversation: ChildConversation
+    tracer: RunTracer
+    usage: TokenUsage
+    restored_tokens: int = 0
+
+    def estimate_tokens(
+        self, exchanges: list[tuple[list[ToolCall], list[dict[str, Any]]]]
+    ) -> int:
+        text = _estimate_messages_tokens(self.conversation.messages)
+        pending = sum(
+            len(str(calls)) + len(str(redact_inline_images(results)))
+            for calls, results in exchanges
+        )
+        return max(self.restored_tokens, text) + pending // 4
+
+    def previous_tools(self) -> list[tuple[list[ToolCall], list[dict[str, Any]]]]:
+        """Include restored results in a summary, not just the current loop's tools."""
+        store = self.tracer.store
+        if not store or not self.conversation.messages:
+            return []
+        cutoff = self.conversation.messages[0].created_at
+        exchanges = []
+        for run in store.history_runs(self.conversation.id):
+            if run.ended_at and run.ended_at < cutoff:
+                continue
+            for event in store.list_observability_events(
+                run_session_id=run.run_session_id
+            ):
+                if (
+                    event.event_type != "tool_call"
+                    or event.timestamp < cutoff
+                    or not event.tool_call_id
+                ):
+                    continue
+                call = ToolCall(
+                    event.tool_call_id, event.tool_name or "", event.tool_input_json
+                )
+                exchanges.append(
+                    (
+                        [call],
+                        [{"call_id": call.call_id, "output": event.tool_output_json}],
+                    )
+                )
+        return exchanges
+
+
 def _compact_live_session(
     *,
     provider: Provider,
@@ -269,6 +318,7 @@ def _compact_live_session(
     display: DisplayProtocol,
     session_usage: TokenUsage,
     reason: str,
+    child: ChildCompaction | None = None,
     pending_tool_calls: list[ToolCall] | None = None,
     pending_tool_result_items: list[dict[str, Any]] | None = None,
     pending_tool_exchanges: (
@@ -276,19 +326,24 @@ def _compact_live_session(
     ) = None,
     hook_runtime: HookRuntime | None = None,
 ) -> int:
-    if store is None or session_id is None:
+    if child:
+        messages = child.conversation.messages
+    elif store is None or session_id is None:
         return session_usage.snapshot().context_tokens
-    try:
-        messages = store.list_messages(session_id)
-    except Exception:
-        _log.warning("Failed to load session context for compaction", exc_info=True)
-        return session_usage.snapshot().context_tokens
+    else:
+        try:
+            messages = store.list_messages(session_id)
+        except Exception:
+            _log.warning("Failed to load session context for compaction", exc_info=True)
+            return session_usage.snapshot().context_tokens
     compaction_context = _split_messages_for_compaction(messages, runtime.settings)
     tool_exchanges = _normalize_tool_exchanges_for_compaction(
         pending_tool_exchanges=pending_tool_exchanges,
         pending_tool_calls=pending_tool_calls,
         pending_tool_result_items=pending_tool_result_items,
     )
+    if child:
+        tool_exchanges = child.previous_tools() + tool_exchanges
     has_pending_tool_exchange = bool(tool_exchanges)
     summary_input_messages = (
         compaction_context.head_messages or compaction_context.tail_messages
@@ -322,8 +377,9 @@ def _compact_live_session(
     )
     tracer = RunTracer.start(
         store=store,
-        session_id=session_id,
-        agent_name="main",
+        session_id=child.tracer.session_id if child else session_id,
+        parent_run_session_id=child.tracer.run_session_id if child else None,
+        agent_name=child.tracer.agent_name if child else "main",
         agent_type="compaction",
         provider=runtime.settings.provider,
         provider_id=runtime.provider_id,
@@ -337,6 +393,8 @@ def _compact_live_session(
             "pending_tool_exchange": has_pending_tool_exchange,
         },
     )
+    if child:
+        child.conversation.summaries += 1
     display.render_markdown("Compacting live session context...")
     try:
         tracer.log_event(
@@ -366,6 +424,8 @@ def _compact_live_session(
         )
         raise
     finally:
+        if child:
+            child.usage.add(compaction_usage)
         display.wait_stop()
     if not summary:
         display.render_markdown("Context compaction did not produce a summary.")
@@ -377,25 +437,37 @@ def _compact_live_session(
         return session_usage.snapshot().context_tokens
 
     summary_content = f"{COMPACTION_SUMMARY_PREFIX}\n\n{summary}"
-    _rewrite_compacted_context(
-        store,
-        session_id,
-        runtime,
-        compaction_context=compaction_context,
-        summary_content=summary_content,
-    )
-    _refresh_provider_history_from_store(
-        provider,
-        store,
-        session_id,
-        reason="compaction",
-    )
-    _update_session_after_turn(
-        store,
-        session_id,
-        runtime,
-        session_usage,
-    )
+    if child:
+        conversation = child.conversation
+        conversation.messages = []
+        child.restored_tokens = 0
+        conversation.append("assistant", COMPACTION_MARKER)
+        conversation.append("assistant", summary_content)
+        for message in compaction_context.tail_messages:
+            conversation.append(message.role, message.content)
+        provider.reset_conversation()
+        provider.restore_messages(_active_context_messages(conversation.messages))
+    else:
+        assert store is not None and session_id is not None
+        _rewrite_compacted_context(
+            store,
+            session_id,
+            runtime,
+            compaction_context=compaction_context,
+            summary_content=summary_content,
+        )
+        _refresh_provider_history_from_store(
+            provider,
+            store,
+            session_id,
+            reason="compaction",
+        )
+        _update_session_after_turn(
+            store,
+            session_id,
+            runtime,
+            session_usage,
+        )
     estimated_context_tokens = max(1, len(summary_content) // 4)
     display.render_markdown(
         f"Context compacted ({reason}); future turns will use the summary."

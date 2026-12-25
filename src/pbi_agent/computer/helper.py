@@ -22,6 +22,7 @@ from pbi_agent.computer.actions import InvalidRequest, parse_request
 from pbi_agent.computer.driver import DesktopError, Driver
 from pbi_agent.computer.engine import Engine
 from pbi_agent.computer.host_app import host_app
+from pbi_agent.file_lock import acquire_lock
 
 LOCK_PATH = Path.home() / ".pbi-agent" / "computer.lock"
 BUSY = "busy"
@@ -83,26 +84,6 @@ class HelperServer:
     def _stopped_by_user(self) -> None:
         self._user_stop.set()
         self._send({"event": "user_stop"})
-
-
-def acquire_lock(path: Path) -> IO[bytes] | None:
-    """Hold the machine's only controller slot until this process ends."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle = path.open("a+b")
-    try:
-        if sys.platform == "win32":
-            import msvcrt
-
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        handle.close()
-        return None
-    return handle
 
 
 def _sender(stream: IO[bytes]) -> Send:

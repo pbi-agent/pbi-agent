@@ -829,3 +829,57 @@ def test_web_display_rekeys_persisted_assistant_message() -> None:
             },
         },
     )
+
+
+def test_child_call_cards_survive_reload_with_one_conversation():
+    import json
+    from types import SimpleNamespace
+
+    from pbi_agent.web.session.serializers import _combined_timeline_snapshot
+
+    records = []
+    for index in range(2):
+        events = []
+        display = WebDisplay(
+            publish_event=lambda kind, data, events=events: events.append((kind, data))
+        )
+        child = display.begin_sub_agent(
+            task_instruction="work", conversation_id="sa_test"
+        )
+        child.render_user_message(f"turn {index}")
+        child.render_markdown("Compacting live session context...")
+        child.finish_sub_agent(status="completed" if index == 0 else "running")
+        state = [payload for kind, payload in events if kind == "sub_agent_state"][-1]
+        items = [
+            {"kind": "message", **payload}
+            for kind, payload in events
+            if kind == "message_added"
+        ]
+        assert len(items) == 2 and all(
+            item["sub_agent_id"] == state["sub_agent_id"] for item in items
+        )
+        snapshot = {
+            "live_session_id": str(index),
+            "items": items,
+            "sub_agents": {state["sub_agent_id"]: state},
+        }
+        records.append(
+            SimpleNamespace(
+                snapshot_json=json.dumps(snapshot),
+                run_session_id=str(index),
+                status="completed",
+                fatal_error=None,
+                ended_at=None,
+                exit_code=0,
+            )
+        )
+    combined = _combined_timeline_snapshot(records)
+    assert combined
+    assert [agent["status"] for agent in combined["sub_agents"].values()] == [
+        "completed",
+        "running",
+    ]
+    assert len({item["item_id"] for item in combined["items"]}) == 4
+    assert {item["sub_agent_id"].split(".")[0] for item in combined["items"]} == {
+        "sa_test"
+    }
