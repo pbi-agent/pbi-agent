@@ -55,3 +55,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 
 - #531: private child checkpoints in `child_conversations`, tool history from parent traces, shared web conversation with one card per call. Provider replay, repeat compaction, maintenance, background and interrupted calls tested; verified cross-process lock release after killing a worker. Full pytest passed on rerun including the flaky TTY test (20 skipped); 1,327 web tests, builds, types, lint and quality gates passed. [verified 2026-12-25]
 - #531 review fixes: the sub-agent view stops a shell through the call that owns it (`toolCallSubAgentId`), Ctrl-C counts as interrupted, a failed save returns the answer without an ID and releases the claim, and every child request sends the child's session ID. Regression tests added; 1,328 web tests, lint, types, web and docs builds passed. Verified cache reuse on two live ChatGPT follow-ups and Stop in a Chrome harness against a real child shell. [verified 2026-12-25]
+- Added standalone advisor; CLI discovery and live same-session critique → agreement passed. Orchestration left to separate workflow.
+- Advisor uses opus-5.6 (ID `opus-5-5`); verified saved profile and agent discovery.
+- Advisor can approve sound plans immediately; checked verdict rules and CLI discovery.

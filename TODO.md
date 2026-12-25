@@ -1,5 +1,3 @@
-- [x] #531 Persistent sub-agent sessions, tool contract and isolated auto-compaction
-- [x] Per-call timeline cards, shared conversation, documentation and provider tests
-- [x] Independent review: fix abandoned claims, context estimates, background replay and web retention
-- [x] Final validation: 3,697 Python tests passed (20 skipped), 1,327 web tests passed, static checks, builds and both gates passed
-- [x] #531 review fixes: shell stop in the shared sub-agent view, Ctrl-C keeps the last completed call, a failed save keeps the answer, one session ID per child
+- [x] Configure and validate standalone multi-turn advisor; orchestration left to separate workflow
+- [x] Set advisor to saved opus-5.6 profile
+- [x] Allow first-turn approval without mandatory follow-up
