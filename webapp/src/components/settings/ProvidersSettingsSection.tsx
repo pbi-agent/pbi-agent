@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import type { ConfigOptions, ProviderAuthStatus, ProviderView } from "../../types";
 import { EmptyState } from "../shared/EmptyState";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -47,28 +46,6 @@ function supportsUsageLimits(provider: ProviderView): boolean {
   );
 }
 
-function supportsModelProfiles(provider: ProviderView, options: ConfigOptions): boolean {
-  return options.provider_metadata[provider.kind]?.supports_model_profiles !== false;
-}
-
-function supportsStt(provider: ProviderView): boolean {
-  return provider.supports_stt;
-}
-
-function providerCapabilityBadges(
-  provider: ProviderView,
-  options: ConfigOptions,
-): Array<{ label: string; variant: "secondary" | "info" }> {
-  const badges: Array<{ label: string; variant: "secondary" | "info" }> = [];
-  if (supportsModelProfiles(provider, options)) {
-    badges.push({ label: "Model profiles", variant: "secondary" });
-  }
-  if (supportsStt(provider)) {
-    badges.push({ label: "STT", variant: "info" });
-  }
-  return badges;
-}
-
 function ProviderCard({
   provider,
   options,
@@ -93,9 +70,8 @@ function ProviderCard({
   const authStatus = provider.auth_status;
   const showAuthActions = provider.auth_mode !== "api_key";
   const showUsageAction = supportsUsageLimits(provider);
-  const capabilityBadges = providerCapabilityBadges(provider, options);
 
-  // Build compact subtitle
+
   const subtitleParts: string[] = [providerKindLabel(provider.kind, options)];
   if (authStatus.email) {
     subtitleParts.push(authStatus.email);
@@ -103,29 +79,26 @@ function ProviderCard({
     subtitleParts.push(authStatusLabel(authStatus));
   }
 
+  if (options.provider_metadata[provider.kind]?.supports_model_profiles !== false) subtitleParts.push("Model profiles");
+  if (provider.supports_stt) subtitleParts.push("STT");
+
   return (
     <div
       data-settings-provider-card=""
-      className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-border p-3"
+      className="relative flex min-w-0 items-start justify-between gap-3 rounded-lg border border-border p-3"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-sm font-medium">{provider.name}</span>
+        <button type="button" onClick={onEdit} disabled={isBusy} aria-label={`Edit ${provider.name}`}
+          className="truncate text-left text-sm font-medium after:absolute after:inset-0 after:cursor-pointer focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">
+          {provider.name}
+        </button>
         {subtitleParts.length > 0 && (
-          <div className="truncate text-xs text-muted-foreground">
+          <div className="text-xs wrap-anywhere text-muted-foreground">
             {subtitleParts.join(" · ")}
           </div>
         )}
-        {capabilityBadges.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {capabilityBadges.map((badge) => (
-              <Badge key={badge.label} size="meta" variant={badge.variant}>
-                {badge.label}
-              </Badge>
-            ))}
-          </div>
-        )}
       </div>
-      <div className="flex shrink-0 items-center">
+      <div className="relative flex shrink-0 items-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -215,7 +188,6 @@ export function ProvidersSettingsSection({
     <SettingsSection>
       <SettingsPanel
         title="Providers"
-        description="Model and speech provider connections and credentials"
         actions={
           <Button type="button" variant="ghost" size="sm" onClick={onCreate}>
             <PlusIcon data-icon="inline-start" />
@@ -224,7 +196,7 @@ export function ProvidersSettingsSection({
         }
       >
         {providers.length === 0 ? (
-          <EmptyState title="No providers configured" description="Add a provider to start using model profiles." />
+          <EmptyState title="No providers configured" />
         ) : (
           <SettingsList>
             {providers.map((provider) => (

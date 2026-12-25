@@ -109,7 +109,8 @@ describe("RunsTable", () => {
     expect(fetchAllRunsMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ sort_by: "input_tokens", sort_dir: "desc" }),
     );
-    await user.click(await screen.findByText("Dashboard run"));
+    (await screen.findByRole("button", { name: "View run: Dashboard run" })).focus();
+    await user.keyboard("{Enter}");
     expect(await screen.findByRole("dialog", { name: "Run Detail" })).toBeInTheDocument();
     expect(fetchRunDetail).toHaveBeenCalledWith("run-1", "global");
   });

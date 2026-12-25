@@ -7,6 +7,33 @@ import type { TimelineItem } from "../../types";
 describe("SessionTimeline", () => {
   setupSessionTimeline();
 
+  it("keeps a completed sub-agent answer visible when work arrives after it", () => {
+    const subAgentId = "sa_review.call1";
+    const { container } = render(
+      <SessionTimeline
+        items={[
+          { kind: "message", itemId: "prompt", role: "user", content: "Review", markdown: false, subAgentId },
+          { kind: "message", itemId: "progress", role: "assistant", content: "Checking", markdown: true, subAgentId },
+          { kind: "message", itemId: "answer", role: "assistant", content: "Approved", markdown: true, subAgentId },
+          { kind: "thinking", itemId: "thought", title: "Thinking", content: "Reviewing", subAgentId },
+          { kind: "tool_group", itemId: "tool", label: "shell", status: "completed", items: [{ text: "check" }], subAgentId },
+        ]}
+        subAgents={{ [subAgentId]: { title: "Advisor", status: "completed" } }}
+        connection="connected"
+        waitMessage={null}
+        processing={null}
+        itemsVersion={1}
+        showSubAgentCards={false}
+      />,
+    );
+
+    expect(screen.getByText("Approved")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Intermediate results 1 intermediate message/ }))
+      .toHaveAttribute("aria-expanded", "false");
+    expect(container.querySelector('[data-timeline-entry="intermediate-results"] [data-timeline-item-id="answer"]'))
+      .toBeNull();
+  });
+
   it("keeps tool history but omits trailing Working while the assistant streams", () => {
     const tools: TimelineItem = {
       kind: "tool_group", itemId: "tools", label: "Tools", status: "completed",

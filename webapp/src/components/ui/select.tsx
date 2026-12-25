@@ -1,3 +1,4 @@
+import { WorkspaceHidden } from "../../hooks/workspaceHidden"
 import * as React from "react"
 import { Select as SelectPrimitive } from "radix-ui"
 
@@ -64,6 +65,7 @@ function SelectContent({
   collisionPadding = 12,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  if (React.useContext(WorkspaceHidden)) return null
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content

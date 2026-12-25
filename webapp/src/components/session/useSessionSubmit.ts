@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useWorkspaceNavigate } from "../../hooks/useWorkspaceNavigate";
 import {
   expandSessionInput,
   runSessionShellCommand,
@@ -26,7 +26,7 @@ export function useSessionSubmit({
   createSession: (options: { profile_id?: string }) => Promise<{ session_id: string }>;
   setStatusOpen: (open: boolean) => void;
 }) {
-  const navigate = useNavigate();
+  const navigate = useWorkspaceNavigate();
   const attachLiveSession = useSessionStore((state) => state.attachLiveSession);
   const [inputWarnings, setInputWarnings] = useState<string[]>([]);
   const submitInFlightRef = useRef(false);

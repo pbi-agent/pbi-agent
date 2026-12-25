@@ -15,6 +15,7 @@ import {
   ACTIVE_WORK_RUN_PLACEHOLDER_KEY,
   buildRenderUnits,
   collapseCompletedTurnIntermediateResults,
+  orderSubAgentAnswers,
   isGenericRetryMessageItem,
   parseBackgroundResult,
   renderUnitKey,
@@ -138,13 +139,17 @@ export const SessionTimeline = memo(function SessionTimeline(props: SessionTimel
 
 function useTranscriptUnits(
   items: TimelineItem[],
+  subAgents: Record<string, SubAgentSummary>,
   showSubAgentCards: boolean,
   processing: ProcessingState | null,
   waitMessage: string | null,
 ) {
   const visibleItems = useMemo(
-    () => items.filter((item) => !isGenericRetryMessageItem(item)),
-    [items],
+    () => {
+      const visible = items.filter((item) => !isGenericRetryMessageItem(item));
+      return showSubAgentCards ? visible : orderSubAgentAnswers(visible, subAgents);
+    },
+    [items, showSubAgentCards, subAgents],
   );
   const evidence = useMemo(() => evidenceByAnswer(visibleItems), [visibleItems]);
   const visibleItemsChangeKey = useMemo(
@@ -253,7 +258,7 @@ function TimelineTranscript({
   const {
     visibleItems, evidence, visibleItemsChangeKey, latestItem, latestItemIsUserMessage,
     sessionIsActive, visibleActivePhase, renderUnits, imageTurn, imageId,
-  } = useTranscriptUnits(items, showSubAgentCards, processing, waitMessage);
+  } = useTranscriptUnits(items, subAgents, showSubAgentCards, processing, waitMessage);
   const { containerRef, handleTranscriptScroll, paused, resume, scrollToEnd } =
     useTimelineScroll(sessionIsActive, imageId, imageTurn);
 

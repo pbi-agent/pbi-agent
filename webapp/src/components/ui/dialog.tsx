@@ -1,5 +1,6 @@
 "use client"
 
+import { WorkspaceHidden } from "../../hooks/workspaceHidden"
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
@@ -22,6 +23,7 @@ function DialogTrigger({
 function DialogPortal({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
+  if (React.useContext(WorkspaceHidden)) return null
   return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
 }
 

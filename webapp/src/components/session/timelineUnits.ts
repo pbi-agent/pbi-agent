@@ -131,6 +131,32 @@ function shouldCoalesceInWorkRun(
     || (showSubAgentCards && Boolean(item.subAgentId));
 }
 
+// A child can emit its answer before the last thinking/tool events. Keep those
+// events with the work preceding the answer, without crossing call boundaries.
+export function orderSubAgentAnswers(
+  items: TimelineItem[],
+  subAgents: Readonly<Record<string, SubAgentSummary>>,
+): TimelineItem[] {
+  const ordered: TimelineItem[] = [];
+  for (let start = 0; start < items.length;) {
+    const id = items[start].subAgentId;
+    let end = start + 1;
+    while (end < items.length && items[end].subAgentId === id) end++;
+    const call = items.slice(start, end);
+    if (id && subAgents[id]?.status === "completed") {
+      const lastMessage = call.findLastIndex((item) => item.kind === "message");
+      const answer = call[lastMessage];
+      if (answer?.kind === "message" && answer.role === "assistant" && lastMessage < call.length - 1) {
+        call.splice(lastMessage, 1);
+        call.push(answer);
+      }
+    }
+    ordered.push(...call);
+    start = end;
+  }
+  return ordered;
+}
+
 export function buildRenderUnits(
   items: TimelineItem[],
   options: { showSubAgentCards: boolean },

@@ -115,8 +115,7 @@ function KitDialog({ name, close }: { name: string; close: () => void }) {
   );
 }
 
-function KitCatalog() {
-  const [selected, setSelected] = useState<string | null>(null);
+function KitCatalog({ onPreview }: { onPreview: (name: string) => void }) {
   const catalog = useQuery({ queryKey: ["kits"], queryFn: fetchKits, retry: false });
   return (
     <section className="flex min-h-0 flex-col gap-3 overflow-y-auto">
@@ -155,19 +154,19 @@ function KitCatalog() {
               size="sm"
               className="shrink-0"
               aria-label={`Preview ${kit.name}`}
-              onClick={() => setSelected(kit.name)}
+              onClick={() => onPreview(kit.name)}
             >
               <EyeIcon data-icon="inline-start" /> Preview
             </Button>
           </div>
         ))}
       </div>
-      {selected && <KitDialog name={selected} close={() => setSelected(null)} />}
     </section>
   );
 }
 
 export function KitsSettingsSection() {
+  const [selected, setSelected] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   return (
     <SettingsSection>
@@ -186,6 +185,7 @@ export function KitsSettingsSection() {
           description="After installing a kit, find its items in their respective settings sections."
         />
       </SettingsPanel>
+      {selected ? <KitDialog name={selected} close={() => setSelected(null)} /> : (
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="flex max-h-dvh flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader className="shrink-0">
@@ -194,9 +194,10 @@ export function KitsSettingsSection() {
               Browse the official catalog and preview changes before installing a kit.
             </DialogDescription>
           </DialogHeader>
-          <KitCatalog />
+          <KitCatalog onPreview={setSelected} />
         </DialogContent>
       </Dialog>
+      )}
     </SettingsSection>
   );
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { WorkspaceHidden } from "../../hooks/workspaceHidden";
+import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { useSessionPanels } from "./useSessionPanels";
 
@@ -18,6 +19,7 @@ function matchesAltShiftShortcut(event: KeyboardEvent, key: string): boolean {
 }
 
 export function useSessionPreferences(isSubAgentRoute: boolean) {
+  const hidden = useContext(WorkspaceHidden);
   const [interactiveMode, setInteractiveMode] = useState(() =>
     (window.localStorage.getItem("pbi-agent.interactive-mode") ?? "true") === "true",
   );
@@ -36,7 +38,7 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
   }, [includeToolHistory]);
 
   useEffect(() => {
-    if (isSubAgentRoute) return undefined;
+    if (hidden || isSubAgentRoute) return undefined;
 
     const handleBehaviorShortcut = (event: KeyboardEvent) => {
       if (
@@ -61,14 +63,16 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
     return () => {
       window.removeEventListener("keydown", handleBehaviorShortcut, true);
     };
-  }, [isSubAgentRoute]);
+  }, [hidden, isSubAgentRoute]);
 
   return { interactiveMode, setInteractiveMode, includeToolHistory, setIncludeToolHistory };
 }
 
 export function useSessionNavigationShortcuts({ setSidePanel, setFileTreeOpen }: ReturnType<typeof useSessionPanels>) {
   const navigate = useNavigate();
+  const hidden = useContext(WorkspaceHidden);
   useEffect(() => {
+    if (hidden) return;
     const handleWorkspaceExplorerShortcut = (event: KeyboardEvent) => {
       if (!matchesAltShiftShortcut(event, "e")) return;
 
@@ -80,9 +84,10 @@ export function useSessionNavigationShortcuts({ setSidePanel, setFileTreeOpen }:
     return () => {
       window.removeEventListener("keydown", handleWorkspaceExplorerShortcut, true);
     };
-  }, [setFileTreeOpen]);
+  }, [hidden, setFileTreeOpen]);
 
   useEffect(() => {
+    if (hidden) return;
     const handleTodoShortcut = (event: KeyboardEvent) => {
       if (!matchesAltShiftShortcut(event, "t")) return;
 
@@ -94,9 +99,10 @@ export function useSessionNavigationShortcuts({ setSidePanel, setFileTreeOpen }:
     return () => {
       window.removeEventListener("keydown", handleTodoShortcut, true);
     };
-  }, [setSidePanel]);
+  }, [hidden, setSidePanel]);
 
   useEffect(() => {
+    if (hidden) return;
     const handleNewSessionShortcut = (event: KeyboardEvent) => {
       if (
         event.key.toLowerCase() !== "o"
@@ -117,5 +123,5 @@ export function useSessionNavigationShortcuts({ setSidePanel, setFileTreeOpen }:
     return () => {
       window.removeEventListener("keydown", handleNewSessionShortcut, true);
     };
-  }, [navigate]);
+  }, [hidden, navigate]);
 }

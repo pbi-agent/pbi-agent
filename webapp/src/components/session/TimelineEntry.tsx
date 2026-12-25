@@ -77,7 +77,7 @@ const CONTENT_ROLE_CLASSES: Record<RoleClass, string> = {
   user: "rounded-lg rounded-br-sm border border-primary/30 bg-primary/10 px-5 py-3 text-sm leading-relaxed",
   assistant:
     "overflow-x-auto text-sm leading-relaxed text-foreground",
-  error: "rounded-sm border-l-4 border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive",
+  error: "rounded-sm bg-destructive/10 px-4 py-3 text-sm text-destructive",
   notice: "px-3 py-1 text-center text-xs text-muted-foreground",
   debug: "rounded-sm bg-muted px-3 py-2 font-mono text-xs text-muted-foreground",
 };

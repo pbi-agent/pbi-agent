@@ -55,7 +55,8 @@ describe("TaskCard", () => {
     );
 
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
-    expect(screen.getByText("idle").closest('[data-size="meta"]')).toBeInTheDocument();
+    expect(screen.getByText("idle").closest('[data-slot="badge"]')).toBeNull();
+    expect(screen.getByRole("button", { name: "Move Draft spec" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Stop/ })).not.toBeInTheDocument();
   });
 

@@ -334,7 +334,7 @@ describe("BoardPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Run Draft spec" }));
 
-    expect(screen.getByText("Create Runnable Stage")).toBeInTheDocument();
+    expect(screen.getByText("Add a stage")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Create Stage" }));
 

@@ -6,7 +6,6 @@ import type { UsagePayload } from "../../types";
 import { cn } from "@/lib/utils";
 import { contextLevel, type ContextLevel } from "./contextLevel";
 import { Alert, AlertDescription } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { FormDialog } from "../ui/form-dialog";
 import { Skeleton } from "../ui/skeleton";
@@ -48,8 +47,8 @@ export function SessionStatusDialog({ sessionId, usage, compactThreshold, onClos
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="secondary"><Cpu data-icon="inline-start" />{usage?.model || "Model unknown"}</Badge>
-        <Badge variant="outline">{usage ? `Tier: ${usage.service_tier || "default"}` : "Tier: —"}</Badge>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Cpu className="size-4" />{usage?.model || "Model unknown"}</span>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{usage ? `Tier: ${usage.service_tier || "default"}` : "Tier: —"}</span>
       </div>
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-3">

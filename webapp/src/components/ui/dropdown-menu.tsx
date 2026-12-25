@@ -1,5 +1,6 @@
 "use client"
 
+import { WorkspaceHidden } from "../../hooks/workspaceHidden"
 import * as React from "react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
@@ -15,6 +16,7 @@ function DropdownMenu({
 function DropdownMenuPortal({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {
+  if (React.useContext(WorkspaceHidden)) return null
   return (
     <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
   )
@@ -38,6 +40,7 @@ function DropdownMenuContent({
   collisionPadding = 16,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  if (React.useContext(WorkspaceHidden)) return null
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content

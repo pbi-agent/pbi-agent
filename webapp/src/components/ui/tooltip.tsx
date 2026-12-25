@@ -1,5 +1,6 @@
 "use client"
 
+import { WorkspaceHidden } from "../../hooks/workspaceHidden"
 import * as React from "react"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 
@@ -37,6 +38,7 @@ function TooltipContent({
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+  if (React.useContext(WorkspaceHidden)) return null
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content

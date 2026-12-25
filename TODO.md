@@ -1,4 +1,3 @@
-- [x] Configure and validate standalone multi-turn advisor; orchestration left to separate workflow
-- [x] Set advisor to saved opus-5.6 profile
-- [x] Allow first-turn approval without mandatory follow-up
-- [x] Add pre-implementation advisor validation to /new-task
+- [x] Audit web app UI for #530 (report only)
+- [x] Implement approved #530 UI changes and validate
+- [x] Keep completed sub-agent answers visible and validate

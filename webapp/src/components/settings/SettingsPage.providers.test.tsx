@@ -85,7 +85,7 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    expect(await screen.findByText(/First-time setup:/)).toBeInTheDocument();
+    expect(await screen.findByText(/Add a provider, sign in if prompted/)).toBeInTheDocument();
     await openSettingsTab(user, "Providers");
     expect(screen.getByText("No providers configured")).toBeInTheDocument();
     await openSettingsTab(user, "Model Profiles");
@@ -364,37 +364,16 @@ describe("SettingsPage", () => {
     expect(elevenLabsCard).not.toBeNull();
     expect(xaiAccountCard).not.toBeNull();
 
-    expect(
-      within(openAiCard as HTMLElement).getByText("Model profiles"),
-    ).toHaveAttribute("data-slot", "badge-label");
-    expect(within(openAiCard as HTMLElement).getByText("STT")).toHaveAttribute(
-      "data-slot",
-      "badge-label",
-    );
-
-    expect(
-      within(chatGptCard as HTMLElement).getByText("Model profiles"),
-    ).toHaveAttribute("data-slot", "badge-label");
-    expect(
-      within(chatGptCard as HTMLElement).queryByText("STT"),
-    ).not.toBeInTheDocument();
-
-    expect(
-      within(elevenLabsCard as HTMLElement).queryByText("Model profiles"),
-    ).not.toBeInTheDocument();
-    expect(
-      within(elevenLabsCard as HTMLElement).getByText("STT"),
-    ).toHaveAttribute("data-slot", "badge-label");
-    expect(
-      within(elevenLabsCard as HTMLElement).queryByText("STT-only"),
-    ).not.toBeInTheDocument();
-
-    expect(
-      within(xaiAccountCard as HTMLElement).getByText("Model profiles"),
-    ).toHaveAttribute("data-slot", "badge-label");
-    expect(
-      within(xaiAccountCard as HTMLElement).queryByText("STT"),
-    ).not.toBeInTheDocument();
+    expect(openAiCard).toHaveTextContent("Model profiles · STT");
+    expect(chatGptCard).toHaveTextContent("Model profiles");
+    expect(chatGptCard).not.toHaveTextContent("STT");
+    expect(elevenLabsCard).not.toHaveTextContent("Model profiles");
+    expect(elevenLabsCard).toHaveTextContent("STT");
+    expect(xaiAccountCard).toHaveTextContent("Model profiles");
+    expect(xaiAccountCard).not.toHaveTextContent("STT");
+    expect(openAiCard?.querySelector('[data-slot="badge"]')).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit OpenAI Main" }));
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
   });
 
   it("marks STT-only provider kinds in the Add Provider dropdown", async () => {
@@ -495,7 +474,7 @@ describe("SettingsPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders tool visibility metadata with standard badge styling", async () => {
+  it("renders tool visibility as plain metadata", async () => {
     const user = userEvent.setup();
 
     renderWithProviders(<SettingsPage />);
@@ -504,8 +483,7 @@ describe("SettingsPage", () => {
 
     const badges = await screen.findAllByText("Tools: shell, read_media, sub_agent");
     const badge = badges[0].closest('[data-slot="badge"]');
-    expect(badge).toHaveAttribute("data-size", "meta");
-    expect(badge).toHaveAttribute("data-variant", "secondary");
+    expect(badge).toBeNull();
   });
 
   it("labels raw tools on profile cards", async () => {

@@ -2,7 +2,6 @@ import { EditIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { ModelProfileView, ProviderView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValueNullable, toSelectValue } from "../../lib/selectValues";
 import { EmptyState } from "../shared/EmptyState";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   Card,
@@ -49,19 +48,19 @@ function ProfileCard({
   }
 
   return (
-    <Card size="sm" data-model-profile-card>
+    <Card size="sm" className="relative" data-model-profile-card>
       <CardHeader>
-        <CardTitle>{profile.name}</CardTitle>
-        <CardDescription>
+        <CardTitle className="wrap-anywhere">{profile.name}</CardTitle>
+        <CardDescription className="wrap-anywhere">
           {profile.provider.name} · {runtimeParts.join(" · ")}
         </CardDescription>
         <CardAction>
           <div className="flex flex-wrap items-center gap-1">
-            <Button type="button" variant="ghost" size="sm" onClick={onEdit}>
+            <Button type="button" variant="ghost" size="sm" className="after:absolute after:inset-0 after:cursor-pointer active:not-aria-[haspopup]:translate-none" onClick={onEdit}>
               <EditIcon data-icon="inline-start" />
               Edit
             </Button>
-            <Button type="button" variant="destructive" size="sm" onClick={onDelete}>
+            <Button type="button" variant="destructive" size="sm" className="relative" onClick={onDelete}>
               <Trash2Icon data-icon="inline-start" />
               Delete
             </Button>
@@ -70,9 +69,9 @@ function ProfileCard({
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap gap-1">
-          <Badge size="meta" variant="secondary">
+          <span className="text-xs wrap-anywhere text-muted-foreground">
             Tools: {toolVisibilityLabel(profile.allowed_tools)}
-          </Badge>
+          </span>
         </div>
       </CardContent>
     </Card>
@@ -113,7 +112,6 @@ export function ModelProfilesSettingsSection({
     <SettingsSection>
       <SettingsPanel
         title="Model Profiles"
-        description="Runtime configuration combining a provider with model settings"
         actions={
           providers.length === 0 ? (
             <Tooltip>
@@ -150,7 +148,7 @@ export function ModelProfilesSettingsSection({
         </div>
 
         {profiles.length === 0 ? (
-          <EmptyState title="No profiles configured" description="Add an LLM provider, then create a model profile to configure runtime settings." />
+          <EmptyState title="No profiles configured" description={providers.length ? undefined : "Add an LLM provider first."} />
         ) : (
           <SettingsList>
             {profiles.map((profile) => (

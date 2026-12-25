@@ -33,7 +33,7 @@ vi.doMock("./board/BoardPage", () => ({
 }));
 
 vi.doMock("./settings/SettingsPage", () => ({
-  SettingsPage: () => <div>Settings Page</div>,
+  SettingsPage: ({ onClose }: { onClose: () => void }) => <button onClick={onClose}>Settings Page</button>,
 }));
 
 vi.doMock("./dashboard/DashboardPage", () => ({
@@ -167,7 +167,7 @@ describe("AppShell", () => {
   afterEach(() => {
     vi.clearAllMocks();
     act(() => {
-      useSettingsDialog.setState({ open: false });
+      useSettingsDialog.setState(useSettingsDialog.getInitialState());
     });
   });
 
@@ -191,7 +191,25 @@ describe("AppShell", () => {
     expect(screen.queryByRole("banner")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
-    expect(useSettingsDialog.getState().open).toBe(true);
+    expect(await screen.findByText("Settings Page")).toBeVisible();
+    expect(screen.getByText("Board Page").parentElement?.closest("[inert]")).toBeTruthy();
+  });
+
+  it("keeps the session mounted across a memory request and returns to it", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppShell />, { route: "/sessions/current" });
+    const session = await screen.findByText("Session Page");
+    act(() => useSettingsDialog.getState().openMemory());
+    await user.click(await screen.findByText("Settings Page"));
+    expect(screen.getByText("Session Page")).toBe(session);
+    expect(session.closest("[inert]")).toBeNull();
+  });
+
+  it("opens setup only once when profiles are missing", async () => {
+    mocks.fetchConfigBootstrap.mockResolvedValue(makeConfigBootstrap({ model_profiles: [] }));
+    renderWithProviders(<AppShell />, { route: "/board" });
+    await userEvent.click(await screen.findByText("Settings Page"));
+    expect((await screen.findByText("Board Page")).closest("[inert]")).toBeNull();
   });
 
   it("shows the app sidebar around dashboard pages", async () => {
@@ -282,12 +300,12 @@ describe("AppShell", () => {
     expect(tooltipSurface).toHaveAttribute("data-slot", "tooltip-content");
   });
 
-  it("redirects /settings to the sessions route", async () => {
+  it("opens Settings directly without mounting a workspace", async () => {
     renderWithProviders(<AppShell />, {
       route: "/settings",
     });
 
-    expect(await screen.findByText("Session Page")).toBeInTheDocument();
+    expect(await screen.findByText("Settings Page")).toBeInTheDocument();
   });
 
   it("uses the sandbox display path in the sidebar header workspace badge", async () => {

@@ -163,9 +163,13 @@ export function TerminalPanel({ onClose }: Props) {
       <header data-panel-header="" className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-sidebar px-3">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-sm font-semibold">Terminal</h2>
-          <Badge variant={STATUS_VARIANT[status]} size="meta" data-terminal-status={status}>
-            {STATUS_LABEL[status]}
-          </Badge>
+          {status === "connected" ? (
+            <span className="text-xs text-muted-foreground" data-terminal-status={status}>Connected</span>
+          ) : (
+            <Badge variant={STATUS_VARIANT[status]} size="meta" data-terminal-status={status}>
+              {STATUS_LABEL[status]}
+            </Badge>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button

@@ -28,7 +28,6 @@ import { GitDiffResult, type GitDiffLayout } from "./GitDiffResult";
 import { MarkdownContent } from "../shared/MarkdownContent";
 import { cn } from "../../lib/utils";
 import { Alert, AlertDescription } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { CodeBlock } from "../ui/code-block";
 import {
@@ -138,7 +137,7 @@ export function WorkspaceFileTreePanel({
             }
           >
             <span>Changed</span>
-            <Badge variant="secondary">{changedFileCount}</Badge>
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{changedFileCount}</span>
           </Toggle>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -172,9 +171,9 @@ export function WorkspaceFileTreePanel({
             <ScrollArea className="min-h-0 flex-1" type="auto">
               {treeQuery.isPending || showInitialScan ? (
                 <div className="flex flex-col gap-2 p-3" aria-label="Loading files">
-                  <Skeleton />
-                  <Skeleton />
-                  <Skeleton />
+                  <Skeleton className="h-5 w-full last:w-2/3" />
+                  <Skeleton className="h-5 w-full last:w-2/3" />
+                  <Skeleton className="h-5 w-full last:w-2/3" />
                 </div>
               ) : tree.length === 0 ? (
                 <p className="p-3 text-sm text-muted-foreground">No files found.</p>
@@ -528,8 +527,8 @@ function FilePreview({
       {activePreviewMode === "diff" && selectedCanDiff ? (
         diffQuery.isPending ? (
           <div className="flex flex-col gap-2" aria-label="Loading diff">
-            <Skeleton />
-            <Skeleton />
+            <Skeleton className="h-5 w-full last:w-2/3" />
+            <Skeleton className="h-5 w-full last:w-2/3" />
           </div>
         ) : diffQuery.error ? (
           <Alert variant="destructive">
@@ -551,8 +550,8 @@ function FilePreview({
         <WorkspaceMediaPreview key={`${selectedPath}:${selectedPathRevision}`} path={selectedPath} kind={mediaKind} />
       ) : previewQuery.isPending ? (
         <div className="flex flex-col gap-2" aria-label="Loading preview">
-          <Skeleton />
-          <Skeleton />
+          <Skeleton className="h-5 w-full last:w-2/3" />
+          <Skeleton className="h-5 w-full last:w-2/3" />
         </div>
       ) : previewQuery.error ? (
         <Alert variant="destructive">

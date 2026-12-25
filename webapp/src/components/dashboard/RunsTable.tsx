@@ -5,9 +5,8 @@ import { AlertTriangleIcon, ArrowUpRightIcon } from "lucide-react";
 import { fetchAllRuns } from "../../api";
 import type { AllRunsRun } from "../../types";
 import { StatusPill } from "../shared/StatusPill";
-import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { Skeleton } from "../ui/skeleton";
 import { Alert, AlertDescription } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "../ui/empty";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -155,13 +154,13 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between">
         <CardTitle>All Runs</CardTitle>
-        <Badge variant="outline">{totalCount} total</Badge>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{totalCount} total</span>
       </CardHeader>
 
       <CardContent>
         {runsQuery.isLoading ? (
-          <div className="flex justify-center py-8">
-            <LoadingSpinner size="md" />
+          <div role="status" aria-label="Loading runs" className="space-y-2">
+            {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-8 w-full" />)}
           </div>
         ) : runsQuery.isError ? (
           <Alert variant="destructive">
@@ -233,9 +232,9 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
-                          <div className="max-w-28 truncate">
+                          <button type="button" className="max-w-28 truncate text-left hover:underline" aria-label={`View run: ${run.session_title || run.run_session_id}`}>
                             <RunSessionTitle title={run.session_title} />
-                          </div>
+                          </button>
                           {run.can_open_session && run.session_id && (
                             <Tooltip>
                               <TooltipTrigger asChild>

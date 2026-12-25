@@ -1,4 +1,6 @@
+import { WorkspaceHidden } from "../../hooks/workspaceHidden";
 import {
+  useContext,
   useCallback,
   useEffect,
   useMemo,
@@ -104,6 +106,7 @@ export function useComposerActions({
 }: UseComposerActionsParams): ComposerActionsController {
   const [promptEnhancementPending, setPromptEnhancementPending] = useState(false);
   const [promptEnhancementError, setPromptEnhancementError] = useState<string | null>(null);
+  const hidden = useContext(WorkspaceHidden);
   const promptEnhancementPendingRef = useRef(false);
 
   const inputIsEmpty = input.trim().length === 0;
@@ -205,6 +208,7 @@ export function useComposerActions({
   );
 
   useEffect(() => {
+    if (hidden) return;
     // Clicking the conversation clears textarea focus. While recording the
     // textarea is unmounted, so stop must also work from other focus targets.
     const onKeyDown = (event: KeyboardEvent) => {
@@ -217,7 +221,7 @@ export function useComposerActions({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [canSend, dictationState, handleShortcut]);
+  }, [hidden, canSend, dictationState, handleShortcut]);
 
   const isPromptEnhancementPending = useCallback(
     () => promptEnhancementPendingRef.current,

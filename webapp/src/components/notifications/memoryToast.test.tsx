@@ -41,7 +41,7 @@ it("opens saved memories and closes the toast", async () => {
   renderWithProviders(<Toaster closeButton />);
   show("add");
   await userEvent.click(await screen.findByRole("button", { name: "Open memory" }));
-  expect(useSettingsDialog.getState()).toMatchObject({ open: true, activeTab: "profile" });
+  expect(useSettingsDialog.getState()).toMatchObject({ requested: true, activeTab: "profile" });
   await waitFor(() => expect(screen.queryByText("Prefers Go.")).not.toBeInTheDocument());
 });
 
