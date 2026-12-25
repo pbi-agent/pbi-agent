@@ -129,7 +129,7 @@ export function ModelProfilesSettingsSection({
           )
         }
       >
-        <div className="flex flex-col gap-2" data-settings-active-control>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-settings-active-control>
           <span className="text-sm font-medium">Active default</span>
           <Select
             value={toSelectValue(activeProfileId)}
@@ -137,7 +137,7 @@ export function ModelProfilesSettingsSection({
               onSetActiveProfile(fromSelectValueNullable(value))
             }
           >
-            <SelectTrigger aria-label="Active default profile" className="w-full max-w-md">
+            <SelectTrigger aria-label="Active default profile" className="w-full min-w-0 sm:w-64">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

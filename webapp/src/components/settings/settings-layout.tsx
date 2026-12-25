@@ -2,21 +2,13 @@ import type * as React from "react";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
 
 /** Vertical stack wrapping one settings tab. */
 export function SettingsSection({ children }: { children: React.ReactNode }) {
-  return <section className="flex min-w-0 flex-col gap-4">{children}</section>;
+  return <section className="flex min-w-0 flex-col gap-6">{children}</section>;
 }
 
-/** Standard settings panel: stock shadcn Card with title, description and actions. */
+/** Flat sections share the settings frame rather than nesting cards. */
 export function SettingsPanel({
   title,
   description,
@@ -28,24 +20,16 @@ export function SettingsPanel({
   description?: React.ReactNode;
   actions?: React.ReactNode;
   children?: React.ReactNode;
-} & Omit<React.ComponentProps<typeof Card>, "title" | "children">) {
+} & Omit<React.ComponentProps<"div">, "title" | "children">) {
   return (
-    <Card {...props}>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
-        {actions ? (
-          <CardAction>
-            <div className="flex flex-wrap items-center gap-2">{actions}</div>
-          </CardAction>
-        ) : null}
-      </CardHeader>
-      {children ? (
-        <CardContent>
-          <div className="flex min-w-0 flex-col gap-3">{children}</div>
-        </CardContent>
-      ) : null}
-    </Card>
+    <div {...props} data-panel className="flex min-w-0 flex-col gap-4 [&+[data-panel]]:border-t [&+[data-panel]]:pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {description && <div className="w-full text-sm text-muted-foreground">{description}</div>}
+      </div>
+      {children && <div className="flex min-w-0 flex-col gap-3">{children}</div>}
+    </div>
   );
 }
 
@@ -84,15 +68,15 @@ export function SettingsRow({ title, openLabel, onOpen, disabled, actions, child
   return (
     <div
       {...props}
-      className="relative flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50"
+      className="relative flex min-w-0 items-center justify-between gap-2 border-b px-1 py-2.5 transition-colors hover:bg-muted/50"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <button
           type="button"
           onClick={onOpen}
           disabled={disabled}
           aria-label={openLabel}
-          className="text-left text-sm font-medium wrap-anywhere outline-none after:absolute after:inset-0 after:cursor-pointer after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+          className="text-left text-sm font-medium wrap-anywhere outline-none after:absolute after:inset-0 after:cursor-pointer after:rounded-sm focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
         >
           {title}
         </button>
@@ -115,5 +99,5 @@ export function SettingsRowDetails({ items }: { items: string[] }) {
 
 /** Row container for item lists inside a panel. */
 export function SettingsList({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-2">{children}</div>;
+  return <div className="flex min-w-0 flex-col border-t">{children}</div>;
 }

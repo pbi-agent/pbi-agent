@@ -72,10 +72,11 @@ export function PersonalMemoryPanel() {
       )}
       {data && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
             Saved memories ({data.entries.length}/50)
             <Button
               size="sm"
+              variant="ghost"
               disabled={save.isPending || data.entries.length >= 50}
               onClick={() => open({ action: "add" })}
             >
@@ -83,10 +84,10 @@ export function PersonalMemoryPanel() {
             </Button>
           </div>
           {data.entries.map((entry) => (
-            <div key={entry.id} className="flex flex-col gap-1">
+            <div key={entry.id} className="flex flex-col gap-1 border-t pt-3 text-sm">
               <div className="break-words">{entry.content}</div>
               <div className="flex flex-wrap items-center gap-1">
-                <span className="mr-auto flex gap-3 text-sm text-muted-foreground">
+                <span className="mr-auto flex gap-3 text-xs text-muted-foreground">
                   <span>{entry.category.replaceAll("_", " ")}</span>
                   <span>{entry.source}</span>
                 </span>

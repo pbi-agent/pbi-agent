@@ -71,10 +71,10 @@ const appNavItems: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: SidebarDashboardIcon },
 ];
 
-const TOGGLE_SHORTCUT_HINT =
-  typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform)
-    ? "⌘B"
-    : "Ctrl+B";
+const APPLE_PLATFORM =
+  typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform);
+const TOGGLE_SHORTCUT_HINT = APPLE_PLATFORM ? "⌘B" : "Ctrl+B";
+const SETTINGS_SHORTCUT_HINT = APPLE_PLATFORM ? "⌘," : "Ctrl+,";
 
 function isNavItemActive(pathname: string, itemPath: string) {
   if (itemPath === "/sessions") {
@@ -352,9 +352,15 @@ function SettingsButton({ collapsed }: { collapsed: boolean }) {
         openSettings();
       }}
       aria-label="Settings"
+      aria-keyshortcuts="Control+, Meta+,"
     >
       <SidebarSettingsIcon aria-hidden="true" />
-      {!collapsed && <span>Settings</span>}
+      {!collapsed && (
+        <>
+          <span className="mr-auto">Settings</span>
+          <Kbd>{SETTINGS_SHORTCUT_HINT}</Kbd>
+        </>
+      )}
     </button>
   );
 
@@ -374,7 +380,7 @@ function SettingsButton({ collapsed }: { collapsed: boolean }) {
       >
         {button}
       </TooltipTrigger>
-      <TooltipContent side="right">Settings</TooltipContent>
+      <TooltipContent side="right">Settings <Kbd>{SETTINGS_SHORTCUT_HINT}</Kbd></TooltipContent>
     </Tooltip>
   );
 }

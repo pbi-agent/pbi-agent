@@ -211,10 +211,7 @@ export function SpeechSettingsSection({
       >
           {showSelector ? (
             <>
-              <div
-                data-settings-active-control=""
-                className="flex flex-wrap items-center gap-3"
-              >
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-settings-active-control>
                 <span className="text-sm font-medium">
                   Active default
                 </span>
@@ -229,7 +226,7 @@ export function SpeechSettingsSection({
                     id="stt-provider"
                     aria-label="Speech-to-text provider"
                     data-settings-active-select=""
-                    className="min-w-0 flex-1"
+                    className="w-full min-w-0 sm:w-64"
                   >
                     <SelectValue />
                   </SelectTrigger>

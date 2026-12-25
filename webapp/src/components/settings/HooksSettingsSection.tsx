@@ -18,7 +18,6 @@ import {
   CardTitle,
 } from "../ui/card";
 import {
-  SettingsList,
   SettingsPanel,
   SettingsSection,
 } from "./settings-layout";
@@ -89,7 +88,7 @@ export function HooksSettingsSection() {
                 description="Hooks run your own commands at set points in a session. Add them in ~/.pbi-agent/hooks.json or .agents/hooks.json."
               />
             ) : (
-              <SettingsList>
+              <div className="flex flex-col gap-2">
                 {data.hooks.map((hook) => (
                   <HookCard
                     key={hook.key}
@@ -100,7 +99,7 @@ export function HooksSettingsSection() {
                     }
                   />
                 ))}
-              </SettingsList>
+              </div>
             )}
           </>
         )}

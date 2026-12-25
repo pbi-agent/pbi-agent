@@ -1,1 +1,4 @@
-- [x] Diagnose and fix false sidebar running indicators
+- [x] Redesign and validate compact Settings form
+- [x] Close Settings with Escape, respecting nested dialogs
+- [x] Close Settings on outside click
+- [x] Open Settings with Ctrl/Command + comma
