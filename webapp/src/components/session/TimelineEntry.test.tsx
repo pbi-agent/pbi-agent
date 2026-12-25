@@ -511,6 +511,23 @@ const visualMessage = (content: string): Extract<TimelineItem, { kind: "message"
   kind: "message", role: "assistant", itemId: "answer", markdown: true, content,
 });
 
+it("releases successive Mermaid holds on render failure and reduced motion", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const match = vi.spyOn(window, "matchMedia").mockReturnValue({ ...media, matches: true });
+  const content = "~~~mermaid\ninvalid\n~~~\n\nBetween\n\n```mermaid\ngraph TD\nA[Start] --> B[End]\n```\nAfter";
+  try {
+    renderTimelineEntry({ ...visualMessage(content), transient: true }, { streaming: true });
+    expect(screen.queryByText("Between")).toBeNull();
+    expect(await screen.findByText("Between")).toBeVisible();
+    expect(screen.queryByText("After")).toBeNull();
+    expect(await screen.findByText("After")).toBeVisible();
+    expect(screen.getByText("Start").closest("svg")).toBeInTheDocument();
+  } finally {
+    match.mockRestore();
+  }
+});
+
 it("holds Mermaid behind a skeleton until a real closing fence and SVG are ready", async () => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   const open = "```mermaid\ngraph TD\nA[Start] --> B[End]";

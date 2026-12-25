@@ -17,7 +17,7 @@ import {
   Field,
   FieldContent,
   FieldDescription,
-  FieldGroup,
+  FieldGroup, FieldSeparator,
   FieldLabel,
 } from "../ui/field";
 import {
@@ -76,6 +76,7 @@ export function NotificationsSettingsSection() {
                 }}
               />
             </Field>
+            <FieldSeparator />
 
             <Field orientation="horizontal">
               <FieldContent>

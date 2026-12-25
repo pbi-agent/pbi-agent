@@ -710,6 +710,58 @@ describe("SettingsPage", () => {
     ]);
   });
 
+  it("filters settings sections and restores navigation after selection", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    const search = await screen.findByRole("searchbox", { name: "Filter sections" });
+    await user.type(search, "xyz");
+    expect(screen.getByText("No matching sections")).toBeVisible();
+    await user.clear(search);
+    await user.type(search, "desktop");
+    expect(screen.queryByRole("button", { name: "Providers" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Appearance" }));
+    expect(screen.getByRole("heading", { name: "Appearance" })).toBeVisible();
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Providers" })).toBeVisible();
+  });
+
+  it("collapses the mobile menu and restores focus after choosing a section", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    const toggle = await screen.findByRole("button", { name: "Choose section: Providers" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: "Model Profiles" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAccessibleName("Choose section: Model Profiles");
+    expect(toggle).toHaveFocus();
+  });
+
+  it("closes Settings only when clicking outside the form", async () => {
+    const user = userEvent.setup();
+    const close = vi.fn();
+    renderWithProviders(<SettingsPage onClose={close} />);
+    await user.click(await screen.findByRole("heading", { name: "Providers" }));
+    await user.click(screen.getByRole("searchbox", { name: "Filter sections" }));
+    expect(close).not.toHaveBeenCalled();
+    await user.click(document.querySelector("[data-settings-backdrop]")!);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("uses Escape to dismiss a nested dialog before closing Settings", async () => {
+    const user = userEvent.setup();
+    const close = vi.fn();
+    renderWithProviders(<SettingsPage onClose={close} />);
+    await user.click(await screen.findByRole("button", { name: "Add Provider" }));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("opens the Providers settings tab by default", async () => {
     renderWithProviders(<SettingsPage />);
 

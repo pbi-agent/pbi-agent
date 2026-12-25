@@ -46,7 +46,7 @@ export function MaintenanceSettingsSection({
       </SettingsNote>
       <SettingsPanel title="Maintenance">
         <FieldGroup>
-          <Field>
+          <Field orientation="responsive" className="justify-between">
             <FieldLabel htmlFor="maintenance-retention-days">Retention days</FieldLabel>
             <Input
               id="maintenance-retention-days"

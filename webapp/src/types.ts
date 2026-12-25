@@ -694,6 +694,8 @@ export type ComputerConfig = ComputerConfigModel;
 export type UserProfile = UserProfileConfigModel;
 
 export type TimelineMessageItem = {
+  /** Stable React identity across message_rekeyed; never sent to the server. */
+  renderId?: string;
   transient?: boolean;
   kind: "message";
   itemId: string;

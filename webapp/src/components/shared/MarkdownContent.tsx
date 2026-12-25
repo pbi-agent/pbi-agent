@@ -1,7 +1,6 @@
 import {
   Children,
   createContext,
-  Fragment,
   isValidElement,
   memo,
   useContext,
@@ -35,6 +34,7 @@ import {
 
 /** Source of the block being rendered; node positions are offsets into it. */
 export const MarkdownSource = createContext("");
+export const MarkdownOffset = createContext(0);
 const CopyableSnippetContext = createContext(false);
 
 type ElementWithChildren = ReactElement<{ children?: ReactNode }>;
@@ -565,15 +565,21 @@ export const MarkdownContent = memo(function MarkdownContent({
     () => (incremental ? splitMarkdown(content).blocks : [content]),
     [content, incremental],
   );
-  return blocks.map((text, index) => (
-    <Fragment key={index}>
-      {index > 0 ? "\n" : null}
-      <MarkdownBlock
-        text={text}
-        streaming={streaming && index === blocks.length - 1}
-        plugins={plugins}
-        components={mergedComponents}
-      />
-    </Fragment>
-  ));
+  const rendered = [];
+  let offset = 0;
+  for (const [index, text] of blocks.entries()) {
+    rendered.push(
+      <MarkdownOffset key={index} value={offset}>
+        {index > 0 ? "\n" : null}
+        <MarkdownBlock
+          text={text}
+          streaming={streaming && index === blocks.length - 1}
+          plugins={plugins}
+          components={mergedComponents}
+        />
+      </MarkdownOffset>,
+    );
+    offset += text.length;
+  }
+  return rendered;
 });

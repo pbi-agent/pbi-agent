@@ -29,6 +29,7 @@ function mergeTimelineItemTiming(
     ?? createdAt;
   return {
     ...nextItem,
+    ...(existing.kind === "message" && existing.renderId ? { renderId: existing.renderId } : {}),
     ...(createdAt ? { createdAt } : {}),
     ...(updatedAt ? { updatedAt } : {}),
   };
@@ -52,6 +53,12 @@ function rekeyItem(
   const withoutOld = oldItemId && oldItemId !== nextItem.itemId
     ? items.filter((item) => item.itemId !== oldItemId)
     : items;
+  if (nextItem.kind === "message" && nextItem.role === "assistant") {
+    const previous = items.find(item => item.itemId === oldItemId);
+    if (previous?.kind === "message") {
+      return upsertItem(withoutOld, { ...nextItem, renderId: previous.renderId ?? previous.itemId });
+    }
+  }
   return upsertItem(withoutOld, nextItem);
 }
 

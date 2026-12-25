@@ -49,7 +49,7 @@ export function PromptEnhancementSettingsSection({
         title="Prompt enhancement"
         description="Choose the model profile used to improve composer drafts."
       >
-        <div className="flex flex-col gap-2" data-settings-active-control>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-settings-active-control>
           <span className="text-sm font-medium">Model profile</span>
           <Select
             value={toSelectValue(selectedProfileId)}
@@ -61,7 +61,7 @@ export function PromptEnhancementSettingsSection({
             <SelectTrigger
               id="prompt-enhancement-profile"
               aria-label="Prompt enhancement model profile"
-              className="w-full max-w-md"
+              className="w-full min-w-0 sm:w-64"
             >
               <SelectValue />
             </SelectTrigger>
