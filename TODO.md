@@ -1,2 +1,3 @@
 - [x] Reproduce, fix and verify Settings tooltip
 - [x] Verify and fix expanded Settings stale focus flag
+- [x] Exclude background task results from composer history

@@ -102,8 +102,9 @@ export function useSessionDisplay(
           item.kind === "message"
           && item.role === "user"
           && !item.subAgentId
-          && item.content.trim().length > 0
         ) {
+          const text = item.content.trimStart();
+          if (!text || text.startsWith("<background_task_result ")) continue;
           history.push(item.content);
         }
       }

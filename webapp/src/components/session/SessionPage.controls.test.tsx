@@ -33,7 +33,7 @@ import type { SessionDetailPayload } from "../../types";
 describe("SessionPage", () => {
   setupSessionPage();
 
-  it("passes only non-empty main-session user messages to the composer history", async () => {
+  it("keeps only main-session user inputs in composer history, excluding background results", async () => {
     vi.mocked(fetchSessionDetail).mockResolvedValue({
       session: makeSessionRecord({ status: "running", active_run_id: "live-history" }),
       history_items: [],
@@ -89,9 +89,16 @@ describe("SessionPage", () => {
             content: "!pwd",
             markdown: false,
           },
+          {
+            kind: "message",
+            itemId: "background-result",
+            role: "user",
+            content: '<background_task_result task_id="bg-1">\ncompleted\n</background_task_result>',
+            markdown: false,
+          },
         ],
         sub_agents: { "sub-1": { title: "Researcher", status: "completed" } },
-        last_event_seq: 5,
+        last_event_seq: 6,
       },
     } satisfies SessionDetailPayload);
 
