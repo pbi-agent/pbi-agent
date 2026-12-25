@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { ModelProfileView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/selectValues";
 import { Alert, AlertDescription } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { SettingsPanel, SettingsSection } from "./settings-layout";
 import {
   Select,
@@ -49,11 +48,6 @@ export function PromptEnhancementSettingsSection({
       <SettingsPanel
         title="Prompt enhancement"
         description="Choose the model profile used to improve composer drafts."
-        actions={
-          <Badge variant="info" size="meta">
-            AI
-          </Badge>
-        }
       >
         <div className="flex flex-col gap-2" data-settings-active-control>
           <span className="text-sm font-medium">Model profile</span>

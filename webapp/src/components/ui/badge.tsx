@@ -32,15 +32,15 @@ const badgeVariants = cva(
         failed:
           "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 [a]:hover:bg-rose-500/20",
         "trace-agent":
-          "bg-trace-agent/15 font-semibold tracking-wide text-trace-agent uppercase",
+          "bg-trace-agent/15 font-semibold text-trace-agent",
         "trace-chat":
-          "bg-trace-chat/15 font-semibold tracking-wide text-trace-chat uppercase",
+          "bg-trace-chat/15 font-semibold text-trace-chat",
         "trace-tool":
-          "bg-trace-tool/15 font-semibold tracking-wide text-trace-tool uppercase",
+          "bg-trace-tool/15 font-semibold text-trace-tool",
         "trace-error":
-          "bg-trace-error/15 font-semibold tracking-wide text-trace-error uppercase",
+          "bg-trace-error/15 font-semibold text-trace-error",
         "trace-event":
-          "bg-muted font-semibold tracking-wide text-muted-foreground uppercase",
+          "bg-muted font-semibold text-muted-foreground",
       },
       size: {
         default: "",

@@ -1,10 +1,10 @@
 import {
   CheckCircle2Icon,
+  ChevronRightIcon,
   EditIcon,
   GaugeIcon,
   MoreHorizontalIcon,
   PlugZapIcon,
-  PlusIcon,
   Trash2Icon,
   UnplugIcon,
 } from "lucide-react";
@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { SettingsList, SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsAddButton, SettingsList, SettingsPanel, SettingsSection } from "./settings-layout";
 
 function providerKindLabel(providerKind: string, options: ConfigOptions): string {
   return options.provider_metadata[providerKind]?.label ?? providerKind;
@@ -31,11 +31,11 @@ function authStatusLabel(status: ProviderAuthStatus): string {
   }
   switch (status.session_status) {
     case "connected":
-      return "connected";
+      return "Connected";
     case "expired":
-      return "expired";
+      return "Sign-in expired";
     default:
-      return "not connected";
+      return "Not connected";
   }
 }
 
@@ -71,16 +71,15 @@ function ProviderCard({
   const showAuthActions = provider.auth_mode !== "api_key";
   const showUsageAction = supportsUsageLimits(provider);
 
-
-  const subtitleParts: string[] = [providerKindLabel(provider.kind, options)];
-  if (authStatus.email) {
-    subtitleParts.push(authStatus.email);
-  } else {
-    subtitleParts.push(authStatusLabel(authStatus));
+  const details = [
+    providerKindLabel(provider.kind, options),
+    authStatus.email || authStatusLabel(authStatus),
+  ];
+  if (options.provider_metadata[provider.kind]?.supports_model_profiles === false) {
+    details.push("Speech-to-text only");
+  } else if (provider.supports_stt) {
+    details.push("Speech-to-text");
   }
-
-  if (options.provider_metadata[provider.kind]?.supports_model_profiles !== false) subtitleParts.push("Model profiles");
-  if (provider.supports_stt) subtitleParts.push("STT");
 
   return (
     <div
@@ -92,11 +91,11 @@ function ProviderCard({
           className="truncate text-left text-sm font-medium after:absolute after:inset-0 after:cursor-pointer focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">
           {provider.name}
         </button>
-        {subtitleParts.length > 0 && (
-          <div className="text-xs wrap-anywhere text-muted-foreground">
-            {subtitleParts.join(" · ")}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs wrap-anywhere text-muted-foreground">
+          {details.filter((detail) => detail !== provider.name).map((detail) => (
+            <span key={detail}>{detail}</span>
+          ))}
+        </div>
       </div>
       <div className="relative flex shrink-0 items-center">
         <DropdownMenu>
@@ -157,6 +156,7 @@ function ProviderCard({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 self-center text-muted-foreground" />
     </div>
   );
 }
@@ -189,14 +189,17 @@ export function ProvidersSettingsSection({
       <SettingsPanel
         title="Providers"
         actions={
-          <Button type="button" variant="ghost" size="sm" onClick={onCreate}>
-            <PlusIcon data-icon="inline-start" />
-            Add Provider
-          </Button>
+          providers.length > 0 && (
+            <SettingsAddButton empty={false} onClick={onCreate}>Add Provider</SettingsAddButton>
+          )
         }
       >
         {providers.length === 0 ? (
-          <EmptyState title="No providers configured" />
+          <EmptyState
+            title="No providers configured"
+            description="Connect an account or API key so the agent can use its models."
+            action={<SettingsAddButton empty onClick={onCreate}>Add Provider</SettingsAddButton>}
+          />
         ) : (
           <SettingsList>
             {providers.map((provider) => (

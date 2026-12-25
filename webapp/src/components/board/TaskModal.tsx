@@ -9,12 +9,12 @@ import {
 import { ImageIcon, XIcon } from "lucide-react";
 import type { BoardStage, ImageAttachment, ModelProfileView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/selectValues";
+import { FieldHint } from "../shared/FieldHint";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { FormDialog } from "../ui/form-dialog";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -258,7 +258,13 @@ export function TaskModal({
               </Field>
 
               <Field>
-                <FieldLabel>Image attachments</FieldLabel>
+                <div className="flex items-center gap-1">
+                  <FieldLabel>Image attachments</FieldLabel>
+                  <FieldHint label="Image attachments">
+                    PNG, JPEG, WEBP, HEIC or HEIF. You can also paste screenshots into the
+                    prompt. Images are sent on the first run.
+                  </FieldHint>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
@@ -270,11 +276,6 @@ export function TaskModal({
                     <ImageIcon data-icon="inline-start" />
                     Add images
                   </Button>
-                  <FieldDescription>
-                    PNG, JPEG, WEBP, HEIC, or HEIF. Paste screenshots into the
-                    prompt or add files here.
-                    Sent with the task prompt on the first run.
-                  </FieldDescription>
                 </div>
                 {hasImages ? (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="list" aria-label="Task image attachments">

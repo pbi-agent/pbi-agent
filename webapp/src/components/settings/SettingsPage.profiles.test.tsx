@@ -163,11 +163,7 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(fetchProviderModels).toHaveBeenCalledWith("azure-main"),
     );
-    expect(
-      screen.getByText(
-        "Enter your Azure deployment name. Model discovery is not available for Azure — use a custom value.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText("Azure deployment name")).toBeInTheDocument();
   });
 
   it("uses the standard task form shell for the profile form", async () => {
@@ -415,10 +411,7 @@ describe("SettingsPage", () => {
       "GPT-5.4 (gpt-5.4)",
     );
     expect(
-      await screen.findByText("Leave blank to use this profile's main model."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("combobox", { name: "Sub-agent model" }),
+      await screen.findByRole("combobox", { name: "Sub-agent model" }),
     ).toHaveTextContent("Profile main model");
 
     await user.click(screen.getByRole("button", { name: "Add Profile" }));

@@ -98,7 +98,7 @@ describe("browser recordings in the timeline", () => {
     renderTimeline(call({ action: "record", op: "stop" }, { summary: "Stop recording", recording }));
 
     const card = screen.getByRole("group", { name: "Browser recording: Checkout demo" });
-    expect(card).toHaveTextContent("Browser recording · 3 steps");
+    expect(card).toHaveTextContent("Browser recording, 3 steps");
     expect(within(card).getByRole("link", { name: "Replay" }))
       .toHaveAttribute("href", "/api/browser/recordings/20261222-demo");
     expect(within(card).queryByRole("link", { name: "Video" })).not.toBeInTheDocument();
@@ -114,7 +114,7 @@ describe("browser recordings in the timeline", () => {
     );
 
     const card = screen.getByRole("group", { name: "Browser recording: Checkout demo" });
-    expect(card).toHaveTextContent("Browser recording · 1 step");
+    expect(card).toHaveTextContent("Browser recording, 1 step");
     expect(within(card).getByRole("link", { name: "Video" }))
       .toHaveAttribute("download", "20261222-demo.mp4");
     expect(within(card).getByLabelText("Video of Checkout demo"))

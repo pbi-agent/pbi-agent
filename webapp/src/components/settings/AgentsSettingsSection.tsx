@@ -4,9 +4,8 @@ import {
   AlertCircleIcon,
   EyeIcon,
   FolderGit2Icon,
-  PlusIcon,
   SearchIcon,
-  SparklesIcon,
+  BotIcon,
 } from "lucide-react";
 import {
   ApiError,
@@ -38,7 +37,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card";
-import { SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsAddButton, SettingsPanel, SettingsSection } from "./settings-layout";
 import {
   Dialog,
   DialogContent,
@@ -46,7 +45,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "../ui/field";
+import { Field, FieldGroup, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
 import { Skeleton } from "../ui/skeleton";
@@ -376,6 +375,12 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
   const sourceLabel = listing?.source ?? "Official catalog";
   const isBusy = loadingCandidates || installingAgent !== null;
 
+  const addButton = (
+    <SettingsAddButton empty={agents.length === 0} onClick={openAddDialog}>
+      Add Agent
+    </SettingsAddButton>
+  );
+
   return (
     <SettingsSection>
       <SettingsPanel
@@ -410,22 +415,15 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                 </Button>
               </div>
             ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={openAddDialog}
-            >
-              <PlusIcon data-icon="inline-start" />
-              Add Agent
-            </Button>
+            {agents.length > 0 && addButton}
           </>
         }
       >
         {agents.length === 0 ? (
           <EmptyState
             title="No project agents installed"
-            description="Add agents from the official catalog, GitHub, or a server-side local path."
+            description="The main agent can hand tasks to these specialized agents."
+            action={addButton}
           />
         ) : (
           agents.map((agent) => (
@@ -450,8 +448,8 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
           <DialogHeader className="shrink-0">
             <DialogTitle>Add Project Agent</DialogTitle>
             <DialogDescription>
-              Browse the official catalog or provide a GitHub source, tree URL,
-              or server-side local path.
+              Browse the official catalog, or enter a GitHub repository, GitHub
+              URL or folder on the computer running pbi-agent.
             </DialogDescription>
           </DialogHeader>
 
@@ -489,10 +487,6 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                       Browse
                     </Button>
                   </div>
-                  <FieldDescription>
-                    Use owner/repo, a GitHub URL, a tree URL, or a path
-                    available to the web server.
-                  </FieldDescription>
                 </Field>
               </FieldGroup>
             </form>
@@ -597,7 +591,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
           title={previewAgent.name}
           path={previewAgent.path}
           content={previewAgent.instructions}
-          icon={SparklesIcon}
+          icon={BotIcon}
           headerContent={<AgentPreviewDetails agent={previewAgent} />}
           onClose={() => setPreviewAgent(null)}
         />

@@ -16,7 +16,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - ChatGPT/Copilot: never replay `reasoning_text`+`reasoning_opaque` on tool-call messages (422). See `providers.md`.
 
 ## Open Follow-Ups
-- `test_tty_task_accepts_input_and_ctrl_c` times out on macOS, including alone on clean HEAD 0105bb4b. (`tests/test_background_tasks.py`) [verified 2026-12-22]
 - Follow-ups: post-delivery interrupt removes the accepted live user item; accepted steers should stay. (`web.md`)
 - ChatGPT continuation: live-unverified recovered-ID reuse, delayed/encrypted-reasoning recovery, proactive replay. (`providers.md`)
 - `computer` tool: Linux driver not started; design, pitfalls and steps in `computer-linux.md`. macOS: elements scrolled out of an inner list of a WebKit page still count as visible. Direct Anthropic API untested (saved key rejected). (`computer.md`) [verified 2026-12-24]
@@ -65,3 +64,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Context run list: one row per run (agent, duration, cost); badge only for non-completed status, model/tokens stay in run details. 1,335 web tests, lint, types, build, quality gate and headless Chrome check passed.
 - Context card moved from hover into the click menu above Runs; sub-agent and new-session views use the same menu without runs. 1,335 web tests, lint, types, build, quality gate and headless Chrome check passed.
 - Context card shows cached share on the Input row (input already includes cached reads; hidden below 1%). 1,338 web tests, lint, types, build, quality gate and headless Chrome check passed.
+- UI cleanup: Settings tab (`?tab=`) and dashboard view live in the URL; dashboard keeps four totals plus one chart whose legend shows period totals; secondary field help uses `shared/FieldHint`; `·` stays only in tool-call and timeline rows. 1,343 web tests, Python suite except the known macOS TTY failure, lint, types, builds and critical quality gate passed; checked in the browser in dark, light and 390px.
+- Terminal Ctrl-C fix: `test_tty_task_accepts_input_and_ctrl_c` failed only when pytest ran as an `&` job, which ignores SIGINT; `tty` tasks and the web terminal inherited that. Separately, zsh in the web terminal never got a controlling terminal, so Ctrl-C did nothing. Both use `acquire_controlling_terminal`, which also resets SIGINT/SIGQUIT/SIGTSTP. Tests cover sh, bash and zsh. [verified 2026-12-25]

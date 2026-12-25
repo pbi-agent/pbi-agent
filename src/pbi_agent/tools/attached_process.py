@@ -10,6 +10,7 @@ import codecs
 import contextlib
 import os
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -163,7 +164,7 @@ def _spawn_tty_process(
                 env=env,
                 start_new_session=True,
                 close_fds=True,
-                preexec_fn=_acquire_controlling_terminal,
+                preexec_fn=acquire_controlling_terminal,
             ),
         )
     except BaseException:
@@ -187,16 +188,20 @@ def _spawn_tty_process(
     )
 
 
-def _acquire_controlling_terminal() -> None:  # pragma: no cover - runs in child
+def acquire_controlling_terminal() -> None:  # pragma: no cover - runs in child
     """Make the PTY (stdin) the child's controlling terminal.
 
     Runs after ``setsid`` (``start_new_session``), so Ctrl-C/Ctrl-Z written to
-    the terminal reach the foreground process group as signals.
+    the terminal reach the foreground process group as signals. Shells start
+    ``&`` jobs with SIGINT and SIGQUIT ignored, so a server started that way
+    would pass that on: reset the terminal's signals too.
     """
     import fcntl
     import termios
 
     fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+    for name in ("SIGINT", "SIGQUIT", "SIGTSTP"):
+        signal.signal(getattr(signal, name), signal.SIG_DFL)
 
 
 def _pump_terminal(terminal: TerminalInput, buffer: StreamBuffer) -> None:

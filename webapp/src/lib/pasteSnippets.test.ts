@@ -124,7 +124,7 @@ describe("describePasteSnippet", () => {
   });
 
   it("formats size with separators and singular forms", () => {
-    expect(formatPasteSnippetSize({ characters: 1234, lines: 12 })).toBe("1,234 characters · 12 lines");
-    expect(formatPasteSnippetSize({ characters: 1, lines: 1 })).toBe("1 character · 1 line");
+    expect(formatPasteSnippetSize({ characters: 1234, lines: 12 })).toBe("1,234 characters, 12 lines");
+    expect(formatPasteSnippetSize({ characters: 1, lines: 1 })).toBe("1 character, 1 line");
   });
 });

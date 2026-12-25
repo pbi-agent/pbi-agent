@@ -20,7 +20,7 @@ const groups = {
   mcp: "MCP servers",
   instructions: "Instructions",
 };
-const outcomes = { install: "Added", replace: "Overwritten", skip: "Skipped", unsupported: "Skipped · Unsupported" };
+const outcomes = { install: "Added", replace: "Overwritten", skip: "Skipped", unsupported: "Skipped (unsupported)" };
 
 function useKitInstallation(name: string) {
   const [force, setForce] = useState(false);
@@ -53,9 +53,9 @@ function KitDialog({ name, close }: { name: string; close: () => void }) {
 
   function status(action: (typeof items)[number]["action"]) {
     if (done) return outcomes[action];
-    if (action === "unsupported") return "Unsupported · Skip";
+    if (action === "unsupported") return "Unsupported, will skip";
     if (action === "install") return "New";
-    return force ? "Conflict · Overwrite" : "Conflict · Skip";
+    return force ? "Conflict, will overwrite" : "Conflict, will skip";
   }
   return (
     <FormDialog

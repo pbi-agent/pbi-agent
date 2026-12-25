@@ -6,7 +6,10 @@ import {
   selectRadixOption,
 } from "./SettingsPage.setup";
 import userEvent from "@testing-library/user-event";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { TooltipProvider } from "../ui/tooltip";
 import { SettingsPage } from "./SettingsPage";
 import { ThemeProvider } from "../ThemeProvider";
 import { renderWithProviders } from "../../test/render";
@@ -271,7 +274,6 @@ describe("SettingsPage", () => {
     );
 
     expect(readNotificationPreferences().soundId).toBe("pulse");
-    expect(screen.getByText(/two quick alert pulses/i)).toBeInTheDocument();
   });
 
   it("hides notification sound selection and preview when sounds are disabled", async () => {
@@ -720,13 +722,34 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("main", { name: "Settings" })).toBeVisible();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(
-      screen.getByRole("button", {
-        name: /Providers\s*Connections and credentials/,
-      }),
+      screen.getByRole("button", { name: "Providers" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(
       screen.queryByRole("button", { name: "Add Profile" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens the tab in the URL and falls back when it is unknown", async () => {
+    const { unmount } = renderWithProviders(<SettingsPage />, { route: "/settings?tab=appearance" });
+    expect(await screen.findByRole("button", { name: "Appearance" })).toHaveAttribute("aria-pressed", "true");
+    unmount();
+    renderWithProviders(<SettingsPage />, { route: "/settings?tab=nope" });
+    expect(await screen.findByRole("button", { name: "Providers" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("puts the selected tab in the URL without losing where Settings was opened from", async () => {
+    const user = userEvent.setup();
+    const origin = { settingsOrigin: { pathname: "/board" } };
+    const router = createMemoryRouter(
+      [{ path: "*", element: <QueryClientProvider client={new QueryClient()}><TooltipProvider><SettingsPage /></TooltipProvider></QueryClientProvider> }],
+      { initialEntries: ["/board", { pathname: "/settings", state: origin }] },
+    );
+    render(<RouterProvider router={router} />);
+    await openSettingsTab(user, "Appearance");
+    expect(router.state.location.search).toBe("?tab=appearance");
+    expect(router.state.location.state).toEqual(origin);
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/board");
   });
 
   it("loads and saves the global user profile", async () => {

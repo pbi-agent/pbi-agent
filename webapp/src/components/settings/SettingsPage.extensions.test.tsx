@@ -427,7 +427,7 @@ describe("SettingsPage", () => {
     expect(await screen.findByRole("dialog", { name: "Add Project Kit" })).toBeInTheDocument();
     const preview = await screen.findByRole("button", { name: "Preview coding" });
     await user.click(preview);
-    expect(await screen.findByText("Conflict · Skip")).toBeInTheDocument();
+    expect(await screen.findByText("Conflict, will skip")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(installKit).toHaveBeenCalledTimes(1);
     expect(installKit).toHaveBeenCalledWith({ kit_name: "coding", dry_run: true });

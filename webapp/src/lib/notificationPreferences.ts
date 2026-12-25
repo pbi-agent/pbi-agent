@@ -5,7 +5,6 @@ export type NotificationSoundId = "chime" | "bell" | "pop" | "pulse";
 export type NotificationSoundOption = {
   id: NotificationSoundId;
   label: string;
-  description: string;
 };
 
 export type NotificationPreferences = {
@@ -29,22 +28,18 @@ export const NOTIFICATION_SOUND_OPTIONS: NotificationSoundOption[] = [
   {
     id: "chime",
     label: "Chime",
-    description: "The original soft descending chime.",
   },
   {
     id: "bell",
     label: "Bell",
-    description: "A bright two-tone bell.",
   },
   {
     id: "pop",
     label: "Pop",
-    description: "A short, subtle pop.",
   },
   {
     id: "pulse",
     label: "Pulse",
-    description: "Two quick alert pulses.",
   },
 ];
 

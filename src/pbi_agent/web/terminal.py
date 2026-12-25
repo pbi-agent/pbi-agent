@@ -24,6 +24,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from pbi_agent.tools.attached_process import acquire_controlling_terminal
 from pbi_agent.tools.shell import SHELL_BOOTSTRAP_ENV, SHELL_EXECUTABLE_ENV
 
 _SCROLLBACK_LIMIT = 256 * 1024
@@ -176,6 +177,7 @@ class Terminal:
                 stderr=slave_fd,
                 start_new_session=True,
                 close_fds=True,
+                preexec_fn=acquire_controlling_terminal,
             )
             os.close(slave_fd)
         self._reader = threading.Thread(

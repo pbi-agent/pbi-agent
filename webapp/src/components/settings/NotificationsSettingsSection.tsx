@@ -30,27 +30,15 @@ import {
 } from "../ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
-function notificationPermissionLabel(
-  permission: BrowserNotificationPermission,
-  desktopEnabled: boolean,
-): string {
-  switch (permission) {
-    case "unsupported":
-      return "Browser notifications are not supported here.";
-    case "denied":
-      return "Notifications are blocked in this browser.";
-    case "granted":
-      return desktopEnabled
-        ? "Desktop notifications are enabled."
-        : "Desktop permission is granted, but notifications are disabled.";
-    default:
-      return "Desktop notifications have not been enabled.";
-  }
-}
+const PERMISSION_PROBLEMS: Partial<Record<BrowserNotificationPermission, string>> = {
+  unsupported: "This browser does not support notifications.",
+  denied: "Notifications are blocked in this browser.",
+};
 
 export function NotificationsSettingsSection() {
   const preferences = useNotificationPreferences();
   const permission = getBrowserNotificationPermission();
+  const permissionProblem = PERMISSION_PROBLEMS[permission];
   const desktopChecked = preferences.desktopEnabled && permission === "granted";
   const desktopUnavailable =
     permission === "unsupported" || (permission === "denied" && !preferences.desktopEnabled);
@@ -67,7 +55,7 @@ export function NotificationsSettingsSection() {
     <SettingsSection>
       <SettingsPanel
         title="Notifications"
-        description="Alerts for interactive questions and finished sessions"
+        description="Alerts you when the agent asks a question or a session finishes while this tab is in the background."
       >
           <FieldGroup>
             <Field orientation="horizontal">
@@ -84,10 +72,9 @@ export function NotificationsSettingsSection() {
                   <BellIcon data-icon="inline-start" />
                   Desktop notifications
                 </FieldLabel>
-                <FieldDescription>
-                  Show a browser notification when the agent requests input or a session
-                  finishes while this tab is hidden or unfocused. {notificationPermissionLabel(permission, desktopChecked)}
-                </FieldDescription>
+                {permissionProblem && (
+                  <FieldDescription>{permissionProblem}</FieldDescription>
+                )}
               </FieldContent>
             </Field>
 
@@ -104,9 +91,6 @@ export function NotificationsSettingsSection() {
                   <Volume2Icon data-icon="inline-start" />
                   Sound notifications
                 </FieldLabel>
-                <FieldDescription>
-                  Play the selected sound for the same hidden or unfocused alerts.
-                </FieldDescription>
                 {preferences.soundEnabled && (
                   <>
                     <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +109,6 @@ export function NotificationsSettingsSection() {
                           id="notification-sound"
                           size="sm"
                           className="w-48"
-                          aria-describedby="notification-sound-description"
                         >
                           <SelectValue />
                         </SelectTrigger>
@@ -154,13 +137,6 @@ export function NotificationsSettingsSection() {
                         <TooltipContent>Preview notification sound</TooltipContent>
                       </Tooltip>
                     </div>
-                    <FieldDescription id="notification-sound-description">
-                      {
-                        NOTIFICATION_SOUND_OPTIONS.find(
-                          (option) => option.id === preferences.soundId,
-                        )?.description
-                      }
-                    </FieldDescription>
                   </>
                 )}
               </FieldContent>

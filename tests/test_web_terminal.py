@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import signal
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -112,6 +115,39 @@ def test_terminal_runs_commands_and_accepts_interactive_input(app, tmp_path) -> 
         ws.send_text(json.dumps({"type": "input", "data": "y\r"}))
         _read_until(ws, b"got-y")
         ws.send_text(json.dumps({"type": "resize", "cols": 120, "rows": 40}))
+
+
+@posix_only
+@pytest.mark.parametrize(
+    "inherited",
+    [signal.default_int_handler, signal.SIG_IGN],
+    ids=["default", "ignored"],
+)
+@pytest.mark.parametrize("shell", ["sh", "bash", "zsh"])
+def test_terminal_ctrl_c_stops_the_running_command(
+    app, monkeypatch, request, tmp_path, shell, inherited
+) -> None:
+    executable = shutil.which(shell)
+    if executable is None:
+        pytest.skip(f"{shell} is not installed")
+    monkeypatch.setenv("PBI_AGENT_SHELL_EXECUTABLE", executable)
+    (tmp_path / ".zshrc").touch()  # Skips zsh's first-run questions.
+    monkeypatch.setenv("ZDOTDIR", str(tmp_path))
+    # Shells start `&` jobs with SIGINT ignored, and children inherit that.
+    request.addfinalizer(
+        partial(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, inherited))
+    )
+    client = TestClient(
+        app, base_url="http://127.0.0.1:8000", headers={"host": "127.0.0.1:8000"}
+    )
+    with client.websocket_connect("/api/terminals/ws") as ws:
+        ws.receive_text()
+        command = "sh -c 'echo started-$((1+1)); sleep 3; echo slept-$((1+1))'\r"
+        ws.send_text(json.dumps({"type": "input", "data": command}))
+        _read_until(ws, b"started-2")
+        ws.send_text(json.dumps({"type": "input", "data": "\x03"}))
+        ws.send_text(json.dumps({"type": "input", "data": "echo after-$((40+2))\r"}))
+        assert b"slept-2" not in _read_until(ws, b"after-42")
 
 
 @posix_only

@@ -109,8 +109,9 @@ function TokenUsage({ usage, compactThreshold }: { usage: UsagePayload | null; c
           { label: "Output", value: output, className: "bg-usage-violet" },
         ]} total={tokenTotal} />
         {(usage?.cache_write_tokens || usage?.cache_write_1h_tokens) ? (
-          <p className="text-xs text-muted-foreground">
-            Cache writes: {count(usage?.cache_write_tokens)} · 1h: {count(usage?.cache_write_1h_tokens)}
+          <p className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
+            <span>Cache writes: {count(usage?.cache_write_tokens)}</span>
+            <span>1-hour cache writes: {count(usage?.cache_write_1h_tokens)}</span>
           </p>
         ) : null}
       </Panel>

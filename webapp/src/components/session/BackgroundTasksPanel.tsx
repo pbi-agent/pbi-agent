@@ -100,7 +100,7 @@ function OutcomeBadge({ task }: { task: BackgroundTask }) {
   }
   const exit =
     task.status === "failed" && typeof task.exit_code === "number"
-      ? ` · exit ${task.exit_code}`
+      ? ` (exit ${task.exit_code})`
       : "";
   return (
     <span className={cn("flex", ENTER_CLASS_NAME)}>
@@ -383,11 +383,11 @@ export function BackgroundTasksPanel({
             </div>
             <CollapsibleContent animated>
               <div className="mt-3 flex min-w-0 flex-col gap-2 border-t px-3 pt-3">
-                <span className="text-xs text-muted-foreground">
+                <span className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
                   <span className="font-mono">{task.task_id}</span>
-                  {typeof task.exit_code === "number" && task.status !== "running"
-                    ? ` · exit ${task.exit_code}`
-                    : ""}
+                  {typeof task.exit_code === "number" && task.status !== "running" && (
+                    <span>Exit code {task.exit_code}</span>
+                  )}
                 </span>
                 <TaskOutput key={sessionId} sessionId={sessionId} task={task} />
               </div>

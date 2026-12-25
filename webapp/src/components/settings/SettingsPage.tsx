@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { AlertTriangleIcon, XIcon } from "lucide-react";
 import type { ConfigBootstrapPayload, ProviderView } from "../../types";
 import { useSettingsConfig } from "./useSettingsConfig";
@@ -30,7 +31,7 @@ import { SpeechSettingsSection } from "./SpeechSettingsSection";
 
 const SETTINGS_NAV_GROUPS: Array<{
   label: string;
-  items: Array<{ id: SettingsTabId; label: string; description: string }>;
+  items: Array<{ id: SettingsTabId; label: string }>;
 }> = [
     {
       label: "General",
@@ -38,7 +39,6 @@ const SETTINGS_NAV_GROUPS: Array<{
         {
           id: "profile",
           label: "Profile",
-          description: "Identity and global instructions",
         },
       ],
     },
@@ -48,22 +48,18 @@ const SETTINGS_NAV_GROUPS: Array<{
         {
           id: "providers",
           label: "Providers",
-          description: "Connections and credentials",
         },
         {
           id: "model-profiles",
           label: "Model Profiles",
-          description: "Runtime defaults",
         },
         {
           id: "speech",
           label: "Speech-to-text",
-          description: "Dictation provider",
         },
         {
           id: "prompt-enhancement",
           label: "Prompt enhancement",
-          description: "Composer model profile",
         },
       ],
     },
@@ -73,32 +69,26 @@ const SETTINGS_NAV_GROUPS: Array<{
         {
           id: "commands",
           label: "Commands",
-          description: "Prompt presets",
         },
         {
           id: "skills",
           label: "Skills",
-          description: "Agent capabilities",
         },
         {
           id: "agents",
           label: "Agents",
-          description: "Delegated workers",
         },
         {
           id: "kits",
           label: "Kits",
-          description: "Workspace setups",
         },
         {
           id: "hooks",
           label: "Hooks",
-          description: "Command hook review",
         },
         {
           id: "channels",
           label: "Channels",
-          description: "Messaging channels",
         },
       ],
     },
@@ -108,17 +98,14 @@ const SETTINGS_NAV_GROUPS: Array<{
         {
           id: "appearance",
           label: "Appearance",
-          description: "Theme and display",
         },
         {
           id: "notifications",
           label: "Notifications",
-          description: "Desktop and sound alerts",
         },
         {
           id: "computer",
           label: "Computer use",
-          description: "Desktop control limits",
         },
       ],
     },
@@ -128,7 +115,6 @@ const SETTINGS_NAV_GROUPS: Array<{
         {
           id: "maintenance",
           label: "Maintenance",
-          description: "Retention and cleanup",
         },
       ],
     },
@@ -262,8 +248,26 @@ function SettingsNotices({ needsSetup, pageError }: {
   );
 }
 
+function useSettingsTab() {
+  const { activeTab: lastTab, setActiveTab } = useSettingsDialog();
+  const { state } = useLocation() as { state: unknown };
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("tab");
+  const activeTab = SETTINGS_NAV_GROUPS
+    .flatMap((group) => group.items)
+    .find((item) => item.id === requested)?.id ?? lastTab;
+
+  function selectTab(tab: SettingsTabId) {
+    setActiveTab(tab);
+    // Replace and keep the state: closing Settings goes back one entry to its origin.
+    setParams({ tab }, { replace: true, state });
+  }
+
+  return [activeTab, selectTab] as const;
+}
+
 export function SettingsPage({ onClose }: { onClose?: () => void }) {
-  const { activeTab, setActiveTab } = useSettingsDialog();
+  const [activeTab, setActiveTab] = useSettingsTab();
   const page = useRef<HTMLElement>(null);
   const {
     configQuery,
@@ -330,7 +334,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
           aria-label="Settings sections"
         >
           <div className="flex items-center justify-between gap-2 px-2">
-            <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <div className="text-sm font-semibold">
               Settings
             </div>
             <Button
@@ -355,7 +359,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
                       key={item.id}
                       type="button"
                       className={cn(
-                        "flex w-max min-w-0 flex-col md:w-full items-start gap-0.5 rounded-md border border-transparent px-3 py-2 text-left text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                        "flex w-max min-w-0 md:w-full rounded-md border border-transparent px-3 py-2 text-left text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
                         activeTab === item.id && "border-border bg-muted text-foreground shadow-xs",
                       )}
                       aria-pressed={activeTab === item.id}
@@ -363,9 +367,6 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
                     >
                       <span className="text-sm font-medium whitespace-nowrap" data-settings-nav-label>
                         {item.label}
-                      </span>
-                      <span className="hidden max-w-full truncate text-xs text-muted-foreground md:block">
-                        {item.description}
                       </span>
                     </button>
                   ))}

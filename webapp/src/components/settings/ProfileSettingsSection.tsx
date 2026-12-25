@@ -6,7 +6,6 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
   Field,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
 } from "../ui/field";
@@ -71,19 +70,13 @@ export function ProfileSettingsSection({
         </AlertDescription>
       </Alert>
 
-      <SettingsPanel
-        title="Profile"
-        description="Personal context, preferences, and reusable instructions"
-      >
+      <SettingsPanel title="Profile">
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="profile-preferred-name">
                   Preferred name
                 </FieldLabel>
-                <FieldDescription>
-                  How the agent should address you.
-                </FieldDescription>
                 <Input
                   id="profile-preferred-name"
                   value={draft.preferred_name}
@@ -98,9 +91,6 @@ export function ProfileSettingsSection({
 
               <Field>
                 <FieldLabel htmlFor="profile-role">Role or occupation</FieldLabel>
-                <FieldDescription>
-                  Your discipline, role, or area of expertise.
-                </FieldDescription>
                 <Input
                   id="profile-role"
                   value={draft.role}
@@ -114,9 +104,6 @@ export function ProfileSettingsSection({
 
             <Field>
               <FieldLabel htmlFor="profile-about">About you</FieldLabel>
-              <FieldDescription>
-                Background or context that helps the agent understand your work.
-              </FieldDescription>
               <Textarea
                 id="profile-about"
                 className="min-h-24"
@@ -134,10 +121,6 @@ export function ProfileSettingsSection({
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="profile-preferences">Preferences</FieldLabel>
-              <FieldDescription>
-                Describe how you prefer the agent to communicate, collaborate,
-                and present results.
-              </FieldDescription>
               <Textarea
                 id="profile-preferences"
                 className="min-h-24"
@@ -159,10 +142,6 @@ export function ProfileSettingsSection({
               <FieldLabel htmlFor="profile-global-instructions">
                 Global instructions
               </FieldLabel>
-              <FieldDescription>
-                Instructions the agent should follow in every session and
-                project.
-              </FieldDescription>
               <Textarea
                 id="profile-global-instructions"
                 className="min-h-40"

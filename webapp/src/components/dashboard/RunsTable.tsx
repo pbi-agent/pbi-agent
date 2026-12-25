@@ -232,7 +232,7 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
-                          <button type="button" className="max-w-28 truncate text-left hover:underline" aria-label={`View run: ${run.session_title || run.run_session_id}`}>
+                          <button type="button" className="max-w-28 truncate text-left underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current" aria-label={`View run: ${run.session_title || run.run_session_id}`}>
                             <RunSessionTitle title={run.session_title} />
                           </button>
                           {run.can_open_session && run.session_id && (

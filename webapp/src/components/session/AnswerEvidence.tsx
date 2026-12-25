@@ -35,7 +35,7 @@ export function AnswerEvidence({ evidence }: { evidence: TurnEvidence }) {
   return (
     <div className="mt-2 flex min-w-0 flex-col gap-1">
       {evidence.files.size > 0 && (
-        <Disclosure title={`Files edited · ${evidence.files.size}`} icon={<FilesIcon className="size-4" />}>
+        <Disclosure title={`Files edited (${evidence.files.size})`} icon={<FilesIcon className="size-4" />}>
           {[...evidence.files].map(path => (
             <li className="font-mono text-xs wrap-anywhere" key={path}>{open ? (
               <button type="button" className="cursor-pointer text-left hover:underline"
@@ -45,7 +45,7 @@ export function AnswerEvidence({ evidence }: { evidence: TurnEvidence }) {
         </Disclosure>
       )}
       {evidence.sources.size > 0 && (
-        <Disclosure title={`Sources · ${evidence.sources.size}`} icon={<GlobeIcon className="size-4" />}>
+        <Disclosure title={`Sources (${evidence.sources.size})`} icon={<GlobeIcon className="size-4" />}>
           {[...evidence.sources.values()].map(source => (
             <li key={source.url}>
               <SourcePreview source={source}>

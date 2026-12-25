@@ -16,7 +16,7 @@ it("reads Vitest totals and navigates to a failed frame while preserving raw out
     <ToolResult text="test" metadata={{ tool_name: "shell", command: "bun test", working_directory: "webapp",
       result: { stdout, exit_code: 1 } }} />
   </OpenWorkspaceFileLinkContext.Provider>);
-  expect(screen.getByText("Test files · 1")).toBeVisible();
+  expect(screen.getByText("Test files (1)")).toBeVisible();
   expect(screen.getByText("2 passed")).toBeVisible();
   expect(screen.getByText("1 failed")).toBeVisible();
   expect(screen.getByText("Stdout").closest("[data-tool-section]")?.querySelector("pre")?.textContent).toBe(stdout);
@@ -106,9 +106,9 @@ it("previews only explicit source links and opens patch diffs", async () => {
   fireEvent.focus(link);
   await waitFor(() => expect(screen.getByText("Verified excerpt")).toBeVisible());
   fireEvent.blur(link);
-  fireEvent.click(screen.getByText("Sources · 1"));
+  fireEvent.click(screen.getByText("Sources (1)"));
   expect(screen.getByRole("link", { name: /Reference/ })).toHaveAttribute("href", "https://example.com/doc");
-  fireEvent.click(screen.getByText("Files edited · 1"));
+  fireEvent.click(screen.getByText("Files edited (1)"));
   fireEvent.click(screen.getByRole("button", { name: "a.py" }));
   expect(open).toHaveBeenCalledWith("a.py", "diff");
 });

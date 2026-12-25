@@ -337,7 +337,7 @@ describe("SessionPage", () => {
     renderSessionRoute("/sessions/session-1");
 
     const topbar = getSessionTopbar();
-    const workspaceLabel = await within(topbar).findByText("Sandbox · ada/project");
+    const workspaceLabel = await within(topbar).findByText("Sandbox: ada/project");
     expect(within(topbar).queryByText("workspace/d0918d973e2e241d")).not.toBeInTheDocument();
 
     const workspaceBadge = workspaceLabel;

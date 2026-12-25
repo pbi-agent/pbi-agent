@@ -38,13 +38,13 @@ function ProfileCard({
   const r = profile.resolved_runtime;
   const runtimeParts: string[] = [r.model];
   if (r.reasoning_effort && r.reasoning_effort !== "none") {
-    runtimeParts.push(r.reasoning_effort);
+    runtimeParts.push(`${r.reasoning_effort} reasoning`);
   }
   if (profile.reasoning_mode) {
-    runtimeParts.push(profile.reasoning_mode);
+    runtimeParts.push(`${profile.reasoning_mode} mode`);
   }
   if (r.service_tier) {
-    runtimeParts.push(r.service_tier);
+    runtimeParts.push(`${r.service_tier} tier`);
   }
 
   return (
@@ -52,7 +52,11 @@ function ProfileCard({
       <CardHeader>
         <CardTitle className="wrap-anywhere">{profile.name}</CardTitle>
         <CardDescription className="wrap-anywhere">
-          {profile.provider.name} · {runtimeParts.join(" · ")}
+          <span className="flex flex-wrap gap-x-4 gap-y-0.5">
+            {[profile.provider.name, ...runtimeParts].map((part, index) => (
+              <span key={index}>{part}</span>
+            ))}
+          </span>
         </CardDescription>
         <CardAction>
           <div className="flex flex-wrap items-center gap-1">
@@ -98,7 +102,7 @@ export function ModelProfilesSettingsSection({
   const addProfileButton = (
     <Button
       type="button"
-      variant="ghost"
+      variant={profiles.length === 0 && providers.length > 0 ? "default" : "ghost"}
       size="sm"
       onClick={onCreate}
       disabled={providers.length === 0}
@@ -121,7 +125,7 @@ export function ModelProfilesSettingsSection({
               <TooltipContent>Add an LLM provider first</TooltipContent>
             </Tooltip>
           ) : (
-            addProfileButton
+            profiles.length > 0 && addProfileButton
           )
         }
       >
@@ -148,7 +152,15 @@ export function ModelProfilesSettingsSection({
         </div>
 
         {profiles.length === 0 ? (
-          <EmptyState title="No profiles configured" description={providers.length ? undefined : "Add an LLM provider first."} />
+          <EmptyState
+            title="No profiles configured"
+            description={
+              providers.length
+                ? "A profile saves the model, reasoning and tools the agent uses."
+                : "Add an LLM provider first."
+            }
+            action={providers.length > 0 && addProfileButton}
+          />
         ) : (
           <SettingsList>
             {profiles.map((profile) => (

@@ -86,8 +86,9 @@ export function PersonalMemoryPanel() {
             <div key={entry.id} className="flex flex-col gap-1">
               <div className="break-words">{entry.content}</div>
               <div className="flex flex-wrap items-center gap-1">
-                <span className="mr-auto text-sm text-muted-foreground">
-                  {entry.category.replaceAll("_", " ")} · {entry.source}
+                <span className="mr-auto flex gap-3 text-sm text-muted-foreground">
+                  <span>{entry.category.replaceAll("_", " ")}</span>
+                  <span>{entry.source}</span>
                 </span>
                 <Button
                   size="sm"

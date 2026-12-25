@@ -54,7 +54,7 @@ SPEC = ToolSpec(
     prompt_usage='Use `interact` (mode="input") for necessary choices, mode="display" for standalone reports. Ask only what is undecided, after checking facts that affect the answer; use multi for independent choices; name options by effect and state consequences. Inline examples: send help alone.',
     description=(
         "Compact JSON: title and fields. Input waits; group questions, required unless false. Never request secrets. "
-        "Display is read-only; don't repeat it. Fields match inline visuals; set IDs on input fields to key answers."
+        "Display is read-only; don't repeat it. Show each fact once, without filler KPIs. Fields match inline visuals; set IDs on input fields to key answers."
     ),
     parameters_schema={
         "type": "object",

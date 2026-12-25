@@ -161,7 +161,7 @@ describe("BackgroundTasksPanel", () => {
     );
     openFinished();
     expect(within(rowOf("ok")).queryByText(/Failed|Killed|Timed out|Completed/)).toBeNull();
-    expect(within(rowOf("bad")).getByText("Failed · exit 2")).toBeInTheDocument();
+    expect(within(rowOf("bad")).getByText("Failed (exit 2)")).toBeInTheDocument();
     expect(within(rowOf("stopped")).getByText("Killed")).toBeInTheDocument();
     expect(within(rowOf("slow")).getByText("Timed out")).toBeInTheDocument();
   });

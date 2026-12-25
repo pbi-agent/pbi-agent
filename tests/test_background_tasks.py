@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import signal
 import sys
 import threading
 import time
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -639,7 +641,18 @@ def test_background_task_input_requires_tty(tmp_path: Path) -> None:
     assert "start the command with 'tty': true" in result["error"]
 
 
-def test_tty_task_accepts_input_and_ctrl_c(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "inherited",
+    [signal.default_int_handler, signal.SIG_IGN],
+    ids=["default", "ignored"],
+)
+def test_tty_task_accepts_input_and_ctrl_c(
+    tmp_path: Path, request: pytest.FixtureRequest, inherited: Any
+) -> None:
+    # Shells start `&` jobs with SIGINT ignored, and children inherit that.
+    request.addfinalizer(
+        partial(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, inherited))
+    )
     manager, _finished, done = _collecting_manager()
     context = _context(tmp_path, manager)
     started = shell_tool.handle(

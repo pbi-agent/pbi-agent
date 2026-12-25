@@ -9,7 +9,6 @@ function modelColor(index: number) {
     [125, 320, 265][extra % 3] + ((Math.floor(extra / 3) * 13.59) % 22);
   return `oklch(68% 0.16 ${hue})`;
 }
-export type Segment = { name: string; color: string; tokens: number };
 
 // Model identity spans providers. Use the unfiltered catalog to keep colors when narrowing results.
 export function usageSeries(
@@ -84,5 +83,5 @@ export function usageSeries(
     if (cumulative && prev)
       bar.parts = bar.parts.map((value, j) => value + prev.parts[j]);
   });
-  return { bars, step, days, segments, types, modelSegments };
+  return { bars, step, segments };
 }

@@ -12,7 +12,7 @@ import {
   BadgeDollarSignIcon,
   MicIcon,
   SquareIcon,
-  WandSparklesIcon,
+  PenLineIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
@@ -371,7 +371,7 @@ export function ComposerActionButtons({
                       {controller.promptEnhancementPending ? (
                         <LoadingSpinner size="sm" />
                       ) : (
-                        <WandSparklesIcon aria-hidden="true" />
+                        <PenLineIcon aria-hidden="true" />
                       )}
                     </InputGroupButton>
                   </span>

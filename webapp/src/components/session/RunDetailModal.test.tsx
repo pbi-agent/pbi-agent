@@ -269,7 +269,7 @@ describe("RunDetailModal", () => {
     renderWithProviders(<RunDetailModal runSessionId="run-1" onClose={vi.fn()} />);
 
     const header = await screen.findByLabelText("Run summary");
-    expect(header).toHaveTextContent("main·chatgpt/gpt-5.5·high");
+    expect(header).toHaveTextContent(/main\s*chatgpt\/gpt-5\.5\s*high reasoning/);
   });
 
   it("omits empty or none reasoning effort from the provider/model header segment", async () => {
@@ -282,8 +282,9 @@ describe("RunDetailModal", () => {
     renderWithProviders(<RunDetailModal runSessionId="run-1" onClose={vi.fn()} />);
 
     const header = await screen.findByLabelText("Run summary");
-    expect(header).toHaveTextContent("Agent·openai/gpt-5.4");
+    expect(header).toHaveTextContent(/Agent\s*openai\/gpt-5\.4/);
     expect(header).not.toHaveTextContent("none");
+    expect(header).not.toHaveTextContent("reasoning");
   });
 
   it("marks failed spans with the shared failed status badge", async () => {
