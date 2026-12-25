@@ -1,5 +1,1 @@
-- [x] Reproduce, fix and verify Settings tooltip
-- [x] Verify and fix expanded Settings stale focus flag
-- [x] Animate Mermaid diagrams and add image, raw source, SVG and PNG actions; fix reviewed connector timing
-- [x] Slow Mermaid reveal to half speed and rebuild
-- [x] Hold streaming Mermaid behind skeleton and follow reveal
+- [x] Diagnose and fix web test warnings

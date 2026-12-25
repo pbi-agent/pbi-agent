@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { fetchPersonalMemory, changePersonalMemory } from "../../api";
 import { renderWithProviders } from "../../test/render";
@@ -94,6 +94,6 @@ it("scrolls into view once its entries load when memory is opened directly", asy
   await screen.findByRole("switch", { name: "Personal memory" });
   expect(scrollIntoView).toHaveBeenCalledTimes(1);
   expect(useSettingsDialog.getState().memoryRequested).toBe(false);
-  useSettingsDialog.setState(useSettingsDialog.getInitialState());
+  act(() => useSettingsDialog.setState(useSettingsDialog.getInitialState()));
   scrollIntoView.mockRestore();
 });

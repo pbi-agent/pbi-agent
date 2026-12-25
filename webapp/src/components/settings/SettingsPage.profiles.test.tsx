@@ -326,6 +326,7 @@ describe("SettingsPage", () => {
       document.querySelector<HTMLInputElement>('input[name="profile-name"]')!,
       "GPT-5.6 Pro",
     );
+    await user.tab();
     await selectRadixOption(
       user,
       screen.getByRole("combobox", { name: "Model" }),
@@ -405,6 +406,7 @@ describe("SettingsPage", () => {
       document.querySelector<HTMLInputElement>('input[name="profile-name"]')!,
       "Opus",
     );
+    await user.tab();
     await selectRadixOption(
       user,
       screen.getByRole("combobox", { name: "Model" }),

@@ -115,6 +115,10 @@ describe("MarkdownContent tables", () => {
 });
 
 describe("MarkdownContent Mermaid diagrams", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+
   it("renders a flowchart in a copyable snippet and disables diagram links", async () => {
     const content = '```mermaid\nflowchart LR\n A[Desktop] --> B[Phone]\n click A "https://example.com"\n```';
     render(<MarkdownContent copyable content={content} />);
@@ -168,7 +172,6 @@ describe("MarkdownContent Mermaid diagrams", () => {
     const user = userEvent.setup();
     render(<MarkdownContent copyable content={"```mermaid\ngraph TD\n A-->B\n```"} />);
     const menu = await screen.findByRole("button", { name: "Diagram actions" });
-    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const write = vi.spyOn(navigator.clipboard, "write").mockRejectedValue(new Error("Denied"));
     try {
       await user.click(menu);
@@ -178,7 +181,6 @@ describe("MarkdownContent Mermaid diagrams", () => {
       await user.click(screen.getByRole("menuitem", { name: "Download as PNG" }));
       expect(await screen.findByText("Download failed")).toBeVisible();
     } finally {
-      context.mockRestore();
       write.mockRestore();
     }
   });
@@ -234,6 +236,7 @@ describe("MarkdownContent math", () => {
     await waitFor(() => expect(container.querySelector(".katex")).not.toBeNull());
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     fireEvent.click(screen.getByRole("button", { name: "Copy snippet" }));
+    await screen.findByRole("button", { name: "Copied" });
     expect(writeText).toHaveBeenCalledWith("- Area $$a^2$$");
   });
 });
