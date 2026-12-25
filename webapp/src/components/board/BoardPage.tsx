@@ -29,7 +29,6 @@ import {
 import type { BoardStage, TaskRecord } from "../../types";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
-import { Badge } from "../ui/badge";
 import { Card, CardHeader, CardTitle } from "../ui/card";
 import { Separator } from "../ui/separator";
 import {
@@ -391,9 +390,6 @@ export function BoardPage() {
       <div className="flex min-h-20 shrink-0 flex-col items-stretch justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="font-heading text-lg font-medium">Kanban</h2>
-          <p className="text-sm text-muted-foreground">
-            Tasks move by configured stage order and can auto-start per stage
-          </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           <Button
@@ -430,7 +426,6 @@ export function BoardPage() {
         <div className="flex flex-1 items-center justify-center p-6">
         <EmptyState
           title="No tasks yet"
-          description="Create your first task to get started"
           action={
             <Button type="button" onClick={openNewTask}>
               <PlusIcon data-icon="inline-start" />
@@ -491,9 +486,9 @@ export function BoardPage() {
                       <div className="min-w-0 flex-1 truncate">
                         <CardTitle>{activeDragStage.name}</CardTitle>
                       </div>
-                      <Badge variant="outline">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         {(tasksByStage[activeDragStage.id] ?? []).length}
-                      </Badge>
+                      </span>
                     </div>
                   </CardHeader>
                 </Card>
@@ -554,7 +549,7 @@ export function BoardPage() {
           <DialogContent>
             <DialogHeader>
               <Columns3Icon aria-hidden="true" className="text-muted-foreground" />
-              <DialogTitle>Create Runnable Stage</DialogTitle>
+              <DialogTitle>Add a stage</DialogTitle>
               <DialogDescription>
                 This board only has <strong>Backlog</strong> and <strong>Done</strong>.
                 Add a stage between them before starting backlog tasks.

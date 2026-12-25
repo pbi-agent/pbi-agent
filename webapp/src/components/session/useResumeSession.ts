@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useWorkspaceNavigate } from "../../hooks/useWorkspaceNavigate";
 import { fetchSessions, switchWorkspace } from "../../api";
 import type { BootstrapPayload, SessionRecord } from "../../types";
 import { resetWorkspaceScopedClientState } from "../../workspaceState";
 
 export function useResumeSession() {
   const client = useQueryClient();
-  const navigate = useNavigate();
+  const navigate = useWorkspaceNavigate();
   return useMutation({
     mutationFn: async (session: SessionRecord) => {
       const current = client.getQueryData<BootstrapPayload>(["bootstrap"]);

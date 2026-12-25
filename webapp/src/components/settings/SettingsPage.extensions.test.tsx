@@ -431,7 +431,8 @@ describe("SettingsPage", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(installKit).toHaveBeenCalledTimes(1);
     expect(installKit).toHaveBeenCalledWith({ kit_name: "coding", dry_run: true });
-    await user.click(preview);
+    await user.click(await screen.findByRole("button", { name: "Preview coding" }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
     await user.click(await screen.findByRole("switch", { name: "Overwrite conflicting items" }));
     await user.click(screen.getByRole("button", { name: "Install kit" }));
     expect(await screen.findByText("Overwritten")).toBeInTheDocument();

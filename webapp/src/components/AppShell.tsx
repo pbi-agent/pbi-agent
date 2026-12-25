@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
+import { Navigate, Route, Routes, useLocation, useMatch, useNavigate, type Location } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon } from "lucide-react";
 import { fetchBootstrap, fetchConfigBootstrap } from "../api";
@@ -12,7 +12,7 @@ import { showMemoryToast } from "./notifications/memoryToast";
 import { SessionEndedNotificationEffects } from "./notifications/SessionEndedNotificationEffects";
 import { SessionFinishedNotificationEffects } from "./notifications/SessionFinishedNotificationEffects";
 import { LoadingSpinner } from "./shared/LoadingSpinner";
-import { OnboardingModal } from "./OnboardingModal";
+import { WorkspaceHidden } from "../hooks/workspaceHidden";
 import { AppSidebarLayout } from "./AppSidebar";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Toaster } from "./ui/sonner";
@@ -30,9 +30,41 @@ const DashboardPage = lazy(() =>
   import("./dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
 
+function useSettingsNavigation(needsSetup: boolean) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const settings = Boolean(useMatch("/settings"));
+  // Keep the live workspace mounted across Settings, including unsent attachments.
+  const state = location.state as { settingsOrigin?: Location } | null;
+  const background = state?.settingsOrigin;
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const prompted = useRef(false);
+  const { requested, clearRequest } = useSettingsDialog();
+  useEffect(() => {
+    if (!settings) {
+      previousFocus.current?.focus({ preventScroll: true });
+      previousFocus.current = null;
+    }
+  }, [location, settings]);
+  useEffect(() => {
+    const setup = needsSetup && !prompted.current;
+    if (setup) prompted.current = true;
+    if (requested) clearRequest();
+    if (!settings && (requested || setup)) {
+      previousFocus.current = document.activeElement as HTMLElement | null;
+      void navigate("/settings", { state: { settingsOrigin: location } });
+    }
+  }, [requested, clearRequest, needsSetup, settings, navigate, location]);
+
+  function closeSettings() {
+    if (background) void navigate(-1);
+    else void navigate("/sessions", { replace: true });
+  }
+
+  return { settings, workspace: settings && background ? background : location, closeSettings };
+}
+
 export function AppShell() {
-  // Global Cmd/Ctrl+B sidebar toggle, available on every route.
-  useSidebarShortcut();
   const navigate = useNavigate();
 
   const bootstrapQuery = useQuery({
@@ -60,23 +92,8 @@ export function AppShell() {
     showMemoryToast,
   );
 
-  const requiresOnboarding = configBootstrap
-    ? configBootstrap.model_profiles.length === 0
-    : false;
-
-  const [dismissedOnboardingOnSettings, setDismissedOnboardingOnSettings] = useState(false);
-  const { open: settingsOpen, openSettings } = useSettingsDialog();
-
-  // Auto-open settings when onboarding is required
-  useEffect(() => {
-    if (requiresOnboarding && !settingsOpen) {
-      openSettings();
-    }
-  }, [requiresOnboarding]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const showOnboardingModal = requiresOnboarding && !(
-    settingsOpen && dismissedOnboardingOnSettings
-  );
+  const { settings, workspace, closeSettings } = useSettingsNavigation(configBootstrap?.model_profiles.length === 0);
+  useSidebarShortcut(!settings);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
@@ -99,72 +116,68 @@ export function AppShell() {
       ))}
 
       <SessionAttentionContext value={unread}>
-        <Suspense fallback={<div className="flex justify-center p-16"><LoadingSpinner size="lg" /></div>}>
-          <Routes>
-            <Route path="/" element={<Navigate to="/sessions" replace />} />
-            <Route
-              path="/sessions"
-              element={
-                <SessionPage
-                  workspaceRoot={bootstrap?.workspace_root}
-                  workspaceKey={bootstrap?.workspace_key}
-                  supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+        <Suspense fallback={settings ? null : <div className="flex justify-center p-16"><LoadingSpinner size="lg" /></div>}>
+          <WorkspaceHidden value={settings}>
+            <div className={settings ? "hidden" : "contents"} inert={settings}>
+              <Routes location={workspace}>
+                <Route path="/" element={<Navigate to="/sessions" replace />} />
+                <Route
+                  path="/sessions"
+                  element={
+                    <SessionPage
+                      workspaceRoot={bootstrap?.workspace_root}
+                      workspaceKey={bootstrap?.workspace_key}
+                      supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/sessions/:sessionId/sub-agents/:subAgentId"
-              element={
-                <SessionPage
-                  workspaceRoot={bootstrap?.workspace_root}
-                  workspaceKey={bootstrap?.workspace_key}
-                  supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+                <Route
+                  path="/sessions/:sessionId/sub-agents/:subAgentId"
+                  element={
+                    <SessionPage
+                      workspaceRoot={bootstrap?.workspace_root}
+                      workspaceKey={bootstrap?.workspace_key}
+                      supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/sessions/:sessionId"
-              element={
-                <SessionPage
-                  workspaceRoot={bootstrap?.workspace_root}
-                  workspaceKey={bootstrap?.workspace_key}
-                  supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+                <Route
+                  path="/sessions/:sessionId"
+                  element={
+                    <SessionPage
+                      workspaceRoot={bootstrap?.workspace_root}
+                      workspaceKey={bootstrap?.workspace_key}
+                      supportsImageInputs={bootstrap?.supports_image_inputs ?? false}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path="/board"
-              element={(
-                <AppSidebarLayout>
-                  <BoardPage />
-                </AppSidebarLayout>
-              )}
-            />
-            <Route
-              path="/dashboard"
-              element={(
-                <AppSidebarLayout>
-                  <DashboardPage />
-                </AppSidebarLayout>
-              )}
-            />
-            <Route path="/settings" element={<Navigate to="/sessions" replace />} />
-          </Routes>
+                <Route
+                  path="/board"
+                  element={(
+                    <AppSidebarLayout>
+                      <BoardPage />
+                    </AppSidebarLayout>
+                  )}
+                />
+                <Route
+                  path="/dashboard"
+                  element={(
+                    <AppSidebarLayout>
+                      <DashboardPage />
+                    </AppSidebarLayout>
+                  )}
+                />
+                <Route path="/settings" element={null} />
+              </Routes>
+            </div>
+          </WorkspaceHidden>
         </Suspense>
       </SessionAttentionContext>
 
-      <Suspense>
-        <SettingsPage />
-      </Suspense>
-
-      {showOnboardingModal && (
-        <OnboardingModal
-          openSettings={openSettings}
-          isOnSettingsPage={settingsOpen}
-          onDismissOnSettings={() => {
-            setDismissedOnboardingOnSettings(true);
-          }}
-        />
+      {settings && (
+        <Suspense fallback={<LoadingSpinner />}>
+          <SettingsPage onClose={closeSettings} />
+        </Suspense>
       )}
     </div>
   );

@@ -131,9 +131,8 @@ describe("RunDetailModal", () => {
 
     renderWithProviders(<RunDetailModal runSessionId="run-1" onClose={vi.fn()} />);
 
-    const status = (await screen.findByText("completed")).closest('[data-slot="badge"]');
-    expect(status).toHaveAttribute("data-variant", "completed");
-    expect(status).toHaveAttribute("data-size", "meta");
+    const status = await screen.findByText("completed");
+    expect(status.closest('[data-slot="badge"]')).toBeNull();
     expect(status).toHaveAttribute("data-run-status");
     expect(screen.getByText("Trace (3)")).toBeInTheDocument();
     expect(screen.getAllByText("gpt-5.4")).toHaveLength(1);
@@ -322,8 +321,7 @@ describe("RunDetailModal", () => {
 
     renderWithProviders(<RunDetailModal runSessionId="run-1" onClose={vi.fn()} />);
 
-    const status = (await screen.findByText("completed")).closest('[data-slot="badge"]');
-    expect(status).toHaveAttribute("data-variant", "completed");
+    expect((await screen.findByText("completed")).closest('[data-slot="badge"]')).toBeNull();
   });
 
   it("renders fatal errors from run detail", async () => {

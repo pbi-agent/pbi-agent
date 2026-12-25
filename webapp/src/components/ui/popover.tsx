@@ -1,3 +1,4 @@
+import { WorkspaceHidden } from "../../hooks/workspaceHidden"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Popover as PopoverPrimitive } from "radix-ui"
@@ -20,6 +21,7 @@ function PopoverContent({
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  if (React.useContext(WorkspaceHidden)) return null
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content

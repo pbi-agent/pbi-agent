@@ -881,9 +881,11 @@ describe("SettingsPage", () => {
 
       const alphaRow = await findRow(dialog, "alpha");
       await user.click(within(alphaRow).getByRole("button", { name: "Replace" }));
-      const confirm = await screen.findByRole("alertdialog", {
+      const confirm = await screen.findByRole("group", {
         name: new RegExp(`^Replace ${scenario.kind.toLowerCase()} "alpha`),
       });
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(confirm).toHaveTextContent("Local changes will be lost");
       expect(scenario.install).not.toHaveBeenCalled();
       await user.click(within(confirm).getByRole("button", { name: "Replace" }));
 
@@ -910,11 +912,11 @@ describe("SettingsPage", () => {
 
       const alphaRow = await findRow(dialog, "alpha");
       await user.click(within(alphaRow).getByRole("button", { name: "Replace" }));
-      const confirm = await screen.findByRole("alertdialog");
+      const confirm = await within(alphaRow).findByRole("group", { name: /^Replace/ });
       await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
 
       await waitFor(() =>
-        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+        expect(confirm).not.toBeInTheDocument(),
       );
       expect(scenario.install).not.toHaveBeenCalled();
       expect(within(alphaRow).getByText("Installed")).toBeInTheDocument();

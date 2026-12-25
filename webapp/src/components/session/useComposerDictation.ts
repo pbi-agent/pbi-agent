@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { WorkspaceHidden } from "../../hooks/workspaceHidden";
+import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import { createWavRecorder, type WavRecorder } from "../../lib/audioRecorder";
 import type { ComposerDictationState } from "./ComposerActions";
 
@@ -71,6 +72,11 @@ export function useComposerDictation({
       setDictationState("idle");
     }
   }, [insertDictationTranscript, onTranscribeDictation, setAttachmentMessage]);
+
+  const hidden = useContext(WorkspaceHidden);
+  useEffect(() => {
+    if (hidden && dictationState === "recording") void stopDictation();
+  }, [hidden, dictationState, stopDictation]);
 
   const toggleDictation = useCallback(() => {
     if (dictationState === "recording") {

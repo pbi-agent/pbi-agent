@@ -30,7 +30,6 @@ import {
 } from "./CandidateInstallActions";
 import { SettingsPreviewDialog } from "./SettingsPreviewDialog";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   Card,
@@ -70,9 +69,9 @@ function SkillCard({
         <CardTitle className="min-w-0 break-words">
           {skill.name}
           {skill.enabled === false ? (
-            <Badge size="meta" variant="secondary">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               disabled
-            </Badge>
+            </span>
           ) : null}
         </CardTitle>
         {skill.description ? (
@@ -132,7 +131,7 @@ function CandidateCard({
 }) {
   return (
     <div
-      className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3"
+      className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-border p-3 sm:flex-row"
       data-candidate-row
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -141,9 +140,9 @@ function CandidateCard({
           {candidate.description || "No description provided."}
         </p>
         {candidate.subpath ? (
-          <Badge size="meta" variant="secondary">
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             {candidate.subpath}
-          </Badge>
+          </span>
         ) : null}
       </div>
       <CandidateInstallActions
@@ -459,9 +458,9 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                     />
                     <span className="min-w-0 truncate">{sourceLabel}</span>
                     {listing?.ref ? (
-                      <Badge size="meta" variant="outline">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         {listing.ref}
-                      </Badge>
+                      </span>
                     ) : null}
                   </div>
                 </div>

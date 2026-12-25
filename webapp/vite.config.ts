@@ -12,7 +12,10 @@ function stripBundleBlankLineWhitespace(): PluginOption {
     generateBundle(_options, bundle) {
       for (const chunkOrAsset of Object.values(bundle)) {
         if (chunkOrAsset.type === "chunk") {
-          chunkOrAsset.code = chunkOrAsset.code.replace(/^[\t ]+$/gm, "");
+          chunkOrAsset.code = chunkOrAsset.code
+            .replace(/^[\t ]+$/gm, "")
+            // Preserve remend's delimiter set without a literal tab at end of line.
+            .replaceAll("` \t\n\\r(*_[]~`", "` \\t\n\\r(*_[]~`");
         } else if (typeof chunkOrAsset.source === "string") {
           chunkOrAsset.source = chunkOrAsset.source.replace(/^[\t ]+$/gm, "");
         }

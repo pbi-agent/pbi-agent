@@ -19,7 +19,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
-import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { Skeleton } from "../ui/skeleton";
 import { TokenTrends } from "./TokenTrends";
 import { BreakdownTable } from "./BreakdownTable";
 import { RunsTable, type RunFilters } from "./RunsTable";
@@ -191,11 +191,6 @@ export function DashboardPage() {
                 <span role="alert">Could not load filter options.</span>
               )}
             </div>
-            {stats.isLoading && (
-              <div className="flex justify-center py-12">
-                <LoadingSpinner size="lg" />
-              </div>
-            )}
             {stats.isError && (
               <Alert variant="destructive">
                 <AlertTriangleIcon />
@@ -205,6 +200,7 @@ export function DashboardPage() {
               </Alert>
             )}
             <TabsContent value="trends">
+              {stats.isLoading && <Skeleton role="status" aria-label="Loading trends" className="h-80 w-full" />}
               {stats.data && (
                 <TokenTrends
                   {...{ mode, setMode, byType, setByType }}
@@ -217,9 +213,10 @@ export function DashboardPage() {
             </TabsContent>
             <TabsContent value="data" className="min-w-0">
               <div className="flex flex-col gap-5">
-                {stats.data && (
-                  <BreakdownTable breakdown={stats.data.breakdown} />
-                )}
+                <div className="h-64 overflow-auto">
+                  {stats.isLoading && <Skeleton role="status" aria-label="Loading breakdown" className="size-full" />}
+                  {stats.data && <BreakdownTable breakdown={stats.data.breakdown} />}
+                </div>
                 <RunsTable
                   {...filters}
                   startDate={start}

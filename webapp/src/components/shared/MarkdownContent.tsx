@@ -208,7 +208,7 @@ function listChildrenToText(children: ReactNode, ordered: boolean): string {
 type SnippetKind = "code" | "table" | "blockquote" | "list";
 
 const blockquoteClassName =
-  "my-3 rounded-r-sm border-l-4 border-primary/40 bg-muted px-4 py-2 text-muted-foreground";
+  "my-3 rounded-sm bg-muted px-4 py-2 text-muted-foreground";
 const tableClassName = "min-w-full border-collapse text-xs";
 
 function MarkdownTableScroll({ children }: { children: ReactNode }) {

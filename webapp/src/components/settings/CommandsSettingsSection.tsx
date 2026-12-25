@@ -24,7 +24,6 @@ import {
 } from "./CandidateInstallActions";
 import { SettingsPreviewDialog } from "./SettingsPreviewDialog";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   Card,
@@ -46,7 +45,7 @@ import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
 import { Skeleton } from "../ui/skeleton";
 
-function ConfigListBadge({
+function ConfigListSummary({
   label,
   items,
 }: {
@@ -55,9 +54,9 @@ function ConfigListBadge({
 }) {
   if (!items?.length) return null;
   return (
-    <Badge size="meta" variant="outline">
+    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
       {label}: {items.join(", ")}
-    </Badge>
+    </span>
   );
 }
 
@@ -89,24 +88,24 @@ function CommandCard({
   );
 }
 
-function CommandPreviewBadges({ command }: { command: CommandView }) {
+function CommandPreviewDetails({ command }: { command: CommandView }) {
   return (
     <div
       className="flex flex-wrap gap-1"
       role="group"
       aria-label="Command metadata"
     >
-      <Badge size="meta" variant="secondary">
+      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
         {command.slash_alias}
-      </Badge>
+      </span>
       {command.model_profile_id ? (
-        <Badge size="meta" variant="outline">
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
           Profile: {command.model_profile_id}
-        </Badge>
+        </span>
       ) : null}
-      <ConfigListBadge label="Tools" items={command.allowed_tools} />
-      <ConfigListBadge label="Skills" items={command.skills} />
-      <ConfigListBadge label="Sub-agents" items={command.sub_agents} />
+      <ConfigListSummary label="Tools" items={command.allowed_tools} />
+      <ConfigListSummary label="Skills" items={command.skills} />
+      <ConfigListSummary label="Sub-agents" items={command.sub_agents} />
     </div>
   );
 }
@@ -141,7 +140,7 @@ function CandidateCard({
 }) {
   return (
     <div
-      className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3"
+      className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-border p-3 sm:flex-row"
       data-candidate-row
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -150,18 +149,18 @@ function CandidateCard({
           {candidate.description || `Install ${candidate.slash_alias}.`}
         </p>
         <div className="flex flex-wrap gap-1">
-          <Badge size="meta" variant="secondary">
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             {candidate.slash_alias}
-          </Badge>
+          </span>
           {candidate.model_profile_id ? (
-            <Badge size="meta" variant="outline">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               Profile: {candidate.model_profile_id}
-            </Badge>
+            </span>
           ) : null}
           {candidate.subpath ? (
-            <Badge size="meta" variant="outline">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               {candidate.subpath}
-            </Badge>
+            </span>
           ) : null}
         </div>
       </div>
@@ -414,9 +413,9 @@ export function CommandsSettingsSection({
                     />
                     <span className="min-w-0 truncate">{sourceLabel}</span>
                     {listing?.ref ? (
-                      <Badge size="meta" variant="outline">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         {listing.ref}
-                      </Badge>
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -506,7 +505,7 @@ export function CommandsSettingsSection({
           path={previewCommand.path}
           content={previewCommand.instructions}
           icon={FileTextIcon}
-          headerContent={<CommandPreviewBadges command={previewCommand} />}
+          headerContent={<CommandPreviewDetails command={previewCommand} />}
           onClose={() => setPreviewCommand(null)}
         />
       ) : null}

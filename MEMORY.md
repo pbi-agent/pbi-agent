@@ -59,3 +59,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Advisor uses opus-5.6 (ID `opus-5-5`); verified saved profile and agent discovery.
 - Advisor can approve sound plans immediately; checked verdict rules and CLI discovery.
 - /new-task validates the plan with advisor after scope approval; checked step order and approval gates.
+- #530: dedicated Settings preserves live workspace and defers pending redirects; simplified dialogs, rows, loading states and metadata. Independent review approved; Chrome smoke, 1,331 web tests, 3,700 Python tests (20 skipped), lint/types/build and both quality gates passed.
+- Completed sub-agent timelines place trailing work before the final answer per call. Replayed saved HTML order: user → collapsed work → answer. Regression, lint, typecheck, web build and critical quality gate passed.
+- #530 shipping: escape remend’s literal delimiter tab in generated JS without changing its value. Combined timeline/UI build, 1,332 web tests, lint, types, quality and staged whitespace checks passed.

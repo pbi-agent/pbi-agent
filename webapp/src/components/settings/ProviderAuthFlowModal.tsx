@@ -131,27 +131,12 @@ function AuthorizationStatus({ flow, session, sessionExpires }: {
   );
 }
 
-function AuthorizationBadges({ flow }: { flow: AuthFlow }) {
+function AuthorizationDetails({ flow }: { flow: AuthFlow }) {
   return (
-    <div className="flex flex-wrap gap-1">
-      <Badge size="meta" variant="secondary">
-        {flow.method === "browser" ? "Browser flow" : "Device code"}
-      </Badge>
-      <Badge
-        size="meta"
-        variant={
-          flow.status === "completed"
-            ? "success"
-            : flow.status === "failed"
-              ? "destructive"
-              : "secondary"
-        }
-      >
-        {flow.status}
-      </Badge>
-      {flow.backend && (
-        <Badge size="meta" variant="outline">{flow.backend}</Badge>
-      )}
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <span>{flow.method === "browser" ? "Browser flow" : "Device code"}</span>
+      {flow.status === "failed" ? <Badge size="meta" variant="destructive">failed</Badge> : <span>{flow.status}</span>}
+      {flow.backend && <span>{flow.backend}</span>}
     </div>
   );
 }
@@ -331,7 +316,7 @@ export function ProviderAuthFlowModal({
 
           {flow && (
             <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3">
-              <AuthorizationBadges flow={flow} />
+              <AuthorizationDetails flow={flow} />
               <AuthorizationInstructions
                 flow={flow}
                 copyFeedback={copyFeedback}

@@ -1,9 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CheckIcon, DownloadIcon, RefreshCwIcon } from "lucide-react";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { ConfirmDialog } from "../ui/confirm-dialog";
 
 /**
  * Returns `listing` with every candidate matching `isTarget` flagged as
@@ -28,7 +26,7 @@ export function markCandidateInstalled<
  * Install controls for a candidate row in the Add Skill/Command/Agent dialogs.
  *
  * Not installed: a single Install button. Installed (the install target
- * already exists in the project): an Installed badge plus a secondary Replace
+ * already exists in the project): an Installed label plus a secondary Replace
  * action that overwrites the local copy after confirmation.
  */
 export function CandidateInstallActions({
@@ -48,6 +46,7 @@ export function CandidateInstallActions({
   onInstall: () => void;
   onReplace: () => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   if (!isInstalled) {
@@ -70,38 +69,34 @@ export function CandidateInstallActions({
     );
   }
 
+  const question = `Replace ${kind} "${itemName}"?`;
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      <Badge variant="secondary">
-        <CheckIcon data-icon="inline-start" />
-        Installed
-      </Badge>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        onClick={() => setConfirmOpen(true)}
-        disabled={disabled}
-      >
-        {isInstalling ? (
-          <LoadingSpinner size="sm" />
-        ) : (
-          <RefreshCwIcon data-icon="inline-start" />
-        )}
-        Replace
-      </Button>
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={`Replace ${kind} "${itemName}"?`}
-        description={`The installed ${kind} will be overwritten with the version from this source. Local changes to it will be lost.`}
-        icon={<RefreshCwIcon />}
-        confirmLabel="Replace"
-        onConfirm={() => {
-          setConfirmOpen(false);
-          onReplace();
-        }}
-      />
+    <div className="flex min-w-0 flex-col items-end gap-2">
+      <div className="flex items-center gap-2">
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <CheckIcon className="size-3" /> Installed
+        </span>
+        <Button ref={trigger} type="button" size="sm" variant="ghost" hidden={confirmOpen}
+          className={confirmOpen ? "hidden" : undefined} onClick={() => setConfirmOpen(true)} disabled={disabled}>
+          {isInstalling ? <LoadingSpinner size="sm" /> : <RefreshCwIcon data-icon="inline-start" />}
+          Replace
+        </Button>
+      </div>
+      {confirmOpen && (
+        <div role="group" aria-label={question} className="max-w-xs space-y-2 text-sm wrap-anywhere">
+          <p>{question} The installed {kind} will be overwritten. Local changes will be lost.</p>
+          <div className="flex justify-end gap-2">
+            <Button autoFocus type="button" size="sm" variant="outline" onClick={() => {
+              setConfirmOpen(false);
+              requestAnimationFrame(() => trigger.current?.focus());
+            }}>Cancel</Button>
+            <Button type="button" size="sm" variant="destructive" disabled={disabled} onClick={() => {
+              setConfirmOpen(false);
+              onReplace();
+            }}>Replace</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

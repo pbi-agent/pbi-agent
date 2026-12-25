@@ -30,7 +30,6 @@ import {
 } from "./CandidateInstallActions";
 import { SettingsPreviewDialog } from "./SettingsPreviewDialog";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   Card,
@@ -53,7 +52,7 @@ import { Separator } from "../ui/separator";
 import { Skeleton } from "../ui/skeleton";
 import { Switch } from "../ui/switch";
 
-function ConfigListBadge({
+function ConfigListSummary({
   label,
   items,
 }: {
@@ -62,9 +61,9 @@ function ConfigListBadge({
 }) {
   if (!items?.length) return null;
   return (
-    <Badge size="meta" variant="outline">
+    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
       {label}: {items.join(", ")}
-    </Badge>
+    </span>
   );
 }
 
@@ -110,8 +109,8 @@ function AgentCard({
   );
 }
 
-function AgentPreviewBadges({ agent }: { agent: AgentView }) {
-  const hasBadges =
+function AgentPreviewDetails({ agent }: { agent: AgentView }) {
+  const hasDetails =
     agent.enabled === false ||
     Boolean(agent.model_profile_id) ||
     Boolean(agent.allowed_tools?.length) ||
@@ -119,7 +118,7 @@ function AgentPreviewBadges({ agent }: { agent: AgentView }) {
     Boolean(agent.commands?.length) ||
     Boolean(agent.sub_agents?.length);
 
-  if (!hasBadges) return null;
+  if (!hasDetails) return null;
 
   return (
     <div
@@ -128,19 +127,19 @@ function AgentPreviewBadges({ agent }: { agent: AgentView }) {
       aria-label="Agent metadata"
     >
       {agent.enabled === false ? (
-        <Badge size="meta" variant="secondary">
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
           disabled
-        </Badge>
+        </span>
       ) : null}
       {agent.model_profile_id ? (
-        <Badge size="meta" variant="outline">
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
           Profile: {agent.model_profile_id}
-        </Badge>
+        </span>
       ) : null}
-      <ConfigListBadge label="Tools" items={agent.allowed_tools} />
-      <ConfigListBadge label="Skills" items={agent.skills} />
-      <ConfigListBadge label="Commands" items={agent.commands} />
-      <ConfigListBadge label="Sub-agents" items={agent.sub_agents} />
+      <ConfigListSummary label="Tools" items={agent.allowed_tools} />
+      <ConfigListSummary label="Skills" items={agent.skills} />
+      <ConfigListSummary label="Commands" items={agent.commands} />
+      <ConfigListSummary label="Sub-agents" items={agent.sub_agents} />
     </div>
   );
 }
@@ -175,7 +174,7 @@ function CandidateCard({
 }) {
   return (
     <div
-      className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3"
+      className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-border p-3 sm:flex-row"
       data-candidate-row
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -187,14 +186,14 @@ function CandidateCard({
         </p>
         <div className="flex flex-wrap gap-1">
           {candidate.model_profile_id ? (
-            <Badge size="meta" variant="outline">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               Profile: {candidate.model_profile_id}
-            </Badge>
+            </span>
           ) : null}
           {candidate.subpath ? (
-            <Badge size="meta" variant="secondary">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               {candidate.subpath}
-            </Badge>
+            </span>
           ) : null}
         </div>
       </div>
@@ -511,9 +510,9 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                     />
                     <span className="min-w-0 truncate">{sourceLabel}</span>
                     {listing?.ref ? (
-                      <Badge size="meta" variant="outline">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         {listing.ref}
-                      </Badge>
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -599,7 +598,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
           path={previewAgent.path}
           content={previewAgent.instructions}
           icon={SparklesIcon}
-          headerContent={<AgentPreviewBadges agent={previewAgent} />}
+          headerContent={<AgentPreviewDetails agent={previewAgent} />}
           onClose={() => setPreviewAgent(null)}
         />
       ) : null}

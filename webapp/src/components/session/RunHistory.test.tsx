@@ -144,7 +144,7 @@ describe("RunHistory", () => {
     expect(runButton).toHaveTextContent("1m5s");
   });
 
-  it("shows completed runs as terminal completed-style runs", async () => {
+  it("shows completed runs without a badge", async () => {
     const user = userEvent.setup();
     mockFetchSessionRuns.mockResolvedValue([
       makeRun({
@@ -160,8 +160,7 @@ describe("RunHistory", () => {
 
     await user.click(await screen.findByRole("button", { name: /run history/i }));
 
-    const status = (await screen.findByText("completed")).closest('[data-slot="badge"]');
-    expect(status).toHaveAttribute("data-variant", "completed");
-    expect(status).toHaveAttribute("data-size", "meta");
+    const status = await screen.findByText("completed");
+    expect(status.closest('[data-slot="badge"]')).toBeNull();
   });
 });

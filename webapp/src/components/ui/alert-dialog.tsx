@@ -1,3 +1,4 @@
+import { WorkspaceHidden } from "../../hooks/workspaceHidden"
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
@@ -21,6 +22,7 @@ function AlertDialogTrigger({
 function AlertDialogPortal({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Portal>) {
+  if (React.useContext(WorkspaceHidden)) return null
   return (
     <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
   )

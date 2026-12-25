@@ -1,3 +1,4 @@
+import { WorkspaceHidden } from "../../hooks/workspaceHidden"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Dialog as SheetPrimitive } from "radix-ui"
@@ -24,6 +25,7 @@ function SheetClose({
 function SheetPortal({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Portal>) {
+  if (React.useContext(WorkspaceHidden)) return null
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
 }
 

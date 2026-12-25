@@ -1,3 +1,4 @@
+import { useSettingsDialog } from "../../hooks/useSettingsDialog";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -39,11 +40,6 @@ type ModalState =
   | { type: "edit-profile"; profile: ModelProfileView }
   | { type: "delete-profile"; profile: ModelProfileView };
 
-type UserProfileDraftState = {
-  profile: UserProfile;
-  sourceRevision: string;
-};
-
 const STALE_MESSAGE =
   "Settings were changed while you were editing. Please review and resubmit.";
 
@@ -56,8 +52,7 @@ export function useSettingsConfig() {
   const [modal, setModal] = useState<ModalState>({ type: "none" });
   const [pageError, setPageError] = useState<string | null>(null);
   const [busyProviderId, setBusyProviderId] = useState<string | null>(null);
-  const [userProfileDraft, setUserProfileDraft] =
-    useState<UserProfileDraftState | null>(null);
+  const { userProfileDraft, setUserProfileDraft } = useSettingsDialog();
 
   const configQuery = useQuery({
     queryKey: ["config-bootstrap"],

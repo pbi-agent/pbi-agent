@@ -3,7 +3,6 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
 import type { BoardStage, TaskRecord } from "../../types";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Separator } from "../ui/separator";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -80,7 +79,7 @@ export function StageColumn({
         <div className="min-w-0 flex-1 truncate">
           <CardTitle>{stage.name}</CardTitle>
         </div>
-        <Badge variant={isOver ? "default" : "outline"}>{tasks.length}</Badge>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{tasks.length}</span>
         </div>
       </CardHeader>
       <Separator />

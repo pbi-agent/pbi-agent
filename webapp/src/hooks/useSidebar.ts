@@ -41,8 +41,9 @@ export const useSidebarStore = create<SidebarStore>()(
  * the AppShell level so every page (sessions, board, dashboard, ...) gets
  * the same behavior without duplicating listeners.
  */
-export function useSidebarShortcut() {
+export function useSidebarShortcut(enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     function onKey(event: KeyboardEvent) {
       if (event.altKey || event.shiftKey) return;
       if (!(event.metaKey || event.ctrlKey)) return;
@@ -52,7 +53,7 @@ export function useSidebarShortcut() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [enabled]);
 }
 
 // Popovers also have the dialog role, but the sidebar does not open any.

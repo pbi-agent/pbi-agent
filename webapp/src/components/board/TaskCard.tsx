@@ -17,7 +17,7 @@ export function TaskCardContent({ task }: { task: TaskRecord }) {
         <CardDescription>{task.prompt}</CardDescription>
       </div>
       {task.last_result_summary ? (
-        <pre className="hidden max-h-20 overflow-y-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap text-muted-foreground group-hover/task:block">
+        <pre className="relative z-10 max-h-20 overflow-y-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap text-muted-foreground">
           {task.last_result_summary}
         </pre>
       ) : null}
@@ -47,7 +47,7 @@ export function TaskCard({
   const hasActiveSession = activeLiveSessionId !== null;
   const isRunning = task.run_status === "running";
   const isReadonly = isRunning || hasActiveSession;
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: task.task_id,
     disabled: isReadonly,
     data: { taskId: task.task_id, stage: task.stage },
@@ -59,83 +59,82 @@ export function TaskCard({
       data-task-card={task.task_id}
       data-dragging={isDragging ? "true" : undefined}
       data-readonly={isReadonly ? "true" : undefined}
-      className={cn("group/task min-w-0 shrink-0", isDragging && "opacity-40")}
+      className={cn("min-w-0 shrink-0", isDragging && "opacity-40")}
     >
-    <Card size="sm">
-      {/* Drag handle — only this region initiates drag */}
-      <CardHeader
-        className={cn("min-w-0", isReadonly ? "cursor-default" : "cursor-grab")}
-        {...listeners}
-        {...attributes}
-      >
-        <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex w-full min-w-0 items-center justify-between gap-2">
-          <GripVerticalIcon className="text-muted-foreground" aria-hidden="true" />
-          <StatusPill status={task.run_status} size="meta" />
-        </div>
-        <TaskCardContent task={task} />
-        </div>
-      </CardHeader>
+      <Card size="sm" className="relative">
+        <CardHeader className="min-w-0">
+          <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex w-full min-w-0 items-center justify-between gap-2">
+            <Button type="button" variant="ghost" size="icon-sm" ref={setActivatorNodeRef}
+              className="relative z-10 cursor-grab touch-none" disabled={isReadonly}
+              {...attributes} {...listeners} aria-label={`Move ${task.title}`}>
+              <GripVerticalIcon aria-hidden="true" />
+            </Button>
+            <StatusPill status={task.run_status} size="meta" />
+          </div>
+          <TaskCardContent task={task} />
+          </div>
+        </CardHeader>
 
-      <CardFooter className="hidden group-focus-within/task:flex group-hover/task:flex">
-        <div className="flex w-full flex-nowrap justify-center gap-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-         
-          onClick={onEdit}
-          disabled={isReadonly}
-        >
-          <PencilIcon data-icon="inline-start" />
-          Edit
-        </Button>
-        {hasActiveSession ? (
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={onInterrupt}
-            disabled={isInterrupting || !onInterrupt}
-            aria-label={`Stop ${task.title}`}
-          >
-            <SquareIcon data-icon="inline-start" />
-            Stop
-          </Button>
-        ) : canRun ? (
+        <CardFooter>
+          <div className="flex w-full flex-wrap justify-center gap-1 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-10">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-           
-            onClick={onRun}
-            disabled={isRunning}
+            className="after:absolute after:inset-0 after:cursor-pointer active:not-aria-[haspopup]:translate-none"
+            onClick={onEdit}
+            disabled={isReadonly}
           >
-            <PlayIcon data-icon="inline-start" />
-            Start
+            <PencilIcon data-icon="inline-start" />
+            Edit
           </Button>
-        ) : null}
-        {task.session_id ? (
-          <Button variant="ghost" size="sm" asChild>
-            <a href={`/sessions/${encodeURIComponent(task.session_id)}`}>
-              <ExternalLinkIcon data-icon="inline-start" />
-              Session
-            </a>
+          {hasActiveSession ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={onInterrupt}
+              disabled={isInterrupting || !onInterrupt}
+              aria-label={`Stop ${task.title}`}
+            >
+              <SquareIcon data-icon="inline-start" />
+              Stop
+            </Button>
+          ) : canRun ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+
+              onClick={onRun}
+              disabled={isRunning}
+            >
+              <PlayIcon data-icon="inline-start" />
+              Start
+            </Button>
+          ) : null}
+          {task.session_id ? (
+            <Button variant="ghost" size="sm" asChild>
+              <a href={`/sessions/${encodeURIComponent(task.session_id)}`}>
+                <ExternalLinkIcon data-icon="inline-start" />
+                Session
+              </a>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={onDelete}
+            disabled={isReadonly}
+          >
+            <Trash2Icon data-icon="inline-start" />
+            Delete
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          variant="destructive"
-          size="sm"
-          onClick={onDelete}
-          disabled={isReadonly}
-        >
-          <Trash2Icon data-icon="inline-start" />
-          Delete
-        </Button>
-        </div>
-      </CardFooter>
-    </Card>
+          </div>
+        </CardFooter>
+      </Card>
     </div>
   );
 }

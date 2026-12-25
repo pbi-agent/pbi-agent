@@ -1,5 +1,6 @@
 import type * as React from "react";
 
+import { cn } from "@/lib/utils";
 import { Badge } from "../ui/badge";
 
 const runningStatuses = new Set(["running", "started", "starting", "waiting_for_input"]);
@@ -17,6 +18,9 @@ type StatusPillProps = Omit<React.ComponentProps<typeof Badge>, "asChild" | "var
 };
 
 export function StatusPill({ status, className, size, children, ...props }: StatusPillProps) {
+  if (["completed", "ended", "idle", "pending"].includes(status)) {
+    return <span className={cn("text-xs text-muted-foreground", className)} {...props}>{children ?? status}</span>;
+  }
   return (
     <Badge
       variant={statusVariant(status)}

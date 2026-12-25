@@ -70,7 +70,7 @@ export function ChannelsSettingsSection() {
     <SettingsSection>
       <SettingsPanel
         title="Channels"
-        description="Connect workspace-scoped messaging channels to this project."
+        description="Connect messaging channels."
       >
         {channelsQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -717,9 +717,8 @@ describe("SettingsPage", () => {
     expect(
       await screen.findByRole("button", { name: "Add Provider" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Model and speech provider connections and credentials"),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("main", { name: "Settings" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(
       screen.getByRole("button", {
         name: /Providers\s*Connections and credentials/,

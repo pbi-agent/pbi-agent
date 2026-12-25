@@ -6,11 +6,8 @@ const cases = [
   ["started", "running"],
   ["starting", "running"],
   ["waiting_for_input", "running"],
-  ["completed", "completed"],
   ["interrupted", "completed"],
-  ["ended", "completed"],
   ["failed", "failed"],
-  ["idle", "secondary"],
 ] as const;
 
 describe("StatusPill", () => {
@@ -28,11 +25,10 @@ describe("StatusPill", () => {
     expect(status).toHaveAttribute("data-size", "meta");
   });
 
-  it("can render custom text with the mapped status styling", () => {
-    render(<StatusPill status="completed">ok</StatusPill>);
+  it.each(["completed", "ended", "idle", "pending"])("renders %s as plain metadata", (value) => {
+    render(<StatusPill status={value}>ok</StatusPill>);
 
     const status = screen.getByText("ok").closest('[data-slot="badge"]');
-    expect(status).toHaveAttribute("data-variant", "completed");
-    expect(status).not.toHaveTextContent("completed");
+    expect(status).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useWorkspaceNavigate } from "../../hooks/useWorkspaceNavigate";
 import {
   cancelQueuedFollowUp,
   createSession,
@@ -29,7 +29,7 @@ export function useSessionMutations({
   sessionState: SessionRuntimeState | null;
 }) {
   const client = useQueryClient();
-  const navigate = useNavigate();
+  const navigate = useWorkspaceNavigate();
   const hydrateSavedSession = useSessionStore((state) => state.hydrateSavedSession);
   const attachLiveSession = useSessionStore((state) => state.attachLiveSession);
   const updateRuntimeFromSession = useSessionStore((state) => state.updateRuntimeFromSession);

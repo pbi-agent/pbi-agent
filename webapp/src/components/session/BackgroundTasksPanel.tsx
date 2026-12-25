@@ -115,9 +115,9 @@ function OutcomeBadge({ task }: { task: BackgroundTask }) {
 function ModeBadge({ task }: { task: BackgroundTask }) {
   if (!isBackgroundMode(task)) return null;
   return (
-    <Badge variant="outline" size="meta" data-task-mode-badge="">
+    <span className="text-xs text-muted-foreground" data-task-mode-badge="">
       Background
-    </Badge>
+    </span>
   );
 }
 
@@ -334,7 +334,7 @@ export function BackgroundTasksPanel({
           <OutcomeBadge task={task} />
           {isPinned(task) && task.status === "completed" ? (
             <span className={cn("flex", ENTER_CLASS_NAME)}>
-              <Badge variant="completed" size="meta">Completed</Badge>
+              <span className="text-xs text-muted-foreground">Completed</span>
             </span>
           ) : null}
         </span>

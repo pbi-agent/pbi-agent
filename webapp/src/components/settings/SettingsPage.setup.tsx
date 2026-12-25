@@ -453,9 +453,6 @@ function mockExtensionCatalogs() {
 
 export function setupSettingsPage() {
   beforeEach(() => {
-    act(() => {
-      useSettingsDialog.getState().openSettings();
-    });
     resetNotificationPreferencesForTests();
     window.localStorage.removeItem("pbi-agent-theme");
     document.documentElement.removeAttribute("data-theme");

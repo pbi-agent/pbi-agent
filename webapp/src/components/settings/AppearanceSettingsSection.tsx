@@ -27,7 +27,7 @@ export function AppearanceSettingsSection() {
 
   return (
     <SettingsSection>
-      <SettingsPanel title="Appearance" description="Choose the interface color theme.">
+      <SettingsPanel title="Appearance">
         <ToggleGroup
           type="single"
           value={theme}

@@ -1,3 +1,4 @@
+import type { UserProfile } from "../types";
 import { create } from "zustand";
 
 export type SettingsTabId =
@@ -17,8 +18,12 @@ export type SettingsTabId =
   | "computer"
   | "maintenance";
 
+type Draft = { profile: UserProfile; sourceRevision: string } | null;
+
 type SettingsDialogStore = {
-  open: boolean;
+  userProfileDraft: Draft;
+  setUserProfileDraft: (draft: Draft | ((current: Draft) => Draft)) => void;
+  requested: boolean;
   activeTab: SettingsTabId;
   /** Set until the Personal memory panel has scrolled itself into view. */
   memoryRequested: boolean;
@@ -26,16 +31,20 @@ type SettingsDialogStore = {
   openMemory: () => void;
   clearMemoryRequest: () => void;
   setActiveTab: (tab: SettingsTabId) => void;
-  closeSettings: () => void;
+  clearRequest: () => void;
 };
 
 export const useSettingsDialog = create<SettingsDialogStore>((set) => ({
-  open: false,
+  userProfileDraft: null,
+  setUserProfileDraft: (draft) => set(({ userProfileDraft }) => ({
+    userProfileDraft: typeof draft === "function" ? draft(userProfileDraft) : draft,
+  })),
+  requested: false,
   activeTab: "providers",
   memoryRequested: false,
-  openSettings: () => set({ open: true }),
-  openMemory: () => set({ open: true, activeTab: "profile", memoryRequested: true }),
+  openSettings: () => set({ requested: true }),
+  openMemory: () => set({ requested: true, activeTab: "profile", memoryRequested: true }),
   clearMemoryRequest: () => set({ memoryRequested: false }),
   setActiveTab: (activeTab) => set({ activeTab, memoryRequested: false }),
-  closeSettings: () => set({ open: false, memoryRequested: false }),
+  clearRequest: () => set({ requested: false }),
 }));
