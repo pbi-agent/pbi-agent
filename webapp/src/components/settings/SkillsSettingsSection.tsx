@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircleIcon,
-  EyeIcon,
   FolderGit2Icon,
   SearchIcon,
   BookOpenIcon,
@@ -30,14 +29,7 @@ import {
 import { SettingsPreviewDialog } from "./SettingsPreviewDialog";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
-import { SettingsAddButton, SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsAddButton, SettingsList, SettingsPanel, SettingsRow, SettingsSection } from "./settings-layout";
 import {
   Dialog,
   DialogContent,
@@ -63,40 +55,25 @@ function SkillCard({
   toggling: boolean;
 }) {
   return (
-    <Card size="sm" data-settings-item-card>
-      <CardHeader>
-        <CardTitle className="min-w-0 break-words">
-          {skill.name}
-          {skill.enabled === false ? (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              disabled
-            </span>
-          ) : null}
-        </CardTitle>
-        {skill.description ? (
-          <CardDescription>{skill.description}</CardDescription>
-        ) : null}
-        <CardDescription className="break-all">{skill.path}</CardDescription>
-      </CardHeader>
-      <CardFooter>
-        <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            <Switch
-              size="sm"
-              checked={skill.enabled !== false}
-              disabled={toggling}
-              onCheckedChange={onToggle}
-              aria-label={`${skill.enabled !== false ? "Disable" : "Enable"} ${skill.name}`}
-            />
-            {skill.enabled !== false ? "Enabled" : "Disabled"}
-          </label>
-          <Button type="button" variant="ghost" size="sm" onClick={onPreview}>
-            <EyeIcon data-icon="inline-start" />
-            Preview
-          </Button>
-        </div>
-      </CardFooter>
-    </Card>
+    <SettingsRow
+      data-settings-item-card
+      title={skill.name}
+      openLabel={`Preview ${skill.name}`}
+      onOpen={onPreview}
+      actions={
+        <Switch
+          size="sm"
+          checked={skill.enabled !== false}
+          disabled={toggling}
+          onCheckedChange={onToggle}
+          aria-label={`${skill.enabled !== false ? "Disable" : "Enable"} ${skill.name}`}
+        />
+      }
+    >
+      {skill.description ? (
+        <p className="text-sm text-muted-foreground">{skill.description}</p>
+      ) : null}
+    </SettingsRow>
   );
 }
 
@@ -374,15 +351,17 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
             action={addButton}
           />
         ) : (
-          skills.map((skill) => (
-            <SkillCard
-              key={skill.id}
-              skill={skill}
-              onPreview={() => setPreviewSkill(skill)}
-              onToggle={(enabled) => void handleToggleSkill(skill, enabled)}
-              toggling={togglingSkill === skill.name}
-            />
-          ))
+          <SettingsList>
+            {skills.map((skill) => (
+              <SkillCard
+                key={skill.id}
+                skill={skill}
+                onPreview={() => setPreviewSkill(skill)}
+                onToggle={(enabled) => void handleToggleSkill(skill, enabled)}
+                toggling={togglingSkill === skill.name}
+              />
+            ))}
+          </SettingsList>
         )}
       </SettingsPanel>
 

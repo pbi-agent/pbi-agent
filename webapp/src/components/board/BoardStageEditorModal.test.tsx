@@ -133,7 +133,7 @@ describe("BoardStageEditorModal", () => {
     }
     await selectRadixOption(profileSelect, "Analysis");
     await selectRadixOption(commandSelect, "Plan (/plan)");
-    const editableToggle = screen.getAllByRole("checkbox").find((checkbox) => !checkbox.hasAttribute("disabled"));
+    const editableToggle = screen.getAllByRole("switch").find((toggle) => !toggle.hasAttribute("disabled"));
     if (!editableToggle) {
       throw new Error("Expected an editable auto-start toggle.");
     }

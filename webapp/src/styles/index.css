@@ -8,6 +8,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Keeps the scrollbar's space free so content does not move when it appears. */
+@utility scrollbar-stable {
+  scrollbar-gutter: stable;
+}
+
 @theme inline {
     --font-heading: var(--font-ui);
     --font-sans: var(--font-ui);
@@ -71,6 +76,8 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
     }
   h1,
   h2,

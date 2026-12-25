@@ -139,6 +139,8 @@ function TelegramChannelCard({
   const statusLabel =
     telegram.status.state.charAt(0).toUpperCase() +
     telegram.status.state.slice(1);
+  // The switch already says a channel is off; show the state only when it adds something.
+  const showStatus = telegram.enabled || telegram.status.state !== "disabled";
   const tokenHint = telegram.has_token_secret
     ? "(stored; leave blank to keep)"
     : "";
@@ -153,9 +155,11 @@ function TelegramChannelCard({
               aria-hidden="true"
             />
             <span>Telegram</span>
-            <Badge variant={statusVariant} size="meta">
-              {statusLabel}
-            </Badge>
+            {showStatus && (
+              <Badge variant={statusVariant} size="meta">
+                {statusLabel}
+              </Badge>
+            )}
           </div>
         </CardTitle>
         <CardAction>
@@ -283,7 +287,7 @@ function TelegramChannelCard({
               }
               disabled={busy}
             >
-              Save
+              Save Changes
             </Button>
           </div>
         </div>

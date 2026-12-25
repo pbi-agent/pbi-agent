@@ -122,11 +122,12 @@ function HookCard({
     hook.trust_status === "untrusted" || hook.trust_status === "modified";
   const details: Array<[string, React.ReactNode, boolean?]> = [
     ["Command", hook.command],
-    ["Status message", hook.status_message || "—"],
     ["Timeout", `${hook.timeout}s`],
     ["Hash", hook.current_hash, true],
     ["Source path", hook.source_path],
   ];
+  if (hook.status_message)
+    details.splice(1, 0, ["Status message", hook.status_message]);
   if (hook.diagnostics.length > 0)
     details.push(["Diagnostics", hook.diagnostics.join("\n")]);
   return (

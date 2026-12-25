@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircleIcon,
-  EyeIcon,
   FolderGit2Icon,
   SearchIcon,
   BotIcon,
@@ -30,14 +29,7 @@ import {
 import { SettingsPreviewDialog } from "./SettingsPreviewDialog";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
-import { SettingsAddButton, SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsAddButton, SettingsList, SettingsPanel, SettingsRow, SettingsSection } from "./settings-layout";
 import {
   Dialog,
   DialogContent,
@@ -78,33 +70,25 @@ function AgentCard({
   toggling: boolean;
 }) {
   return (
-    <Card size="sm" data-settings-item-card>
-      <CardHeader>
-        <CardTitle className="min-w-0 break-words">{agent.name}</CardTitle>
-        {agent.description ? (
-          <CardDescription>{agent.description}</CardDescription>
-        ) : null}
-        <CardDescription className="break-all">{agent.path}</CardDescription>
-      </CardHeader>
-      <CardFooter>
-        <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            <Switch
-              size="sm"
-              checked={agent.enabled !== false}
-              disabled={toggling}
-              onCheckedChange={onToggle}
-              aria-label={`${agent.enabled !== false ? "Disable" : "Enable"} ${agent.name}`}
-            />
-            {agent.enabled !== false ? "Enabled" : "Disabled"}
-          </label>
-          <Button type="button" variant="ghost" size="sm" onClick={onPreview}>
-            <EyeIcon data-icon="inline-start" />
-            Preview
-          </Button>
-        </div>
-      </CardFooter>
-    </Card>
+    <SettingsRow
+      data-settings-item-card
+      title={agent.name}
+      openLabel={`Preview ${agent.name}`}
+      onOpen={onPreview}
+      actions={
+        <Switch
+          size="sm"
+          checked={agent.enabled !== false}
+          disabled={toggling}
+          onCheckedChange={onToggle}
+          aria-label={`${agent.enabled !== false ? "Disable" : "Enable"} ${agent.name}`}
+        />
+      }
+    >
+      {agent.description ? (
+        <p className="text-sm text-muted-foreground">{agent.description}</p>
+      ) : null}
+    </SettingsRow>
   );
 }
 
@@ -426,15 +410,17 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
             action={addButton}
           />
         ) : (
-          agents.map((agent) => (
-            <AgentCard
-              key={agent.id}
-              agent={agent}
-              onPreview={() => setPreviewAgent(agent)}
-              onToggle={(enabled) => void handleToggleAgent(agent, enabled)}
-              toggling={togglingAgent === agent.name}
-            />
-          ))
+          <SettingsList>
+            {agents.map((agent) => (
+              <AgentCard
+                key={agent.id}
+                agent={agent}
+                onPreview={() => setPreviewAgent(agent)}
+                onToggle={(enabled) => void handleToggleAgent(agent, enabled)}
+                toggling={togglingAgent === agent.name}
+              />
+            ))}
+          </SettingsList>
         )}
       </SettingsPanel>
 

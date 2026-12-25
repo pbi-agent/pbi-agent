@@ -1,6 +1,5 @@
 import {
   CheckCircle2Icon,
-  ChevronRightIcon,
   EditIcon,
   GaugeIcon,
   MoreHorizontalIcon,
@@ -19,7 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { SettingsAddButton, SettingsList, SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsAddButton, SettingsList, SettingsPanel, SettingsRow, SettingsRowDetails, SettingsSection } from "./settings-layout";
 
 function providerKindLabel(providerKind: string, options: ConfigOptions): string {
   return options.provider_metadata[providerKind]?.label ?? providerKind;
@@ -82,22 +81,13 @@ function ProviderCard({
   }
 
   return (
-    <div
+    <SettingsRow
       data-settings-provider-card=""
-      className="relative flex min-w-0 items-start justify-between gap-3 rounded-lg border border-border p-3"
-    >
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <button type="button" onClick={onEdit} disabled={isBusy} aria-label={`Edit ${provider.name}`}
-          className="truncate text-left text-sm font-medium after:absolute after:inset-0 after:cursor-pointer focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">
-          {provider.name}
-        </button>
-        <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs wrap-anywhere text-muted-foreground">
-          {details.filter((detail) => detail !== provider.name).map((detail) => (
-            <span key={detail}>{detail}</span>
-          ))}
-        </div>
-      </div>
-      <div className="relative flex shrink-0 items-center">
+      title={provider.name}
+      openLabel={`Edit ${provider.name}`}
+      onOpen={onEdit}
+      disabled={isBusy}
+      actions={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -155,9 +145,10 @@ function ProviderCard({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-      <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 self-center text-muted-foreground" />
-    </div>
+      }
+    >
+      <SettingsRowDetails items={details.filter((detail) => detail !== provider.name)} />
+    </SettingsRow>
   );
 }
 

@@ -84,7 +84,7 @@ export function StageColumn({
       </CardHeader>
       <Separator />
       <CardContent ref={setDropRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 py-px">
         {tasks.length === 0 ? (
           <EmptyState title="No tasks" />
         ) : (

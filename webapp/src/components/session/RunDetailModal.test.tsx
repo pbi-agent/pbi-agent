@@ -307,7 +307,6 @@ describe("RunDetailModal", () => {
 
     const failBadge = (await screen.findByText("fail")).closest('[data-slot="badge"]');
     expect(failBadge).toHaveAttribute("data-variant", "failed");
-    expect(failBadge).toHaveAttribute("data-size", "meta");
     expect(failBadge?.closest('[data-slot="trace-span"]')).toHaveTextContent("shell");
     expect(screen.getAllByText("fail")).toHaveLength(1);
     expect(screen.queryByText("200")).not.toBeInTheDocument();

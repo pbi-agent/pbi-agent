@@ -1,17 +1,15 @@
-import { EditIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { EditIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { ModelProfileView, ProviderView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValueNullable, toSelectValue } from "../../lib/selectValues";
 import { EmptyState } from "../shared/EmptyState";
 import { Button } from "../ui/button";
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
-import { SettingsList, SettingsPanel, SettingsSection } from "./settings-layout";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+import { SettingsList, SettingsPanel, SettingsRow, SettingsRowDetails, SettingsSection } from "./settings-layout";
 import {
   Select,
   SelectContent,
@@ -48,37 +46,39 @@ function ProfileCard({
   }
 
   return (
-    <Card size="sm" className="relative" data-model-profile-card>
-      <CardHeader>
-        <CardTitle className="wrap-anywhere">{profile.name}</CardTitle>
-        <CardDescription className="wrap-anywhere">
-          <span className="flex flex-wrap gap-x-4 gap-y-0.5">
-            {[profile.provider.name, ...runtimeParts].map((part, index) => (
-              <span key={index}>{part}</span>
-            ))}
-          </span>
-        </CardDescription>
-        <CardAction>
-          <div className="flex flex-wrap items-center gap-1">
-            <Button type="button" variant="ghost" size="sm" className="after:absolute after:inset-0 after:cursor-pointer active:not-aria-[haspopup]:translate-none" onClick={onEdit}>
-              <EditIcon data-icon="inline-start" />
+    <SettingsRow
+      data-model-profile-card
+      title={profile.name}
+      openLabel={`Edit ${profile.name}`}
+      onOpen={onEdit}
+      actions={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Open actions for ${profile.name} profile`}
+            >
+              <MoreHorizontalIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={onEdit}>
+              <EditIcon />
               Edit
-            </Button>
-            <Button type="button" variant="destructive" size="sm" className="relative" onClick={onDelete}>
-              <Trash2Icon data-icon="inline-start" />
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={onDelete}>
+              <Trash2Icon />
               Delete
-            </Button>
-          </div>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-wrap gap-1">
-          <span className="text-xs wrap-anywhere text-muted-foreground">
-            Tools: {toolVisibilityLabel(profile.allowed_tools)}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }
+    >
+      <SettingsRowDetails items={[profile.provider.name, ...runtimeParts]} />
+      <SettingsRowDetails items={[`Tools: ${toolVisibilityLabel(profile.allowed_tools)}`]} />
+    </SettingsRow>
   );
 }
 

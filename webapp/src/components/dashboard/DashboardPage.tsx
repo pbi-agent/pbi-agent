@@ -95,14 +95,14 @@ export function DashboardPage() {
   });
 
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
+    <div className="min-w-0 flex-1 overflow-y-auto p-4 scrollbar-stable sm:p-6">
       <Tabs
         value={view.tab}
         onValueChange={(tab) => update({ tab: tab === "data" ? tab : null })}
         className="@container mx-auto w-full max-w-6xl"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl font-semibold tracking-tight">Token usage</h2>
+          <h2 className="font-heading text-lg font-medium">Token usage</h2>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -252,10 +252,8 @@ export function DashboardPage() {
             </TabsContent>
             <TabsContent value="data" className="min-w-0">
               <div className="flex flex-col gap-5">
-                <div className="h-64 overflow-auto">
-                  {stats.isLoading && <Skeleton role="status" aria-label="Loading breakdown" className="size-full" />}
-                  {stats.data && <BreakdownTable breakdown={stats.data.breakdown} />}
-                </div>
+                {stats.isLoading && <Skeleton role="status" aria-label="Loading breakdown" className="h-64 w-full" />}
+                {stats.data && <BreakdownTable breakdown={stats.data.breakdown} />}
                 <RunsTable
                   {...filters}
                   startDate={start}

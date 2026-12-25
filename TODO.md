@@ -2,3 +2,6 @@
 - [x] Fix audited UI gaps: icons, caps, Settings text, empty states, URL state, dashboard duplicates, separators
 - [-] Add deslop-ui skill, AGENTS.md rule and lint rule (user: fix only)
 - [x] Fix Ctrl-C in terminals when pbi-agent starts with SIGINT ignored
+- [x] Review UI against the before/after slide deck (report only)
+- [x] Apply slide review: scrollbars, clickable settings rows, plain session model, "…" menus, switches, copy, skeletons, Run Detail type, 4 layout bugs
+- [x] Reduce sidebar session rows to the title

@@ -3,7 +3,6 @@ import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { BoardStage, CommandView, ModelProfileView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/selectValues";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
 import { FormDialog } from "../ui/form-dialog";
 import {
   Field,
@@ -19,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { Switch } from "../ui/switch";
 import { type EditableBoardStage, toEditableBoardStages } from "./stageConfig";
 
 const BACKLOG_STAGE_ID = "backlog";
@@ -147,7 +147,7 @@ export function BoardStageEditorModal({
       }}
       isPending={isSaving}
       error={error}
-      primaryAction={{ label: "Save Board", pendingLabel: "Saving..." }}
+      primaryAction={{ label: "Save Board", pendingLabel: "Saving…" }}
       onCancel={onClose}
       size="wide"
     >
@@ -250,12 +250,13 @@ export function BoardStageEditorModal({
                 </div>
 
                 <Field orientation="horizontal">
-                  <Checkbox
+                  <FieldLabel htmlFor={`stage-auto-start-${index}`}>Auto-start when a task enters this stage</FieldLabel>
+                  <Switch
+                    id={`stage-auto-start-${index}`}
                     checked={item.auto_start}
-                    onCheckedChange={(checked) => updateItem(index, { auto_start: checked === true })}
+                    onCheckedChange={(checked) => updateItem(index, { auto_start: checked })}
                     disabled={fixedStage}
                   />
-                  <FieldLabel>Auto-start when a task enters this stage</FieldLabel>
                 </Field>
               </FieldGroup>
 

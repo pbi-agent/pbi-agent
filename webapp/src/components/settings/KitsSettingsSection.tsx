@@ -172,19 +172,14 @@ export function KitsSettingsSection() {
     <SettingsSection>
       <SettingsPanel
         title="Project Kits"
-        description="Add a collection of skills, commands, sub-agents, MCP servers, and instructions to this workspace."
+        description="Add a collection of skills, commands, sub-agents, MCP servers, and instructions to this workspace. Installed items appear in their own settings sections."
         actions={
           <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(true)}>
             <PlusIcon data-icon="inline-start" />
             Add Kit
           </Button>
         }
-      >
-        <EmptyState
-          title="Manage installed items individually"
-          description="After installing a kit, find its items in their respective settings sections."
-        />
-      </SettingsPanel>
+      />
       {selected ? <KitDialog name={selected} close={() => setSelected(null)} /> : (
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="flex max-h-dvh flex-col overflow-hidden sm:max-w-2xl">

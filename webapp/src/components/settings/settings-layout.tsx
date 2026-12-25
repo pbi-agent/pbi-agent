@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { PlusIcon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
@@ -69,6 +69,47 @@ export function SettingsAddButton({ empty, onClick, children }: {
       <PlusIcon data-icon="inline-start" />
       {children}
     </Button>
+  );
+}
+
+/** List row that opens from anywhere on it. Actions stay clickable on top. */
+export function SettingsRow({ title, openLabel, onOpen, disabled, actions, children, ...props }: {
+  title: string;
+  openLabel: string;
+  onOpen: () => void;
+  disabled?: boolean;
+  actions?: React.ReactNode;
+  children?: React.ReactNode;
+} & Omit<React.ComponentProps<"div">, "title" | "children" | "className">) {
+  return (
+    <div
+      {...props}
+      className="relative flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <button
+          type="button"
+          onClick={onOpen}
+          disabled={disabled}
+          aria-label={openLabel}
+          className="text-left text-sm font-medium wrap-anywhere outline-none after:absolute after:inset-0 after:cursor-pointer after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+        >
+          {title}
+        </button>
+        {children}
+      </div>
+      {actions ? <div className="relative flex shrink-0 items-center gap-2">{actions}</div> : null}
+      <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+    </div>
+  );
+}
+
+/** Secondary facts under a row title, spaced instead of separated by characters. */
+export function SettingsRowDetails({ items }: { items: string[] }) {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs wrap-anywhere text-muted-foreground">
+      {items.map((item, index) => <span key={index}>{item}</span>)}
+    </div>
   );
 }
 

@@ -36,7 +36,7 @@ import {
 export { parseBackgroundResult, type BackgroundResultInfo } from "./timelineUnits";
 export type { LastWorkIntent } from "./timelineWork";
 
-const SCROLL_AREA_CLASSES = "relative min-h-0 flex-1 overflow-y-auto";
+const SCROLL_AREA_CLASSES = "relative min-h-0 flex-1 overflow-y-auto scrollbar-stable";
 const TIMELINE_CLASSES = "mx-auto flex min-h-full w-full max-w-6xl flex-col gap-5 px-3 pt-5 pb-6 md:px-8";
 
 type SessionTimelineProps = {

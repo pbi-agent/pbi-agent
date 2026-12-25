@@ -9,8 +9,8 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { SessionAttentionContext } from "../../hooks/useSessionAttention";
+import { cn } from "../../lib/utils";
 import type { SessionRecord } from "../../types";
-import { MetaBadge } from "../MetaBadge";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 import {
@@ -49,20 +49,9 @@ function useDateAliases() {
   ]);
 }
 
-function formatDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMin = Math.floor(diffMs / 60000);
-  const diffHr = Math.floor(diffMs / 3600000);
-  const diffDay = Math.floor(diffMs / 86400000);
-
-  if (diffMin < 1) return "Just now";
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay < 7) return `${diffDay}d ago`;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
+/** Status marker at the end of a row. The actions button takes its place on hover. */
+const SESSION_MARKER_CLASSES =
+  "inline-flex shrink-0 items-center justify-center group-hover/session:hidden group-data-menu-open/session:hidden";
 
 function sessionHref(sessionId: string): string {
   return `/sessions/${encodeURIComponent(sessionId)}`;
@@ -222,7 +211,7 @@ export function SessionSidebar({
         ) : (
           <>
               <Link
-                className="flex min-h-13 w-full min-w-0 flex-col items-stretch justify-center gap-0.5 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 to={sessionHref(session.session_id)}
                 onClick={(event) => {
                   setOpenMenuSessionId(null);
@@ -236,34 +225,28 @@ export function SessionSidebar({
                 <TruncatedText
                   tooltipSide="right"
                   transitionKey={session.title ? session.session_id : undefined}
-                  className="block w-full text-sm font-medium text-foreground group-hover/session:pr-7 group-data-active/session:text-primary group-data-menu-open/session:pr-7"
+                  className="block flex-1 text-sm font-medium text-foreground group-hover/session:pr-7 group-data-active/session:text-primary group-data-menu-open/session:pr-7"
                 >
                   {session.title || "Untitled session"}
                 </TruncatedText>
-                <div className="flex min-w-0 items-center justify-start gap-2 text-xs text-muted-foreground">
-                  <time className="inline-flex min-h-6 items-center whitespace-nowrap">{formatDate(session.updated_at)}</time>
-                  {isProcessing ? (
-                    <span
-                      className="inline-flex shrink-0 items-center justify-center text-primary"
-                      role="status"
-                      aria-label="Session processing"
-                    >
-                      <LoadingSpinner size="sm" />
-                    </span>
-                  ) : unread.has(session.session_id) ? (
-                    <span
-                      role="img"
-                      aria-label="Unread session completion"
-                      className="size-2 shrink-0 rounded-full bg-chart-1"
-                    />
-                  ) : null}
-                  <MetaBadge>
-                    {session.model}
-                  </MetaBadge>
-                </div>
+                {isProcessing ? (
+                  <span
+                    className={cn(SESSION_MARKER_CLASSES, "text-primary")}
+                    role="status"
+                    aria-label="Session processing"
+                  >
+                    <LoadingSpinner size="sm" />
+                  </span>
+                ) : unread.has(session.session_id) ? (
+                  <span
+                    role="img"
+                    aria-label="Unread session completion"
+                    className={cn(SESSION_MARKER_CLASSES, "size-2 rounded-full bg-chart-1")}
+                  />
+                ) : null}
               </Link>
 
-            <div className="pointer-events-none absolute top-2 right-2 opacity-0 transition-opacity group-hover/session:pointer-events-auto group-hover/session:opacity-100 group-data-menu-open/session:pointer-events-auto group-data-menu-open/session:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100">
+            <div className="pointer-events-none absolute top-1.5 right-2 opacity-0 transition-opacity group-hover/session:pointer-events-auto group-hover/session:opacity-100 group-data-menu-open/session:pointer-events-auto group-data-menu-open/session:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100">
             <DropdownMenu
               open={menuOpen}
               onOpenChange={(open) => {
@@ -365,9 +348,9 @@ export function SessionSidebar({
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto pt-1 pb-3">
         {isLoading ? (
           <>
-            <Skeleton className="h-13 w-full" />
-            <Skeleton className="h-13 w-full" />
-            <Skeleton className="h-13 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
           </>
         ) : sessions.length === 0 ? (
           <EmptyState
