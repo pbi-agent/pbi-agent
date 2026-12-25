@@ -14,6 +14,7 @@ import { parseReplyMessage } from "../../lib/replySnippets";
 import { parsePasteMessage } from "../../lib/pasteSnippets";
 import { ImageLightbox } from "./ImageLightbox";
 import { ReplySnippetCard } from "./ReplySnippetCard";
+import { SentFileCard } from "./SentFileCard";
 import { PasteSnippetCard } from "./PasteSnippetCard";
 import { Separator } from "../ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
@@ -135,19 +136,32 @@ function isLongUserContent(content: string): boolean {
   );
 }
 
+function splitAttachments(images: ImageAttachment[] = [], uploads: ImageAttachment[] = []) {
+  const imageAttachments = [...images];
+  const files: ImageAttachment[] = [];
+  for (const file of uploads) {
+    if (file.preview_url && file.mime_type.startsWith("image/")) imageAttachments.push(file);
+    else files.push(file);
+  }
+  return { imageAttachments, files };
+}
+
 function UserMessageContent({
   content,
   filePaths,
-  imageAttachments,
+  imageAttachments: images,
+  fileAttachments,
   skillNames,
   collapsible,
 }: {
   content: string;
   filePaths: string[] | undefined;
+  fileAttachments: ImageAttachment[] | undefined;
   imageAttachments: ImageAttachment[] | undefined;
   skillNames: Set<string>;
   collapsible: boolean;
 }): JSX.Element {
+  const { imageAttachments, files } = splitAttachments(images, fileAttachments);
   const parsedPaste = parsePasteMessage(content);
   const parsedReply = parseReplyMessage(parsedPaste.text);
   content = parsedReply.text;
@@ -163,7 +177,12 @@ function UserMessageContent({
 
   return (
     <>
-      {imageAttachments && imageAttachments.length > 0 ? (
+      {files.length > 0 && (
+        <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {files.map((file) => <SentFileCard key={file.upload_id} file={file} />)}
+        </div>
+      )}
+      {imageAttachments.length > 0 ? (
         <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {imageAttachments.map((attachment, index) => (
             <Tooltip key={attachment.upload_id}>
@@ -404,6 +423,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
           <UserMessageContent
             content={item.content}
             filePaths={item.role === "user" ? item.filePaths : undefined}
+            fileAttachments={item.role === "user" ? item.fileAttachments : undefined}
             imageAttachments={item.role === "user" ? item.imageAttachments : undefined}
             skillNames={skillNames}
             collapsible={item.role === "user"}

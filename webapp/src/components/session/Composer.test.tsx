@@ -185,7 +185,7 @@ describe("Composer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("opens the native image picker directly from the plus button", async () => {
+  it("opens the native file picker directly from the plus button", async () => {
     const user = userEvent.setup();
     const showPicker = vi.fn();
     const originalShowPicker = inputPrototype.showPicker;
@@ -194,13 +194,11 @@ describe("Composer", () => {
     try {
       const { container } = renderComposer();
       const input = container.querySelector<HTMLInputElement>(
-        'input[name="image-upload"]',
+        'input[name="file-upload"]',
       );
-      expect(input?.accept).toBe(
-        "image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif",
-      );
+      expect(input?.accept).toBe("");
 
-      await user.click(screen.getByRole("button", { name: "Attach images" }));
+      await user.click(screen.getByRole("button", { name: "Attach files" }));
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
       await waitFor(() => expect(showPicker).toHaveBeenCalledTimes(1));
@@ -329,7 +327,7 @@ describe("Composer", () => {
     });
 
     expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Attach images" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Attach files" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Start dictation" })).toBeEnabled();
   });
 
@@ -386,7 +384,7 @@ describe("Composer", () => {
     }
     await user.keyboard("Review");
     await user.tab();
-    expect(within(actions).getByRole("button", { name: "Attach images" })).toHaveFocus();
+    expect(within(actions).getByRole("button", { name: "Attach files" })).toHaveFocus();
     expect(within(actions).getByRole("button", { name: "Send message" })).toBeEnabled();
   });
 
@@ -402,10 +400,22 @@ describe("Composer", () => {
     expect(glyph()).toHaveAttribute("data-prompt-glyph", "working");
   });
 
+  it("lets the user type right after choosing a file", async () => {
+    const user = userEvent.setup();
+    renderComposer();
+    screen.getByRole("button", { name: "Attach files" }).focus();
+    fireEvent.change(document.querySelector('input[name="file-upload"]')!, {
+      target: { files: [new File(["binary"], "report.pdf")] },
+    });
+    expect(screen.getByText("report.pdf")).toBeInTheDocument();
+    await user.keyboard("Summarize this");
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Summarize this");
+  });
+
   it("returns focus to the message after removing the last attachment", async () => {
     const user = userEvent.setup();
     const { onSubmit } = renderComposer();
-    await user.upload(document.querySelector('input[name="image-upload"]')!,
+    await user.upload(document.querySelector('input[name="file-upload"]')!,
       new File(["binary"], "diagram.png", { type: "image/png" }));
     const header = screen.getByRole("group", { name: "Message attachments" });
     expect(header).toHaveAttribute("data-align", "block-start");
@@ -419,7 +429,7 @@ describe("Composer", () => {
     const user = userEvent.setup();
     const { onSubmit } = renderComposer();
     const files = ["first.png", "second.png"].map((name) => new File(["binary"], name, { type: "image/png" }));
-    await user.upload(document.querySelector('input[name="image-upload"]')!, files);
+    await user.upload(document.querySelector('input[name="file-upload"]')!, files);
     await user.click(screen.getByRole("button", { name: "Preview second.png" }));
     const dialog = screen.getByRole("dialog", { name: "second.png" });
     await user.keyboard("+");
@@ -429,7 +439,7 @@ describe("Composer", () => {
     expect(dialog).toHaveTextContent("100%");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByText("2 images attached")).toBeInTheDocument();
+    expect(screen.getByText("2 files attached")).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -439,9 +449,9 @@ describe("Composer", () => {
     const image = new File(["binary"], "diagram.png", { type: "image/png" });
     const textbox = screen.getByRole("textbox", { name: "Message" });
 
-    await user.upload(document.querySelector('input[name="image-upload"]')!, image);
+    await user.upload(document.querySelector('input[name="file-upload"]')!, image);
 
-    const status = screen.getByText("1 image attached");
+    const status = screen.getByText("1 file attached");
     expect(screen.getByText("diagram.png")).toAppearBefore(status);
     expect(status).toAppearBefore(textbox);
     expect(screen.getByRole("button", { name: "Start dictation" })).toBeInTheDocument();
@@ -463,7 +473,7 @@ describe("Composer", () => {
     const { onSubmit } = renderComposer({ onTranscribeDictation });
     const image = new File(["binary"], "diagram.png", { type: "image/png" });
 
-    await user.upload(document.querySelector('input[name="image-upload"]')!, image);
+    await user.upload(document.querySelector('input[name="file-upload"]')!, image);
     await user.click(screen.getByRole("button", { name: "Start dictation" }));
 
     expect(await screen.findByRole("button", { name: "Stop dictation recording" })).toHaveAttribute(
@@ -600,7 +610,7 @@ describe("Composer", () => {
       "data-processing",
     );
     expect(screen.getByText("Enhancing prompt")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Attach images" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Attach files" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Enhancing prompt" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
 
@@ -699,7 +709,7 @@ describe("Composer", () => {
     const { onSubmit } = renderComposer();
     const image = new File(["binary"], "diagram.png", { type: "image/png" });
 
-    await user.upload(document.querySelector('input[name="image-upload"]')!, image);
+    await user.upload(document.querySelector('input[name="file-upload"]')!, image);
     await user.click(screen.getByRole("button", { name: "Start dictation" }));
 
     expect(await screen.findByText("Microphone permission was denied.")).toBeInTheDocument();
@@ -733,7 +743,7 @@ describe("Composer", () => {
     renderComposer({ onTranscribeDictation });
     const image = new File(["binary"], "diagram.png", { type: "image/png" });
 
-    await user.upload(document.querySelector('input[name="image-upload"]')!, image);
+    await user.upload(document.querySelector('input[name="file-upload"]')!, image);
     await user.click(screen.getByRole("button", { name: "Start dictation" }));
     await user.click(await screen.findByRole("button", { name: "Stop dictation recording" }));
 
@@ -1060,7 +1070,7 @@ describe("Composer", () => {
     expect(textbox).toHaveValue("first line\nsecond line");
   });
 
-  it("does not open the image picker when image inputs are unsupported", async () => {
+  it("opens the file picker when image inputs are unsupported", async () => {
     const user = userEvent.setup();
     const showPicker = vi.fn();
     const originalShowPicker = inputPrototype.showPicker;
@@ -1069,10 +1079,10 @@ describe("Composer", () => {
     try {
       renderComposer({ supportsImageInputs: false });
 
-      await user.click(screen.getByRole("button", { name: "Attach images" }));
+      await user.click(screen.getByRole("button", { name: "Attach files" }));
 
-      expect(screen.getByRole("button", { name: "Attach images" })).toBeDisabled();
-      expect(showPicker).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Attach files" })).toBeEnabled();
+      expect(showPicker).toHaveBeenCalled();
     } finally {
       if (originalShowPicker) {
         inputPrototype.showPicker = originalShowPicker;
@@ -1082,21 +1092,22 @@ describe("Composer", () => {
     }
   });
 
-  it("submits selected image files with the message", async () => {
+  it("submits selected files separately from pasted images with the message", async () => {
     const user = userEvent.setup();
     const { onSubmit } = renderComposer();
     const image = new File(["binary"], "diagram.heif");
 
-    fireEvent.change(document.querySelector('input[name="image-upload"]')!, {
-      target: { files: [image] },
-    });
+    const file = new File(["binary"], "report.pdf");
+    await user.upload(document.querySelector('input[name="file-upload"]')!, [file, image]);
+    expect(screen.getByText("report.pdf")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Preview report.pdf")).not.toBeInTheDocument();
     expect(await screen.findByText("diagram.heif")).toBeInTheDocument();
 
     await user.type(screen.getByRole("textbox", { name: "Message" }), "review this");
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit).toHaveBeenCalledWith({ text: "review this", images: [image] });
+    expect(onSubmit).toHaveBeenCalledWith({ text: "review this", images: [], files: [file, image] });
   });
 
   it("shows shell command affordances while typing a bang-prefixed input", async () => {
@@ -1119,14 +1130,14 @@ describe("Composer", () => {
     const runButton = screen.getByRole("button", { name: "Run command" });
     expect(runButton).not.toHaveAttribute("title");
 
-    const actionsButton = screen.getByRole("button", { name: "Attach images" });
+    const actionsButton = screen.getByRole("button", { name: "Attach files" });
     expect(actionsButton).toBeDisabled();
     expect(actionsButton).not.toHaveAttribute("title");
     const actionsTooltipTrigger = actionsButton.closest("[data-action-tooltip-trigger]");
     expect(actionsTooltipTrigger).not.toBeNull();
     await user.hover(actionsTooltipTrigger!);
     await waitFor(() => {
-      expect(hasAppTooltip("Images cannot be attached to shell commands")).toBe(true);
+      expect(hasAppTooltip("Files cannot be attached to shell commands")).toBe(true);
     });
   });
 
@@ -2601,6 +2612,64 @@ describe("Composer paste snippets", () => {
     expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", ...modifier })).toBe(false);
     expect(pasteCards()).toHaveLength(0);
     expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", ...modifier })).toBe(true);
+  });
+
+  function chooseFiles(...names: string[]) {
+    fireEvent.change(document.querySelector('input[name="file-upload"]')!, {
+      target: { files: names.map((name) => new File(["binary"], name)) },
+    });
+  }
+
+  it("undoes the newest file selection or paste with Cmd+Z", () => {
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    const undo = () => fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", metaKey: true });
+    chooseFiles("a.pdf");
+    pasteCard(textbox, "first");
+    chooseFiles("b.pdf", "c.png");
+
+    expect(undo()).toBe(false);
+    expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
+    expect(screen.queryByText("c.png")).not.toBeInTheDocument();
+    expect(pasteCards()).toHaveLength(1);
+    expect(undo()).toBe(false);
+    expect(pasteCards()).toHaveLength(0);
+    expect(screen.getByText("a.pdf")).toBeInTheDocument();
+    expect(undo()).toBe(false);
+    expect(screen.queryByText("a.pdf")).not.toBeInTheDocument();
+    expect(undo()).toBe(true);
+  });
+
+  it("undoes typing, not the attachment, once the draft changed after choosing a file", async () => {
+    const user = userEvent.setup();
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    chooseFiles("a.pdf");
+    await user.type(textbox, "hi");
+
+    expect(fireEvent.keyDown(textbox, { key: "z", code: "KeyZ", metaKey: true })).toBe(true);
+    expect(screen.getByText("a.pdf")).toBeInTheDocument();
+  });
+
+  it("detaches files and snippets newest first on each double Escape", async () => {
+    const user = userEvent.setup();
+    renderComposer();
+    const textbox = screen.getByRole("textbox", { name: "Message" });
+    pasteCard(textbox, "first");
+    chooseFiles("a.pdf", "b.pdf");
+    await user.type(textbox, "keep me");
+
+    await user.keyboard("{Escape}");
+    expect(screen.getByText("b.pdf")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
+    expect(screen.getByText("a.pdf")).toBeInTheDocument();
+    await user.keyboard("{Escape}{Escape}");
+    expect(screen.queryByText("a.pdf")).not.toBeInTheDocument();
+    expect(pasteCards()).toHaveLength(1);
+    await user.keyboard("{Escape}{Escape}");
+    expect(pasteCards()).toHaveLength(0);
+    expect(textbox).toHaveValue("keep me");
   });
 
   it("matches the undo letter, not its position, except on non-Latin layouts", () => {

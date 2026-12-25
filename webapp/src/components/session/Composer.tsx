@@ -1,4 +1,4 @@
-import { ChevronRightIcon, ImagePlusIcon, TerminalIcon } from "lucide-react";
+import { ChevronRightIcon, PaperclipIcon, TerminalIcon } from "lucide-react";
 import { forwardRef, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
 import { cn } from "../../lib/utils";
 import type { QueuedFollowUp } from "../../types";
@@ -41,7 +41,7 @@ export interface ComposerProps {
   canQueueFollowUp?: boolean;
   queuedFollowUps?: QueuedFollowUp[];
   queuedFollowUp?: QueuedFollowUp | null;
-  onSubmit: (payload: { text: string; images: File[]; followUpDelivery?: FollowUpTiming }) => Promise<void>;
+  onSubmit: (payload: { text: string; images: File[]; files?: File[]; followUpDelivery?: FollowUpTiming }) => Promise<void>;
   onSendQueuedFollowUp?: (id: string) => Promise<void> | void;
   onCancelQueuedFollowUp?: (id: string) => Promise<void> | void;
   isSendingQueuedFollowUp?: boolean;
@@ -64,21 +64,19 @@ const INPUT_STATE_BORDER_CLASS: Record<ComposerInputStateBorder, string> = {
   recording: "*:data-[slot=input-group]:border-destructive/50",
 };
 
-type ImageFileInput = HTMLInputElement & {
+type PickerInput = HTMLInputElement & {
   showPicker?: () => void;
 };
 
-function useImagePicker(composerInputAvailable: boolean, isShellMode: boolean, supportsImageInputs: boolean) {
-  const fileInputRef = useRef<ImageFileInput>(null);
+function useFilePicker(composerInputAvailable: boolean, isShellMode: boolean) {
+  const fileInputRef = useRef<PickerInput>(null);
 
-  const imagePickerRestriction = isShellMode
-    ? "Images cannot be attached to shell commands"
-    : !supportsImageInputs
-      ? "The current provider does not support image inputs."
-      : null;
+  const filePickerRestriction = isShellMode
+    ? "Files cannot be attached to shell commands"
+    : null;
 
-  const openImagePicker = useCallback(() => {
-    if (!composerInputAvailable || imagePickerRestriction) return;
+  const openFilePicker = useCallback(() => {
+    if (!composerInputAvailable || filePickerRestriction) return;
     const inputElement = fileInputRef.current;
     if (!inputElement) {
       return;
@@ -90,9 +88,9 @@ function useImagePicker(composerInputAvailable: boolean, isShellMode: boolean, s
     }
 
     inputElement.click();
-  }, [composerInputAvailable, imagePickerRestriction]);
+  }, [composerInputAvailable, filePickerRestriction]);
 
-  return { fileInputRef, imagePickerRestriction, openImagePicker };
+  return { fileInputRef, filePickerRestriction, openFilePicker };
 }
 
 function composerAvailability({
@@ -159,9 +157,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const {
     input, composerActions, composerInputAvailable,
     dictationState, toggleDictation, getDictationFrequencyData, recording, dictationUnavailableReason,
-    handleHistoryKey, handlePasteSnippetKey, trackPlainPaste,
+    handleHistoryKey, attachFiles, handleAttachmentKey, trackPlainPaste,
   } = editor;
-  const { pendingImages, previewIndex, setPreviewIndex, appendFiles } = editor.images;
+  const { pendingImages, previewIndex, setPreviewIndex } = editor.images;
   const { completions, isShellMode, shellCommandPreview } = editor.suggestions;
   const {
     showActionStopButton, showFollowUpReadyAnimation, showProcessingAnimation, inputStateBorder,
@@ -172,8 +170,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     activateFollowUpChoice, handleFollowUpKey,
   } = useComposerSubmission(editor, props, canSend, canDraftFollowUp);
   const { applyCompletion, handleCompletionKey } = useComposerCompletionKeys(editor, submitValue);
-  const { fileInputRef, imagePickerRestriction, openImagePicker } = useImagePicker(
-    composerInputAvailable, isShellMode, props.supportsImageInputs,
+  const { fileInputRef, filePickerRestriction, openFilePicker } = useFilePicker(
+    composerInputAvailable, isShellMode,
   );
 
   const handleSubmit = async (event?: SyntheticEvent<HTMLFormElement, SubmitEvent>) => {
@@ -183,7 +181,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     trackPlainPaste(event);
-    if (handleCompletionKey(event) || handleFollowUpKey(event) || handlePasteSnippetKey(event)) return;
+    if (handleCompletionKey(event) || handleFollowUpKey(event) || handleAttachmentKey(event)) return;
     handleHistoryKey(event);
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -207,14 +205,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       <input
         ref={fileInputRef}
         type="file"
-        name="image-upload"
-        accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
+        name="file-upload"
         multiple
         hidden
         onChange={(event) => {
           const files = event.target.files ? Array.from(event.target.files) : [];
-          appendFiles(files, "picker");
+          attachFiles(files, "picker");
           event.target.value = "";
+          editor.textareaRef.current?.focus();
         }}
       />
 
@@ -222,7 +220,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
       {previewIndex !== null && (
         <ImageLightbox
-          images={pendingImages.map(({ file, previewUrl }) => ({ name: file.name, src: previewUrl }))}
+          images={pendingImages.filter((item) => item.previewUrl).map(({ file, previewUrl }) => ({ name: file.name, src: previewUrl }))}
           index={previewIndex}
           onIndexChange={setPreviewIndex}
           onClose={() => setPreviewIndex(null)}
@@ -290,16 +288,16 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                       type="button"
                       round
                       size="icon-sm"
-                      disabled={!composerInputAvailable || Boolean(imagePickerRestriction)}
-                      aria-label="Attach images"
-                      onClick={openImagePicker}
+                      disabled={!composerInputAvailable || Boolean(filePickerRestriction)}
+                      aria-label="Attach files"
+                      onClick={openFilePicker}
                     >
-                      <ImagePlusIcon />
+                      <PaperclipIcon />
                     </InputGroupButton>
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side="top">
-                  {imagePickerRestriction ?? "Attach images"}
+                  {filePickerRestriction ?? "Attach files"}
                 </TooltipContent>
               </Tooltip>
               <ComposerActionButtons

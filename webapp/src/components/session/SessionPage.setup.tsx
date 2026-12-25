@@ -192,7 +192,7 @@ vi.mock("./Composer", async () => {
         liveSessionId?: string | null;
         inputHistory?: string[];
         interactiveMode: boolean;
-        onSubmit: (payload: { text: string; images: File[] }) => Promise<void>;
+        onSubmit: (payload: { text: string; files?: File[]; images: File[] }) => Promise<void>;
         dictationAvailable?: boolean;
         dictationUnavailableReason?: string | null;
         onTranscribeDictation?: (file: File) => Promise<string>;
@@ -248,6 +248,7 @@ vi.mock("./Composer", async () => {
             onClick={() => {
               void onSubmit({
                 text: "/plan",
+                files: [new File(["report"], "report.pdf")],
                 images: [new File(["image"], "slash-diagram.png", { type: "image/png" })],
               });
             }}
@@ -334,6 +335,7 @@ vi.mock("../../api", async (importOriginal) => {
     submitSessionQuestionResponse: vi.fn(),
     transcribeSttAudio: vi.fn(),
     updateSession: vi.fn(),
+    uploadSavedSessionFiles: vi.fn().mockResolvedValue(["file-1"]),
     uploadSavedSessionImages: vi.fn(),
   };
 });

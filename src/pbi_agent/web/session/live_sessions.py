@@ -56,6 +56,7 @@ from pbi_agent.web.session.state import (
     _now_iso,
 )
 from pbi_agent.web.uploads import (
+    file_attachment_payloads,
     load_uploaded_image,
     load_uploaded_image_record,
     store_image_attachment,
@@ -226,6 +227,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         live_session_id: str,
         *,
         text: str,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         image_upload_ids: list[str] | None = None,
@@ -250,6 +252,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
             return self._queue_checkpoint_follow_up(
                 live_session,
                 text=text,
+                upload_paths=upload_paths,
                 file_paths=file_paths,
                 image_paths=image_paths,
                 image_upload_ids=image_upload_ids,
@@ -263,6 +266,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
             return self._queue_deferred_follow_up(
                 live_session,
                 text=text,
+                upload_paths=upload_paths,
                 file_paths=file_paths,
                 image_paths=image_paths,
                 image_upload_ids=image_upload_ids,
@@ -363,6 +367,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                     "role": "user",
                     "content": message_text,
                     "file_paths": list(file_paths or []),
+                    "file_attachments": file_attachment_payloads(upload_paths or []),
                     "image_attachments": [
                         _message_image_payload(attachment)
                         for attachment in message_image_attachments
@@ -373,6 +378,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         try:
             live_session.display.submit_input(
                 message_text,
+                upload_paths=upload_paths,
                 file_paths=file_paths,
                 images=resolved_images or None,
                 image_attachments=message_image_attachments or None,
@@ -406,6 +412,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         session_id: str,
         *,
         text: str,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         image_upload_ids: list[str] | None = None,
@@ -450,6 +457,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         result = self.submit_session_input(
             live_session_id,
             text=text,
+            upload_paths=upload_paths,
             file_paths=file_paths,
             image_paths=image_paths,
             image_upload_ids=image_upload_ids,

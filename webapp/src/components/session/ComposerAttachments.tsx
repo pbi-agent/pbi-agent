@@ -15,7 +15,7 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
   const attachmentStatus =
     attachmentMessage ??
     (pendingImages.length > 0
-      ? `${pendingImages.length} image${pendingImages.length === 1 ? "" : "s"} attached`
+      ? `${pendingImages.length} file${pendingImages.length === 1 ? "" : "s"} attached`
       : null);
 
   return (
@@ -75,22 +75,22 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
             <div
               className="contents"
               role="group"
-              aria-label="Pending image attachments"
+              aria-label="Pending file attachments"
             >
               {pendingImages.map((image, index) => (
                 <Attachment key={image.id}>
-                  <button
+                  {image.previewUrl && <button
                     type="button"
                     aria-label={`Preview ${image.file.name}`}
                     className="shrink-0 cursor-zoom-in rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => setPreviewIndex(index)}
+                    onClick={() => setPreviewIndex(pendingImages.slice(0, index).filter((item) => item.previewUrl).length)}
                   >
                     <img
                       src={image.previewUrl}
                       alt={image.file.name}
                       className="size-10 rounded-sm bg-muted object-contain"
                     />
-                  </button>
+                  </button>}
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <Tooltip>
                       <TooltipTrigger asChild>

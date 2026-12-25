@@ -586,6 +586,16 @@ export async function uploadSessionImages(
   return result.uploads;
 }
 
+export async function uploadSavedSessionFiles(sessionId: string, files: File[]): Promise<string[]> {
+  const body = new FormData();
+  for (const file of files) body.append("files", file);
+  const endpoint = "POST /api/sessions/{session_id}/files";
+  const result = await apiRequest<typeof endpoint, { file_upload_ids: string[] }>(
+    endpoint, pathFor(endpoint, { session_id: sessionId }), { method: "POST", body },
+  );
+  return result.file_upload_ids;
+}
+
 export async function uploadSavedSessionImages(
   sessionId: string,
   files: File[],

@@ -18,10 +18,10 @@ export const PromptSlot = createContext<HTMLElement | null>(null);
 
 type PromptedTurn = TimelineTurn & { prompt: TimelineMessageItem };
 
-function promptPreview({ content, imageAttachments }: TimelineMessageItem): string {
+function promptPreview({ content, fileAttachments, imageAttachments }: TimelineMessageItem): string {
   const { text, snippets } = parseReplyMessage(parsePasteMessage(content).text);
   const line = text.trim().replace(/\s+/g, " ").slice(0, 160);
-  return line || snippets[0]?.comment || imageAttachments?.[0]?.name || "Attachment";
+  return line || snippets[0]?.comment || imageAttachments?.[0]?.name || fileAttachments?.[0]?.name || "Attachment";
 }
 
 type TurnInView = {

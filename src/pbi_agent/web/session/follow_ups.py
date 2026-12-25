@@ -69,6 +69,7 @@ class FollowUpsMixin:
         live_session: LiveSessionState,
         *,
         text: str,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         image_upload_ids: list[str] | None = None,
@@ -79,6 +80,7 @@ class FollowUpsMixin:
         follow_up = self._build_queued_follow_up(
             delivery="after_finish",
             text=text,
+            upload_paths=upload_paths,
             file_paths=file_paths,
             image_paths=image_paths,
             image_upload_ids=image_upload_ids,
@@ -95,6 +97,7 @@ class FollowUpsMixin:
         live_session: LiveSessionState,
         *,
         text: str,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         image_upload_ids: list[str] | None = None,
@@ -105,6 +108,7 @@ class FollowUpsMixin:
         follow_up = self._build_queued_follow_up(
             delivery="checkpoint",
             text=text,
+            upload_paths=upload_paths,
             file_paths=file_paths,
             image_paths=image_paths,
             image_upload_ids=image_upload_ids,
@@ -120,6 +124,7 @@ class FollowUpsMixin:
             )
             live_session.display.submit_checkpoint_follow_up(
                 follow_up.text,
+                upload_paths=follow_up.upload_paths,
                 file_paths=follow_up.file_paths,
                 images=resolved_images or None,
                 image_attachments=message_image_attachments or None,
@@ -138,6 +143,7 @@ class FollowUpsMixin:
         *,
         delivery: FollowUpDelivery,
         text: str,
+        upload_paths: list[str] | None,
         file_paths: list[str] | None,
         image_paths: list[str] | None,
         image_upload_ids: list[str] | None,
@@ -157,6 +163,7 @@ class FollowUpsMixin:
             follow_up_id=uuid.uuid4().hex,
             delivery=delivery,
             text=message_text,
+            upload_paths=list(upload_paths or []),
             file_paths=list(file_paths or []),
             image_paths=list(image_paths or []),
             image_upload_ids=uploads,
@@ -342,6 +349,7 @@ class FollowUpsMixin:
             return self.submit_session_input(
                 live_session.live_session_id,
                 text=item.text,
+                upload_paths=item.upload_paths,
                 file_paths=item.file_paths,
                 image_paths=item.image_paths,
                 image_upload_ids=item.image_upload_ids,
@@ -428,6 +436,7 @@ class FollowUpsMixin:
             follow_up_id=uuid.uuid4().hex,
             delivery="checkpoint",
             text=render_background_result(task),
+            upload_paths=[],
             file_paths=[],
             image_paths=[],
             image_upload_ids=[],

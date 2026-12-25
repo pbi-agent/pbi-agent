@@ -290,6 +290,7 @@ class QueuedFollowUpInput:
     interactive_mode: bool
     include_tool_history: bool
     created_at: str
+    upload_paths: list[str] = field(default_factory=list)
     failed: bool = False
     error: str | None = None
     kind: str = "user"

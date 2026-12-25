@@ -278,6 +278,7 @@ export function mapSnapshotItem(raw: Record<string, unknown>): TimelineItem | nu
       filePaths: Array.isArray(raw.file_paths)
         ? raw.file_paths.filter((value): value is string => typeof value === "string")
         : undefined,
+      fileAttachments: Array.isArray(raw.file_attachments) ? raw.file_attachments.filter(isImageAttachment) : undefined,
       imageAttachments: Array.isArray(raw.image_attachments)
         ? raw.image_attachments.filter(isImageAttachment)
         : undefined,

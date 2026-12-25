@@ -82,6 +82,22 @@ it("loads assistant screenshots via workspace media without rewriting external i
   expect(screen.getByText("Image unavailable: Proof")).toBeInTheDocument();
 });
 
+it("shows sent files, previews text and retains expired filenames", async () => {
+  const user = userEvent.setup();
+  renderTimelineEntry({
+    kind: "message", itemId: "files", role: "user", content: "Review", markdown: false,
+    fileAttachments: [
+      { name: "notes.txt", upload_id: "1", mime_type: "text/plain", byte_count: 12, preview_url: "/api/uploads/1" },
+      { name: "old.zip", upload_id: "2", mime_type: "application/octet-stream", byte_count: 0, preview_url: "" },
+    ],
+  });
+  expect(screen.getByText("old.zip")).toBeVisible();
+  expect(screen.getByText("File expired")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Download notes.txt" })).toHaveAttribute("href", "/api/uploads/1?download=true");
+  await user.click(screen.getByRole("button", { name: "Preview notes.txt" }));
+  expect(screen.getByRole("dialog", { name: "notes.txt" }).querySelector("iframe")).toHaveAttribute("src", "/api/uploads/1");
+});
+
 it("opens sent attachments in chat and navigates to the next upload", async () => {
   const user = userEvent.setup();
   renderTimelineEntry({

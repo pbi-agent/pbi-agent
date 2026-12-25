@@ -16,12 +16,12 @@ import {
 } from "../../lib/pasteSnippets";
 import { serializeReplyMessage, type ReplySnippet } from "../../lib/replySnippets";
 import type { ComposerHandle, ComposerProps } from "./Composer";
+import { useAttachmentKeys } from "./useAttachmentKeys";
 import { useComposerActions } from "./ComposerActions";
 import { useComposerHistory } from "./useComposerHistory";
 import { useComposerDictation } from "./useComposerDictation";
 import { useComposerImages } from "./useComposerImages";
 import { useComposerSuggestions } from "./useComposerSuggestions";
-import { usePasteSnippetKeys } from "./usePasteSnippetKeys";
 
 const PLAIN_PASTE_WINDOW_MS = 1000;
 export const NO_SPEECH = "No speech was detected.";
@@ -60,10 +60,22 @@ export function useComposerEditor({
   const highlightRef = useRef<HTMLDivElement>(null);
 
   const images = useComposerImages(supportsImageInputs, textareaRef, setAttachmentMessage);
-  const { pendingImages, appendFiles } = images;
-  const { addPasteSnippet, handlePasteSnippetKey } = usePasteSnippetKeys(
-    pasteSnippets, setPasteSnippets, input, pendingImages, replySnippets,
+  const { pendingImages, appendFiles, removePendingImages } = images;
+  const removeAttachments = useCallback((ids: string[]) => {
+    setPasteSnippets((current) => current.filter((item) => !ids.includes(item.id)));
+    removePendingImages(ids);
+  }, [removePendingImages]);
+  const { trackAttachments, handleAttachmentKey } = useAttachmentKeys(
+    pasteSnippets, pendingImages, removeAttachments, input, replySnippets,
   );
+  const addPasteSnippet = useCallback((content: string) => {
+    const id = `paste-${crypto.randomUUID()}`;
+    trackAttachments([id]);
+    setPasteSnippets((current) => [...current, { id, content }]);
+  }, [trackAttachments]);
+  const attachFiles = useCallback((...args: Parameters<typeof appendFiles>) => {
+    trackAttachments(appendFiles(...args));
+  }, [appendFiles, trackAttachments]);
 
   const autoResize = useCallback(() => {
     const el = textareaRef.current;
@@ -282,9 +294,9 @@ export function useComposerEditor({
         setAttachmentMessage("Images cannot be attached to shell commands.");
         return;
       }
-      appendFiles(clipboardImages, "clipboard");
+      attachFiles(clipboardImages, "clipboard");
     },
-    [addPasteSnippet, appendFiles, isShellMode],
+    [addPasteSnippet, attachFiles, isShellMode],
   );
 
   return {
@@ -292,7 +304,7 @@ export function useComposerEditor({
     replySnippets, setReplySnippets, pasteSnippets, setPasteSnippets, hasSnippets,
     attachmentMessage, setAttachmentMessage, buildMessageText, images, suggestions,
     syncCursor, syncHighlightScroll, autoResize, applyInputState, resetHistoryBrowsing,
-    handleHistoryKey, handlePasteSnippetKey, trackPlainPaste, handleTextareaPaste, composerActions, composerInputAvailable,
+    handleHistoryKey, attachFiles, handleAttachmentKey, trackPlainPaste, handleTextareaPaste, composerActions, composerInputAvailable,
     dictationState, toggleDictation, getDictationFrequencyData, recording, dictationUnavailableReason,
   };
 }

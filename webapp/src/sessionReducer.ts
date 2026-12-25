@@ -236,6 +236,7 @@ function applyMessageEvent(
       role: payload.role,
       content: payload.content,
       filePaths: payload.file_paths,
+      fileAttachments: payload.file_attachments?.filter(isImageAttachment),
       imageAttachments: payload.image_attachments?.filter(isImageAttachment),
       markdown: payload.markdown ?? false,
       subAgentId: payload.sub_agent_id ?? undefined,

@@ -408,6 +408,7 @@ class LiveSessionInputRequest(BaseModel):
     text: str = ""
     file_paths: list[str] = Field(default_factory=list)
     image_paths: list[str] = Field(default_factory=list)
+    file_upload_ids: list[str] = Field(default_factory=list)
     image_upload_ids: list[str] = Field(default_factory=list)
     profile_id: str | None = None
     interactive_mode: bool = False
@@ -445,6 +446,10 @@ class PromptEnhancementResponse(BaseModel):
     session: SessionRecordModel | None = None
 
 
+class SessionFileUploadResponse(BaseModel):
+    file_upload_ids: list[str]
+
+
 class SessionImageUploadResponse(BaseModel):
     uploads: list[ImageAttachmentModel]
 
@@ -462,6 +467,7 @@ class HistoryItemModel(BaseModel):
     role: str
     content: str
     file_paths: list[str] = Field(default_factory=list)
+    file_attachments: list[ImageAttachmentModel] = Field(default_factory=list)
     image_attachments: list[ImageAttachmentModel] = Field(default_factory=list)
     markdown: bool
     historical: bool

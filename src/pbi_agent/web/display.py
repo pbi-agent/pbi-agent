@@ -499,6 +499,7 @@ class WebDisplay(_EventDisplayBase):
         self,
         value: str,
         *,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         images=None,
@@ -509,6 +510,7 @@ class WebDisplay(_EventDisplayBase):
     ) -> None:
         queued = QueuedInput(
             text=value,
+            upload_paths=list(upload_paths or []),
             file_paths=list(file_paths or []),
             image_paths=list(image_paths or []),
             images=list(images or []),
@@ -526,6 +528,7 @@ class WebDisplay(_EventDisplayBase):
         self,
         value: str,
         *,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         images=None,
@@ -537,6 +540,7 @@ class WebDisplay(_EventDisplayBase):
         self._checkpoint_follow_up_queue.put(
             QueuedInput(
                 text=value,
+                upload_paths=list(upload_paths or []),
                 file_paths=list(file_paths or []),
                 image_paths=list(image_paths or []),
                 images=list(images or []),

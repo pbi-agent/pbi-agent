@@ -51,6 +51,8 @@ export type BoardStagesUpdatedSseEventModel = { seq: number; created_at: string;
 
 export type BoardStagesUpdatedSseEventPayloadModel = { board_stages: BoardStageModel[] };
 
+export type Body_upload_saved_session_files_api_sessions__session_id__files_post = { files: string[] };
+
 export type Body_upload_saved_session_images_api_sessions__session_id__images_post = { files: string[] };
 
 export type Body_upload_task_images_api_tasks_images_post = { files: string[] };
@@ -123,7 +125,7 @@ export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<
 
 export type HTTPValidationError = { detail?: ValidationError[] };
 
-export type HistoryItemModel = { item_id: string; message_id: string; part_ids: MessagePartIdsModel; role: string; content: string; file_paths?: string[]; image_attachments?: ImageAttachmentModel[]; markdown: boolean; historical: boolean; created_at: string };
+export type HistoryItemModel = { item_id: string; message_id: string; part_ids: MessagePartIdsModel; role: string; content: string; file_paths?: string[]; file_attachments?: ImageAttachmentModel[]; image_attachments?: ImageAttachmentModel[]; markdown: boolean; historical: boolean; created_at: string };
 
 export type HookActionRequest = { key: string };
 
@@ -155,7 +157,7 @@ export type LiveSessionBoundSseEventModel = { seq: number; created_at: string; t
 
 export type LiveSessionEndedSseEventModel = { seq: number; created_at: string; type: "live_session_ended"; payload: LiveSessionLifecycleSseEventPayloadModel };
 
-export type LiveSessionInputRequest = { text?: string; file_paths?: string[]; image_paths?: string[]; image_upload_ids?: string[]; profile_id?: string | null; interactive_mode?: boolean; include_tool_history?: boolean; follow_up_delivery?: "checkpoint" | "after_finish" | null };
+export type LiveSessionInputRequest = { text?: string; file_paths?: string[]; image_paths?: string[]; file_upload_ids?: string[]; image_upload_ids?: string[]; profile_id?: string | null; interactive_mode?: boolean; include_tool_history?: boolean; follow_up_delivery?: "checkpoint" | "after_finish" | null };
 
 export type LiveSessionLifecycleSseEventPayloadModel = { live_session: LiveSessionModel };
 
@@ -189,7 +191,7 @@ export type MentionSuggestionSearchResponse = { items: (FileMentionItemModel | A
 
 export type MessageAddedSseEventModel = { seq: number; created_at: string; type: "message_added"; payload: MessageAddedSseEventPayloadModel };
 
-export type MessageAddedSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; item_id: string; role: "user" | "assistant" | "notice" | "error" | "debug"; content: string; markdown?: boolean; message_id?: string | null; part_ids?: MessagePartIdsModel | null; file_paths?: string[]; image_attachments?: ImageAttachmentModel[]; historical?: boolean | null; created_at?: string | null; sub_agent_id?: string | null };
+export type MessageAddedSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; item_id: string; role: "user" | "assistant" | "notice" | "error" | "debug"; content: string; markdown?: boolean; message_id?: string | null; part_ids?: MessagePartIdsModel | null; file_paths?: string[]; file_attachments?: ImageAttachmentModel[]; image_attachments?: ImageAttachmentModel[]; historical?: boolean | null; created_at?: string | null; sub_agent_id?: string | null };
 
 export type MessagePartIdsModel = { content: string; file_paths?: string[]; image_attachments?: string[] };
 
@@ -310,6 +312,8 @@ export type SessionCreatedSseEventModel = { seq: number; created_at: string; typ
 export type SessionCreatedSseEventPayloadModel = { session: SessionRecordModel };
 
 export type SessionDetailResponse = { session: SessionRecordModel; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; history_items: HistoryItemModel[]; timeline?: LiveSessionSnapshotModel | null; live_session?: LiveSessionModel | null; active_live_session?: LiveSessionModel | null; active_run?: LiveSessionModel | null };
+
+export type SessionFileUploadResponse = { file_upload_ids: string[] };
 
 export type SessionIdentitySseEventModel = { seq: number; created_at: string; type: "session_identity"; payload: SessionIdentitySseEventPayloadModel };
 
@@ -570,6 +574,7 @@ export type ApiOperationResponses = {
   "PATCH /api/sessions/{session_id}": SessionResponse;
   "POST /api/sessions/{session_id}/background-tasks/{task_id}/kill": LiveSessionResponse;
   "GET /api/sessions/{session_id}/background-tasks/{task_id}/output": BackgroundTaskOutputResponse;
+  "POST /api/sessions/{session_id}/files": SessionFileUploadResponse;
   "DELETE /api/sessions/{session_id}/follow-ups/{follow_up_id}": LiveSessionResponse;
   "POST /api/sessions/{session_id}/follow-ups/{follow_up_id}/send": LiveSessionResponse;
   "POST /api/sessions/{session_id}/fork": SessionResponse;
@@ -674,6 +679,7 @@ export type ApiOperationPathParams = {
   "PATCH /api/sessions/{session_id}": { session_id: string };
   "POST /api/sessions/{session_id}/background-tasks/{task_id}/kill": { session_id: string; task_id: string };
   "GET /api/sessions/{session_id}/background-tasks/{task_id}/output": { session_id: string; task_id: string };
+  "POST /api/sessions/{session_id}/files": { session_id: string };
   "DELETE /api/sessions/{session_id}/follow-ups/{follow_up_id}": { session_id: string; follow_up_id: string };
   "POST /api/sessions/{session_id}/follow-ups/{follow_up_id}/send": { session_id: string; follow_up_id: string };
   "POST /api/sessions/{session_id}/fork": { session_id: string };
@@ -713,6 +719,7 @@ export type ApiOperationQueryParams = {
   "PATCH /api/sessions/{session_id}": { scope?: string };
   "GET /api/skills/search": { q?: string; limit?: number };
   "GET /api/slash-commands/search": { q?: string; limit?: number };
+  "GET /api/uploads/{upload_id}": { download?: boolean };
 };
 
 export type ApiOperation = keyof ApiOperationResponses;

@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import type { ComposerProps } from "./Composer";
 import type { ComposerEditor } from "./useComposerEditor";
 
+function submissionAttachments(items: ComposerEditor["images"]["pendingImages"]) {
+  const files = items.filter((item) => item.source === "picker").map((item) => item.file);
+  const images = items.filter((item) => item.source === "clipboard").map((item) => item.file);
+  return files.length ? { files, images } : { images };
+}
+
 export type FollowUpTiming = "checkpoint" | "after_finish";
 
 export const FOLLOW_UP_OPTIONS: Array<{
@@ -92,7 +98,7 @@ export function useComposerSubmission(
       }
       if (trimmed.startsWith("!") && pendingImages.length > 0) {
         setAttachmentMessage(
-          "Shell commands cannot include image attachments.",
+          "Shell commands cannot include attachments.",
         );
         return;
       }
@@ -109,7 +115,7 @@ export function useComposerSubmission(
       try {
         await onSubmit({
           text: buildMessageText(trimmed),
-          images: pendingImages.map((image) => image.file),
+          ...submissionAttachments(pendingImages),
         });
         clearComposerDraft();
       } catch (error) {
@@ -143,7 +149,7 @@ export function useComposerSubmission(
       try {
         await onSubmit({
           text: buildMessageText(trimmed),
-          images: pendingImages.map((image) => image.file),
+          ...submissionAttachments(pendingImages),
           followUpDelivery: timing,
         });
         clearComposerDraft();

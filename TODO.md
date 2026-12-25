@@ -1,1 +1,2 @@
-- [x] Keep the composer focus ring clear of the status line hover fill
+- [x] Summarize uploaded cua command reference.
+- [x] Preview sent files in chat history.

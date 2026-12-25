@@ -94,6 +94,7 @@ describe("SessionPage", () => {
       text: "/plan",
       file_paths: [],
       image_paths: [],
+      file_upload_ids: ["file-1"],
       image_upload_ids: ["saved-upload-1"],
       profile_id: "analysis",
       interactive_mode: false,

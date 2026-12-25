@@ -178,6 +178,7 @@ export type HistoryItem = {
   role: "user" | "assistant" | "notice" | "error" | "debug";
   content: string;
   file_paths: string[];
+  file_attachments?: ImageAttachment[];
   image_attachments: ImageAttachment[];
   markdown: boolean;
   historical: boolean;
@@ -706,6 +707,7 @@ export type TimelineMessageItem = {
   role: "user" | "assistant" | "notice" | "error" | "debug";
   content: string;
   filePaths?: string[];
+  fileAttachments?: ImageAttachment[];
   imageAttachments?: ImageAttachment[];
   markdown: boolean;
   subAgentId?: string;

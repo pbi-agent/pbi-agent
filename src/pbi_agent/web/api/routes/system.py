@@ -58,6 +58,7 @@ from pbi_agent.web.api.schemas.system import (
     RunSessionDetailResponse,
     RunSessionModel,
     SessionDetailResponse,
+    SessionFileUploadResponse,
     SessionImageUploadResponse,
     SessionRecordModel,
     SessionResponse,
@@ -86,7 +87,13 @@ from pbi_agent.web.session_manager import (
     WebWorkspaceCoordinator,
     workspace_picker_available,
 )
-from pbi_agent.web.uploads import load_uploaded_image_record, uploaded_image_path
+from pbi_agent.web.uploads import (
+    load_uploaded_image_record,
+    store_uploaded_file,
+    uploaded_file_path,
+    uploaded_file_type,
+    uploaded_image_path,
+)
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -284,6 +291,7 @@ def submit_session_message(
             text=request.text,
             file_paths=request.file_paths,
             image_paths=request.image_paths,
+            upload_paths=[uploaded_file_path(i) for i in request.file_upload_ids],
             image_upload_ids=request.image_upload_ids,
             profile_id=request.profile_id,
             interactive_mode=request.interactive_mode,
@@ -309,6 +317,7 @@ def start_session_run(
             text=request.text,
             file_paths=request.file_paths,
             image_paths=request.image_paths,
+            upload_paths=[uploaded_file_path(i) for i in request.file_upload_ids],
             image_upload_ids=request.image_upload_ids,
             profile_id=request.profile_id,
             interactive_mode=request.interactive_mode,
@@ -469,6 +478,28 @@ def interrupt_session_tool_call(
     except Exception as exc:
         raise bad_request(str(exc)) from exc
     return LiveSessionResponse(session=model_from_payload(LiveSessionModel, session))
+
+
+@router.post("/sessions/{session_id}/files", response_model=SessionFileUploadResponse)
+def upload_saved_session_files(
+    session_id: SessionIdPath,
+    manager: SessionManagerDep,
+    files: Annotated[list[UploadFile], File(description="One or more files")],
+) -> SessionFileUploadResponse:
+    try:
+        manager.validate_session_upload(session_id)
+        return SessionFileUploadResponse(
+            file_upload_ids=[
+                store_uploaded_file(upload.filename or "file", upload.file)
+                for upload in files
+            ]
+        )
+    except KeyError as exc:
+        raise not_found("Session not found.") from exc
+    except OSError as exc:
+        raise bad_request("Unable to store uploaded file.") from exc
+    except RuntimeError as exc:
+        raise bad_request(str(exc)) from exc
 
 
 @router.post("/sessions/{session_id}/images", response_model=SessionImageUploadResponse)
@@ -1006,7 +1037,31 @@ def expand_session_input(
 
 
 @router.get("/uploads/{upload_id}")
-def get_uploaded_image(upload_id: UploadIdPath) -> FileResponse:
+def get_uploaded_image(upload_id: UploadIdPath, download: bool = False) -> FileResponse:
+    if upload_id.startswith("file-"):
+        try:
+            file_path = uploaded_file_path(upload_id)
+        except (ValueError, OSError) as exc:
+            raise not_found("Upload not found.") from exc
+        name = upload_id.split("-", 2)[2]
+        mime = uploaded_file_type(name)
+        # Chromium blocks its built-in PDF viewer in sandboxed documents.
+        policy = "default-src 'none'; style-src 'unsafe-inline'"
+        if mime != "application/pdf":
+            policy = "sandbox; " + policy
+        return FileResponse(
+            file_path,
+            media_type=mime,
+            filename=name,
+            content_disposition_type="attachment"
+            if download or mime == "application/octet-stream"
+            else "inline",
+            headers={
+                "Content-Security-Policy": policy,
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            },
+        )
     try:
         record = load_uploaded_image_record(upload_id)
         path = uploaded_image_path(upload_id)

@@ -181,6 +181,7 @@ class MessageAddedSseEventPayloadModel(EventIdentityPayloadModel):
     message_id: str | None = None
     part_ids: MessagePartIdsModel | None = None
     file_paths: list[str] = Field(default_factory=list)
+    file_attachments: list[ImageAttachmentModel] = Field(default_factory=list)
     image_attachments: list[ImageAttachmentModel] = Field(default_factory=list)
     historical: bool | None = None
     created_at: str | None = None
