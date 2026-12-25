@@ -16,7 +16,7 @@ from pbi_agent.tools import browser_use
 from pbi_agent.tools.browser_use import SPEC, render_browser_output
 from pbi_agent.tools.types import ToolContext, ToolOutput
 from tests.browser.conftest import UseBrowser
-from tests.browser.fake_chrome import FakeChrome, NoReply, ax_nodes
+from tests.browser.fake_chrome import JPEG, FakeChrome, NoReply, ax_nodes
 
 SHOP = "https://shop.test/"
 
@@ -517,6 +517,34 @@ def test_a_space_presses_the_space_bar(use: UseBrowser, shop: FakeChrome) -> Non
         "Space",
     ]
     assert _text(use("press", key="")) == 'error: Action "press" needs key.'
+
+
+def test_screenshot_exports_stay_out_of_the_workspace(
+    use: UseBrowser,
+    shop: FakeChrome,
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "home"
+    monkeypatch.setattr(Path, "home", lambda: home)
+    use("open", url=SHOP)
+    root = home / ".pbi-agent" / "browser-screenshots"
+    path = ".claude/worktrees/settings-tooltip/before.png"
+    preview = use("screenshot")
+    assert not preview.is_error and not root.exists()
+    shot = use("screenshot", path=path)
+    [first] = root.glob("*/before.png")
+    assert f"Saved {first} (" in _text(shot)
+    assert first.read_bytes() == JPEG + shop.screen
+
+    shop.screen = b"updated"
+    cdp = use("cdp", method="Page.captureScreenshot", path=path)
+    [second] = set(root.glob("*/before.png")) - {first}
+    assert f"Saved {second} (" in _text(cdp)
+    assert second.read_bytes() == JPEG + shop.screen
+    assert first.read_bytes() != second.read_bytes()
+    assert not (workspace / path).exists()
 
 
 def test_files_stay_inside_the_workspace(

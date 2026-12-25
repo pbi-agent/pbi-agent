@@ -64,7 +64,9 @@ Several calls in one turn run in order. If one fails, the rest are skipped, so a
 | `events` | Read console messages, errors and failed requests since the last read, or raw events by name. `Fetch`, `Debugger` and `WebAuthn` events need their domain turned on with `cdp` first, because that can freeze the page or change how it works. |
 | `record` | Start, stop, list and export recordings. |
 
-The `path` and `upload` options only accept files inside the workspace. The agent is told to treat page content as data, to ask before sending, buying, deleting or sharing, and to leave passwords, codes and CAPTCHAs to you. These are instructions to the model, not enforced limits, and `js` and `cdp` can reach anything the browser can.
+For `screenshot` and CDP `Page.captureScreenshot`, `path` supplies the filename. Each capture gets a unique directory under `~/.pbi-agent/browser-screenshots/`, and the result shows the saved path. For example, `out/before.png` saves `before.png` there, not in the workspace.
+
+Other `path` options and `upload` only accept files inside the workspace. The agent is told to treat page content as data, to ask before sending, buying, deleting or sharing, and to leave passwords, codes and CAPTCHAs to you. These are instructions to the model, not enforced limits, and `js` and `cdp` can reach anything the browser can.
 
 ## Recordings
 

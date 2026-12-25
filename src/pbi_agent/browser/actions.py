@@ -229,7 +229,7 @@ class BrowserCall(CallContext):
                 max_side=math.inf,
                 image_format=image_format,
             )
-            lines.append(self._save(best.data))
+            lines.append(self._save_screenshot(best.data))
         return "\n".join(lines)
 
     def _js(self, page: Page) -> str:
@@ -257,7 +257,10 @@ class BrowserCall(CallContext):
                 timeout=max(self._timeout(), 30.0),
             )
         if self._args.path:
-            return self._save(_file_content(reply))
+            data = _file_content(reply)
+            if method == "Page.captureScreenshot":
+                return self._save_screenshot(data)
+            return self._save(data)
         return json.dumps(reply, ensure_ascii=False, separators=(",", ":"))
 
     def _events(self, page: Page) -> str:
