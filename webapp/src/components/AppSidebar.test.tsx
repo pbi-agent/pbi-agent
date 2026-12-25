@@ -128,6 +128,24 @@ describe("AppSidebar", () => {
       expect(sidebar()).toHaveAttribute("data-state", "open");
     });
 
+    it.each(["Sessions", "Kanban", "Dashboard"])("stays open after a click on %s", (name) => {
+      renderCollapsed();
+      hoverExpandButton();
+      fireEvent.click(screen.getByRole("link", { name }));
+      movePointer(400);
+      expect(sidebar()).toHaveAttribute("data-state", "open");
+    });
+
+    it("does not stay open when a section opens in a new tab", () => {
+      renderCollapsed();
+      hoverExpandButton();
+      // jsdom cannot follow the link itself.
+      document.addEventListener("click", (event) => event.preventDefault(), { once: true });
+      fireEvent.click(screen.getByRole("link", { name: "Dashboard" }), { metaKey: true });
+      movePointer(400);
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    });
+
     it.each(["menu", "dialog", "alertdialog"])("waits for an open %s before closing", (role) => {
       renderCollapsed();
       hoverExpandButton();

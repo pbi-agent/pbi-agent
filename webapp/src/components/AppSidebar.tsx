@@ -263,9 +263,14 @@ function SidebarNavLink({ item, targetPath }: { item: NavItem; targetPath: strin
   const Icon = item.icon;
   const { pathname } = useLocation();
   const isActive = isNavItemActive(pathname, item.to);
+  const open = useSidebarStore((state) => state.open);
   return (
     <NavLink
       to={targetPath}
+      onClick={(event) => {
+        // Pins a peeking sidebar, unless the link opens in a new tab or window.
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) open();
+      }}
       data-active={isActive || undefined}
       className={navItemClassName(isActive)}
     >
