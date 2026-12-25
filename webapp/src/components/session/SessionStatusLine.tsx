@@ -147,7 +147,7 @@ export function SessionStatusLine({
     ? "ready"
     : rawConnection;
   return (
-    <StatusLine data-session-status-line="" className="flex-wrap">
+    <StatusLine data-session-status-line="" className="mt-1 flex-wrap">
       <StatusLineGroup aria-label="Workspace">
         <ConnectionBadge connection={connection} />
         {!isSidebarOpen ? (

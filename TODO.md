@@ -1,2 +1,1 @@
-- [x] Drag to move around a zoomed image in the preview
-- [x] Right-click zooms the image preview out one step
+- [x] Keep the composer focus ring clear of the status line hover fill
