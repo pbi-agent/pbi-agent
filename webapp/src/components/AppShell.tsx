@@ -56,6 +56,18 @@ function useSettingsNavigation(needsSetup: boolean) {
     }
   }, [requested, activeTab, clearRequest, needsSetup, settings, navigate, location]);
 
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (event.key !== "," || event.ctrlKey === event.metaKey || event.shiftKey || event.altKey) return;
+      if (event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      if (settings || event.repeat || document.querySelector('[aria-modal="true"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
+      useSettingsDialog.getState().openSettings();
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [settings]);
+
   function closeSettings() {
     if (background) void navigate(-1);
     else void navigate("/sessions", { replace: true });

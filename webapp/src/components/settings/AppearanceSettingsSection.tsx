@@ -58,7 +58,7 @@ export function AppearanceSettingsSection() {
       </SettingsPanel>
       <SettingsPanel title="Chat input" description="Saved in this browser.">
         <FieldGroup>
-          <Field>
+          <Field orientation="responsive" className="justify-between">
             <div className="flex items-center gap-1">
               <FieldLabel htmlFor="paste-snippet-limit">Paste snippet limit</FieldLabel>
               <FieldHint label="Paste snippet limit">

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -375,3 +376,33 @@ def test_global_session_history(monkeypatch, tmp_path: Path) -> None:
         assert client.delete(detail).status_code == 404
         assert client.delete(detail + "?scope=global").status_code == 204
         assert not client.get(url + "&q=New").json()["sessions"]
+
+
+def test_global_history_uses_live_status_after_workspace_switch(
+    monkeypatch, tmp_path: Path
+) -> None:
+    other = tmp_path / "other"
+    other.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    app = create_app(_settings())
+    with TestClient(app) as client:
+        manager = app.state.manager
+        session_id = manager.create_session_record()["session_id"]
+        with patch("pbi_agent.web.session.live_sessions.threading.Thread"):
+            live_id = manager.create_live_session(session_id=session_id)[
+                "live_session_id"
+            ]
+        live = manager._live_sessions[live_id]
+        live.status = "running"
+        live.snapshot.input_enabled = True
+        manager._update_live_run_projection(live)
+        manager.switch_to_folder(other)
+
+        def global_session():
+            return client.get("/api/sessions?scope=global").json()["sessions"][0]
+
+        assert global_session()["status"] == "waiting_for_input"
+        live.snapshot.processing = {"active": True}
+        assert global_session()["status"] == "running"
+        assert client.get("/api/sessions").json()["sessions"] == []

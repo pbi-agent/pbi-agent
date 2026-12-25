@@ -73,4 +73,13 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Mermaid: progressive reveal with endpoint-aware connectors, raw/image copy and SVG/PNG downloads. Chrome verified menu and PNG with intercepted clipboard; regression test and independent follow-up review passed. [verified 2026-12-25]
 - Mermaid reveal slowed to 440 ms steps, 640 ms fades and a 6 s stagger budget. Rebuilt; 1,350 tests, lint, types and quality gate passed.
 - Live Mermaid waits behind a skeleton for a closed fence and SVG, then grows with each step. Chrome verified scroll-follow and manual scroll-away; added timeline regression. [verified 2026-12-25]
+- Web tests: separated profile focus changes, awaited live highlighting and clipboard feedback, wrapped store reset, and scoped canvas/KaTeX settings. All 122 affected tests passed twice without warnings. [verified 2026-12-25]
+- Live Mermaid gates the displayed answer at the fence through animation completion. Assistant rekeys retain renderId to avoid replay. Chrome timeline fixture verified continuous scroll, same SVG through persistence and final-only tail release. [verified 2026-12-25]
+- Global sidebar history resolves live status through each workspace owner, not the persisted worker status. Regression reproduced before fix; 270 web backend tests, Ruff, types and quality gate passed. [verified 2026-12-25]
+- Settings: centered form, filterable divided navigation, compact rows and Escape dismissal after nested controls. Advisor feedback applied; Chrome verified dark/light/Prism, mobile and Escape; settings regression tests passed. [verified 2026-12-25]
+- Settings backdrop click uses the Close action. Chrome verified inner clicks stay open, first outside click dismisses Add Provider, next returns to sessions; 35 preference tests passed. [verified 2026-12-25]
+- Settings opens via Ctrl/Command+comma, with a platform hint in the sidebar. Chrome verified both shortcuts and Escape return; 1,362 web tests, lint, types, build and critical gate passed. [verified 2026-12-25]
+- v0.80.0 (#544): local validation and CI passed; verified PyPI upload, GitHub notes and tag e1a506d3. [verified 2026-12-25]
+- Removed stray Claude worktree gitlink and ignored local worktrees. Checkout cleanup reproduced exit 128 before fix, passed afterward; quality gate passed. [verified 2026-12-25]
+- Configured Bun security updates for root and webapp; YAML and lockfile checks passed, quality gate found no applicable files.
 - Composer history skips synthetic background task results without changing the timeline. History and ArrowUp regressions, lint, types, build and critical quality gate passed.

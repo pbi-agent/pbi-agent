@@ -6,7 +6,7 @@ import type { ComputerConfig } from "../../types";
 import { FieldHint } from "../shared/FieldHint";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "../ui/field";
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldSeparator, FieldLabel } from "../ui/field";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
@@ -135,6 +135,7 @@ function LimitsPanel({
             }
           />
         </Field>
+        <FieldSeparator />
         <Field>
           <div className="flex items-center gap-1">
             <FieldLabel htmlFor="computer-blocked-apps">Blocked apps</FieldLabel>

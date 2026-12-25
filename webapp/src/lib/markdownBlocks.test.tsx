@@ -50,7 +50,13 @@ const codeBlocks = (content: string) => {
 
 // Formulas change which lines belong together, so test with them on.
 beforeAll(async () => {
-  await loadMathPlugin();
+  const math = await loadMathPlugin();
+  // Random Markdown can put non-TeX whitespace and accents inside math fences.
+  if (Array.isArray(math?.rehypePlugin)) {
+    Object.assign(math.rehypePlugin[1], {
+      strict: (code: string) => ["unknownSymbol", "mathVsTextAccents"].includes(code) ? "ignore" : "warn",
+    });
+  }
 });
 
 describe("splitMarkdown", () => {

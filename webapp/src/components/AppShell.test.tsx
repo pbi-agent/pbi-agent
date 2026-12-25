@@ -300,6 +300,25 @@ describe("AppShell", () => {
     expect(tooltipSurface).toHaveAttribute("data-slot", "tooltip-content");
   });
 
+  it.each(["Control", "Meta"])("opens Settings with %s+comma and returns focus on close", async (modifier) => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppShell />, { route: "/board" });
+    const link = await screen.findByRole("link", { name: "Dashboard" });
+    act(() => link.focus());
+    await user.keyboard(`{${modifier}>},{/${modifier}}`);
+    await user.click(await screen.findByText("Settings Page"));
+    expect(link).toHaveFocus();
+  });
+
+  it("ignores plain comma and shortcuts with extra modifiers", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppShell />, { route: "/board" });
+    const settings = await screen.findByRole("button", { name: "Settings" });
+    expect(settings).toHaveAttribute("aria-keyshortcuts", "Control+, Meta+,");
+    await user.keyboard(",{Control>}{Alt>},{/Alt}{/Control}");
+    expect(screen.queryByText("Settings Page")).toBeNull();
+  });
+
   it("restores Settings focus without reopening the collapsed sidebar tooltip", async () => {
     const user = userEvent.setup();
     act(() => {

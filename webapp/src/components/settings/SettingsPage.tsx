@@ -1,10 +1,15 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { AlertTriangleIcon, XIcon } from "lucide-react";
+import {
+  AlertTriangleIcon, Bell, Bot, Boxes, Cable, ChevronDown, Database, Layers,
+  MessagesSquare, Mic, Monitor, Palette, Plug, Search, Sparkles, Terminal,
+  UserRound, WandSparkles, XIcon, type LucideIcon,
+} from "lucide-react";
 import type { ConfigBootstrapPayload, ProviderView } from "../../types";
 import { useSettingsConfig } from "./useSettingsConfig";
 import { useSettingsDialog, type SettingsTabId } from "../../hooks/useSettingsDialog";
 import { cn } from "@/lib/utils";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Skeleton } from "../ui/skeleton";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -31,94 +36,123 @@ import { SpeechSettingsSection } from "./SpeechSettingsSection";
 
 const SETTINGS_NAV_GROUPS: Array<{
   label: string;
-  items: Array<{ id: SettingsTabId; label: string }>;
+  items: Array<{ id: SettingsTabId; label: string; icon: LucideIcon }>;
 }> = [
-    {
-      label: "General",
-      items: [
-        {
-          id: "profile",
-          label: "Profile",
-        },
-      ],
-    },
-    {
-      label: "Models",
-      items: [
-        {
-          id: "providers",
-          label: "Providers",
-        },
-        {
-          id: "model-profiles",
-          label: "Model Profiles",
-        },
-        {
-          id: "speech",
-          label: "Speech-to-text",
-        },
-        {
-          id: "prompt-enhancement",
-          label: "Prompt enhancement",
-        },
-      ],
-    },
-    {
-      label: "Project",
-      items: [
-        {
-          id: "commands",
-          label: "Commands",
-        },
-        {
-          id: "skills",
-          label: "Skills",
-        },
-        {
-          id: "agents",
-          label: "Agents",
-        },
-        {
-          id: "kits",
-          label: "Kits",
-        },
-        {
-          id: "hooks",
-          label: "Hooks",
-        },
-        {
-          id: "channels",
-          label: "Channels",
-        },
-      ],
-    },
-    {
-      label: "Desktop",
-      items: [
-        {
-          id: "appearance",
-          label: "Appearance",
-        },
-        {
-          id: "notifications",
-          label: "Notifications",
-        },
-        {
-          id: "computer",
-          label: "Computer use",
-        },
-      ],
-    },
-    {
-      label: "Data",
-      items: [
-        {
-          id: "maintenance",
-          label: "Maintenance",
-        },
-      ],
-    },
-  ];
+  {
+    label: "General",
+    items: [
+      { id: "profile", label: "Profile", icon: UserRound },
+    ],
+  },
+  {
+    label: "Models",
+    items: [
+      { id: "providers", label: "Providers", icon: Plug },
+      { id: "model-profiles", label: "Model Profiles", icon: Layers },
+      { id: "speech", label: "Speech-to-text", icon: Mic },
+      { id: "prompt-enhancement", label: "Prompt enhancement", icon: WandSparkles },
+    ],
+  },
+  {
+    label: "Project",
+    items: [
+      { id: "commands", label: "Commands", icon: Terminal },
+      { id: "skills", label: "Skills", icon: Sparkles },
+      { id: "agents", label: "Agents", icon: Bot },
+      { id: "kits", label: "Kits", icon: Boxes },
+      { id: "hooks", label: "Hooks", icon: Cable },
+      { id: "channels", label: "Channels", icon: MessagesSquare },
+    ],
+  },
+  {
+    label: "Desktop",
+    items: [
+      { id: "appearance", label: "Appearance", icon: Palette },
+      { id: "notifications", label: "Notifications", icon: Bell },
+      { id: "computer", label: "Computer use", icon: Monitor },
+    ],
+  },
+  {
+    label: "Data",
+    items: [
+      { id: "maintenance", label: "Maintenance", icon: Database },
+    ],
+  },
+];
+
+function SettingsNavigation({ activeTab, onSelect }: {
+  activeTab: SettingsTabId;
+  onSelect: (tab: SettingsTabId) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const selected = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!query) selected.current?.scrollIntoView?.({ block: "nearest" });
+  }, [activeTab, expanded, query]);
+  const filter = query.trim().toLowerCase();
+  const groups = SETTINGS_NAV_GROUPS.map(({ label, items }) => ({
+    label,
+    items: items.filter((item) => `${label} ${item.label}`.toLowerCase().includes(filter)),
+  })).filter((group) => group.items.length);
+  const current = SETTINGS_NAV_GROUPS.flatMap((group) => group.items).find((item) => item.id === activeTab);
+
+  function select(tab: SettingsTabId) {
+    onSelect(tab);
+    setQuery("");
+    if (expanded) {
+      setExpanded(false);
+      toggle.current?.focus();
+    }
+  }
+
+  return (
+    <aside aria-label="Settings sections" className="flex max-h-3/5 min-h-0 shrink-0 flex-col border-b bg-muted/40 md:max-h-none md:w-60 md:border-r md:border-b-0">
+      <Button ref={toggle} aria-label={`Choose section: ${current?.label}`} variant="ghost" className="m-2 justify-between md:hidden" aria-expanded={expanded} aria-controls="settings-navigation" onClick={() => setExpanded(!expanded)}>
+        {current?.label}
+        <ChevronDown className={cn(expanded && "rotate-180")} />
+      </Button>
+      <div id="settings-navigation" className={cn("min-h-0 flex-col md:flex", expanded ? "flex" : "hidden")}>
+        <div className="relative mx-3 mb-2 md:mt-3">
+          <InputGroup>
+            <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              aria-label="Filter sections"
+              placeholder="Filter sections"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </InputGroup>
+        </div>
+        <nav className="min-h-0 divide-y overflow-y-auto overscroll-contain px-3 pb-2">
+          {groups.length === 0 && <p role="status" className="p-2 text-sm text-muted-foreground">No matching sections</p>}
+          {groups.map((group) => (
+            <div className="py-2 first:pt-1" data-settings-nav-group key={group.label}>
+              <div className="mb-1 px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase" data-settings-nav-group-label>
+                {group.label}
+              </div>
+              {group.items.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  ref={activeTab === id ? selected : undefined}
+                  type="button"
+                  className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-foreground/10 aria-pressed:font-medium md:min-h-8"
+                  aria-pressed={activeTab === id}
+                  onClick={() => select(id)}
+                >
+                  <Icon aria-hidden className={cn("size-4 shrink-0", activeTab !== id && "text-muted-foreground")} />
+                  <span data-settings-nav-label>{label}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </div>
+    </aside>
+  );
+}
 
 function providerSupportsModelProfiles(
   provider: ProviderView,
@@ -267,8 +301,43 @@ function useSettingsTab() {
 }
 
 export function SettingsPage({ onClose }: { onClose?: () => void }) {
-  const [activeTab, setActiveTab] = useSettingsTab();
   const page = useRef<HTMLElement>(null);
+  useEffect(() => { page.current?.focus(); }, []);
+  useEffect(() => {
+    // Listen after nested dialogs, selects and menus have handled Escape.
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || event.repeat || event.isComposing) return;
+      onClose?.();
+    }
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [onClose]);
+
+  return (
+    <main ref={page} tabIndex={-1} aria-label="Settings" className="relative flex min-h-0 flex-1 flex-col outline-none md:p-5">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-settings-backdrop
+        className="absolute inset-0 cursor-default"
+        onClick={onClose}
+      />
+      <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-card text-card-foreground md:m-auto md:max-h-208 md:max-w-5xl md:rounded-xl md:border md:shadow-lg">
+        <header className="flex shrink-0 items-center justify-between border-b py-2 pr-3 pl-5">
+          <h1 className="text-sm font-semibold">Settings</h1>
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close" aria-keyshortcuts="Escape" title="Close (Esc)">
+            <XIcon />
+          </Button>
+        </header>
+        <SettingsContent />
+      </div>
+    </main>
+  );
+}
+
+function SettingsContent() {
+  const [activeTab, setActiveTab] = useSettingsTab();
   const {
     configQuery,
     pageError,
@@ -286,12 +355,10 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
     handleUserProfileDraftChange,
     modalProps,
   } = useSettingsConfig();
-  useEffect(() => { page.current?.focus(); }, [configQuery.isLoading]);
 
   if (!configQuery.data) {
     return (
-      <main ref={page} tabIndex={-1} className="flex flex-1 flex-col gap-4 p-5" aria-label="Settings">
-        <Button className="self-end" variant="ghost" onClick={onClose}>Close</Button>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-5">
         {configQuery.isError ? (
           <Alert variant="destructive">
             <AlertTriangleIcon />
@@ -308,7 +375,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
             </div>
           </div>
         )}
-      </main>
+      </div>
     );
   }
 
@@ -332,56 +399,10 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
   );
 
   return (
-    <main ref={page} tabIndex={-1} aria-label="Settings" className="flex min-h-0 flex-1 flex-col outline-none">
+    <>
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <aside
-          className="flex min-w-0 shrink-0 flex-col gap-3 border-b md:w-60 border-border bg-muted/40 p-3 md:min-h-0 md:gap-5 md:overflow-hidden md:border-r md:border-b-0 md:px-3 md:py-5"
-          aria-label="Settings sections"
-        >
-          <div className="flex items-center justify-between gap-2 px-2">
-            <div className="text-sm font-semibold">
-              Settings
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={onClose}
-            >
-              <XIcon />
-              <span className="sr-only">Close</span>
-            </Button>
-          </div>
-          <nav className="flex min-h-0 gap-4 overflow-x-auto md:flex-col md:overflow-y-auto">
-            {SETTINGS_NAV_GROUPS.map((group) => (
-              <div className="flex shrink-0 flex-col gap-1" data-settings-nav-group key={group.label}>
-                <div className="px-2 text-xs font-medium text-muted-foreground" data-settings-nav-group-label>
-                  {group.label}
-                </div>
-                <div className="flex gap-1 md:flex-col">
-                  {group.items.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={cn(
-                        "flex w-max min-w-0 md:w-full rounded-md border border-transparent px-3 py-2 text-left text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-                        activeTab === item.id && "border-border bg-muted text-foreground shadow-xs",
-                      )}
-                      aria-pressed={activeTab === item.id}
-                      onClick={() => setActiveTab(item.id)}
-                    >
-                      <span className="text-sm font-medium whitespace-nowrap" data-settings-nav-label>
-                        {item.label}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </nav>
-        </aside>
-
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 scrollbar-stable md:p-5">
+        <SettingsNavigation activeTab={activeTab} onSelect={setActiveTab} />
+        <div key={activeTab} className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 scrollbar-stable md:p-6">
           <SettingsNotices needsSetup={model_profiles.length === 0} pageError={pageError} />
 
           {activeTab === "appearance" && <AppearanceSettingsSection />}
@@ -476,6 +497,6 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
         options={options}
         modelCapableProviders={modelCapableProviders}
       />
-    </main>
+    </>
   );
 }

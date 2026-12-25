@@ -197,6 +197,7 @@ class SavedSessionsMixin:
         *,
         global_scope: bool = False,
         offset: int = 0,
+        live_lookup: Callable[[SessionRecord], LiveSessionState | None] | None = None,
     ) -> list[dict[str, Any]]:
         with SessionStore() as store:
             sessions = store.list_sessions(
@@ -214,8 +215,10 @@ class SavedSessionsMixin:
         return [
             _serialize_session(
                 session,
-                active_live_session=self._find_live_session_for_saved_session(
-                    session.session_id
+                active_live_session=(
+                    live_lookup(session)
+                    if live_lookup is not None
+                    else self._find_live_session_for_saved_session(session.session_id)
                 ),
                 active_run=activities[session.session_id].active_run,
                 status_run=activities[session.session_id].status_run,

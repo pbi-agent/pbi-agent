@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { createContext, useContext, memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { CopyIcon, DownloadIcon, EllipsisIcon, ImageIcon, MaximizeIcon } from "lucide-react";
 import { ImageLightbox } from "../session/ImageLightbox";
 import { Skeleton } from "../ui/skeleton";
@@ -20,12 +20,16 @@ function standaloneSvg(svg: SVGSVGElement): string {
   return new XMLSerializer().serializeToString(copy);
 }
 
+/** null: an already played live fence remounted after Markdown regrouping. */
+export const DiagramFinished = createContext<(() => void) | null | undefined>(undefined);
+
 export function DiagramSkeleton() {
   return <Skeleton className="my-3 h-32" role="status" aria-label="Preparing diagram" />;
 }
 
 /** Undefined while pending, null when the source must be shown instead. */
 export function useDiagram(text: string | null): string | null | undefined {
+  const finish = useContext(DiagramFinished);
   const id = useId();
   const [diagram, setDiagram] = useState<{ text: string; svg: string | null }>();
 
@@ -53,7 +57,11 @@ export function useDiagram(text: string | null): string | null | undefined {
     };
   }, [id, text]);
 
-  return diagram?.text === text ? diagram?.svg : undefined;
+  const svg = diagram?.text === text ? diagram?.svg : undefined;
+  useEffect(() => {
+    if (svg === null) finish?.();
+  }, [svg, finish]);
+  return svg;
 }
 
 // Generated flowchart IDs are L_<from>_<to>_<counter>. Node names can
@@ -99,7 +107,7 @@ function revealDiagram(svg: SVGSVGElement, frame: HTMLElement | null) {
     }),
   ));
   if (frame && steps.length) animations.push(expandDiagram(frame, steps, interval));
-  return () => animations.forEach(animation => animation.cancel());
+  return animations;
 }
 
 // Grow the live block rather than inserting the whole SVG height at once.
@@ -138,13 +146,29 @@ async function diagramPng(source: string): Promise<Blob> {
 export const DiagramView = memo(function DiagramView({ svg, ref, expand = false }: {
   svg: string; ref?: Ref<HTMLDivElement>; expand?: boolean;
 }) {
+  const finish = useContext(DiagramFinished);
   const frame = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => root.current!, []);
   useLayoutEffect(() => {
+    if (finish === null) return;
     const element = root.current?.querySelector("svg");
-    if (element) return revealDiagram(element, expand ? frame.current : null);
-  }, [svg, expand]);
+    const animations = element && revealDiagram(element, expand ? frame.current : null);
+    if (!animations?.length) {
+      finish?.();
+      return;
+    }
+    let active = true;
+    if (finish) {
+      void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+        if (active) finish();
+      });
+    }
+    return () => {
+      active = false;
+      animations.forEach(animation => animation.cancel());
+    };
+  }, [svg, expand, finish]);
   return (
     <div ref={frame} className="overflow-clip">
       <div

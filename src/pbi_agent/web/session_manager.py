@@ -20,6 +20,7 @@ from pbi_agent.channels.setup import (
 from pbi_agent.config import ResolvedRuntime, Settings
 from pbi_agent.session_store import (
     RecentWorkspaceRecord,
+    SessionRecord,
     SessionStore,
     WebManagerLeaseBusyError,
 )
@@ -586,6 +587,32 @@ class WebWorkspaceCoordinator:
             )
             for record in records
         ]
+
+    def list_sessions(
+        self,
+        limit: int = 30,
+        search: str | None = None,
+        *,
+        global_scope: bool = False,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        if not global_scope:
+            return self.active_manager.list_sessions(limit, search, offset=offset)
+
+        # Snapshot owners before taking any individual manager's lock.
+        with self._lock:
+            owners = self._managers.copy()
+            manager = owners[self._active_directory_key]
+
+        def live_lookup(session: SessionRecord) -> LiveSessionState | None:
+            owner = owners.get(session.directory)
+            if owner is None:
+                return None
+            return owner._find_live_session_for_saved_session(session.session_id)
+
+        return manager.list_sessions(
+            limit, search, global_scope=True, offset=offset, live_lookup=live_lookup
+        )
 
     def manager_for_saved_session(self, session_id: str) -> WebSessionManager:
         with SessionStore() as store:
