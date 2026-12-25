@@ -88,19 +88,13 @@ export function ProfileSelector({
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-xs whitespace-normal">
                     <span className="block font-semibold wrap-anywhere text-foreground">{profile.name}</span>
-                    <span className="flex min-w-0 flex-wrap items-center gap-1 text-xs wrap-anywhere text-muted-foreground group-data-[selected=true]/profile:text-primary">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-3 text-xs wrap-anywhere text-muted-foreground group-data-[selected=true]/profile:text-primary">
                       <span>{profile.provider.name}</span>
                       {profile.model ? (
-                        <>
-                          <span className="text-border select-none" aria-hidden="true">·</span>
-                          <span>{profile.model}</span>
-                        </>
+                        <span>{profile.model}</span>
                       ) : null}
-                      {profile.reasoning_effort ? (
-                        <>
-                          <span className="text-border select-none" aria-hidden="true">·</span>
-                          <span>{profile.reasoning_effort}</span>
-                        </>
+                      {profile.reasoning_effort && profile.reasoning_effort !== "none" ? (
+                        <span>{profile.reasoning_effort} reasoning</span>
                       ) : null}
                     </span>
                   </span>

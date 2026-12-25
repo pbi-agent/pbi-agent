@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { ConfigOptions, ProviderView } from "../../types";
+import { FieldHint } from "../shared/FieldHint";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import {
@@ -10,7 +11,7 @@ import {
   SelectValue,
 } from "../ui/select";
 import { FormDialog } from "../ui/form-dialog";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "../ui/field";
+import { Field, FieldGroup, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 
@@ -86,12 +87,6 @@ function responsesUrlLabel(providerKind: string): string {
   return providerKind === "azure"
     ? "Azure endpoint URL"
     : "Responses URL override";
-}
-
-function responsesUrlDescription(providerKind: string): string {
-  return providerKind === "azure"
-    ? "Required. Routes by URL: /openai/v1/responses, /openai/v1, or /anthropic/v1/messages."
-    : "Leave blank to use the provider default.";
 }
 
 function responsesUrlPlaceholder(
@@ -377,14 +372,16 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                     onChange={(e) => set({ id: e.target.value })}
                     placeholder="Auto-generated from name"
                   />
-                  <FieldDescription>
-                    Leave blank to auto-generate from the name.
-                  </FieldDescription>
                 </Field>
               )}
 
               <Field>
-                <FieldLabel>Kind</FieldLabel>
+                <div className="flex items-center gap-1">
+                  <FieldLabel>Kind</FieldLabel>
+                  {kindMeta?.description && (
+                    <FieldHint label="Kind">{kindMeta.description}</FieldHint>
+                  )}
+                </div>
                 <Select
                   value={form.kind}
                   onValueChange={(value) => set({ kind: value })}
@@ -407,9 +404,6 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                     ))}
                   </SelectContent>
                 </Select>
-                {kindMeta?.description && (
-                  <FieldDescription>{kindMeta.description}</FieldDescription>
-                )}
               </Field>
 
               {showAuthModePicker && (
@@ -443,7 +437,15 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
 
               {kindMeta?.supports_responses_url && (
                 <Field>
-                  <FieldLabel>{responsesUrlLabel(form.kind)}</FieldLabel>
+                  <div className="flex items-center gap-1">
+                    <FieldLabel>{responsesUrlLabel(form.kind)}</FieldLabel>
+                    {form.kind === "azure" && (
+                      <FieldHint label={responsesUrlLabel(form.kind)}>
+                        Requests follow the URL path: /openai/v1/responses,
+                        /openai/v1 or /anthropic/v1/messages.
+                      </FieldHint>
+                    )}
+                  </div>
                   <Input
                     name="responses-url"
                     data-settings-input=""
@@ -456,9 +458,6 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                     )}
                     required={form.kind === "azure"}
                   />
-                  <FieldDescription>
-                    {responsesUrlDescription(form.kind)}
-                  </FieldDescription>
                 </Field>
               )}
 
@@ -476,16 +475,19 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                       "https://api.example.com/v1"
                     }
                   />
-                  <FieldDescription>
-                    Leave blank to use the provider default.
-                  </FieldDescription>
                 </Field>
               )}
 
               {form.kind === "google_gcp" && (
                 <>
                   <Field>
-                    <FieldLabel>Google Cloud project</FieldLabel>
+                    <div className="flex items-center gap-1">
+                      <FieldLabel>Google Cloud project</FieldLabel>
+                      <FieldHint label="Google Cloud project">
+                        Required for Grok, Anthropic and DeepSeek on Vertex, and
+                        for Gemini with bearer or ADC credentials.
+                      </FieldHint>
+                    </div>
                     <Input
                       name="google-cloud-project"
                       data-settings-input=""
@@ -496,14 +498,16 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                       }
                       placeholder="my-gcp-project"
                     />
-                    <FieldDescription>
-                      Required for Vertex project endpoints such as Grok,
-                      Anthropic, DeepSeek, or bearer/ADC Gemini calls.
-                    </FieldDescription>
                   </Field>
 
                   <Field>
-                    <FieldLabel>Google Cloud location</FieldLabel>
+                    <div className="flex items-center gap-1">
+                      <FieldLabel>Google Cloud location</FieldLabel>
+                      <FieldHint label="Google Cloud location">
+                        Set a region such as us-central1 only when your model
+                        endpoint requires it.
+                      </FieldHint>
+                    </div>
                     <Input
                       name="google-cloud-location"
                       data-settings-input=""
@@ -514,11 +518,6 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                       }
                       placeholder="global"
                     />
-                    <FieldDescription>
-                      Leave blank to use global. Use a regional Vertex location
-                      such as us-central1 only when your model endpoint requires
-                      it.
-                    </FieldDescription>
                   </Field>
                 </>
               )}

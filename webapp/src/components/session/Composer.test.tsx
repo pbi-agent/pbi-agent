@@ -2387,7 +2387,7 @@ describe("Composer paste snippets", () => {
 
     const card = pasteCards()[0];
     expect(card).toHaveTextContent("first line of the log");
-    expect(card).toHaveTextContent(`${content.length} characters · 33 lines`);
+    expect(card).toHaveTextContent(`${content.length} characters, 33 lines`);
 
     await user.click(screen.getByRole("button", { name: "View pasted text" }));
     const dialog = await screen.findByRole("dialog", { name: "Pasted text" });

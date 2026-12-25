@@ -8,7 +8,7 @@ export function BranchIndicator({ branch, detachedHead }: {
   if (!branch && !detachedHead) return null;
   const Icon = branch ? GitBranch : GitCommitHorizontal;
   const description = branch ? `Current branch: ${branch}` : `Detached HEAD at ${detachedHead}`;
-  const label = branch || `Detached · ${detachedHead?.slice(0, 7)}`;
+  const label = branch || `Detached at ${detachedHead?.slice(0, 7)}`;
   const suffix = label.length > 20 ? label.slice(-8) : "";
 
   return (

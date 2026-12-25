@@ -321,7 +321,7 @@ describe("AppShell", () => {
 
     renderWithProviders(<AppShell />, { route: "/board" });
 
-    const workspaceLabel = await screen.findByText("Sandbox · ada/project");
+    const workspaceLabel = await screen.findByText("Sandbox: ada/project");
     const collapseButton = screen.getByRole("button", { name: "Collapse sidebar" });
     const header = collapseButton.closest('[data-sidebar-part="head"]') as HTMLElement;
     expect(header).toContainElement(workspaceLabel);

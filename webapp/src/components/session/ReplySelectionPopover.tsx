@@ -216,7 +216,10 @@ export function ReplySelectionPopover({
             rows={2}
           />
           <div className="flex items-center justify-end gap-1">
-            <span className="mr-auto min-w-0 flex-1 text-xs text-muted-foreground">Enter to add · Shift+Enter for newline</span>
+            <span className="mr-auto flex min-w-0 flex-1 flex-wrap gap-x-3 text-xs text-muted-foreground">
+              <span>Enter to add</span>
+              <span>Shift+Enter for newline</span>
+            </span>
             <Button type="button" size="sm" variant="ghost" onClick={cancel}>
               <XIcon data-icon="inline-start" aria-hidden="true" />
               Cancel

@@ -7,12 +7,12 @@ function queueLabel(item: QueuedFollowUp) {
   if (item.failed) return "Queued follow-up failed";
   if (item.kind === "background_result") {
     return item.auto_wake === false
-      ? `Background result · ${item.task_id ?? ""} · send to continue`
-      : `Background result · ${item.task_id ?? ""} · will wake session`;
+      ? `Background result ${item.task_id ?? ""} is ready. Send it to continue.`
+      : `Background result ${item.task_id ?? ""} will wake the session.`;
   }
   return item.delivery === "checkpoint"
-    ? "Queued follow-up · after next checkpoint"
-    : "Queued follow-up · after assistant finishes";
+    ? "Follow-up sends after next checkpoint"
+    : "Follow-up sends after assistant finishes";
 }
 
 export function ComposerQueue({ session, editor }: {
@@ -63,7 +63,7 @@ export function ComposerQueue({ session, editor }: {
                   ? (item.text.split("\n").find((line) => line.startsWith("command: ")) ?? "")
                   : item.text}
                 {imageCount > 0
-                  ? ` · ${imageCount} image${imageCount === 1 ? "" : "s"}`
+                  ? ` (${imageCount} image${imageCount === 1 ? "" : "s"})`
                   : ""}
               </span>
               {item.error ? (

@@ -100,10 +100,13 @@ Open **Dashboard** from the web UI header to inspect observability data. The das
 
 - Date-range filters.
 - Workspace/global scope toggle.
-- KPI cards for run totals, token usage, cost, duration, and errors.
+- Total tokens, estimated cost, runs, and errors for the selected period.
+- Token chart by model or token type, daily or cumulative.
 - Provider/model breakdown table.
 - All Runs table with status, provider, model, duration, cost, token counts, and errors.
 - Run detail modal with recorded request/tool events.
+
+The tab, scope, dates, filters, and chart options are kept in the page URL, so a view survives a refresh and can be bookmarked.
 
 ## Workspace vs global scope
 

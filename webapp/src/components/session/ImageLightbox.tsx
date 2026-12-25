@@ -74,7 +74,16 @@ export function ImageLightbox({
           <span className="block truncate pr-9" title={image.name}>{image.name}</span>
         </DialogTitle>
         <DialogDescription>
-          {count > 1 && `Image ${index + 1} of ${count} · ← → navigate · `}+/− zoom · 0 fit
+          <span className="flex flex-wrap gap-x-4">
+            {count > 1 && (
+              <>
+                <span>Image {index + 1} of {count}</span>
+                <span>← → navigate</span>
+              </>
+            )}
+            <span>+/− zoom</span>
+            <span>0 fit</span>
+          </span>
         </DialogDescription>
         <div ref={viewport} className="min-h-0 flex-1 overflow-auto overscroll-contain">
           <button

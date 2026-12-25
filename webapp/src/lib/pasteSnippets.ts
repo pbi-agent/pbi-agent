@@ -100,5 +100,5 @@ export function describePasteSnippet(content: string): PasteSnippetSummary {
 export function formatPasteSnippetSize({ characters, lines }: Pick<PasteSnippetSummary, "characters" | "lines">): string {
   const characterLabel = `${characters.toLocaleString("en-US")} ${characters === 1 ? "character" : "characters"}`;
   const lineLabel = `${lines.toLocaleString("en-US")} ${lines === 1 ? "line" : "lines"}`;
-  return `${characterLabel} · ${lineLabel}`;
+  return `${characterLabel}, ${lineLabel}`;
 }

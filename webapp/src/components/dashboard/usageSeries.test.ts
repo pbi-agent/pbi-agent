@@ -15,14 +15,10 @@ it("reserves token type colors even when more models need generated colors", () 
     errors: 0,
     models: models.map((model) => ({ model, tokens: 1 })),
   };
-  const { types, modelSegments } = usageSeries(
-    [day],
-    models,
-    date,
-    date,
-    false,
-    false,
+  const colors = [true, false].flatMap((byType) =>
+    usageSeries([day], models, date, date, byType, false).segments.map(
+      (segment) => segment.color,
+    ),
   );
-  const colors = [...types, ...modelSegments].map((segment) => segment.color);
   expect(new Set(colors).size).toBe(models.length + 3);
 });

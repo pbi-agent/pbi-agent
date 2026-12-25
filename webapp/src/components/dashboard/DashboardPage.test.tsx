@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchAllRuns,
@@ -14,6 +15,10 @@ vi.mock("../../api", () => ({
   fetchAllRuns: vi.fn(),
   fetchRunFilterValues: vi.fn(),
 }));
+
+function Search() {
+  return <output data-testid="search">{useLocation().search}</output>;
+}
 
 describe("Token usage dashboard", () => {
   beforeEach(() => {
@@ -74,22 +79,20 @@ describe("Token usage dashboard", () => {
     );
   });
 
-  it("includes idle days in the average and cumulative chart without double-counting cached tokens", async () => {
+  it("includes idle days in the cumulative chart without double-counting cached tokens", async () => {
     const user = userEvent.setup();
     renderWithProviders(<DashboardPage />);
-    expect(await screen.findByText("140")).toBeInTheDocument();
-    expect(
-      screen.getByText("Daily average").nextElementSibling,
-    ).toHaveTextContent("10");
+    expect((await screen.findByText("Total tokens")).nextElementSibling).toHaveTextContent("140");
+    expect(screen.getByText("Runs").nextElementSibling).toHaveTextContent("2");
     expect(screen.getAllByRole("button", { name: /: 0 tokens/ })).toHaveLength(
       12,
     );
     await user.click(screen.getByText("Cumulative"));
-    expect(screen.getByText("140 cumulative")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /: 140 tokens/ }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("140 cumulative tokens");
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByText("100 cumulative")).toBeInTheDocument();
-    expect(screen.getByText("0 tokens")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent("100 cumulative tokens"));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("This period: 0 tokens");
   });
 
   it("shows the hovered bar's exact model split, runs and cost", async () => {
@@ -101,7 +104,7 @@ describe("Token usage dashboard", () => {
     expect(tip).toHaveTextContent("UTC");
     expect(tip).toHaveTextContent("100 tokens");
     expect(tip).toHaveTextContent(/alpha\s*75\s*75%/);
-    expect(tip).toHaveTextContent("1 run · $2.00");
+    expect(tip).toHaveTextContent(/1 run\s*\$2\.00/);
     await user.unhover(bar);
     await waitFor(() =>
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument(),
@@ -117,7 +120,7 @@ describe("Token usage dashboard", () => {
     const tip = await screen.findByRole("tooltip");
     expect(tip).toHaveTextContent("140 cumulative tokens");
     expect(tip).toHaveTextContent(/Cache\s*40\s*28.6%/);
-    expect(tip).toHaveTextContent("This period: 40 tokens · 1 run · $1.00");
+    expect(tip).toHaveTextContent(/This period: 40 tokens\s*1 run\s*\$1\.00/);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
@@ -130,15 +133,15 @@ describe("Token usage dashboard", () => {
         name: /alpha: 75 \(75%\), beta: 25 \(25%\)/,
       }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "Run activity" }),
-    ).toHaveTextContent("2 runs per session");
+    expect(screen.getByRole("list", { name: "Tokens by model" })).toHaveTextContent(/alpha\s*75\s*53\.6%/);
     await user.click(screen.getByText("Token type"));
     expect(
       screen.getByRole("button", {
         name: /Uncached input: 50 \(50%\), Output: 10 \(10%\), Cache: 40 \(40%\)/,
       }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Tokens by type" })).toHaveTextContent(/Uncached input\s*80\s*57\.1%/);
+    expect(screen.getByText("Output includes 5 reasoning tokens.")).toBeInTheDocument();
     await user.click(screen.getByText("Cumulative"));
     expect(
       screen.getByRole("button", {
@@ -150,7 +153,7 @@ describe("Token usage dashboard", () => {
   it("filters both views and clears the shared selections", async () => {
     const user = userEvent.setup();
     renderWithProviders(<DashboardPage />);
-    await screen.findByText("Token mix");
+    await screen.findByText("Total tokens");
     await user.click(screen.getByText("Token type"));
     for (const [key, value] of [
       ["Provider", "openai"],
@@ -199,9 +202,44 @@ describe("Token usage dashboard", () => {
     expect(fetchRunFilterValues).toHaveBeenCalledWith(filters);
   });
 
+  it("restores the whole view from the URL", async () => {
+    renderWithProviders(<DashboardPage />, {
+      route: "/dashboard?tab=data&scope=global&start=2026-01-01&end=2026-01-31&provider=openai&status=completed",
+    });
+    expect(await screen.findByText("All Runs")).toBeInTheDocument();
+    expect(fetchDashboardStats).toHaveBeenCalledWith({
+      start_date: "2026-01-01",
+      end_date: "2026-01-31T23:59:59Z",
+      scope: "global",
+      provider: "openai",
+      model: undefined,
+      status: "completed",
+    });
+    expect(screen.getByRole("radio", { name: "Global" })).toBeChecked();
+  });
+
+  it("writes changes to the URL and leaves defaults out", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<><DashboardPage /><Search /></>, { route: "/dashboard" });
+    await user.click(await screen.findByText("Token type"));
+    await user.click(screen.getByText("Cumulative"));
+    await user.click(screen.getByText("Global"));
+    expect(screen.getByTestId("search")).toHaveTextContent("?stack=type&mode=cumulative&scope=global");
+    await user.click(screen.getByText("Workspace"));
+    await user.click(await screen.findByText("Model"));
+    await user.click(screen.getByText("Daily"));
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+  });
+
+  it("rejects an invalid date from the URL without requesting stats", () => {
+    renderWithProviders(<DashboardPage />, { route: "/dashboard?start=not-a-date" });
+    expect(screen.getByRole("alert")).toHaveTextContent("valid date range");
+    expect(fetchDashboardStats).not.toHaveBeenCalled();
+  });
+
   it("does not request unbounded stats when a date is cleared", async () => {
     renderWithProviders(<DashboardPage />);
-    await screen.findByText("Token mix");
+    await screen.findByText("Total tokens");
     fireEvent.change(screen.getByLabelText("Start date"), {
       target: { value: "" },
     });

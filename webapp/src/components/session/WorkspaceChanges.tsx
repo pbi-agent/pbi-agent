@@ -34,7 +34,7 @@ export function WorkspaceChanges({ files, onReview }: {
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button type="button" size="xs" variant="ghost">
-            <FilesIcon data-icon="inline-start" />Workspace changes · {files.length}<ChevronUpIcon data-icon="inline-end" />
+            <FilesIcon data-icon="inline-start" />Workspace changes ({files.length})<ChevronUpIcon data-icon="inline-end" />
           </Button>
         </PopoverTrigger>
         <PopoverContent side="top" align="start" collisionPadding={12} aria-label="Workspace changes"

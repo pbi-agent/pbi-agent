@@ -24,6 +24,7 @@ type SettingsDialogStore = {
   userProfileDraft: Draft;
   setUserProfileDraft: (draft: Draft | ((current: Draft) => Draft)) => void;
   requested: boolean;
+  /** Last opened tab. The Settings URL (`?tab=`) wins while Settings is open. */
   activeTab: SettingsTabId;
   /** Set until the Personal memory panel has scrolled itself into view. */
   memoryRequested: boolean;
@@ -48,3 +49,7 @@ export const useSettingsDialog = create<SettingsDialogStore>((set) => ({
   setActiveTab: (activeTab) => set({ activeTab, memoryRequested: false }),
   clearRequest: () => set({ requested: false }),
 }));
+
+export function settingsUrl(tab: SettingsTabId) {
+  return `/settings?tab=${tab}`;
+}

@@ -11,7 +11,7 @@ export function RecordingCard({ recording }: { recording: BrowserRecording }) {
       <CardHeader>
         <CardTitle>{recording.title}</CardTitle>
         <CardDescription>
-          Browser recording · {recording.steps} step{recording.steps === 1 ? "" : "s"}
+          Browser recording, {recording.steps} step{recording.steps === 1 ? "" : "s"}
         </CardDescription>
         <CardAction>
           <div className="flex gap-2">

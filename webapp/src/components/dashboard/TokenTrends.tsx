@@ -1,11 +1,11 @@
 import { type CSSProperties, useState } from "react";
-import type { DailyBucket, DashboardStatsPayload } from "../../types";
+import type { DashboardStatsPayload } from "../../types";
+import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 
-import { DAY, usageSeries, type Segment } from "./usageSeries";
-import { ActivityCards } from "./ActivityCards";
+import { DAY, usageSeries } from "./usageSeries";
 const percent = (value: number, total: number) =>
   total
     ? `${((100 * value) / total).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`
@@ -36,7 +36,8 @@ function UsageChart({
   setMode,
   byType,
   setByType,
-}: ReturnType<typeof usageSeries> & ChartControls) {
+  reasoningTokens,
+}: ReturnType<typeof usageSeries> & ChartControls & { reasoningTokens: number }) {
   const [selected, setSelected] = useState<number | null>(null);
   const peak = Math.max(...bars.map((bar) => bar[mode]));
   const unit = Math.max(1, 10 ** Math.floor(Math.log10(peak / 4)));
@@ -46,7 +47,7 @@ function UsageChart({
     (mode === "cumulative"
       ? bars.length - 1
       : bars.findIndex((bar) => bar[mode] === peak));
-  const point = bars[active];
+  const total = segments.reduce((sum, seg) => sum + seg.tokens, 0);
   const formatter =
     bars[bars.length - 1].to - bars[0].from >= 365 * DAY
       ? new Intl.DateTimeFormat(undefined, {
@@ -56,7 +57,7 @@ function UsageChart({
           timeZone: "UTC",
         })
       : date;
-  const label = (bar: typeof point) =>
+  const label = (bar: (typeof bars)[number]) =>
     bar.from === bar.to
       ? formatter.format(bar.from)
       : formatter.formatRange(bar.from, bar.to);
@@ -96,7 +97,7 @@ function UsageChart({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="relative mt-3 mb-8 ml-12 h-52 @2xl:h-64">
+        <div className="relative mt-3 mb-10 ml-12 h-52 @2xl:h-64">
           {[0, 1, 2, 3, 4].map((tick) => (
             <div
               key={tick}
@@ -113,7 +114,7 @@ function UsageChart({
             onPointerLeave={() => setSelected(null)}
           >
             {bars.map((bar, i) => (
-              <Tooltip key={bar.from} disableHoverableContent>
+              <Tooltip key={bar.from} disableHoverableContent open={i === selected}>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
@@ -133,12 +134,12 @@ function UsageChart({
                         )?.focus();
                     }}
                     onPointerEnter={() => setSelected(i)}
-                    onClick={() => setSelected(i)}
+                    onClick={() => setSelected(i)} // Tap shows the tooltip on touch screens.
                     onFocus={() => setSelected(i)}
                     onBlur={() => setSelected(null)}
                   >
                     <span
-                      className={`h-(--bar-height) w-2/3 max-w-16 ${bar[mode] ? "min-h-0.5" : ""} flex flex-col-reverse overflow-hidden rounded-t-sm ${i === active ? "ring-2 ring-foreground/30 ring-offset-1 ring-offset-card" : "opacity-80"}`}
+                      className={`h-(--bar-height) w-2/3 max-w-16 ${bar[mode] ? "min-h-0.5" : ""} flex flex-col-reverse overflow-hidden rounded-t-sm ${i === selected ? "ring-2 ring-foreground/30 ring-offset-1 ring-offset-card" : ""}`}
                       style={
                         {
                           "--bar-height": `${(100 * bar[mode]) / ceiling}%`,
@@ -162,7 +163,7 @@ function UsageChart({
                     </span>
                   </button>
                 </TooltipTrigger>
-                <TooltipContent sideOffset={6}>
+                <TooltipContent sideOffset={6} onEscapeKeyDown={() => setSelected(null)}>
                   <div className="flex max-h-(--radix-tooltip-content-available-height) min-w-0 flex-col gap-2 overflow-y-auto text-left tabular-nums">
                     <div className="flex flex-wrap justify-between gap-x-4">
                       <span>{label(bar)} UTC</span>
@@ -195,11 +196,14 @@ function UsageChart({
                         )}
                       </div>
                     )}
-                    <div className="border-t pt-1 text-muted-foreground">
-                      {mode === "cumulative" &&
-                        `This period: ${bar.tokens.toLocaleString()} tokens · `}
-                      {bar.runs.toLocaleString()}{" "}
-                      {bar.runs === 1 ? "run" : "runs"} · {money(bar.cost)}
+                    <div className="flex flex-wrap justify-between gap-x-4 border-t pt-1 text-muted-foreground">
+                      {mode === "cumulative" && (
+                        <span>This period: {bar.tokens.toLocaleString()} tokens</span>
+                      )}
+                      <span>
+                        {bar.runs.toLocaleString()} {bar.runs === 1 ? "run" : "runs"}
+                      </span>
+                      <span>{money(bar.cost)}</span>
                     </div>
                   </div>
                 </TooltipContent>
@@ -227,90 +231,37 @@ function UsageChart({
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3 text-muted-foreground tabular-nums">
-          <span className="flex items-center gap-2">{label(point)}</span>
-          <strong className="text-foreground">
-            {point.tokens.toLocaleString()} tokens
-          </strong>
-          <span>{point.runs} runs</span>
-          <span>{money(point.cost)}</span>
-          {mode === "cumulative" && (
-            <span>{point.cumulative.toLocaleString()} cumulative</span>
-          )}
-        </div>
-        <div
-          className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs"
-          aria-label="Stack breakdown"
+        <ul
+          className="flex flex-wrap gap-x-6 gap-y-2 text-sm"
+          aria-label={byType ? "Tokens by type" : "Tokens by model"}
         >
-          {segments.map((seg, j) => (
-            <span key={j} className="flex min-w-0 items-center gap-1.5">
+          {segments.map((seg) => (
+            <li key={seg.name} className="flex min-w-0 items-center gap-2">
               <span
+                aria-hidden="true"
                 className="size-2.5 shrink-0 rounded-sm bg-(--segment)"
                 style={{ "--segment": seg.color } as CSSProperties}
               />
               <span className="truncate" title={seg.name}>
                 {seg.name}
               </span>
+              <span>{compact.format(seg.tokens)}</span>
               <span className="text-muted-foreground">
-                {compact.format(point.parts[j])} ·{" "}
-                {percent(point.parts[j], point[mode])}
+                {percent(seg.tokens, total)}
               </span>
-            </span>
+            </li>
           ))}
-        </div>
+        </ul>
+        {byType && reasoningTokens > 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Output includes {reasoningTokens.toLocaleString()} reasoning tokens.
+          </p>
+        )}
       </CardContent>
     </Card>
   );
 }
 
-function Distribution({
-  title,
-  note,
-  items,
-  total,
-}: {
-  title: string;
-  note?: string;
-  items: Segment[];
-  total: number;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-3">
-          {items.map(({ name, color, tokens }, index) => (
-            <div key={index}>
-              <div className="mb-1 flex items-center gap-2">
-                <span className="truncate" title={name}>
-                  {name}
-                </span>
-                <span className="ml-auto">{tokens.toLocaleString()}</span>
-                <span className="w-14 shrink-0 text-right text-xs text-muted-foreground">
-                  {percent(tokens, total)}
-                </span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full w-(--share) rounded-full bg-(--segment)"
-                  style={
-                    {
-                      "--segment": color,
-                      "--share": `${(100 * tokens) / total}%`,
-                    } as CSSProperties
-                  }
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-        {note && <p className="mt-3 text-xs text-muted-foreground">{note}</p>}
-      </CardContent>
-    </Card>
-  );
-}
 type Props = ChartControls & {
   models: string[];
   stats: DashboardStatsPayload;
@@ -337,54 +288,31 @@ export function TokenTrends({
     mode === "cumulative",
   );
   const total = o.total_input_tokens + o.total_output_tokens;
-  const peak = daily.reduce<DailyBucket | undefined>(
-    (best, row) => (!best || row.tokens > best.tokens ? row : best),
-    undefined,
-  );
   const summaries = [
-    ["Total tokens", compact.format(total)],
-    ["Daily average", compact.format(total / data.days)],
-    [
-      "Peak day",
-      peak?.tokens
-        ? `${compact.format(peak.tokens)} · ${date.format(Date.parse(peak.date))}`
-        : "—",
-    ],
-    ["Estimated cost", money(o.total_cost)],
+    { name: "Total tokens", value: compact.format(total) },
+    { name: "Estimated cost", value: money(o.total_cost) },
+    { name: "Runs", value: o.total_runs.toLocaleString() },
+    { name: "Errors", value: o.total_errors.toLocaleString(), alert: o.total_errors > 0 },
   ];
   return (
     <div className="flex flex-col gap-5 tabular-nums">
       <dl className="grid grid-cols-2 gap-4 @2xl:grid-cols-4">
-        {summaries.map(([name, value]) => (
+        {summaries.map(({ name, value, alert }) => (
           <div key={name}>
             <dt className="text-muted-foreground">{name}</dt>
-            <dd className="mt-1 text-xl font-semibold tracking-tight @3xl:text-2xl">
+            <dd className={cn("mt-1 text-xl font-semibold tracking-tight @3xl:text-2xl", alert && "text-destructive")}>
               {value}
             </dd>
           </div>
         ))}
       </dl>
-      {total && peak?.tokens ? (
-        <>
-          <UsageChart
-            key={`${start}:${end}`}
-            {...data}
-            {...{ mode, setMode, byType, setByType }}
-          />
-          <div className="grid gap-5 @2xl:grid-cols-2">
-            <Distribution
-              note={`Input: ${o.total_input_tokens.toLocaleString()} including cache · Reasoning: ${o.total_reasoning_tokens.toLocaleString()} in output`}
-              title="Token mix"
-              items={data.types}
-              total={total}
-            />
-            <Distribution
-              title="Top models by tokens"
-              items={data.modelSegments.slice(0, 5)}
-              total={total}
-            />
-          </div>
-        </>
+      {total && daily.some((day) => day.tokens > 0) ? (
+        <UsageChart
+          key={`${start}:${end}`}
+          {...data}
+          {...{ mode, setMode, byType, setByType }}
+          reasoningTokens={o.total_reasoning_tokens}
+        />
       ) : (
         <Card>
           <CardContent>
@@ -395,7 +323,6 @@ export function TokenTrends({
           </CardContent>
         </Card>
       )}
-      <ActivityCards overview={o} />
     </div>
   );
 }

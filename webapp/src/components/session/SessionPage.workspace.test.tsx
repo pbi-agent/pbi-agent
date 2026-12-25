@@ -89,11 +89,11 @@ describe("SessionPage", () => {
     expect(await header.findByLabelText("Current branch: feature/chat")).toBeInTheDocument();
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: true, git_detached_head: "abc1234567" });
     await act(async () => { await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] }); });
-    expect(await header.findByText("Detached · abc1234")).toBeInTheDocument();
+    expect(await header.findByText("Detached at abc1234")).toBeInTheDocument();
     expect(screen.queryAllByText("feature/chat")).toHaveLength(0);
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: false });
     await act(async () => { await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] }); });
-    await waitFor(() => expect(screen.queryAllByText("Detached · abc1234")).toHaveLength(0));
+    await waitFor(() => expect(screen.queryAllByText("Detached at abc1234")).toHaveLength(0));
   });
 
   it("updates the Todo dot on tree refreshes while the explorer stays closed", async () => {

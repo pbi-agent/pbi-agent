@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon, ChartColumnIcon, TableIcon } from "lucide-react";
 import { fetchDashboardStats, fetchRunFilterValues } from "../../api";
@@ -32,14 +32,54 @@ function recent(days: number) {
   return { start: now.toISOString().slice(0, 10), end };
 }
 
+const DEFAULT_DAYS = 14;
+
+function isDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+}
+
+type DashboardParam = "tab" | "scope" | "start" | "end" | "provider" | "model" | "status" | "mode" | "stack";
+
+/** The view lives in the URL so it survives a refresh and can be shared. Defaults are left out. */
+function useDashboardView() {
+  const [params, setParams] = useSearchParams();
+  const range = recent(DEFAULT_DAYS);
+  const filters: RunFilters = {
+    provider: params.get("provider") ?? undefined,
+    model: params.get("model") ?? undefined,
+    status: params.get("status") ?? undefined,
+  };
+
+  function update(changes: Partial<Record<DashboardParam, string | null>>) {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value === null) next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    }, { replace: true });
+  }
+
+  return {
+    view: {
+      tab: params.get("tab") === "data" ? "data" : "trends",
+      scope: params.get("scope") === "global" ? "global" as const : "workspace" as const,
+      start: params.get("start") ?? range.start,
+      end: params.get("end") ?? range.end,
+      mode: params.get("mode") === "cumulative" ? "cumulative" as const : "tokens" as const,
+      byType: params.get("stack") === "type",
+      filters,
+    },
+    update,
+  };
+}
+
 export function DashboardPage() {
-  const [{ start, end }, setRange] = useState(() => recent(14));
-  const [scope, setScope] = useState<"workspace" | "global">("workspace");
-  const valid = start.length === 10 && end.length === 10 && start <= end;
+  const { view, update } = useDashboardView();
+  const { start, end, scope, byType, mode, filters } = view;
+  const valid = isDate(start) && isDate(end) && start <= end;
   const endDate = `${end}T23:59:59Z`;
-  const [byType, setByType] = useState(false);
-  const [mode, setMode] = useState<"tokens" | "cumulative">("tokens");
-  const [filters, setFilters] = useState<RunFilters>({});
   const range = { start_date: start, end_date: endDate, scope };
   const options = useQuery({
     queryKey: ["dashboard-run-filter-values", range],
@@ -57,7 +97,8 @@ export function DashboardPage() {
   return (
     <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
       <Tabs
-        defaultValue="trends"
+        value={view.tab}
+        onValueChange={(tab) => update({ tab: tab === "data" ? tab : null })}
         className="@container mx-auto w-full max-w-6xl"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -69,7 +110,7 @@ export function DashboardPage() {
             aria-label="Scope"
             value={scope}
             onValueChange={(value) => {
-              if (value === "workspace" || value === "global") setScope(value);
+              if (value) update({ scope: value === "global" ? value : null });
             }}
           >
             <ToggleGroupItem value="workspace">Workspace</ToggleGroupItem>
@@ -98,7 +139,7 @@ export function DashboardPage() {
                     variant={active ? "secondary" : "ghost"}
                     size="sm"
                     aria-pressed={active}
-                    onClick={() => setRange(preset)}
+                    onClick={() => update(days === DEFAULT_DAYS ? { start: null, end: null } : preset)}
                   >
                     {days}D
                   </Button>
@@ -112,7 +153,7 @@ export function DashboardPage() {
                 type="date"
                 aria-label="Start date"
                 value={start}
-                onChange={(e) => setRange({ start: e.target.value, end })}
+                onChange={(e) => update({ start: e.target.value, end })}
               />
               <span>to</span>
               <Input
@@ -120,7 +161,7 @@ export function DashboardPage() {
                 type="date"
                 aria-label="End date"
                 value={end}
-                onChange={(e) => setRange({ start, end: e.target.value })}
+                onChange={(e) => update({ start, end: e.target.value })}
               />
             </div>
             <span className="hidden @xl:inline">UTC</span>
@@ -151,12 +192,7 @@ export function DashboardPage() {
                   <Select
                     key={key}
                     value={toSelectValue(selected)}
-                    onValueChange={(value) =>
-                      setFilters({
-                        ...filters,
-                        [key]: fromSelectValue(value) || undefined,
-                      })
-                    }
+                    onValueChange={(value) => update({ [key]: fromSelectValue(value) || null })}
                   >
                     <SelectTrigger
                       size="sm"
@@ -182,7 +218,7 @@ export function DashboardPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setFilters({})}
+                  onClick={() => update({ provider: null, model: null, status: null })}
                 >
                   Clear filters
                 </Button>
@@ -203,7 +239,10 @@ export function DashboardPage() {
               {stats.isLoading && <Skeleton role="status" aria-label="Loading trends" className="h-80 w-full" />}
               {stats.data && (
                 <TokenTrends
-                  {...{ mode, setMode, byType, setByType }}
+                  mode={mode}
+                  setMode={(next) => update({ mode: next === "cumulative" ? next : null })}
+                  byType={byType}
+                  setByType={(next) => update({ stack: next ? "type" : null })}
                   models={options.data?.models ?? []}
                   stats={stats.data}
                   start={start}

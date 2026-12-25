@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { MaintenanceConfig } from "../../types";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "../ui/field";
+import { Field, FieldGroup, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
 import { SettingsNote, SettingsPanel, SettingsSection } from "./settings-layout";
 
@@ -41,17 +41,13 @@ export function MaintenanceSettingsSection({
   return (
     <SettingsSection>
       <SettingsNote>
-        Daily startup maintenance purges old sessions, logs, transient web state, and unreferenced web uploads.
+        Sessions, logs, temporary web data and unused uploads older than the retention period are
+        deleted at the first startup of each UTC day.
       </SettingsNote>
-      <SettingsPanel title="Maintenance" description="Retention and cleanup policy">
+      <SettingsPanel title="Maintenance">
         <FieldGroup>
           <Field>
-            <FieldContent>
-              <FieldLabel htmlFor="maintenance-retention-days">Retention days</FieldLabel>
-              <FieldDescription>
-                Data older than this many days is removed during the first startup each UTC day.
-              </FieldDescription>
-            </FieldContent>
+            <FieldLabel htmlFor="maintenance-retention-days">Retention days</FieldLabel>
             <Input
               id="maintenance-retention-days"
               type="number"

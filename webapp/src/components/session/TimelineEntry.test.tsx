@@ -496,7 +496,7 @@ it("renders pasted_text blocks of a user message as snippet cards instead of raw
   const cards = screen.getAllByTestId("paste-snippet-card");
   expect(cards).toHaveLength(2);
   expect(cards[0]).toHaveTextContent("Traceback (most recent call last):");
-  expect(cards[0]).toHaveTextContent(`${pasted.length} characters · 3 lines`);
+  expect(cards[0]).toHaveTextContent(`${pasted.length} characters, 3 lines`);
   expect(screen.queryByRole("button", { name: "Remove pasted text" })).not.toBeInTheDocument();
   expect(container.querySelector("[data-user-text]")).toHaveTextContent(/^Why does this fail\?$/);
   expect(container.textContent).not.toContain("<pasted_text");

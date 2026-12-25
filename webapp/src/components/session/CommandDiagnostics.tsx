@@ -23,7 +23,7 @@ export function CommandDiagnostics({ output, cwd = ".", failed }: { output: stri
           </div>
           {tests.suites.length > 0 && (
             <details className="text-muted-foreground">
-              <summary className="cursor-pointer py-1">Test files · {tests.suites.length}</summary>
+              <summary className="cursor-pointer py-1">Test files ({tests.suites.length})</summary>
               <ul className="max-h-48 overflow-auto font-mono wrap-anywhere">
                 {tests.suites.map(row => <li key={row}>{row}</li>)}
               </ul>
@@ -39,7 +39,7 @@ export function CommandDiagnostics({ output, cwd = ".", failed }: { output: stri
       {frames.length > 0 && (
         <details className="group/frames">
           <summary className="flex cursor-pointer list-none items-center gap-2">
-            <ListTreeIcon aria-hidden="true" className="size-4" />Stack trace · {frames.length}
+            <ListTreeIcon aria-hidden="true" className="size-4" />Stack trace ({frames.length})
             <ChevronRightIcon className="size-3 transition-transform group-open/frames:rotate-90" />
           </summary>
           <ol className="mt-1 max-h-48 overflow-auto font-mono wrap-anywhere">

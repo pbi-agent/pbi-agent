@@ -2,17 +2,11 @@ import { useState } from "react";
 import { CheckIcon, MonitorIcon, MoonStarIcon, PaletteIcon, SunIcon } from "lucide-react";
 import { getPasteSnippetLimit, setPasteSnippetLimit } from "../../lib/pasteSnippets";
 import { themeOptions, useTheme, type AppTheme } from "../ThemeProvider";
+import { FieldHint } from "../shared/FieldHint";
 import { SettingsPanel, SettingsSection } from "./settings-layout";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "../ui/field";
+import { Field, FieldGroup, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
-
-const themeDescriptions: Record<AppTheme, string> = {
-  system: "Follow the browser or operating system preference.",
-  prism: "The default high-contrast prism palette.",
-  light: "A bright theme for daytime work.",
-  dark: "A dim theme for low-light environments.",
-};
 
 const themeIcons = {
   system: MonitorIcon,
@@ -52,31 +46,26 @@ export function AppearanceSettingsSection() {
                 data-theme-option={option.value}
                 aria-label={`${option.label} theme`}
               >
-                <span className="flex w-full flex-col items-start gap-1 py-2 text-left">
-                  <span className="flex w-full items-center gap-2 font-medium">
-                    <Icon data-icon="inline-start" aria-hidden="true" />
-                    <span className="flex-1">{option.label}</span>
-                    {selected && <CheckIcon aria-hidden="true" />}
-                  </span>
-                  <span className="text-xs font-normal whitespace-normal text-muted-foreground">
-                    {themeDescriptions[option.value]}
-                  </span>
+                <span className="flex w-full items-center gap-2 py-2 text-left font-medium">
+                  <Icon data-icon="inline-start" aria-hidden="true" />
+                  <span className="flex-1">{option.label}</span>
+                  {selected && <CheckIcon aria-hidden="true" />}
                 </span>
               </ToggleGroupItem>
             );
           })}
         </ToggleGroup>
       </SettingsPanel>
-      <SettingsPanel title="Chat input" description="Browser preferences for the chat composer.">
+      <SettingsPanel title="Chat input" description="Saved in this browser.">
         <FieldGroup>
           <Field>
-            <FieldContent>
+            <div className="flex items-center gap-1">
               <FieldLabel htmlFor="paste-snippet-limit">Paste snippet limit</FieldLabel>
-              <FieldDescription>
-                Text pasted into the chat input that is longer than this many characters becomes a snippet card.
-                Default 100. Set 0 to turn it off. Stored in this browser.
-              </FieldDescription>
-            </FieldContent>
+              <FieldHint label="Paste snippet limit">
+                Pasted text longer than this many characters becomes a snippet card. The default is 100; 0 turns
+                snippets off.
+              </FieldHint>
+            </div>
             <Input
               id="paste-snippet-limit"
               type="number"

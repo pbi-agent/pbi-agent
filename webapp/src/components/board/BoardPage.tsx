@@ -85,6 +85,48 @@ function isMissingRunnableStageError(error: unknown): error is ApiError {
     && error.message.includes("Backlog tasks require a runnable board stage");
 }
 
+/** An empty board shows its own Add Task button instead of the one here. */
+function BoardHeader({ onEditStages, onAddTask, empty }: {
+  onEditStages: () => void;
+  onAddTask: () => void;
+  empty: boolean;
+}) {
+  return (
+    <div className="flex min-h-20 shrink-0 flex-col items-stretch justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
+      <h2 className="font-heading text-lg font-medium">Kanban</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+        <Button type="button" variant="ghost" size="sm" onClick={onEditStages}>
+          <Settings2Icon data-icon="inline-start" />
+          Edit Stages
+        </Button>
+        {!empty && (
+          <Button type="button" variant="ghost" size="sm" onClick={onAddTask}>
+            <PlusIcon data-icon="inline-start" />
+            Add Task
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmptyBoard({ onAddTask }: { onAddTask: () => void }) {
+  return (
+    <div className="flex flex-1 items-center justify-center p-6">
+      <EmptyState
+        title="No tasks yet"
+        description="Write a prompt as a task, then run it and follow it through each stage."
+        action={
+          <Button type="button" onClick={onAddTask}>
+            <PlusIcon data-icon="inline-start" />
+            Add Task
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
 export function BoardPage() {
   const client = useQueryClient();
   const tasksQuery = useQuery({ queryKey: ["tasks"], queryFn: fetchTasks });
@@ -387,31 +429,11 @@ export function BoardPage() {
 
   return (
     <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-20 shrink-0 flex-col items-stretch justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-heading text-lg font-medium">Kanban</h2>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => openBoardEditor(false)}
-          >
-            <Settings2Icon data-icon="inline-start" />
-            Edit Stages
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={openNewTask}
-          >
-            <PlusIcon data-icon="inline-start" />
-            Add Task
-          </Button>
-        </div>
-      </div>
+      <BoardHeader
+        onEditStages={() => openBoardEditor(false)}
+        onAddTask={openNewTask}
+        empty={tasks.length === 0}
+      />
 
       <Separator />
 
@@ -423,17 +445,7 @@ export function BoardPage() {
       ) : null}
 
       {tasks.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center p-6">
-        <EmptyState
-          title="No tasks yet"
-          action={
-            <Button type="button" onClick={openNewTask}>
-              <PlusIcon data-icon="inline-start" />
-              Add Task
-            </Button>
-          }
-        />
-        </div>
+        <EmptyBoard onAddTask={openNewTask} />
       ) : (
         <DndContext
           collisionDetection={closestCenter}

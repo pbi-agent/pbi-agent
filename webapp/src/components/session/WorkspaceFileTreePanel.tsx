@@ -106,8 +106,8 @@ export function WorkspaceFileTreePanel({
           <h2 className="truncate text-sm font-semibold">Files</h2>
           <p className="truncate text-xs text-muted-foreground">
             {treeQuery.data?.file_count ?? 0} files
-            {treeQuery.data?.truncated ? " · truncated" : ""}
-            {treeQuery.data?.is_stale ? " · refreshing" : ""}
+            {treeQuery.data?.truncated ? " (list truncated)" : ""}
+            {treeQuery.data?.is_stale ? ", refreshing" : ""}
           </p>
         </div>
         <SidebarSearchField

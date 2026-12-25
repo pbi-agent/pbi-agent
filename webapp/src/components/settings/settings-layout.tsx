@@ -1,5 +1,7 @@
 import type * as React from "react";
+import { PlusIcon } from "lucide-react";
 import { Alert, AlertDescription } from "../ui/alert";
+import { Button } from "../ui/button";
 import {
   Card,
   CardAction,
@@ -53,6 +55,20 @@ export function SettingsNote({ children }: { children: React.ReactNode }) {
     <Alert>
       <AlertDescription>{children}</AlertDescription>
     </Alert>
+  );
+}
+
+/** Add action for a list panel: in the header, or as the main button of its empty state. */
+export function SettingsAddButton({ empty, onClick, children }: {
+  empty: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button type="button" variant={empty ? "default" : "ghost"} size={empty ? "default" : "sm"} onClick={onClick}>
+      <PlusIcon data-icon="inline-start" />
+      {children}
+    </Button>
   );
 }
 

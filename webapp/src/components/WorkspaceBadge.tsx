@@ -35,7 +35,7 @@ export function WorkspaceBadge({
     ? workspaceDisplayPath.split(/[/\\]/).filter(Boolean).slice(-2).join("/")
     : null;
   const workspaceBadgeLabel = bootstrap?.is_sandbox && folderLabel
-    ? `Sandbox · ${folderLabel}`
+    ? `Sandbox: ${folderLabel}`
     : folderLabel;
 
   if (!workspaceBadgeLabel) return null;

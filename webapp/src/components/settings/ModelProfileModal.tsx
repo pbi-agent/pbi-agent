@@ -8,6 +8,7 @@ import type {
   ProviderView,
 } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/selectValues";
+import { FieldHint } from "../shared/FieldHint";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { FormDialog } from "../ui/form-dialog";
@@ -617,11 +618,6 @@ export function ModelProfileModal({
     set(updates);
   }
 
-  const modelFieldHint =
-    selectedProvider?.kind === "azure"
-      ? "Enter your Azure deployment name. Model discovery is not available for Azure — use a custom value."
-      : null;
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setIsPending(true);
@@ -702,9 +698,6 @@ export function ModelProfileModal({
                     onChange={(e) => set({ id: e.target.value })}
                     placeholder="Auto-generated from name"
                   />
-                  <FieldDescription>
-                    Leave blank to auto-generate from the name.
-                  </FieldDescription>
                 </Field>
               )}
 
@@ -743,7 +736,11 @@ export function ModelProfileModal({
                     label="Model"
                     name="model"
                     value={form.model}
-                    placeholder={kindMeta?.default_model ?? "provider default"}
+                    placeholder={
+                      selectedProvider?.kind === "azure"
+                        ? "Azure deployment name"
+                        : (kindMeta?.default_model ?? "Provider default")
+                    }
                     mode={modelMode}
                     setMode={setModelMode}
                     options={modelOptions}
@@ -751,16 +748,13 @@ export function ModelProfileModal({
                     selectAvailable={discoveredModelsAvailable}
                     selectButtonLabel="Choose from provider"
                   />
-                  {modelFieldHint && (
-                    <FieldDescription>{modelFieldHint}</FieldDescription>
-                  )}
                 </Field>
                 <Field>
                   <SelectOrCustomValueControl
                     label="Sub-agent model"
                     name="sub-agent-model"
                     value={form.sub_agent_model}
-                    placeholder={form.model.trim() || "same as model"}
+                    placeholder={form.model.trim() || "Same as model"}
                     defaultOptionLabel="Profile main model"
                     mode={subAgentModelMode}
                     setMode={setSubAgentModelMode}
@@ -769,9 +763,6 @@ export function ModelProfileModal({
                     selectAvailable={discoveredModelsAvailable}
                     selectButtonLabel="Choose from provider"
                   />
-                  <FieldDescription>
-                    Leave blank to use this profile&apos;s main model.
-                  </FieldDescription>
                 </Field>
               </div>
 
@@ -800,10 +791,6 @@ export function ModelProfileModal({
                     onChange={(value) => set({ reasoning_effort: value })}
                     selectButtonLabel="Choose suggested value"
                   />
-                  <FieldDescription>
-                    Uses values compatible with the selected main and sub-agent
-                    models, with generic suggestions as a fallback.
-                  </FieldDescription>
                 </Field>
                 <Field>
                   <FieldLabel>Max tokens</FieldLabel>
@@ -821,7 +808,12 @@ export function ModelProfileModal({
 
               {reasoningModeAvailable && (
                 <Field>
-                  <FieldLabel>Reasoning mode</FieldLabel>
+                  <div className="flex items-center gap-1">
+                    <FieldLabel>Reasoning mode</FieldLabel>
+                    <FieldHint label="Reasoning mode">
+                      Pro can take longer and use more tokens.
+                    </FieldHint>
+                  </div>
                   <Select
                     value={toSelectValue(form.reasoning_mode)}
                     onValueChange={(value) =>
@@ -845,10 +837,6 @@ export function ModelProfileModal({
                       ))}
                     </SelectContent>
                   </Select>
-                  <FieldDescription>
-                    GPT-5.6 supports standard and pro mode. Pro can use more
-                    model work, latency, and tokens.
-                  </FieldDescription>
                 </Field>
               )}
 
@@ -882,11 +870,12 @@ export function ModelProfileModal({
               )}
 
               <FieldSet>
-                <FieldLegend>Tool visibility</FieldLegend>
-                <FieldDescription>
-                  Select built-in tools ({form.allowed_tools.length} enabled).
-                  Clear all to disable built-ins. MCP tools are separate.
-                </FieldDescription>
+                <div className="flex items-center gap-1">
+                  <FieldLegend className="mb-0">Tool visibility</FieldLegend>
+                  <FieldHint label="Tool visibility">
+                    Built-in tools the agent can use. MCP tools are set up separately.
+                  </FieldHint>
+                </div>
                 <FieldGroup>
                   {TOOL_VISIBILITY_OPTIONS.map((tool) => (
                     <Field key={tool.id} orientation="horizontal">
@@ -936,7 +925,12 @@ export function ModelProfileModal({
               </div>
 
               <Field>
-                <FieldLabel>Compact threshold</FieldLabel>
+                <div className="flex items-center gap-1">
+                  <FieldLabel>Compact threshold</FieldLabel>
+                  <FieldHint label="Compact threshold">
+                    Token count at which older context is summarized.
+                  </FieldHint>
+                </div>
                 <Input
                   name="compact-threshold"
                   data-settings-input
@@ -944,12 +938,8 @@ export function ModelProfileModal({
                   min="0"
                   value={form.compact_threshold}
                   onChange={(e) => set({ compact_threshold: e.target.value })}
-                  placeholder="Default"
+                  placeholder="80% of the context window"
                 />
-                <FieldDescription>
-                  Token count at which context is compacted. Leave empty for
-                  80% of the model context window.
-                </FieldDescription>
               </Field>
             </FieldGroup>
     </FormDialog>

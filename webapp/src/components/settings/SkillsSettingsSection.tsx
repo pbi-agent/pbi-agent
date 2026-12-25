@@ -4,9 +4,8 @@ import {
   AlertCircleIcon,
   EyeIcon,
   FolderGit2Icon,
-  PlusIcon,
   SearchIcon,
-  SparklesIcon,
+  BookOpenIcon,
 } from "lucide-react";
 import {
   ApiError,
@@ -38,7 +37,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card";
-import { SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsAddButton, SettingsPanel, SettingsSection } from "./settings-layout";
 import {
   Dialog,
   DialogContent,
@@ -46,7 +45,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "../ui/field";
+import { Field, FieldGroup, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
 import { Skeleton } from "../ui/skeleton";
@@ -324,6 +323,12 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
   const sourceLabel = listing?.source ?? "Official catalog";
   const isBusy = loadingCandidates || installingSkill !== null;
 
+  const addButton = (
+    <SettingsAddButton empty={skills.length === 0} onClick={openAddDialog}>
+      Add Skill
+    </SettingsAddButton>
+  );
+
   return (
     <SettingsSection>
       <SettingsPanel
@@ -358,22 +363,15 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                 </Button>
               </div>
             ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={openAddDialog}
-            >
-              <PlusIcon data-icon="inline-start" />
-              Add Skill
-            </Button>
+            {skills.length > 0 && addButton}
           </>
         }
       >
         {skills.length === 0 ? (
           <EmptyState
             title="No project skills installed"
-            description="Add skills from the official catalog, GitHub, or a server-side local path."
+            description="Skills give the agent instructions for specific tasks."
+            action={addButton}
           />
         ) : (
           skills.map((skill) => (
@@ -398,8 +396,8 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
           <DialogHeader className="shrink-0">
             <DialogTitle>Add Project Skill</DialogTitle>
             <DialogDescription>
-              Browse the official catalog or provide a GitHub source, tree URL,
-              or server-side local path.
+              Browse the official catalog, or enter a GitHub repository, GitHub
+              URL or folder on the computer running pbi-agent.
             </DialogDescription>
           </DialogHeader>
 
@@ -437,10 +435,6 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                       Browse
                     </Button>
                   </div>
-                  <FieldDescription>
-                    Use owner/repo, a GitHub URL, a tree URL, or a path
-                    available to the web server.
-                  </FieldDescription>
                 </Field>
               </FieldGroup>
             </form>
@@ -544,7 +538,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
           title={previewSkill.name}
           path={previewSkill.path}
           content={previewSkill.instructions}
-          icon={SparklesIcon}
+          icon={BookOpenIcon}
           onClose={() => setPreviewSkill(null)}
         />
       ) : null}

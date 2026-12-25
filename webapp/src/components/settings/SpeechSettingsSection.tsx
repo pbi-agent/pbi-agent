@@ -11,7 +11,6 @@ import type { ConfigOptions, LocalSttStatus, ProviderView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/selectValues";
 import { EmptyState } from "../shared/EmptyState";
 import { Alert, AlertDescription } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Progress } from "../ui/progress";
 import {
@@ -209,11 +208,6 @@ export function SpeechSettingsSection({
       <SettingsPanel
         title="Speech-to-text"
         description="Choose a saved provider or the on-device model for dictation and transcription."
-        actions={
-          <Badge variant="info" size="meta">
-            STT
-          </Badge>
-        }
       >
           {showSelector ? (
             <>

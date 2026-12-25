@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
 import { fetchComputerStatus, requestComputerPermissions } from "../../api";
 import type { ComputerConfig } from "../../types";
+import { FieldHint } from "../shared/FieldHint";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "../ui/field";
@@ -135,10 +136,15 @@ function LimitsPanel({
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="computer-blocked-apps">Blocked apps</FieldLabel>
+          <div className="flex items-center gap-1">
+            <FieldLabel htmlFor="computer-blocked-apps">Blocked apps</FieldLabel>
+            <FieldHint label="Blocked apps">
+              The first two defaults are windows: this page, and Privacy &amp; Security in macOS
+              System Settings.
+            </FieldHint>
+          </div>
           <FieldDescription>
-            One per line. The agent never sees or controls these. The first two defaults are
-            windows: this page, and Privacy &amp; Security in macOS System Settings.
+            One per line. The agent never sees or controls these.
           </FieldDescription>
           <Textarea
             id="computer-blocked-apps"

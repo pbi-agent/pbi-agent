@@ -9,7 +9,6 @@ import {
   InfinityIcon,
   RefreshCcwIcon,
   ShieldCheckIcon,
-  SparklesIcon,
 } from "lucide-react";
 import { fetchProviderUsageLimits } from "../../api";
 import type {
@@ -178,7 +177,7 @@ export function ProviderUsageLimitsDialog({ provider, onClose }: Props) {
       description={
         <span className="truncate">
           <span className="font-medium text-foreground">{provider.name}</span>
-          {accountLabel ? <span> · {accountLabel}</span> : null}
+          {accountLabel ? <span className="ml-2">{accountLabel}</span> : null}
         </span>
       }
       icon={<GaugeIcon className="size-5" />}
@@ -246,7 +245,6 @@ function UsageDialogHeader({
           )}
           {planType ? (
             <Badge size="meta" variant="info">
-              <SparklesIcon className="size-3" />
               {planType}
             </Badge>
           ) : null}
@@ -374,12 +372,7 @@ function UsageWindowRow({ window }: { window: UsageLimitWindow }) {
       : null;
   const resetText = formatUsageReset(window);
 
-  const summaryParts: string[] = [];
-  if (used != null) summaryParts.push(`Used ${formatPercent(used)}`);
-  if (remaining != null)
-    summaryParts.push(`Remaining ${formatPercent(remaining)}`);
-  if (requestText) summaryParts.push(requestText);
-  else if (usedRequestText) summaryParts.push(usedRequestText);
+  const requestSummary = requestText ?? usedRequestText;
 
   return (
     <div className="rounded-lg border border-border/60 bg-background/40 p-3">
@@ -390,10 +383,6 @@ function UsageWindowRow({ window }: { window: UsageLimitWindow }) {
         {progressValue != null ? (
           <span className={cn("text-xs font-semibold", tone.text)}>
             {formatPercent(progressValue)} used
-          </span>
-        ) : remaining != null ? (
-          <span className={cn("text-xs font-semibold", tone.text)}>
-            {formatPercent(remaining)} left
           </span>
         ) : null}
       </div>
@@ -407,9 +396,9 @@ function UsageWindowRow({ window }: { window: UsageLimitWindow }) {
         }
       />
 
-      {summaryParts.length > 0 && (
+      {requestSummary && (
         <p className="mt-2.5 text-xs text-muted-foreground">
-          {summaryParts.join(" · ")}
+          {requestSummary}
         </p>
       )}
       {resetText && (

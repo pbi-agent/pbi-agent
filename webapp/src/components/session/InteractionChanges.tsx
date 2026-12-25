@@ -17,7 +17,7 @@ const statuses = {
 
 function StatusBadge({ status, count }: { status: Status; count?: number }) {
   const [label, variant, Icon] = statuses[status];
-  return <Badge variant={variant}><Icon aria-hidden="true" />{label}{count != null && ` · ${count}`}</Badge>;
+  return <Badge variant={variant}><Icon aria-hidden="true" />{label}{count != null && ` (${count})`}</Badge>;
 }
 
 function States({ field, before, after }: { field: FormField; before?: string | null; after?: string | null }) {
@@ -103,7 +103,7 @@ export function InteractionPreview({ field }: { field: FormField }) {
   return (
     <figure className="@container grid min-w-0 gap-3 wrap-anywhere text-sm">
       <figcaption className="font-medium">{field.label} <Badge variant="secondary">Illustration</Badge></figcaption>
-      <p aria-live="polite">{index + 1} / {frames.length} · {step}</p>
+      <p aria-live="polite">{index + 1} of {frames.length}: {step}</p>
       <States field={field} before={before} after={after} />
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" disabled={!index} onClick={() => jump(index - 1)}>Previous</Button>

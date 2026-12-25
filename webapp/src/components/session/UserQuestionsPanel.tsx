@@ -216,11 +216,19 @@ export function UserQuestionsPanel({
                 {isSubmitting ? "Sending…" : "Send answers"}
               </QuestionnaireSubmit>
             </QuestionnaireActions>
-            <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground max-sm:hidden">
-              <Kbd>1</Kbd>
-              <Kbd>2</Kbd>
-              <Kbd>3</Kbd> choose · <Kbd>↑</Kbd>
-              <Kbd>↓</Kbd> move · <Kbd>Enter</Kbd> continue
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground max-sm:hidden">
+              <span className="flex items-center gap-1">
+                <Kbd>1</Kbd>
+                <Kbd>2</Kbd>
+                <Kbd>3</Kbd> choose
+              </span>
+              <span className="flex items-center gap-1">
+                <Kbd>↑</Kbd>
+                <Kbd>↓</Kbd> move
+              </span>
+              <span className="flex items-center gap-1">
+                <Kbd>Enter</Kbd> continue
+              </span>
             </p>
           </CardFooter>
         </Card>

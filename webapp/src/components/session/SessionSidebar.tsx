@@ -312,7 +312,7 @@ export function SessionSidebar({
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 px-3 pt-3" aria-label="Session list">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sessions</h2>
+        <h2 className="text-sm font-semibold">Sessions</h2>
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>

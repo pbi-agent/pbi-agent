@@ -88,6 +88,7 @@ describe("SettingsPage", () => {
     expect(await screen.findByText(/Add a provider, sign in if prompted/)).toBeInTheDocument();
     await openSettingsTab(user, "Providers");
     expect(screen.getByText("No providers configured")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add Provider" })).toHaveLength(1);
     await openSettingsTab(user, "Model Profiles");
     expect(screen.getByRole("button", { name: "Add Profile" })).toBeDisabled();
   });
@@ -364,13 +365,11 @@ describe("SettingsPage", () => {
     expect(elevenLabsCard).not.toBeNull();
     expect(xaiAccountCard).not.toBeNull();
 
-    expect(openAiCard).toHaveTextContent("Model profiles · STT");
-    expect(chatGptCard).toHaveTextContent("Model profiles");
-    expect(chatGptCard).not.toHaveTextContent("STT");
-    expect(elevenLabsCard).not.toHaveTextContent("Model profiles");
-    expect(elevenLabsCard).toHaveTextContent("STT");
-    expect(xaiAccountCard).toHaveTextContent("Model profiles");
-    expect(xaiAccountCard).not.toHaveTextContent("STT");
+    expect(openAiCard).toHaveTextContent("Speech-to-text");
+    expect(openAiCard).not.toHaveTextContent("Speech-to-text only");
+    expect(chatGptCard).not.toHaveTextContent("Speech-to-text");
+    expect(elevenLabsCard).toHaveTextContent("Speech-to-text only");
+    expect(xaiAccountCard).not.toHaveTextContent("Speech-to-text");
     expect(openAiCard?.querySelector('[data-slot="badge"]')).toBeNull();
     await user.click(screen.getByRole("button", { name: "Edit OpenAI Main" }));
     expect(await screen.findAllByRole("dialog")).toHaveLength(1);
@@ -595,8 +594,8 @@ describe("SettingsPage", () => {
     expect(await screen.findByText("Codex")).toBeInTheDocument();
     expect(screen.getByText("5h limit")).toBeInTheDocument();
     expect(screen.getByText("weekly limit")).toBeInTheDocument();
-    expect(screen.getByText(/Used 80%/)).toBeInTheDocument();
-    expect(screen.getByText(/Used 35%/)).toBeInTheDocument();
+    expect(screen.getByText("80% used")).toBeInTheDocument();
+    expect(screen.getByText("35% used")).toBeInTheDocument();
     expect(screen.getByText("Credits: 9.99")).toBeInTheDocument();
   });
 
@@ -798,7 +797,9 @@ describe("SettingsPage", () => {
       within(menu).getByText("GitHub Copilot Subscription"),
     ).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(screen.getByText("Uses an OpenAI API key.")).toBeInTheDocument();
+    expect(screen.queryByText("Uses an OpenAI API key.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "About Kind" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Uses an OpenAI API key.");
   });
 
   it("configures Azure provider fields and saves the Azure URL", async () => {
@@ -826,11 +827,7 @@ describe("SettingsPage", () => {
     ).toHaveTextContent("Azure");
     expect(screen.getByDisplayValue("AZURE_API_KEY")).toBeInTheDocument();
     expect(screen.getByText("Azure endpoint URL")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Required. Routes by URL: /openai/v1/responses, /openai/v1, or /anthropic/v1/messages.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "About Azure endpoint URL" })).toBeInTheDocument();
 
     await user.type(screen.getByPlaceholderText("e.g. My OpenAI"), "Azure Main");
     await user.type(
@@ -1029,7 +1026,7 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Providers");
     expect(await screen.findByText("ChatGPT Main")).toBeInTheDocument();
-    expect(screen.getByText(/not connected/)).toBeInTheDocument();
+    expect(screen.getByText("Not connected")).toBeInTheDocument();
 
     await openProviderActionMenu(user, "ChatGPT Main");
     await user.click(screen.getByRole("menuitem", { name: "Connect" }));

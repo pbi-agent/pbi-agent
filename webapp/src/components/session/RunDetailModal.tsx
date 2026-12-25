@@ -113,19 +113,15 @@ function RunSummary({ run }: { run: RunSession }) {
           <BotIcon className="size-3.5 text-muted-foreground" />
           {agentLabel}
         </span>
-        <span className="text-muted-foreground/50" aria-hidden="true">·</span>
         <span className="inline-flex items-center gap-0.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
           {providerLabel}
           <span className="text-muted-foreground/50" aria-hidden="true">/</span>
           <span className="text-foreground">{modelLabel}</span>
         </span>
         {reasoningEffortLabel ? (
-          <>
-            <span className="text-muted-foreground/50" aria-hidden="true">·</span>
-            <span className="inline-flex items-center font-mono text-xs whitespace-nowrap text-muted-foreground">
-              {reasoningEffortLabel}
-            </span>
-          </>
+          <span className="text-xs whitespace-nowrap text-muted-foreground">
+            {reasoningEffortLabel} reasoning
+          </span>
         ) : null}
         <span className="flex-1" />
         <span className="inline-flex items-center gap-1 font-mono text-sm whitespace-nowrap text-muted-foreground">

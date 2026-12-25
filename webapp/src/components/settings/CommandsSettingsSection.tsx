@@ -5,7 +5,6 @@ import {
   EyeIcon,
   FileTextIcon,
   FolderGit2Icon,
-  PlusIcon,
   SearchIcon,
 } from "lucide-react";
 import { ApiError, fetchCommandCandidates, installCommand } from "../../api";
@@ -32,7 +31,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card";
-import { SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsAddButton, SettingsPanel, SettingsSection } from "./settings-layout";
 import {
   Dialog,
   DialogContent,
@@ -40,7 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "../ui/field";
+import { Field, FieldGroup, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
 import { Skeleton } from "../ui/skeleton";
@@ -311,27 +310,24 @@ export function CommandsSettingsSection({
   const sourceLabel = listing?.source ?? "Official catalog";
   const isBusy = loadingCandidates || installingCommand !== null;
 
+  const addButton = (
+    <SettingsAddButton empty={commands.length === 0} onClick={openAddDialog}>
+      Add Command
+    </SettingsAddButton>
+  );
+
   return (
     <SettingsSection>
       <SettingsPanel
         title="Project Commands"
         description="Installed slash commands from .agents/commands"
-        actions={
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={openAddDialog}
-          >
-            <PlusIcon data-icon="inline-start" />
-            Add Command
-          </Button>
-        }
+        actions={commands.length > 0 && addButton}
       >
         {commands.length === 0 ? (
           <EmptyState
             title="No commands found"
-            description="Add commands from the official catalog, GitHub, or a server-side local path."
+            description="Commands are saved prompts you run by typing / in the chat."
+            action={addButton}
           />
         ) : (
           commands.map((command) => (
@@ -354,8 +350,8 @@ export function CommandsSettingsSection({
           <DialogHeader className="shrink-0">
             <DialogTitle>Add Project Command</DialogTitle>
             <DialogDescription>
-              Browse the official catalog or provide a GitHub source, tree URL,
-              or server-side local path.
+              Browse the official catalog, or enter a GitHub repository, GitHub
+              URL or folder on the computer running pbi-agent.
             </DialogDescription>
           </DialogHeader>
 
@@ -390,10 +386,6 @@ export function CommandsSettingsSection({
                       Browse
                     </Button>
                   </div>
-                  <FieldDescription>
-                    Use owner/repo, a GitHub URL, a tree URL, or a path
-                    available to the web server.
-                  </FieldDescription>
                 </Field>
               </FieldGroup>
             </form>

@@ -86,7 +86,7 @@ export function HooksSettingsSection() {
             {data.hooks.length === 0 ? (
               <EmptyState
                 title="No hooks found"
-                description="Add ~/.pbi-agent/hooks.json or .agents/hooks.json to configure hooks."
+                description="Hooks run your own commands at set points in a session. Add them in ~/.pbi-agent/hooks.json or .agents/hooks.json."
               />
             ) : (
               <SettingsList>
@@ -134,7 +134,10 @@ function HookCard({
       <CardHeader>
         <CardTitle>{hook.event}</CardTitle>
         <CardDescription>
-          matcher {hook.matcher || "*"} · {hook.source}
+          <span className="flex flex-wrap gap-x-4">
+            <span>Matches {hook.matcher || "everything"}</span>
+            <span>{hook.source}</span>
+          </span>
         </CardDescription>
         <CardAction>
           <div className="flex items-center gap-2 text-muted-foreground">

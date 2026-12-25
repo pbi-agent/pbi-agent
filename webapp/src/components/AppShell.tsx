@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useMatch, useNavigate, type Locat
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon } from "lucide-react";
 import { fetchBootstrap, fetchConfigBootstrap } from "../api";
-import { useSettingsDialog } from "../hooks/useSettingsDialog";
+import { settingsUrl, useSettingsDialog } from "../hooks/useSettingsDialog";
 import { useSidebarShortcut } from "../hooks/useSidebar";
 import { SessionAttentionContext, useSessionAttention } from "../hooks/useSessionAttention";
 import { useTaskEvents } from "../hooks/useTaskEvents";
@@ -39,7 +39,7 @@ function useSettingsNavigation(needsSetup: boolean) {
   const background = state?.settingsOrigin;
   const previousFocus = useRef<HTMLElement | null>(null);
   const prompted = useRef(false);
-  const { requested, clearRequest } = useSettingsDialog();
+  const { requested, activeTab, clearRequest } = useSettingsDialog();
   useEffect(() => {
     if (!settings) {
       previousFocus.current?.focus({ preventScroll: true });
@@ -52,9 +52,9 @@ function useSettingsNavigation(needsSetup: boolean) {
     if (requested) clearRequest();
     if (!settings && (requested || setup)) {
       previousFocus.current = document.activeElement as HTMLElement | null;
-      void navigate("/settings", { state: { settingsOrigin: location } });
+      void navigate(settingsUrl(activeTab), { state: { settingsOrigin: location } });
     }
-  }, [requested, clearRequest, needsSetup, settings, navigate, location]);
+  }, [requested, activeTab, clearRequest, needsSetup, settings, navigate, location]);
 
   function closeSettings() {
     if (background) void navigate(-1);

@@ -42,7 +42,7 @@ export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) 
 export function VisualSource({ text }: { text: string }) {
   return (
     <details className="mt-1 text-xs text-muted-foreground">
-      <summary className="cursor-pointer">Visual unavailable · View source</summary>
+      <summary className="cursor-pointer">Visual unavailable. View source</summary>
       <CopyShortcut text={text} ariaLabel="Copy visual JSON" variant="ghost" />
       <pre className="max-h-64 overflow-auto">{text}</pre>
     </details>

@@ -116,7 +116,7 @@ export function WorkspaceSwitcherDialog({
                     {workspace.display_path}
                   </div>
                   <div className="truncate font-mono text-xs text-muted-foreground">
-                    {workspace.is_sandbox ? "Sandbox · " : ""}
+                    {workspace.is_sandbox ? "Sandbox: " : ""}
                     {workspace.root_path}
                   </div>
                 </div>
