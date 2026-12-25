@@ -12,6 +12,7 @@ import {
 } from "../ui/select";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { PageHeader } from "../shared/PageHeader";
 import { AlertTriangleIcon, ChartColumnIcon, TableIcon } from "lucide-react";
 import { fetchDashboardStats, fetchRunFilterValues } from "../../api";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -95,176 +96,177 @@ export function DashboardPage() {
   });
 
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto p-4 scrollbar-stable sm:p-6">
-      <Tabs
-        value={view.tab}
-        onValueChange={(tab) => update({ tab: tab === "data" ? tab : null })}
-        className="@container mx-auto w-full max-w-6xl"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-heading text-lg font-medium max-xl:in-data-[sidebar-state=collapsed]:pl-10">Token usage</h2>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            aria-label="Scope"
-            value={scope}
-            onValueChange={(value) => {
-              if (value) update({ scope: value === "global" ? value : null });
-            }}
-          >
-            <ToggleGroupItem value="workspace">Workspace</ToggleGroupItem>
-            <ToggleGroupItem value="global">Global</ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-          <TabsList variant="line" aria-label="Dashboard view">
-            <TabsTrigger value="trends">
-              <ChartColumnIcon />
-              Trends
-            </TabsTrigger>
-            <TabsTrigger value="data">
-              <TableIcon />
-              Data
-            </TabsTrigger>
-          </TabsList>
-          <div className="flex w-full flex-wrap items-center gap-2 text-xs text-muted-foreground @xl:w-auto">
-            <div className="flex items-center gap-1">
-              {[7, 14, 30, 90].map((days) => {
-                const preset = recent(days);
-                const active = start === preset.start && end === preset.end;
-                return (
-                  <Button
-                    key={days}
-                    variant={active ? "secondary" : "ghost"}
-                    size="sm"
-                    aria-pressed={active}
-                    onClick={() => update(days === DEFAULT_DAYS ? { start: null, end: null } : preset)}
-                  >
-                    {days}D
-                  </Button>
-                );
-              })}
-              <span className="ml-1 @xl:hidden">UTC</span>
-            </div>
-            <div className="flex w-full items-center gap-2 @xl:w-auto">
-              <Input
-                className="flex-1 @xl:w-auto"
-                type="date"
-                aria-label="Start date"
-                value={start}
-                onChange={(e) => update({ start: e.target.value, end })}
-              />
-              <span>to</span>
-              <Input
-                className="flex-1 @xl:w-auto"
-                type="date"
-                aria-label="End date"
-                value={end}
-                onChange={(e) => update({ start, end: e.target.value })}
-              />
-            </div>
-            <span className="hidden @xl:inline">UTC</span>
-          </div>
-        </div>
-        {!valid ? (
-          <p role="alert">
-            Choose a valid date range with the start on or before the end.
-          </p>
-        ) : (
-          <>
-            <div
-              className="mb-3 flex flex-wrap items-center gap-2"
-              role="group"
-              aria-label="Dashboard filters"
-            >
-              {(
-                [
-                  ["provider", "Provider", "providers"],
-                  ["model", "Model", "models"],
-                  ["status", "Status", "statuses"],
-                ] as const
-              ).map(([key, title, list]) => {
-                const selected = filters[key];
-                const values = new Set(options.data?.[list]);
-                if (selected) values.add(selected);
-                return (
-                  <Select
-                    key={key}
-                    value={toSelectValue(selected)}
-                    onValueChange={(value) => update({ [key]: fromSelectValue(value) || null })}
-                  >
-                    <SelectTrigger
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <PageHeader title="Token usage">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          aria-label="Scope"
+          value={scope}
+          onValueChange={(value) => {
+            if (value) update({ scope: value === "global" ? value : null });
+          }}
+        >
+          <ToggleGroupItem value="workspace">Workspace</ToggleGroupItem>
+          <ToggleGroupItem value="global">Global</ToggleGroupItem>
+        </ToggleGroup>
+      </PageHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 scrollbar-stable sm:px-6 sm:pb-6">
+        <Tabs
+          value={view.tab}
+          onValueChange={(tab) => update({ tab: tab === "data" ? tab : null })}
+          className="@container mx-auto w-full max-w-6xl"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
+            <TabsList variant="line" aria-label="Dashboard view">
+              <TabsTrigger value="trends">
+                <ChartColumnIcon />
+                Trends
+              </TabsTrigger>
+              <TabsTrigger value="data">
+                <TableIcon />
+                Data
+              </TabsTrigger>
+            </TabsList>
+            <div className="flex w-full flex-wrap items-center gap-2 text-xs text-muted-foreground @xl:w-auto">
+              <div className="flex items-center gap-1">
+                {[7, 14, 30, 90].map((days) => {
+                  const preset = recent(days);
+                  const active = start === preset.start && end === preset.end;
+                  return (
+                    <Button
+                      key={days}
+                      variant={active ? "secondary" : "ghost"}
                       size="sm"
-                      className="max-w-full"
-                      aria-label={`${title} filter`}
+                      aria-pressed={active}
+                      onClick={() => update(days === DEFAULT_DAYS ? { start: null, end: null } : preset)}
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={EMPTY_SELECT_VALUE}>
-                        All {list}
-                      </SelectItem>
-                      {Array.from(values).map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                );
-              })}
-              {Object.values(filters).some(Boolean) && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => update({ provider: null, model: null, status: null })}
-                >
-                  Clear filters
-                </Button>
-              )}
-              {options.isError && (
-                <span role="alert">Could not load filter options.</span>
-              )}
-            </div>
-            {stats.isError && (
-              <Alert variant="destructive">
-                <AlertTriangleIcon />
-                <AlertDescription>
-                  Failed to load dashboard data. Please try again.
-                </AlertDescription>
-              </Alert>
-            )}
-            <TabsContent value="trends">
-              {stats.isLoading && <Skeleton role="status" aria-label="Loading trends" className="h-80 w-full" />}
-              {stats.data && (
-                <TokenTrends
-                  mode={mode}
-                  setMode={(next) => update({ mode: next === "cumulative" ? next : null })}
-                  byType={byType}
-                  setByType={(next) => update({ stack: next ? "type" : null })}
-                  models={options.data?.models ?? []}
-                  stats={stats.data}
-                  start={start}
-                  end={end}
+                      {days}D
+                    </Button>
+                  );
+                })}
+                <span className="ml-1 @xl:hidden">UTC</span>
+              </div>
+              <div className="flex w-full items-center gap-2 @xl:w-auto">
+                <Input
+                  className="flex-1 @xl:w-auto"
+                  type="date"
+                  aria-label="Start date"
+                  value={start}
+                  onChange={(e) => update({ start: e.target.value, end })}
                 />
-              )}
-            </TabsContent>
-            <TabsContent value="data" className="min-w-0">
-              <div className="flex flex-col gap-5">
-                {stats.isLoading && <Skeleton role="status" aria-label="Loading breakdown" className="h-64 w-full" />}
-                {stats.data && <BreakdownTable breakdown={stats.data.breakdown} />}
-                <RunsTable
-                  {...filters}
-                  startDate={start}
-                  endDate={endDate}
-                  scope={scope}
+                <span>to</span>
+                <Input
+                  className="flex-1 @xl:w-auto"
+                  type="date"
+                  aria-label="End date"
+                  value={end}
+                  onChange={(e) => update({ start, end: e.target.value })}
                 />
               </div>
-            </TabsContent>
-          </>
-        )}
-      </Tabs>
-    </div>
+              <span className="hidden @xl:inline">UTC</span>
+            </div>
+          </div>
+          {!valid ? (
+            <p role="alert">
+              Choose a valid date range with the start on or before the end.
+            </p>
+          ) : (
+            <>
+              <div
+                className="mb-3 flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Dashboard filters"
+              >
+                {(
+                  [
+                    ["provider", "Provider", "providers"],
+                    ["model", "Model", "models"],
+                    ["status", "Status", "statuses"],
+                  ] as const
+                ).map(([key, title, list]) => {
+                  const selected = filters[key];
+                  const values = new Set(options.data?.[list]);
+                  if (selected) values.add(selected);
+                  return (
+                    <Select
+                      key={key}
+                      value={toSelectValue(selected)}
+                      onValueChange={(value) => update({ [key]: fromSelectValue(value) || null })}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="max-w-full"
+                        aria-label={`${title} filter`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={EMPTY_SELECT_VALUE}>
+                          All {list}
+                        </SelectItem>
+                        {Array.from(values).map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {value}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  );
+                })}
+                {Object.values(filters).some(Boolean) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => update({ provider: null, model: null, status: null })}
+                  >
+                    Clear filters
+                  </Button>
+                )}
+                {options.isError && (
+                  <span role="alert">Could not load filter options.</span>
+                )}
+              </div>
+              {stats.isError && (
+                <Alert variant="destructive">
+                  <AlertTriangleIcon />
+                  <AlertDescription>
+                    Failed to load dashboard data. Please try again.
+                  </AlertDescription>
+                </Alert>
+              )}
+              <TabsContent value="trends">
+                {stats.isLoading && <Skeleton role="status" aria-label="Loading trends" className="h-80 w-full" />}
+                {stats.data && (
+                  <TokenTrends
+                    mode={mode}
+                    setMode={(next) => update({ mode: next === "cumulative" ? next : null })}
+                    byType={byType}
+                    setByType={(next) => update({ stack: next ? "type" : null })}
+                    models={options.data?.models ?? []}
+                    stats={stats.data}
+                    start={start}
+                    end={end}
+                  />
+                )}
+              </TabsContent>
+              <TabsContent value="data" className="min-w-0">
+                <div className="flex flex-col gap-5">
+                  {stats.isLoading && <Skeleton role="status" aria-label="Loading breakdown" className="h-64 w-full" />}
+                  {stats.data && <BreakdownTable breakdown={stats.data.breakdown} />}
+                  <RunsTable
+                    {...filters}
+                    startDate={start}
+                    endDate={endDate}
+                    scope={scope}
+                  />
+                </div>
+              </TabsContent>
+            </>
+          )}
+        </Tabs>
+      </div>
+    </section>
   );
 }

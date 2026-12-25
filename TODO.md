@@ -4,3 +4,4 @@
 - [x] Clicking a section keeps the hover-opened sidebar open.
 - [x] Rework the sidebar header transition from hover to pinned.
 - [x] Animate the sidebar the same way when a section click pins it.
+- [x] Align Kanban and Dashboard headers with the sidebar header.

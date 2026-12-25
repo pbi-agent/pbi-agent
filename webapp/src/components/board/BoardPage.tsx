@@ -31,6 +31,7 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Separator } from "../ui/separator";
+import { PageHeader } from "../shared/PageHeader";
 import {
   Dialog,
   DialogContent,
@@ -92,21 +93,18 @@ function BoardHeader({ onEditStages, onAddTask, empty }: {
   empty: boolean;
 }) {
   return (
-    <div className="flex min-h-20 shrink-0 flex-col items-stretch justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
-      <h2 className="font-heading text-lg font-medium in-data-[sidebar-state=collapsed]:pl-8">Kanban</h2>
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-        <Button type="button" variant="ghost" size="sm" onClick={onEditStages}>
-          <Settings2Icon data-icon="inline-start" />
-          Edit Stages
+    <PageHeader title="Kanban">
+      <Button type="button" variant="ghost" size="sm" onClick={onEditStages}>
+        <Settings2Icon data-icon="inline-start" />
+        Edit Stages
+      </Button>
+      {!empty && (
+        <Button type="button" variant="ghost" size="sm" onClick={onAddTask}>
+          <PlusIcon data-icon="inline-start" />
+          Add Task
         </Button>
-        {!empty && (
-          <Button type="button" variant="ghost" size="sm" onClick={onAddTask}>
-            <PlusIcon data-icon="inline-start" />
-            Add Task
-          </Button>
-        )}
-      </div>
-    </div>
+      )}
+    </PageHeader>
   );
 }
 
@@ -414,12 +412,7 @@ export function BoardPage() {
   if (tasksQuery.isLoading || stagesQuery.isLoading || configQuery.isLoading) {
     return (
       <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex min-h-20 shrink-0 items-center justify-between gap-4 px-6 py-5">
-          <div>
-            <h2 className="font-heading text-lg font-medium in-data-[sidebar-state=collapsed]:pl-8">Kanban</h2>
-          </div>
-        </div>
-        <Separator />
+        <PageHeader title="Kanban" />
         <BoardSkeleton />
       </section>
     );
@@ -428,12 +421,7 @@ export function BoardPage() {
   if (tasksQuery.isError || stagesQuery.isError || configQuery.isError) {
     return (
       <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex min-h-20 shrink-0 items-center justify-between gap-4 px-6 py-5">
-          <div>
-            <h2 className="font-heading text-lg font-medium in-data-[sidebar-state=collapsed]:pl-8">Kanban</h2>
-          </div>
-        </div>
-        <Separator />
+        <PageHeader title="Kanban" />
         <Alert variant="destructive" className="m-4 w-auto">
           <AlertTriangleIcon />
           <AlertDescription>
@@ -451,8 +439,6 @@ export function BoardPage() {
         onAddTask={openNewTask}
         empty={tasks.length === 0}
       />
-
-      <Separator />
 
       {runError ? (
         <Alert variant="destructive" className="mx-4 mt-4 w-auto">
