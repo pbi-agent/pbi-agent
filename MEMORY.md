@@ -70,3 +70,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Sidebar session rows show only the title plus a running or unread marker at the right; the marker gives way to the "…" menu on hover so the title tooltip does not cover it. 1,348 web tests, lint, types, build, quality gate and Chrome check passed. [verified 2026-12-25]
 - Collapsed Settings skips tooltip opening on restored focus. Regression failed before and passed after; Chrome confirmed focus retained with zero tooltips. [verified 2026-12-25]
 - Settings focus suppression now applies only to collapsed clicks. Expanded-to-collapsed regression failed before and passed after; 1,350 tests, lint, types, build and quality gate passed. [verified 2026-12-25]
+- Mermaid: progressive reveal with endpoint-aware connectors, raw/image copy and SVG/PNG downloads. Chrome verified menu and PNG with intercepted clipboard; regression test and independent follow-up review passed. [verified 2026-12-25]
+- Mermaid reveal slowed to 440 ms steps, 640 ms fades and a 6 s stagger budget. Rebuilt; 1,350 tests, lint, types and quality gate passed.
+- Live Mermaid waits behind a skeleton for a closed fence and SVG, then grows with each step. Chrome verified scroll-follow and manual scroll-away; added timeline regression. [verified 2026-12-25]
