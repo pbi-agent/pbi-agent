@@ -2,3 +2,4 @@
 - [x] Close Settings with Escape, respecting nested dialogs
 - [x] Close Settings on outside click
 - [x] Open Settings with Ctrl/Command + comma
+- [x] Prepare, validate and publish v0.80.0

@@ -79,3 +79,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Settings: centered form, filterable divided navigation, compact rows and Escape dismissal after nested controls. Advisor feedback applied; Chrome verified dark/light/Prism, mobile and Escape; settings regression tests passed. [verified 2026-12-25]
 - Settings backdrop click uses the Close action. Chrome verified inner clicks stay open, first outside click dismisses Add Provider, next returns to sessions; 35 preference tests passed. [verified 2026-12-25]
 - Settings opens via Ctrl/Command+comma, with a platform hint in the sidebar. Chrome verified both shortcuts and Escape return; 1,362 web tests, lint, types, build and critical gate passed. [verified 2026-12-25]
+- v0.80.0 (#544): local validation and CI passed; verified PyPI upload, GitHub notes and tag e1a506d3. [verified 2026-12-25]
