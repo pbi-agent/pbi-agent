@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { act, screen } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { AppSidebarLayout } from "../AppSidebar";
 import { SessionPage } from "./SessionPage";
 import { renderWithProviders } from "../../test/render";
 import {
@@ -601,20 +602,22 @@ export function mockSessionDetailWithUsage({
 
 export function renderSessionRoute(route: string) {
   return renderWithProviders(
-    <Routes>
-      <Route
-        path="/sessions"
-        element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
-      />
-      <Route
-        path="/sessions/:sessionId/sub-agents/:subAgentId"
-        element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
-      />
-      <Route
-        path="/sessions/:sessionId"
-        element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
-      />
-    </Routes>,
+    <AppSidebarLayout>
+      <Routes>
+        <Route
+          path="/sessions"
+          element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
+        />
+        <Route
+          path="/sessions/:sessionId/sub-agents/:subAgentId"
+          element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
+        />
+        <Route
+          path="/sessions/:sessionId"
+          element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
+        />
+      </Routes>
+    </AppSidebarLayout>,
     { route },
   );
 }

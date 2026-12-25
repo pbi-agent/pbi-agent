@@ -1,5 +1,5 @@
 import userEvent from "@testing-library/user-event";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { renderWithProviders } from "../test/render";
 import { useSettingsDialog } from "../hooks/useSettingsDialog";
@@ -252,7 +252,7 @@ describe("AppShell", () => {
       "/logo.jpg",
     );
     expect(headerChildren[1]).toHaveAttribute("data-sidebar-part", "workspace-slot");
-    expect(headerChildren[2]).toBe(collapseButton);
+    expect(headerChildren[2]).toContainElement(collapseButton);
 
     const workspaceBadge = workspaceLabel.closest('[data-size="meta"]');
     expect(workspaceBadge).toHaveAttribute("data-variant", "secondary");
@@ -372,6 +372,23 @@ describe("AppShell", () => {
 
     await user.keyboard("{Control>}{Alt>}b{/Alt}{/Control}");
     expect(useSidebarStore.getState().isOpen).toBe(true);
+  });
+
+  it("keeps the same sidebar across pages, so pinning it from a section animates", async () => {
+    act(() => {
+      useSidebarStore.setState({ isOpen: false, isPeeking: true });
+    });
+    renderWithProviders(<AppShell />, { route: "/board" });
+    await screen.findByText("Board Page");
+    const sidebar = screen.getByRole("complementary", { name: "Application sidebar" });
+    const toggle = screen.getByRole("button", { name: "Keep sidebar open" });
+
+    // Without layout, a real pointer move would count as leaving the sidebar.
+    fireEvent.click(screen.getByRole("link", { name: "Sessions" }));
+
+    expect(await screen.findByText("Session Page")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Application sidebar" })).toBe(sidebar);
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBe(toggle);
   });
 
   it("collapses the sidebar when clicking main content", async () => {

@@ -2,3 +2,5 @@
 - [x] Remove the reserved strip and float the expand button over the page.
 - [x] Run checks and verify in the browser.
 - [x] Clicking a section keeps the hover-opened sidebar open.
+- [x] Rework the sidebar header transition from hover to pinned.
+- [x] Animate the sidebar the same way when a section click pins it.

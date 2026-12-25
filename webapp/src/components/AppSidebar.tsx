@@ -87,8 +87,8 @@ export type AppSidebarLayoutProps = {
 
 /**
  * Top-level shell layout: persistent collapsible sidebar + main content area.
- * Used by every primary route (sessions, board, dashboard) so navigation and
- * collapse state stay consistent.
+ * Mounted once around every primary route (sessions, board, dashboard), so it
+ * keeps its state and animations while navigating.
  */
 export function AppSidebarLayout({ children, contextPanel }: AppSidebarLayoutProps) {
   const isOpen = useSidebarStore((state) => state.isOpen);
@@ -111,8 +111,10 @@ export function AppSidebarLayout({ children, contextPanel }: AppSidebarLayoutPro
   );
 }
 
-const EXPANDED_WIDTH = "w-70 max-md:w-4/5";
+const EXPANDED_WIDTH = "w-(--sidebar-width)";
 const COLLAPSED_WIDTH = "w-12";
+/** Shared, so the sidebar edge, page content and header parts move as one. */
+const SIDEBAR_MOTION = "transition-all duration-300 ease-out motion-reduce:transition-none";
 
 function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
   const isOpen = useSidebarStore((state) => state.isOpen);
@@ -126,7 +128,7 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
       {/* Only a pinned sidebar takes layout space; peeking never shifts the page content. */}
       <div
         aria-hidden="true"
-        className={cn("shrink-0 transition-all", isOpen ? EXPANDED_WIDTH : "w-0")}
+        className={cn("shrink-0", SIDEBAR_MOTION, isOpen ? EXPANDED_WIDTH : "w-0")}
       />
       {/* Final open area: a fast pointer can outrun the opening animation. */}
       <div
@@ -139,7 +141,8 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
         id="app-sidebar"
         data-state={isOpen ? "open" : isPeeking ? "peek" : "collapsed"}
         className={cn(
-          "absolute inset-y-0 left-0 z-40 flex min-h-0 flex-col overflow-hidden border-r text-sidebar-foreground transition-all",
+          "absolute inset-y-0 left-0 z-40 overflow-hidden border-r text-sidebar-foreground",
+          SIDEBAR_MOTION,
           isExpanded
             ? cn(EXPANDED_WIDTH, "border-border bg-sidebar")
             : cn(COLLAPSED_WIDTH, "pointer-events-none border-transparent"),
@@ -147,18 +150,21 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
         )}
         aria-label="Application sidebar"
       >
-        <AppSidebarHead />
-        {/* Collapsed, only the expand button remains, floating over the page. */}
-        {isExpanded ? (
-          <>
-            <AppSidebarNav />
-            <Separator className="mx-3 w-auto shrink-0" />
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{resolvedContext}</div>
-            <div className="flex shrink-0 items-center gap-2 p-3">
-              <SettingsButton />
-            </div>
-          </>
-        ) : null}
+        {/* Already at its final width: the growing sidebar uncovers it without reflow. */}
+        <div className={cn("flex h-full min-h-0 flex-col", EXPANDED_WIDTH)}>
+          <AppSidebarHead />
+          {/* Collapsed, only the expand button remains, floating over the page. */}
+          {isExpanded ? (
+            <>
+              <AppSidebarNav />
+              <Separator className="mx-3 w-auto shrink-0" />
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{resolvedContext}</div>
+              <div className="flex shrink-0 items-center gap-2 p-3">
+                <SettingsButton />
+              </div>
+            </>
+          ) : null}
+        </div>
       </aside>
     </>
   );
@@ -169,74 +175,81 @@ function AppSidebarHead() {
   const isPeeking = useSidebarStore((state) => state.isPeeking);
   const peek = useSidebarStore((state) => state.peek);
   const toggle = useSidebarStore((state) => state.toggle);
+  const isExpanded = isOpen || isPeeking;
   const toggleLabel = isOpen
     ? "Collapse sidebar"
     : isPeeking ? "Keep sidebar open" : "Expand sidebar";
   return (
     <div
       data-sidebar-part="head"
-      className={cn(
-        "flex h-12 shrink-0 items-center gap-2",
-        isOpen ? "border-b px-3" : isPeeking ? "border-b pr-3 pl-1" : "justify-center",
-      )}
+      className={cn("relative h-12 shrink-0", isExpanded && "border-b")}
     >
-      {isOpen || isPeeking ? (
+      {isExpanded ? (
         <>
-          {isOpen ? (
-            <div
-              data-sidebar-part="brand"
-              className="flex w-10 shrink-0 items-center"
-              aria-hidden="true"
-            >
-              <img
-                data-sidebar-part="brand-logo"
-                className="block size-7 shrink-0 rounded-lg object-cover"
-                src="/logo.jpg"
-                alt=""
-                draggable={false}
-              />
-            </div>
-          ) : null}
+          {/* The logo takes the place that the button leaves when the sidebar is pinned. */}
+          <div
+            data-sidebar-part="brand"
+            className={cn(
+              "absolute inset-y-0 left-3 flex items-center",
+              SIDEBAR_MOTION,
+              isOpen ? "scale-100 opacity-100" : "scale-75 opacity-0",
+            )}
+            aria-hidden="true"
+          >
+            <img
+              data-sidebar-part="brand-logo"
+              className="block size-7 shrink-0 rounded-lg object-cover"
+              src="/logo.jpg"
+              alt=""
+              draggable={false}
+            />
+          </div>
+          {/* Same place while peeking and pinned; the button slides behind it. */}
           <div
             data-sidebar-part="workspace-slot"
-            className="flex min-w-0 flex-1 items-center justify-center overflow-hidden"
+            className="pointer-events-none absolute inset-y-0 inset-x-14 z-10 flex animate-in items-center justify-center overflow-hidden fade-in-0 duration-300 *:pointer-events-auto motion-reduce:animate-none"
           >
             <WorkspaceBadge tooltipSide="right" />
           </div>
         </>
       ) : null}
-      {/* During a peek there is no tooltip content to handle pointer dismissal. */}
-      <Tooltip disableHoverableContent={isPeeking}>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            // While peeking, stay under the pointer so a click still pins the sidebar.
-            className={cn("group/nav pointer-events-auto size-10 shrink-0", isPeeking && "order-first")}
-            onPointerMove={(event) => {
-              if (!isOpen && !isPeeking && event.pointerType !== "touch") peek();
-            }}
-            onClick={toggle}
-            aria-label={toggleLabel}
-            aria-expanded={isOpen || isPeeking}
-            aria-controls="app-sidebar"
-          >
-            {isOpen ? (
-              <SidebarCollapseIcon aria-hidden="true" />
-            ) : (
-              <SidebarExpandIcon aria-hidden="true" />
+      {/* Moves only once pinned: while peeking it stays under the pointer for the click. */}
+      <div className="pointer-events-none absolute top-1 right-3 left-1">
+        {/* One animated property: two can drift apart on a busy frame. */}
+        <div className={cn("flex justify-end", SIDEBAR_MOTION, isOpen ? "w-full" : "w-10")}>
+          {/* During a peek there is no tooltip content to handle pointer dismissal. */}
+          <Tooltip disableHoverableContent={isPeeking}>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="group/nav pointer-events-auto size-10"
+                onPointerMove={(event) => {
+                  if (!isOpen && !isPeeking && event.pointerType !== "touch") peek();
+                }}
+                onClick={toggle}
+                aria-label={toggleLabel}
+                aria-expanded={isExpanded}
+                aria-controls="app-sidebar"
+              >
+                {isOpen ? (
+                  <SidebarCollapseIcon aria-hidden="true" />
+                ) : (
+                  <SidebarExpandIcon aria-hidden="true" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            {/* While peeking, the tooltip would cover the sidebar's own content. */}
+            {isPeeking ? null : (
+              <TooltipContent side="right">
+                <span>{toggleLabel}</span>
+                <Kbd>{TOGGLE_SHORTCUT_HINT}</Kbd>
+              </TooltipContent>
             )}
-          </Button>
-        </TooltipTrigger>
-        {/* While peeking, the tooltip would cover the sidebar's own content. */}
-        {isPeeking ? null : (
-          <TooltipContent side="right">
-            <span>{toggleLabel}</span>
-            <Kbd>{TOGGLE_SHORTCUT_HINT}</Kbd>
-          </TooltipContent>
-        )}
-      </Tooltip>
+          </Tooltip>
+        </div>
+      </div>
     </div>
   );
 }

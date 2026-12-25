@@ -152,6 +152,13 @@
   --topbar-height: 48px;
 }
 
+/* A viewport unit, so content inside the animating sidebar can use its final width. */
+@media (width < 48rem) {
+  :root {
+    --sidebar-width: 80vw;
+  }
+}
+
 :root[data-theme='light'] {
   color-scheme: light;
   --background: #f8fafc;

@@ -93,6 +93,21 @@ describe("AppSidebar", () => {
       expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     });
 
+    it("keeps the same button and workspace slot when pinned, so they can animate", () => {
+      const { container } = renderCollapsed();
+      const button = screen.getByRole("button", { name: "Expand sidebar" });
+      hoverExpandButton();
+      const slot = container.querySelector('[data-sidebar-part="workspace-slot"]');
+      const brand = container.querySelector('[data-sidebar-part="brand"]');
+      expect(slot).toBeInTheDocument();
+      expect(brand).toBeInTheDocument();
+
+      fireEvent.click(button);
+      expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBe(button);
+      expect(container.querySelector('[data-sidebar-part="workspace-slot"]')).toBe(slot);
+      expect(container.querySelector('[data-sidebar-part="brand"]')).toBe(brand);
+    });
+
     it("does not show a stale expand tooltip after peeking", async () => {
       const user = userEvent.setup();
       renderCollapsed();
