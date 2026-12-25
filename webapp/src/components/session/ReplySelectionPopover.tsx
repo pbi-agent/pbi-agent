@@ -1,32 +1,38 @@
-import { useImperativeHandle, type Ref, useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent, type RefObject, type CSSProperties } from "react";
+import { useImperativeHandle, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent, type RefObject, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { CheckIcon, CircleHelpIcon, MessageSquareQuoteIcon, XIcon } from "lucide-react";
+import { CornerDownLeftIcon, MessageSquareQuoteIcon } from "lucide-react";
 import { Button } from "../ui/button";
-import { Textarea } from "../ui/textarea";
+import { InputGroupTextarea } from "../ui/input-group";
+import { Separator } from "../ui/separator";
 import { cn } from "@/lib/utils";
 
 const ASSISTANT_CONTENT_SELECTOR = "[data-timeline-entry=\"assistant\"] [data-timeline-content]";
 const VIEWPORT_GUTTER = 8;
-const SHORTCUT_GAP = 14;
-const COMPOSE_WIDTH = 360;
+const ANCHOR_GAP = 9;
+const NOTCH_INSET = 14;
+const QUOTE_HIGHLIGHT = "reply-quote";
 const QUICK_REPLIES = [
-  { text: "Go ahead", icon: CheckIcon, hoverTone: "success" },
-  { text: "No go", icon: XIcon, hoverTone: "danger" },
-  { text: "Explain", icon: CircleHelpIcon, hoverTone: "info" },
+  { text: "Go ahead", hoverTone: "success" },
+  { text: "No go", hoverTone: "danger" },
+  { text: "Explain", hoverTone: "info" },
 ] as const;
 
 type Anchor = { top: number; bottom: number; left: number };
 
-type PopoverState =
-  | { mode: "shortcut"; quote: string; anchor: Anchor }
-  | { mode: "compose"; quote: string; anchor: Anchor };
+type PopoverState = {
+  mode: "shortcut" | "compose";
+  quote: string;
+  anchor: Anchor;
+  /** The selected text; absent when replying to a whole turn. */
+  range?: Range;
+};
 
 function closestElement(node: Node | null): Element | null {
   if (!node) return null;
   return node instanceof Element ? node : node.parentElement;
 }
 
-function assistantSelection(container: HTMLElement | null): { quote: string; anchor: Anchor } | null {
+function assistantSelection(container: HTMLElement | null): Omit<PopoverState, "mode"> | null {
   const selection = window.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
   const quote = selection.toString().trim();
@@ -35,15 +41,110 @@ function assistantSelection(container: HTMLElement | null): { quote: string; anc
   const endContent = closestElement(selection.focusNode)?.closest(ASSISTANT_CONTENT_SELECTOR);
   if (!startContent || startContent !== endContent) return null;
   if (container && !container.contains(startContent)) return null;
-  const rect = selection.getRangeAt(0).getBoundingClientRect();
+  const range = selection.getRangeAt(0);
+  const rect = range.getBoundingClientRect();
   return {
     quote,
+    range: range.cloneRange(),
     anchor: { top: rect.top, bottom: rect.bottom, left: rect.left + rect.width / 2 },
   };
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, Math.max(min, max)));
+}
+
+/** Keep a gutter from every viewport edge, and the notch on the quoted text. */
+function placePopover(anchor: Anchor, { width, height }: { width: number; height: number }) {
+  const left = clamp(anchor.left - width / 2, VIEWPORT_GUTTER, window.innerWidth - width - VIEWPORT_GUTTER);
+  const above = anchor.top - height - ANCHOR_GAP;
+  const side = above >= VIEWPORT_GUTTER ? "top" as const : "bottom" as const;
+  const top = clamp(
+    side === "top" ? above : anchor.bottom + ANCHOR_GAP,
+    VIEWPORT_GUTTER,
+    window.innerHeight - height - VIEWPORT_GUTTER,
+  );
+  return { side, top, left, notch: clamp(anchor.left - left, NOTCH_INSET, width - NOTCH_INSET) };
+}
+
+/** Typing moves the browser selection into the field, so paint the quoted text ourselves. */
+function useQuoteHighlight(range: Range | undefined): void {
+  useEffect(() => {
+    if (!range || typeof Highlight === "undefined") return;
+    CSS.highlights.set(QUOTE_HIGHLIGHT, new Highlight(range));
+    return () => {
+      CSS.highlights.delete(QUOTE_HIGHLIGHT);
+    };
+  }, [range]);
+}
+
+function SelectionActions({ onCompose, onReply }: { onCompose: () => void; onReply: (text: string) => void }): JSX.Element {
+  return (
+    // Keep the text selected while a button is pressed.
+    <div
+      role="group"
+      aria-label="Reply to selection"
+      className="flex items-center p-0.5 text-muted-foreground"
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      <span className="flex text-foreground">
+        <Button type="button" size="xs" variant="ghost" onClick={onCompose}>
+          <MessageSquareQuoteIcon data-icon="inline-start" aria-hidden="true" className="text-primary" />
+          Reply
+        </Button>
+      </span>
+      <Separator orientation="vertical" className="mx-0.5 my-1" />
+      {QUICK_REPLIES.map(({ text, hoverTone }) => (
+        <Button key={text} type="button" size="xs" variant="ghost" hoverTone={hoverTone} onClick={() => onReply(text)}>
+          {text}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function ReplyComposer({ quote, comment, onChange, onSubmit, onCancel }: {
+  quote: string;
+  comment: string;
+  onChange: (comment: string) => void;
+  onSubmit: () => void;
+  onCancel: () => void;
+}): JSX.Element {
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onCancel();
+      return;
+    }
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      onSubmit();
+    }
+  };
+  return (
+    <div className="flex flex-col">
+      <blockquote className="mx-2.5 mt-2.5 mb-0 line-clamp-2 border-l-2 border-primary/60 pl-2 text-xs wrap-anywhere text-muted-foreground">{quote}</blockquote>
+      <InputGroupTextarea
+        autoFocus
+        value={comment}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder="Add your comment…"
+        aria-label="Reply comment"
+        className="max-h-40 min-h-9"
+        rows={1}
+      />
+      <div className="flex items-center justify-end gap-1 px-1.5 pb-1.5 text-muted-foreground">
+        <Button type="button" size="xs" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="button" size="xs" onClick={onSubmit} disabled={!comment.trim()}>
+          Add to message
+          <CornerDownLeftIcon data-icon="inline-end" aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export type ReplyPopoverHandle = { open: (quote: string, trigger: HTMLElement) => void };
@@ -115,15 +216,14 @@ export function ReplySelectionPopover({
     };
   }, [close, containerRef]);
 
-  useEffect(() => {
+  useQuoteHighlight(state?.mode === "compose" ? state.range : undefined);
+
+  // Measure before paint; offset sizes ignore the opening zoom.
+  useLayoutEffect(() => {
     const element = popoverRef.current;
     if (!element) return;
-    const rect = element.getBoundingClientRect();
-    setSize((current) =>
-      current.width === rect.width && current.height === rect.height
-        ? current
-        : { width: rect.width, height: rect.height },
-    );
+    const { offsetWidth: width, offsetHeight: height } = element;
+    setSize((current) => current.width === width && current.height === height ? current : { width, height });
   }, [state, comment]);
 
   if (!state) return null;
@@ -135,100 +235,53 @@ export function ReplySelectionPopover({
     window.getSelection()?.removeAllRanges();
     close();
   };
-  const submit = () => addReply(comment);
-
   const cancel = () => {
     triggerRef.current?.focus();
     close();
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      cancel();
-      return;
-    }
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      submit();
-    }
-  };
-
-  // Clamp on both axes so the floating UI keeps a gutter from every viewport edge.
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-  const width = size.width || (state.mode === "compose" ? COMPOSE_WIDTH : 80);
-  const height = size.height || 32;
-  const left = clamp(state.anchor.left - width / 2, VIEWPORT_GUTTER, viewportWidth - width - VIEWPORT_GUTTER);
-  const above = state.anchor.top - height - SHORTCUT_GAP;
-  const top = clamp(
-    above >= VIEWPORT_GUTTER ? above : state.anchor.bottom + SHORTCUT_GAP,
-    VIEWPORT_GUTTER,
-    viewportHeight - height - VIEWPORT_GUTTER,
-  );
+  const composing = state.mode === "compose";
+  const { side, top, left, notch } = placePopover(state.anchor, size);
 
   return createPortal(
     <div
+      key={state.mode}
       ref={popoverRef}
       className={cn(
-        "fixed top-(--reply-top) left-(--reply-left) z-50 isolate rounded-md border border-border bg-popover text-popover-foreground",
-        state.mode === "compose" ? "w-sm max-w-(--reply-max-width) p-3 shadow-md" : "max-w-(--reply-max-width) p-0.5 shadow-lg",
+        "fixed top-(--reply-top) left-(--reply-left) z-50 max-w-(--reply-max-width) origin-(--reply-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-lg",
+        // The duration is for the opening zoom only; moving must be instant.
+        "transition-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150",
+        composing && "w-88 focus-within:border-ring",
       )}
       data-reply-selection={state.mode}
+      data-side={side}
       style={{
-        "--reply-max-width": `${viewportWidth - 2 * VIEWPORT_GUTTER}px`,
+        "--reply-max-width": `${window.innerWidth - 2 * VIEWPORT_GUTTER}px`,
         "--reply-top": `${top}px`,
         "--reply-left": `${left}px`,
+        "--reply-notch": `${notch}px`,
+        "--reply-origin": `${notch}px ${side === "top" ? "100%" : "0%"}`,
       } as CSSProperties}
-      role={state.mode === "compose" ? "dialog" : undefined}
-      aria-label={state.mode === "compose" ? "Reply to selection" : undefined}
+      role={composing ? "dialog" : undefined}
+      aria-label={composing ? "Reply to selection" : undefined}
     >
-      {state.mode === "shortcut" ? (
-        // Keep the text selected while a button is pressed.
-        <div
-          role="group"
-          aria-label="Reply to selection"
-          className="flex flex-wrap items-center gap-0.5"
-          onMouseDown={(event) => event.preventDefault()}
-        >
-          <Button type="button" size="sm" onClick={() => setState({ ...state, mode: "compose" })}>
-            <MessageSquareQuoteIcon data-icon="inline-start" aria-hidden="true" />
-            Reply
-          </Button>
-          {QUICK_REPLIES.map(({ text, icon: Icon, hoverTone }) => (
-            <Button key={text} type="button" size="sm" variant="ghost" hoverTone={hoverTone} onClick={() => addReply(text)}>
-              <Icon data-icon="inline-start" aria-hidden="true" />
-              {text}
-            </Button>
-          ))}
-        </div>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute left-(--reply-notch) size-2 -translate-x-1/2 rotate-45 border-inherit bg-popover",
+          side === "top" ? "-bottom-1.25 border-r border-b" : "-top-1.25 border-t border-l",
+        )}
+      />
+      {composing ? (
+        <ReplyComposer
+          quote={state.quote}
+          comment={comment}
+          onChange={setComment}
+          onSubmit={() => addReply(comment)}
+          onCancel={cancel}
+        />
       ) : (
-        <div className="flex flex-col gap-2">
-          <blockquote className="m-0 line-clamp-4 border-l-2 border-border pl-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">{state.quote}</blockquote>
-          <Textarea
-            autoFocus
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Add your comment…"
-            aria-label="Reply comment"
-            className="max-h-40 min-h-16"
-            rows={2}
-          />
-          <div className="flex items-center justify-end gap-1">
-            <span className="mr-auto flex min-w-0 flex-1 flex-wrap gap-x-3 text-xs text-muted-foreground">
-              <span>Enter to add</span>
-              <span>Shift+Enter for newline</span>
-            </span>
-            <Button type="button" size="sm" variant="ghost" onClick={cancel}>
-              <XIcon data-icon="inline-start" aria-hidden="true" />
-              Cancel
-            </Button>
-            <Button type="button" size="sm" onClick={submit} disabled={!comment.trim()}>
-              Add to message
-            </Button>
-          </div>
-        </div>
+        <SelectionActions onCompose={() => setState({ ...state, mode: "compose" })} onReply={addReply} />
       )}
     </div>,
     document.body,

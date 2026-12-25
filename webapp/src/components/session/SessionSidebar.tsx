@@ -171,7 +171,7 @@ export function SessionSidebar({
         data-active={activeSessionId === session.session_id || undefined}
         data-menu-open={menuOpen || undefined}
         data-editing={isEditing || undefined}
-        className="group/session relative w-full rounded-md transition-colors hover:bg-muted data-active:bg-primary/10 data-active:hover:bg-primary/15"
+        className="group/session relative w-full rounded-md transition-colors hover:bg-hover data-active:bg-primary/10 data-active:hover:bg-primary/20"
       >
         {isEditing ? (
           <form
@@ -370,7 +370,7 @@ export function SessionSidebar({
                     <button
                       type="button"
                       title={label}
-                      className="group flex w-full items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group flex w-full items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="truncate">{label.split(/[/\\]/).filter(Boolean).at(-1) ?? label}</span>
                       <ChevronRightIcon className="size-3 shrink-0 group-aria-expanded:rotate-90" />

@@ -181,7 +181,7 @@ When the user starts a turn with a project command alias, the model is instructe
 /plan Add OAuth device-flow support to provider auth
 ```
 
-Use optional `model_profile_id` to force a specific saved model profile whenever the command is submitted from the web UI. The profile id is normalized the same way as saved profile ids. If the command sets `model_profile_id`, the command turn uses that profile instead of the profile currently selected in the session header. The selected default/profile is not changed for future non-command turns.
+Use optional `model_profile_id` to force a specific saved model profile whenever the command is submitted from the web UI. The profile id is normalized the same way as saved profile ids. If the command sets `model_profile_id`, the command turn uses that profile instead of the profile currently selected under the prompt box. The selected default/profile is not changed for future non-command turns.
 
 Use optional `allowed_tools` to replace the selected profile's built-in tool
 visibility for that command turn. Use exact [built-in tool names](/tools#availability-controls). For example, `allowed_tools: shell` enables commands (including file edits). Interactive mode in chat separately controls clarification.

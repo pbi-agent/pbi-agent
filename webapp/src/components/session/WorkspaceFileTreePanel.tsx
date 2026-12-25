@@ -706,7 +706,7 @@ function TreeNodeView({
 }
 
 const TREE_ROW_CLASS_NAME =
-  "flex w-full min-w-0 items-center gap-1.5 rounded-sm px-2 py-1 text-left text-sm text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[selected=true]:bg-primary/10 data-[selected=true]:text-primary";
+  "flex w-full min-w-0 items-center gap-1.5 rounded-sm px-2 py-1 text-left text-sm text-foreground outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring data-[selected=true]:bg-primary/10 data-[selected=true]:text-primary";
 
 const GIT_STATUS_CLASS_NAME: Partial<Record<GitFileStatus, string>> = {
   M: "text-primary",

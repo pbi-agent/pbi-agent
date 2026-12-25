@@ -28,9 +28,9 @@ import { TimelineEntry } from "./TimelineEntry";
 import { searchSkillMentions } from "../../api";
 import { resetSkillCatalogForTest } from "../../hooks/useSkillCatalog";
 import { TooltipProvider } from "../ui/tooltip";
-import type { TimelineItem } from "../../types";
+import type { TimelineMessageItem } from "../../types";
 
-function renderTimelineEntry(item: TimelineItem, props: Partial<Parameters<typeof TimelineEntry>[0]> = {}) {
+function renderTimelineEntry(item: TimelineMessageItem, props: Partial<Parameters<typeof TimelineEntry>[0]> = {}) {
   return render(<TimelineEntry item={item} {...props} />, {
     wrapper: TooltipProvider,
   });
@@ -104,7 +104,7 @@ it("opens sent attachments in chat and navigates to the next upload", async () =
 });
 
 it("renders the compacted context marker with the opening separator only", () => {
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "compact-system",
     role: "assistant",
@@ -127,7 +127,7 @@ it("renders the compacted context marker with the opening separator only", () =>
 });
 
 it("renders the closing separator after the compaction summary block", () => {
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "compact-summary",
     role: "assistant",
@@ -149,7 +149,7 @@ it("renders the closing separator after the compaction summary block", () => {
 it("offers fork conversation for persisted assistant messages", async () => {
   const user = userEvent.setup();
   const onForkMessage = vi.fn();
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-2",
     messageId: "msg-2",
@@ -166,7 +166,7 @@ it("offers fork conversation for persisted assistant messages", async () => {
 });
 
 it("hides fork conversation for unpersisted messages", () => {
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "message-1",
     role: "assistant",
@@ -180,7 +180,7 @@ it("hides fork conversation for unpersisted messages", () => {
 });
 
 it("hides fork conversation for user messages", () => {
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-3",
     messageId: "msg-3",
@@ -237,7 +237,7 @@ it("highlights file and installed skill tags in user turn content", async () => 
   vi.mocked(searchSkillMentions).mockResolvedValue({
     items: [{ name: "compress", description: "Compress", path: ".agents/skills/compress/SKILL.md" }],
   });
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-tags",
     messageId: "msg-tags",
@@ -260,7 +260,7 @@ it("keeps unknown skill tags in user turn content plain", async () => {
   vi.mocked(searchSkillMentions).mockResolvedValue({
     items: [{ name: "compress", description: "Compress", path: ".agents/skills/compress/SKILL.md" }],
   });
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-unknown-skill",
     messageId: "msg-unknown-skill",
@@ -283,7 +283,7 @@ it("keeps unknown skill tags in user turn content plain", async () => {
 it("copies user turn content from the hover action row", async () => {
   const user = userEvent.setup();
   const writeText = mockClipboardWrite();
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-4",
     messageId: "msg-4",
@@ -305,7 +305,7 @@ it("shows a temporary check icon after copying a turn", async () => {
   const user = userEvent.setup();
   const setTimeoutSpy = vi.spyOn(window, "setTimeout");
   mockClipboardWrite();
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-copy-feedback",
     messageId: "msg-copy-feedback",
@@ -326,7 +326,7 @@ it("shows a temporary check icon after copying a turn", async () => {
 it("copies assistant turn markdown source from the hover action row", async () => {
   const user = userEvent.setup();
   const writeText = mockClipboardWrite();
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-5",
     messageId: "msg-5",
@@ -346,7 +346,7 @@ it("copies assistant turn markdown source from the hover action row", async () =
 it("copies code block snippets without copying the full turn", async () => {
   const user = userEvent.setup();
   const writeText = mockClipboardWrite();
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-6",
     messageId: "msg-6",
@@ -363,7 +363,7 @@ it("copies code block snippets without copying the full turn", async () => {
 });
 
 it("renders fenced code snippets with detected language chrome", async () => {
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-code-language",
     messageId: "msg-code-language",
@@ -398,7 +398,7 @@ it("renders fenced code snippets with detected language chrome", async () => {
 it("copies rendered markdown tables as readable tsv snippets", async () => {
   const user = userEvent.setup();
   const writeText = mockClipboardWrite();
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-7",
     messageId: "msg-7",
@@ -418,7 +418,7 @@ it("copies wide markdown tables as full tsv snippets", async () => {
   const user = userEvent.setup();
   const writeText = mockClipboardWrite();
   const longCell = "Evidence gathered from notebooks, scripts and configs. ".repeat(8).trim();
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-7b",
     messageId: "msg-7b",
@@ -443,7 +443,7 @@ it("copies wide markdown tables as full tsv snippets", async () => {
 it("copies rendered markdown block snippets only", async () => {
   const user = userEvent.setup();
   const writeText = mockClipboardWrite();
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-8",
     messageId: "msg-8",
@@ -462,7 +462,7 @@ it("copies rendered markdown block snippets only", async () => {
 it("shows a non-blocking copy failure state", async () => {
   const user = userEvent.setup();
   const writeText = mockClipboardWrite(true);
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-9",
     messageId: "msg-9",
@@ -482,7 +482,7 @@ it("shows a non-blocking copy failure state", async () => {
 it("renders pasted_text blocks of a user message as snippet cards instead of raw tags", async () => {
   const user = userEvent.setup();
   const pasted = "Traceback (most recent call last):\n  File \"a.py\", line 1, in <module>\nValueError: x < y && z";
-  const item: TimelineItem = {
+  const item: TimelineMessageItem = {
     kind: "message",
     itemId: "msg-pasted",
     messageId: "msg-pasted",
@@ -507,7 +507,7 @@ it("renders pasted_text blocks of a user message as snippet cards instead of raw
   expect(screen.getByTestId("paste-snippet-full-text").textContent).toBe(pasted);
 });
 
-const visualMessage = (content: string): Extract<TimelineItem, { kind: "message" }> => ({
+const visualMessage = (content: string): Extract<TimelineMessageItem, { kind: "message" }> => ({
   kind: "message", role: "assistant", itemId: "answer", markdown: true, content,
 });
 

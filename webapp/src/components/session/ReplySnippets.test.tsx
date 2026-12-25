@@ -5,10 +5,10 @@ import { Composer, type ComposerHandle } from "./Composer";
 import { ReplySelectionPopover } from "./ReplySelectionPopover";
 import { renderWithProviders } from "../../test/render";
 
-function selectText(node: Node) {
+function selectText(node: Node, y = 200) {
   const range = document.createRange();
   range.selectNodeContents(node);
-  range.getBoundingClientRect = () => new DOMRect(100, 200, 80, 16);
+  range.getBoundingClientRect = () => new DOMRect(100, y, 80, 16);
   const selection = window.getSelection()!;
   selection.removeAllRanges();
   selection.addRange(range);
@@ -42,6 +42,50 @@ describe("reply to selection", () => {
     await user.type(input, "Please explain{Enter}");
     expect(onAddReply).toHaveBeenCalledWith("Assistant answer", "Please explain");
     expect(screen.queryByRole("dialog", { name: "Reply to selection" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the quoted text marked while the comment is typed", async () => {
+    const highlights = new Map<string, unknown>();
+    vi.stubGlobal("Highlight", class { ranges: Range[]; constructor(...ranges: Range[]) { this.ranges = ranges; } });
+    vi.stubGlobal("CSS", { highlights });
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <>
+          <div data-timeline-entry="assistant">
+            <div data-timeline-content><p>Assistant answer</p></div>
+          </div>
+          <ReplySelectionPopover onAddReply={vi.fn()} />
+        </>,
+      );
+      selectText(screen.getByText("Assistant answer"));
+      fireEvent.mouseUp(document);
+      const reply = await screen.findByRole("button", { name: "Reply" });
+      expect(highlights.size).toBe(0);
+      await user.click(reply);
+      const { ranges } = highlights.get("reply-quote") as { ranges: Range[] };
+      expect(ranges.map(String)).toEqual(["Assistant answer"]);
+      await user.keyboard("{Escape}");
+      expect(highlights.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("points at the selection from above, or from below near the top edge", async () => {
+    renderWithProviders(
+      <>
+        <div data-timeline-entry="assistant">
+          <div data-timeline-content><p>Assistant answer</p></div>
+        </div>
+        <ReplySelectionPopover onAddReply={vi.fn()} />
+      </>,
+    );
+    for (const [y, side] of [[200, "top"], [4, "bottom"]] as const) {
+      selectText(screen.getByText("Assistant answer"), y);
+      fireEvent.mouseUp(document);
+      await waitFor(() => expect(document.querySelector("[data-reply-selection]")).toHaveAttribute("data-side", side));
+    }
   });
 
   it.each(["Go ahead", "No go", "Explain"])("adds the selection with %s in one click", async (reply) => {

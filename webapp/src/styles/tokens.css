@@ -16,6 +16,10 @@
   --secondary-foreground: #d4e4fa;
   --muted: #222a3d;
   --muted-foreground: #c2c6d6;
+  /* What the pointer is on: must stand out from every surface, so never a surface color. */
+  --hover: #36425f;
+  --hover-muted-foreground: #d0d4e4;
+  --secondary-hover: color-mix(in oklab, var(--secondary) 82%, var(--foreground));
   --accent: #2d3449;
   --accent-foreground: #dae2fd;
   --destructive: #ffb4ab;
@@ -28,6 +32,13 @@
   --usage-amber: #fbbf24;
   --usage-emerald: #34d399;
   --usage-rose: #fb7185;
+  /* Chart series, in this order: checked for contrast and color blindness on every surface. */
+  --series-1: #4c8df6;
+  --series-2: #d98a0b;
+  --series-3: #17a673;
+  --series-4: #8f6ff0;
+  --series-5: #ec5a72;
+  --series-6: #1899b8;
   --trace-bar: #29c5ff;
   --trace-agent: #f2a561;
   --trace-chat: #86e3a4;
@@ -156,6 +167,8 @@
   --secondary-foreground: #0f172a;
   --muted: #eef2f7;
   --muted-foreground: #64748b;
+  --hover: #d9e2ee;
+  --hover-muted-foreground: #475569;
   --accent: #dbeafe;
   --accent-foreground: #172554;
   --destructive: #dc2626;
@@ -168,6 +181,12 @@
   --usage-amber: #d97706;
   --usage-emerald: #059669;
   --usage-rose: #e11d48;
+  --series-1: #2563eb;
+  --series-2: #d97706;
+  --series-3: #0b7a55;
+  --series-4: #7c3aed;
+  --series-5: #d6284f;
+  --series-6: #0891b2;
   --trace-bar: #0891b2;
   --trace-agent: #c2410c;
   --trace-chat: #15803d;
@@ -221,6 +240,8 @@
   --secondary-foreground: #fafafa;
   --muted: #27272a;
   --muted-foreground: #a1a1aa;
+  --hover: #3b3b42;
+  --hover-muted-foreground: #c4c4cc;
   --accent: #27272a;
   --accent-foreground: #fafafa;
   --destructive: #f87171;
@@ -233,6 +254,12 @@
   --usage-amber: #fbbf24;
   --usage-emerald: #34d399;
   --usage-rose: #fb7185;
+  --series-1: #4c8df6;
+  --series-2: #d98a0b;
+  --series-3: #17a673;
+  --series-4: #8f6ff0;
+  --series-5: #ec5a72;
+  --series-6: #1899b8;
   --trace-bar: #29c5ff;
   --trace-agent: #f2a561;
   --trace-chat: #86e3a4;

@@ -61,11 +61,11 @@ it("recognizes TypeScript, JS, Ruff and ESLint locations", () => {
 it("opens a selected change by full path, even with repeated filenames", async () => {
   const user = userEvent.setup();
   const onReview = vi.fn();
-  render(<WorkspaceChanges files={[
+  renderWithProviders(<WorkspaceChanges files={[
     { path: "a/main.ts", kind: "file", git_status: "M" },
     { path: "b/main.ts", kind: "file", git_status: "D" },
   ]} onReview={onReview} />);
-  await user.click(screen.getByText(/Workspace changes/));
+  await user.click(screen.getByRole("button", { name: "Workspace changes (2)" }));
   await user.click(screen.getByRole("button", { name: "Deleted b/main.ts" }));
   expect(onReview).toHaveBeenCalledWith("b/main.ts");
 });

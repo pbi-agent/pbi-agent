@@ -11,7 +11,7 @@ type WorkspaceBadgeProps = {
   textClassName?: string;
   tooltipSide?: "top" | "right" | "bottom" | "left";
   tooltipAlign?: "start" | "center" | "end";
-  /** "text" renders a plain breadcrumb-style label instead of a badge. */
+  /** "text" renders a plain label for the status line instead of a badge. */
   variant?: "badge" | "text";
 };
 
@@ -47,7 +47,7 @@ export function WorkspaceBadge({
       className={cn(
         "min-w-0 text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         isText
-          ? "truncate rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground"
+          ? "truncate rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground"
           : "rounded-full",
         isText && className,
         isText && textClassName,

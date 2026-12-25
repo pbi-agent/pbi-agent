@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ChevronUpIcon, FilesIcon } from "lucide-react";
 import type { GitFileStatus, WorkspaceFileTreeItem } from "../../types";
 import { Button } from "../ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { StatusLineItem } from "../ui/status-line";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 const STATUS: Record<GitFileStatus, [string, string]> = {
   M: ["Modified", "text-usage-amber"], A: ["Added", "text-usage-emerald"],
@@ -30,32 +31,37 @@ export function WorkspaceChanges({ files, onReview }: {
   }, [files, open]);
   if (!files.length) return null;
   return (
-    <div className="mx-auto w-full max-w-6xl px-3 md:px-8">
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button type="button" size="xs" variant="ghost">
-            <FilesIcon data-icon="inline-start" />Workspace changes ({files.length})<ChevronUpIcon data-icon="inline-end" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent side="top" align="start" collisionPadding={12} aria-label="Workspace changes"
-          className="max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width)">
-          <div className="text-xs text-muted-foreground">All current Git changes, including edits outside this session.</div>
-          <div className="max-h-80 overflow-y-auto">
-            {[...folders].map(([folder, entries]) => (
-              <details key={folder} open>
-                <summary className="cursor-pointer py-1 font-mono text-xs wrap-anywhere text-muted-foreground">{folder}</summary>
-                {entries.map(({ name, path, status }) => (
-                  <Button key={path} type="button" size="sm" variant="ghost" className="w-full justify-start"
-                    aria-label={`${STATUS[status][0]} ${path}`} title={path}
-                    onClick={() => { setOpen(false); onReview(path); }}>
-                    <span className={STATUS[status][1]}>{status}</span><span className="truncate">{name}</span>
-                  </Button>
-                ))}
-              </details>
-            ))}
-          </div>
-        </PopoverContent>
-      </Popover>
-    </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <StatusLineItem aria-label={`Workspace changes (${files.length})`}>
+              <span className="text-usage-amber tabular-nums">±{files.length}</span>
+            </StatusLineItem>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {files.length === 1 ? "1 changed file" : `${files.length} changed files`}
+        </TooltipContent>
+      </Tooltip>
+      <PopoverContent side="top" align="start" collisionPadding={12} aria-label="Workspace changes"
+        className="max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width)">
+        <div className="text-xs text-muted-foreground">All current Git changes, including edits outside this session.</div>
+        <div className="max-h-80 overflow-y-auto">
+          {[...folders].map(([folder, entries]) => (
+            <details key={folder} open>
+              <summary className="cursor-pointer py-1 font-mono text-xs wrap-anywhere text-muted-foreground">{folder}</summary>
+              {entries.map(({ name, path, status }) => (
+                <Button key={path} type="button" size="sm" variant="ghost" className="w-full justify-start"
+                  aria-label={`${STATUS[status][0]} ${path}`} title={path}
+                  onClick={() => { setOpen(false); onReview(path); }}>
+                  <span className={STATUS[status][1]}>{status}</span><span className="truncate">{name}</span>
+                </Button>
+              ))}
+            </details>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

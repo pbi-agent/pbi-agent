@@ -53,7 +53,7 @@ function rekeyItem(
   const withoutOld = oldItemId && oldItemId !== nextItem.itemId
     ? items.filter((item) => item.itemId !== oldItemId)
     : items;
-  if (nextItem.kind === "message" && nextItem.role === "assistant") {
+  if (nextItem.kind === "message") {
     const previous = items.find(item => item.itemId === oldItemId);
     if (previous?.kind === "message") {
       return upsertItem(withoutOld, { ...nextItem, renderId: previous.renderId ?? previous.itemId });

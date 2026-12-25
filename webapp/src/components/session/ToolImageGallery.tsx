@@ -55,7 +55,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
             tabIndex={index === current ? 0 : -1}
             title={image.path}
             className={cn(
-              "flex w-full flex-col gap-1 rounded-md border border-border bg-background p-1 text-left outline-none transition-colors hover:border-primary/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/50",
+              "flex w-full flex-col gap-1 rounded-md border border-border bg-background p-1 text-left outline-none transition-colors hover:border-primary/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/50",
               index === current && "border-primary/40",
             )}
             onFocus={() => setActive(index)}

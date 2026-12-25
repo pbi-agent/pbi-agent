@@ -7,13 +7,14 @@ import { Button } from "../ui/button";
 import { Composer, type ComposerHandle } from "./Composer";
 import { InteractionFormPanel } from "./InteractionFormPanel";
 import { ReplySelectionPopover, type ReplyPopoverHandle } from "./ReplySelectionPopover";
+import { SESSION_COLUMN_CLASS, SESSION_GUTTER_CLASS, SessionHeading } from "./SessionHeading";
 import { SessionNotices } from "./SessionNotices";
 import { SessionSplitLayout } from "./SessionSplitLayout";
 import { SessionStatusDialog } from "./SessionStatusDialog";
+import { SessionStatusLine } from "./SessionStatusLine";
 import { SessionTimeline } from "./SessionTimeline";
-import { SessionTopbar } from "./SessionTopbar";
+import { PromptSlot } from "./TimelineNavigation";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
-import { WorkspaceChanges } from "./WorkspaceChanges";
 import { SessionActionsContext } from "./sessionActions";
 import { useSessionDisplay } from "./useSessionDisplay";
 import { useSessionMutations } from "./useSessionMutations";
@@ -49,11 +50,13 @@ function SessionConversation({
     suggest: (text: string) => composerRef.current?.suggest(text),
     reply: (quote: string, trigger: HTMLElement) => replyRef.current?.open(quote, trigger),
   }), [composerRef]);
+  // Unlike the mutation itself, its functions stay the same, so finished turns do not render again.
+  const { mutate: fork, reset: resetFork } = forkSessionMutation;
   const handleForkMessage = useCallback((messageId: string) => {
     if (!routeSessionId || isSubAgentRoute) return;
-    forkSessionMutation.reset();
-    forkSessionMutation.mutate({ sessionId: routeSessionId, messageId });
-  }, [forkSessionMutation, isSubAgentRoute, routeSessionId]);
+    resetFork();
+    fork({ sessionId: routeSessionId, messageId });
+  }, [fork, resetFork, isSubAgentRoute, routeSessionId]);
 
   return (
     <>
@@ -146,16 +149,14 @@ function composerActivity(route: SessionRoute, display: ConversationProps["displ
 }
 
 function SessionInput({
-  route, mutations, display, workspace, composerRef, composerInputEnabled, panels, profile, submit, interactiveMode,
+  route, mutations, display, workspace, composerRef, composerInputEnabled, profile, submit, interactiveMode,
 }: ConversationProps & {
-  panels: ReturnType<typeof useSessionPanels>;
   profile: ReturnType<typeof useSessionProfile>;
   submit: ReturnType<typeof useSessionSubmit>;
   interactiveMode: boolean;
 }) {
   const { isSubAgentRoute, routeSessionId, sessionState, selectedRouteSessionKey } = route;
-  const { fileTreeOpen, setSidePanel } = panels;
-  const { tree, changedFiles, workspaceQueryKey, branchIndicator } = workspace;
+  const { workspaceQueryKey } = workspace;
   const { sendQueuedFollowUpMutation, cancelQueuedFollowUpMutation, interruptMutation } = mutations;
   const { providerSupportsImages, dictationAvailability, handleTranscribeDictation, handleEnhancePrompt } = profile;
   const { directSubmitPending, handleSubmit } = submit;
@@ -165,76 +166,59 @@ function SessionInput({
   const consumeRestoredInput = useSessionStore((state) => state.consumeRestoredInput);
 
   return isSubAgentRoute && routeSessionId ? (
-    <div className="mt-4 flex justify-center px-3 pt-4 pb-5">
-      <Button
-        type="button"
-        variant="outline"
-        asChild
-      >
-        <Link to={`/sessions/${encodeURIComponent(routeSessionId)}`}>
-          <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-          Back to main session
-        </Link>
-      </Button>
-    </div>
+    <Button type="button" variant="ghost" className="w-full" asChild>
+      <Link to={`/sessions/${encodeURIComponent(routeSessionId)}`}>
+        <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+        Back to main session
+      </Link>
+    </Button>
   ) : (
-    <>
-      {/* Reserve the compact changes row during a run, before the first edit arrives. */}
-      <div className={composerIsProcessing && !fileTreeOpen ? "min-h-6 shrink-0" : undefined}>
-        {tree && !fileTreeOpen && (
-          <WorkspaceChanges files={changedFiles} onReview={path => setSidePanel({
-            path, lines: null, workspaceKey: workspaceQueryKey, mode: "diff",
-          })} />
-        )}
-      </div>
-      <Composer
-        ref={composerRef}
-        branchIndicator={branchIndicator}
-        inputEnabled={composerInputEnabled}
-        sessionEnded={sessionState?.sessionEnded ?? false}
-        liveSessionId={sessionState?.liveSessionId ?? null}
-        workspaceKey={workspaceQueryKey}
-        workspaceFileIndexGeneration={workspace.indexGeneration}
-        workspaceFileIndexRevision={workspace.indexRevision}
-        inputHistory={composerInputHistory}
-        canCreateSession={composerCanStartRun}
-        supportsImageInputs={providerSupportsImages}
-        interactiveMode={interactiveMode}
-        isSubmitting={
-          directSubmitPending
-          || sendQueuedFollowUpMutation.isPending
-          || cancelQueuedFollowUpMutation.isPending
+    <Composer
+      ref={composerRef}
+      inputEnabled={composerInputEnabled}
+      sessionEnded={sessionState?.sessionEnded ?? false}
+      liveSessionId={sessionState?.liveSessionId ?? null}
+      workspaceKey={workspaceQueryKey}
+      workspaceFileIndexGeneration={workspace.indexGeneration}
+      workspaceFileIndexRevision={workspace.indexRevision}
+      inputHistory={composerInputHistory}
+      canCreateSession={composerCanStartRun}
+      supportsImageInputs={providerSupportsImages}
+      interactiveMode={interactiveMode}
+      isSubmitting={
+        directSubmitPending
+        || sendQueuedFollowUpMutation.isPending
+        || cancelQueuedFollowUpMutation.isPending
+      }
+      isProcessing={composerIsProcessing}
+      canQueueFollowUp={canQueueComposerFollowUp}
+      queuedFollowUps={sessionState?.queuedFollowUps ?? []}
+      onSubmit={handleSubmit}
+      onSendQueuedFollowUp={async (id) => {
+        await sendQueuedFollowUpMutation.mutateAsync(id);
+      }}
+      onCancelQueuedFollowUp={async (id) => {
+        await cancelQueuedFollowUpMutation.mutateAsync(id);
+      }}
+      isSendingQueuedFollowUp={
+        sendQueuedFollowUpMutation.isPending || cancelQueuedFollowUpMutation.isPending
+      }
+      canInterrupt={canInterruptActiveTurn}
+      isInterrupting={interruptMutation.isPending}
+      dictationAvailable={dictationAvailability.available}
+      dictationUnavailableReason={dictationAvailability.reason}
+      onTranscribeDictation={handleTranscribeDictation}
+      onEnhancePrompt={handleEnhancePrompt}
+      restoredInput={sessionState?.restoredInput ?? null}
+      onRestoredInputConsumed={() => {
+        if (selectedRouteSessionKey) {
+          consumeRestoredInput(selectedRouteSessionKey);
         }
-        isProcessing={composerIsProcessing}
-        canQueueFollowUp={canQueueComposerFollowUp}
-        queuedFollowUps={sessionState?.queuedFollowUps ?? []}
-        onSubmit={handleSubmit}
-        onSendQueuedFollowUp={async (id) => {
-          await sendQueuedFollowUpMutation.mutateAsync(id);
-        }}
-        onCancelQueuedFollowUp={async (id) => {
-          await cancelQueuedFollowUpMutation.mutateAsync(id);
-        }}
-        isSendingQueuedFollowUp={
-          sendQueuedFollowUpMutation.isPending || cancelQueuedFollowUpMutation.isPending
-        }
-        canInterrupt={canInterruptActiveTurn}
-        isInterrupting={interruptMutation.isPending}
-        dictationAvailable={dictationAvailability.available}
-        dictationUnavailableReason={dictationAvailability.reason}
-        onTranscribeDictation={handleTranscribeDictation}
-        onEnhancePrompt={handleEnhancePrompt}
-        restoredInput={sessionState?.restoredInput ?? null}
-        onRestoredInputConsumed={() => {
-          if (selectedRouteSessionKey) {
-            consumeRestoredInput(selectedRouteSessionKey);
-          }
-        }}
-        onInterrupt={() => {
-          interruptMutation.mutate();
-        }}
-      />
-    </>
+      }}
+      onInterrupt={() => {
+        interruptMutation.mutate();
+      }}
+    />
   );
 }
 
@@ -251,6 +235,7 @@ export function SessionPage({
   const route = useSessionRoute();
   const { sessionState, routeSessionId, isSubAgentRoute, routeSubAgentId, sessionNotFound, sessionDetailError } = route;
   const [statusOpen, setStatusOpen] = useState(false);
+  const [promptSlot, setPromptSlot] = useState<HTMLSpanElement | null>(null);
   const composerRef = useRef<ComposerHandle>(null);
   const panels = useSessionPanels();
   const mutations = useSessionMutations(route);
@@ -287,7 +272,7 @@ export function SessionPage({
       workspace={workspace}
       killBackgroundTaskMutation={mutations.killBackgroundTaskMutation}
     >
-      <div className="@container/chat flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <div data-session-chat="" className="@container/chat flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
         {statusOpen ? (
           <SessionStatusDialog
             key={routeSessionId ?? "draft"}
@@ -297,15 +282,7 @@ export function SessionPage({
             onClose={() => setStatusOpen(false)}
           />
         ) : null}
-        <SessionTopbar
-          route={route}
-          panels={panels}
-          workspace={workspace}
-          preferences={preferences}
-          profile={profile}
-          display={display}
-          composerInputEnabled={composerInputEnabled}
-        />
+        <SessionHeading route={route} display={display} promptRef={setPromptSlot} />
         <SessionNotices route={route} mutations={mutations} inputWarnings={submit.inputWarnings} />
         {sessionNotFound ? (
           <EmptyState
@@ -323,17 +300,33 @@ export function SessionPage({
           />
         ) : (
           <>
-            <SessionConversation {...conversation} workspaceRoot={workspaceRoot} />
+            <PromptSlot value={promptSlot}>
+              <SessionConversation {...conversation} workspaceRoot={workspaceRoot} />
+            </PromptSlot>
             <SessionQuestions {...conversation} workspaceRoot={workspaceRoot} />
-            <SessionInput
-              {...conversation}
-              panels={panels}
-              profile={profile}
-              submit={submit}
-              interactiveMode={preferences.interactiveMode}
-            />
           </>
         )}
+        <div className={`shrink-0 pb-3 ${SESSION_GUTTER_CLASS}`}>
+          <div data-session-deck="" className={`rounded-xl border bg-sidebar p-1 ${SESSION_COLUMN_CLASS}`}>
+            {!sessionNotFound ? (
+              <SessionInput
+                {...conversation}
+                profile={profile}
+                submit={submit}
+                interactiveMode={preferences.interactiveMode}
+              />
+            ) : null}
+            <SessionStatusLine
+              route={route}
+              panels={panels}
+              workspace={workspace}
+              preferences={preferences}
+              profile={profile}
+              display={display}
+              composerInputEnabled={composerInputEnabled}
+            />
+          </div>
+        </div>
       </div>
     </SessionSplitLayout>
   );

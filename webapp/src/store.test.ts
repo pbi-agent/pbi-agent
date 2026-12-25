@@ -492,12 +492,12 @@ describe("session store", () => {
     expect(nextDurable.state.lastEventSeq).toBe(4);
   });
 
-  it("reduces timeline mutations independently from routing", () => {
+  it.each(["assistant", "user"])("keeps the identity of a rekeyed %s message", (role) => {
     const added = reduceSessionEvent(createEmptySessionState("session-1"), makeEvent({
       seq: 1,
       payload: {
         item_id: "message-1",
-        role: "assistant",
+        role,
         content: "draft",
       },
     }));
@@ -508,7 +508,7 @@ describe("session store", () => {
         old_item_id: "message-1",
         item: {
           item_id: "msg-1",
-          role: "assistant",
+          role,
           content: "draft",
           markdown: true,
         },

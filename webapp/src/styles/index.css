@@ -13,6 +13,11 @@
   scrollbar-gutter: stable;
 }
 
+/* Same, but keeps centered content in line with what sits outside the scroller. */
+@utility scrollbar-stable-both {
+  scrollbar-gutter: stable both-edges;
+}
+
 @theme inline {
     --font-heading: var(--font-ui);
     --font-sans: var(--font-ui);
@@ -52,6 +57,8 @@
     --color-destructive: var(--destructive);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
+    --color-hover: var(--hover);
+    --color-secondary-hover: var(--secondary-hover);
     --color-muted-foreground: var(--muted-foreground);
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);

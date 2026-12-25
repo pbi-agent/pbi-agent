@@ -58,13 +58,7 @@ function useWorkspaceChanges(items: WorkspaceFileTreePayload["items"] | undefine
       ),
     [items],
   );
-  const showTodoChangeDot = useMemo(
-    () => todoFilePaths.length > 0 && items?.some(
-      (item) => item.git_status != null && todoFilePaths.includes(item.path),
-    ),
-    [todoFilePaths, items],
-  );
-  return { changedFiles, todoFilePaths, showTodoChangeDot };
+  return { changedFiles, todoFilePaths };
 }
 
 export function useSessionWorkspace(
@@ -107,5 +101,6 @@ export function useSessionWorkspace(
     ...changes, workspaceQueryKey, openWorkspaceFileLink, tree, branchIndicator,
     indexGeneration: workspaceFileTreeSummaryQuery.data?.index_generation ?? null,
     indexRevision: workspaceFileTreeSummaryQuery.data?.index_revision ?? null,
+    treeUpdatedAt: workspaceFileTreeSummaryQuery.dataUpdatedAt,
   };
 }

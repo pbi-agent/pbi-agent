@@ -1,10 +1,11 @@
-import { PlusIcon } from "lucide-react";
+import { ChevronRightIcon, ImagePlusIcon, TerminalIcon } from "lucide-react";
 import { forwardRef, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
 import { cn } from "../../lib/utils";
 import type { QueuedFollowUp } from "../../types";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "../ui/input-group";
+import { InputGroup, InputGroupButton, InputGroupTextarea } from "../ui/input-group";
+import { PulseGrid } from "../ui/pulse-grid";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ComposerActionButtons, composerShortcutLabel } from "./ComposerActions";
 import { COMPLETIONS_PANEL_CLASS, ComposerCompletionList } from "./ComposerCompletionList";
@@ -27,7 +28,6 @@ export interface ComposerProps {
   inputEnabled: boolean;
   sessionEnded: boolean;
   liveSessionId: string | null;
-  branchIndicator?: React.ReactNode;
   workspaceKey?: string | null;
   workspaceFileIndexGeneration?: string | null;
   workspaceFileIndexRevision?: number | null;
@@ -56,11 +56,10 @@ export interface ComposerProps {
   onInterrupt?: () => void;
 }
 
-type ComposerInputStateBorder = "shell" | "interactive" | "processing" | "recording";
+type ComposerInputStateBorder = "shell" | "processing" | "recording";
 
 const INPUT_STATE_BORDER_CLASS: Record<ComposerInputStateBorder, string> = {
   shell: "*:data-[slot=input-group]:border-chart-4",
-  interactive: "*:data-[slot=input-group]:border-primary",
   processing: "*:data-[slot=input-group]:border-primary/70",
   recording: "*:data-[slot=input-group]:border-destructive/50",
 };
@@ -111,7 +110,7 @@ function composerAvailability({
 }
 
 function composerPresentation(
-  { isProcessing = false, sessionEnded, interactiveMode, canInterrupt: showStopButton = false }: ComposerProps,
+  { isProcessing = false, sessionEnded, canInterrupt: showStopButton = false }: ComposerProps,
   editor: ComposerEditor,
   { canSend, canDraftFollowUp }: ReturnType<typeof composerAvailability>,
 ) {
@@ -129,19 +128,15 @@ function composerPresentation(
     && !promptEnhancementPending;
   const showProcessingAnimation =
     (isProcessing && !sessionEnded && !canSend && !canDraftFollowUp) || promptEnhancementPending;
-  // One state border at a time, in the precedence the generated CSS gave the
-  // overlapping classes (processing > interactive > recording > shell). The
-  // hover border is gated on the same value: it has the same specificity as a
-  // state border and must not override it.
+  // One state border at a time. The hover border is gated on the same value: it
+  // has the same specificity as a state border and must not override it.
   const inputStateBorder: ComposerInputStateBorder | null = showProcessingAnimation
     ? "processing"
-    : interactiveMode
-      ? "interactive"
-      : dictationState === "recording"
-        ? "recording"
-        : isShellMode
-          ? "shell"
-          : null;
+    : dictationState === "recording"
+      ? "recording"
+      : isShellMode
+        ? "shell"
+        : null;
   const showHoverBorder = composerInputAvailable && inputStateBorder === null;
   const processingStatusLabel = promptEnhancementPending
     ? "Enhancing prompt"
@@ -156,7 +151,7 @@ function composerPresentation(
 
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(props, ref) {
   const {
-    sessionEnded, branchIndicator, interactiveMode, isProcessing, isInterrupting = false, onInterrupt,
+    sessionEnded, interactiveMode, isProcessing, isInterrupting = false, onInterrupt,
   } = props;
   const availability = composerAvailability(props);
   const { canSend, canDraftFollowUp } = availability;
@@ -203,7 +198,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   return (
     <form
       data-composer=""
-      className="relative mx-auto w-full max-w-6xl shrink-0 px-3 py-2 md:px-8"
+      className="relative w-full"
       onKeyDownCapture={handleComposerKeyDownCapture}
       onSubmit={(event) => {
         void handleSubmit(event);
@@ -244,81 +239,86 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         className={cn(
           "relative rounded-lg",
           inputStateBorder && INPUT_STATE_BORDER_CLASS[inputStateBorder],
-          showFollowUpReadyAnimation && "animate-pulse",
         )}
       >
-        <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto">
+        <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto flex-col">
           <ComposerAttachments editor={editor} />
-          {recording ? (
-            <DictationTimeline
-              className="w-full flex-none"
-              getFrequencyData={getDictationFrequencyData}
-              label={`Recording audio… ${composerShortcutLabel} to stop`}
+          <div
+            className="flex w-full min-w-0 cursor-text items-end p-1"
+            // The free space around the text belongs to the prompt too.
+            onClick={(event) => {
+              if (!(event.target as HTMLElement).closest("button")) editor.textareaRef.current?.focus();
+            }}
+          >
+            <PromptGlyph
+              shell={isShellMode}
+              working={showProcessingAnimation || showFollowUpReadyAnimation}
+              available={composerInputAvailable}
             />
-          ) : (
-            <ComposerTextarea
-              editor={editor}
-              sessionEnded={sessionEnded}
-              isProcessing={isProcessing}
-              handleKeyDown={handleKeyDown}
-            />
-          )}
-          {showProcessingAnimation || showFollowUpReadyAnimation ? (
-            <span className="sr-only" role="status" aria-live="polite">
-              {processingStatusLabel}
-            </span>
-          ) : null}
-          {recording ? (
-            <span className="sr-only" role="status" aria-live="polite">
-              Recording dictation
-            </span>
-          ) : dictationState === "transcribing" ? (
-            <span className="sr-only" role="status" aria-live="polite">
-              Transcribing dictation
-            </span>
-          ) : null}
-          <InputGroupAddon align="block-end" aria-label="Message actions" className="flex-wrap">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span data-action-tooltip-trigger="" className="inline-flex shrink-0">
-                  <InputGroupButton
-                    type="button"
-                    variant="outline"
-                    round
-                    size="icon-sm"
-                    disabled={!composerInputAvailable || Boolean(imagePickerRestriction)}
-                    aria-label="Attach images"
-                    onClick={openImagePicker}
-                  >
-                    <PlusIcon />
-                  </InputGroupButton>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="top">
-                {imagePickerRestriction ?? "Attach images"}
-              </TooltipContent>
-            </Tooltip>
-            <ComposerActionButtons
-              controller={composerActions}
-              showStopButton={showActionStopButton}
-              isInterrupting={isInterrupting}
-              onInterrupt={onInterrupt}
-              isShellMode={isShellMode}
-              dictationState={dictationState}
-              dictationUnavailableReason={dictationUnavailableReason}
-              toggleDictation={toggleDictation}
-            />
-          </InputGroupAddon>
-          {branchIndicator && (
-            <div className="order-last flex min-w-0 w-full px-3 pb-2 @5xl/chat:hidden">
-              {branchIndicator}
+            {recording ? (
+              <DictationTimeline
+                getFrequencyData={getDictationFrequencyData}
+                label={`Recording audio… ${composerShortcutLabel} to stop`}
+              />
+            ) : (
+              <ComposerTextarea
+                editor={editor}
+                sessionEnded={sessionEnded}
+                isProcessing={isProcessing}
+                handleKeyDown={handleKeyDown}
+              />
+            )}
+            {showProcessingAnimation || showFollowUpReadyAnimation ? (
+              <span className="sr-only" role="status" aria-live="polite">
+                {processingStatusLabel}
+              </span>
+            ) : null}
+            {recording ? (
+              <span className="sr-only" role="status" aria-live="polite">
+                Recording dictation
+              </span>
+            ) : dictationState === "transcribing" ? (
+              <span className="sr-only" role="status" aria-live="polite">
+                Transcribing dictation
+              </span>
+            ) : null}
+            <div role="group" aria-label="Message actions" className="flex h-9 shrink-0 items-center gap-1 pr-0.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span data-action-tooltip-trigger="" className="inline-flex shrink-0">
+                    <InputGroupButton
+                      type="button"
+                      round
+                      size="icon-sm"
+                      disabled={!composerInputAvailable || Boolean(imagePickerRestriction)}
+                      aria-label="Attach images"
+                      onClick={openImagePicker}
+                    >
+                      <ImagePlusIcon />
+                    </InputGroupButton>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {imagePickerRestriction ?? "Attach images"}
+                </TooltipContent>
+              </Tooltip>
+              <ComposerActionButtons
+                controller={composerActions}
+                showStopButton={showActionStopButton}
+                isInterrupting={isInterrupting}
+                onInterrupt={onInterrupt}
+                isShellMode={isShellMode}
+                dictationState={dictationState}
+                dictationUnavailableReason={dictationUnavailableReason}
+                toggleDictation={toggleDictation}
+              />
             </div>
-          )}
+          </div>
         </InputGroup>
       </div>
 
       {isShellMode ? (
-        <div className="mt-2 truncate px-2 text-xs text-muted-foreground">
+        <div className="truncate pt-2 pl-9 text-xs text-muted-foreground">
           {shellCommandPreview
             ? "Enter will run this command in the workspace shell."
             : "Shell command mode: type a command after !"}
@@ -365,7 +365,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       ) : null}
 
       {composerActions.promptEnhancementError ? (
-        <div className="mt-2 px-2 text-xs text-destructive">
+        <div className="pt-2 pl-9 text-xs text-destructive">
           {composerActions.promptEnhancementError}
         </div>
       ) : null}
@@ -373,6 +373,22 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     </form>
   );
 });
+
+/** Marks the prompt like the ones above it, and shows what the prompt is up to. */
+function PromptGlyph({ shell, working, available }: { shell: boolean; working: boolean; available: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-prompt-glyph={working ? "working" : shell ? "shell" : "idle"}
+      className={cn(
+        "flex h-9 w-5 shrink-0 items-center justify-center transition-colors *:size-3.5",
+        shell && !working ? "text-usage-amber" : working || available ? "text-primary" : "text-muted-foreground",
+      )}
+    >
+      {working ? <PulseGrid /> : shell ? <TerminalIcon /> : <ChevronRightIcon />}
+    </span>
+  );
+}
 
 function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }: {
   editor: ComposerEditor;
@@ -396,7 +412,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
   return (
     <div
       className={cn(
-        "relative flex w-full min-w-0 [&_textarea]:wrap-anywhere [&_textarea]:selection:bg-primary/25 [&_textarea]:transition-none",
+        "relative flex min-w-0 flex-1 [&_textarea]:wrap-anywhere [&_textarea]:selection:bg-primary/25 [&_textarea]:transition-none",
         hasHighlights && "[&_textarea]:text-transparent [&_textarea]:caret-foreground",
       )}
     >

@@ -31,20 +31,55 @@ Sessions are live conversations bound to the current workspace. A session can st
 Session features include:
 
 - A session sidebar for saved and active sessions.
-- A model-profile selector for choosing the runtime profile before a turn.
-- An **Include tool history** toggle in the session topbar. It is off by
-  default and remembered globally. When enabled before continuing a saved
-  session, pbi-agent includes prior tool calls, tool arguments, tool results, and
-  useful tool errors in the resumed model context.
+- A model-profile menu for choosing the runtime profile before a turn.
+- A **Tool history** option in the same menu. It is off by default and
+  remembered globally. When enabled before continuing a saved session,
+  pbi-agent includes prior tool calls, tool arguments, tool results, and useful
+  tool errors in the resumed model context.
 - `@file` mention autocomplete for workspace files.
 - Slash-command autocomplete for built-in and project commands.
-- Image uploads from the `+` action menu or clipboard when the provider supports images.
+- Image uploads from the image button or clipboard when the provider supports images.
 - Voice dictation from the microphone when a speech-to-text provider is selected.
 - Shell command mode with `!command` for local commands that do not call the model.
 - A stop/interrupt control while the model is processing.
 - Run history attached to the saved session.
 
 See [Session Commands](/session-commands) for the full composer syntax reference.
+
+### Session screen
+
+The session title is at the top. Once a prompt has scrolled out of view, it is
+repeated next to the title until you reach the next one.
+
+Each prompt starts a turn, and one line below it follows the turn from start to
+end. While the agent works, this line shows what it is doing, the number of
+steps so far, and the time. The newest three steps stay in view, and older ones
+move into a counter you can open. When the turn ends, the steps and the notes
+written along the way fold into the line, which then shows counts, time, and
+cost. Click it to open them again, and click a step for its details. The answer,
+errors, reports, and images always stay visible. If you have scrolled up, nothing
+folds until you return to the latest message.
+
+The ticks on the right edge stand for the prompts of the session. Hover over one
+to preview the prompt, or click it to jump there.
+
+Select text in an answer to reply to that part. **Reply** opens a comment field,
+while **Go ahead**, **No go**, and **Explain** add that answer in one click. The
+quote and your comment are added to the prompt box and sent with your next
+message.
+
+The status line under the prompt box shows, from left to right:
+
+| Item | What it shows and opens |
+| --- | --- |
+| Dot, workspace, branch | The connection, the Git branch, and the workspace while the sidebar is closed. |
+| `±N` | The number of changed files. Opens the list; click a file for its diff. |
+| Files (`Alt+Shift+E`) | The workspace explorer. |
+| Terminal | The workspace terminal. |
+| Tasks | The number of running tasks. Opens the [background tasks panel](#background-tasks-panel). |
+| Todo (`Alt+Shift+T`) | Finished and total items of `TODO.md`, when the workspace has one. |
+| Context meter | The share of the context used before compaction. Opens the run history. |
+| Model profile | The profile for the next turn, plus **Interactive mode** (`Shift+Tab`) and **Tool history** (`Alt+Shift+H`). |
 
 ### Session titles
 
@@ -65,7 +100,7 @@ message. Set `PBI_AGENT_LOCAL_TITLES=0` to turn this off.
 
 ### Background tasks panel
 
-The **Background tasks** button in the session topbar opens a side panel that
+The **Tasks** button in the status line under the prompt box opens a side panel that
 lists the work the main agent runs for the current session:
 
 - Every shell command the agent runs, including normal commands it waits for.
@@ -74,8 +109,8 @@ after `async_after_ms`. A handed-over command keeps the same row.
 - Background sub-agents.
 
 Shell commands you run yourself with `!command`, and shell calls made inside a
-sub-agent, are not listed. A dot on the topbar button means background work is
-still running; normal commands do not light it.
+sub-agent, are not listed. The number on the button counts the tasks that are
+still running.
 
 Tasks are split into two groups, each with a count. **Running** is expanded and
 **Finished** is collapsed when the panel opens; click a group label to toggle
@@ -110,9 +145,9 @@ commands are kept per session; older ones drop off the list.
 Saved sessions appear in the Sessions sidebar. Reopening a session restores the provider checkpoint when possible; otherwise pbi-agent replays the visible history needed to continue. The session timeline shows user turns, assistant turns, local tool activity, image attachments, shell output, and run metadata.
 
 By default, saved-session continuation sends prior user and assistant messages
-without previous tool-call exchanges. Turn on **Include tool history** before
+without previous tool-call exchanges. Turn on **Tool history** before
 submitting the next message if the agent should see previous tool calls/results
-as model context. The toggle affects the new saved-session run that starts from
+as model context. The option affects the new saved-session run that starts from
 that submission; already-active live runs keep their current in-memory context.
 
 Starting a new session resets the provider conversation state while keeping the current runtime settings.
@@ -143,7 +178,7 @@ See [Providers](/providers), [Model Profiles](/model-profiles), and
 
 For OpenAI, Google, Anthropic, and Azure-compatible image-capable endpoints, the web UI supports explicit image inputs:
 
-- Use the composer `+` action menu to choose local image files.
+- Use the image button in the prompt box to choose local image files.
 - Paste images from the clipboard.
 - Mention workspace images with `@path/to/image.png` in normal prompts.
 

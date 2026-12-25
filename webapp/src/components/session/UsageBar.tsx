@@ -1,7 +1,8 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import type { UsagePayload } from "../../types";
-import { Button } from "../ui/button";
+import { CellMeter } from "../ui/cell-meter";
 import { Progress } from "../ui/progress";
+import { StatusLineItem } from "../ui/status-line";
 import { contextLevel } from "./contextLevel";
 import { compactValue } from "./interactionNumbers";
 
@@ -54,17 +55,14 @@ export const UsageBar = forwardRef<HTMLButtonElement, UsageBarProps>(function Us
   const { percent, label, counts, detail } = contextUsage(usage, compactThreshold);
 
   return (
-    <Button
+    <StatusLineItem
       ref={forwardedRef}
-      type="button"
-      variant="outline"
-      size="pill"
-      tone={percent === null ? "default" : contextLevel(percent)}
       aria-label={`${interactive ? "Run history. " : ""}${label}. ${counts}. ${detail}`}
       {...buttonProps}
     >
-      {label}
-    </Button>
+      <CellMeter percent={percent} tone={percent === null ? "default" : contextLevel(percent)} />
+      <span className="tabular-nums">{percent === null ? "Context" : `${percent}%`}</span>
+    </StatusLineItem>
   );
 });
 

@@ -10,6 +10,27 @@ const SECTION_CLASSES = "overflow-hidden rounded-md border border-border bg-back
 const SECTION_LABEL_CLASSES =
   "block border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground";
 
+function ToolHeading({ title, description, parameters }: { title: string; description?: string; parameters?: string }) {
+  if (parameters === undefined) {
+    return (
+      <div className="min-w-0 flex-1">
+        <div className="font-mono wrap-anywhere text-foreground in-data-steps:hidden">{title}</div>
+        {description && <div className="wrap-anywhere">{description}</div>}
+      </div>
+    );
+  }
+  return (
+    <div className="flex min-w-0 flex-1 items-baseline gap-2" title={parameters ? `${title} · ${parameters}` : title}>
+      <span className="truncate font-mono text-foreground in-data-steps:hidden">{title}</span>
+      {parameters && <span className="max-w-2/5 shrink-0 truncate in-data-steps:max-w-full in-data-steps:shrink">{parameters}</span>}
+    </div>
+  );
+}
+
+const TOOL_STATUS = {
+  running: ["Running", "running"], failed: ["Failed", "failed"], done: ["Done", "completed"],
+} as const;
+
 export function ToolCard({ metadata, running, icon, title, description, parameters, statusLabel, headerAction, children }: {
   metadata?: ToolCallMetadata;
   running?: boolean;
@@ -21,38 +42,34 @@ export function ToolCard({ metadata, running, icon, title, description, paramete
   headerAction?: ReactNode;
   children: ReactNode;
 }) {
-  const failed = !running && toolFailed(metadata);
-  const label = statusLabel ?? (running ? "Running" : failed ? "Failed" : "Done");
+  const status = running ? "running" : toolFailed(metadata) ? "failed" : "done";
+  const [label, execution] = TOOL_STATUS[status];
+  // The step that opens this card already shows the icon, title and plain success.
+  const repeatsStep = status !== "failed" && ![parameters, description, statusLabel, headerAction].some(Boolean);
   return (
     <div
-      className="flex min-w-0 flex-col gap-2 border-l pl-3 text-sm"
+      className="flex min-w-0 flex-col gap-2 text-sm"
       data-tool-result-card="default"
-      data-status={failed ? "failed" : running ? "running" : "done"}
+      data-status={status}
     >
-      <div className="@container/header flex min-w-0 items-center gap-2 text-xs text-muted-foreground" data-tool-header>
-        <span aria-hidden="true" className="shrink-0 *:size-4">{icon}</span>
-        {parameters !== undefined ? (
-          <div className="flex min-w-0 flex-1 items-baseline gap-2" title={parameters ? `${title} · ${parameters}` : title}>
-            <span className="truncate font-mono text-foreground">{title}</span>
-            {parameters && <span className="max-w-2/5 shrink-0 truncate">{parameters}</span>}
-          </div>
-        ) : (
-          <div className="min-w-0 flex-1">
-            <div className="font-mono wrap-anywhere text-foreground">{title}</div>
-            {description && <div className="wrap-anywhere">{description}</div>}
-          </div>
+      <div
+        className={cn(
+          "@container/header flex min-w-0 items-center gap-2 text-xs text-muted-foreground",
+          repeatsStep && "in-data-steps:hidden",
         )}
-        <span className={cn("flex shrink-0 items-center gap-1 whitespace-nowrap", failed && "text-destructive")}>
-          <span aria-hidden="true" className="inline-flex *:size-4">
-            <ExecutionIcon status={failed ? "failed" : running ? "running" : "completed"} />
-          </span>
-          <span className={headerAction ? "@max-sm/header:sr-only" : undefined}>{label}</span>
+        data-tool-header
+      >
+        <span aria-hidden="true" className="shrink-0 *:size-4 in-data-steps:hidden">{icon}</span>
+        <ToolHeading title={title} description={description} parameters={parameters} />
+        <span className={cn("flex shrink-0 items-center gap-1 whitespace-nowrap", status === "failed" && "text-destructive")}>
+          <span aria-hidden="true" className="inline-flex *:size-4"><ExecutionIcon status={execution} /></span>
+          <span className={headerAction ? "@max-sm/header:sr-only" : undefined}>{statusLabel ?? label}</span>
         </span>
         {headerAction}
       </div>
       {children}
       {(metadata?.tool_name || metadata?.call_id) && (
-        <div className="flex flex-wrap gap-2 font-mono text-xs wrap-anywhere text-muted-foreground">
+        <div className="flex flex-wrap gap-2 font-mono text-xs wrap-anywhere text-muted-foreground/70">
           <span>{metadata.tool_name}</span>
           {metadata.call_id && <span>{metadata.call_id}</span>}
         </div>

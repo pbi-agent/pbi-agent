@@ -3,6 +3,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import type { FormField, FormResponse, InteractionForm } from "../../api-types.generated";
 import { InteractionLayout, type LayoutHandle } from "./InteractionLayout";
 import { displayComponents } from "./InteractionSurface";
+import { SESSION_COLUMN_CLASS, SESSION_GUTTER_CLASS } from "./SessionHeading";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Checkbox } from "../ui/checkbox";
@@ -155,33 +156,35 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
     onRespond({ status: "submitted", values });
   };
   return (
-    <form noValidate={!!form.fields[0]?.group} aria-label="Assistant form" autoComplete="off" onSubmit={submit} className="flex max-h-3/5 shrink-0 flex-col px-5 py-3" data-user-questions-panel>
-      <Card className="mx-auto min-h-0 w-full max-w-3xl wrap-anywhere">
-        <div className="min-h-0 overflow-y-auto">
-          <CardHeader className="mb-5">
-            <CardTitle>{form.title}</CardTitle>
-            {form.description && <CardDescription>{form.description}</CardDescription>}
-            <CardDescription>Answers go to the assistant. Don’t include passwords or other secrets.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <InteractionLayout form={form} ref={layout}>
-              {(field) => (
-                <InteractionControl key={field.id} field={field} value={draft[field.id]} onChange={(next) => {
-                  setError("");
-                  setDraft((current) => ({ ...current, [field.id]: next }));
-                }} />
-              )}
-            </InteractionLayout>
-          </CardContent>
-        </div>
-        <CardFooter>
-          <div className="flex w-full flex-wrap items-center justify-end gap-2">
-            <FieldError className="mr-auto">{error || errorMessage}</FieldError>
-            <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => onRespond({ status: "cancelled" })}>Cancel</Button>
-            <Button type="submit" disabled={isSubmitting}>Continue</Button>
+    <form noValidate={!!form.fields[0]?.group} aria-label="Assistant form" autoComplete="off" onSubmit={submit} className={`flex max-h-3/5 shrink-0 animate-in flex-col pb-2 fade-in slide-in-from-bottom-2 ${SESSION_GUTTER_CLASS}`} data-user-questions-panel>
+      <div className={`flex min-h-0 flex-col ${SESSION_COLUMN_CLASS}`}>
+        <Card className="min-h-0 wrap-anywhere">
+          <div className="min-h-0 overflow-y-auto">
+            <CardHeader className="mb-5">
+              <CardTitle>{form.title}</CardTitle>
+              {form.description && <CardDescription>{form.description}</CardDescription>}
+              <CardDescription>Answers go to the assistant. Don’t include passwords or other secrets.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <InteractionLayout form={form} ref={layout}>
+                {(field) => (
+                  <InteractionControl key={field.id} field={field} value={draft[field.id]} onChange={(next) => {
+                    setError("");
+                    setDraft((current) => ({ ...current, [field.id]: next }));
+                  }} />
+                )}
+              </InteractionLayout>
+            </CardContent>
           </div>
-        </CardFooter>
-      </Card>
+          <CardFooter>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2">
+              <FieldError className="mr-auto">{error || errorMessage}</FieldError>
+              <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => onRespond({ status: "cancelled" })}>Cancel</Button>
+              <Button type="submit" disabled={isSubmitting}>Continue</Button>
+            </div>
+          </CardFooter>
+        </Card>
+      </div>
     </form>
   );
 }

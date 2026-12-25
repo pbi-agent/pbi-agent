@@ -1,7 +1,8 @@
-import { setupSessionTimeline, openWorking } from "./SessionTimeline.setup";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { activity, render, setupSessionTimeline, stepTriggers, toggleSteps } from "./SessionTimeline.setup";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SessionTimeline } from "./SessionTimeline";
+import type { TimelineItem } from "../../types";
 
 describe("SessionTimeline", () => {
   setupSessionTimeline();
@@ -194,9 +195,9 @@ describe("SessionTimeline", () => {
       />,
     );
 
-    openWorking();
-
-expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
+    toggleSteps();
+    fireEvent.click(stepTriggers()[0]);
+    expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.getByText("Stdout")).toBeInTheDocument();
     expect(screen.getByText("hello")).toBeInTheDocument();
     expect(screen.getByText("call_shell_1")).toBeInTheDocument();
@@ -272,31 +273,25 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
       />,
     );
 
-    // Working block is a single-open accordion: only one tool card is
-    // expanded at a time. Open each tool card in turn and verify its
-    // content renders correctly.
-    openWorking(0, false);
-    const toolButtons = () =>
-      screen.getAllByRole("button").filter((button) =>
-        button.getAttribute("data-working-trigger") === "tool",
-      );
+    // Only one step is open at a time, so look at them in turn.
+    toggleSteps();
 
-    fireEvent.click(toolButtons()[0]);
+    fireEvent.click(stepTriggers()[0]);
     expect(screen.getAllByText("logo.jpg")[0]).toBeInTheDocument();
     expect(screen.getByText(/"mime_type": "image\/jpeg"/)).toBeInTheDocument();
 
-    fireEvent.click(toolButtons()[1]);
+    fireEvent.click(stepTriggers()[1]);
     expect(screen.getAllByText("https://example.com")[0]).toBeInTheDocument();
     expect(screen.getByText("# Example")).toBeInTheDocument();
 
-    fireEvent.click(toolButtons()[2]);
+    fireEvent.click(stepTriggers()[2]);
     expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "https://example.com/docs");
 
-    fireEvent.click(toolButtons()[3]);
+    fireEvent.click(stepTriggers()[3]);
     expect(screen.getByText("Review tests")).toBeInTheDocument();
     expect(screen.getByText("Looks good")).toBeInTheDocument();
 
-    fireEvent.click(toolButtons()[4]);
+    fireEvent.click(stepTriggers()[4]);
     expect(screen.getAllByText("mcp__custom__lookup").length).toBeGreaterThan(0);
     expect(screen.getByText(/"value": "ok"/)).toBeInTheDocument();
   });
@@ -405,11 +400,8 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     ]);
     expect(within(gallery).getByRole("option", { name: /Rename the sheet \(zoom\)/ })).toBeInTheDocument();
 
-    openWorking(0, false);
-    const trigger = screen
-      .getAllByRole("button")
-      .find((button) => button.getAttribute("data-working-trigger") === "tool");
-    fireEvent.click(trigger!);
+    toggleSteps();
+    fireEvent.click(stepTriggers()[0]);
     const card = document.querySelector("[data-tool-result-card]");
     expect(card).toHaveAttribute("data-status", "failed");
     expect(card).toHaveTextContent("Numbers · Budget");
@@ -454,66 +446,7 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
     expect(screen.queryByRole("listbox", { name: /Inspected images/ })).not.toBeInTheDocument();
   });
 
-  it("animates the Working label while the session is active", () => {
-    const { rerender } = render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "message",
-            itemId: "user-1",
-            role: "user",
-            content: "Do the task",
-            markdown: false,
-          },
-          {
-            kind: "thinking",
-            itemId: "thinking-1",
-            title: "Thinking",
-            content: "Planning the work",
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "model_wait", message: "Analyzing..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const workingButton = screen.getByRole("button", { name: /Working/ });
-    expect(workingButton).toBeInTheDocument();
-    expect(workingButton.querySelector('[data-component="text-shimmer"]')).toHaveAttribute("data-active", "true");
-    expect(screen.queryByLabelText("running")).not.toBeInTheDocument();
-
-    rerender(
-      <SessionTimeline
-        items={[
-          {
-            kind: "message",
-            itemId: "user-1",
-            role: "user",
-            content: "Do the task",
-            markdown: false,
-          },
-          {
-            kind: "thinking",
-            itemId: "thinking-1",
-            title: "Thinking",
-            content: "Planning the work",
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={2}
-      />,
-    );
-
-    expect(screen.queryByLabelText("running")).not.toBeInTheDocument();
-  });
-
-  it("closes open work details when the final assistant response arrives", async () => {
+  it("folds the steps when the answer arrives, even with one open", () => {
     const itemsBeforeFinal = [
       {
         kind: "message" as const,
@@ -551,13 +484,8 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
       />,
     );
 
-    let workingButton = screen.getByRole("button", { name: /Working/ });
-    expect(workingButton).toHaveAttribute("aria-expanded", "false");
-
-    workingButton = openWorking();
-
-    expect(workingButton).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByText("TODO.md")[0]).toBeInTheDocument();
+    fireEvent.click(stepTriggers()[0]);
+    expect(stepTriggers()[0]).toHaveAttribute("aria-expanded", "true");
 
     rerender(
       <SessionTimeline
@@ -579,10 +507,100 @@ expect(screen.getAllByText("echo hello")[0]).toBeInTheDocument();
       />,
     );
 
-    await waitFor(() => {
-      expect(screen.queryByRole("button", { name: /Working/ })).not.toBeInTheDocument();
-    });
-    expect(screen.getByRole("button", { name: /Intermediate results/ })).toBeInTheDocument();
-    expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
+    expect(within(activity()).getByRole("button")).toHaveAttribute("aria-expanded", "false");
+    expect(stepTriggers()).toHaveLength(0);
+    expect(screen.getByText("Done.")).toBeVisible();
+  });
+
+  it("keeps an open visual pending until interrupted", () => {
+    const items: TimelineItem[] = [{
+      kind: "message", itemId: "partial", role: "assistant", markdown: true, content: '```visual\n{"kind":',
+    }];
+    const props = { items, subAgents: {}, connection: "connected" as const, waitMessage: null, itemsVersion: 1 };
+    const { rerender } = render(
+      <SessionTimeline {...props} processing={{ active: true, phase: "model_wait", message: null }} />,
+    );
+    expect(screen.getByRole("status", { name: "Preparing visual" })).toBeVisible();
+    rerender(<SessionTimeline {...props} processing={null} />);
+    expect(screen.getByText(/Visual unavailable/)).toBeVisible();
+  });
+
+  it("shows the welcome screen for connected live sessions with no events yet", () => {
+    render(
+      <SessionTimeline
+        items={[]}
+        subAgents={{}}
+        connection="connected"
+        waitMessage={null}
+        processing={null}
+        itemsVersion={0}
+      />,
+    );
+
+    expect(screen.getByText(/work smart/i)).toBeInTheDocument();
+    expect(screen.getByText("Type a prompt below, or start from a draft.")).toBeInTheDocument();
+  });
+
+  it("hides generic retry notice and error messages while preserving other timeline messages", () => {
+    render(
+      <SessionTimeline
+        items={[
+          {
+            kind: "message",
+            itemId: "retry-notice",
+            role: "notice",
+            content: "Retrying... (1/3)",
+            markdown: false,
+          },
+          {
+            kind: "message",
+            itemId: "retry-error",
+            role: "error",
+            content: "  Retrying... (2/3)  ",
+            markdown: false,
+          },
+          {
+            kind: "message",
+            itemId: "rate-limit",
+            role: "notice",
+            content: "Rate limit reached. Retrying in 5s...",
+            markdown: false,
+          },
+          {
+            kind: "message",
+            itemId: "overloaded",
+            role: "notice",
+            content: "Provider overloaded. Retrying in 10s...",
+            markdown: false,
+          },
+          {
+            kind: "message",
+            itemId: "real-error",
+            role: "error",
+            content: "Request failed after retries",
+            markdown: false,
+          },
+          {
+            kind: "message",
+            itemId: "assistant-retry-text",
+            role: "assistant",
+            content: "Retrying... (3/3)",
+            markdown: false,
+          },
+        ]}
+        subAgents={{}}
+        connection="connected"
+        waitMessage={null}
+        processing={null}
+        itemsVersion={6}
+      />,
+    );
+
+    expect(screen.queryByText("Retrying... (1/3)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Retrying... (2/3)")).not.toBeInTheDocument();
+    expect(screen.getByText("Rate limit reached. Retrying in 5s...")).toBeInTheDocument();
+    expect(screen.getByText("Provider overloaded. Retrying in 10s...")).toBeInTheDocument();
+    expect(screen.getByText("Request failed after retries")).toBeInTheDocument();
+    expect(screen.getByText("Retrying... (3/3)")).toBeInTheDocument();
   });
 });

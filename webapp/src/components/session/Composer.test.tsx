@@ -373,19 +373,33 @@ describe("Composer", () => {
     expect(screen.queryByRole("button", { name: "Start dictation" })).not.toBeInTheDocument();
   });
 
-  it("places actions after the message and focuses the textarea from toolbar space", async () => {
+  it("places actions after the message and focuses the textarea from the space around it", async () => {
     const user = userEvent.setup();
     renderComposer();
     const textbox = screen.getByRole("textbox", { name: "Message" });
-    const toolbar = screen.getByRole("group", { name: "Message actions" });
-    expect(toolbar).toHaveAttribute("data-align", "block-end");
-    expect(textbox.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await user.click(toolbar);
-    expect(textbox).toHaveFocus();
+    const actions = screen.getByRole("group", { name: "Message actions" });
+    expect(textbox.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const space of [actions, document.querySelector("[data-prompt-glyph]")!]) {
+      textbox.blur();
+      await user.click(space);
+      expect(textbox).toHaveFocus();
+    }
     await user.keyboard("Review");
     await user.tab();
-    expect(within(toolbar).getByRole("button", { name: "Attach images" })).toHaveFocus();
-    expect(within(toolbar).getByRole("button", { name: "Send message" })).toBeEnabled();
+    expect(within(actions).getByRole("button", { name: "Attach images" })).toHaveFocus();
+    expect(within(actions).getByRole("button", { name: "Send message" })).toBeEnabled();
+  });
+
+  it("shows what the prompt is up to in its glyph", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderComposer();
+    const glyph = () => document.querySelector("[data-prompt-glyph]");
+    expect(glyph()).toHaveAttribute("data-prompt-glyph", "idle");
+    await user.type(screen.getByRole("textbox", { name: "Message" }), "!ls");
+    expect(glyph()).toHaveAttribute("data-prompt-glyph", "shell");
+    unmount();
+    renderComposer({ inputEnabled: false, isProcessing: true });
+    expect(glyph()).toHaveAttribute("data-prompt-glyph", "working");
   });
 
   it("returns focus to the message after removing the last attachment", async () => {
@@ -764,12 +778,12 @@ describe("Composer", () => {
       expect(inputGroupOf(textbox)).not.toHaveClass("hover:border-foreground/70");
     });
 
-    it("drops the hover border in interactive mode", () => {
+    it("keeps the plain border in interactive mode", () => {
       renderComposer({ interactiveMode: true });
 
-      expect(inputGroupOf(screen.getByRole("textbox", { name: "Message" }))).not.toHaveClass(
-        "hover:border-foreground/70",
-      );
+      const textbox = screen.getByRole("textbox", { name: "Message" });
+      expect(textbox.closest("[data-composer-input-row]")).toHaveAttribute("data-interactive");
+      expect(inputGroupOf(textbox)).toHaveClass("hover:border-foreground/70");
     });
 
     it("drops the hover border while recording", async () => {
@@ -798,7 +812,7 @@ describe("Composer", () => {
       expect(inputGroupOf(textbox)).not.toHaveClass("hover:border-foreground/70");
     });
 
-    it("keeps the interactive border over the shell border when both apply", async () => {
+    it("shows the shell border in interactive mode too", async () => {
       const user = userEvent.setup();
       renderComposer({ interactiveMode: true });
 
@@ -807,20 +821,7 @@ describe("Composer", () => {
 
       const row = textbox.closest("[data-composer-input-row]");
       expect(row).toHaveAttribute("data-shell");
-      expect(row).toHaveAttribute("data-interactive");
-      expect(row).toHaveClass("*:data-[slot=input-group]:border-primary");
-      expect(row).not.toHaveClass("*:data-[slot=input-group]:border-chart-4");
-      expect(inputGroupOf(textbox)).not.toHaveClass("hover:border-foreground/70");
-    });
-
-    it("keeps the processing border over the interactive border when both apply", () => {
-      renderComposer({ inputEnabled: false, isProcessing: true, interactiveMode: true });
-
-      const row = screen.getByRole("textbox", { name: "Message" }).closest("[data-composer-input-row]");
-      expect(row).toHaveAttribute("data-processing");
-      expect(row).toHaveAttribute("data-interactive");
-      expect(row).toHaveClass("*:data-[slot=input-group]:border-primary/70");
-      expect(row).not.toHaveClass("*:data-[slot=input-group]:border-primary");
+      expect(row).toHaveClass("*:data-[slot=input-group]:border-chart-4");
     });
 
     it("disables the textbox and drops the hover border for an ended session", () => {
@@ -830,13 +831,6 @@ describe("Composer", () => {
       expect(textbox).toBeDisabled();
       expect(inputGroupOf(textbox)).not.toHaveClass("hover:border-foreground/70");
     });
-  });
-
-  it("marks the input row while interactive mode is enabled", () => {
-    renderComposer({ interactiveMode: true });
-
-    const inputRow = screen.getByRole("textbox", { name: "Message" }).closest("[data-composer-input-row]");
-    expect(inputRow).toHaveAttribute("data-interactive");
   });
 
   it("recalls the latest input history item with ArrowUp in an empty focused textbox", () => {

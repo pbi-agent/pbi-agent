@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
-import { act } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { SessionPage } from "./SessionPage";
 import { renderWithProviders } from "../../test/render";
@@ -136,16 +137,28 @@ export function latestUsageBarProps(): { compactThreshold: number | null; usage:
   return props as { compactThreshold: number | null; usage: UsagePayload | null };
 }
 
-export function getSessionTopbar(): HTMLElement {
-  const topbar = document.querySelector("[data-session-topbar]");
-  if (!(topbar instanceof HTMLElement)) {
-    throw new Error("Expected session topbar to be rendered");
+/** The line under the prompt with workspace, panels and run settings. */
+export function getStatusLine(): HTMLElement {
+  const line = document.querySelector("[data-session-status-line]");
+  if (!(line instanceof HTMLElement)) {
+    throw new Error("Expected the session status line to be rendered");
   }
-  return topbar;
+  return line;
 }
 
-export function getChangeDot(toggle: HTMLElement): HTMLElement | null {
-  return toggle.querySelector("[data-change-dot]");
+/** The number next to a panel toggle, such as running tasks. */
+export function getReadout(toggle: HTMLElement): HTMLElement | null {
+  return toggle.querySelector("[data-readout]");
+}
+
+export function findRunSettings(): Promise<HTMLElement> {
+  return screen.findByRole("button", { name: /^Model profile/ });
+}
+
+/** Opens the menu that holds the model profile and the settings of the next turn. */
+export async function openRunSettings(user: UserEvent): Promise<HTMLElement> {
+  await user.click(await findRunSettings());
+  return screen.findByRole("menu");
 }
 
 vi.mock("./Composer", async () => {

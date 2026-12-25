@@ -1,13 +1,16 @@
 import {
-  setupSessionTimeline,
   observeTranscriptResize,
-  openWorking,
-  renderLiveTools,
+  prompt,
+  render,
+  reply,
+  setupSessionTimeline,
+  shell,
+  stepTriggers,
+  timeline,
+  toggleSteps,
 } from "./SessionTimeline.setup";
-import userEvent from "@testing-library/user-event";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, type MockInstance } from "vitest";
-import { TooltipProvider } from "../ui/tooltip";
 import { SessionTimeline } from "./SessionTimeline";
 import type { TimelineItem } from "../../types";
 
@@ -81,9 +84,9 @@ describe("SessionTimeline", () => {
       />,
     );
 
-    openWorking();
-
-    expect(screen.getAllByText("TODO.md")[0]).toBeInTheDocument();
+    toggleSteps();
+    fireEvent.click(stepTriggers()[0]);
+    expect(stepTriggers()[0]).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.scroll(scrollArea!);
 
@@ -240,9 +243,6 @@ describe("SessionTimeline", () => {
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ behavior: "instant" }));
     scroll.mockClear();
     rerender(view(true, 6));
-    fireEvent.click(screen.getByRole("button", { name: /Working/ }));
-    // Absolute screen-reader labels must scroll inside the trace, not the transcript.
-    expect(viewport.querySelector("[data-working-items]")).toHaveClass("relative");
     rerender(view(true, 7));
     rerender(view(false, 7));
     expect(viewport.querySelector('[data-scroll-anchor="true"]')).toBeNull();
@@ -267,43 +267,11 @@ describe("SessionTimeline", () => {
       scrollHeight: { configurable: true, value: 1600 },
     });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      if (this.dataset.messageId === "last") return new DOMRect(0, 600, 320, 40);
-      if (this.dataset.messageId === "reply") return new DOMRect(0, 640, 320, 960);
+      if (this.dataset.messageId === "last") return new DOMRect(0, 600, 320, 1000);
       return new DOMRect();
     });
     rerender(timeline(history));
     await waitFor(() => expect(scroll).toHaveBeenLastCalledWith({ top: 568, behavior: "auto" }));
-  });
-
-  it("jumps to a selected message and resumes following from the menu", async () => {
-    const user = userEvent.setup();
-    const { container } = render(
-      <SessionTimeline
-        items={[
-          { kind: "message", role: "user", itemId: "first", content: "Question", markdown: false },
-          { kind: "message", role: "assistant", itemId: "reply", content: "Answer", markdown: false },
-        ]}
-        itemsVersion={1} subAgents={{}} connection="connected" waitMessage={null} processing={null}
-      />,
-    );
-    const viewport = screen.getByRole("region", { name: "Messages" });
-    const scroll = vi.spyOn(viewport, "scrollTo");
-    Object.defineProperties(viewport, {
-      clientHeight: { configurable: true, value: 400 },
-      scrollHeight: { configurable: true, value: 1600 },
-    });
-    const reply = container.querySelector<HTMLElement>('[data-message-id="reply"]')!;
-    vi.spyOn(reply, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 600, 320, 1000));
-    const trigger = within(viewport.parentElement!).getByRole("button", { name: "Jump to message" });
-    // Keep navigation stationary while the transcript scrolls.
-    expect(viewport).not.toContainElement(trigger);
-    await user.click(trigger);
-    expect(screen.getByRole("menuitem", { name: "You: Question" })).toBeVisible();
-    await user.click(screen.getByRole("menuitem", { name: "Assistant: Answer" }));
-    expect(scroll).toHaveBeenLastCalledWith({ top: 600, behavior: "auto" });
-    await user.click(trigger);
-    await user.click(screen.getByRole("menuitem", { name: "Jump to latest" }));
-    expect(scroll).toHaveBeenLastCalledWith({ top: 1200, behavior: "auto" });
   });
 
   it("shows the unread button only after a visible update while reading history", async () => {
@@ -366,7 +334,6 @@ describe("SessionTimeline", () => {
         processing={null}
         itemsVersion={1}
       />,
-      { wrapper: TooltipProvider },
     );
 
     const scrollArea = container.querySelector<HTMLElement>("[data-session-scroll-area]");
@@ -520,7 +487,6 @@ describe("SessionTimeline", () => {
         processing={null}
         itemsVersion={1}
       />,
-      { wrapper: TooltipProvider },
     );
 
     const scrollArea = container.querySelector<HTMLElement>("[data-session-scroll-area]");
@@ -634,353 +600,6 @@ describe("SessionTimeline", () => {
     }
   });
 
-  it("color-codes the active Working header for tool_execution phase", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "shell",
-            status: "running",
-            items: [{ text: "ls" }],
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running shell..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Working/ });
-    expect(trigger).toHaveAttribute("data-phase", "tool_execution");
-    const shimmer = trigger.querySelector('[data-component="text-shimmer"]');
-    expect(shimmer).toHaveAttribute("data-active", "true");
-    expect(shimmer?.querySelector('[data-slot="text-shimmer-char-shimmer"]')).toHaveAttribute("data-run", "true");
-    expect(screen.queryByLabelText("running")).not.toBeInTheDocument();
-  });
-
-  it("color-codes the active Working header for model_wait phase", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "thinking",
-            itemId: "thinking-1",
-            title: "Thinking",
-            content: "Planning",
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "model_wait", message: "Analyzing..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Working/ });
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-    const shimmer = trigger.querySelector('[data-component="text-shimmer"]');
-    expect(shimmer).toHaveAttribute("data-active", "true");
-    expect(shimmer?.querySelector('[data-slot="text-shimmer-char-shimmer"]')).toHaveAttribute("data-run", "true");
-    expect(screen.queryByLabelText("running")).not.toBeInTheDocument();
-  });
-
-  it("delays active Working phase color changes without replacing the shimmer label", () => {
-    vi.useFakeTimers();
-    const items = [
-      {
-        kind: "thinking" as const,
-        itemId: "thinking-1",
-        title: "Thinking",
-        content: "Planning",
-      },
-    ];
-    const { rerender } = render(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "model_wait", message: "Analyzing..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Working/ });
-    const shimmer = trigger.querySelector('[data-component="text-shimmer"]');
-    expect(shimmer).toHaveAttribute("data-active", "true");
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-
-    rerender(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running shell..." }}
-        itemsVersion={2}
-      />,
-    );
-
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-    expect(trigger.querySelector('[data-component="text-shimmer"]')).toBe(shimmer);
-    expect(screen.queryByLabelText("running")).not.toBeInTheDocument();
-
-    act(() => {
-      vi.advanceTimersByTime(900);
-    });
-
-    expect(trigger).toHaveAttribute("data-phase", "tool_execution");
-    expect(trigger.querySelector('[data-component="text-shimmer"]')).toBe(shimmer);
-  });
-
-  it("keeps the active Working shimmer stable and delays color changes when the first tool run replaces the placeholder", () => {
-    vi.useFakeTimers();
-    const initialItems = [
-      {
-        kind: "message" as const,
-        itemId: "user-1",
-        role: "user" as const,
-        content: "Do the task",
-        markdown: false,
-      },
-    ];
-    const toolItems = [
-      ...initialItems,
-      {
-        kind: "tool_group" as const,
-        itemId: "tool-1",
-        label: "shell",
-        status: "running" as const,
-        items: [
-          {
-            text: "Running command",
-            metadata: {
-              tool_name: "shell" as const,
-              command: "echo ok",
-            },
-          },
-        ],
-      },
-    ];
-    const { rerender } = render(
-      <SessionTimeline
-        items={initialItems}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "model_wait", message: "Analyzing..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Working/ });
-    const shimmer = trigger.querySelector('[data-component="text-shimmer"]');
-    expect(shimmer).toHaveAttribute("data-active", "true");
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-
-    rerender(
-      <SessionTimeline
-        items={toolItems}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running shell..." }}
-        itemsVersion={2}
-      />,
-    );
-
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-    expect(trigger.querySelector('[data-component="text-shimmer"]')).toBe(shimmer);
-    expect(screen.queryByLabelText("running")).not.toBeInTheDocument();
-
-    act(() => {
-      vi.advanceTimersByTime(900);
-    });
-
-    expect(trigger).toHaveAttribute("data-phase", "tool_execution");
-    expect(trigger.querySelector('[data-component="text-shimmer"]')).toBe(shimmer);
-  });
-
-  it("clears stale queued active Working phases when the current phase returns to the visible color", () => {
-    vi.useFakeTimers();
-    const items = [
-      {
-        kind: "thinking" as const,
-        itemId: "thinking-1",
-        title: "Thinking",
-        content: "Planning",
-      },
-    ];
-    const { rerender } = render(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "model_wait", message: "Analyzing..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Working/ });
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-
-    rerender(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running shell..." }}
-        itemsVersion={2}
-      />,
-    );
-    rerender(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "model_wait", message: "Analyzing..." }}
-        itemsVersion={3}
-      />,
-    );
-
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-
-    act(() => {
-      vi.advanceTimersByTime(900);
-    });
-
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-  });
-
-  it("shows each queued active Working phase for a visible interval", () => {
-    vi.useFakeTimers();
-    const items = [
-      {
-        kind: "thinking" as const,
-        itemId: "thinking-1",
-        title: "Thinking",
-        content: "Planning",
-      },
-    ];
-    const { rerender } = render(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "model_wait", message: "Analyzing..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Working/ });
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-
-    rerender(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running shell..." }}
-        itemsVersion={2}
-      />,
-    );
-    rerender(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "finalizing", message: "Finalizing..." }}
-        itemsVersion={3}
-      />,
-    );
-
-    expect(trigger).toHaveAttribute("data-phase", "model_wait");
-
-    act(() => {
-      vi.advanceTimersByTime(900);
-    });
-
-    expect(trigger).toHaveAttribute("data-phase", "tool_execution");
-
-    act(() => {
-      vi.advanceTimersByTime(899);
-    });
-
-    expect(trigger).toHaveAttribute("data-phase", "tool_execution");
-
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-
-    expect(trigger).toHaveAttribute("data-phase", "finalizing");
-  });
-
-  it("renders a synthetic Working header when the latest item is a user message and the session is active", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "message",
-            itemId: "user-1",
-            role: "user",
-            content: "Do the task",
-            markdown: false,
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "starting", message: "Starting..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Working/ });
-    expect(trigger).toHaveAttribute("data-phase", "starting");
-    expect(trigger.querySelector('[data-component="text-shimmer"]')).toHaveAttribute("data-active", "true");
-    expect(screen.queryByLabelText("running")).not.toBeInTheDocument();
-    // Clicking the synthetic header must not crash even with no body content.
-    fireEvent.click(trigger);
-    expect(screen.getByRole("button", { name: /Working/ })).toBeInTheDocument();
-  });
-
-  it("falls back to data-phase=active when waitMessage is set without processing", () => {
-    render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "message",
-            itemId: "user-1",
-            role: "user",
-            content: "Do the task",
-            markdown: false,
-          },
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage="Waiting for tool..."
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Working/ });
-    expect(trigger).toHaveAttribute("data-phase", "active");
-    expect(trigger.querySelector('[data-component="text-shimmer"]')).toHaveAttribute("data-active", "true");
-    expect(screen.queryByLabelText("running")).not.toBeInTheDocument();
-  });
-
   it("does not render the legacy bottom processing indicator", () => {
     const { container } = render(
       <SessionTimeline
@@ -1004,30 +623,58 @@ describe("SessionTimeline", () => {
     expect(screen.queryByText("Analyzing...")).not.toBeInTheDocument();
   });
 
-  it("keeps Working details collapsed by default while a tool is running", () => {
-    render(
+  it("does not jump when the reader opens the steps of a finished turn", async () => {
+    render(timeline([prompt("Run a task"), shell("ls", { result: { stdout: "file-a" } }), reply("All done.")]));
+    const viewport = screen.getByRole("region", { name: "Messages" });
+    Object.defineProperties(viewport, {
+      clientHeight: { configurable: true, value: 400 },
+      scrollHeight: { configurable: true, value: 2000 },
+      scrollTop: { configurable: true, writable: true, value: 600 },
+    });
+    const scroll = vi.spyOn(viewport, "scrollTo");
+    scroll.mockClear();
+    toggleSteps();
+    fireEvent.click(stepTriggers()[0]);
+    // Nothing may be scheduled for the next frame either.
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))));
+    expect(screen.getByText("file-a")).toBeInTheDocument();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("follows the bottom when a tool group appends to a running turn", async ({ onTestFinished }) => {
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const resize = observeTranscriptResize();
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    const { container, rerender } = render(
       <SessionTimeline
         items={[
           {
             kind: "message",
-            itemId: "user-1",
+            itemId: "sub-user-1",
             role: "user",
-            content: "Run it",
+            content: "Implement the task",
             markdown: false,
+            subAgentId: "subagent-1",
           },
           {
-            kind: "tool_group" as const,
-            itemId: "tool-1",
+            kind: "message",
+            itemId: "subagent-1-progress",
+            role: "assistant",
+            content: "Continuing.",
+            markdown: true,
+            subAgentId: "subagent-1",
+          },
+          {
+            kind: "tool_group",
+            itemId: "subagent-1-tool-1",
             label: "shell",
-            status: "running" as const,
+            status: "completed",
+            subAgentId: "subagent-1",
             items: [
               {
-                text: "ls -la",
-                metadata: {
-                  tool_name: "shell",
-                  status: "running" as const,
-                  command: "ls -la",
-                },
+                text: "first command",
+                metadata: { tool_name: "shell", status: "completed" },
               },
             ],
           },
@@ -1035,438 +682,78 @@ describe("SessionTimeline", () => {
         subAgents={{}}
         connection="connected"
         waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running shell..." }}
+        processing={{ active: true, phase: "model_wait", message: "Waiting" }}
         itemsVersion={1}
-      />,
-    );
-
-    const workingButton = screen.getByRole("button", { name: /Working/ });
-    expect(workingButton).toHaveAttribute("aria-expanded", "false");
-    // The inner shell command text should not be in the DOM yet because the
-    // collapsible defaults to closed for running tools.
-    expect(screen.queryByText("ls -la", { selector: ":not([data-working-intent-label])" })).not.toBeInTheDocument();
-  });
-
-  it("does not repeatedly align an opened Working block after the reader scrolls away", async () => {
-    vi.useFakeTimers();
-    const { viewport, append } = renderLiveTools();
-    Object.defineProperties(viewport, { clientHeight: { value: 400 }, scrollHeight: { value: 1000 } });
-    viewport.scrollTop = 600;
-    fireEvent.scroll(viewport);
-    viewport.scrollTop = 200;
-    fireEvent.scroll(viewport);
-    const scroll = vi.spyOn(viewport, "scrollTo");
-    scroll.mockClear();
-    append(12);
-    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
-    expect(scroll).not.toHaveBeenCalled();
-    expect(viewport.scrollTop).toBe(200);
-    vi.useRealTimers();
-  });
-
-  it("does not jump the viewport when the user opens a completed historical Working block", async () => {
-    const items = [
-      {
-        kind: "message" as const,
-        itemId: "user-1",
-        role: "user" as const,
-        content: "Run a task",
-        markdown: false,
-      },
-      {
-        kind: "tool_group" as const,
-        itemId: "tool-1",
-        label: "shell",
-        // No `status` field => completed historical tool group.
-        items: [
-          {
-            text: "ls -la\nfile-a\nfile-b",
-            metadata: {
-              tool_name: "shell",
-              command: "ls -la",
-            },
-          },
-        ],
-      },
-      {
-        kind: "message" as const,
-        itemId: "assistant-1",
-        role: "assistant" as const,
-        content: "All done.",
-        markdown: true,
-      },
-    ];
-
-    const { container } = render(
-      <SessionTimeline
-        items={items}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        // Session is no longer active — the assistant final message has
-        // arrived. The Working block is purely historical.
-        processing={null}
-        itemsVersion={1}
+        showSubAgentCards={false}
       />,
     );
 
     const scrollArea = container.querySelector<HTMLElement>("[data-session-scroll-area]");
     expect(scrollArea).not.toBeNull();
-    Object.defineProperties(scrollArea!, {
-      clientHeight: { configurable: true, value: 400 },
-      scrollHeight: { configurable: true, value: 2000 },
-      scrollTop: { configurable: true, writable: true, value: 600 },
-    });
-
-    const scrollSpy = vi.spyOn(scrollArea!, "scrollTo");
-    // Drop any scrollTo calls triggered by the initial mount/new-item
-    // effect — we only care about what happens when the user opens the
-    // historical block.
-    scrollSpy.mockClear();
-
-    fireEvent.click(screen.getByRole("button", { name: /Intermediate results/ }));
-    scrollSpy.mockClear();
-
-    const workingButton = screen.getByRole("button", { name: /Working/ });
-    // The closeSignal forces historical Working blocks closed once the
-    // final assistant message arrives.
-    expect(workingButton).toHaveAttribute("aria-expanded", "false");
-
-    await act(async () => {
-      fireEvent.click(workingButton);
-      // Flush the requestAnimationFrame the user-open handler would have
-      // scheduled if it were (incorrectly) wired for this WorkRun.
-      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-    });
-
-    expect(workingButton).toHaveAttribute("aria-expanded", "true");
-    // The historical block should expand silently — no programmatic scroll,
-    // because that callback is reserved for the active running run.
-    expect(scrollSpy).not.toHaveBeenCalled();
-    // And the inner Collapsible content has actually mounted (i.e. the
-    // expand worked even though we didn't run the user-open scroll path).
-    expect(
-      container.querySelector("[data-work-run-body]"),
-    ).not.toBeNull();
-  });
-
-  it("keeps a completed read_media Working block collapsed unless the user opened it", () => {
-    const userMessage = {
-      kind: "message" as const,
-      itemId: "user-1",
-      role: "user" as const,
-      content: "Inspect the file",
-      markdown: false,
-    };
-    const mediaEntry = {
-      text: "read_media TODO.md",
-      classes: "tool-call-read-media",
-      metadata: {
-        tool_name: "read_media" as const,
-        path: "TODO.md",
-        call_id: "call_media_running",
-      },
-    };
-    const runningTool = {
-      kind: "tool_group" as const,
-      itemId: "tool-1",
-      label: "read_media",
-      status: "running" as const,
-      items: [mediaEntry],
-    };
-    const runningItems = [userMessage, runningTool];
-
-    const { rerender } = render(
-      <SessionTimeline
-        items={runningItems}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Applying..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    // While running, the panel is collapsed.
-    let workingButton = screen.getByRole("button", { name: /Working/ });
-    expect(workingButton).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
-
-    const completedItems = [
-      userMessage,
-      {
-        ...runningTool,
-        status: undefined,
-        items: [
-          {
-            ...mediaEntry,
-            metadata: {
-              ...mediaEntry.metadata,
-              success: true,
-            },
-          },
-        ],
-      },
-    ];
+    Object.defineProperty(scrollArea!, "scrollHeight", { configurable: true, value: 2000 });
+    scrollTo.mockClear();
 
     rerender(
-      <SessionTimeline
-        items={completedItems}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={null}
-        itemsVersion={2}
-      />,
-    );
-
-    // Once the run completes, the media result stays collapsed until the
-    // user opens this specific block.
-    fireEvent.click(screen.getByRole("button", { name: /Intermediate results/ }));
-    workingButton = screen.getByRole("button", { name: /Working/ });
-    expect(workingButton).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
-
-    workingButton = openWorking();
-
-    expect(workingButton).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByText("TODO.md")[0]).toBeInTheDocument();
-  });
-
-  it(
-    "keeps the read_media Working block collapsed when tool completion and"
-      + " the final assistant message arrive in the same update",
-    async () => {
-      const userMessage = {
-        kind: "message" as const,
-        itemId: "user-1",
-        role: "user" as const,
-        content: "Inspect the file",
-        markdown: false,
-      };
-      const mediaEntry = {
-        text: "read_media TODO.md",
-        classes: "tool-call-read-media",
-        metadata: {
-          tool_name: "read_media" as const,
-          path: "TODO.md",
-          call_id: "call_media_race",
-        },
-      };
-      const runningTool = {
-        kind: "tool_group" as const,
-        itemId: "tool-1",
-        label: "read_media",
-        status: "running" as const,
-        items: [mediaEntry],
-      };
-
-      const { rerender } = render(
-        <SessionTimeline
-          items={[userMessage, runningTool]}
-          subAgents={{}}
-          connection="connected"
-          waitMessage={null}
-          processing={{
-            active: true,
-            phase: "tool_execution",
-            message: "Applying...",
-          }}
-          itemsVersion={1}
-        />,
-      );
-
-      // While the tool is running the panel is collapsed.
-      let workingButton = screen.getByRole("button", { name: /Working/ });
-      expect(workingButton).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
-
-      // Single render where the tool flips running -> completed AND the final
-      // assistant response is appended. Completed read_media blocks must not
-      // auto-open.
-      const completedTool = {
-        ...runningTool,
-        status: undefined,
-        items: [
-          {
-            ...mediaEntry,
-            metadata: {
-              ...mediaEntry.metadata,
-              success: true,
-            },
-          },
-        ],
-      };
-      rerender(
-        <SessionTimeline
-          items={[
-            userMessage,
-            completedTool,
-            {
-              kind: "message",
-              itemId: "assistant-1",
-              role: "assistant",
-              content: "Done.",
-              markdown: true,
-            },
-          ]}
-          subAgents={{}}
-          connection="connected"
-          waitMessage={null}
-          processing={null}
-          itemsVersion={2}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /Intermediate results/ })).toBeInTheDocument();
-      });
-      fireEvent.click(screen.getByRole("button", { name: /Intermediate results/ }));
-      workingButton = screen.getByRole("button", { name: /Working/ });
-      expect(workingButton).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByText("TODO.md")).not.toBeInTheDocument();
-    },
-  );
-
-  it("closes other Working blocks when one is expanded", () => {
-    render(
       <SessionTimeline
         items={[
           {
             kind: "message",
-            itemId: "user-1",
+            itemId: "sub-user-1",
             role: "user",
-            content: "Do the work",
+            content: "Implement the task",
             markdown: false,
-          },
-          {
-            kind: "tool_group",
-            itemId: "tool-1",
-            label: "shell",
-            status: "completed",
-            items: [{ text: "first output" }],
+            subAgentId: "subagent-1",
           },
           {
             kind: "message",
-            itemId: "assistant-1",
+            itemId: "subagent-1-progress",
             role: "assistant",
             content: "Continuing.",
             markdown: true,
+            subAgentId: "subagent-1",
           },
           {
             kind: "tool_group",
-            itemId: "tool-2",
-            label: "read_media",
+            itemId: "subagent-1-tool-1",
+            label: "shell",
             status: "completed",
-            items: [{ text: "second output" }],
+            subAgentId: "subagent-1",
+            items: [
+              {
+                text: "first command",
+                metadata: { tool_name: "shell", status: "completed" },
+              },
+            ],
+          },
+          {
+            kind: "tool_group",
+            itemId: "subagent-1-tool-2",
+            label: "read_media",
+            status: "running",
+            subAgentId: "subagent-1",
+            items: [
+              {
+                text: "read file",
+                metadata: { tool_name: "read_media", status: "running" },
+              },
+            ],
           },
         ]}
         subAgents={{}}
         connection="connected"
         waitMessage={null}
-        processing={null}
-        itemsVersion={1}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Intermediate results/ }));
-
-    let workingButtons = screen.getAllByRole("button", { name: /Working/ });
-    expect(workingButtons).toHaveLength(2);
-
-    fireEvent.click(workingButtons[0]);
-    expect(workingButtons[0]).toHaveAttribute("aria-expanded", "true");
-    expect(workingButtons[1]).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.click(workingButtons[1]);
-
-    workingButtons = screen.getAllByRole("button", { name: /Working/ });
-    expect(workingButtons[0]).toHaveAttribute("aria-expanded", "false");
-    expect(workingButtons[1]).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("keeps the next Working block collapsed after an intermediate assistant message", () => {
-    const firstTool = {
-      kind: "tool_group" as const,
-      itemId: "tool-1",
-      label: "shell",
-      status: undefined,
-      items: [{ text: "first output" }],
-    };
-    const secondTool = {
-      kind: "tool_group" as const,
-      itemId: "tool-2",
-      label: "read_media",
-      status: "running" as const,
-      items: [
-        {
-          text: "read_media NEXT.md",
-          classes: "tool-call-read-media",
-          metadata: {
-            tool_name: "read_media" as const,
-            path: "NEXT.md",
-            call_id: "call_media_next",
-          },
-        },
-      ],
-    };
-
-    const { rerender } = render(
-      <SessionTimeline
-        items={[
-          {
-            kind: "message",
-            itemId: "user-1",
-            role: "user",
-            content: "Do the work",
-            markdown: false,
-          },
-          firstTool,
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running..." }}
-        itemsVersion={1}
-      />,
-    );
-
-    const firstWorkingButton = openWorking();
-    expect(firstWorkingButton).toHaveAttribute("aria-expanded", "true");
-expect(screen.getAllByText("first output")[0]).toBeInTheDocument();
-
-    rerender(
-      <SessionTimeline
-        items={[
-          {
-            kind: "message",
-            itemId: "user-1",
-            role: "user",
-            content: "Do the work",
-            markdown: false,
-          },
-          firstTool,
-          {
-            kind: "message",
-            itemId: "assistant-1",
-            role: "assistant",
-            content: "I found something; continuing.",
-            markdown: true,
-          },
-          secondTool,
-        ]}
-        subAgents={{}}
-        connection="connected"
-        waitMessage={null}
-        processing={{ active: true, phase: "tool_execution", message: "Running..." }}
+        processing={{ active: true, phase: "tool_execution", message: "Running tool" }}
         itemsVersion={2}
+        showSubAgentCards={false}
       />,
     );
 
-    const workingButtons = screen.getAllByRole("button", { name: /Working/ });
-    expect(workingButtons).toHaveLength(2);
-    expect(workingButtons[0]).toHaveAttribute("aria-expanded", "true");
-    expect(workingButtons[1]).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("NEXT.md")).not.toBeInTheDocument();
+    resize();
+    await waitFor(() => {
+      expect(scrollTo).toHaveBeenCalledWith({
+        top: 2000,
+        behavior: "auto",
+      });
+    });
   });
 });

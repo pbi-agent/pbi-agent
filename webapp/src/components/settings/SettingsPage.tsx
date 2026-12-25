@@ -138,7 +138,7 @@ function SettingsNavigation({ activeTab, onSelect }: {
                   key={id}
                   ref={activeTab === id ? selected : undefined}
                   type="button"
-                  className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-foreground/10 aria-pressed:font-medium md:min-h-8"
+                  className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm transition-colors outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-foreground/10 aria-pressed:font-medium md:min-h-8"
                   aria-pressed={activeTab === id}
                   onClick={() => select(id)}
                 >

@@ -1,8 +1,8 @@
 import {
   setupSessionPage,
   sessionTimelineMock,
-  getSessionTopbar,
-  getChangeDot,
+  getReadout,
+  getStatusLine,
   makeSessionRecord,
   renderSessionRoute,
   dispatchWindowKeydown,
@@ -50,25 +50,23 @@ describe("SessionPage", () => {
 
     renderSessionRoute("/sessions/session-1");
 
-    const topbar = getSessionTopbar();
-    const toggle = await within(topbar).findByRole("button", { name: "Open Todo" });
-    expect(toggle).toHaveAttribute("data-topbar-control", "todo");
+    const statusLine = getStatusLine();
+    const toggle = await within(statusLine).findByRole("button", { name: "Open Todo" });
+    expect(toggle).toHaveAttribute("data-status-control", "todo");
     expect(toggle).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+T");
-
-    expect(getChangeDot(toggle)).toBeInTheDocument();
+    await waitFor(() => expect(getReadout(toggle)).toHaveTextContent("1/2"));
     await user.click(toggle);
 
     const panel = await screen.findByRole("complementary", { name: "Todo" });
     expect(await within(panel).findByText("Next item")).toBeInTheDocument();
-    expect(getChangeDot(toggle)).toBeInTheDocument();
     expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("TODO.md");
-    expect(within(topbar).getByRole("button", { name: "Close Todo" })).toHaveAttribute(
+    expect(within(statusLine).getByRole("button", { name: "Close Todo" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
     // Opening another side panel replaces the Todo panel, like the other tabs.
-    await user.click(within(topbar).getByRole("button", { name: "Open terminal" }));
+    await user.click(within(statusLine).getByRole("button", { name: "Open terminal" }));
     expect(screen.queryByRole("complementary", { name: "Todo" })).not.toBeInTheDocument();
 
     await user.keyboard("{Alt>}{Shift>}T{/Shift}{/Alt}");
@@ -85,116 +83,124 @@ describe("SessionPage", () => {
     const tree = await fetchWorkspaceFileTree();
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: true, git_branch: "feature/chat" });
     const { queryClient } = renderSessionRoute("/sessions/session-1");
-    const header = within(getSessionTopbar());
-    expect(await header.findByLabelText("Current branch: feature/chat")).toBeInTheDocument();
+    const statusLine = within(getStatusLine());
+    expect(await statusLine.findByLabelText("Current branch: feature/chat")).toBeInTheDocument();
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: true, git_detached_head: "abc1234567" });
     await act(async () => { await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] }); });
-    expect(await header.findByText("Detached at abc1234")).toBeInTheDocument();
+    expect(await statusLine.findByText("Detached at abc1234")).toBeInTheDocument();
     expect(screen.queryAllByText("feature/chat")).toHaveLength(0);
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: false });
     await act(async () => { await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] }); });
     await waitFor(() => expect(screen.queryAllByText("Detached at abc1234")).toHaveLength(0));
   });
 
-  it("updates the Todo dot on tree refreshes while the explorer stays closed", async () => {
-    const setStatus = (status: "M" | "A" | null) => {
-      vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
-        items: [
-          { path: "README.md", kind: "file", git_status: "M" },
-          { path: "TODO.md", kind: "file", git_status: status },
-        ],
-        scan_status: "ready",
-        is_stale: false,
-        file_count: 2,
-        index_generation: "test-generation",
-        index_revision: 1,
-        truncated: false,
-        search_approximated: false,
-        error: null,
-        git_repository: true,
+  it("updates the Todo progress on tree refreshes while the explorer stays closed", async () => {
+    const setTodo = (content: string) => {
+      vi.mocked(fetchWorkspaceFilePreview).mockResolvedValue({
+        path: "TODO.md", content, size_bytes: content.length, truncated: false, error: null,
       });
     };
-    setStatus(null);
+    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
+      ...await fetchWorkspaceFileTree(),
+      items: [{ path: "TODO.md", kind: "file" }],
+    });
+    setTodo("- [x] One\n- [ ] Two\n- [ ] Three\n");
     const { queryClient } = renderSessionRoute("/sessions/session-1");
     const toggle = await screen.findByRole("button", { name: "Open Todo" });
-    expect(getChangeDot(toggle)).not.toBeInTheDocument();
+    await waitFor(() => expect(getReadout(toggle)).toHaveTextContent("1/3"));
 
-    for (const status of ["M", "A", null] as const) {
-      setStatus(status);
+    // Dropped items are not work that is left, and an empty list has no progress.
+    for (const [content, text] of [
+      ["- [x] One\n- [x] Two\n- [-] Three\n", "2/2"],
+      ["Notes only\n", null],
+      ["- [ ] Again\n", "0/1"],
+    ] as const) {
+      setTodo(content);
       await act(async () => {
         await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] });
       });
-      await waitFor(() => expect(getChangeDot(toggle) !== null).toBe(status !== null));
+      await waitFor(() => expect(getReadout(toggle)?.textContent ?? null).toBe(text));
     }
   });
 
   it("hides the Todo shortcut when the workspace has no TODO.md", async () => {
     renderSessionRoute("/sessions/session-1");
 
-    const topbar = getSessionTopbar();
-    await within(topbar).findByRole("button", { name: /workspace explorer/i });
+    const statusLine = getStatusLine();
+    await within(statusLine).findByRole("button", { name: /workspace explorer/i });
     await waitFor(() => {
       expect(fetchWorkspaceFileTree).toHaveBeenCalled();
     });
-    expect(within(topbar).queryByRole("button", { name: "Open Todo" })).not.toBeInTheDocument();
+    expect(within(statusLine).queryByRole("button", { name: "Open Todo" })).not.toBeInTheDocument();
+    expect(fetchWorkspaceFilePreview).not.toHaveBeenCalled();
   });
 
-  it("shows the workspace badge in the session topbar when the sidebar is collapsed", async () => {
+  it("names the workspace in the status line only while the sidebar is collapsed", async () => {
+    renderSessionRoute("/sessions/session-1");
+
+    const statusLine = getStatusLine();
+    const sidebar = screen.getByRole("complementary", { name: "Application sidebar" });
+    expect(await within(sidebar).findByText("workspace/demo")).toBeInTheDocument();
+    expect(within(statusLine).queryByText("workspace/demo")).not.toBeInTheDocument();
+
     act(() => {
       useSidebarStore.setState({ isOpen: false });
     });
 
-    renderSessionRoute("/sessions/session-1");
-
-    const topbar = getSessionTopbar();
-    const workspaceLabel = await within(topbar).findByText("workspace/demo");
-    const sidebar = screen.getByRole("complementary", { name: "Application sidebar" });
-
-    expect(workspaceLabel.closest("[data-session-topbar-workspace]")).toBeInTheDocument();
+    const workspaceLabel = await within(statusLine).findByText("workspace/demo");
+    expect(workspaceLabel.closest("[data-status-workspace]")).toBeInTheDocument();
     expect(workspaceLabel).toHaveAccessibleName("Switch workspace");
     expect(workspaceLabel.closest('[data-slot="badge"]')).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
     expect(within(sidebar).queryByText("workspace/demo")).not.toBeInTheDocument();
   });
 
-  it("shows the session title in the session topbar only when the sidebar is collapsed", async () => {
-    renderSessionRoute("/sessions/session-1");
-
-    const topbar = getSessionTopbar();
-    await waitFor(() => expect(fetchSessionDetail).toHaveBeenCalled());
-    expect(topbar.querySelector("[data-session-topbar-title]")).not.toBeInTheDocument();
-
+  it.each([true, false])("titles the page with the session when the sidebar is open: %s", async (isOpen) => {
     act(() => {
-      useSidebarStore.setState({ isOpen: false });
+      useSidebarStore.setState({ isOpen });
     });
-
-    const title = await within(topbar).findByText("Planning session");
-    expect(title).toHaveAttribute("data-session-topbar-title");
-    expect(title.closest("[data-session-topbar-workspace]")).toBeInTheDocument();
+    renderSessionRoute("/sessions/session-1");
+    expect(await screen.findByRole("heading", { level: 1, name: "Planning session" })).toBeInTheDocument();
   });
 
-  it("keeps the topbar title empty until the session record has loaded", async () => {
-    act(() => {
-      useSidebarStore.setState({ isOpen: false });
-    });
+  it("continues the title with the agent being viewed", async () => {
+    const key = getSavedSessionKey("session-1");
+    useSessionStore.setState((state) => ({
+      ...state,
+      sessionIndex: { "session-1": key },
+      sessionsByKey: {
+        [key]: {
+          ...createEmptySessionState(),
+          key,
+          sessionId: "session-1",
+          connection: "connected",
+          subAgents: { "sub-1": { title: "Researcher · Read the docs", status: "completed" } },
+        },
+      },
+    }));
+    renderSessionRoute("/sessions/session-1/sub-agents/sub-1");
+    expect(await screen.findByRole("heading", { level: 1, name: "Planning session › Researcher" })).toBeInTheDocument();
+  });
+
+  it("shows no title until the session record has loaded, and none for a new session", async () => {
     vi.mocked(fetchSessions).mockResolvedValue([]);
     vi.mocked(fetchSessionDetail).mockReturnValue(new Promise<SessionDetailPayload>(() => {}));
 
-    renderSessionRoute("/sessions/session-1");
+    const { unmount } = renderSessionRoute("/sessions/session-1");
+    await within(getStatusLine()).findByRole("button", { name: "Open terminal" });
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(screen.queryByText("Untitled session")).not.toBeInTheDocument();
+    unmount();
 
-    const topbar = getSessionTopbar();
-    await within(topbar).findByText("workspace/demo");
-    expect(topbar.querySelector("[data-session-topbar-title]")).not.toBeInTheDocument();
-    expect(within(topbar).queryByText("Untitled session")).not.toBeInTheDocument();
+    renderSessionRoute("/sessions");
+    await within(getStatusLine()).findByRole("button", { name: "Open terminal" });
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
-  it("fades in a topbar title that replaces the previous one for the same session", async () => {
-    act(() => {
-      useSidebarStore.setState({ isOpen: false });
-    });
+  it("fades in a title that replaces the previous one for the same session", async () => {
     const { queryClient } = renderSessionRoute("/sessions/session-1");
-    const topbar = getSessionTopbar();
-    const placeholder = await within(topbar).findByText("Planning session");
+    const placeholder = await screen.findByText("Planning session");
+    expect(placeholder).toHaveAttribute("data-session-title");
     expect(placeholder).not.toHaveAttribute("data-text-transition");
 
     vi.mocked(fetchSessionDetail).mockResolvedValue({
@@ -207,20 +213,8 @@ describe("SessionPage", () => {
       await queryClient.invalidateQueries();
     });
 
-    const generated = await within(topbar).findByText("Generated title");
+    const generated = await screen.findByText("Generated title");
     expect(generated).toHaveAttribute("data-text-transition");
-  });
-
-  it("does not duplicate the workspace badge in the session topbar when the sidebar is open", async () => {
-    renderSessionRoute("/sessions/session-1");
-
-    const topbar = getSessionTopbar();
-    const workspaceLabels = await screen.findAllByText("workspace/demo");
-    const sidebar = screen.getByRole("complementary", { name: "Application sidebar" });
-
-    expect(workspaceLabels).toHaveLength(1);
-    expect(within(sidebar).getByText("workspace/demo")).toBeInTheDocument();
-    expect(within(topbar).queryByText("workspace/demo")).not.toBeInTheDocument();
   });
 
   it("keeps the workspace explorer closed by default and toggles the sidebar", async () => {
@@ -351,13 +345,13 @@ describe("SessionPage", () => {
   });
 
   it.each([
-    ["foreground", "running", true],
-    ["background", "running", true],
-    ["foreground", "completed", false],
-    ["background", "completed", false],
+    ["foreground", "running", "1"],
+    ["background", "running", "1"],
+    ["foreground", "completed", null],
+    ["background", "completed", null],
   ] as const)(
-    "shows the background tasks dot for a %s task that is %s: %s",
-    async (mode, status, dotShown) => {
+    "counts running tasks: a %s task that is %s shows %s",
+    async (mode, status, count) => {
       const key = getSavedSessionKey("session-1");
       useSessionStore.setState((state) => ({
         ...state,
@@ -386,7 +380,7 @@ describe("SessionPage", () => {
       renderSessionRoute("/sessions/session-1");
 
       const toggle = await screen.findByRole("button", { name: "Open background tasks" });
-      expect(getChangeDot(toggle) !== null).toBe(dotShown);
+      expect(getReadout(toggle)?.textContent ?? null).toBe(count);
     },
   );
 
@@ -438,7 +432,7 @@ describe("SessionPage", () => {
     }
   });
 
-  it("shows a workspace explorer shortcut dot for hidden changed files", async () => {
+  it("counts changed files in the status line and opens the diff of one", async () => {
     const user = userEvent.setup();
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
       items: [
@@ -457,24 +451,20 @@ describe("SessionPage", () => {
     });
     renderSessionRoute("/sessions/session-1");
 
-    const toggle = await screen.findByRole("button", { name: "Open workspace explorer" });
-    await waitFor(() => {
-      expect(getChangeDot(toggle)).toBeInTheDocument();
-    });
-
-    await user.hover(toggle);
+    const changes = await screen.findByRole("button", { name: "Workspace changes (1)" });
+    expect(changes).toHaveTextContent("±1");
+    await user.hover(changes);
     expect(await screen.findByRole("tooltip")).toHaveTextContent("1 changed file");
 
-    await user.click(toggle);
-
-    const openToggle = await screen.findByRole("button", { name: "Close workspace explorer" });
-    expect(getChangeDot(openToggle)).not.toBeInTheDocument();
+    await user.click(changes);
+    await user.click(await screen.findByRole("button", { name: "Modified src/app.ts" }));
+    expect(await screen.findByRole("region", { name: "File preview" })).toBeInTheDocument();
     expect(
       await screen.findByRole("button", { name: "Show changed files only (1 changed)" }),
     ).toBeInTheDocument();
   });
 
-  it("keeps the workspace explorer shortcut dot hidden without changed files", async () => {
+  it("leaves the change count out without changed files", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
 
@@ -482,12 +472,10 @@ describe("SessionPage", () => {
     await waitFor(() => {
       expect(fetchWorkspaceFileTree).toHaveBeenCalled();
     });
-    expect(getChangeDot(toggle)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Workspace changes/ })).not.toBeInTheDocument();
 
     await user.hover(toggle);
-    const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip).toHaveTextContent("Show workspace files");
-    expect(tooltip).not.toHaveTextContent("changed file");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Workspace files");
   });
 
   it("toggles the workspace explorer with Alt+Shift+E", async () => {
@@ -556,7 +544,7 @@ describe("SessionPage", () => {
     const user = userEvent.setup();
     const { TimelineEntry } = await import("./TimelineEntry");
     sessionTimelineMock.mockImplementation(({ items }) =>
-      items.map((item) => <TimelineEntry key={item.itemId} item={item} />),
+      items.map((item) => item.kind === "message" ? <TimelineEntry key={item.itemId} item={item} /> : null),
     );
     const path = "docs/04_commercial_assessment.md";
     vi.mocked(fetchSessionDetail).mockResolvedValue({
@@ -632,7 +620,7 @@ describe("SessionPage", () => {
     Element.prototype.scrollIntoView = scrollIntoView;
     const { TimelineEntry } = await import("./TimelineEntry");
     sessionTimelineMock.mockImplementation(({ items }) =>
-      items.map((item) => <TimelineEntry key={item.itemId} item={item} />),
+      items.map((item) => item.kind === "message" ? <TimelineEntry key={item.itemId} item={item} /> : null),
     );
     const path = "docs/plan.md";
     vi.mocked(fetchSessionDetail).mockResolvedValue({

@@ -23,9 +23,9 @@ import { cn } from "../lib/utils";
 
 function navItemClassName(collapsed: boolean, isActive: boolean) {
   return cn(
-    "group/nav flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+    "group/nav flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
     collapsed ? "size-10 shrink-0 justify-center" : "min-h-9 w-full justify-start px-3 py-2",
-    isActive && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
+    isActive && "bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary",
   );
 }
 
@@ -177,8 +177,8 @@ function AppSidebarHead() {
     <div
       data-sidebar-part="head"
       className={cn(
-        "flex h-12 shrink-0 items-center gap-2 border-b border-border",
-        isOpen ? "px-3" : isPeeking ? "pr-3 pl-1" : "justify-center",
+        "flex h-12 shrink-0 items-center gap-2",
+        isOpen ? "border-b px-3" : isPeeking ? "border-b pr-3 pl-1" : "justify-center",
       )}
     >
       {isOpen || isPeeking ? (

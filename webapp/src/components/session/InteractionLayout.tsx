@@ -6,6 +6,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 
 export type LayoutHandle = { reveal: (field: FormField) => void };
 
+/** Small enough to share a row when the report leaves the columns to us. */
+const COMPACT_KINDS = new Set<FormField["kind"]>(["kpi", "metric", "progress"]);
+
 export function InteractionLayout({ form, children, ref }: {
   form: InteractionForm;
   children: (field: FormField) => ReactNode;
@@ -42,9 +45,9 @@ export function InteractionLayout({ form, children, ref }: {
     const tracks = columns === 3 ? "@sm:grid-cols-2 @2xl:grid-cols-3" : columns === 2 ? "@md:grid-cols-2" : "";
     return (
       <div className="@container min-w-0">
-        <div className={`grid min-w-0 grid-cols-1 gap-4 ${tracks}`}>
+        <div className={`grid min-w-0 grid-cols-1 gap-x-5 gap-y-5 ${tracks}`}>
           {fields.map((field) => (
-            <div key={field.id} className={auto && field.kind !== "kpi" ? "col-span-full min-w-0" : "min-w-0"}
+            <div key={field.id} className={auto && !COMPACT_KINDS.has(field.kind) ? "col-span-full min-w-0" : "min-w-0"}
               ref={(node) => {
                 if (node) nodes.current.set(field.id, node);
                 else nodes.current.delete(field.id);
