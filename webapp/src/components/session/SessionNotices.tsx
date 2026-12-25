@@ -30,8 +30,9 @@ export function SessionNotices({ route, mutations, inputWarnings }: {
     : null;
 
   return (
-    <div className={`shrink-0 ${SESSION_GUTTER_CLASS}`}>
-      <div className={`flex flex-col gap-2 pb-2 empty:hidden ${SESSION_COLUMN_CLASS}`}>
+    <div className={`group/notices shrink-0 ${SESSION_GUTTER_CLASS}`}>
+      {/* Without a heading above, stay clear of the floating sidebar button. */}
+      <div className={`flex flex-col gap-2 pb-2 empty:hidden in-data-[sidebar-state=collapsed]:group-first/notices:pt-12 ${SESSION_COLUMN_CLASS}`}>
         {inputWarnings.length > 0 ? (
           <Alert>
             <AlertTriangleIcon />

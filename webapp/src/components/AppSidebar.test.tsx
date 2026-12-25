@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { describe, expect, it, beforeEach, vi } from "vitest";
@@ -37,19 +37,17 @@ describe("AppSidebar", () => {
     expect(window.localStorage.getItem("pbi-agent.last-opened-session-id")).toBe("session-2");
   });
 
-  it.each(["/sessions/session-2", "/board"])(
-    "starts a new session from the collapsed sidebar on %s",
-    async (route) => {
-      const user = userEvent.setup();
-      useSidebarStore.setState({ isOpen: false });
-      renderSidebar(route);
+  it("shows only the expand button while collapsed", () => {
+    useSidebarStore.setState({ isOpen: false });
+    renderSidebar("/board");
 
-      await user.click(screen.getByRole("button", { name: "New session" }));
-
-      expect(screen.getByTestId("path")).toHaveTextContent(/^\/sessions$/);
-      expect(useSidebarStore.getState().isOpen).toBe(false);
-    },
-  );
+    const sidebar = screen.getByRole("complementary", { name: "Application sidebar" });
+    expect(within(sidebar).getAllByRole("button")).toEqual([
+      screen.getByRole("button", { name: "Expand sidebar" }),
+    ]);
+    expect(within(sidebar).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText("Context panel")).not.toBeInTheDocument();
+  });
 
   it("leaves the New action to the session list while the sidebar is open", () => {
     renderSidebar("/board");
@@ -117,7 +115,7 @@ describe("AppSidebar", () => {
 
     it("does not open from the rest of the collapsed sidebar or from touch", () => {
       renderCollapsed();
-      fireEvent.pointerMove(screen.getByRole("link", { name: "Kanban" }), { pointerType: "mouse" });
+      fireEvent.pointerMove(sidebar(), { pointerType: "mouse" });
       hoverExpandButton("touch");
       expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     });

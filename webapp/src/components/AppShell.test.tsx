@@ -282,22 +282,13 @@ describe("AppShell", () => {
     expect(screen.queryByRole("button", { name: "Change theme" })).not.toBeInTheDocument();
   });
 
-  it("uses the shared app tooltip surface for collapsed sidebar items", async () => {
+  it("uses the shared app tooltip surface for the collapse button", async () => {
     const user = userEvent.setup();
-    act(() => {
-      useSidebarStore.setState({ isOpen: false });
-    });
-
     renderWithProviders(<AppShell />, { route: "/board" });
 
-    const kanbanLink = await screen.findByRole("link", { name: "Kanban" });
-    expect(kanbanLink).toHaveAttribute("data-collapsed", "true");
-
-    await user.hover(kanbanLink);
+    await user.hover(await screen.findByRole("button", { name: "Collapse sidebar" }));
     const tooltip = await screen.findByRole("tooltip");
-    const tooltipSurface = tooltip.closest('[data-slot="tooltip-content"]');
-    expect(tooltipSurface).toHaveAttribute("data-app-tooltip");
-    expect(tooltipSurface).toHaveAttribute("data-slot", "tooltip-content");
+    expect(tooltip.closest('[data-slot="tooltip-content"]')).toHaveAttribute("data-app-tooltip");
   });
 
   it.each(["Control", "Meta"])("opens Settings with %s+comma and returns focus on close", async (modifier) => {
@@ -317,45 +308,6 @@ describe("AppShell", () => {
     expect(settings).toHaveAttribute("aria-keyshortcuts", "Control+, Meta+,");
     await user.keyboard(",{Control>}{Alt>},{/Alt}{/Control}");
     expect(screen.queryByText("Settings Page")).toBeNull();
-  });
-
-  it("restores Settings focus without reopening the collapsed sidebar tooltip", async () => {
-    const user = userEvent.setup();
-    act(() => {
-      useSidebarStore.setState({ isOpen: false });
-    });
-    renderWithProviders(<AppShell />, { route: "/board" });
-
-    const settings = await screen.findByRole("button", { name: "Settings" });
-    await user.hover(settings);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
-    await user.click(settings);
-    await user.click(await screen.findByText("Settings Page"));
-
-    expect(settings).toHaveFocus();
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    await user.tab({ shift: true });
-    await user.tab();
-    expect(settings).toHaveFocus();
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
-  });
-
-  it("shows the keyboard tooltip after closing Settings expanded and collapsing the sidebar", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<AppShell />, { route: "/board" });
-
-    const expanded = await screen.findByRole("button", { name: "Settings" });
-    await user.click(expanded);
-    await user.click(await screen.findByText("Settings Page"));
-    expect(expanded).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
-
-    act(() => {
-      screen.getByRole("link", { name: "Dashboard" }).focus();
-    });
-    await user.tab();
-    expect(screen.getByRole("button", { name: "Settings" })).toHaveFocus();
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
   });
 
   it("opens Settings directly without mounting a workspace", async () => {

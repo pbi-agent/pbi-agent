@@ -93,7 +93,7 @@ function BoardHeader({ onEditStages, onAddTask, empty }: {
 }) {
   return (
     <div className="flex min-h-20 shrink-0 flex-col items-stretch justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
-      <h2 className="font-heading text-lg font-medium">Kanban</h2>
+      <h2 className="font-heading text-lg font-medium in-data-[sidebar-state=collapsed]:pl-8">Kanban</h2>
       <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
         <Button type="button" variant="ghost" size="sm" onClick={onEditStages}>
           <Settings2Icon data-icon="inline-start" />
@@ -416,7 +416,7 @@ export function BoardPage() {
       <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex min-h-20 shrink-0 items-center justify-between gap-4 px-6 py-5">
           <div>
-            <h2 className="font-heading text-lg font-medium">Kanban</h2>
+            <h2 className="font-heading text-lg font-medium in-data-[sidebar-state=collapsed]:pl-8">Kanban</h2>
           </div>
         </div>
         <Separator />
@@ -430,7 +430,7 @@ export function BoardPage() {
       <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex min-h-20 shrink-0 items-center justify-between gap-4 px-6 py-5">
           <div>
-            <h2 className="font-heading text-lg font-medium">Kanban</h2>
+            <h2 className="font-heading text-lg font-medium in-data-[sidebar-state=collapsed]:pl-8">Kanban</h2>
           </div>
         </div>
         <Separator />

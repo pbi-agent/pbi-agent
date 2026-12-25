@@ -1,2 +1,3 @@
-- [x] Summarize uploaded cua command reference.
-- [x] Preview sent files in chat history.
+- [x] Hide everything but the expand button when the sidebar is closed.
+- [x] Remove the reserved strip and float the expand button over the page.
+- [x] Run checks and verify in the browser.

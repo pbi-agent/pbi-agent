@@ -102,7 +102,7 @@ export function DashboardPage() {
         className="@container mx-auto w-full max-w-6xl"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-heading text-lg font-medium">Token usage</h2>
+          <h2 className="font-heading text-lg font-medium max-xl:in-data-[sidebar-state=collapsed]:pl-10">Token usage</h2>
           <ToggleGroup
             type="single"
             variant="outline"
