@@ -60,6 +60,41 @@ describe("TaskCard", () => {
     expect(screen.queryByRole("button", { name: /Stop/ })).not.toBeInTheDocument();
   });
 
+  it("opens the task from its title and keeps Delete in the actions menu", async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    renderWithProviders(
+      <TaskCard task={makeTask()} onEdit={onEdit} onDelete={onDelete} onRun={vi.fn()} canRun />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Edit Draft spec" }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Open actions for Draft spec" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks editing while the task runs", () => {
+    renderWithProviders(
+      <TaskCard task={makeTask({ run_status: "running" })} activeLiveSessionId="live-1"
+        onEdit={vi.fn()} onDelete={vi.fn()} onRun={vi.fn()} canRun />,
+    );
+
+    expect(screen.getByRole("button", { name: "Edit Draft spec" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Open actions for Draft spec" })).toBeDisabled();
+  });
+
+  it("omits the footer when a card has no actions", () => {
+    const { container } = renderWithProviders(
+      <TaskCard task={makeTask({ session_id: null })} onEdit={vi.fn()} onDelete={vi.fn()} onRun={vi.fn()} canRun={false} />,
+    );
+
+    expect(container.querySelector('[data-slot="card-footer"]')).toBeNull();
+  });
+
   it("replaces start with stop when the task has an active live session", async () => {
     const user = userEvent.setup();
     const onInterrupt = vi.fn();

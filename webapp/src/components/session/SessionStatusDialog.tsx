@@ -10,11 +10,11 @@ import { Button } from "../ui/button";
 import { FormDialog } from "../ui/form-dialog";
 import { Skeleton } from "../ui/skeleton";
 
-const count = (value: number | undefined) => value == null ? "—" : value.toLocaleString();
+const count = (value: number | undefined) => value == null ? "--" : value.toLocaleString();
 const compact = (value: number | undefined) => value == null
-  ? "—"
+  ? "--"
   : new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
-const cost = (value: number | undefined) => value == null ? "—" : `$${value.toFixed(value >= 1 ? 2 : 4)}`;
+const cost = (value: number | undefined) => value == null ? "--" : `$${value.toFixed(value >= 1 ? 2 : 4)}`;
 const pct = (part: number, whole: number) => whole > 0 ? Math.min(100, (part / whole) * 100) : 0;
 const FINISHED = ["completed", "interrupted", "ended", "failed", "stale"];
 
@@ -48,7 +48,7 @@ export function SessionStatusDialog({ sessionId, usage, compactThreshold, onClos
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Cpu className="size-4" />{usage?.model || "Model unknown"}</span>
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{usage ? `Tier: ${usage.service_tier || "default"}` : "Tier: —"}</span>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{usage ? `Tier: ${usage.service_tier || "default"}` : "Tier: --"}</span>
       </div>
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-3">
@@ -120,7 +120,7 @@ function TokenUsage({ usage, compactThreshold }: { usage: UsagePayload | null; c
         <ContextWindow context={usage?.context_tokens ?? 0} compactThreshold={compactThreshold} />
         <Panel accent="cyan" title="Cache efficiency">
           <div className="flex items-center gap-4">
-            <Ring value={cacheRate} label={input > 0 ? `${Math.round(cacheRate)}%` : "—"} className="stroke-usage-cyan" />
+            <Ring value={cacheRate} label={input > 0 ? `${Math.round(cacheRate)}%` : "--"} className="stroke-usage-cyan" />
             <div className="flex min-w-0 flex-col gap-0.5 text-sm">
               <span className="font-medium tabular-nums">{count(cached)} cached</span>
               <span className="text-xs text-muted-foreground">of {count(input)} input tokens</span>
@@ -143,7 +143,7 @@ function ContextWindow({ context, compactThreshold }: { context: number; compact
   return (
     <Panel accent="amber" title="Context window">
       <div className="flex items-center gap-4">
-        <Ring value={contextRate} label={compactThreshold ? `${Math.round(contextRate)}%` : "—"}
+        <Ring value={contextRate} label={compactThreshold ? `${Math.round(contextRate)}%` : "--"}
           className={CONTEXT_STROKES[contextLevel(contextRate)]} />
         <div className="flex min-w-0 flex-col gap-0.5 text-sm">
           <span className="font-medium tabular-nums">{context > 0 ? count(context) : "No context yet"}</span>

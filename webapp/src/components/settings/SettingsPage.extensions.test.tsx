@@ -58,7 +58,7 @@ describe("SettingsPage", () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Profile: analysis")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await user.click(screen.getByRole("button", { name: "Preview code-reviewer" }));
 
     const dialog = await screen.findByRole("dialog", { name: "code-reviewer" });
     expect(within(dialog).getByText("Profile: analysis")).toBeInTheDocument();
@@ -186,7 +186,7 @@ describe("SettingsPage", () => {
     );
     await waitFor(() => expect(fetchConfigBootstrap).toHaveBeenCalledTimes(2));
     expect(
-      await screen.findByText(".agents/agents/repo-reviewer.md"),
+      await screen.findByRole("button", { name: /^Preview repo.reviewer$/i, hidden: true }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("dialog", { name: "Add Project Agent" }),
@@ -309,7 +309,7 @@ describe("SettingsPage", () => {
     expect(await screen.findByText("focus")).toBeInTheDocument();
     expect(screen.getByText("Keep implementation focused")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await user.click(screen.getByRole("button", { name: "Preview focus" }));
 
     const dialog = await screen.findByRole("dialog", { name: "focus" });
     expect(within(dialog).getByRole("heading", { name: "Focus Skill" })).toBeInTheDocument();
@@ -510,7 +510,7 @@ describe("SettingsPage", () => {
     );
     await waitFor(() => expect(fetchConfigBootstrap).toHaveBeenCalledTimes(2));
     expect(
-      await screen.findByText(".agents/skills/repo-review/SKILL.md"),
+      await screen.findByRole("button", { name: /^Preview repo.review$/i, hidden: true }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("dialog", { name: "Add Project Skill" }),

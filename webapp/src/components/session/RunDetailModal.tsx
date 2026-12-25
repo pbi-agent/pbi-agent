@@ -60,7 +60,6 @@ export function RunDetailModal({
         if (!open) onClose();
       }}
       title="Run Detail"
-      description="Detailed metrics and event timeline for this agent run"
       size="wide"
     >
       <div className="flex min-w-0 flex-col gap-4">
@@ -108,12 +107,12 @@ function RunSummary({ run }: { run: RunSession }) {
     >
       {/* Top bar: identity + key metrics */}
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-        <StatusPill status={run.status} size="meta" data-run-status="" />
+        <StatusPill status={run.status} data-run-status="" />
         <span className="inline-flex items-center gap-1 text-sm font-semibold whitespace-nowrap text-foreground">
           <BotIcon className="size-3.5 text-muted-foreground" />
           {agentLabel}
         </span>
-        <span className="inline-flex items-center gap-0.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
+        <span className="inline-flex items-center gap-0.5 text-xs whitespace-nowrap text-muted-foreground">
           {providerLabel}
           <span className="text-muted-foreground/50" aria-hidden="true">/</span>
           <span className="text-foreground">{modelLabel}</span>
@@ -124,14 +123,14 @@ function RunSummary({ run }: { run: RunSession }) {
           </span>
         ) : null}
         <span className="flex-1" />
-        <span className="inline-flex items-center gap-1 font-mono text-sm whitespace-nowrap text-muted-foreground">
+        <span className="inline-flex items-center gap-1 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
           <ClockIcon className="size-3.5 opacity-60" />
           <span className="font-semibold text-foreground">{durationLabel}</span>
         </span>
         <Separator orientation="vertical" className="h-5" />
-        <span className="inline-flex items-center gap-1 font-mono text-sm whitespace-nowrap text-muted-foreground">
+        <span className="inline-flex items-center gap-1 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
           <CircleDollarSignIcon className="size-3.5 opacity-60" />
-          <span className="text-base font-semibold text-foreground">{costLabel}</span>
+          <span className="font-semibold text-foreground">{costLabel}</span>
         </span>
       </div>
 
@@ -166,11 +165,11 @@ function RunSummary({ run }: { run: RunSession }) {
       {hasTimeline ? (
         <>
           <Separator />
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2 font-mono text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-muted-foreground tabular-nums">
             {run.started_at ? (
               <span className="inline-flex items-center gap-1">
                 <ClockIcon className="size-3" />
-                <span className="font-sans font-medium">Started</span>
+                <span className="font-medium">Started</span>
                 <span>{formatFullTimestamp(run.started_at)}</span>
               </span>
             ) : null}
@@ -179,7 +178,7 @@ function RunSummary({ run }: { run: RunSession }) {
             ) : null}
             {run.ended_at ? (
               <span className="inline-flex items-center gap-1">
-                <span className="font-sans font-medium">Ended</span>
+                <span className="font-medium">Ended</span>
                 <span>{formatFullTimestamp(run.ended_at)}</span>
               </span>
             ) : null}
@@ -206,7 +205,7 @@ function KpiCell({
       data-tone={tone}
       className="group/kpi flex flex-col items-center gap-0.5 bg-card px-2 py-2 text-center"
     >
-      <span className="inline-flex items-center gap-1 font-mono text-sm font-semibold text-foreground group-data-[tone=danger]/kpi:text-destructive">
+      <span className="inline-flex items-center gap-1 text-sm font-semibold text-foreground tabular-nums group-data-[tone=danger]/kpi:text-destructive">
         {Icon ? <Icon className="size-3 opacity-60" /> : null}
         {value}
       </span>
@@ -336,20 +335,20 @@ function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean 
             aria-expanded={hasDetails ? showDetails : undefined}
             disabled={!hasDetails}
           >
-            <TruncatedText className="min-w-0 flex-1 truncate text-base font-medium text-foreground in-data-root:font-semibold">
+            <TruncatedText className="min-w-0 flex-1 truncate text-sm font-medium text-foreground in-data-root:font-semibold">
               {span.label}
             </TruncatedText>
             {span.status === "failed" ? (
-              <StatusPill status="failed" size="meta" data-span-status="">fail</StatusPill>
+              <StatusPill status="failed" data-span-status="">fail</StatusPill>
             ) : span.status === "running" && !isRoot ? (
-              <StatusPill status="running" size="meta" data-span-status="">running</StatusPill>
+              <StatusPill status="running" data-span-status="">running</StatusPill>
             ) : null}
             <span className="flex w-16 shrink-0 justify-center">
-              <Badge variant={SPAN_TYPE_VARIANT[span.type]} size="meta">
+              <Badge variant={SPAN_TYPE_VARIANT[span.type]}>
                 {SPAN_TYPE_LABEL[span.type]}
               </Badge>
             </span>
-            <span className="w-20 shrink-0 font-mono text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+            <span className="w-20 shrink-0 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
               {span.durationMs != null ? formatSpanDuration(span.durationMs) : ""}
             </span>
             <SpanTokensCell span={span} />
@@ -401,7 +400,7 @@ function SpanTokensCell({ span }: { span: TraceSpan }) {
   return (
     <span
       data-slot="trace-tokens"
-      className="w-44 shrink-0 truncate pr-2 text-right font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums @max-md/trace:hidden"
+      className="w-44 shrink-0 truncate pr-2 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums @max-md/trace:hidden"
       title={title}
       aria-label={tokens ? `${fmt(tokens.input)} input, ${fmt(tokens.output)} output tokens` : undefined}
     >

@@ -188,6 +188,14 @@ describe("SessionSidebar", () => {
     );
   });
 
+  it("shows only the title in a session row", () => {
+    const session = makeSession({ title: "Quarterly report" });
+    renderSidebar({ sessions: [session] });
+
+    expect(screen.getByRole("link", { name: "Quarterly report" })).toHaveTextContent(/^Quarterly report$/);
+    expect(screen.queryByText(session.model)).not.toBeInTheDocument();
+  });
+
   it.each(["starting", "running"] as const)(
     "shows a processing spinner for %s sessions",
     (status) => {

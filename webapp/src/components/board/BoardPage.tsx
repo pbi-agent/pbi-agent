@@ -29,7 +29,7 @@ import {
 import type { BoardStage, TaskRecord } from "../../types";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
-import { Card, CardHeader, CardTitle } from "../ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Separator } from "../ui/separator";
 import {
   Dialog,
@@ -39,7 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog";
-import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { Skeleton } from "../ui/skeleton";
 import { EmptyState } from "../shared/EmptyState";
 import { DeleteConfirmModal } from "../settings/DeleteConfirmModal";
 import { BoardStageEditorModal } from "./BoardStageEditorModal";
@@ -106,6 +106,25 @@ function BoardHeader({ onEditStages, onAddTask, empty }: {
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Columns and cards in the shape of the loaded board. */
+function BoardSkeleton() {
+  return (
+    <div role="status" aria-label="Loading board" className="flex min-h-0 flex-1 items-start gap-4 overflow-hidden px-4 py-5">
+      {[2, 1].map((cards, column) => (
+        <Card key={column} className="min-w-80 flex-1 basis-80">
+          <CardHeader><Skeleton className="h-7 w-28" /></CardHeader>
+          <Separator />
+          <CardContent>
+            <div className="flex flex-col gap-3">
+              {Array.from({ length: cards }, (_, index) => <Skeleton key={index} className="h-36 w-full" />)}
+            </div>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }
@@ -401,9 +420,7 @@ export function BoardPage() {
           </div>
         </div>
         <Separator />
-        <div className="flex flex-1 items-center justify-center p-6">
-          <LoadingSpinner size="lg" />
-        </div>
+        <BoardSkeleton />
       </section>
     );
   }

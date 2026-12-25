@@ -1,17 +1,39 @@
 import { useDraggable } from "@dnd-kit/core";
-import { ExternalLinkIcon, GripVerticalIcon, PencilIcon, PlayIcon, SquareIcon, Trash2Icon } from "lucide-react";
+import { ExternalLinkIcon, GripVerticalIcon, MoreHorizontalIcon, PencilIcon, PlayIcon, SquareIcon, Trash2Icon } from "lucide-react";
 import type { TaskRecord } from "../../types";
 import { Button } from "../ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
 import { StatusPill } from "../shared/StatusPill";
 import { cn } from "@/lib/utils";
 
 /** Presentational card body — reused in DragOverlay */
-export function TaskCardContent({ task }: { task: TaskRecord }) {
+export function TaskCardContent({ task, onOpen, disabled }: {
+  task: TaskRecord;
+  onOpen?: () => void;
+  disabled?: boolean;
+}) {
   return (
     <>
       <div className="min-w-0 truncate">
-        <CardTitle>{task.title}</CardTitle>
+        <CardTitle>
+          {onOpen ? (
+            <button
+              type="button"
+              className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl enabled:after:cursor-pointer focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+              aria-label={`Edit ${task.title}`}
+              onClick={onOpen}
+              disabled={disabled}
+            >
+              {task.title}
+            </button>
+          ) : task.title}
+        </CardTitle>
       </div>
       <div className="line-clamp-2">
         <CardDescription>{task.prompt}</CardDescription>
@@ -47,6 +69,7 @@ export function TaskCard({
   const hasActiveSession = activeLiveSessionId !== null;
   const isRunning = task.run_status === "running";
   const isReadonly = isRunning || hasActiveSession;
+  const hasFooter = hasActiveSession || canRun || Boolean(task.session_id);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: task.task_id,
     disabled: isReadonly,
@@ -70,25 +93,35 @@ export function TaskCard({
               {...attributes} {...listeners} aria-label={`Move ${task.title}`}>
               <GripVerticalIcon aria-hidden="true" />
             </Button>
-            <StatusPill status={task.run_status} size="meta" />
+            <div className="flex items-center gap-1">
+              <StatusPill status={task.run_status} size="meta" />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="ghost" size="icon-sm" className="relative z-10"
+                    disabled={isReadonly} aria-label={`Open actions for ${task.title}`}>
+                    <MoreHorizontalIcon aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={onEdit}>
+                    <PencilIcon />
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                    <Trash2Icon />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
-          <TaskCardContent task={task} />
+          <TaskCardContent task={task} onOpen={onEdit} disabled={isReadonly} />
           </div>
         </CardHeader>
 
+        {hasFooter ? (
         <CardFooter>
-          <div className="flex w-full flex-wrap justify-center gap-1 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-10">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="after:absolute after:inset-0 after:cursor-pointer active:not-aria-[haspopup]:translate-none"
-            onClick={onEdit}
-            disabled={isReadonly}
-          >
-            <PencilIcon data-icon="inline-start" />
-            Edit
-          </Button>
+          <div className="flex w-full flex-wrap justify-end gap-1 *:relative *:z-10">
           {hasActiveSession ? (
             <Button
               type="button"
@@ -106,7 +139,6 @@ export function TaskCard({
               type="button"
               variant="ghost"
               size="sm"
-
               onClick={onRun}
               disabled={isRunning}
             >
@@ -122,18 +154,9 @@ export function TaskCard({
               </a>
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={onDelete}
-            disabled={isReadonly}
-          >
-            <Trash2Icon data-icon="inline-start" />
-            Delete
-          </Button>
           </div>
         </CardFooter>
+        ) : null}
       </Card>
     </div>
   );

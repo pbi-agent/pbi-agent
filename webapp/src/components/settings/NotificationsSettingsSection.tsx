@@ -1,4 +1,4 @@
-import { BellIcon, PlayIcon, Volume2Icon } from "lucide-react";
+import { PlayIcon } from "lucide-react";
 import {
   NOTIFICATION_SOUND_OPTIONS,
   getBrowserNotificationPermission,
@@ -13,7 +13,6 @@ import {
 } from "../../lib/notificationPreferences";
 import { Button } from "../ui/button";
 import { SettingsPanel, SettingsSection } from "./settings-layout";
-import { Checkbox } from "../ui/checkbox";
 import {
   Field,
   FieldContent,
@@ -28,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { Switch } from "../ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 const PERMISSION_PROBLEMS: Partial<Record<BrowserNotificationPermission, string>> = {
@@ -43,8 +43,8 @@ export function NotificationsSettingsSection() {
   const desktopUnavailable =
     permission === "unsupported" || (permission === "denied" && !preferences.desktopEnabled);
 
-  async function handleDesktopCheckedChange(checked: boolean | "indeterminate") {
-    if (checked === true) {
+  async function handleDesktopCheckedChange(checked: boolean) {
+    if (checked) {
       await requestDesktopNotificationPermission();
       return;
     }
@@ -59,7 +59,15 @@ export function NotificationsSettingsSection() {
       >
           <FieldGroup>
             <Field orientation="horizontal">
-              <Checkbox
+              <FieldContent>
+                <FieldLabel htmlFor="desktop-notifications">
+                  Desktop notifications
+                </FieldLabel>
+                {permissionProblem && (
+                  <FieldDescription>{permissionProblem}</FieldDescription>
+                )}
+              </FieldContent>
+              <Switch
                 id="desktop-notifications"
                 checked={desktopChecked}
                 disabled={desktopUnavailable}
@@ -67,28 +75,11 @@ export function NotificationsSettingsSection() {
                   void handleDesktopCheckedChange(checked);
                 }}
               />
-              <FieldContent>
-                <FieldLabel htmlFor="desktop-notifications">
-                  <BellIcon data-icon="inline-start" />
-                  Desktop notifications
-                </FieldLabel>
-                {permissionProblem && (
-                  <FieldDescription>{permissionProblem}</FieldDescription>
-                )}
-              </FieldContent>
             </Field>
 
             <Field orientation="horizontal">
-              <Checkbox
-                id="sound-notifications"
-                checked={preferences.soundEnabled}
-                onCheckedChange={(checked) => {
-                  setSoundNotificationsEnabled(checked === true);
-                }}
-              />
               <FieldContent>
                 <FieldLabel htmlFor="sound-notifications">
-                  <Volume2Icon data-icon="inline-start" />
                   Sound notifications
                 </FieldLabel>
                 {preferences.soundEnabled && (
@@ -140,6 +131,13 @@ export function NotificationsSettingsSection() {
                   </>
                 )}
               </FieldContent>
+              <Switch
+                id="sound-notifications"
+                checked={preferences.soundEnabled}
+                onCheckedChange={(checked) => {
+                  setSoundNotificationsEnabled(checked);
+                }}
+              />
             </Field>
           </FieldGroup>
       </SettingsPanel>

@@ -38,15 +38,15 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Notifications");
 
-    const desktopCheckbox = await screen.findByRole("checkbox", {
+    const desktopSwitch = await screen.findByRole("switch", {
       name: /desktop notifications/i,
     });
-    const soundCheckbox = screen.getByRole("checkbox", {
+    const soundSwitch = screen.getByRole("switch", {
       name: /sound notifications/i,
     });
 
-    expect(desktopCheckbox).not.toBeChecked();
-    expect(soundCheckbox).not.toBeChecked();
+    expect(desktopSwitch).not.toBeChecked();
+    expect(soundSwitch).not.toBeChecked();
     expect(screen.getByText(/session\s+finishes/i)).toBeInTheDocument();
   });
 
@@ -211,7 +211,7 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Notifications");
 
-    await user.click(await screen.findByRole("checkbox", {
+    await user.click(await screen.findByRole("switch", {
       name: /desktop notifications/i,
     }));
 
@@ -229,7 +229,7 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Notifications");
 
-    await user.click(await screen.findByRole("checkbox", {
+    await user.click(await screen.findByRole("switch", {
       name: /desktop notifications/i,
     }));
 
@@ -249,7 +249,7 @@ describe("SettingsPage", () => {
       screen.queryByRole("combobox", { name: /notification sound/i }),
     ).not.toBeInTheDocument();
 
-    await user.click(await screen.findByRole("checkbox", {
+    await user.click(await screen.findByRole("switch", {
       name: /sound notifications/i,
     }));
 
@@ -283,7 +283,7 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Notifications");
 
-    await screen.findByRole("checkbox", { name: /sound notifications/i });
+    await screen.findByRole("switch", { name: /sound notifications/i });
 
     expect(
       screen.queryByRole("combobox", { name: /notification sound/i }),
@@ -376,9 +376,6 @@ describe("SettingsPage", () => {
     expect(screen.getByText("Review Mode")).toBeInTheDocument();
     const commandCard = screen.getByText("Review Mode").closest("[data-settings-command-card]");
     expect(commandCard).not.toBeNull();
-    expect(
-      within(commandCard as HTMLElement).getAllByText(".agents/commands/review.md").length,
-    ).toBeGreaterThanOrEqual(1);
     expect(within(commandCard as HTMLElement).queryByText("/review")).not.toBeInTheDocument();
     expect(
       within(commandCard as HTMLElement).queryByText("Tools: read_media, shell"),
@@ -395,7 +392,7 @@ describe("SettingsPage", () => {
       within(commandCard as HTMLElement).queryByText("Profile: analysis"),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await user.click(screen.getByRole("button", { name: "Preview Review" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Review" });
     expect(within(dialog).getByText("/review")).toBeInTheDocument();
@@ -577,7 +574,7 @@ describe("SettingsPage", () => {
     );
     await waitFor(() => expect(fetchConfigBootstrap).toHaveBeenCalledTimes(2));
     expect(
-      await screen.findByText(".agents/commands/repo-review.md"),
+      await screen.findByRole("button", { name: /^Preview repo.review$/i, hidden: true }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("dialog", { name: "Add Project Command" }),

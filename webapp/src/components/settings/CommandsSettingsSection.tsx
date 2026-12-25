@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircleIcon,
-  EyeIcon,
   FileTextIcon,
   FolderGit2Icon,
   SearchIcon,
@@ -24,14 +23,7 @@ import {
 import { SettingsPreviewDialog } from "./SettingsPreviewDialog";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
-import { SettingsAddButton, SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsAddButton, SettingsList, SettingsPanel, SettingsRow, SettingsSection } from "./settings-layout";
 import {
   Dialog,
   DialogContent,
@@ -67,23 +59,16 @@ function CommandCard({
   onPreview: () => void;
 }) {
   return (
-    <Card size="sm" data-settings-command-card>
-      <CardHeader>
-        <CardTitle className="min-w-0 break-words">{command.name}</CardTitle>
-        {command.description ? (
-          <CardDescription>{command.description}</CardDescription>
-        ) : null}
-        <CardDescription className="break-all">{command.path}</CardDescription>
-      </CardHeader>
-      <CardFooter>
-        <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onPreview}>
-            <EyeIcon data-icon="inline-start" />
-            Preview
-          </Button>
-        </div>
-      </CardFooter>
-    </Card>
+    <SettingsRow
+      data-settings-command-card
+      title={command.name}
+      openLabel={`Preview ${command.name}`}
+      onOpen={onPreview}
+    >
+      {command.description ? (
+        <p className="text-sm text-muted-foreground">{command.description}</p>
+      ) : null}
+    </SettingsRow>
   );
 }
 
@@ -330,13 +315,15 @@ export function CommandsSettingsSection({
             action={addButton}
           />
         ) : (
-          commands.map((command) => (
-            <CommandCard
-              key={command.id}
-              command={command}
-              onPreview={() => setPreviewCommand(command)}
-            />
-          ))
+          <SettingsList>
+            {commands.map((command) => (
+              <CommandCard
+                key={command.id}
+                command={command}
+                onPreview={() => setPreviewCommand(command)}
+              />
+            ))}
+          </SettingsList>
         )}
       </SettingsPanel>
 

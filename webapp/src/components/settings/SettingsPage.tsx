@@ -298,9 +298,14 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
             <AlertDescription>Failed to load settings: {configQuery.error.message}</AlertDescription>
           </Alert>
         ) : (
-          <div className="flex flex-1 gap-4" role="status" aria-label="Loading settings">
-            <Skeleton className="hidden w-60 md:block" />
-            <Skeleton className="h-48 flex-1" />
+          <div className="flex flex-1 gap-8" role="status" aria-label="Loading settings">
+            <div className="hidden w-52 flex-col gap-3 md:flex">
+              {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-7 w-full" />)}
+            </div>
+            <div className="flex flex-1 flex-col gap-3">
+              <Skeleton className="h-6 w-40" />
+              {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-16 w-full" />)}
+            </div>
           </div>
         )}
       </main>
@@ -376,7 +381,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
           </nav>
         </aside>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 md:p-5">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 scrollbar-stable md:p-5">
           <SettingsNotices needsSetup={model_profiles.length === 0} pageError={pageError} />
 
           {activeTab === "appearance" && <AppearanceSettingsSection />}

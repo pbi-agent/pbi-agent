@@ -248,8 +248,8 @@ export function SpeechSettingsSection({
                   {activeProviderUnavailable && sttProviderId && (
                     <SelectItem value={sttProviderId} disabled>
                       {activeProvider
-                        ? `${providerOptionLabel(activeProvider, options)} — credentials needed`
-                        : `${sttProviderId} — unavailable`}
+                        ? `${providerOptionLabel(activeProvider, options)} (credentials needed)`
+                        : `${sttProviderId} (unavailable)`}
                     </SelectItem>
                   )}
                   {credentialedProviders.map((provider) => (

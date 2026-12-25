@@ -20,7 +20,7 @@ function contextUsage(usage: UsagePayload | null, compactThreshold: number | nul
   const limit = compactThreshold ?? 0;
   const percent = used > 0 && limit > 0 ? Math.round((used / limit) * 100) : null;
   const label = percent === null ? "Context" : `${percent}% context`;
-  const counts = `${used > 0 ? used.toLocaleString() : "—"} / ${limit > 0 ? limit.toLocaleString() : "—"}`;
+  const counts = `${used > 0 ? used.toLocaleString() : "--"} / ${limit > 0 ? limit.toLocaleString() : "--"}`;
   const detail = used <= 0
     ? "No response usage yet"
     : limit <= 0
@@ -76,7 +76,7 @@ export function ContextUsage({ compactThreshold, usage }: Pick<UsageBarOwnProps,
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <span className="font-medium">Context</span>
         <span className="text-muted-foreground" title={`${counts} tokens before compaction`}>
-          {used > 0 ? tokens(used) : "—"} / {limit > 0 ? tokens(limit) : "—"}
+          {used > 0 ? tokens(used) : "--"} / {limit > 0 ? tokens(limit) : "--"}
         </span>
       </div>
       {percent !== null ? (

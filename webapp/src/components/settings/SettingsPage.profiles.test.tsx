@@ -524,7 +524,7 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Model Profiles");
     await screen.findByRole("button", { name: "Add Profile" });
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: "Edit Legacy" }));
 
     await waitFor(() =>
       expect(fetchProviderModels).toHaveBeenCalledWith("openai-main"),
@@ -572,7 +572,7 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Model Profiles");
     await screen.findByRole("button", { name: "Add Profile" });
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: /^Edit / }));
     await screen.findByText("Missing authentication for provider 'openai'.");
     await user.type(
       document.querySelector<HTMLInputElement>('input[name="profile-name"]')!,
@@ -833,7 +833,7 @@ describe("SettingsPage", () => {
       expect(within(alphaRow).getByRole("button", { name: "Replace" })).toBeEnabled();
       expect(dialog).toBeInTheDocument();
       expect(
-        await screen.findByText(scenario.itemPath("alpha")),
+        await screen.findByRole("button", { name: "Preview alpha", hidden: true }),
       ).toBeInTheDocument();
 
       const betaRow = await findRow(dialog, "beta");
@@ -846,7 +846,7 @@ describe("SettingsPage", () => {
         ...scenario.installArgs("beta"),
       });
       expect(
-        await screen.findByText(scenario.itemPath("beta")),
+        await screen.findByRole("button", { name: "Preview beta", hidden: true }),
       ).toBeInTheDocument();
       expect(
         screen.getByRole("dialog", { name: `Add Project ${scenario.kind}` }),
