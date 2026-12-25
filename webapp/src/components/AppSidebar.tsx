@@ -341,12 +341,16 @@ function AppSidebarFooter({ collapsed }: { collapsed: boolean }) {
 
 function SettingsButton({ collapsed }: { collapsed: boolean }) {
   const { openSettings } = useSettingsDialog();
+  const restoringFocus = useRef(false);
   const button = (
     <button
       type="button"
       data-collapsed={collapsed || undefined}
       className={navItemClassName(collapsed, false)}
-      onClick={openSettings}
+      onClick={(event) => {
+        restoringFocus.current = collapsed && document.activeElement === event.currentTarget;
+        openSettings();
+      }}
       aria-label="Settings"
     >
       <SidebarSettingsIcon aria-hidden="true" />
@@ -358,7 +362,18 @@ function SettingsButton({ collapsed }: { collapsed: boolean }) {
 
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipTrigger
+        asChild
+        onFocus={(event) => {
+          // AppShell returns focus on close; skip only Radix's automatic opening.
+          if (restoringFocus.current) {
+            restoringFocus.current = false;
+            event.preventDefault();
+          }
+        }}
+      >
+        {button}
+      </TooltipTrigger>
       <TooltipContent side="right">Settings</TooltipContent>
     </Tooltip>
   );

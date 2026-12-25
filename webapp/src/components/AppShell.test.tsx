@@ -300,6 +300,45 @@ describe("AppShell", () => {
     expect(tooltipSurface).toHaveAttribute("data-slot", "tooltip-content");
   });
 
+  it("restores Settings focus without reopening the collapsed sidebar tooltip", async () => {
+    const user = userEvent.setup();
+    act(() => {
+      useSidebarStore.setState({ isOpen: false });
+    });
+    renderWithProviders(<AppShell />, { route: "/board" });
+
+    const settings = await screen.findByRole("button", { name: "Settings" });
+    await user.hover(settings);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
+    await user.click(settings);
+    await user.click(await screen.findByText("Settings Page"));
+
+    expect(settings).toHaveFocus();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(settings).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
+  });
+
+  it("shows the keyboard tooltip after closing Settings expanded and collapsing the sidebar", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppShell />, { route: "/board" });
+
+    const expanded = await screen.findByRole("button", { name: "Settings" });
+    await user.click(expanded);
+    await user.click(await screen.findByText("Settings Page"));
+    expect(expanded).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+
+    act(() => {
+      screen.getByRole("link", { name: "Dashboard" }).focus();
+    });
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
+  });
+
   it("opens Settings directly without mounting a workspace", async () => {
     renderWithProviders(<AppShell />, {
       route: "/settings",
