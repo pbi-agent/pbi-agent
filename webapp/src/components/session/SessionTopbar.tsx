@@ -17,7 +17,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ConnectionBadge } from "./ConnectionBadge";
 import { ProfileSelector } from "./ProfileSelector";
 import { RunHistory } from "./RunHistory";
-import { UsageBar } from "./UsageBar";
 import type { useSessionDisplay } from "./useSessionDisplay";
 import type { useSessionPanels } from "./useSessionPanels";
 import type { useSessionPreferences } from "./useSessionPreferences";
@@ -366,18 +365,12 @@ export function SessionTopbar({
       >
         {!isSubAgentRoute ? <BehaviorControls {...preferences} /> : null}
         <WorkspaceControls route={route} panels={panels} workspace={workspace} />
-        {routeSessionId && !isSubAgentRoute ? (
-          <RunHistory
-            sessionId={routeSessionId}
-            compactThreshold={sessionState?.runtime?.compact_threshold ?? null}
-            usage={displayedUsage}
-          />
-        ) : (
-          <UsageBar
-            compactThreshold={sessionState?.runtime?.compact_threshold ?? null}
-            usage={displayedUsage}
-          />
-        )}
+        <RunHistory
+          key={isSubAgentRoute ? "sub-agent" : routeSessionId}
+          sessionId={isSubAgentRoute ? null : routeSessionId ?? null}
+          compactThreshold={sessionState?.runtime?.compact_threshold ?? null}
+          usage={displayedUsage}
+        />
       </div>
     </div>
   );

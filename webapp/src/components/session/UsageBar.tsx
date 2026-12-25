@@ -1,7 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import type { UsagePayload } from "../../types";
 import { Button } from "../ui/button";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "../ui/hover-card";
 import { Progress } from "../ui/progress";
 import { contextLevel } from "./contextLevel";
 import { compactValue } from "./interactionNumbers";
@@ -16,13 +15,25 @@ const tokenRows = [
   ["Reasoning", "reasoning_tokens"],
 ] as const;
 
+function contextUsage(usage: UsagePayload | null, compactThreshold: number | null) {
+  const used = usage?.context_tokens ?? 0;
+  const limit = compactThreshold ?? 0;
+  const percent = used > 0 && limit > 0 ? Math.round((used / limit) * 100) : null;
+  const label = percent === null ? "Context" : `${percent}% context`;
+  const counts = `${used > 0 ? used.toLocaleString() : "—"} / ${limit > 0 ? limit.toLocaleString() : "—"}`;
+  const detail = used <= 0
+    ? "No response usage yet"
+    : limit <= 0
+      ? "Compaction threshold unavailable"
+      : "Tokens before compaction";
+  return { used, limit, percent, label, counts, detail };
+}
+
 type UsageBarOwnProps = {
   compactThreshold: number | null;
   usage: UsagePayload | null;
   /** Clicking opens run history in the parent dropdown. */
   interactive?: boolean;
-  /** Suppresses the hover card, e.g. while an attached dropdown is open. */
-  tooltipSuppressed?: boolean;
 };
 
 type UsageBarProps = UsageBarOwnProps &
@@ -36,68 +47,71 @@ export const UsageBar = forwardRef<HTMLButtonElement, UsageBarProps>(function Us
     compactThreshold,
     usage,
     interactive = false,
-    tooltipSuppressed = false,
     ...buttonProps
   },
   forwardedRef,
 ) {
-  const used = usage?.context_tokens ?? 0;
-  const limit = compactThreshold ?? 0;
-  const percent = used > 0 && limit > 0 ? Math.round((used / limit) * 100) : null;
-  const label = percent === null ? "Context" : `${percent}% context`;
-  const counts = `${used > 0 ? used.toLocaleString() : "—"} / ${limit > 0 ? limit.toLocaleString() : "—"}`;
-  const detail = used <= 0
-    ? "No response usage yet"
-    : limit <= 0
-      ? "Compaction threshold unavailable"
-      : "Tokens before compaction";
+  const { percent, label, counts, detail } = contextUsage(usage, compactThreshold);
 
   return (
-    <HoverCard openDelay={10} closeDelay={100}>
-      <HoverCardTrigger asChild>
-        <Button
-          ref={forwardedRef}
-          type="button"
-          variant="outline"
-          size="pill"
-          tone={percent === null ? "default" : contextLevel(percent)}
-          aria-label={`${interactive ? "Run history. " : ""}${label}. ${counts}. ${detail}`}
-          {...buttonProps}
-        >
-          {label}
-        </Button>
-      </HoverCardTrigger>
-      {!tooltipSuppressed && (
-        <HoverCardContent
-          variant="context"
-          collisionPadding={12}
-          className="max-w-(--radix-hover-card-content-available-width)"
-        >
-          <div className="flex flex-col gap-3 tabular-nums">
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-              <span className="font-medium">Context</span>
-              <span className="text-muted-foreground" title={`${counts} tokens before compaction`}>
-                {used > 0 ? tokens(used) : "—"} / {limit > 0 ? tokens(limit) : "—"}
-              </span>
-            </div>
-            {percent !== null ? (
-              <Progress size="lg" value={Math.min(percent, 100)} aria-label="Context used" />
-            ) : (
-              <span className="text-xs text-muted-foreground">{detail}</span>
-            )}
-            {usage && used > 0 && (
-              <dl className="flex flex-col gap-1">
-                {tokenRows.map(([name, key]) => (
-                  <div key={key} className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">{name}</dt>
-                    <dd title={usage[key].toLocaleString()}>{tokens(usage[key])}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </div>
-        </HoverCardContent>
-      )}
-    </HoverCard>
+    <Button
+      ref={forwardedRef}
+      type="button"
+      variant="outline"
+      size="pill"
+      tone={percent === null ? "default" : contextLevel(percent)}
+      aria-label={`${interactive ? "Run history. " : ""}${label}. ${counts}. ${detail}`}
+      {...buttonProps}
+    >
+      {label}
+    </Button>
   );
 });
+
+export function ContextUsage({ compactThreshold, usage }: Pick<UsageBarOwnProps, "compactThreshold" | "usage">) {
+  const { used, limit, percent, counts, detail } = contextUsage(usage, compactThreshold);
+
+  return (
+    <div className="flex flex-col gap-3 px-3 py-2 tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span className="font-medium">Context</span>
+        <span className="text-muted-foreground" title={`${counts} tokens before compaction`}>
+          {used > 0 ? tokens(used) : "—"} / {limit > 0 ? tokens(limit) : "—"}
+        </span>
+      </div>
+      {percent !== null ? (
+        <Progress size="lg" value={Math.min(percent, 100)} aria-label="Context used" />
+      ) : (
+        <span className="text-xs text-muted-foreground">{detail}</span>
+      )}
+      {usage && used > 0 && (
+        <dl className="flex flex-col gap-1 text-sm">
+          {tokenRows.map(([name, key]) => (
+            <div key={key} className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">{name}</dt>
+              <dd className="flex items-baseline gap-2">
+                {key === "input_tokens" ? <CachedShare usage={usage} /> : null}
+                <span title={usage[key].toLocaleString()}>{tokens(usage[key])}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+/** Input tokens already include cached reads, so this is a share, not an extra amount. */
+function CachedShare({ usage }: { usage: UsagePayload }) {
+  const { cached_input_tokens: cached, input_tokens: input } = usage;
+  const percent = input > 0 ? Math.min(100, Math.floor((cached / input) * 100)) : 0;
+  if (percent <= 0) return null;
+  return (
+    <span
+      className="text-xs text-muted-foreground"
+      title={`${cached.toLocaleString()} of ${input.toLocaleString()} input tokens cached`}
+    >
+      {percent}% cached
+    </span>
+  );
+}

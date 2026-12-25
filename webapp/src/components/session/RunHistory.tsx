@@ -6,18 +6,22 @@ import { StatusPill } from "../shared/StatusPill";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
 import { RunDetailModal } from "./RunDetailModal";
-import { UsageBar } from "./UsageBar";
+import { ContextUsage, UsageBar } from "./UsageBar";
 
 export function RunHistory({
   sessionId,
   compactThreshold,
   usage,
 }: {
-  sessionId: string;
+  /** Null when there is no run list to show, e.g. new sessions and sub-agents. */
+  sessionId: string | null;
   compactThreshold: number | null;
   usage: UsagePayload | null;
 }) {
@@ -26,7 +30,8 @@ export function RunHistory({
 
   const runsQuery = useQuery({
     queryKey: ["session-runs", sessionId],
-    queryFn: () => fetchSessionRuns(sessionId),
+    queryFn: () => fetchSessionRuns(sessionId ?? ""),
+    enabled: sessionId !== null,
     staleTime: 0,
     refetchInterval: (query) => {
       const runs = query.state.data ?? [];
@@ -41,20 +46,21 @@ export function RunHistory({
     <>
       <DropdownMenu open={isOpen} onOpenChange={(open) => {
         setIsOpen(open);
-        if (open) void runsQuery.refetch();
+        if (open && sessionId !== null) void runsQuery.refetch();
       }}>
         <div className="relative inline-flex">
           <DropdownMenuTrigger asChild>
             <UsageBar
-              interactive
-              tooltipSuppressed={isOpen}
+              interactive={sessionId !== null}
               compactThreshold={compactThreshold}
               usage={usage}
             />
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="w-max max-w-screen min-w-70">
-            {runsQuery.isLoading ? (
+          <DropdownMenuContent align="end" className="w-72">
+            <ContextUsage compactThreshold={compactThreshold} usage={usage} />
+            {sessionId !== null ? <DropdownMenuSeparator /> : null}
+            {sessionId === null ? null : runsQuery.isLoading ? (
               <div className="flex items-center justify-center p-5 text-xs text-muted-foreground">
                 <LoadingSpinner size="sm" />
               </div>
@@ -63,18 +69,18 @@ export function RunHistory({
             ) : !hasRuns ? (
               <div className="flex items-center justify-center p-5 text-xs text-muted-foreground">No runs recorded yet.</div>
             ) : (
-              <div className="flex w-max max-w-full min-w-0 flex-col">
-                {runs.map((run) => (
-                  <RunCard
-                    key={run.run_session_id}
-                    run={run}
-                    onSelect={() => {
-                      setIsOpen(false);
-                      setSelectedRun(run);
-                    }}
-                  />
-                ))}
-              </div>
+              <>
+                <DropdownMenuLabel>Runs</DropdownMenuLabel>
+                <div className="max-h-80 overflow-y-auto">
+                  {runs.map((run) => (
+                    <RunRow
+                      key={run.run_session_id}
+                      run={run}
+                      onSelect={() => setSelectedRun(run)}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </DropdownMenuContent>
         </div>
@@ -90,7 +96,7 @@ export function RunHistory({
   );
 }
 
-function RunCard({
+function RunRow({
   run,
   onSelect,
 }: {
@@ -98,30 +104,24 @@ function RunCard({
   onSelect: () => void;
 }) {
   const agentLabel = run.agent_name ?? run.agent_type ?? "agent";
-  const modelLabel = run.model ?? "unknown";
-  const totalTokens = totalRunTokens(run);
-  const durationLabel = formatDuration(run.total_duration_ms);
-  const detailSummary = [
-    modelLabel,
-    `${formatCount(totalTokens)} tok`,
-    formatCost(run.estimated_cost_usd),
-  ].join(" · ");
+  const isActive = isRunActive(run.status);
+  const isRoutine = run.status === "completed" || run.status === "ended";
 
   return (
-    <button
-      type="button"
-      className="flex w-full min-w-0 cursor-pointer flex-col items-stretch gap-px rounded-md px-2 py-1 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring"
-      onClick={onSelect}
-    >
-      <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-        <StatusPill status={run.status} size="meta" />
-        <span className="max-w-34 min-w-0 truncate text-xs font-medium text-foreground" title={agentLabel}>{agentLabel}</span>
-        {durationLabel ? <span className="shrink-0 font-mono text-xs whitespace-nowrap text-muted-foreground">{durationLabel}</span> : null}
-      </div>
-      <div className="flex max-w-full min-w-0 items-center overflow-hidden font-mono text-xs whitespace-nowrap text-muted-foreground" title={detailSummary}>
-        <span className="block min-w-0 flex-1 truncate">{detailSummary}</span>
-      </div>
-    </button>
+    <DropdownMenuItem className="cursor-pointer" onSelect={onSelect}>
+      <span className="min-w-0 flex-1 truncate font-medium" title={agentLabel}>{agentLabel}</span>
+      {!isRoutine ? (
+        <StatusPill status={run.status} size="meta">
+          {isActive ? (run.status === "waiting_for_input" ? "needs input" : "running") : run.status}
+        </StatusPill>
+      ) : null}
+      {!isActive ? (
+        <span className="flex shrink-0 gap-2 text-right text-xs tabular-nums">
+          <span className="min-w-12 text-muted-foreground">{formatDuration(run.total_duration_ms)}</span>
+          <span className="min-w-12">{formatCost(run.estimated_cost_usd)}</span>
+        </span>
+      ) : null}
+    </DropdownMenuItem>
   );
 }
 
@@ -131,17 +131,6 @@ function isRunActive(status: string): boolean {
 
 function compareRunsNewestFirst(a: RunSession, b: RunSession): number {
   return new Date(b.started_at).getTime() - new Date(a.started_at).getTime();
-}
-
-function totalRunTokens(run: RunSession): number {
-  if (run.provider_total_tokens > 0) return run.provider_total_tokens;
-  return run.input_tokens + run.output_tokens + run.reasoning_tokens;
-}
-
-function formatCount(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(n);
 }
 
 function formatDuration(durationMs: number | null): string | null {
@@ -159,5 +148,5 @@ function formatDuration(durationMs: number | null): string | null {
 function formatCost(cost: number): string {
   if (cost === 0) return "$0.00";
   if (cost >= 0.01) return `$${cost.toFixed(2)}`;
-  return `$${cost.toFixed(4)}`;
+  return "<$0.01";
 }
