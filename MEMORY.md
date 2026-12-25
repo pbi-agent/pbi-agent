@@ -82,3 +82,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - v0.80.0 (#544): local validation and CI passed; verified PyPI upload, GitHub notes and tag e1a506d3. [verified 2026-12-25]
 - Removed stray Claude worktree gitlink and ignored local worktrees. Checkout cleanup reproduced exit 128 before fix, passed afterward; quality gate passed. [verified 2026-12-25]
 - Configured Bun security updates for root and webapp; YAML and lockfile checks passed, quality gate found no applicable files.
+- Composer history skips synthetic background task results without changing the timeline. History and ArrowUp regressions, lint, types, build and critical quality gate passed.

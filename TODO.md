@@ -1,1 +1,2 @@
 - [x] Fix Dependabot Bun update failure
+- [x] Exclude background task results from composer history
