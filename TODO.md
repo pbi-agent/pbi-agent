@@ -1,7 +1,5 @@
-- [x] Hide everything but the expand button when the sidebar is closed.
-- [x] Remove the reserved strip and float the expand button over the page.
-- [x] Run checks and verify in the browser.
-- [x] Clicking a section keeps the hover-opened sidebar open.
-- [x] Rework the sidebar header transition from hover to pinned.
-- [x] Animate the sidebar the same way when a section click pins it.
-- [x] Align Kanban and Dashboard headers with the sidebar header.
+- [x] Review existing TODO rules for gaps and conflicts.
+- [x] Define step size and live status updates in AGENTS.md.
+- [x] Check the revised instructions and run the quality gate.
+- [x] Compress tracking rules.
+- [x] Verify wording and status markers.
