@@ -389,10 +389,11 @@ function TimelineTranscript({
             const unitKey = unit.kind === "intermediate_results" ? unit.key : renderUnitKey(unit);
             if (unit.kind === "message") {
               const next = displayRenderUnits[index + 1];
+              const rowId = unit.item.renderId ?? unitKey;
               return (
                 <MessageScroller.Item
-                  key={unitKey}
-                  messageId={unitKey}
+                  key={rowId}
+                  messageId={rowId}
                   scrollAnchor={unit === latestPrompt && unit.item.itemId !== imageId && unit.item.itemId !== releasedPrompt}
                   className="flex min-w-0 flex-col gap-5"
                 >

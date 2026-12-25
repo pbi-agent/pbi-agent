@@ -1,1 +1,2 @@
 - [x] Diagnose and fix web test warnings
+- [x] Hold streamed text through Mermaid reveal and preserve playback on persistence

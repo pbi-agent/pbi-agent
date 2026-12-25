@@ -1,12 +1,47 @@
-import { createContext, lazy, Suspense, useContext } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
 import type { Components } from "react-markdown";
-import { codeFenceFromPreChildren, MarkdownCodeSnippet, MarkdownSource } from "../shared/MarkdownContent";
+import { codeFenceFromPreChildren, MarkdownCodeSnippet, MarkdownOffset, MarkdownSource } from "../shared/MarkdownContent";
+import { DiagramFinished } from "../shared/MermaidDiagram";
 import { ErrorBoundary } from "../shared/ErrorBoundary";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { Skeleton } from "../ui/skeleton";
 
 const VisualBlock = lazy(() => import("./VisualBlock"));
 export const AnswerStreaming = createContext(false);
+export function useAnswerPlayback(streaming: boolean) {
+  const [live, setLive] = useState(streaming);
+  if (streaming && !live) setLive(true);
+  const [limit, setLimit] = useState(Infinity);
+  const [played, setPlayed] = useState(0);
+  const hold = useCallback((end: number) => {
+    setLimit(current => Math.min(current, end));
+    return () => setLimit(current => current === end ? Infinity : current);
+  }, []);
+  const playback = useMemo(() => live ? { hold, played, setPlayed } : null, [live, hold, played]);
+  return { limit, playback };
+}
+
+export const AnswerPlayback = createContext<ReturnType<typeof useAnswerPlayback>["playback"]>(null);
+
+function AnswerDiagram({ end, text }: { end?: number; text: string }) {
+  const playback = useContext(AnswerPlayback);
+  const streaming = useContext(AnswerStreaming);
+  const offset = useContext(MarkdownOffset);
+  const boundary = end ? offset + end : 0;
+  const { hold, setPlayed, played = 0 } = playback ?? {};
+  const [skip] = useState(Boolean(boundary && boundary <= played));
+  const finish = useCallback(() => setPlayed?.(current => Math.max(current, boundary)), [boundary, setPlayed]);
+  // Register before paint, including when one snapshot contains multiple fences.
+  // The earliest boundary wins; later diagrams mount again as each hold ends.
+  useLayoutEffect(() => {
+    if (boundary > played) return hold?.(boundary);
+  }, [boundary, played, hold]);
+  return (
+    <DiagramFinished value={skip ? null : playback ? finish : undefined}>
+      <MarkdownCodeSnippet language="mermaid" text={text} streaming={streaming && !end} liveAnswer={!!playback} />
+    </DiagramFinished>
+  );
+}
 
 // A real closer occupies a source line omitted from the parsed code. Let
 // CommonMark decide indentation and container prefixes rather than stripping them.
@@ -23,8 +58,11 @@ export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) 
   const block = source.slice(node?.position?.start.offset, node?.position?.end.offset);
   const position = node?.position;
   const closed = position && explicitlyClosed(block, text, position.end.line - position.start.line);
+  if (language === "mermaid") {
+    return <AnswerDiagram end={closed ? position.end.offset : undefined} text={text} />;
+  }
   if (language !== "visual") {
-    return <MarkdownCodeSnippet language={language} text={text} streaming={streaming && !closed} liveAnswer={language === "mermaid" ? streaming : undefined} />;
+    return <MarkdownCodeSnippet language={language} text={text} streaming={streaming && !closed} />;
   }
   const loading = <Skeleton className="my-3 h-24" role="status" aria-label="Preparing visual" />;
   if (!closed && streaming) return loading;

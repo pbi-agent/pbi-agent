@@ -12,7 +12,7 @@ import { SessionActionsContext } from "./sessionActions";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { sourceKey, type TurnEvidence } from "./turnEvidence";
 import { AnswerEvidence, SourcePreview } from "./AnswerEvidence";
-import { AnswerFence, AnswerStreaming } from "./AnswerFence";
+import { AnswerFence, AnswerStreaming, AnswerPlayback, useAnswerPlayback } from "./AnswerFence";
 import { mendPreview } from "@/lib/markdownPreview";
 import { MarkdownContent, MarkdownLink } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
@@ -343,20 +343,24 @@ function MessageMarkdown({ item, streaming, evidence }: {
 }) {
   const assistant = item.role === "assistant";
   const preview = streaming && item.transient && assistant;
+  const { limit, playback } = useAnswerPlayback(streaming && assistant);
   // Actions and the final render always use the source.
-  const content = preview ? mendPreview(item.content) : item.content;
+  const visible = item.content.slice(0, limit);
+  const content = preview ? mendPreview(visible) : visible;
   return (
-    <AnswerStreaming value={streaming}>
-      <CitationSources value={evidence?.sources}>
-        <MarkdownContent
-          content={content}
-          streaming={preview}
-          incremental={assistant}
-          copyable={assistant}
-          components={assistant ? assistantComponents : undefined}
-        />
-      </CitationSources>
-    </AnswerStreaming>
+    <AnswerPlayback value={playback}>
+      <AnswerStreaming value={streaming}>
+        <CitationSources value={evidence?.sources}>
+          <MarkdownContent
+            content={content}
+            streaming={preview}
+            incremental={assistant}
+            copyable={assistant}
+            components={assistant ? assistantComponents : undefined}
+          />
+        </CitationSources>
+      </AnswerStreaming>
+    </AnswerPlayback>
   );
 }
 

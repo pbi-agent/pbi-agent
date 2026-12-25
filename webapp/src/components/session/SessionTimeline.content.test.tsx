@@ -1,10 +1,52 @@
 import { setupSessionTimeline, openWorking } from "./SessionTimeline.setup";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { SessionTimeline } from "./SessionTimeline";
 
 describe("SessionTimeline", () => {
   setupSessionTimeline();
+
+  it("keeps a single reveal across persistence and releases the latest text only after playback", async () => {
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
+    let complete!: () => void;
+    const finished = new Promise<void>(resolve => { complete = resolve; });
+    const cancel = vi.fn();
+    const animate = vi.fn(() => ({ finished, cancel }));
+    Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });
+    const chart = "Before\n\n```mermaid\ngraph TD\nA[Start] --> B[End]\n```";
+    const view = (version: number, tail: string, saved = false) => (
+      <SessionTimeline
+        items={[{
+          kind: "message", role: "assistant", itemId: saved ? "saved" : "preview",
+          renderId: saved ? "preview" : undefined, transient: !saved, markdown: true,
+          content: chart + tail,
+        }]}
+        processing={saved ? null : { active: true, phase: null, message: null }}
+        subAgents={{}} connection="connected" waitMessage={null} itemsVersion={version}
+      />
+    );
+    try {
+      const { rerender } = render(view(1, "\nDraft"));
+      expect(screen.queryByText("Draft")).toBeNull();
+      const svg = (await screen.findByText("Start")).closest("svg");
+      const count = animate.mock.calls.length;
+      expect(count).toBeGreaterThan(0);
+      rerender(view(2, "\n\nMore text"));
+      expect(screen.queryByText("More text")).toBeNull();
+      rerender(view(3, "\n\nFinal text", true));
+      expect(screen.queryByText("Final text")).toBeNull();
+      expect(screen.getByText("Start").closest("svg")).toBe(svg);
+      await act(async () => { complete(); await finished; });
+      expect(screen.getByText("Final text")).toBeVisible();
+      expect(animate).toHaveBeenCalledTimes(count);
+      expect(cancel).not.toHaveBeenCalled();
+    } finally {
+      canvas.mockRestore();
+      if (original) Object.defineProperty(Element.prototype, "animate", original);
+      else Reflect.deleteProperty(Element.prototype, "animate");
+    }
+  });
 
   it("preserves user-authored line breaks in message text", () => {
     const content =

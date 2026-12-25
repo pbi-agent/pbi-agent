@@ -524,7 +524,7 @@ describe("session store", () => {
       expect.objectContaining({ itemId: "message-1", content: "draft" }),
     ]);
     expect(rekeyed.state.items).toEqual([
-      expect.objectContaining({ itemId: "msg-1", content: "draft" }),
+      expect.objectContaining({ itemId: "msg-1", renderId: "message-1", content: "draft" }),
     ]);
     expect(removed.state.items).toEqual([]);
     expect(removed.state.restoredInput).toBe("draft");
