@@ -325,12 +325,7 @@ function CodeOutputBlock({
   const { paused } = useContext(ActivityFollow);
   const [collapsed, setCollapsed] = useState(false);
   const longOutput = label !== "Input" && (value.length > 1500 || value.split("\n", 13).length > 12);
-  const displayValue = value && value.length > 0 ? value : empty;
-  if (!displayValue) return null;
-  // Skip syntax highlighting on the placeholder string so we don't request a
-  // grammar load just to render `(empty)`.
-  const effectiveLanguage = value && value.length > 0 ? language : undefined;
-  const effectivePath = value && value.length > 0 ? path : undefined;
+  if (!value && !empty) return null;
   return (
     <div data-tool-section data-tone={tone}>
       <div className="flex min-h-7 items-center gap-2 bg-muted/40 px-2 font-mono text-xs text-muted-foreground">
@@ -346,11 +341,13 @@ function CodeOutputBlock({
             {label}{truncated ? " · truncated" : ""}
           </span>
         )}
-        {value && <CopyShortcut text={value} size="icon-xs" variant="ghost" className="ml-auto" ariaLabel={`Copy ${label.toLowerCase()}`} />}
+        {value
+          ? <CopyShortcut text={value} size="icon-xs" variant="ghost" className="ml-auto" ariaLabel={`Copy ${label.toLowerCase()}`} />
+          : <span className="opacity-70">{empty}</span>}
       </div>
-      {(!longOutput || !collapsed) && (
-        <CodeBlock value={displayValue} language={effectiveLanguage} path={effectivePath} followOutput={follow && !paused} />
-      )}
+      {value && (!longOutput || !collapsed) ? (
+        <CodeBlock value={value} language={language} path={path} followOutput={follow && !paused} />
+      ) : null}
     </div>
   );
 }

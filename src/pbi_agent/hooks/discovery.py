@@ -17,6 +17,7 @@ from pbi_agent.hooks.trust import (
     hook_identity_slot,
     normalized_hook_hash,
 )
+from pbi_agent.worktrees import project_folder
 
 GLOBAL_HOOK_CONFIG_PATH = Path.home() / ".pbi-agent" / "hooks.json"
 
@@ -30,6 +31,8 @@ def discover_hooks(
     trust_store: HookTrustStore | None = None,
 ) -> HookDiscovery:
     workspace = workspace.resolve()
+    # Hooks that were reviewed in a project are also trusted in its worktrees.
+    reviewed_path = project_folder(workspace) / ".agents" / "hooks.json"
     sources = (
         ("global", global_config_path or GLOBAL_HOOK_CONFIG_PATH),
         ("project", project_config_path or workspace / ".agents" / "hooks.json"),
@@ -100,7 +103,11 @@ def discover_hooks(
                     )
                     identity = hook_identity_slot(
                         source=source_name,
-                        source_path=path,
+                        source_path=(
+                            reviewed_path
+                            if source_name == "project" and project_config_path is None
+                            else path
+                        ),
                         event=event.value,
                         matcher=matcher,
                         handler=handler,

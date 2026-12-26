@@ -1,8 +1,8 @@
-import { useMessageScroller } from "@shadcn/react/message-scroller";
-import { useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { useMessageScroller, useMessageScrollerScrollable } from "@shadcn/react/message-scroller";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { ActivityFollow } from "./activityFollow";
 
-export function atBottom(element: HTMLElement) {
+function atBottom(element: HTMLElement) {
   return element.scrollHeight - element.scrollTop - element.clientHeight <= 2;
 }
 
@@ -32,11 +32,33 @@ function waitForNextAnimationFrame(): Promise<void> {
   });
 }
 
+/** Whether a paused reader has something below. The scroller only knows this while it follows. */
+function useBelowTheFold(viewportRef: RefObject<HTMLElement | null>, paused: boolean): boolean {
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !paused) return;
+    const measure = () => setBelow(!atBottom(viewport));
+    const observer = new ResizeObserver(measure);
+    for (const child of viewport.children) observer.observe(child);
+    viewport.addEventListener("scroll", measure, { passive: true });
+    const frame = requestAnimationFrame(measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      viewport.removeEventListener("scroll", measure);
+    };
+  }, [viewportRef, paused]);
+  return paused && below;
+}
+
 export function useTimelineScroll(sessionIsActive: boolean, imageId: string | null, imageTurn: string | null) {
   const containerRef = useRef<HTMLDivElement>(null);
   const follow = useContext(ActivityFollow);
   const { scrollToEnd } = useMessageScroller();
+  const { end } = useMessageScrollerScrollable();
   const { pause, resume, jump, paused } = follow;
+  const below = useBelowTheFold(containerRef, paused);
   useEffect(() => {
     const viewport = containerRef.current;
     if (!viewport || !sessionIsActive) return;
@@ -61,6 +83,15 @@ export function useTimelineScroll(sessionIsActive: boolean, imageId: string | nu
       viewport.removeEventListener("copy", pause);
     };
   }, [pause, sessionIsActive]);
+
+  // The scrollbar takes room from both sides of the transcript. Tell the title
+  // and the composer how much, since its width depends on the platform.
+  useLayoutEffect(() => {
+    const viewport = containerRef.current;
+    if (!viewport) return;
+    viewport.closest<HTMLElement>("[data-session-chat]")?.style
+      .setProperty("--transcript-scrollbar", `${(viewport.offsetWidth - viewport.clientWidth) / 2}px`);
+  }, []);
 
   const previousTop = useRef(0);
   // A short trace can grow on open. Its one-time reveal is not the user
@@ -105,5 +136,5 @@ export function useTimelineScroll(sessionIsActive: boolean, imageId: string | nu
     };
   }, [imageId, imageTurn, scrollToEnd]);
 
-  return { containerRef, handleTranscriptScroll, paused, resume, scrollToEnd };
+  return { containerRef, handleTranscriptScroll, paused, awayFromLatest: paused ? below : end, scrollToEnd };
 }

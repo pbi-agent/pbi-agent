@@ -27,10 +27,12 @@ class SessionRecord:
     # Case-preserved workspace path. ``directory`` is the lowercased lookup
     # key, which is not a usable path on a case-sensitive filesystem.
     root_path: str | None = None
+    # Folder of its own that the session works in, instead of the workspace.
+    worktree_path: str | None = None
 
     @property
     def project_dir(self) -> str:
-        """Workspace path to run in: ``root_path``, else the lowercased key."""
+        """Path of the workspace: ``root_path``, else the lowercased key."""
         return self.root_path or self.directory
 
 

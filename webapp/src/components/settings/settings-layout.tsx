@@ -68,7 +68,7 @@ export function SettingsRow({ title, openLabel, onOpen, disabled, actions, child
   return (
     <div
       {...props}
-      className="relative flex min-w-0 items-center justify-between gap-2 border-b px-1 py-2.5 transition-colors hover:bg-muted/50"
+      className="relative flex min-w-0 items-center justify-between gap-2 border-b px-1 py-2.5 transition-colors hover:bg-hover/60"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <button

@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import type { ToolCallMetadata } from "../../types";
-import { lastWorkIntent } from "./timelineWork";
+import { currentStepText } from "./timelineWork";
 
 function status(metadata: Partial<ToolCallMetadata>) {
-  return lastWorkIntent([{
+  return currentStepText([{
     kind: "tool_group", itemId: "ask", label: "interact", status: "running",
     items: [{ text: "interact()  running", metadata: { tool_name: "interact", ...metadata } }],
-  }])?.text;
+  }]);
 }
 
 it.each([

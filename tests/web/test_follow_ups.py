@@ -161,7 +161,9 @@ def test_checkpoint_follow_up_is_pending_and_drained_before_turn_end(
         display.assistant_start()
         run_started.set()
         assert release_drain.wait(timeout=2)
-        received.extend(item.text for item in display.drain_checkpoint_follow_ups())
+        (item,) = display.drain_checkpoint_follow_ups()
+        assert item.upload_paths == [str(tmp_path / "web_uploads" / file_id)]
+        received.append(item.text)
         steer_received.set()
         assert release_turn.wait(timeout=2)
         display.assistant_stop()
@@ -186,10 +188,16 @@ def test_checkpoint_follow_up_is_pending_and_drained_before_turn_end(
         live_session_id = initial_response.json()["session"]["live_session_id"]
         assert run_started.wait(timeout=2)
 
+        upload = client.post(
+            f"/api/sessions/{session_id}/files",
+            files={"files": ("report.pdf", b"report", "application/pdf")},
+        )
+        (file_id,) = upload.json()["file_upload_ids"]
         queued_response = client.post(
             f"/api/sessions/{session_id}/messages",
             json={
                 "text": "Steer now",
+                "file_upload_ids": [file_id],
                 "follow_up_delivery": "checkpoint",
             },
         )
@@ -199,6 +207,7 @@ def test_checkpoint_follow_up_is_pending_and_drained_before_turn_end(
         ]
         assert queued_snapshot["queued_follow_ups"][0]["delivery"] == "checkpoint"
         assert queued_snapshot["queued_follow_ups"][0]["text"] == "Steer now"
+        assert file_id not in str(queued_snapshot)
 
         release_drain.set()
         assert steer_received.wait(timeout=2)

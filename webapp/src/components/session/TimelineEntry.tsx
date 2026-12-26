@@ -1,12 +1,7 @@
 import { createContext, memo, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
 import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
-import type { ImageAttachment, TimelineItem, TimelineMessageItem } from "../../types";
+import type { ImageAttachment, TimelineMessageItem } from "../../types";
 import { Button } from "../ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "../ui/collapsible";
 import { HIGHLIGHT_COLORS, parsePromptHighlights } from "./promptHighlights";
 import { SessionActionsContext } from "./sessionActions";
 import { CopyShortcut } from "../shared/CopyShortcut";
@@ -19,29 +14,28 @@ import { parseReplyMessage } from "../../lib/replySnippets";
 import { parsePasteMessage } from "../../lib/pasteSnippets";
 import { ImageLightbox } from "./ImageLightbox";
 import { ReplySnippetCard } from "./ReplySnippetCard";
+import { SentFileCard } from "./SentFileCard";
 import { PasteSnippetCard } from "./PasteSnippetCard";
 import { Separator } from "../ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { ToolResult } from "./ToolResult";
-import { toolItemStatus } from "./toolStatus";
 import { useSkillCatalog } from "../../hooks/useSkillCatalog";
-import { Spinner } from "../ui/spinner";
 import { cn } from "@/lib/utils";
 import { workspaceMediaUrl } from "../../api";
 import { workspaceMediaKind } from "./WorkspaceMediaPreview";
-import { OpenWorkspaceFileLinkContext, workspaceFileTargetForLink } from "./workspaceFileLinks";
+import { OpenWorkspaceFileLinkContext, WorkspaceRootContext, workspaceFileTargetForLink } from "./workspaceFileLinks";
 
 const emptyFiles = new Set<string>();
 
 function AssistantImage({ src, alt, title }: { src?: string; alt?: string; title?: string }) {
   const [failedSrc, setFailedSrc] = useState<string>();
+  const folder = useContext(WorkspaceRootContext);
   const target = src && !src.startsWith("/")
     ? workspaceFileTargetForLink(src, window.location.origin, emptyFiles)
     : null;
   if (!target || workspaceMediaKind(target.path) !== "image") {
     return <img src={src} alt={alt} title={title} />;
   }
-  const url = workspaceMediaUrl(target.path);
+  const url = workspaceMediaUrl(folder, target.path);
   if (failedSrc === url) return <span>Image unavailable: {alt || target.path}</span>;
   return (
     <img src={url} alt={alt} title={title} className="h-auto max-w-full" onError={() => setFailedSrc(url)} />
@@ -65,25 +59,15 @@ const assistantComponents = { img: AssistantImage, pre: AnswerFence, a: Assistan
 
 type RoleClass = "user" | "error" | "notice" | "debug" | "assistant";
 
-const ENTRY_ROLE_CLASSES: Record<RoleClass, string> = {
-  user: "max-w-3/4 self-end",
-  assistant: "",
-  error: "",
-  notice: "self-center",
-  debug: "",
-};
-
 const CONTENT_ROLE_CLASSES: Record<RoleClass, string> = {
-  user: "rounded-lg rounded-br-sm border border-primary/30 bg-primary/10 px-5 py-3 text-sm leading-relaxed",
-  assistant:
-    "overflow-x-auto text-sm leading-relaxed text-foreground",
+  // Same frame and text edge as the composer, where the prompt was written.
+  user: "relative rounded-lg bg-card py-2.5 pr-10 pl-10 text-sm leading-relaxed ring-1 ring-border",
+  // Reaches into the gutter, or it would clip the markers of long numbered lists.
+  assistant: "-ml-3 overflow-x-auto pl-3 text-sm leading-relaxed text-foreground",
   error: "rounded-sm bg-destructive/10 px-4 py-3 text-sm text-destructive",
-  notice: "px-3 py-1 text-center text-xs text-muted-foreground",
+  notice: "py-1 text-xs text-muted-foreground",
   debug: "rounded-sm bg-muted px-3 py-2 font-mono text-xs text-muted-foreground",
 };
-
-const THINKING_BODY_CLASSES =
-  "rounded-sm bg-muted/50 px-5 py-4 text-sm leading-relaxed text-muted-foreground";
 
 const USER_TEXT_COLLAPSE_CHARACTER_THRESHOLD = 700;
 const USER_TEXT_COLLAPSE_LINE_THRESHOLD = 8;
@@ -153,19 +137,32 @@ function isLongUserContent(content: string): boolean {
   );
 }
 
+function splitAttachments(images: ImageAttachment[] = [], uploads: ImageAttachment[] = []) {
+  const imageAttachments = [...images];
+  const files: ImageAttachment[] = [];
+  for (const file of uploads) {
+    if (file.preview_url && file.mime_type.startsWith("image/")) imageAttachments.push(file);
+    else files.push(file);
+  }
+  return { imageAttachments, files };
+}
+
 function UserMessageContent({
   content,
   filePaths,
-  imageAttachments,
+  imageAttachments: images,
+  fileAttachments,
   skillNames,
   collapsible,
 }: {
   content: string;
   filePaths: string[] | undefined;
+  fileAttachments: ImageAttachment[] | undefined;
   imageAttachments: ImageAttachment[] | undefined;
   skillNames: Set<string>;
   collapsible: boolean;
 }): JSX.Element {
+  const { imageAttachments, files } = splitAttachments(images, fileAttachments);
   const parsedPaste = parsePasteMessage(content);
   const parsedReply = parseReplyMessage(parsedPaste.text);
   content = parsedReply.text;
@@ -181,7 +178,12 @@ function UserMessageContent({
 
   return (
     <>
-      {imageAttachments && imageAttachments.length > 0 ? (
+      {files.length > 0 && (
+        <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {files.map((file) => <SentFileCard key={file.upload_id} file={file} />)}
+        </div>
+      )}
+      {imageAttachments.length > 0 ? (
         <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {imageAttachments.map((attachment, index) => (
             <Tooltip key={attachment.upload_id}>
@@ -309,8 +311,8 @@ function TurnActions({ item, entryRole, onForkMessage }: {
   return turnCopyAction || forkAction ? (
     <div
       className={cn(
-        "mt-1 flex gap-1 text-muted-foreground transition-opacity pointer-fine:absolute pointer-fine:top-full pointer-fine:z-10 pointer-fine:mt-0 pointer-fine:pointer-events-none pointer-fine:opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
-        entryRole === "user" ? "right-0 justify-end" : "left-0 justify-start",
+        "z-10 flex gap-1 text-muted-foreground transition-opacity pointer-fine:pointer-events-none pointer-fine:opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100",
+        entryRole === "user" ? "absolute top-2 right-2" : "mt-1 -ml-1.5 pointer-fine:absolute pointer-fine:top-full pointer-fine:mt-0",
       )}
       data-timeline-actions
     >
@@ -403,7 +405,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
 
   const entry = (
     <div
-      className={cn("group/entry relative", entryRole !== "assistant" && "animate-in fade-in", ENTRY_ROLE_CLASSES[entryRole])}
+      className="group/entry relative min-w-0"
       data-timeline-entry={entryRole}
       data-timeline-item-id={item.itemId}
     >
@@ -413,12 +415,16 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
         data-timeline-content
         onClick={item.role === "assistant" && openWorkspaceFileLink ? handleAssistantContentClick : undefined}
       >
+        {entryRole === "user" ? (
+          <ChevronRightIcon aria-hidden="true" className="absolute top-3.5 left-5 size-3.5 -translate-x-1/2 text-primary" />
+        ) : null}
         {item.markdown && entryRole !== "user" ? (
           <MessageMarkdown item={item} streaming={streaming} evidence={evidence} />
         ) : (
           <UserMessageContent
             content={item.content}
             filePaths={item.role === "user" ? item.filePaths : undefined}
+            fileAttachments={item.role === "user" ? item.fileAttachments : undefined}
             imageAttachments={item.role === "user" ? item.imageAttachments : undefined}
             skillNames={skillNames}
             collapsible={item.role === "user"}
@@ -444,49 +450,23 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
   return entry;
 }
 
+/** One message of the transcript. */
 export const TimelineEntry = memo(function TimelineEntry({
   item,
   subAgentTitle,
   subAgentStatus,
   streaming = false,
-  bare = false,
-  closeSignal = null,
   onForkMessage,
   evidence,
 }: {
+  item: TimelineMessageItem;
   evidence?: TurnEvidence;
-  item: TimelineItem;
   streaming?: boolean;
   subAgentTitle?: string;
   subAgentStatus?: string;
-  /**
-   * When true, the entry renders without its own collapsible/header chrome.
-   * Used by SessionTimeline when several tool/thinking items are coalesced
-   * into a single outer Collapsible.
-   */
-  bare?: boolean;
-  /** Session timeline signal that closes open details when the final answer arrives. */
-  closeSignal?: string | null;
   onForkMessage?: (messageId: string) => void;
 }) {
   const skillNames = useSkillCatalog();
-  const [thinkingCollapsedState, setThinkingCollapsedState] = useState({
-    collapsed: true,
-    closeSignal,
-  });
-  const thinkingCollapsed =
-    thinkingCollapsedState.closeSignal === closeSignal
-      ? thinkingCollapsedState.collapsed
-      : true;
-  const [toolGroupOpenState, setToolGroupOpenState] = useState({
-    open: false,
-    closeSignal,
-  });
-  const toolGroupOpen =
-    toolGroupOpenState.closeSignal === closeSignal
-      ? toolGroupOpenState.open
-      : false;
-
   const subAgentName = subAgentHeaderName(subAgentTitle);
   const subAgentBanner =
     subAgentName || subAgentStatus ? (
@@ -501,142 +481,14 @@ export const TimelineEntry = memo(function TimelineEntry({
         <span>{subAgentName ?? "sub_agent"}</span>
       </div>
     ) : null;
-
-  if (item.kind === "message") {
-    return (
-      <MessageEntry
-        skillNames={skillNames}
-        item={item}
-        streaming={streaming}
-        evidence={evidence}
-        subAgentBanner={subAgentBanner}
-        onForkMessage={onForkMessage}
-      />
-    );
-  }
-
-  if (item.kind === "thinking") {
-    if (bare) {
-      return (
-        <div
-          className="m-0 animate-in fade-in"
-          data-timeline-entry="thinking"
-          data-bare="true"
-          data-timeline-item-id={item.itemId}
-        >
-          {subAgentBanner}
-          <div className="mb-1 text-xs font-medium text-muted-foreground">{item.title}</div>
-          <div className={THINKING_BODY_CLASSES}>
-            <MarkdownContent content={item.content} />
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        className="animate-in fade-in"
-        data-timeline-entry="thinking"
-        data-timeline-item-id={item.itemId}
-      >
-        {subAgentBanner}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start"
-          aria-expanded={!thinkingCollapsed}
-          onClick={() => setThinkingCollapsedState({
-            collapsed: !thinkingCollapsed,
-            closeSignal,
-          })}
-        >
-          <ChevronRightIcon
-            data-icon="inline-start"
-            className={cn("transition-transform", !thinkingCollapsed && "rotate-90")}
-          />
-          <span>{item.title}</span>
-        </Button>
-        {!thinkingCollapsed ? (
-          <div className={cn("mt-1", THINKING_BODY_CLASSES)}>
-            <MarkdownContent content={item.content} />
-          </div>
-        ) : null}
-      </div>
-    );
-  }
-
-  // tool_group
-  if (bare) {
-    return (
-      <div
-        className="m-0 animate-in fade-in"
-        data-timeline-entry="tool"
-        data-bare="true"
-        data-timeline-item-id={item.itemId}
-      >
-        {subAgentBanner}
-        <div className="flex flex-col gap-2">
-          {item.items.map((toolItem, index) => {
-            const status = toolItemStatus(toolItem);
-            return (
-              <ToolResult
-                key={`${item.itemId}-${index}`}
-                metadata={toolItem.metadata}
-                text={toolItem.text}
-                running={status === "running"}
-              />
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div
-      className="animate-in fade-in"
-      data-timeline-entry="tool"
-      data-timeline-item-id={item.itemId}
-    >
-      {subAgentBanner}
-      <Collapsible
-        open={toolGroupOpen}
-        onOpenChange={(nextOpen) => setToolGroupOpenState({ open: nextOpen, closeSignal })}
-      >
-        <CollapsibleTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="group/tool-trigger w-full justify-start"
-          >
-            <ChevronRightIcon
-              data-icon="inline-start"
-              className="transition-transform group-data-[state=open]/tool-trigger:rotate-90"
-            />
-            <span>{item.label}</span>
-            {item.status === "running" ? (
-              <Spinner className="ml-auto" aria-label="running" />
-            ) : null}
-          </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="mt-1 flex flex-col gap-2">
-            {item.items.map((toolItem, index) => {
-              const status = toolItemStatus(toolItem);
-              return (
-                <ToolResult
-                  key={`${item.itemId}-${index}`}
-                  metadata={toolItem.metadata}
-                  text={toolItem.text}
-                  running={status === "running"}
-                />
-              );
-            })}
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
-    </div>
+    <MessageEntry
+      skillNames={skillNames}
+      item={item}
+      streaming={streaming}
+      evidence={evidence}
+      subAgentBanner={subAgentBanner}
+      onForkMessage={onForkMessage}
+    />
   );
 });

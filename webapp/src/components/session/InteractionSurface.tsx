@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { MinusIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowDownIcon, ArrowUpIcon, LayoutGridIcon, MinusIcon, TableIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { FormField, InteractionForm } from "../../api-types.generated";
 import { compactKpi } from "./interactionNumbers";
 import { InteractionLayout } from "./InteractionLayout";
@@ -7,6 +8,7 @@ import { InteractionChanges, InteractionPreview } from "./InteractionChanges";
 import { InteractionChart } from "./InteractionChart";
 import { InteractionSteps } from "./InteractionSteps";
 import { FilePathText } from "./FilePathText";
+import { numericColumns, VisualAction, VisualHeader } from "./VisualParts";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
@@ -38,6 +40,7 @@ function ReportTable({ field, value, onChange }: {
   const [query, setQuery] = useState("");
   const filter = query.trim().toLowerCase();
   const allRows = field.rows ?? [];
+  const numeric = useMemo(() => numericColumns(field.rows ?? [], columns), [field.rows, columns]);
   const rows = allRows.filter((row) => row.some((cell) => cell.toLowerCase().includes(filter)));
   const selectable = field.selectable && !!onChange;
   const selected = new Set(Array.isArray(value) ? value : []);
@@ -50,24 +53,25 @@ function ReportTable({ field, value, onChange }: {
     }
     onChange?.(allRows.map(([key]) => key).filter((key) => next.has(key)));
   }
-  const bulk = selectable && <Checkbox aria-label={`Select visible rows in ${field.label}`}
+  // The flex frame keeps the checkbox's hidden form input from adding a scrollbar.
+  const bulk = selectable && <span className="flex"><Checkbox aria-label={`Select visible rows in ${field.label}`}
     disabled={!rows.length}
     checked={visibleCount === 0 ? false : visibleCount === rows.length ? true : "indeterminate"}
-    onCheckedChange={(checked) => update(rows.map(([key]) => key), checked === true)} />;
+    onCheckedChange={(checked) => update(rows.map(([key]) => key), checked === true)} /></span>;
   function selection(key: string) {
-    return <Checkbox aria-label={`Select ${key}`} checked={selected.has(key)}
-      onCheckedChange={(checked) => update([key], checked === true)} />;
+    return <span className="flex"><Checkbox aria-label={`Select ${key}`} checked={selected.has(key)}
+      onCheckedChange={(checked) => update([key], checked === true)} /></span>;
   }
   return (
     <div ref={container} className="min-w-0 wrap-anywhere">
       <Field>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <FieldTitle>{field.label}{selectable && field.required === false ? " (optional)" : ""}</FieldTitle>
-          <Button type="button" size="xs" variant="outline" onClick={() => setView(cards ? "table" : "cards")}>
-            {cards ? "Table view" : "Card view"}
-          </Button>
-        </div>
-        {selectable && <span role="status">{selected.size} of {allRows.length} selected</span>}
+        <VisualHeader
+          label={<>{field.label}{selectable && field.required === false ? " (optional)" : ""}</>}
+          note={selectable ? <span role="status">{selected.size} of {allRows.length} selected</span> : null}
+        >
+          <VisualAction icon={cards ? TableIcon : LayoutGridIcon} label={cards ? "Table view" : "Card view"}
+            onClick={() => setView(cards ? "table" : "cards")} />
+        </VisualHeader>
         {(selectable || allRows.length > 8) && <Input type="search" aria-label={`Filter ${field.label}`} placeholder="Filter rows" value={query}
           onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
           onChange={(event) => setQuery(event.target.value)} />}
@@ -76,33 +80,37 @@ function ReportTable({ field, value, onChange }: {
             {selectable && <FieldLabel>{bulk} Select visible rows</FieldLabel>}
             <ul aria-label={field.label} className="grid max-h-128 gap-3 overflow-auto p-1">
               {rows.map((row, i) => <li key={selectable ? row[0] : i}>
-                <Card size="sm">
-                  <CardContent>
-                    <div className="flex items-start gap-3">
-                      {selectable && selection(row[0])}
-                      <dl className="grid min-w-0 gap-2 text-sm">
-                        {row.map((cell, j) => <div key={j}>
-                          <dt className="text-xs text-muted-foreground">{field.options?.[j]}</dt>
-                          <dd><FilePathText text={cell} /></dd>
-                        </div>)}
-                      </dl>
-                    </div>
-                  </CardContent>
-                </Card>
+                <div className="flex items-start gap-3 rounded-lg border px-4 py-3">
+                  {selectable && selection(row[0])}
+                  <dl className="grid min-w-0 gap-2 text-sm">
+                    {row.map((cell, j) => <div key={j}>
+                      <dt className="text-xs text-muted-foreground">{field.options?.[j]}</dt>
+                      <dd><FilePathText text={cell} /></dd>
+                    </div>)}
+                  </dl>
+                </div>
               </li>)}
             </ul>
           </>
         ) : (
-          <div className="min-w-0 [&>[data-slot=table-container]]:max-h-128 [&_thead]:bg-card">
+          <div className="min-w-0 [&>[data-slot=table-container]]:max-h-128 [&_thead]:bg-(--chart-surface)">
             <Table aria-label={field.label}>
               <TableHeader className="sticky top-0 z-10"><TableRow>
                 {selectable && <TableHead>{bulk}</TableHead>}
-                {field.options?.map((header) => <TableHead className="whitespace-normal" key={header}>{header}</TableHead>)}
+                {field.options?.map((header, j) => (
+                  <TableHead className="whitespace-normal" key={header}>
+                    <div className={cn("text-xs text-muted-foreground", numeric[j] && "text-right")}>{header}</div>
+                  </TableHead>
+                ))}
               </TableRow></TableHeader>
               <TableBody>
                 {rows.map((row, i) => <TableRow key={selectable ? row[0] : i}>
                   {selectable && <TableCell>{selection(row[0])}</TableCell>}
-                  {row.map((cell, j) => <TableCell key={j} className={cell.length <= 16 && !/\s/.test(cell) ? "align-top" : "min-w-24 align-top whitespace-normal"}><FilePathText text={cell} /></TableCell>)}
+                  {row.map((cell, j) => (
+                    <TableCell key={j} className={cell.length <= 16 && !/\s/.test(cell) ? "align-top" : "min-w-24 align-top whitespace-normal"}>
+                      {numeric[j] ? <div className="text-right tabular-nums">{cell}</div> : <FilePathText text={cell} />}
+                    </TableCell>
+                  ))}
                 </TableRow>)}
               </TableBody>
             </Table>
@@ -130,18 +138,17 @@ function ComparisonCards({ field, value, onChange }: {
           const badge = id === field.recommended ? <Badge variant="secondary">Recommended</Badge> : null;
           if (!selectable) {
             return (
-              <Card key={id} size="sm">
-                <CardHeader>
-                  <CardTitle><div className="flex min-h-6 flex-wrap items-center gap-2">{title}{badge}</div></CardTitle>
-                  <CardDescription>{description}</CardDescription>
-                </CardHeader>
-              </Card>
+              <div key={id} className="flex min-w-0 flex-col gap-1 rounded-lg border px-4 py-3 text-sm">
+                <div className="flex min-h-6 flex-wrap items-center gap-2 font-medium">{title}{badge}</div>
+                <p className="text-muted-foreground">{description}</p>
+              </div>
             );
           }
           return (
             <FieldLabel key={id}>
               <Field orientation="horizontal" className="h-full">
-                <input type="radio" className="mt-1.5" name={name} value={id} checked={value === id}
+                <input type="radio" name={name}
+                  className="mt-1 size-4 shrink-0 appearance-none rounded-full border border-muted-foreground/60 outline-none checked:border-5 checked:border-primary focus-visible:ring-3 focus-visible:ring-ring/50" value={id} checked={value === id}
                   data-checked={value === id ? "" : undefined} onChange={() => onChange(id)} />
                 <FieldContent className="min-w-0">
                   <FieldTitle className="min-h-6 flex-wrap">{title}{badge}</FieldTitle>
@@ -157,28 +164,58 @@ function ComparisonCards({ field, value, onChange }: {
   );
 }
 
-function KpiCard({ field }: { field: FormField }) {
+function Kpi({ field }: { field: FormField }) {
   const { trend, good_trend: goodTrend } = field;
-  const variant = !trend || !goodTrend ? "secondary" : (trend > 0) === (goodTrend === "up") ? "success" : "destructive";
-  const Icon = !trend ? MinusIcon : trend > 0 ? TrendingUpIcon : TrendingDownIcon;
+  const tone = !trend || !goodTrend ? "neutral" : (trend > 0) === (goodTrend === "up") ? "good" : "bad";
+  const Icon = !trend ? MinusIcon : trend > 0 ? ArrowUpIcon : ArrowDownIcon;
   return (
-    <Card size="sm">
-      <CardContent>
-        <dl>
-          <dt className="text-sm text-muted-foreground">{field.label}</dt>
-          <dd className="mt-1 flex flex-wrap items-center gap-2">
-            <strong className="min-w-0 text-xl tabular-nums" title={String(field.default)}>{compactKpi(String(field.default))}</strong>
-            {trend != null && (
-              <Badge variant={variant}>
-                <Icon aria-hidden="true" />
-                <span className="sr-only">{trend === 0 ? "Unchanged" : trend > 0 ? "Increase" : "Decrease"}</span>
-                {trend > 0 ? "+" : ""}{trend}%
-              </Badge>
-            )}
-          </dd>
-        </dl>
-      </CardContent>
-    </Card>
+    <dl className="flex h-full min-w-0 flex-col gap-1 rounded-lg border px-4 py-3">
+      <dt className="text-xs text-muted-foreground">{field.label}</dt>
+      <dd className="flex flex-wrap items-baseline gap-x-2">
+        <strong className="min-w-0 text-xl font-semibold" title={String(field.default)}>{compactKpi(String(field.default))}</strong>
+        {trend != null && (
+          <span data-tone={tone} className={cn(
+            "inline-flex items-center gap-0.5 text-xs font-medium tabular-nums",
+            tone === "good" ? "text-(--color-success)" : tone === "bad" ? "text-destructive" : "text-muted-foreground",
+          )}>
+            <Icon aria-hidden="true" className="size-3" />
+            <span className="sr-only">{trend === 0 ? "Unchanged" : trend > 0 ? "Increase" : "Decrease"}</span>
+            {trend > 0 ? "+" : ""}{trend}%
+          </span>
+        )}
+      </dd>
+    </dl>
+  );
+}
+
+function Metric({ field }: { field: FormField }) {
+  return (
+    <dl className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-xs text-muted-foreground">{field.label}</dt>
+      <dd className="font-semibold">{String(field.default)}</dd>
+    </dl>
+  );
+}
+
+function ProgressMeter({ field }: { field: FormField }) {
+  const value = Number(field.default);
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="min-w-0">{field.label}</span>
+        <span className="shrink-0 font-medium tabular-nums">{String(field.default)}%</span>
+      </div>
+      <Progress aria-label={field.label} aria-valuenow={value} value={value} />
+    </div>
+  );
+}
+
+function Note({ field }: { field: FormField }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="font-medium">{field.label}</span>
+      <p className="whitespace-pre-wrap text-muted-foreground"><FilePathText text={String(field.default)} /></p>
+    </div>
   );
 }
 
@@ -186,19 +223,14 @@ export const displayComponents = {
   changes: InteractionChanges,
   preview: InteractionPreview,
   steps: InteractionSteps,
-  kpi: KpiCard,
+  kpi: Kpi,
   cards: ComparisonCards,
   bar: InteractionChart,
   line: InteractionChart,
   donut: InteractionChart,
-  note: ({ field }: { field: FormField }) => <div><strong>{field.label}</strong><p className="whitespace-pre-wrap"><FilePathText text={String(field.default)} /></p></div>,
-  metric: ({ field }: { field: FormField }) => <dl><dt>{field.label}</dt><dd><strong>{String(field.default)}</strong></dd></dl>,
-  progress: ({ field }: { field: FormField }) => (
-    <div className="grid gap-2">
-      <span>{field.label}: {String(field.default)}%</span>
-      <Progress aria-label={field.label} aria-valuenow={Number(field.default)} value={Number(field.default)} />
-    </div>
-  ),
+  note: Note,
+  metric: Metric,
+  progress: ProgressMeter,
   table: ReportTable,
 };
 
@@ -216,7 +248,7 @@ export function DisplayFields({ form }: { form: InteractionForm }) {
 
 export function InteractionSurface({ form }: { form: InteractionForm }) {
   return (
-    <Card className="@container my-2 min-w-0 wrap-anywhere">
+    <Card className="@container min-w-0 wrap-anywhere">
       <CardHeader>
         <CardTitle>{form.title}</CardTitle>
         {form.description && <CardDescription>{form.description}</CardDescription>}

@@ -430,20 +430,17 @@ const baseMarkdownComponents: Components = {
   },
   th({ children }) {
     return (
-      <th className="border border-border bg-muted px-3 py-2 text-left align-top font-semibold whitespace-nowrap">
+      <th className="border-b border-border px-3 py-2 text-left align-top font-medium whitespace-nowrap text-muted-foreground">
         {children}
       </th>
     );
   },
   td({ children }) {
     return (
-      <td className="border border-border px-3 py-2 text-left align-top whitespace-nowrap text-muted-foreground">
+      <td className="border-b border-border/60 px-3 py-2 text-left align-top whitespace-nowrap">
         {children}
       </td>
     );
-  },
-  tr({ children }) {
-    return <tr className="even:bg-muted/40">{children}</tr>;
   },
   hr() {
     return <hr className="my-4 border-0 border-t border-border" />;
@@ -469,7 +466,7 @@ const copyableMarkdownComponents: Components = {
       <CopyableSnippet kind="table" text={text} inlineCopy>
         <div>
           {/* Above the table, so the controls never cover a column title. */}
-          <div className="mb-1 flex justify-end gap-1">
+          <div className="mb-1 flex justify-end gap-1 transition-opacity group-focus-within/snippet:opacity-100 group-hover/snippet:opacity-100 pointer-fine:opacity-0">
             <DownloadShortcut
               ariaLabel="Download table as CSV"
               size="icon-xs"

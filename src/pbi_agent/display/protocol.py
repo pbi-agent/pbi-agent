@@ -50,6 +50,7 @@ class QueuedInput:
     interactive_mode: bool = False
     include_tool_history: bool = False
     item_id: str | None = None
+    upload_paths: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)

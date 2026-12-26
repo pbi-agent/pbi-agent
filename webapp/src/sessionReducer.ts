@@ -53,7 +53,7 @@ function rekeyItem(
   const withoutOld = oldItemId && oldItemId !== nextItem.itemId
     ? items.filter((item) => item.itemId !== oldItemId)
     : items;
-  if (nextItem.kind === "message" && nextItem.role === "assistant") {
+  if (nextItem.kind === "message") {
     const previous = items.find(item => item.itemId === oldItemId);
     if (previous?.kind === "message") {
       return upsertItem(withoutOld, { ...nextItem, renderId: previous.renderId ?? previous.itemId });
@@ -236,6 +236,7 @@ function applyMessageEvent(
       role: payload.role,
       content: payload.content,
       filePaths: payload.file_paths,
+      fileAttachments: payload.file_attachments?.filter(isImageAttachment),
       imageAttachments: payload.image_attachments?.filter(isImageAttachment),
       markdown: payload.markdown ?? false,
       subAgentId: payload.sub_agent_id ?? undefined,

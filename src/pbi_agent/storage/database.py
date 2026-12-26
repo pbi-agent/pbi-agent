@@ -99,6 +99,8 @@ class Database:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN fork_created_at TEXT")
         if "root_path" not in session_columns:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN root_path TEXT")
+        if "worktree_path" not in session_columns:
+            self._conn.execute("ALTER TABLE sessions ADD COLUMN worktree_path TEXT")
 
         message_columns = {
             row["name"]

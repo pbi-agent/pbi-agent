@@ -265,10 +265,10 @@
 
 
 /* The split library sizes siblings with complementary flex-grow percentages.
-   Match the app sidebar's Tailwind transition, except during manual resizing. */
+   Moves in step with the app sidebar, which closes when the panel opens, except during manual resizing. */
 @media (prefers-reduced-motion: no-preference) {
   [data-session-split]:not(:has(> [data-separator="active"])) > [data-panel] {
-    transition: flex-grow var(--default-transition-duration) var(--default-transition-timing-function);
+    transition: flex-grow 300ms var(--ease-out);
   }
 
   [data-session-split="closed"] > #session-main {
@@ -291,21 +291,12 @@
   line-height: inherit;
 }
 
-/* Constrain the five-row trace to the space left by the composer and panels. */
 [data-session-scroll-area] {
   container-type: size;
 }
 
-[data-working-items]:not([data-fully-expanded]) {
-  max-height: min(11rem, 60cqh);
-}
-
-/* Give open tools room for both the command and its output. */
-[data-session-scroll-area] [data-working-items]:not([data-fully-expanded]):has([data-working-trigger="tool"][aria-expanded="true"]) {
-  max-height: 85cqh;
-}
-
-[data-session-scroll-area] [data-working-items] [data-tool-section] [data-code-block] {
+/* A long command or output scrolls inside its step instead of filling the screen. */
+[data-session-scroll-area] [data-steps] [data-tool-section] [data-code-block] {
   max-height: 60cqh;
 }
 
@@ -350,5 +341,115 @@
       opacity: 0;
       scale: 0.25;
     }
+  }
+}
+
+/* Dots light up one after another around the ring. */
+[data-slot="pulse-grid"] > span {
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="pulse-grid"] > [data-ring] {
+    animation: pulse-grid 960ms linear calc(var(--ring-step) * 120ms - 960ms) infinite;
+  }
+
+  @keyframes pulse-grid {
+    from { opacity: 1; }
+    70%, to { opacity: 0.25; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="pulse-grid"] > [data-ring] {
+    opacity: 0.8;
+  }
+}
+
+/* Rows that grow in and shrink away. A grid track can animate to its content's
+   height, and a transition can turn around halfway. */
+[data-slot="reveal"] {
+  grid-template-rows: 1fr;
+}
+
+[data-slot="reveal"][data-phase="closing"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+/* Clip only while moving: focus rings and hover actions reach outside. On the way,
+   the grid row is shorter than the box around it, so the box has to do it. */
+[data-slot="reveal"]:is([data-phase="opening"], [data-phase="closing"]) {
+  overflow: clip;
+}
+
+[data-slot="reveal"][data-from="end"]:is([data-phase="opening"], [data-phase="closing"]) {
+  align-content: end;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  > div > * {
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="reveal"] {
+    transition:
+      grid-template-rows 320ms cubic-bezier(0.3, 0, 0.1, 1),
+      opacity 240ms ease-out;
+  }
+
+  @starting-style {
+    [data-slot="reveal"][data-phase="opening"] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+}
+
+/* The word in front of a turn's numbers slides shut when the turn ends. */
+[data-slot="activity-label"] {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+}
+
+[data-slot="activity-label"][data-shown] {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="activity-label"] {
+    transition:
+      grid-template-columns 320ms cubic-bezier(0.3, 0, 0.1, 1),
+      opacity 200ms ease-out;
+  }
+}
+
+/* What chart markers are cut out of: the surface they are drawn on. */
+:root {
+  --chart-surface: var(--background);
+  --transcript-scrollbar: 0px;
+}
+
+[data-slot="card"] {
+  --chart-surface: var(--card);
+}
+
+/* The quoted text stays marked while its reply is being typed. */
+::highlight(reply-quote) {
+  background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+}
+
+/* Secondary text inside a hovered row stays readable on the stronger background. */
+@media (hover: hover) {
+  [class*="hover:bg-hover"]:hover {
+    --muted-foreground: var(--hover-muted-foreground);
   }
 }

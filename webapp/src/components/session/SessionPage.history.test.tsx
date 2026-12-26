@@ -42,7 +42,6 @@ describe("SessionPage", () => {
     expect(await screen.findByText("Composer can create true")).toBeInTheDocument();
     expect(screen.getByText("Composer input enabled true")).toBeInTheDocument();
     expect(screen.getByText("Composer live session")).toBeInTheDocument();
-    expect(screen.getByText("Connection ready")).toBeInTheDocument();
   });
 
   it("detaches a stale saved-session live id when refresh has no live source", async () => {

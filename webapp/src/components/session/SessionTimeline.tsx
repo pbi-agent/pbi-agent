@@ -1,43 +1,29 @@
 import { cn } from "@/lib/utils";
 import { MessageScroller } from "@shadcn/react/message-scroller";
-import { ChevronDownIcon } from "lucide-react";
-import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { memo, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
 import type { ConnectionState } from "../../store";
-import type { ProcessingState, TimelineItem } from "../../types";
-import { Button } from "../ui/button";
+import type { ProcessingState, TimelineItem, TimelineMessageItem } from "../../types";
+import { SESSION_COLUMN_CLASS } from "./SessionHeading";
 import { SessionWelcome } from "./SessionWelcome";
-import { TimelineEntry } from "./TimelineEntry";
-import { MessageJumpMenu, NewMessagesButton } from "./TimelineNavigation";
-import { IntermediateResults, TurnSummaryBlock, WorkRun } from "./TimelineWorkRun";
+import { LatestButton, TurnNavigation } from "./TimelineNavigation";
+import { TimelineTurnView, type TimelineTurnProps } from "./TimelineTurn";
 import { ActivityFollow } from "./activityFollow";
-import { buildTurnSummaries, buildWorkRunDurationMap } from "./timelineTurns";
+import { SubAgentItems, TimelineSession, type TimelineSessionValue } from "./timelineSession";
+import { createTurnBuilder, type TimelineTurn } from "./timelineTurns";
 import {
-  ACTIVE_WORK_RUN_PLACEHOLDER_KEY,
   buildRenderUnits,
-  collapseCompletedTurnIntermediateResults,
-  orderSubAgentAnswers,
   isGenericRetryMessageItem,
+  orderSubAgentAnswers,
   parseBackgroundResult,
-  renderUnitKey,
-  shouldUseActivePlaceholderKey,
   timelineItemChangeKey,
-  type RenderUnit,
   type SubAgentSummary,
 } from "./timelineUnits";
-import { evidenceByAnswer } from "./turnEvidence";
 import { useTimelineScroll } from "./useTimelineScroll";
-import {
-  useLiveNowMs,
-  useLiveTurnElapsedSeconds,
-  useVisibleWorkRunPhase,
-  type WorkRunPhase,
-} from "./useTimelineTiming";
+import type { WorkRunPhase } from "./useTimelineTiming";
 
 export { parseBackgroundResult, type BackgroundResultInfo } from "./timelineUnits";
-export type { LastWorkIntent } from "./timelineWork";
 
-const SCROLL_AREA_CLASSES = "relative min-h-0 flex-1 overflow-y-auto scrollbar-stable";
-const TIMELINE_CLASSES = "mx-auto flex min-h-full w-full max-w-6xl flex-col gap-5 px-3 pt-5 pb-6 md:px-8";
+const SCROLL_AREA_CLASSES = "relative min-h-0 flex-1 overflow-y-auto px-3 scrollbar-stable-both @3xl/chat:px-6";
 
 type SessionTimelineProps = {
   newSession?: boolean;
@@ -137,12 +123,51 @@ export const SessionTimeline = memo(function SessionTimeline(props: SessionTimel
   );
 }, areSessionTimelinePropsEqual);
 
-function useTranscriptUnits(
+const NO_SUB_AGENT_ITEMS: Record<string, TimelineItem[]> = {};
+
+function isWorking(subAgent: SubAgentSummary | undefined): boolean {
+  return subAgent?.status === "running" || subAgent?.status === "starting";
+}
+
+/** Agents in the background can outlast the turn that started them. */
+function waitsForAgent({ units }: TimelineTurn, subAgents: Record<string, SubAgentSummary>): boolean {
+  return units.some((unit) => unit.kind === "work_run"
+    && unit.items.some((item) => item.subAgentId && isWorking(subAgents[item.subAgentId])));
+}
+
+/** The last prompt, as long as nothing followed it. */
+function sentPrompt(items: readonly TimelineItem[]): TimelineMessageItem | null {
+  const item = items.at(-1);
+  return item?.kind === "message" && item.role === "user" ? item : null;
+}
+
+/**
+ * The prompt that belongs at the top of the viewport. Top anchoring creates a
+ * viewport-sized spacer beneath short turns. Once work starts, release it and
+ * let MessageScroller follow the real bottom. Don't re-anchor on completion or
+ * resume following on every tool update.
+ */
+function useAnchor(
+  turns: readonly TimelineTurn[],
+  sessionIsActive: boolean,
+  sentImages: TimelineMessageItem | null,
+  scrollToEnd: ReturnType<typeof useTimelineScroll>["scrollToEnd"],
+): TimelineMessageItem | null {
+  const prompt = turns.findLast((turn) => turn.prompt)?.prompt ?? null;
+  const [released, setReleased] = useState<string | null>(null);
+  if (sessionIsActive && prompt && prompt.itemId !== released) setReleased(prompt.itemId);
+  useLayoutEffect(() => {
+    if (released) scrollToEnd({ behavior: "instant" });
+  }, [released, scrollToEnd]);
+  // Images need the bottom of their prompt in view instead of its top.
+  return prompt === sentImages || prompt?.itemId === released ? null : prompt;
+}
+
+function useTranscript(
   items: TimelineItem[],
   subAgents: Record<string, SubAgentSummary>,
   showSubAgentCards: boolean,
-  processing: ProcessingState | null,
-  waitMessage: string | null,
+  sessionIsActive: boolean,
 ) {
   const visibleItems = useMemo(
     () => {
@@ -151,99 +176,50 @@ function useTranscriptUnits(
     },
     [items, showSubAgentCards, subAgents],
   );
-  const evidence = useMemo(() => evidenceByAnswer(visibleItems), [visibleItems]);
-  const visibleItemsChangeKey = useMemo(
-    () => visibleItems.map(timelineItemChangeKey).join("\n"),
-    [visibleItems],
+  const changeKey = useMemo(() => visibleItems.map(timelineItemChangeKey).join("\n"), [visibleItems]);
+  const [buildTurns] = useState(createTurnBuilder);
+  const turns = useMemo(
+    () => buildTurns(buildRenderUnits(visibleItems, { showSubAgentCards }), sessionIsActive),
+    [buildTurns, visibleItems, showSubAgentCards, sessionIsActive],
   );
-  const latestItem = visibleItems.at(-1);
-  const latestItemIsUserMessage =
-    latestItem?.kind === "message" && latestItem.role === "user";
-  const latestUserMessageHasImages =
-    latestItemIsUserMessage && Boolean(latestItem.imageAttachments?.length);
-  const baseRenderUnits = useMemo(
-    () => buildRenderUnits(visibleItems, { showSubAgentCards }),
-    [visibleItems, showSubAgentCards],
-  );
-  const sessionIsActive = Boolean(processing?.active || waitMessage);
-  const activePhase: WorkRunPhase | null = sessionIsActive
-    ? processing?.phase ?? "active"
-    : null;
-  const visibleActivePhase = useVisibleWorkRunPhase(activePhase);
-  const renderUnits = useMemo(() => {
-    if (!sessionIsActive) return baseRenderUnits;
-    const last = baseRenderUnits[baseRenderUnits.length - 1];
-    // The live answer is itself the activity indicator until real work resumes.
-    if (last?.kind === "message" && last.item.role === "assistant") return baseRenderUnits;
-    if (last?.kind === "work_run") {
-      if (!shouldUseActivePlaceholderKey(last)) return baseRenderUnits;
-      return [
-        ...baseRenderUnits.slice(0, -1),
-        {
-          ...last,
-          key: ACTIVE_WORK_RUN_PLACEHOLDER_KEY,
-        },
-      ];
-    }
-    return [
-      ...baseRenderUnits,
-      {
-        kind: "work_run" as const,
-        key: latestItem?.kind === "message"
-          ? `work-after-${latestItem.itemId}`
-          : ACTIVE_WORK_RUN_PLACEHOLDER_KEY,
-        items: [],
-        running: true,
-      },
-    ];
-  }, [baseRenderUnits, latestItem, sessionIsActive]);
-  const imageTurn = latestUserMessageHasImages ? timelineItemChangeKey(latestItem) : null;
-  const imageId = latestUserMessageHasImages ? latestItem.itemId : null;
-  return {
-    visibleItems, evidence, visibleItemsChangeKey, latestItem, latestItemIsUserMessage,
-    sessionIsActive, visibleActivePhase, renderUnits, imageTurn, imageId,
-  };
+  return { visibleItems, changeKey, turns };
 }
 
-function useWorkRunDisclosure(latestItem: TimelineItem | undefined, paused: boolean, sessionIsActive: boolean) {
-  const [openWorkRunState, setOpenWorkRunState] = useState<{
-    key: string | null;
-    closeSignal: string | null;
-  }>({
-    key: null,
-    closeSignal: null,
+function TurnList({ turns, anchor, phase, reading, reported }: {
+  turns: readonly TimelineTurn[];
+  anchor: TimelineMessageItem | null;
+  /** What the session is doing, if anything. */
+  phase: WorkRunPhase | null;
+  /** The reader left the latest activity, so nothing may fold under them. */
+  reading: boolean;
+  /** Usage of the latest turn. */
+  reported: TimelineTurnProps["reported"];
+}) {
+  const { subAgents, showSubAgentCards } = useContext(TimelineSession);
+  // In sub-agent views, a progress message can briefly clear the phase while
+  // the child still runs. Its status decides when the turn is over.
+  const subAgentIsRunning = !showSubAgentCards && Object.values(subAgents).some(isWorking);
+  return turns.map((turn, index) => {
+    const latest = index === turns.length - 1;
+    const live = latest && (phase !== null || subAgentIsRunning) || showSubAgentCards && waitsForAgent(turn, subAgents);
+    return (
+      <MessageScroller.Item key={turn.key} messageId={turn.key} scrollAnchor={anchor !== null && turn.prompt === anchor}>
+        <TimelineTurnView
+          turn={turn}
+          phase={live ? (latest ? phase : null) ?? "active" : null}
+          settled={!live && !(latest && reading)}
+          reported={latest ? reported : undefined}
+        />
+      </MessageScroller.Item>
+    );
   });
-  const closeCollapsiblesSignal =
-    !(paused && sessionIsActive) && latestItem?.kind === "message" && latestItem.role === "assistant"
-      ? latestItem.itemId
-      : null;
-  const openWorkRunKey = openWorkRunState.closeSignal === closeCollapsiblesSignal
-    ? openWorkRunState.key
-    : null;
-
-  const setWorkRunOpen = useCallback((unitKey: string, nextOpen: boolean) => {
-    setOpenWorkRunState((current) => {
-      if (nextOpen) {
-        return { key: unitKey, closeSignal: closeCollapsiblesSignal };
-      }
-      if (
-        current.closeSignal !== closeCollapsiblesSignal
-        || current.key !== unitKey
-      ) {
-        return current;
-      }
-      return { key: null, closeSignal: closeCollapsiblesSignal };
-    });
-  }, [closeCollapsiblesSignal]);
-
-  return { closeCollapsiblesSignal, openWorkRunKey, setWorkRunOpen };
 }
 
 function TimelineTranscript({
   newSession = false,
   items,
   subAgents,
-  subAgentItems = {},
+  subAgentItems = NO_SUB_AGENT_ITEMS,
   turnElapsedSeconds,
   turnCostUsd,
   connection,
@@ -255,212 +231,52 @@ function TimelineTranscript({
   interruptingShellCallId,
   onInterruptShellTool,
 }: SessionTimelineProps) {
-  const {
-    visibleItems, evidence, visibleItemsChangeKey, latestItem, latestItemIsUserMessage,
-    sessionIsActive, visibleActivePhase, renderUnits, imageTurn, imageId,
-  } = useTranscriptUnits(items, subAgents, showSubAgentCards, processing, waitMessage);
-  const { containerRef, handleTranscriptScroll, paused, resume, scrollToEnd } =
-    useTimelineScroll(sessionIsActive, imageId, imageTurn);
+  const sessionIsActive = Boolean(processing?.active || waitMessage);
+  const { visibleItems, changeKey, turns } = useTranscript(items, subAgents, showSubAgentCards, sessionIsActive);
+  const sent = sentPrompt(visibleItems);
+  const sentImages = sent?.imageAttachments?.length ? sent : null;
+  const { containerRef, handleTranscriptScroll, paused, awayFromLatest, scrollToEnd } = useTimelineScroll(
+    sessionIsActive, sentImages?.itemId ?? null, sentImages && timelineItemChangeKey(sentImages),
+  );
 
-  const latestRenderUnit = renderUnits[renderUnits.length - 1];
-  const activeWorkRunKey =
-    sessionIsActive && latestRenderUnit?.kind === "work_run"
-      ? latestRenderUnit.key
-      : null;
-  const latestWorkRunKey = [...renderUnits].reverse().find((unit) => unit.kind === "work_run")?.key ?? null;
-  // In sub-agent routes, a progress assistant message can briefly clear
-  // `processing` while the selected child is still running. Suppress the
-  // final summary until the child status settles so that summary row does not
-  // flash in and out between tool updates.
-  const selectedSubAgentStillRunning = !showSubAgentCards
-    && Object.values(subAgents).some((subAgent) =>
-      subAgent.status === "running" || subAgent.status === "starting",
-    );
-  const liveTurnElapsedSeconds = useLiveTurnElapsedSeconds(
-    turnElapsedSeconds ?? null,
-    sessionIsActive,
+  const anchor = useAnchor(turns, sessionIsActive, sentImages, scrollToEnd);
+  const session = useMemo<TimelineSessionValue>(() => ({
+    parentSessionId, subAgents, showSubAgentCards, onForkMessage, interruptingShellCallId, onInterruptShellTool,
+  }), [parentSessionId, subAgents, showSubAgentCards, onForkMessage, interruptingShellCallId, onInterruptShellTool]);
+  const reported = useMemo(
+    () => ({ elapsedSeconds: turnElapsedSeconds, costUsd: turnCostUsd }),
+    [turnElapsedSeconds, turnCostUsd],
   );
-  const activeTimestampNowMs = useLiveNowMs(
-    sessionIsActive
-      && activeWorkRunKey !== null,
-  );
-  const workRunDurations = useMemo(
-    () => buildWorkRunDurationMap(renderUnits, {
-      activeWorkRunKey,
-      latestWorkRunKey,
-      sessionIsActive,
-      turnElapsedSeconds: liveTurnElapsedSeconds,
-      activeNowMs: activeTimestampNowMs,
-    }),
-    [activeTimestampNowMs, activeWorkRunKey, latestWorkRunKey, renderUnits, sessionIsActive, liveTurnElapsedSeconds],
-  );
-  const turnSummaries = useMemo(
-    () => buildTurnSummaries(renderUnits, {
-      showSubAgentCards,
-      sessionIsActive,
-      suppressFinalTurnSummary: selectedSubAgentStillRunning,
-      turnElapsedSeconds: liveTurnElapsedSeconds,
-      turnCostUsd,
-      workRunDurations,
-    }),
-    [
-      renderUnits,
-      sessionIsActive,
-      selectedSubAgentStillRunning,
-      showSubAgentCards,
-      liveTurnElapsedSeconds,
-      turnCostUsd,
-      workRunDurations,
-    ],
-  );
-  const displayRenderUnits = useMemo(
-    () => collapseCompletedTurnIntermediateResults(
-      renderUnits,
-      !sessionIsActive && !selectedSubAgentStillRunning,
-      subAgents,
-    ),
-    [renderUnits, selectedSubAgentStillRunning, sessionIsActive, subAgents],
-  );
-  const { closeCollapsiblesSignal, openWorkRunKey, setWorkRunOpen } =
-    useWorkRunDisclosure(latestItem, paused, sessionIsActive);
-
-  // The scroller detects appended anchors by row index. Keep a message and
-  // its following activity in one row so a transient Working placeholder
-  // cannot occupy the index of the next prompt. Only the newest prompt is
-  // eligible when a snapshot replaces rows without changing their count.
-  const latestPrompt = displayRenderUnits.findLast((unit) =>
-    unit.kind === "message" && unit.item.role === "user",
-  );
-  // Top anchoring creates a viewport-sized spacer beneath short turns. Once
-  // work starts, release it and let MessageScroller follow the real bottom.
-  // Don't re-anchor on completion or resume following on every tool update.
-  const promptId = latestPrompt?.kind === "message" ? latestPrompt.item.itemId : null;
-  const [releasedPrompt, setReleasedPrompt] = useState<string | null>(null);
-  const livePrompt = sessionIsActive ? promptId : null;
-  if (livePrompt && livePrompt !== releasedPrompt) setReleasedPrompt(livePrompt);
-  useLayoutEffect(() => {
-    if (releasedPrompt) scrollToEnd({ behavior: "instant" });
-  }, [releasedPrompt, scrollToEnd]);
-
-  function renderWorkRun(unit: Extract<RenderUnit, { kind: "work_run" }>) {
-    const isActiveUnit = unit.key === activeWorkRunKey;
-    const workRunDurationSeconds = workRunDurations.get(unit.key) ?? null;
-    return (
-      <WorkRun
-        key={unit.key}
-        unit={unit}
-        subAgents={subAgents}
-        active={isActiveUnit}
-        sessionIsActive={sessionIsActive}
-        phase={isActiveUnit ? visibleActivePhase : null}
-        open={openWorkRunKey === unit.key}
-        closeSignal={closeCollapsiblesSignal}
-        onOpenChange={(nextOpen) => setWorkRunOpen(unit.key, nextOpen)}
-        parentSessionId={parentSessionId}
-        interruptingShellCallId={interruptingShellCallId}
-        onInterruptShellTool={onInterruptShellTool}
-        showSubAgentCards={showSubAgentCards}
-        durationSeconds={workRunDurationSeconds}
-        subAgentItems={subAgentItems}
-      />
-    );
-  }
-
-  function renderSummary(unitKey: string) {
-    const turnSummary = turnSummaries.get(unitKey);
-    return turnSummary ? (
-      <TurnSummaryBlock
-        key={turnSummary.key}
-        items={turnSummary.items}
-        durationSeconds={turnSummary.durationSeconds}
-        costUsd={turnSummary.costUsd}
-      />
-    ) : null;
-  }
 
   const welcome = visibleItems.length === 0 && (connection === "connected" || newSession) && !sessionIsActive;
   return (
-    <MessageScroller.Root className="group/transcript relative flex min-h-0 flex-1 flex-col">
-      <MessageJumpMenu units={displayRenderUnits} />
-      <MessageScroller.Viewport className={SCROLL_AREA_CLASSES} data-session-scroll-area ref={containerRef} onScroll={handleTranscriptScroll}>
-        {welcome && <div className={cn(TIMELINE_CLASSES, "h-full pb-1")}><SessionWelcome /></div>}
-        <MessageScroller.Content className={welcome ? "hidden" : cn(TIMELINE_CLASSES, "pe-14 md:pe-14")} aria-busy={sessionIsActive}>
-          {displayRenderUnits.map((unit, index) => {
-            const unitKey = unit.kind === "intermediate_results" ? unit.key : renderUnitKey(unit);
-            if (unit.kind === "message") {
-              const next = displayRenderUnits[index + 1];
-              const rowId = unit.item.renderId ?? unitKey;
-              return (
-                <MessageScroller.Item
-                  key={rowId}
-                  messageId={rowId}
-                  scrollAnchor={unit === latestPrompt && unit.item.itemId !== imageId && unit.item.itemId !== releasedPrompt}
-                  className="flex min-w-0 flex-col gap-5"
-                >
-                  <TimelineEntry
-                    item={unit.item}
-                    streaming={sessionIsActive && latestItem?.itemId === unit.item.itemId}
-                    evidence={evidence.get(unit.item.itemId)}
-                    subAgentTitle={
-                      unit.item.subAgentId
-                        ? subAgents[unit.item.subAgentId]?.title
-                        : undefined
-                    }
-                    subAgentStatus={
-                      unit.item.subAgentId
-                        ? subAgents[unit.item.subAgentId]?.status
-                        : undefined
-                    }
-                    closeSignal={closeCollapsiblesSignal}
-                    onForkMessage={onForkMessage}
-                  />
-                  {renderSummary(unitKey)}
-                  {next?.kind === "work_run" && renderWorkRun(next)}
-                  {next?.kind === "work_run" && renderSummary(next.key)}
-                </MessageScroller.Item>
-              );
-            }
-            if (unit.kind === "intermediate_results") {
-              return (
-                <MessageScroller.Item key={unitKey} messageId={unitKey}>
-                  <IntermediateResults
-                    unit={unit}
-                    subAgents={subAgents}
-                    closeSignal={closeCollapsiblesSignal}
-                    setWorkRunOpen={setWorkRunOpen}
-                    openWorkRunKey={openWorkRunKey}
-                    parentSessionId={parentSessionId}
-                    showSubAgentCards={showSubAgentCards}
-                    workRunDurations={workRunDurations}
-                    subAgentItems={subAgentItems}
-                    onForkMessage={onForkMessage}
-                  />
-                </MessageScroller.Item>
-              );
-            }
-            const previous = displayRenderUnits[index - 1];
-            if (previous?.kind === "message") return null;
-            return (
-              <MessageScroller.Item key={unitKey} messageId={unitKey} className="flex min-w-0 flex-col gap-5">
-                {renderWorkRun(unit)}
-                {renderSummary(unitKey)}
-              </MessageScroller.Item>
-            );
-          })}
-        </MessageScroller.Content>
-      </MessageScroller.Viewport>
-      {paused ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="absolute top-2 left-1/2 z-10 -translate-x-1/2"
-          onMouseDown={event => event.preventDefault()}
-          onClick={resume}
+    <TimelineSession value={session}>
+      <MessageScroller.Root className="group/transcript relative flex min-h-0 flex-1 flex-col">
+        <TurnNavigation turns={turns} viewportRef={containerRef} />
+        <MessageScroller.Viewport
+          className={SCROLL_AREA_CLASSES}
+          data-session-scroll-area
+          ref={containerRef}
+          onScroll={handleTranscriptScroll}
         >
-          <ChevronDownIcon aria-hidden="true" /> Latest activity
-        </Button>
-      ) : <NewMessagesButton changeKey={visibleItemsChangeKey} sent={latestItemIsUserMessage} />}
-    </MessageScroller.Root>
+          {welcome && <div className={cn("flex h-full min-h-0 flex-col pb-4", SESSION_COLUMN_CLASS)}><SessionWelcome /></div>}
+          <MessageScroller.Content
+            className={welcome ? "hidden" : cn("flex min-h-full flex-col pt-2 pb-4", SESSION_COLUMN_CLASS)}
+            aria-busy={sessionIsActive}
+          >
+            <SubAgentItems value={subAgentItems}>
+              <TurnList
+                turns={turns}
+                anchor={anchor}
+                phase={sessionIsActive ? processing?.phase ?? "active" : null}
+                reading={paused && awayFromLatest}
+                reported={reported}
+              />
+            </SubAgentItems>
+          </MessageScroller.Content>
+        </MessageScroller.Viewport>
+        <LatestButton changeKey={changeKey} sent={sent !== null} active={sessionIsActive} away={awayFromLatest} />
+      </MessageScroller.Root>
+    </TimelineSession>
   );
 }

@@ -7,7 +7,8 @@ A project command is a Markdown file `.agents/commands/<id>.md` with `name` and
 `description` frontmatter. The slugified `name` becomes a slash alias such as
 `/review`; when a message starts with that alias, the file body is injected as
 instructions for that turn. Optional frontmatter (`model_profile_id`,
-`allowed_tools`, `skills`, `sub_agents`) scopes the turn. Use this command group to
+`allowed_tools`, `skills`, `sub_agents`) scopes the turn, and `step` (`commit`,
+`push`, `request`, `merge` or `menu`) offers the command as a git step in the web UI. Use this command group to
 see and install commands from the terminal instead of the web UI (Settings,
 Project, Commands). Everything acts on the current working directory.
 

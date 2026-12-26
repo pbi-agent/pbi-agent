@@ -7,7 +7,7 @@ import {
 
 describe("terminalStore", () => {
   beforeEach(() => {
-    useTerminalStore.setState({ open: false, terminalId: null, pendingRun: null });
+    useTerminalStore.setState({ open: false, terminalIds: {}, pendingRun: null });
   });
 
   it("opens the terminal and queues a snippet run", () => {
@@ -25,10 +25,10 @@ describe("terminalStore", () => {
 
   it("builds websocket urls", () => {
     expect(
-      terminalSocketUrl({ protocol: "https:", host: "h:1" }, { terminalId: "t1", cols: 80, rows: 24 }),
-    ).toBe("wss://h:1/api/terminals/ws?cols=80&rows=24&terminal_id=t1");
+      terminalSocketUrl({ protocol: "https:", host: "h:1" }, { folder: "/a b", terminalId: "t1", cols: 80, rows: 24 }),
+    ).toBe("wss://h:1/api/terminals/ws?cols=80&rows=24&folder=%2Fa+b&terminal_id=t1");
     expect(
-      terminalSocketUrl({ protocol: "http:", host: "h" }, { terminalId: null, cols: 1, rows: 2 }),
+      terminalSocketUrl({ protocol: "http:", host: "h" }, { folder: null, terminalId: null, cols: 1, rows: 2 }),
     ).toBe("ws://h/api/terminals/ws?cols=1&rows=2");
   });
 });

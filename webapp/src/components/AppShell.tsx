@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
-import { Navigate, Route, Routes, useLocation, useMatch, useNavigate, type Location } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useMatch, useNavigate, type Location } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon } from "lucide-react";
 import { fetchBootstrap, fetchConfigBootstrap } from "../api";
@@ -17,18 +17,29 @@ import { AppSidebarLayout } from "./AppSidebar";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Toaster } from "./ui/sonner";
 
-const SessionPage = lazy(() =>
-  import("./session/SessionPage").then((m) => ({ default: m.SessionPage })),
-);
-const BoardPage = lazy(() =>
-  import("./board/BoardPage").then((m) => ({ default: m.BoardPage })),
-);
+const loadSessionPage = () => import("./session/SessionPage");
+const loadBoardPage = () => import("./board/BoardPage");
+const loadDashboardPage = () => import("./dashboard/DashboardPage");
+
+const SessionPage = lazy(() => loadSessionPage().then((m) => ({ default: m.SessionPage })));
+const BoardPage = lazy(() => loadBoardPage().then((m) => ({ default: m.BoardPage })));
 const SettingsPage = lazy(() =>
   import("./settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
-const DashboardPage = lazy(() =>
-  import("./dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })),
-);
+const DashboardPage = lazy(() => loadDashboardPage().then((m) => ({ default: m.DashboardPage })));
+
+const PAGE_PRELOAD_DELAY_MS = 1_500;
+
+/** Loads the other pages once startup is over, so a first visit does not stall the sidebar animation. */
+function usePagePreload() {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      // A failed preload is retried, and reported, when the page is opened.
+      void Promise.allSettled([loadSessionPage(), loadBoardPage(), loadDashboardPage()]);
+    }, PAGE_PRELOAD_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+}
 
 function useSettingsNavigation(needsSetup: boolean) {
   const location = useLocation();
@@ -106,6 +117,7 @@ export function AppShell() {
 
   const { settings, workspace, closeSettings } = useSettingsNavigation(configBootstrap?.model_profiles.length === 0);
   useSidebarShortcut(!settings);
+  usePagePreload();
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
@@ -128,11 +140,20 @@ export function AppShell() {
       ))}
 
       <SessionAttentionContext value={unread}>
-        <Suspense fallback={settings ? null : <div className="flex justify-center p-16"><LoadingSpinner size="lg" /></div>}>
-          <WorkspaceHidden value={settings}>
-            <div className={settings ? "hidden" : "contents"} inert={settings}>
-              <Routes location={workspace}>
-                <Route path="/" element={<Navigate to="/sessions" replace />} />
+        <WorkspaceHidden value={settings}>
+          <div className={settings ? "hidden" : "contents"} inert={settings}>
+            <Routes location={workspace}>
+              <Route path="/" element={<Navigate to="/sessions" replace />} />
+              {/* One sidebar for every page, so its animation survives navigation. */}
+              <Route
+                element={(
+                  <AppSidebarLayout>
+                    <Suspense fallback={settings ? null : <div className="flex justify-center p-16"><LoadingSpinner size="lg" /></div>}>
+                      <Outlet />
+                    </Suspense>
+                  </AppSidebarLayout>
+                )}
+              >
                 <Route
                   path="/sessions"
                   element={
@@ -163,27 +184,13 @@ export function AppShell() {
                     />
                   }
                 />
-                <Route
-                  path="/board"
-                  element={(
-                    <AppSidebarLayout>
-                      <BoardPage />
-                    </AppSidebarLayout>
-                  )}
-                />
-                <Route
-                  path="/dashboard"
-                  element={(
-                    <AppSidebarLayout>
-                      <DashboardPage />
-                    </AppSidebarLayout>
-                  )}
-                />
-                <Route path="/settings" element={null} />
-              </Routes>
-            </div>
-          </WorkspaceHidden>
-        </Suspense>
+                <Route path="/board" element={<BoardPage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
+              </Route>
+              <Route path="/settings" element={null} />
+            </Routes>
+          </div>
+        </WorkspaceHidden>
       </SessionAttentionContext>
 
       {settings && (

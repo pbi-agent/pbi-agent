@@ -40,18 +40,21 @@ class ImageUploadsMixin:
             raise RuntimeError("Live session has already ended.")
         return self._store_session_image_uploads(files)
 
-    def upload_saved_session_images(
-        self,
-        session_id: str,
-        *,
-        files: list[tuple[str, bytes]],
-    ) -> list[dict[str, Any]]:
+    def validate_session_upload(self, session_id: str) -> None:
         self._require_saved_session(session_id)
         live_session: LiveSessionState | None = (
             self._find_live_session_for_saved_session(session_id)
         )
         if live_session is not None and live_session.status == "ended":
             raise RuntimeError("Session run has already ended.")
+
+    def upload_saved_session_images(
+        self,
+        session_id: str,
+        *,
+        files: list[tuple[str, bytes]],
+    ) -> list[dict[str, Any]]:
+        self.validate_session_upload(session_id)
         return self._store_session_image_uploads(files)
 
     def _store_session_image_uploads(

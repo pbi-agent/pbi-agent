@@ -28,6 +28,7 @@ from pbi_agent.web.input_mentions import WorkspaceFileIndex
 from pbi_agent.web.session.catalogs import CatalogsMixin
 from pbi_agent.web.session.configuration import ConfigurationMixin
 from pbi_agent.web.session.events import EventsMixin
+from pbi_agent.web.session.folders import FoldersMixin
 from pbi_agent.web.session.live_sessions import LiveSessionsMixin
 from pbi_agent.web.session.provider_auth import ProviderAuthMixin
 from pbi_agent.web.session.saved_sessions import SavedSessionsMixin
@@ -363,6 +364,7 @@ class WebManagerAlreadyRunningError(WebManagerStartupError):
 
 class WebSessionManager(
     CatalogsMixin,
+    FoldersMixin,
     SavedSessionsMixin,
     LiveSessionsMixin,
     EventsMixin,
@@ -386,7 +388,7 @@ class WebSessionManager(
         self._runtime_args = runtime_args
         self._workspace_context = workspace_context or current_workspace_context()
         self._workspace_root = self._workspace_context.execution_root
-        self._mention_index = WorkspaceFileIndex(self._workspace_root)
+        self._file_indexes: dict[Path, WorkspaceFileIndex] = {}
         self._directory_key = self._workspace_context.directory_key
         self._app_stream = EventStream()
         self._live_sessions: dict[str, LiveSessionState] = {}

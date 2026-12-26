@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { RotateCcwIcon, XIcon } from "lucide-react";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import { RotateCcwIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { StatusLineGroup } from "../ui/status-line";
+import { PanelAction, PanelStatus, PanelWell } from "../workspace/PanelParts";
 import {
   snippetToTerminalInput,
   terminalSocketUrl,
@@ -20,23 +21,31 @@ const STATUS_LABEL: Record<Status, string> = {
   exited: "Exited",
 };
 
-const STATUS_VARIANT = {
-  connecting: "warning",
-  connected: "running",
-  disconnected: "failed",
-  exited: "warning",
-} as const;
+const STATUS_CLASS: Record<Status, string> = {
+  connecting: "bg-usage-amber motion-safe:animate-pulse",
+  connected: "bg-(--color-success)",
+  disconnected: "bg-destructive",
+  exited: "bg-usage-amber",
+};
 
 function cssVar(name: string, fallback: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return value || fallback;
 }
 
-type Props = { onClose?: () => void };
+function terminalTheme() {
+  return {
+    background: cssVar("--background", "#000000"),
+    foreground: cssVar("--foreground", "#ffffff"),
+    cursor: cssVar("--foreground", "#ffffff"),
+  };
+}
 
-export function TerminalPanel({ onClose }: Props) {
+/** Stays connected while another view of the panel is in front. */
+export function TerminalPanel({ folder, active = true }: { folder: string | null; active?: boolean }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const terminalRef = useRef<Terminal | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
   const [generation, setGeneration] = useState(0);
   const pendingRun = useTerminalStore((state) => state.pendingRun);
@@ -54,11 +63,7 @@ export function TerminalPanel({ onClose }: Props) {
       // the fixed-height rows of the xterm renderer.
       lineHeight: 1.25,
       scrollback: 5000,
-      theme: {
-        background: cssVar("--background", "#000000"),
-        foreground: cssVar("--foreground", "#ffffff"),
-        cursor: cssVar("--foreground", "#ffffff"),
-      },
+      theme: terminalTheme(),
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -69,9 +74,10 @@ export function TerminalPanel({ onClose }: Props) {
       // container not measurable yet (e.g. jsdom)
     }
 
-    const terminalId = useTerminalStore.getState().terminalId;
+    const terminalId = useTerminalStore.getState().terminalIds[folder ?? ""] ?? null;
     const socket = new WebSocket(
       terminalSocketUrl(window.location, {
+        folder,
         terminalId,
         cols: term.cols,
         rows: term.rows,
@@ -93,11 +99,11 @@ export function TerminalPanel({ onClose }: Props) {
           message?: string;
         };
         if (message.type === "ready" && message.terminal_id) {
-          useTerminalStore.getState().setTerminalId(message.terminal_id);
+          useTerminalStore.getState().setTerminalId(folder, message.terminal_id);
           setStatus("connected");
         } else if (message.type === "exit") {
           setStatus("exited");
-          useTerminalStore.getState().setTerminalId(null);
+          useTerminalStore.getState().setTerminalId(folder, null);
           term.write(`\r\n[process exited${message.code != null ? ` with code ${message.code}` : ""}]\r\n`);
         } else if (message.type === "error") {
           term.write(`\r\n[terminal error: ${message.message ?? "unknown"}]\r\n`);
@@ -122,18 +128,28 @@ export function TerminalPanel({ onClose }: Props) {
           }
         });
     observer?.observe(container);
+    terminalRef.current = term;
     term.focus();
+    // The page theme can change while the terminal is open.
+    const themes = new MutationObserver(() => { term.options.theme = terminalTheme(); });
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
 
     return () => {
       observer?.disconnect();
+      themes.disconnect();
       dataSub.dispose();
       resizeSub.dispose();
       socket.onclose = null;
       socket.close();
       socketRef.current = null;
+      terminalRef.current = null;
       term.dispose();
     };
-  }, [generation]);
+  }, [folder, generation]);
+
+  useEffect(() => {
+    if (active) terminalRef.current?.focus();
+  }, [active]);
 
   // Run snippets requested from elsewhere in the UI once connected.
   useEffect(() => {
@@ -149,56 +165,34 @@ export function TerminalPanel({ onClose }: Props) {
     if (socket && socket.readyState === WebSocket.OPEN && status !== "exited") {
       socket.send(JSON.stringify({ type: "close" }));
     }
-    useTerminalStore.getState().setTerminalId(null);
+    useTerminalStore.getState().setTerminalId(folder, null);
     setStatus("connecting");
     setGeneration((value) => value + 1);
   };
 
   return (
-    <aside
-      id="terminal-panel"
-      className="flex size-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
-      aria-label="Terminal"
-    >
-      <header data-panel-header="" className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-sidebar px-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-sm font-semibold">Terminal</h2>
-          {status === "connected" ? (
-            <span className="text-xs text-muted-foreground" data-terminal-status={status}>Connected</span>
-          ) : (
-            <Badge variant={STATUS_VARIANT[status]} size="meta" data-terminal-status={status}>
-              {STATUS_LABEL[status]}
-            </Badge>
-          )}
+    <>
+      <PanelWell>
+        <div className="min-h-0 min-w-0 flex-1 p-2">
+          <div ref={containerRef} data-terminal-container="" className="size-full" />
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={status === "connected" ? "Restart terminal" : "Reconnect terminal"}
-            title={status === "connected" ? "Restart terminal" : "Reconnect terminal"}
-            onClick={status === "disconnected" ? () => {
-              setStatus("connecting");
-              setGeneration((v) => v + 1);
-            } : restart}
-          >
-            <RotateCcwIcon aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close terminal panel"
-            onClick={onClose}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
-      <div className="min-h-0 min-w-0 flex-1 bg-background p-2">
-        <div ref={containerRef} data-terminal-container="" className="size-full" />
-      </div>
-    </aside>
+      </PanelWell>
+      <PanelStatus>
+        <StatusLineGroup aria-label="Terminal">
+          <span className="flex items-center gap-2 px-2" data-terminal-status={status}>
+            <span aria-hidden="true" className={cn("size-1.5 rounded-full", STATUS_CLASS[status])} />
+            {STATUS_LABEL[status]}
+          </span>
+        </StatusLineGroup>
+        <PanelAction
+          icon={RotateCcwIcon}
+          label={status === "connected" ? "Restart terminal" : "Reconnect terminal"}
+          onClick={status === "disconnected" ? () => {
+            setStatus("connecting");
+            setGeneration((v) => v + 1);
+          } : restart}
+        />
+      </PanelStatus>
+    </>
   );
 }

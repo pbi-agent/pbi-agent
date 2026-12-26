@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     session_id    TEXT PRIMARY KEY,
     directory     TEXT NOT NULL,
     root_path     TEXT,
+    worktree_path TEXT,
     provider      TEXT NOT NULL,
     provider_id   TEXT,
     model         TEXT NOT NULL DEFAULT '',

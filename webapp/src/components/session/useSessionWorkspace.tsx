@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { fetchWorkspaceFileTree, refreshWorkspaceFileTree } from "../../api";
 import type { WorkspaceFileTreePayload } from "../../types";
-import { BranchIndicator } from "./BranchIndicator";
 import { findTodoFilePaths } from "./TodoPanel";
 import type { useSessionPanels } from "./useSessionPanels";
 import type { SessionRoute } from "./useSessionRoute";
@@ -14,7 +13,7 @@ import {
 } from "./workspaceFileTreeQueries";
 
 function useRefreshEndedWorkspace(
-  sessionState: SessionRoute["sessionState"], fileTreeOpen: boolean,
+  sessionState: SessionRoute["sessionState"], watching: boolean, folder: string | null,
   workspaceFileTreeKey: ReturnType<typeof workspaceFileTreeQueryKey>,
 ) {
   const client = useQueryClient();
@@ -24,8 +23,8 @@ function useRefreshEndedWorkspace(
     if (!liveSessionId || !sessionState?.sessionEnded) return;
     if (refreshedEndedLiveSessionsRef.current.has(liveSessionId)) return;
     refreshedEndedLiveSessionsRef.current.add(liveSessionId);
-    if (fileTreeOpen) {
-      void refreshWorkspaceFileTree()
+    if (watching) {
+      void refreshWorkspaceFileTree(folder)
         .then((payload) => {
           client.setQueryData(workspaceFileTreeKey, payload);
         })
@@ -37,7 +36,8 @@ function useRefreshEndedWorkspace(
     void client.invalidateQueries({ queryKey: workspaceFileTreeKey });
   }, [
     client,
-    fileTreeOpen,
+    folder,
+    watching,
     sessionState?.liveSessionId,
     sessionState?.sessionEnded,
     workspaceFileTreeKey,
@@ -58,31 +58,36 @@ function useWorkspaceChanges(items: WorkspaceFileTreePayload["items"] | undefine
       ),
     [items],
   );
-  const showTodoChangeDot = useMemo(
-    () => todoFilePaths.length > 0 && items?.some(
-      (item) => item.git_status != null && todoFilePaths.includes(item.path),
-    ),
-    [todoFilePaths, items],
-  );
-  return { changedFiles, todoFilePaths, showTodoChangeDot };
+  return { changedFiles, todoFilePaths };
 }
 
 export function useSessionWorkspace(
   workspaceRoot: string | undefined, workspaceKey: string | undefined,
-  { fileTreeOpen, setSidePanel }: ReturnType<typeof useSessionPanels>,
-  sessionState: SessionRoute["sessionState"],
+  { view, showFile }: ReturnType<typeof useSessionPanels>,
+  { routeSessionId, loadedSessionRecord, sessionDetailError, sessionState }: SessionRoute,
+  /** The worktree that a session which has not started yet is going to work in. */
+  chosenFolder: string | null = null,
 ) {
   const client = useQueryClient();
-  const workspaceQueryKey = workspaceKey ?? workspaceRoot ?? null;
+  // These views show what is on disk right now.
+  const watching = view === "files" || view === "changes";
+  const worktree = routeSessionId ? loadedSessionRecord?.worktree_path ?? null : chosenFolder;
+  // Until the session is known, its files could be those of another folder.
+  const known = !routeSessionId || loadedSessionRecord !== null || sessionDetailError !== null;
+  /** Where this session works. It names the folder in requests, and in the keys of what they return. */
+  const projectKey = workspaceKey ?? workspaceRoot ?? null;
+  const workspaceQueryKey = worktree ?? projectKey;
+  const root = worktree ?? workspaceRoot;
   const workspaceFileTreeKey = useMemo(
     () => workspaceFileTreeQueryKey(workspaceQueryKey),
     [workspaceQueryKey],
   );
   const workspaceFileTreeSummaryQuery = useQuery({
     queryKey: workspaceFileTreeKey,
-    queryFn: fetchWorkspaceFileTree,
-    // Sole poller for this key; WorkspaceFileTreePanel observes without an interval.
-    refetchInterval: workspaceFileTreeRefetchInterval(fileTreeOpen),
+    queryFn: () => fetchWorkspaceFileTree(workspaceQueryKey),
+    enabled: known,
+    // Sole poller for this key; the workspace panel observes without an interval.
+    refetchInterval: workspaceFileTreeRefetchInterval(watching),
     staleTime: WORKSPACE_FILE_TREE_STALE_TIME_MS,
   });
 
@@ -91,21 +96,21 @@ export function useSessionWorkspace(
   const openWorkspaceFileLink = useCallback((href: string, mode?: "diff" | "raw") => {
     const tree = client.getQueryData<WorkspaceFileTreePayload>(workspaceFileTreeKey);
     const knownFiles = new Set(tree?.items.map((item) => item.path));
-    const target = workspaceFileTargetForLink(href, window.location.origin, knownFiles, workspaceRoot);
+    const target = workspaceFileTargetForLink(href, window.location.origin, knownFiles, root);
     if (target === null) return false;
-    setSidePanel({ ...target, mode, workspaceKey: workspaceQueryKey });
+    // An edited file opens among the other changes, unless it was committed since.
+    const changed = mode === "diff" && tree?.items.some((item) => item.path === target.path && item.git_status);
+    showFile({ ...target, mode, workspaceKey: workspaceQueryKey }, changed ? "changes" : "files");
     return true;
-  }, [client, setSidePanel, workspaceFileTreeKey, workspaceQueryKey, workspaceRoot]);
+  }, [client, showFile, workspaceFileTreeKey, workspaceQueryKey, root]);
 
-  useRefreshEndedWorkspace(sessionState, fileTreeOpen, workspaceFileTreeKey);
-  const changes = useWorkspaceChanges(workspaceFileTreeSummaryQuery.data?.items);
-  const tree = workspaceFileTreeSummaryQuery.isError ? undefined : workspaceFileTreeSummaryQuery.data;
-  const branchIndicator = tree?.git_repository && (tree.git_branch || tree.git_detached_head) ? (
-    <BranchIndicator branch={tree.git_branch} detachedHead={tree.git_detached_head} />
-  ) : null;
+  useRefreshEndedWorkspace(sessionState, watching, workspaceQueryKey, workspaceFileTreeKey);
+  const changes = useWorkspaceChanges(known ? workspaceFileTreeSummaryQuery.data?.items : undefined);
+  const tree = workspaceFileTreeSummaryQuery.isError || !known ? undefined : workspaceFileTreeSummaryQuery.data;
   return {
-    ...changes, workspaceQueryKey, openWorkspaceFileLink, tree, branchIndicator,
+    ...changes, workspaceQueryKey, projectKey, root, worktree, openWorkspaceFileLink, tree,
     indexGeneration: workspaceFileTreeSummaryQuery.data?.index_generation ?? null,
     indexRevision: workspaceFileTreeSummaryQuery.data?.index_revision ?? null,
+    treeUpdatedAt: workspaceFileTreeSummaryQuery.dataUpdatedAt,
   };
 }

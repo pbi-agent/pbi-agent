@@ -227,6 +227,25 @@ def test_upload_purge_preserves_referenced_and_deletes_old_orphans(
     assert not stray.exists()
 
 
+def test_picker_uploads_expire_in_the_maintenance_folder(tmp_path: Path) -> None:
+    cutoff = datetime.now(UTC) - timedelta(days=30)
+    old, recent = [
+        tmp_path
+        / "web_uploads"
+        / uploads.store_uploaded_file("data.csv", io.BytesIO(data))
+        for data in (b"old", b"recent")
+    ]
+    os.utime(old, (cutoff.timestamp() - 1,) * 2)
+    assert (
+        uploads.purge_old_unreferenced_uploads(
+            cutoff=cutoff, referenced_upload_ids=set()
+        )
+        == 1
+    )
+    assert not old.exists()
+    assert recent.read_bytes() == b"recent"
+
+
 def test_daily_maintenance_runs_once_and_checks_update(
     tmp_path: Path, monkeypatch
 ) -> None:

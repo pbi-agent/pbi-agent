@@ -58,6 +58,51 @@ describe("ToolImageGallery", () => {
     expect(fireEvent.keyDown(image, { key: "ArrowRight" })).toBe(true);
   });
 
+  it("pans a zoomed image by dragging without triggering the click zoom", () => {
+    render(<ToolImageGallery images={images} />);
+    fireEvent.click(screen.getAllByRole("option")[0]);
+    const image = screen.getByLabelText("Enlarge image");
+    const viewport = image.parentElement!;
+    const mouse = { pointerId: 1, pointerType: "mouse", button: 0 };
+
+    // At fit size there is nothing to pan.
+    fireEvent.pointerDown(image, { ...mouse, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(image, { ...mouse, clientX: 60, clientY: 70 });
+    expect(viewport.scrollLeft).toBe(0);
+    fireEvent.click(image, { detail: 1 });
+    expect(image).toHaveAccessibleName("Fit image");
+
+    viewport.scrollLeft = 200;
+    viewport.scrollTop = 150;
+    fireEvent.pointerDown(image, { ...mouse, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(image, { ...mouse, clientX: 60, clientY: 130 });
+    expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([240, 120]);
+    fireEvent.lostPointerCapture(image, mouse);
+    fireEvent.click(image, { detail: 1 });
+    expect(image).toHaveAccessibleName("Fit image");
+    fireEvent.pointerMove(image, { ...mouse, clientX: 0, clientY: 0 });
+    expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([240, 120]);
+
+    // A press with only slight movement is still a click.
+    fireEvent.pointerDown(image, { ...mouse, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(image, { ...mouse, clientX: 102, clientY: 101 });
+    fireEvent.lostPointerCapture(image, mouse);
+    fireEvent.click(image, { detail: 1 });
+    expect(image).toHaveAccessibleName("Enlarge image");
+  });
+
+  it("zooms out on right-click and keeps the browser menu at fit size", () => {
+    render(<ToolImageGallery images={images} />);
+    fireEvent.click(screen.getAllByRole("option")[0]);
+    const image = screen.getByLabelText("Enlarge image");
+    fireEvent.click(image);
+    expect(fireEvent.contextMenu(image)).toBe(false);
+    expect(screen.getByLabelText("Reset zoom")).toHaveTextContent("150%");
+    expect(fireEvent.contextMenu(image)).toBe(false);
+    expect(screen.getByLabelText("Reset zoom")).toHaveTextContent("100%");
+    expect(fireEvent.contextMenu(image)).toBe(true);
+  });
+
   it("opens fullscreen and navigates with arrows", () => {
     render(<ToolImageGallery images={images} />);
     fireEvent.click(screen.getAllByRole("option")[2]);

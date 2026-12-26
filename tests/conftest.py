@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from pbi_agent import worktrees
 from pbi_agent.models.messages import TokenUsage, WebSearchSource
 from pbi_agent.web import uploads
 from pbi_agent.workspace_context import (
@@ -243,6 +244,11 @@ def isolate_local_stt(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
 @pytest.fixture(autouse=True)
 def isolate_web_uploads(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.setattr(uploads, "_UPLOADS_ROOT", tmp_path / "web_uploads")
+
+
+@pytest.fixture(autouse=True)
+def isolate_worktrees(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    monkeypatch.setattr(worktrees, "WORKTREES_ROOT", tmp_path / "worktrees")
 
 
 @pytest.fixture

@@ -14,6 +14,7 @@ from pbi_agent.display.formatting import (
 from pbi_agent.display.protocol import PendingToolGroupItem
 from pbi_agent.models.messages import TokenUsage
 from pbi_agent.session_store import MessageRecord
+from pbi_agent.web.uploads import file_attachment_payloads
 
 _ATTACHED_IMAGES_MARKER = "[attached images:"
 _APPLY_PATCH_HEADER_TO_OPERATION = {
@@ -416,6 +417,11 @@ def persisted_message_payload(
         "role": message.role,
         "content": history_message_content(message),
         "file_paths": list(message.file_paths),
+        "file_attachments": file_attachment_payloads(
+            message.prompt_context.splitlines()
+        )
+        if message.role == "user"
+        else [],
         "image_attachments": [
             {
                 "upload_id": attachment.upload_id,

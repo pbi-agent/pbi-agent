@@ -39,11 +39,10 @@ describe("Button", () => {
   it("keeps the ghost hover by default and applies an opt-in hover tone", () => {
     const { rerender } = render(<Button variant="ghost">Approve</Button>);
     const button = screen.getByRole("button", { name: "Approve" });
-    expect(button).toHaveClass("hover:bg-muted", "dark:hover:bg-muted/50");
+    expect(button).toHaveClass("hover:bg-hover");
 
     rerender(<Button variant="ghost" hoverTone="danger">Approve</Button>);
-    expect(button).toHaveClass("hover:bg-destructive/20", "dark:hover:bg-destructive/20");
-    expect(button).not.toHaveClass("hover:bg-muted");
-    expect(button).not.toHaveClass("dark:hover:bg-muted/50");
+    expect(button).toHaveClass("hover:bg-destructive/30");
+    expect(button).not.toHaveClass("hover:bg-hover");
   });
 });

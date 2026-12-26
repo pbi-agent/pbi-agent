@@ -26,7 +26,7 @@ def test_live_session_worker_refreshes_mentions_on_reload_and_end() -> None:
     manager = WebSessionManager(_settings())
     refresh_calls = 0
 
-    def fake_refresh_file_mentions_cache() -> None:
+    def fake_refresh_file_mentions_cache(_folder: object) -> None:
         nonlocal refresh_calls
         refresh_calls += 1
 

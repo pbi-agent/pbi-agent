@@ -627,6 +627,9 @@ class _SessionTurn:
                 rt._append_hook_context(self.prompt_context, hook_context) or ""
             )
         self.session.session_start_hook_context = None
+        self.prompt_context = rt.with_prompt_context(
+            self.prompt_context, "\n".join(self.item.upload_paths)
+        )
         self.user_message_id = rt._add_message(
             self.session.store,
             self.session.session_id,

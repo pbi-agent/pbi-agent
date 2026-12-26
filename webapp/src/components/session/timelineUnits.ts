@@ -23,16 +23,7 @@ export type RenderUnit =
       running: boolean;
     };
 
-export type IntermediateResultsRenderUnit = {
-  kind: "intermediate_results";
-  key: string;
-  units: RenderUnit[];
-};
-
-export type DisplayRenderUnit = RenderUnit | IntermediateResultsRenderUnit;
-
 export type TurnSummary = {
-  key: string;
   items: CountSummaryItem[];
   durationSeconds: number | null;
   costUsd: number | null;
@@ -56,6 +47,7 @@ export function timelineItemChangeKey(item: TimelineItem): string {
       item.role,
       item.content,
       item.filePaths?.join("\0") ?? "",
+      JSON.stringify(item.fileAttachments),
       item.imageAttachments?.map((attachment) => attachment.upload_id).join("\0") ?? "",
       JSON.stringify(item.turnUsage ?? null),
     ].join("\0");
@@ -164,7 +156,7 @@ export function buildRenderUnits(
   const { showSubAgentCards } = options;
   const units: RenderUnit[] = [];
   let buffer: WorkItem[] = [];
-  let previousMessageItemId: string | undefined;
+  let previousMessageKey: string | undefined;
   let workRunSinceMessage = false;
 
   const flush = () => {
@@ -175,8 +167,8 @@ export function buildRenderUnits(
     units.push({
       kind: "work_run",
       key:
-        previousMessageItemId && !workRunSinceMessage
-          ? `work-after-${previousMessageItemId}`
+        previousMessageKey && !workRunSinceMessage
+          ? `work-after-${previousMessageKey}`
           : `work-${buffer[0].itemId}`,
       items: buffer,
       running,
@@ -190,7 +182,7 @@ export function buildRenderUnits(
       flush();
       if (item.kind === "message") {
         units.push({ kind: "message", item });
-        previousMessageItemId = item.itemId;
+        previousMessageKey = messageKey(item);
         workRunSinceMessage = false;
       }
       continue;
@@ -201,125 +193,11 @@ export function buildRenderUnits(
   return units;
 }
 
-function startsBackgroundWakeTurn(
-  unit: RenderUnit | undefined,
-  previous: RenderUnit | undefined,
-): boolean {
-  if (unit?.kind !== "work_run") return false;
-  const first = unit.items[0];
-  if (!first || parseBackgroundResult(first) === null) return false;
-  return previous === undefined
-    || (previous.kind === "message" && previous.item.role === "assistant");
-}
-
-export function collapseCompletedTurnIntermediateResults(
-  units: readonly RenderUnit[],
-  collapse: boolean,
-  subAgents: Readonly<Record<string, SubAgentSummary>>,
-): DisplayRenderUnit[] {
-  if (!collapse) return [...units];
-
-  const result: DisplayRenderUnit[] = [];
-  let turnUnits: RenderUnit[] = [];
-
-  const flushTurn = () => {
-    if (turnUnits.length === 0) return;
-    const finalAssistantIndex = turnUnits.findLastIndex((unit) =>
-      unit.kind === "message" && unit.item.role === "assistant",
-    );
-    const hasFinalAssistant = finalAssistantIndex >= 0;
-    const hasUserMessage = turnUnits.some((unit) =>
-      unit.kind === "message" && unit.item.role === "user",
-    ) || startsBackgroundWakeTurn(turnUnits[0], undefined);
-    const hasRunningWork = turnUnits.some((unit) =>
-      unit.kind === "work_run"
-      && (
-        unit.running
-        || unit.items.some((item) =>
-          item.subAgentId
-          && (
-            subAgents[item.subAgentId]?.status === "running"
-            || subAgents[item.subAgentId]?.status === "starting"
-          ),
-        )
-      ),
-    );
-    if (!hasUserMessage || hasRunningWork) {
-      result.push(...turnUnits);
-      turnUnits = [];
-      return;
-    }
-    const hasLaterWork = hasFinalAssistant && turnUnits
-      .slice(finalAssistantIndex + 1)
-      .some((unit) => unit.kind === "work_run");
-    const collapseTrailingIntermediate = hasLaterWork;
-    const collapseBoundaryIndex = hasFinalAssistant && !collapseTrailingIntermediate
-      ? finalAssistantIndex
-      : turnUnits.length;
-    if (collapseBoundaryIndex === 0) {
-      result.push(...turnUnits);
-      turnUnits = [];
-      return;
-    }
-
-    const isIntermediateUnit = (unit: RenderUnit) =>
-      unit.kind === "work_run"
-      || (hasFinalAssistant && unit.kind === "message" && unit.item.role === "assistant");
-    const intermediateUnits = turnUnits
-      .slice(0, collapseBoundaryIndex)
-      .filter(isIntermediateUnit);
-    if (intermediateUnits.length === 0) {
-      result.push(...turnUnits);
-      turnUnits = [];
-      return;
-    }
-
-    let intermediateSegment: RenderUnit[] = [];
-    const flushIntermediateSegment = () => {
-      if (intermediateSegment.length === 0) return;
-      const firstKey = renderUnitKey(intermediateSegment[0]);
-      result.push({
-        kind: "intermediate_results",
-        key: `intermediate-results-${firstKey}`,
-        units: intermediateSegment,
-      });
-      intermediateSegment = [];
-    };
-
-    for (let index = 0; index < turnUnits.length; index += 1) {
-      const unit = turnUnits[index];
-      const isIntermediate = index < collapseBoundaryIndex && isIntermediateUnit(unit);
-      if (isIntermediate) {
-        intermediateSegment.push(unit);
-        continue;
-      }
-      flushIntermediateSegment();
-      result.push(unit);
-    }
-    flushIntermediateSegment();
-    turnUnits = [];
-  };
-
-  for (const unit of units) {
-    if (unit.kind === "message" && unit.item.role === "user") {
-      flushTurn();
-    } else if (startsBackgroundWakeTurn(unit, turnUnits.at(-1))) {
-      // An idle auto-wake from a finished background task starts a new turn:
-      // keep the previous final answer visible.
-      flushTurn();
-    }
-    turnUnits.push(unit);
-  }
-  flushTurn();
-  return result;
+/** Identity of a message on screen; saving a live message changes its `itemId`. */
+export function messageKey(item: TimelineMessageItem): string {
+  return item.renderId ?? item.itemId;
 }
 
 export function renderUnitKey(unit: RenderUnit): string {
-  return unit.kind === "message" ? unit.item.itemId : unit.key;
-}
-
-export const ACTIVE_WORK_RUN_PLACEHOLDER_KEY = "work-active-placeholder";
-
-export function shouldUseActivePlaceholderKey(unit: Extract<RenderUnit, { kind: "work_run" }>) {
-  return !unit.key.startsWith("work-after-");
+  return unit.kind === "message" ? messageKey(unit.item) : unit.key;
 }

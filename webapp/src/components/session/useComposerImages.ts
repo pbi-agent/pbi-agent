@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type PendingImage = {
+export type PendingImage = {
   id: string;
   file: File;
   previewUrl: string;
@@ -45,43 +45,40 @@ export function useComposerImages(
   const pendingImagesRef = useRef<PendingImage[]>([]);
 
   const appendFiles = useCallback(
-    (files: File[], source: PendingImage["source"]) => {
-      if (!supportsImageInputs) {
+    /** Returns the ids of the files that were added. */
+    (files: File[], source: PendingImage["source"]): string[] => {
+      if (source === "clipboard" && !supportsImageInputs) {
         setAttachmentMessage("The current provider does not support image inputs.");
-        return;
+        return [];
       }
 
-      const nextFiles = files.filter(isSupportedImageFile);
+      const nextFiles = source === "picker" ? files : files.filter(isSupportedImageFile);
       if (nextFiles.length === 0) {
         setAttachmentMessage(
           "Only PNG, JPEG, WEBP, HEIC, and HEIF images are supported.",
         );
-        return;
+        return [];
       }
 
-      setPendingImages((current) => {
-        const seen = new Set(current.map((item) => imageFingerprint(item.file)));
-        const additions = nextFiles
-          .filter((file) => {
-            const fingerprint = imageFingerprint(file);
-            if (seen.has(fingerprint)) {
-              return false;
-            }
-            seen.add(fingerprint);
-            return true;
-          })
-          .map((file) => ({
-            id: `${source}-${crypto.randomUUID()}`,
-            file,
-            previewUrl: URL.createObjectURL(file),
-            source,
-          }));
-        if (additions.length === 0) {
-          return current;
-        }
-        return [...current, ...additions];
-      });
+      const seen = new Set(pendingImagesRef.current.map((item) => imageFingerprint(item.file)));
+      const additions = nextFiles
+        .filter((file) => {
+          const fingerprint = imageFingerprint(file);
+          if (seen.has(fingerprint)) {
+            return false;
+          }
+          seen.add(fingerprint);
+          return true;
+        })
+        .map((file) => ({
+          id: `${source}-${crypto.randomUUID()}`,
+          file,
+          previewUrl: isSupportedImageFile(file) ? URL.createObjectURL(file) : "",
+          source,
+        }));
+      setPendingImages((current) => [...current, ...additions]);
       setAttachmentMessage(null);
+      return additions.map((item) => item.id);
     },
     [supportsImageInputs, setAttachmentMessage],
   );
@@ -93,7 +90,7 @@ export function useComposerImages(
   useEffect(() => {
     return () => {
       for (const image of pendingImagesRef.current) {
-        URL.revokeObjectURL(image.previewUrl);
+        if (image.previewUrl) URL.revokeObjectURL(image.previewUrl);
       }
     };
   }, []);
@@ -102,24 +99,29 @@ export function useComposerImages(
     setPreviewIndex(null);
     setPendingImages((current) => {
       for (const image of current) {
-        URL.revokeObjectURL(image.previewUrl);
+        if (image.previewUrl) URL.revokeObjectURL(image.previewUrl);
       }
       return [];
     });
   }, []);
 
+  const removePendingImages = useCallback((imageIds: string[]) => {
+    setPendingImages((current) => {
+      const removed = current.filter((image) => imageIds.includes(image.id));
+      if (removed.length === 0) return current;
+      for (const image of removed) {
+        if (image.previewUrl) URL.revokeObjectURL(image.previewUrl);
+      }
+      return current.filter((image) => !imageIds.includes(image.id));
+    });
+  }, []);
+
   const removePendingImage = useCallback((imageId: string) => {
     textareaRef.current?.focus();
-    setPendingImages((current) => {
-      const target = current.find((image) => image.id === imageId);
-      if (target) {
-        URL.revokeObjectURL(target.previewUrl);
-      }
-      return current.filter((image) => image.id !== imageId);
-    });
-  }, [textareaRef]);
+    removePendingImages([imageId]);
+  }, [removePendingImages, textareaRef]);
 
   return {
-    pendingImages, previewIndex, setPreviewIndex, appendFiles, clearPendingImages, removePendingImage,
+    pendingImages, previewIndex, setPreviewIndex, appendFiles, clearPendingImages, removePendingImage, removePendingImages,
   };
 }

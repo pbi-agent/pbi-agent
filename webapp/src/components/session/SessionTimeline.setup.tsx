@@ -1,5 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, vi } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { beforeEach, vi } from "vitest";
+import { renderWithProviders } from "../../test/render";
+import type { TimelineItem, TimelineMessageItem, ToolCallMetadata } from "../../types";
 import { SessionTimeline } from "./SessionTimeline";
 
 const navigateMock = vi.hoisted(() => vi.fn());
@@ -12,69 +15,97 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
+export { navigateMock };
+
+export function render(...args: Parameters<typeof renderWithProviders>) {
+  return renderWithProviders(...args);
+}
+
 // The test DOM does not perform layout or deliver ResizeObserver entries.
 export function observeTranscriptResize() {
-  const callbacks = new Map<Element, () => void>();
+  const observers = new Map<Element, (() => void)[]>();
   vi.stubGlobal("ResizeObserver", class extends ResizeObserver {
     constructor(private callback: ResizeObserverCallback) {
       super(callback);
     }
     override observe(target: Element) {
-      callbacks.set(target, () => this.callback([], this));
+      observers.set(target, [...observers.get(target) ?? [], () => this.callback([], this)]);
     }
   });
-  return () => callbacks.get(screen.getByRole("log"))!();
+  return () => observers.get(screen.getByRole("log"))!.forEach((notify) => notify());
 }
 
-export function openWorking(index = 0, expandInner = true) {
-  const workingButton = screen.getAllByRole("button", { name: /Working/ })[index];
-  fireEvent.click(workingButton);
-  if (expandInner) {
-    for (const groupButton of screen.queryAllByRole("button", { name: /^Thinking$/i })) {
-      fireEvent.click(groupButton);
-    }
-    for (const toolButton of screen.queryAllByRole("button").filter((button) =>
-      button.getAttribute("data-working-trigger") === "tool",
-    )) {
-      fireEvent.click(toolButton);
-    }
-  }
-  return workingButton;
+/** Timestamps some seconds into a session, for items that start and end there. */
+export function during(start: number, end = start) {
+  const at = (seconds: number) => new Date(Date.UTC(2026, 4, 14, 10) + seconds * 1000).toISOString();
+  return { createdAt: at(start), updatedAt: at(end) };
 }
 
-export function renderLiveTools() {
-  const view = (count: number) => (
+export function prompt(content: string, extra: Partial<TimelineMessageItem> = {}): TimelineMessageItem {
+  return { kind: "message", role: "user", itemId: content, content, markdown: false, ...extra };
+}
+
+export function reply(content: string, extra: Partial<TimelineMessageItem> = {}): TimelineMessageItem {
+  return { kind: "message", role: "assistant", itemId: content, content, markdown: true, ...extra };
+}
+
+export function thought(content: string, extra: { subAgentId?: string } & Partial<ReturnType<typeof during>> = {}): TimelineItem {
+  return { kind: "thinking", itemId: content, title: "Thinking", content, ...extra };
+}
+
+/** One call in a group of its own, named after its command. */
+export function shell(
+  command: string,
+  metadata: ToolCallMetadata = {},
+  extra: { subAgentId?: string } & Partial<ReturnType<typeof during>> = {},
+): TimelineItem {
+  return {
+    kind: "tool_group", itemId: command, label: "shell", status: metadata.status === "running" ? "running" : "completed",
+    items: [{ text: command, metadata: { tool_name: "shell", command, ...metadata } }],
+    ...extra,
+  };
+}
+
+/** Props of a session that is working. */
+export const WORKING = { processing: { active: true, phase: "tool_execution", message: null } } as const;
+
+export function timeline(items: TimelineItem[], props: Partial<ComponentProps<typeof SessionTimeline>> = {}) {
+  return (
     <SessionTimeline
-      items={[{
-        kind: "tool_group", itemId: "tools", label: "Tools", status: "running",
-        items: Array.from({ length: count }, (_, index) => ({
-          text: `file ${index}`, metadata: { tool_name: "read_media", path: `file-${index}.txt` },
-        })),
-      }]}
-      subAgents={{}} connection="connected" waitMessage={null}
-      processing={{ active: true, phase: "tool_execution", message: null }} itemsVersion={count}
+      items={items}
+      itemsVersion={JSON.stringify(items)}
+      subAgents={{}}
+      connection="connected"
+      waitMessage={null}
+      processing={null}
+      {...props}
     />
   );
-  const { container, rerender } = render(view(7));
-  openWorking(0, false);
-  const panel = container.querySelector<HTMLElement>("[data-working-items]")!;
-  const viewport = container.querySelector<HTMLElement>("[data-session-scroll-area]")!;
-  let height = 252;
-  let top = 76;
-  Object.defineProperties(panel, {
-    clientHeight: { value: 176 }, scrollHeight: { get: () => height },
-    scrollTop: { get: () => top, set: (value: number) => { top = Math.min(value, height - 176); } },
-  });
-  function append(count: number) {
-    height = count * 36;
-    rerender(view(count));
-  }
-  append(8);
-  expect(panel.scrollTop).toBe(112);
-  return { panel, viewport, append };
 }
 
-export { navigateMock };
+/** The line that stays with a turn from start to end. */
+export function activity(turn = -1): HTMLElement {
+  const line = [...document.querySelectorAll<HTMLElement>('[data-timeline-entry="activity"]')].at(turn);
+  if (!line) throw new Error("Expected a turn with an activity line");
+  return line;
+}
+
+/** Opens or folds the steps of a turn. */
+export function toggleSteps(turn = -1): HTMLElement {
+  const line = activity(turn).querySelector("button");
+  if (!line) throw new Error("Expected a turn with steps");
+  fireEvent.click(line);
+  return line;
+}
+
+export function stepTriggers(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>("[data-step-trigger]")];
+}
+
+/** The visible steps by what they did, without status and tool name. */
+export function stepTexts(): string[] {
+  return stepTriggers().map((step) => step.querySelector("span.truncate > span:last-child")?.textContent ?? "");
+}
 
 export function setupSessionTimeline() {
   beforeEach(() => {

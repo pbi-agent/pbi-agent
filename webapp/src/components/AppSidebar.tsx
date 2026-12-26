@@ -4,16 +4,14 @@ import {
   MessageSquareDotIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
-  PlusIcon,
   SettingsIcon,
   SquareKanbanIcon,
 } from "lucide-react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useLastOpenedSessionPath } from "../hooks/useLastOpenedSession";
 import { useSettingsDialog } from "../hooks/useSettingsDialog";
-import { useSidebarPeekDismiss, useSidebarStore } from "../hooks/useSidebar";
+import { useSidebarCover, useSidebarPeekDismiss, useSidebarStore } from "../hooks/useSidebar";
 import { AppSessionsContextPanel } from "./AppSessionsContextPanel";
-import { NEW_SESSION_SHORTCUT } from "./session/newSessionShortcut";
 import { WorkspaceBadge } from "./WorkspaceBadge";
 import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
@@ -21,11 +19,10 @@ import { Separator } from "./ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { cn } from "../lib/utils";
 
-function navItemClassName(collapsed: boolean, isActive: boolean) {
+function navItemClassName(isActive: boolean) {
   return cn(
-    "group/nav flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-    collapsed ? "size-10 shrink-0 justify-center" : "min-h-9 w-full justify-start px-3 py-2",
-    isActive && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
+    "group/nav flex min-h-9 w-full items-center justify-start gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+    isActive && "bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary",
   );
 }
 
@@ -90,12 +87,13 @@ export type AppSidebarLayoutProps = {
 
 /**
  * Top-level shell layout: persistent collapsible sidebar + main content area.
- * Used by every primary route (sessions, board, dashboard) so navigation and
- * collapse state stay consistent.
+ * Mounted once around every primary route (sessions, board, dashboard), so it
+ * keeps its state and animations while navigating.
  */
 export function AppSidebarLayout({ children, contextPanel }: AppSidebarLayoutProps) {
   const isOpen = useSidebarStore((state) => state.isOpen);
   const close = useSidebarStore((state) => state.close);
+  const isCovered = useSidebarCover(useLocation().key);
 
   function handleMainClick() {
     if (isOpen) close();
@@ -107,15 +105,17 @@ export function AppSidebarLayout({ children, contextPanel }: AppSidebarLayoutPro
       data-sidebar-state={isOpen ? "open" : "collapsed"}
     >
       <AppSidebar contextPanel={contextPanel} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" onClick={handleMainClick}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" inert={isCovered} onClick={handleMainClick}>
         {children}
       </div>
     </div>
   );
 }
 
-const EXPANDED_WIDTH = "w-70 max-md:w-4/5";
+const EXPANDED_WIDTH = "w-(--sidebar-width)";
 const COLLAPSED_WIDTH = "w-12";
+/** Shared, so the sidebar edge, page content and header parts move as one. */
+const SIDEBAR_MOTION = "transition-all duration-300 ease-out motion-reduce:transition-none";
 
 function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
   const isOpen = useSidebarStore((state) => state.isOpen);
@@ -126,10 +126,10 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
   const resolvedContext = contextPanel ?? <AppSessionsContextPanel />;
   return (
     <>
-      {/* Reserves the layout space, so peeking never shifts the page content. */}
+      {/* Only a pinned sidebar takes layout space, unless it covers the page; peeking never shifts the page content. */}
       <div
         aria-hidden="true"
-        className={cn("shrink-0 transition-all", isOpen ? EXPANDED_WIDTH : COLLAPSED_WIDTH)}
+        className={cn("shrink-0", SIDEBAR_MOTION, isOpen ? cn(EXPANDED_WIDTH, "max-sm:w-0") : "w-0")}
       />
       {/* Final open area: a fast pointer can outrun the opening animation. */}
       <div
@@ -142,24 +142,30 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
         id="app-sidebar"
         data-state={isOpen ? "open" : isPeeking ? "peek" : "collapsed"}
         className={cn(
-          "absolute inset-y-0 left-0 z-40 flex min-h-0 flex-col overflow-hidden border-r border-border bg-sidebar text-sidebar-foreground transition-all",
-          isExpanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
+          "absolute inset-y-0 left-0 z-40 overflow-hidden border-r text-sidebar-foreground",
+          SIDEBAR_MOTION,
+          isExpanded
+            ? cn(EXPANDED_WIDTH, "border-border bg-sidebar")
+            : cn(COLLAPSED_WIDTH, "pointer-events-none border-transparent"),
           isPeeking && "shadow-lg",
         )}
         aria-label="Application sidebar"
       >
-        <AppSidebarHead />
-        {!isExpanded ? <CollapsedNewSessionButton /> : null}
-        <AppSidebarNav collapsed={!isExpanded} />
-        {isExpanded ? (
-          <>
-            <Separator className="mx-3 w-auto shrink-0" />
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{resolvedContext}</div>
-          </>
-        ) : (
-          <div className="flex-1" aria-hidden="true" />
-        )}
-        <AppSidebarFooter collapsed={!isExpanded} />
+        {/* Already at its final width: the growing sidebar uncovers it without reflow. */}
+        <div className={cn("flex h-full min-h-0 flex-col", EXPANDED_WIDTH)}>
+          <AppSidebarHead />
+          {/* Collapsed, only the expand button remains, floating over the page. */}
+          {isExpanded ? (
+            <>
+              <AppSidebarNav />
+              <Separator className="mx-3 w-auto shrink-0" />
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{resolvedContext}</div>
+              <div className="flex shrink-0 items-center gap-2 p-3">
+                <SettingsButton />
+              </div>
+            </>
+          ) : null}
+        </div>
       </aside>
     </>
   );
@@ -170,120 +176,96 @@ function AppSidebarHead() {
   const isPeeking = useSidebarStore((state) => state.isPeeking);
   const peek = useSidebarStore((state) => state.peek);
   const toggle = useSidebarStore((state) => state.toggle);
+  const isExpanded = isOpen || isPeeking;
   const toggleLabel = isOpen
     ? "Collapse sidebar"
     : isPeeking ? "Keep sidebar open" : "Expand sidebar";
   return (
     <div
       data-sidebar-part="head"
-      className={cn(
-        "flex h-12 shrink-0 items-center gap-2 border-b border-border",
-        isOpen ? "px-3" : isPeeking ? "pr-3 pl-1" : "justify-center",
-      )}
+      className={cn("relative h-12 shrink-0", isExpanded && "border-b")}
     >
-      {isOpen || isPeeking ? (
+      {isExpanded ? (
         <>
-          {isOpen ? (
-            <div
-              data-sidebar-part="brand"
-              className="flex w-10 shrink-0 items-center"
-              aria-hidden="true"
-            >
-              <img
-                data-sidebar-part="brand-logo"
-                className="block size-7 shrink-0 rounded-lg object-cover"
-                src="/logo.jpg"
-                alt=""
-                draggable={false}
-              />
-            </div>
-          ) : null}
+          {/* The logo takes the place that the button leaves when the sidebar is pinned. */}
+          <div
+            data-sidebar-part="brand"
+            className={cn(
+              "absolute inset-y-0 left-3 flex items-center",
+              SIDEBAR_MOTION,
+              isOpen ? "scale-100 opacity-100" : "scale-75 opacity-0",
+            )}
+            aria-hidden="true"
+          >
+            <img
+              data-sidebar-part="brand-logo"
+              className="block size-7 shrink-0 rounded-lg object-cover"
+              src="/logo.jpg"
+              alt=""
+              draggable={false}
+            />
+          </div>
+          {/* Same place while peeking and pinned; the button slides behind it. */}
           <div
             data-sidebar-part="workspace-slot"
-            className="flex min-w-0 flex-1 items-center justify-center overflow-hidden"
+            className="pointer-events-none absolute inset-y-0 inset-x-14 z-10 flex animate-in items-center justify-center overflow-hidden fade-in-0 duration-300 *:pointer-events-auto motion-reduce:animate-none"
           >
             <WorkspaceBadge tooltipSide="right" />
           </div>
         </>
       ) : null}
-      {/* During a peek there is no tooltip content to handle pointer dismissal. */}
-      <Tooltip disableHoverableContent={isPeeking}>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            // While peeking, stay under the pointer so a click still pins the sidebar.
-            className={cn("group/nav size-10 shrink-0", isPeeking && "order-first")}
-            onPointerMove={(event) => {
-              if (!isOpen && !isPeeking && event.pointerType !== "touch") peek();
-            }}
-            onClick={toggle}
-            aria-label={toggleLabel}
-            aria-expanded={isOpen || isPeeking}
-            aria-controls="app-sidebar"
-          >
-            {isOpen ? (
-              <SidebarCollapseIcon aria-hidden="true" />
-            ) : (
-              <SidebarExpandIcon aria-hidden="true" />
+      {/* Moves only once pinned: while peeking it stays under the pointer for the click. */}
+      <div className="pointer-events-none absolute top-1 right-3 left-1">
+        {/* One animated property: two can drift apart on a busy frame. */}
+        <div className={cn("flex justify-end", SIDEBAR_MOTION, isOpen ? "w-full" : "w-10")}>
+          {/* During a peek there is no tooltip content to handle pointer dismissal. */}
+          <Tooltip disableHoverableContent={isPeeking}>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="group/nav pointer-events-auto size-10"
+                onPointerMove={(event) => {
+                  if (!isOpen && !isPeeking && event.pointerType !== "touch") peek();
+                }}
+                onClick={toggle}
+                aria-label={toggleLabel}
+                aria-expanded={isExpanded}
+                aria-controls="app-sidebar"
+              >
+                {isOpen ? (
+                  <SidebarCollapseIcon aria-hidden="true" />
+                ) : (
+                  <SidebarExpandIcon aria-hidden="true" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            {/* While peeking, the tooltip would cover the sidebar's own content. */}
+            {isPeeking ? null : (
+              <TooltipContent side="right">
+                <span>{toggleLabel}</span>
+                <Kbd>{TOGGLE_SHORTCUT_HINT}</Kbd>
+              </TooltipContent>
             )}
-          </Button>
-        </TooltipTrigger>
-        {/* While peeking, the tooltip would cover the sidebar's own content. */}
-        {isPeeking ? null : (
-          <TooltipContent side="right">
-            <span>{toggleLabel}</span>
-            <Kbd>{TOGGLE_SHORTCUT_HINT}</Kbd>
-          </TooltipContent>
-        )}
-      </Tooltip>
+          </Tooltip>
+        </div>
+      </div>
     </div>
   );
 }
 
-/** Keeps "New session" reachable while the session list, and its own button, is hidden. */
-function CollapsedNewSessionButton() {
-  const navigate = useNavigate();
-  return (
-    <div className="flex shrink-0 justify-center pt-2">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => void navigate("/sessions")}
-            aria-label="New session"
-            aria-keyshortcuts={NEW_SESSION_SHORTCUT}
-          >
-            <PlusIcon aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          <span>New session</span>
-          <Kbd>{NEW_SESSION_SHORTCUT}</Kbd>
-        </TooltipContent>
-      </Tooltip>
-    </div>
-  );
-}
-
-function AppSidebarNav({ collapsed }: { collapsed: boolean }) {
+function AppSidebarNav() {
   const lastOpenedSessionPath = useLastOpenedSessionPath();
   return (
     <nav
-      className={cn(
-        "flex shrink-0 flex-col gap-px",
-        collapsed ? "items-center py-2" : "px-3 pt-3 pb-2",
-      )}
+      className="flex shrink-0 flex-col gap-px px-3 pt-3 pb-2"
       aria-label="Primary navigation"
     >
       {appNavItems.map((item) => (
         <SidebarNavLink
           key={item.to}
           item={item}
-          collapsed={collapsed}
           targetPath={item.to === "/sessions" ? lastOpenedSessionPath : item.to}
         />
       ))}
@@ -291,96 +273,40 @@ function AppSidebarNav({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function SidebarNavLink({
-  item,
-  collapsed,
-  targetPath,
-}: {
-  item: NavItem;
-  collapsed: boolean;
-  targetPath: string;
-}) {
+function SidebarNavLink({ item, targetPath }: { item: NavItem; targetPath: string }) {
   const Icon = item.icon;
   const { pathname } = useLocation();
   const isActive = isNavItemActive(pathname, item.to);
-  const link = (
+  const open = useSidebarStore((state) => state.open);
+  return (
     <NavLink
       to={targetPath}
-      data-collapsed={collapsed || undefined}
+      onClick={(event) => {
+        // Pins a peeking sidebar, unless the link opens in a new tab or window.
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) open();
+      }}
       data-active={isActive || undefined}
-      className={navItemClassName(collapsed, isActive)}
-      aria-label={collapsed ? item.label : undefined}
+      className={navItemClassName(isActive)}
     >
       <Icon aria-hidden="true" />
-      {!collapsed && <span>{item.label}</span>}
+      <span>{item.label}</span>
     </NavLink>
   );
-
-  if (!collapsed) return link;
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{item.label}</TooltipContent>
-    </Tooltip>
-  );
 }
 
-function AppSidebarFooter({ collapsed }: { collapsed: boolean }) {
-  return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center gap-2",
-        collapsed ? "flex-col py-3" : "p-3",
-      )}
-    >
-      <SettingsButton collapsed={collapsed} />
-    </div>
-  );
-}
-
-function SettingsButton({ collapsed }: { collapsed: boolean }) {
+function SettingsButton() {
   const { openSettings } = useSettingsDialog();
-  const restoringFocus = useRef(false);
-  const button = (
+  return (
     <button
       type="button"
-      data-collapsed={collapsed || undefined}
-      className={navItemClassName(collapsed, false)}
-      onClick={(event) => {
-        restoringFocus.current = collapsed && document.activeElement === event.currentTarget;
-        openSettings();
-      }}
+      className={navItemClassName(false)}
+      onClick={openSettings}
       aria-label="Settings"
       aria-keyshortcuts="Control+, Meta+,"
     >
       <SidebarSettingsIcon aria-hidden="true" />
-      {!collapsed && (
-        <>
-          <span className="mr-auto">Settings</span>
-          <Kbd>{SETTINGS_SHORTCUT_HINT}</Kbd>
-        </>
-      )}
+      <span className="mr-auto">Settings</span>
+      <Kbd>{SETTINGS_SHORTCUT_HINT}</Kbd>
     </button>
-  );
-
-  if (!collapsed) return button;
-
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        asChild
-        onFocus={(event) => {
-          // AppShell returns focus on close; skip only Radix's automatic opening.
-          if (restoringFocus.current) {
-            restoringFocus.current = false;
-            event.preventDefault();
-          }
-        }}
-      >
-        {button}
-      </TooltipTrigger>
-      <TooltipContent side="right">Settings <Kbd>{SETTINGS_SHORTCUT_HINT}</Kbd></TooltipContent>
-    </Tooltip>
   );
 }

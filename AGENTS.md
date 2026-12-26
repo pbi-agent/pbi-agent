@@ -8,8 +8,15 @@
 - Stop after local changes. Commit, push, merge or open PRs only on explicit request. GitHub: `gh`, not `curl`.
 - Use relative paths from workspace root and `python3`. Respect workspace boundaries: `shell` has host permissions, no sandbox.
 - Explain approach before non-trivial edits. Report changed files, checks (including skips and failures), risks and next steps.
-- Reset `TODO.md` on first task per session. Then append or update; retain earlier items.
-  Use `- [ ]` pending, `- [>]` in progress, `- [x]` done, `- [!]` blocked, `- [-]` dropped.
+
+## Task tracking (`TODO.md`)
+
+- Reset on session’s first task. Then append or update; retain earlier items.
+- Before work, list ordered steps: action + independently verifiable outcome. Single item only for atomic tasks.
+- Split by deliverable or behavior, not command or “Implement feature”. Separate investigation, implementation, tests and verification where applicable.
+- Mark `- [>]` at start, `- [x]` immediately after verification, before next step. Never batch updates.
+- Add new steps as `- [ ]` pending. Explain blocked `- [!]` or dropped `- [-]` steps. Reopen if checks uncover work.
+- Before replying, reconcile checklist with results, including failed or skipped checks.
 
 ## Memory
 

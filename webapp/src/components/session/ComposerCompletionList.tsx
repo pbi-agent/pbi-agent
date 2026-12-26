@@ -5,7 +5,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 
 export const COMPLETIONS_PANEL_CLASS =
-  "absolute inset-x-3 bottom-full md:inset-x-8 z-30 mb-2 flex max-h-96 min-h-11 flex-col gap-px overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg";
+  "absolute inset-x-0 bottom-full z-30 mb-2 flex max-h-96 min-h-11 flex-col gap-px overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg";
 
 function slashCommandKindLabel(kind: SlashCommandItem["kind"]): string {
   switch (kind) {

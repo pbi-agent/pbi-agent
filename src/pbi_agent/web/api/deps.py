@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Any, cast
 
 from fastapi import Depends, Header, Query, Request
 from fastapi import Path as FastAPIPath
 from pydantic import BaseModel, StringConstraints
 
+from pbi_agent.web.api.errors import not_found
 from pbi_agent.web.session_manager import WebSessionManager
 
 NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -48,6 +51,34 @@ def get_session_manager(request: Request) -> WebSessionManager:
 
 
 SessionManagerDep = Annotated[WebSessionManager, Depends(get_session_manager)]
+
+
+@dataclass(frozen=True, slots=True)
+class WorkspaceFolder:
+    """The authorized root selected by the folder query parameter."""
+
+    root: Path
+
+
+def get_workspace_folder(
+    manager: SessionManagerDep,
+    folder: Annotated[
+        str | None,
+        Query(
+            max_length=4096,
+            description="The workspace, or the worktree of one of its sessions.",
+        ),
+    ] = None,
+) -> WorkspaceFolder:
+    try:
+        return WorkspaceFolder(manager.workspace_folder(folder))
+    except KeyError as exc:
+        raise not_found("This folder is not part of the workspace.") from exc
+    except FileNotFoundError as exc:
+        raise not_found(str(exc)) from exc
+
+
+WorkspaceFolderDep = Annotated[WorkspaceFolder, Depends(get_workspace_folder)]
 
 
 def model_from_payload[T: BaseModel](model_type: type[T], payload: Any) -> T:

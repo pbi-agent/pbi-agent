@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/render";
 import { commandDiagnostics } from "./parseCommandDiagnostics";
 import { ToolResult } from "./ToolResult";
-import { WorkspaceChanges } from "./WorkspaceChanges";
 import { OpenWorkspaceFileLinkContext } from "./workspaceFileLinks";
 import { SessionTimeline } from "./SessionTimeline";
 import { evidenceByAnswer } from "./turnEvidence";
@@ -56,18 +55,6 @@ it("recognizes TypeScript, JS, Ruff and ESLint locations", () => {
   const output = "src/app.ts(8,3): error TS123\n at run (/repo/index.js:2:1)\n --> pkg/tool.py:8:12\n/repo/page.tsx\n 4:8 error bad";
   expect(commandDiagnostics(output, ".", true, "/repo").frames.map(f => f.label))
     .toEqual(["src/app.ts:8", "index.js:2", "pkg/tool.py:8", "page.tsx:4"]);
-});
-
-it("opens a selected change by full path, even with repeated filenames", async () => {
-  const user = userEvent.setup();
-  const onReview = vi.fn();
-  render(<WorkspaceChanges files={[
-    { path: "a/main.ts", kind: "file", git_status: "M" },
-    { path: "b/main.ts", kind: "file", git_status: "D" },
-  ]} onReview={onReview} />);
-  await user.click(screen.getByText(/Workspace changes/));
-  await user.click(screen.getByRole("button", { name: "Deleted b/main.ts" }));
-  expect(onReview).toHaveBeenCalledWith("b/main.ts");
 });
 
 const items: TimelineItem[] = [

@@ -307,7 +307,7 @@ function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean 
         data-slot="trace-span"
         data-span-type={span.type}
         data-root={isRoot ? "" : undefined}
-        className="min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-colors duration-200 animate-in fade-in slide-in-from-bottom-1 hover:border-border hover:bg-muted/50 motion-reduce:animate-none data-root:border-trace-bar/60"
+        className="min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-colors duration-200 animate-in fade-in slide-in-from-bottom-1 hover:border-border hover:bg-hover/60 motion-reduce:animate-none data-root:border-trace-bar/60"
       >
         <div className="flex items-center gap-1 pr-4 pl-2">
           {hasChildren ? (

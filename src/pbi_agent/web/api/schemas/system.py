@@ -41,8 +41,11 @@ class AgentMentionSuggestionItemModel(AgentMentionItemModel):
     kind: Literal["agent"]
 
 
+GitStatus = Literal["M", "A", "D", "R", "U", "?"]
+
+
 class WorkspaceFileTreeItemModel(FileMentionItemModel):
-    git_status: Literal["M", "A", "D", "R", "U", "?"] | None = None
+    git_status: GitStatus | None = None
 
 
 ScanStatus = Literal["idle", "scanning", "ready", "failed"]
@@ -101,6 +104,7 @@ DiffError = Literal[
     "not_git_repository",
     "not_found",
     "binary",
+    "too_large",
     "outside_workspace",
     "git_failed",
 ]
@@ -117,7 +121,23 @@ class WorkspaceFilePreviewResponse(BaseModel):
 class WorkspaceFileDiffResponse(BaseModel):
     path: str
     diff: str | None = None
+    complete: bool = False
     error: DiffError | None = None
+
+
+class WorkspaceFileChangeModel(BaseModel):
+    path: str
+    status: GitStatus
+    version: str
+    old_path: str | None = None
+    additions: int | None = None
+    deletions: int | None = None
+    # Why a new file is better left out of a commit.
+    caution: Literal["secret", "large"] | None = None
+
+
+class WorkspaceFileChangesResponse(BaseModel):
+    files: list[WorkspaceFileChangeModel]
 
 
 class SlashCommandItemModel(BaseModel):
@@ -159,6 +179,7 @@ class ExpandInputResponse(BaseModel):
 class SessionRecordModel(BaseModel):
     session_id: str
     directory: str
+    worktree_path: str | None = None
     provider: str
     provider_id: str | None
     model: str
@@ -377,9 +398,30 @@ class SessionsResponse(BaseModel):
     sessions: list[SessionRecordModel]
 
 
+class SessionPlaceRequest(BaseModel):
+    # A worktree that exists already. Without it, a new one is made.
+    path: str | None = Field(default=None, max_length=4096)
+    # The branch that a new one starts from, instead of where the workspace is.
+    base: str = Field(default="", max_length=250)
+
+
 class CreateSessionRequest(BaseModel):
     title: str = ""
     profile_id: str | None = None
+    # A folder of its own for this session. Without it, the workspace is used.
+    worktree: SessionPlaceRequest | None = None
+
+
+class SessionWorktreeModel(BaseModel):
+    exists: bool
+    branch: str | None
+    changed_files: int
+    # Commits that are on no branch. The worktree stays because of them.
+    loose_commits: int = 0
+
+
+class SessionWorktreeResponse(BaseModel):
+    worktree: SessionWorktreeModel | None
 
 
 class UpdateSessionRequest(BaseModel):
@@ -408,6 +450,7 @@ class LiveSessionInputRequest(BaseModel):
     text: str = ""
     file_paths: list[str] = Field(default_factory=list)
     image_paths: list[str] = Field(default_factory=list)
+    file_upload_ids: list[str] = Field(default_factory=list)
     image_upload_ids: list[str] = Field(default_factory=list)
     profile_id: str | None = None
     interactive_mode: bool = False
@@ -445,6 +488,10 @@ class PromptEnhancementResponse(BaseModel):
     session: SessionRecordModel | None = None
 
 
+class SessionFileUploadResponse(BaseModel):
+    file_upload_ids: list[str]
+
+
 class SessionImageUploadResponse(BaseModel):
     uploads: list[ImageAttachmentModel]
 
@@ -462,6 +509,7 @@ class HistoryItemModel(BaseModel):
     role: str
     content: str
     file_paths: list[str] = Field(default_factory=list)
+    file_attachments: list[ImageAttachmentModel] = Field(default_factory=list)
     image_attachments: list[ImageAttachmentModel] = Field(default_factory=list)
     markdown: bool
     historical: bool

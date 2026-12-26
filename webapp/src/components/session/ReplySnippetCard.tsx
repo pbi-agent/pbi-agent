@@ -1,6 +1,27 @@
-import type { JSX } from "react";
+import { useContext, type JSX } from "react";
 import { MessageSquareQuoteIcon } from "lucide-react";
+import { formatLocation, parseCodeQuote, type CodeQuote } from "@/lib/codeQuote";
 import { Attachment, AttachmentRemove } from "../ui/attachment";
+import { OpenWorkspaceFileLinkContext } from "./workspaceFileLinks";
+
+/** File and lines of a comment. It leads back to them. */
+function QuoteLocation({ quote }: { quote: CodeQuote }) {
+  const open = useContext(OpenWorkspaceFileLinkContext);
+  const location = formatLocation(quote);
+  const label = <span dir="rtl" className="block truncate"><bdi dir="ltr">{location}</bdi></span>;
+  if (!open) return <span className="min-w-0">{label}</span>;
+  const { path, lines } = quote;
+  return (
+    <button
+      type="button"
+      title={location}
+      className="min-w-0 cursor-pointer rounded-sm text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={() => open(formatLocation({ path: path.split("/").map(encodeURIComponent).join("/"), lines }))}
+    >
+      {label}
+    </button>
+  );
+}
 
 export function ReplySnippetCard({
   quote,
@@ -11,16 +32,21 @@ export function ReplySnippetCard({
   comment: string;
   onRemove?: () => void;
 }): JSX.Element {
+  const code = parseCodeQuote(quote);
   return (
     <Attachment layout="stack" data-testid="reply-snippet-card">
-      <div className="flex min-h-5 items-center gap-1 text-xs text-muted-foreground">
-        <MessageSquareQuoteIcon aria-hidden="true" className="size-3.5" />
-        <span className="font-medium">Reply</span>
+      <div className="flex min-h-5 min-w-0 items-center gap-1 text-xs text-muted-foreground">
+        <MessageSquareQuoteIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        {code ? <QuoteLocation quote={code} /> : <span className="font-medium">Reply</span>}
         {onRemove ? (
           <AttachmentRemove className="ml-auto" label="Remove reply snippet" onRemove={onRemove} />
         ) : null}
       </div>
-      <blockquote className="m-0 line-clamp-4 border-l-2 border-border pl-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">{quote}</blockquote>
+      {code ? (
+        <pre className="m-0 line-clamp-4 border-l-2 border-border pl-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">{code.text}</pre>
+      ) : (
+        <blockquote className="m-0 line-clamp-4 border-l-2 border-border pl-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">{quote}</blockquote>
+      )}
       <p className="m-0 text-sm wrap-anywhere whitespace-pre-wrap">{comment}</p>
     </Attachment>
   );

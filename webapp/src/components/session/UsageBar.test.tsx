@@ -46,7 +46,7 @@ describe("UsageBar", () => {
       />,
     );
     const button = screen.getByRole("button", { name: /8% context/ });
-    expect(button).toHaveTextContent("8% context");
+    expect(button).toHaveTextContent(/^8%$/);
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     await user.hover(button);
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
@@ -54,7 +54,6 @@ describe("UsageBar", () => {
     const progress = await screen.findByRole("progressbar", { name: "Context used" });
     expect(progress).toHaveAttribute("aria-valuenow", "8");
     expect(screen.getByText("10.7k / 128k")).toBeInTheDocument();
-    expect(button).toHaveClass("rounded-full");
     expect(progress).toHaveClass("h-2");
     expect(progress.closest('[role="menu"]')).not.toBeNull();
     expect(screen.queryByText("Runs")).not.toBeInTheDocument();
@@ -85,17 +84,17 @@ describe("UsageBar", () => {
       <UsageBar compactThreshold={1000} usage={makeUsage({ context_tokens })} />
     );
     const { rerender } = renderWithProviders(bar(590));
-    const button = screen.getByRole("button");
-    expect(button).toHaveClass("text-(--color-success)");
-    for (const [used, color] of [
-      [600, "text-(--color-warning)"],
-      [840, "text-(--color-warning)"],
-      [850, "text-destructive"],
-      [1250, "text-destructive"],
-      [100, "text-(--color-success)"],
+    const meter = screen.getByRole("button").querySelector('[data-slot="cell-meter"]');
+    expect(meter).toHaveAttribute("data-tone", "success");
+    for (const [used, tone] of [
+      [600, "warning"],
+      [840, "warning"],
+      [850, "danger"],
+      [1250, "danger"],
+      [100, "success"],
     ] as const) {
       rerender(bar(used));
-      expect(button).toHaveClass(color);
+      expect(meter).toHaveAttribute("data-tone", tone);
     }
   });
 
@@ -105,7 +104,7 @@ describe("UsageBar", () => {
       <RunHistory sessionId={null} compactThreshold={1000} usage={makeUsage({ context_tokens: 1250 })} />,
     );
     await user.tab();
-    expect(screen.getByRole("button")).toHaveTextContent("125% context");
+    expect(screen.getByRole("button")).toHaveTextContent(/^125%$/);
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText("1.3k / 1k")).toHaveAttribute("title", "1,250 / 1,000 tokens before compaction");
@@ -120,7 +119,7 @@ describe("UsageBar", () => {
     renderWithProviders(<RunHistory sessionId={null} compactThreshold={limit} usage={usage} />);
     const trigger = screen.getByRole("button");
     expect(trigger).toHaveTextContent(/^Context$/);
-    expect(trigger).not.toHaveClass("border-current/40");
+    expect(trigger.querySelector("[data-lit]")).toBeNull();
     await user.click(trigger);
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();

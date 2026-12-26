@@ -1,2 +1,9 @@
-- [x] Fix Dependabot Bun update failure
-- [x] Exclude background task results from composer history
+- [x] Original Chrome tab: 884/873px crosses the 880px split threshold.
+- [x] Confirmed concurrent scrollbar-stable edit in both diff scrollers.
+- [-] No duplicate implementation or regression test; concurrent work owns the fix.
+- [x] Original tab isolated overflow check: stable gutter held 873px. Frontend suite skipped (inspection only).
+- [x] Estimated validation refactor scope.
+- [x] Inspect trusted root sources and shared path callers.
+- [x] Return server-owned roots and consolidate containment guards.
+- [x] Add regression coverage for folder selection and file escapes.
+- [x] 380 web tests, Ruff, basedpyright and quality passed; API types unchanged. CodeQL unavailable locally; GitHub rerun pending.

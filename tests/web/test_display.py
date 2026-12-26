@@ -822,6 +822,7 @@ def test_web_display_rekeys_persisted_assistant_message() -> None:
                 "role": "assistant",
                 "content": "final answer",
                 "file_paths": [],
+                "file_attachments": [],
                 "image_attachments": [],
                 "markdown": True,
                 "historical": True,

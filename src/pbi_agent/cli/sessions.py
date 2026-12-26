@@ -12,7 +12,7 @@ from pbi_agent.workspace_context import current_workspace_context
 
 
 def _load_session_directory(session_id: str) -> str | None:  # pyright: ignore[reportUnusedFunction] - imported by CLI entrypoint
-    """Return the saved session's workspace path, or ``None`` after an error."""
+    """Return the folder the saved session works in, or ``None`` after an error."""
     try:
         store = SessionStore()
     except Exception as exc:
@@ -25,7 +25,7 @@ def _load_session_directory(session_id: str) -> str | None:  # pyright: ignore[r
     if session is None:
         print(f"Error: session '{session_id}' not found.", file=sys.stderr)
         return None
-    return session.project_dir
+    return session.worktree_path or session.project_dir
 
 
 def _conversation(store: SessionStore, args: argparse.Namespace) -> int:

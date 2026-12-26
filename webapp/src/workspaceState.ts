@@ -16,6 +16,8 @@ const WORKSPACE_SCOPED_QUERY_PREFIXES = [
   "file-mentions",
   "workspace-file-tree",
   "workspace-file-preview",
+  "workspace-file-changes",
+  "workspace-file-diff",
   "skill-mentions",
   "slash-commands",
   "channels",

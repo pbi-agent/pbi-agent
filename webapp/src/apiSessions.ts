@@ -4,6 +4,7 @@ import type {
   CreateSessionRequest,
   LiveSessionInputRequest,
   LiveSessionShellCommandRequest,
+  SessionWorktreeModel,
   SubmitQuestionResponseRequest,
   UpdateSessionRequest,
 } from "./api-types.generated";
@@ -11,6 +12,7 @@ import type {
   AgentMentionSearchPayload,
   ExpandedSessionInput,
   FileMentionSearchPayload,
+  WorkspaceFileChange,
   WorkspaceFileDiffPayload,
   WorkspaceFilePreviewPayload,
   WorkspaceFileTreePayload,
@@ -24,7 +26,7 @@ import type {
   SlashCommandItem,
   BackgroundTaskOutput,
 } from "./types";
-import { apiRequest, jsonBody, pathFor, queryString, requestJson } from "./apiTransport";
+import { apiRequest, inFolder, jsonBody, pathFor, queryString, requestJson } from "./apiTransport";
 
 type SessionListResponsePayload = { sessions: SessionRecord[] };
 type SessionResponsePayload = { session: SessionRecord };
@@ -101,11 +103,25 @@ export async function forkSession(
   return result.session;
 }
 
-export async function deleteSession(sessionId: string, scope?: "global"): Promise<void> {
+/** The worktree that goes away with a session, or null when there is none or others use it too. */
+export async function fetchSessionWorktree(sessionId: string, scope?: "global"): Promise<SessionWorktreeModel | null> {
+  const operation = "GET /api/sessions/{session_id}/worktree";
+  const { worktree } = await apiRequest(
+    operation,
+    `${pathFor(operation, { session_id: sessionId })}${queryString(operation, { scope })}`,
+  );
+  return worktree;
+}
+
+export async function deleteSession(
+  sessionId: string, { scope, discardFiles }: { scope?: "global"; discardFiles?: boolean } = {},
+): Promise<void> {
   await apiRequest<"DELETE /api/sessions/{session_id}">(
     "DELETE /api/sessions/{session_id}",
     pathFor("DELETE /api/sessions/{session_id}", { session_id: sessionId })
-      + queryString("DELETE /api/sessions/{session_id}", { scope }),
+      + queryString("DELETE /api/sessions/{session_id}", {
+        scope, discard_worktree_files: discardFiles || undefined,
+      }),
     { method: "DELETE" },
   );
 }
@@ -118,6 +134,7 @@ export async function fetchSessionDetail(sessionId: string): Promise<SessionDeta
 }
 
 export async function searchFileMentions(
+  folder: string | null,
   query: string,
   limit = 8,
   options?: RequestInit & { exact?: boolean; refresh?: boolean },
@@ -128,6 +145,7 @@ export async function searchFileMentions(
     limit,
     refresh: refresh || undefined,
     exact: exact || undefined,
+    folder,
   });
   const result = await apiRequest<
     "GET /api/files/search",
@@ -141,6 +159,7 @@ export async function searchFileMentions(
 }
 
 export async function searchMentions(
+  folder: string | null,
   query: string,
   limit = 8,
   options?: RequestInit & { refresh?: boolean },
@@ -150,6 +169,7 @@ export async function searchMentions(
     q: query,
     limit,
     refresh: refresh || undefined,
+    folder,
   });
   return apiRequest<
     "GET /api/mentions/search",
@@ -161,39 +181,50 @@ export async function searchMentions(
   );
 }
 
-export async function fetchWorkspaceFileTree(): Promise<WorkspaceFileTreePayload> {
+export async function fetchWorkspaceFileTree(folder: string | null): Promise<WorkspaceFileTreePayload> {
   return apiRequest<"GET /api/files/tree", WorkspaceFileTreeResponsePayload>(
     "GET /api/files/tree",
-    "/api/files/tree",
+    `/api/files/tree${inFolder("GET /api/files/tree", folder)}`,
   );
 }
 
-export async function refreshWorkspaceFileTree(): Promise<WorkspaceFileTreePayload> {
+export async function refreshWorkspaceFileTree(folder: string | null): Promise<WorkspaceFileTreePayload> {
   return apiRequest<"POST /api/files/tree/refresh", WorkspaceFileTreeResponsePayload>(
     "POST /api/files/tree/refresh",
-    "/api/files/tree/refresh",
+    `/api/files/tree/refresh${inFolder("POST /api/files/tree/refresh", folder)}`,
     { method: "POST", body: "{}" },
   );
 }
 
 export async function fetchWorkspaceFilePreview(
+  folder: string | null,
   path: string,
 ): Promise<WorkspaceFilePreviewPayload> {
-  const params = queryString("GET /api/files/preview", { path });
+  const params = queryString("GET /api/files/preview", { path, folder });
   return apiRequest<"GET /api/files/preview", WorkspaceFilePreviewResponsePayload>(
     "GET /api/files/preview",
     `/api/files/preview${params}`,
   );
 }
 
+/** The changes of one file together with its unchanged lines, unless the file is too large. */
 export async function fetchWorkspaceFileDiff(
+  folder: string | null,
   path: string,
 ): Promise<WorkspaceFileDiffPayload> {
-  const params = queryString("GET /api/files/diff", { path });
+  const params = queryString("GET /api/files/diff", { path, whole_file: true, folder });
   return apiRequest<"GET /api/files/diff", WorkspaceFileDiffResponsePayload>(
     "GET /api/files/diff",
     `/api/files/diff${params}`,
   );
+}
+
+export async function fetchWorkspaceFileChanges(folder: string | null): Promise<WorkspaceFileChange[]> {
+  const { files } = await apiRequest<"GET /api/files/changes", { files: WorkspaceFileChange[] }>(
+    "GET /api/files/changes",
+    `/api/files/changes${inFolder("GET /api/files/changes", folder)}`,
+  );
+  return files;
 }
 
 export async function searchSkillMentions(
@@ -586,6 +617,16 @@ export async function uploadSessionImages(
   return result.uploads;
 }
 
+export async function uploadSavedSessionFiles(sessionId: string, files: File[]): Promise<string[]> {
+  const body = new FormData();
+  for (const file of files) body.append("files", file);
+  const endpoint = "POST /api/sessions/{session_id}/files";
+  const result = await apiRequest<typeof endpoint, { file_upload_ids: string[] }>(
+    endpoint, pathFor(endpoint, { session_id: sessionId }), { method: "POST", body },
+  );
+  return result.file_upload_ids;
+}
+
 export async function uploadSavedSessionImages(
   sessionId: string,
   files: File[],
@@ -610,10 +651,10 @@ export async function uploadSavedSessionImages(
   return result.uploads;
 }
 
-export async function expandSessionInput(text: string): Promise<ExpandedSessionInput> {
+export async function expandSessionInput(folder: string | null, text: string): Promise<ExpandedSessionInput> {
   return apiRequest<"POST /api/sessions/expand-input", ExpandedSessionInput>(
     "POST /api/sessions/expand-input",
-    "/api/sessions/expand-input",
+    `/api/sessions/expand-input${inFolder("POST /api/sessions/expand-input", folder)}`,
     {
       method: "POST",
       body: jsonBody("POST /api/sessions/expand-input", { text }),

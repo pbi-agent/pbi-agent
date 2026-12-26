@@ -1,9 +1,8 @@
 import type { TimelineItem, TimelineMessageItem } from "../../types";
-import { workingSummaryText } from "./WorkingSummary";
-import { renderUnitKey, type RenderUnit, type TurnSummary, type WorkItem } from "./timelineUnits";
+import { messageKey, parseBackgroundResult, renderUnitKey, type RenderUnit, type TurnSummary } from "./timelineUnits";
 import { workRunCountItems } from "./timelineWork";
 
-function timestampMs(value: string | undefined): number | null {
+export function timestampMs(value: string | undefined): number | null {
   if (!value) return null;
   const time = Date.parse(value);
   return Number.isNaN(time) ? null : time;
@@ -96,204 +95,143 @@ function workRunContextDurationSeconds(
   return secondsBetween(previousMessageEnd, nextMessageStart);
 }
 
-function activeWorkRunContextDurationSeconds(
-  renderUnits: readonly RenderUnit[],
-  index: number,
-  nowMs: number,
-): number | null {
-  const unit = renderUnits[index];
-  if (unit?.kind !== "work_run") return null;
-  const range = timelineItemsRangeMs(unit.items);
-  const previousMessageEnd = previousMessageEndMs(renderUnits, index);
-  const start = previousMessageEnd ?? range.start;
-  if (start !== null && nowMs >= start) return (nowMs - start) / 1000;
-  return workRunContextDurationSeconds(renderUnits, index);
+/** How long the work at `index` took, read from its own items or the messages around it. */
+export function stepsDurationSeconds(turn: TimelineTurn, index: number): number | null {
+  const units = turn.prompt ? [promptUnit(turn.prompt), ...turn.units] : turn.units;
+  return workRunContextDurationSeconds(units, turn.prompt ? index + 1 : index);
 }
 
-function maxDurationSeconds(values: readonly (number | null | undefined)[]): number | null {
-  let result: number | null = null;
-  for (const value of values) {
-    if (typeof value !== "number" || !Number.isFinite(value)) continue;
-    result = result === null ? value : Math.max(result, value);
-  }
-  return result;
+/** One prompt and everything done to answer it, in order. */
+export type TimelineTurn = {
+  key: string;
+  prompt: TimelineMessageItem | null;
+  units: RenderUnit[];
+};
+
+const FIRST_TURN_KEY = "turn-start";
+
+function promptUnit(item: TimelineMessageItem): RenderUnit {
+  return { kind: "message", item };
 }
 
-export function buildWorkRunDurationMap(
-  renderUnits: readonly RenderUnit[],
-  {
-    activeWorkRunKey,
-    latestWorkRunKey,
-    sessionIsActive,
-    turnElapsedSeconds,
-    activeNowMs,
-  }: {
-    activeWorkRunKey: string | null;
-    latestWorkRunKey: string | null;
-    sessionIsActive: boolean;
-    turnElapsedSeconds?: number | null;
-    activeNowMs?: number | null;
-  },
-): Map<string, number | null> {
-  const durations = new Map<string, number | null>();
-  renderUnits.forEach((unit, index) => {
-    if (unit.kind !== "work_run") return;
-    if (unit.key === activeWorkRunKey) {
-      const timestampLiveDuration = typeof activeNowMs === "number"
-        ? activeWorkRunContextDurationSeconds(renderUnits, index, activeNowMs)
-        : null;
-      const hasTurnBoundary = previousMessageEndMs(renderUnits, index) !== null;
-      durations.set(
-        unit.key,
-        (hasTurnBoundary
-          ? timestampLiveDuration ?? turnElapsedSeconds ?? null
-          : maxDurationSeconds([turnElapsedSeconds, timestampLiveDuration]))
-          ?? workRunContextDurationSeconds(renderUnits, index)
-          ?? null,
-      );
+// A finished background task can wake an idle session. The answer before it
+// was final, so the result starts a turn of its own.
+function startsWakeTurn(unit: RenderUnit, previous: RenderUnit | undefined): boolean {
+  return unit.kind === "work_run"
+    && parseBackgroundResult(unit.items[0]) !== null
+    && (!previous || (previous.kind === "message" && previous.item.role === "assistant"));
+}
+
+function buildTurns(units: readonly RenderUnit[], sessionIsActive: boolean): TimelineTurn[] {
+  const turns: TimelineTurn[] = [];
+  units.forEach((unit, index) => {
+    if (unit.kind === "message" && unit.item.role === "user") {
+      turns.push({ key: messageKey(unit.item), prompt: unit.item, units: [] });
       return;
     }
-
-    const useTurnDurationFallback = !sessionIsActive && unit.key === latestWorkRunKey;
-    durations.set(
-      unit.key,
-      workRunContextDurationSeconds(renderUnits, index)
-        ?? (useTurnDurationFallback ? turnElapsedSeconds ?? null : null),
-    );
+    if (startsWakeTurn(unit, units[index - 1])) {
+      turns.push({ key: `wake-${renderUnitKey(unit)}`, prompt: null, units: [] });
+    } else if (turns.length === 0) {
+      turns.push({ key: FIRST_TURN_KEY, prompt: null, units: [] });
+    }
+    turns[turns.length - 1].units.push(unit);
   });
-  return durations;
-}
-
-function mergeRangeStart(current: number | null, next: number | null): number | null {
-  if (next === null) return current;
-  return current === null ? next : Math.min(current, next);
-}
-
-function mergeRangeEnd(current: number | null, next: number | null): number | null {
-  if (next === null) return current;
-  return current === null ? next : Math.max(current, next);
-}
-
-export function buildTurnSummaries(
-  renderUnits: readonly RenderUnit[],
-  {
-    showSubAgentCards,
-    sessionIsActive,
-    suppressFinalTurnSummary,
-    turnElapsedSeconds,
-    turnCostUsd,
-    workRunDurations,
-  }: {
-    showSubAgentCards: boolean;
-    sessionIsActive: boolean;
-    suppressFinalTurnSummary: boolean;
-    turnElapsedSeconds?: number | null;
-    turnCostUsd?: number | null;
-    workRunDurations: ReadonlyMap<string, number | null>;
-  },
-): Map<string, TurnSummary> {
-  const summaries = new Map<string, TurnSummary>();
-  let turn:
-    | {
-      key: string;
-      startMs: number | null;
-      endMs: number | null;
-      workItems: WorkItem[];
-      workDurationSeconds: number;
-      hasWorkDuration: boolean;
-      turnUsageDurationSeconds: number | null;
-      costUsd: number | null;
-      lastUnitKey: string;
-    }
-    | null = null;
-
-  const closeTurn = (finalTurn: boolean) => {
-    if (!turn) return;
-    const closedTurn = turn;
-    turn = null;
-    if (finalTurn && (sessionIsActive || suppressFinalTurnSummary)) return;
-
-    const summaryItems = workRunCountItems(closedTurn.workItems, showSubAgentCards);
-    const durationSeconds = secondsBetween(closedTurn.startMs, closedTurn.endMs)
-      ?? (closedTurn.hasWorkDuration ? closedTurn.workDurationSeconds : null)
-      ?? closedTurn.turnUsageDurationSeconds
-      ?? (finalTurn && !sessionIsActive ? turnElapsedSeconds ?? null : null);
-    const costUsd = closedTurn.costUsd
-      ?? (finalTurn && !sessionIsActive ? turnCostUsd ?? null : null);
-    if (!workingSummaryText(summaryItems, durationSeconds, costUsd)) return;
-
-    summaries.set(closedTurn.lastUnitKey, {
-      key: `turn-summary-${closedTurn.key}`,
-      items: summaryItems,
-      durationSeconds,
-      costUsd,
-    });
-  };
-
-  const ensureTurn = (unit: RenderUnit) => {
-    if (turn) return;
-    const key = renderUnitKey(unit);
-    turn = {
-      key,
-      startMs: renderUnitStartMs(unit),
-      endMs: renderUnitEndMs(unit),
-      workItems: [],
-      workDurationSeconds: 0,
-      hasWorkDuration: false,
-      turnUsageDurationSeconds: null,
-      costUsd: null,
-      lastUnitKey: key,
-    };
-  };
-
-  for (const unit of renderUnits) {
-    const unitKey = renderUnitKey(unit);
-    if (unit.kind === "message" && unit.item.role === "user") {
-      closeTurn(false);
-      const timestamp = messageStartMs(unit.item);
-      turn = {
-        key: unit.item.itemId,
-        startMs: timestamp,
-        endMs: timestamp,
-        workItems: [],
-        workDurationSeconds: 0,
-        hasWorkDuration: false,
-        turnUsageDurationSeconds: null,
-        costUsd: null,
-        lastUnitKey: unitKey,
-      };
-      continue;
-    }
-
-    ensureTurn(unit);
-    if (!turn) continue;
-    if (unit.kind === "message") {
-      turn.endMs = mergeRangeEnd(turn.endMs, messageEndMs(unit.item));
-      if (unit.item.role === "assistant" && unit.item.turnUsage) {
-        const elapsedSeconds = unit.item.turnUsage.elapsedSeconds;
-        if (typeof elapsedSeconds === "number" && Number.isFinite(elapsedSeconds)) {
-          turn.turnUsageDurationSeconds = elapsedSeconds;
-        }
-        const costUsd = unit.item.turnUsage.usage?.estimated_cost_usd;
-        if (typeof costUsd === "number" && Number.isFinite(costUsd)) {
-          turn.costUsd = costUsd;
-        }
-      }
-      turn.lastUnitKey = unitKey;
-      continue;
-    }
-
-    const range = timelineItemsRangeMs(unit.items);
-    turn.startMs = mergeRangeStart(turn.startMs, range.start);
-    turn.endMs = mergeRangeEnd(turn.endMs, range.end);
-    turn.workItems = [...turn.workItems, ...unit.items];
-    const durationSeconds = workRunDurations.get(unit.key);
-    if (typeof durationSeconds === "number" && Number.isFinite(durationSeconds)) {
-      turn.workDurationSeconds += durationSeconds;
-      turn.hasWorkDuration = true;
-    }
-    turn.lastUnitKey = unitKey;
+  if (turns.length === 0 && sessionIsActive) {
+    turns.push({ key: FIRST_TURN_KEY, prompt: null, units: [] });
   }
-  closeTurn(true);
-  return summaries;
+  return turns;
+}
+
+/** Index of the message that answers the turn, or -1 while work follows the last one. */
+export function answerIndex({ units }: TimelineTurn): number {
+  const last = units.findLastIndex((unit) => unit.kind === "message" && unit.item.role === "assistant");
+  return units.slice(last + 1).some((unit) => unit.kind === "work_run") ? -1 : last;
+}
+
+/**
+ * What folds into the activity line when the turn ends: the work, and the notes
+ * the assistant wrote along the way. Notices and errors always stay visible.
+ */
+export function isStep(turn: TimelineTurn, index: number, answer = answerIndex(turn)): boolean {
+  const unit = turn.units[index];
+  if (unit.kind === "work_run") return true;
+  // Without a prompt there may be no work these messages lead up to, as in a compacted session.
+  const hasNotes = turn.prompt !== null || turn.key !== FIRST_TURN_KEY;
+  return hasNotes && unit.item.role === "assistant" && index !== answer;
+}
+
+export function turnStartMs(turn: TimelineTurn): number | null {
+  if (turn.prompt) return messageStartMs(turn.prompt);
+  return turn.units.length > 0 ? renderUnitStartMs(turn.units[0]) : null;
+}
+
+function latestTurnUsage(turn: TimelineTurn): NonNullable<TimelineMessageItem["turnUsage"]> | null {
+  for (const unit of turn.units.toReversed()) {
+    if (unit.kind === "message" && unit.item.role === "assistant" && unit.item.turnUsage) return unit.item.turnUsage;
+  }
+  return null;
+}
+
+function finite(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function measuredTurnSeconds(turn: TimelineTurn): number | null {
+  const start = turnStartMs(turn);
+  const ends = turn.units.map(renderUnitEndMs).filter((end) => end !== null);
+  const measured = ends.length > 0 ? secondsBetween(start, Math.max(...ends)) : null;
+  if (measured !== null) return measured;
+  const work = turn.units
+    .map((unit, index) => unit.kind === "work_run" ? stepsDurationSeconds(turn, index) : null)
+    .filter((seconds) => seconds !== null);
+  return work.length > 0 ? work.reduce((sum, seconds) => sum + seconds, 0) : null;
+}
+
+/** What the turn took. `reported` is the usage of the latest turn, for sessions without timestamps. */
+export function summarizeTurn(
+  turn: TimelineTurn,
+  showSubAgentCards: boolean,
+  reported?: { elapsedSeconds: number | null | undefined; costUsd: number | null | undefined },
+): TurnSummary {
+  const work = turn.units.flatMap((unit) => unit.kind === "work_run" ? unit.items : []);
+  const answer = answerIndex(turn);
+  const notes = turn.units.filter((unit, index) => unit.kind === "message" && isStep(turn, index, answer)).length;
+  const usage = latestTurnUsage(turn);
+  return {
+    items: [
+      ...workRunCountItems(work, showSubAgentCards),
+      { key: "note", count: notes, singular: "note", plural: "notes" },
+    ],
+    durationSeconds: measuredTurnSeconds(turn) ?? finite(usage?.elapsedSeconds) ?? finite(reported?.elapsedSeconds),
+    costUsd: finite(usage?.usage?.estimated_cost_usd) ?? finite(reported?.costUsd),
+  };
+}
+
+function sameUnit(left: RenderUnit, right: RenderUnit): boolean {
+  if (left.kind === "message") return right.kind === "message" && left.item === right.item;
+  return right.kind === "work_run"
+    && left.key === right.key
+    && left.items.length === right.items.length
+    && left.items.every((item, index) => item === right.items[index]);
+}
+
+/** Timeline items are replaced when they change, so identical items mean an identical turn. */
+function sameTurn(left: TimelineTurn, right: TimelineTurn): boolean {
+  return left.key === right.key
+    && left.prompt === right.prompt
+    && left.units.length === right.units.length
+    && left.units.every((unit, index) => sameUnit(unit, right.units[index]));
+}
+
+/** Builds turns and hands out unchanged ones again, so that only the current turn renders. */
+export function createTurnBuilder() {
+  let last = new Map<string, TimelineTurn>();
+  return (units: readonly RenderUnit[], sessionIsActive: boolean): TimelineTurn[] => {
+    const turns = buildTurns(units, sessionIsActive).map((turn) => {
+      const previous = last.get(turn.key);
+      return previous && sameTurn(previous, turn) ? previous : turn;
+    });
+    last = new Map(turns.map((turn) => [turn.key, turn]));
+    return turns;
+  };
 }

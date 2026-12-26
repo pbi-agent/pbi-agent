@@ -1,22 +1,10 @@
 import { WorkspaceHidden } from "../../hooks/workspaceHidden";
 import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { useSessionPanels } from "./useSessionPanels";
-
-function matchesAltShiftShortcut(event: KeyboardEvent, key: string): boolean {
-  const normalizedKey = key.toLowerCase();
-  const keyMatches =
-    event.key.toLowerCase() === normalizedKey
-    || event.code.toLowerCase() === `key${normalizedKey}`;
-  return (
-    keyMatches
-    && event.altKey
-    && event.shiftKey
-    && !event.repeat
-    && !event.ctrlKey
-    && !event.metaKey
-  );
-}
+import { useBranchSwitcher } from "../workspace/switcherPlace";
+import { FULL_MODE_KEY, PANEL_VIEWS } from "../workspace/panelViews";
+import { matchesAltShift } from "./sessionShortcuts";
+import type { PanelView, useSessionPanels } from "./useSessionPanels";
 
 export function useSessionPreferences(isSubAgentRoute: boolean) {
   const hidden = useContext(WorkspaceHidden);
@@ -54,7 +42,7 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
         return;
       }
 
-      if (!matchesAltShiftShortcut(event, "h")) return;
+      if (!matchesAltShift(event, "h")) return;
       event.preventDefault();
       setIncludeToolHistory((current) => !current);
     };
@@ -68,38 +56,39 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
   return { interactiveMode, setInteractiveMode, includeToolHistory, setIncludeToolHistory };
 }
 
-export function useSessionNavigationShortcuts({ setSidePanel, setFileTreeOpen }: ReturnType<typeof useSessionPanels>) {
+export function useSessionNavigationShortcuts(
+  { view, full, toggle, show }: ReturnType<typeof useSessionPanels>,
+  views: readonly PanelView[],
+) {
   const navigate = useNavigate();
   const hidden = useContext(WorkspaceHidden);
   useEffect(() => {
     if (hidden) return;
-    const handleWorkspaceExplorerShortcut = (event: KeyboardEvent) => {
-      if (!matchesAltShiftShortcut(event, "e")) return;
-
-      event.preventDefault();
-      setFileTreeOpen((current) => !current);
+    const handlePanelShortcut = (event: KeyboardEvent) => {
+      const next = views.find((id) => matchesAltShift(event, PANEL_VIEWS[id].key));
+      if (next) {
+        event.preventDefault();
+        toggle(next);
+      } else if (matchesAltShift(event, "G")) {
+        event.preventDefault();
+        // While the panel covers the chat, the branch shows with the changes.
+        const covered = view !== null && full;
+        if (covered) show("changes");
+        const { place, open, close } = useBranchSwitcher.getState();
+        if (place === null) open(covered ? "panel" : "chat");
+        else close();
+      } else if (view === null && matchesAltShift(event, FULL_MODE_KEY)) {
+        // An open panel handles this key itself.
+        event.preventDefault();
+        show("files", { full: true });
+      }
     };
 
-    window.addEventListener("keydown", handleWorkspaceExplorerShortcut, true);
+    window.addEventListener("keydown", handlePanelShortcut, true);
     return () => {
-      window.removeEventListener("keydown", handleWorkspaceExplorerShortcut, true);
+      window.removeEventListener("keydown", handlePanelShortcut, true);
     };
-  }, [hidden, setFileTreeOpen]);
-
-  useEffect(() => {
-    if (hidden) return;
-    const handleTodoShortcut = (event: KeyboardEvent) => {
-      if (!matchesAltShiftShortcut(event, "t")) return;
-
-      event.preventDefault();
-      setSidePanel((current) => (current === "todo" ? null : "todo"));
-    };
-
-    window.addEventListener("keydown", handleTodoShortcut, true);
-    return () => {
-      window.removeEventListener("keydown", handleTodoShortcut, true);
-    };
-  }, [hidden, setSidePanel]);
+  }, [full, hidden, show, toggle, view, views]);
 
   useEffect(() => {
     if (hidden) return;

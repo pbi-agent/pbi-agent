@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { renderWithProviders } from "../../test/render";
 import { FilePathText } from "./FilePathText";
 import { InteractionSurface } from "./InteractionSurface";
 import { OpenWorkspaceFileLinkContext, WorkspaceRootContext } from "./workspaceFileLinks";
@@ -8,7 +9,7 @@ import { parseVisual } from "./visualSchema";
 
 function setup(node: React.ReactNode) {
   const open = vi.fn(() => true);
-  const view = render(
+  const view = renderWithProviders(
     <WorkspaceRootContext.Provider value="/home/me/app">
       <OpenWorkspaceFileLinkContext.Provider value={open}>{node}</OpenWorkspaceFileLinkContext.Provider>
     </WorkspaceRootContext.Provider>,

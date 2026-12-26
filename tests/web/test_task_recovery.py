@@ -46,7 +46,7 @@ def test_delete_session_rejects_task_start_setup_before_live_registration(
             def guarded_create_task_live_session(record, runtime):
                 nonlocal delete_rejected
                 assert record.session_id is not None
-                with pytest.raises(RuntimeError, match="active run"):
+                with pytest.raises(RuntimeError, match="still working"):
                     manager.delete_session(record.session_id)
                 delete_rejected = True
                 return original_create_task_live_session(record, runtime)

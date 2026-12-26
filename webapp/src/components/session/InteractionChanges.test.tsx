@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import type { FormField, InteractionForm } from "../../api-types.generated";
 import { isInteractionForm } from "../../events";
+import { renderWithProviders as render } from "../../test/render";
 import { InteractionSurface } from "./InteractionSurface";
 
 function report(field: FormField): InteractionForm {
@@ -30,8 +31,10 @@ it("filters change impacts and supports one-sided states", () => {
   fireEvent.click(screen.getByRole("button", { name: /Improvement/ }));
   expect(screen.getByText(/Less movement/)).toBeVisible();
   expect(screen.queryByText("Images")).toBeNull();
-  fireEvent.click(screen.getByText("Show all"));
+  // Pressing the active filter again brings everything back.
+  fireEvent.click(screen.getByRole("button", { name: /Improvement/, pressed: true }));
   expect(screen.getByText("Unread")).toBeVisible();
+  expect(screen.getByText("Images")).toBeVisible();
 });
 
 it("steps, replays and pauses paired frames without autoplay", async () => {
@@ -39,15 +42,15 @@ it("steps, replays and pauses paired frames without autoplay", async () => {
   try {
     expect(isInteractionForm(report(preview))).toBe(true);
     render(<InteractionSurface form={report(preview)} />);
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("Reply")).toBeVisible();
-    fireEvent.click(screen.getByText("Replay"));
-    fireEvent.click(screen.getByText("Pause"));
+    fireEvent.click(screen.getByRole("button", { name: "Replay" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     await act(() => vi.advanceTimersByTime(2000));
     expect(screen.getByText("History")).toBeVisible();
-    fireEvent.click(screen.getByText("Play"));
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
     await act(() => vi.advanceTimersByTime(2000));
-    expect(screen.getByText("Replay")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Replay" })).toBeVisible();
   } finally {
     vi.useRealTimers();
   }
@@ -63,7 +66,7 @@ it("filters large reports across view changes", () => {
   render(<InteractionSurface form={report({ id: "t", kind: "table", label: "Tasks", presentation: "cards",
     options: ["ID"], rows: Array.from({ length: 10 }, (_, i) => [`Task ${i}`]) })} />);
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Task 2" } });
-  fireEvent.click(screen.getByText("Table view"));
+  fireEvent.click(screen.getByRole("button", { name: "Table view" }));
   expect(screen.getByText("Task 2")).toBeVisible();
   expect(screen.queryByText("Task 3")).toBeNull();
 });

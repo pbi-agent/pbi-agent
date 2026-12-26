@@ -636,6 +636,33 @@ export async function setPromptEnhancementProfile(
   );
 }
 
+/** Without a profile, the model of the chat writes the messages. */
+export async function setCommitMessages(
+  enabled: boolean,
+  profileId: string | null,
+  configRevision: string,
+): Promise<ApiResponse<"PUT /api/config/commit-messages">> {
+  return apiRequest("PUT /api/config/commit-messages", "/api/config/commit-messages", {
+    method: "PUT",
+    headers: { "If-Match": configRevision },
+    body: jsonBody("PUT /api/config/commit-messages", {
+      write_commit_messages: enabled,
+      commit_message_profile_id: profileId,
+    }),
+  });
+}
+
+export async function setNewSessions(
+  inWorktree: boolean,
+  configRevision: string,
+): Promise<ApiResponse<"PUT /api/config/new-sessions">> {
+  return apiRequest("PUT /api/config/new-sessions", "/api/config/new-sessions", {
+    method: "PUT",
+    headers: { "If-Match": configRevision },
+    body: jsonBody("PUT /api/config/new-sessions", { new_sessions_in_worktree: inWorktree }),
+  });
+}
+
 export async function fetchLocalSttStatus(): Promise<LocalSttStatus> {
   return apiRequest<"GET /api/stt/local", LocalSttStatus>(
     "GET /api/stt/local",

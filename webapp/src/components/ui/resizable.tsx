@@ -34,12 +34,30 @@ function ResizablePanel({
 function ResizableHandle({
   withHandle,
   direction = "horizontal",
+  variant = "line",
   className,
   ...props
 }: React.ComponentProps<typeof ResizablePrimitive.Separator> & {
   withHandle?: boolean;
   direction?: "horizontal" | "vertical";
+  /** `gap` is the empty space next to a floating panel. A grip shows up in it when needed. */
+  variant?: "line" | "gap";
 }) {
+  if (variant === "gap") {
+    return (
+      <ResizablePrimitive.Separator
+        data-slot="resizable-handle"
+        data-variant={variant}
+        className={cn(
+          "group/handle flex w-2 shrink-0 items-center justify-center outline-hidden",
+          className,
+        )}
+        {...props}
+      >
+        <div className="h-10 w-1 rounded-full bg-muted-foreground/60 opacity-0 transition-all group-hover/handle:opacity-100 group-focus-visible/handle:bg-ring group-focus-visible/handle:opacity-100 group-data-[separator=active]/handle:h-16 group-data-[separator=active]/handle:bg-primary group-data-[separator=active]/handle:opacity-100" />
+      </ResizablePrimitive.Separator>
+    );
+  }
   return (
     <ResizablePrimitive.Separator
       data-slot="resizable-handle"

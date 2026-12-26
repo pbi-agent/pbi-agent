@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { workspaceMediaUrl } from "../../api";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
+import { WorkspaceRootContext } from "./workspaceFileLinks";
 
 type MediaKind = "image" | "video" | "audio";
 
@@ -15,7 +16,7 @@ export function workspaceMediaKind(path: string): MediaKind | null {
 export function WorkspaceMediaPreview({ path, kind }: { path: string; kind: MediaKind }) {
   const [failed, setFailed] = useState(false);
   const [actualSize, setActualSize] = useState(false);
-  const src = workspaceMediaUrl(path);
+  const src = workspaceMediaUrl(useContext(WorkspaceRootContext), path);
   const onError = () => setFailed(true);
 
   if (failed) {

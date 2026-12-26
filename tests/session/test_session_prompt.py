@@ -145,6 +145,22 @@ def test_a_skill_added_later_is_described_in_the_message(
     assert restored[2].content == sent
 
 
+def test_uploaded_paths_are_only_in_model_context(monkeypatch) -> None:
+    paths = ["/uploads/report.pdf", "/uploads/screenshot.png"]
+    provider = _chat(monkeypatch, QueuedInput(text="review", upload_paths=paths))
+    session_id = _only_session()
+    with SessionStore() as store:
+        messages = store.list_messages(session_id)
+    assert messages[0].content == "review"
+    assert not messages[0].file_paths
+    assert not messages[0].image_attachments
+    assert provider.request_messages[0] == "review\n\n" + "\n".join(paths)
+    assert (
+        _messages_for_provider_restore(messages)[0].content
+        == provider.request_messages[0]
+    )
+
+
 def test_forks_copy_the_prompt_and_deleting_removes_it(workspace) -> None:
     with SessionStore() as store:
         source = store.create_session(str(workspace), "openai", "model")
