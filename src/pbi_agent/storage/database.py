@@ -101,6 +101,13 @@ class Database:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN root_path TEXT")
         if "worktree_path" not in session_columns:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN worktree_path TEXT")
+        if "schedule_id" not in session_columns:
+            self._conn.execute("ALTER TABLE sessions ADD COLUMN schedule_id TEXT")
+        if "schedule_continued" not in session_columns:
+            self._conn.execute(
+                "ALTER TABLE sessions "
+                "ADD COLUMN schedule_continued INTEGER NOT NULL DEFAULT 0"
+            )
 
         message_columns = {
             row["name"]

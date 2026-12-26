@@ -11,6 +11,7 @@ import { AskUserNotificationEffects } from "./notifications/AskUserNotificationE
 import { showMemoryToast } from "./notifications/memoryToast";
 import { SessionEndedNotificationEffects } from "./notifications/SessionEndedNotificationEffects";
 import { SessionFinishedNotificationEffects } from "./notifications/SessionFinishedNotificationEffects";
+import { useScheduleList } from "./schedules/useSchedules";
 import { LoadingSpinner } from "./shared/LoadingSpinner";
 import { WorkspaceHidden } from "../hooks/workspaceHidden";
 import { AppSidebarLayout } from "./AppSidebar";
@@ -19,10 +20,12 @@ import { Toaster } from "./ui/sonner";
 
 const loadSessionPage = () => import("./session/SessionPage");
 const loadBoardPage = () => import("./board/BoardPage");
+const loadSchedulesPage = () => import("./schedules/SchedulesPage");
 const loadDashboardPage = () => import("./dashboard/DashboardPage");
 
 const SessionPage = lazy(() => loadSessionPage().then((m) => ({ default: m.SessionPage })));
 const BoardPage = lazy(() => loadBoardPage().then((m) => ({ default: m.BoardPage })));
+const SchedulesPage = lazy(() => loadSchedulesPage().then((m) => ({ default: m.SchedulesPage })));
 const SettingsPage = lazy(() =>
   import("./settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
@@ -35,7 +38,7 @@ function usePagePreload() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       // A failed preload is retried, and reported, when the page is opened.
-      void Promise.allSettled([loadSessionPage(), loadBoardPage(), loadDashboardPage()]);
+      void Promise.allSettled([loadSessionPage(), loadBoardPage(), loadSchedulesPage(), loadDashboardPage()]);
     }, PAGE_PRELOAD_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, []);
@@ -115,6 +118,7 @@ export function AppShell() {
     showMemoryToast,
   );
 
+  const schedules = useScheduleList();
   const { settings, workspace, closeSettings } = useSettingsNavigation(configBootstrap?.model_profiles.length === 0);
   useSidebarShortcut(!settings);
   usePagePreload();
@@ -129,6 +133,7 @@ export function AppShell() {
         liveSessionEvents={liveSessionEvents}
         liveSessions={bootstrap?.live_sessions ?? []}
         tasks={bootstrap?.tasks ?? []}
+        schedules={schedules}
       />
       {(bootstrap?.hook_warnings ?? []).map((warning) => (
         <div key={warning} className="shrink-0 border-b border-border bg-background px-5 py-3">
@@ -185,6 +190,8 @@ export function AppShell() {
                   }
                 />
                 <Route path="/board" element={<BoardPage />} />
+                <Route path="/schedules" element={<SchedulesPage />} />
+                <Route path="/schedules/:scheduleId" element={<SchedulesPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
               </Route>
               <Route path="/settings" element={null} />

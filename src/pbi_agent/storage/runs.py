@@ -445,7 +445,7 @@ class RunsMixin(Database):
             bound_rows = self._conn.execute(
                 "SELECT rs.id, rs.session_id FROM run_sessions AS rs "
                 "JOIN sessions AS s ON s.session_id = rs.session_id "
-                "WHERE rs.kind IN ('session', 'task') "
+                "WHERE rs.kind IN ('session', 'task', 'schedule') "
                 "AND rs.agent_type = 'web_session' "
                 "AND rs.status IN ('starting', 'running', 'waiting_for_input') "
                 "AND s.directory = ?",
@@ -463,7 +463,7 @@ class RunsMixin(Database):
                 stale_count = cursor.rowcount
             rows = self._conn.execute(
                 "SELECT id, project_dir, metadata_json FROM run_sessions "
-                "WHERE kind IN ('session', 'task') "
+                "WHERE kind IN ('session', 'task', 'schedule') "
                 "AND agent_type = 'web_session' "
                 "AND session_id IS NULL "
                 "AND status IN ('starting', 'running', 'waiting_for_input')"
@@ -511,7 +511,7 @@ class RunsMixin(Database):
             stale_web_snapshot_rows = self._conn.execute(
                 "SELECT rs.id FROM run_sessions AS rs "
                 "JOIN sessions AS s ON s.session_id = rs.session_id "
-                "WHERE rs.kind IN ('session', 'task') "
+                "WHERE rs.kind IN ('session', 'task', 'schedule') "
                 "AND rs.agent_type = 'web_session' "
                 "AND rs.status = 'stale' "
                 "AND s.directory = ?",
@@ -529,7 +529,7 @@ class RunsMixin(Database):
                 "AND EXISTS ("
                 "SELECT 1 FROM run_sessions AS web "
                 "WHERE web.session_id = run_sessions.session_id "
-                "AND web.kind IN ('session', 'task') "
+                "AND web.kind IN ('session', 'task', 'schedule') "
                 "AND web.agent_type = 'web_session' "
                 "AND web.status = 'stale' "
                 "AND web.ended_at IS NOT NULL "
@@ -550,7 +550,7 @@ class RunsMixin(Database):
                 "AND child.status IN "
                 f"({_ACTIVE_RUN_SESSION_STATUSES_SQL}) "
                 "AND web.agent_type = 'web_session' "
-                "AND web.kind IN ('session', 'task') "
+                "AND web.kind IN ('session', 'task', 'schedule') "
                 "AND web.status IN "
                 f"({_TERMINAL_WEB_RUN_SESSION_STATUSES_SQL}) "
                 "AND web.ended_at IS NOT NULL "

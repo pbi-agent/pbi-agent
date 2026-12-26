@@ -39,12 +39,15 @@ from pbi_agent.storage.records import (
     ObservabilityEventSummaryRecord,
     RecentWorkspaceRecord,
     RunSessionRecord,
+    ScheduleRecord,
+    ScheduleRunRecord,
     SessionRecord,
 )
 from pbi_agent.storage.runs import RunsMixin
 from pbi_agent.storage.runs import (
     _sanitize_stale_web_snapshot as _sanitize_stale_web_snapshot,
 )
+from pbi_agent.storage.schedules import SCHEDULE_OWNER_CLI, SchedulesMixin
 from pbi_agent.storage.schema import _SCHEMA as _SCHEMA
 from pbi_agent.storage.sessions import SessionsMixin
 from pbi_agent.storage.sub_agents import SubAgentsMixin
@@ -61,6 +64,7 @@ __all__ = [
     "KANBAN_STAGE_DONE",
     "KANBAN_STAGE_PLAN",
     "KANBAN_STAGE_REVIEW",
+    "SCHEDULE_OWNER_CLI",
     "SESSION_DB_PATH_ENV",
     "ChannelConfigRecord",
     "KanbanStageConfigRecord",
@@ -72,6 +76,8 @@ __all__ = [
     "ObservabilityEventSummaryRecord",
     "RecentWorkspaceRecord",
     "RunSessionRecord",
+    "ScheduleRecord",
+    "ScheduleRunRecord",
     "SessionRecord",
     "SessionStore",
     "WebManagerLeaseBusyError",
@@ -85,6 +91,7 @@ class SessionStore(
     MaintenanceMixin,
     WebManagerLeasesMixin,
     KanbanMixin,
+    SchedulesMixin,
     ObservabilityMixin,
     DashboardMixin,
     RunsMixin,

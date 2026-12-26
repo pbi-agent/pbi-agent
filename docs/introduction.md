@@ -58,4 +58,5 @@ OpenAI, xAI, and Google keep conversation state server-side by passing a previou
 - [Web UI](/web-ui)
 - [Session Commands](/session-commands)
 - [Kanban Dashboard](/kanban-dashboard)
+- [Scheduled Tasks](/scheduled-tasks)
 - [Model Profiles](/model-profiles)

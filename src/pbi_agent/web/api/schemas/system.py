@@ -180,6 +180,8 @@ class SessionRecordModel(BaseModel):
     session_id: str
     directory: str
     worktree_path: str | None = None
+    # The scheduled task that started this session.
+    schedule_id: str | None = None
     provider: str
     provider_id: str | None
     model: str
@@ -207,7 +209,7 @@ class LiveSessionModel(BaseModel):
     session_id: str | None
     resume_session_id: str | None = None
     task_id: str | None
-    kind: Literal["session", "task"]
+    kind: Literal["session", "task", "schedule"]
     project_dir: str
     provider_id: str | None
     profile_id: str | None

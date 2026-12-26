@@ -107,6 +107,10 @@ class MaintenanceMixin(Database):
                 "run_sessions", "run_session_id", old_run_ids
             )
             self._clear_where_in("kanban_tasks", "session_id", old_session_ids)
+            self._clear_where_in("schedule_runs", "session_id", old_session_ids)
+            self._conn.execute(
+                "DELETE FROM schedule_runs WHERE finished_at < ?", (cutoff_iso,)
+            )
             deleted_sessions = self._delete_where_in(
                 "sessions", "session_id", old_session_ids
             )

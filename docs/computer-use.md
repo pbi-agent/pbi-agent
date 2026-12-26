@@ -47,7 +47,7 @@ To allow only background work, turn off **Full-screen control** in **Settings > 
 
 **Blocked apps** are never shown to the agent or controlled by it. The defaults are pbi-agent’s own page, Privacy & Security in macOS System Settings, and common password managers. The macOS entry also covers the Bluetooth and Focus settings, which share their names with pages in that section. A blocked app is still within reach of `shell`.
 
-The tool is only available where you can watch and stop it: the web chat and `pbi-agent run`. Kanban tasks, channels, sub-agents and the Docker sandbox never get it. Desktop actions never run at the same time, and only one session can control the desktop at once.
+The tool is only available where you can watch and stop it: the web chat and `pbi-agent run`. Kanban tasks, scheduled tasks, channels, sub-agents and the Docker sandbox never get it. Desktop actions never run at the same time, and only one session can control the desktop at once.
 
 ## Screenshots
 

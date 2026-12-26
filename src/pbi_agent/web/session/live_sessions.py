@@ -438,6 +438,8 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         include_tool_history = include_tool_history or (
             self._saved_session_needs_crash_resume(session_id)
         )
+        if live_session is not None and live_session.kind == "schedule":
+            raise RuntimeError("This scheduled task is still working.")
         reuse_existing = True
         if live_session is not None and live_session.kind == "task":
             with SessionStore() as store:
@@ -472,6 +474,8 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
             include_tool_history=include_tool_history,
             follow_up_delivery=follow_up_delivery,
         )
+        with SessionStore() as store:
+            store.continue_scheduled_session(session_id)
         self._ensure_saved_session_title(session_id, text)
         return result
 

@@ -28,6 +28,7 @@ from pbi_agent.web.api import (
     git_router,
     hooks_router,
     provider_auth_router,
+    schedules_router,
     stt_router,
     system_router,
     tasks_router,
@@ -143,6 +144,7 @@ def create_app(
     app.include_router(hooks_router)
     app.include_router(tasks_router)
     app.include_router(board_router)
+    app.include_router(schedules_router)
     app.include_router(browser_router)
     app.include_router(stt_router)
     app.include_router(events_router)

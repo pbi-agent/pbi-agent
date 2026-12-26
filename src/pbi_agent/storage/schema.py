@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     directory     TEXT NOT NULL,
     root_path     TEXT,
     worktree_path TEXT,
+    schedule_id   TEXT,
+    schedule_continued INTEGER NOT NULL DEFAULT 0,
     provider      TEXT NOT NULL,
     provider_id   TEXT,
     model         TEXT NOT NULL DEFAULT '',
@@ -240,6 +242,45 @@ CREATE TABLE IF NOT EXISTS channel_session_mappings (
     updated_at     TEXT NOT NULL,
     PRIMARY KEY (directory, platform, source_key)
 );
+
+CREATE TABLE IF NOT EXISTS schedules (
+    schedule_id      TEXT PRIMARY KEY,
+    directory        TEXT NOT NULL,
+    name             TEXT NOT NULL,
+    prompt           TEXT NOT NULL,
+    model_profile_id TEXT,
+    cron             TEXT NOT NULL,
+    enabled          INTEGER NOT NULL DEFAULT 1,
+    catch_up         INTEGER NOT NULL DEFAULT 1,
+    max_minutes      INTEGER NOT NULL DEFAULT 60,
+    next_run_at      TEXT,
+    created_at       TEXT NOT NULL,
+    updated_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_schedules_due
+    ON schedules(directory, enabled, next_run_at);
+
+CREATE TABLE IF NOT EXISTS schedule_runs (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id       TEXT NOT NULL UNIQUE,
+    schedule_id  TEXT NOT NULL,
+    owner        TEXT NOT NULL,
+    reason       TEXT NOT NULL,
+    status       TEXT NOT NULL,
+    due_at       TEXT,
+    created_at   TEXT NOT NULL,
+    started_at   TEXT,
+    finished_at  TEXT,
+    session_id   TEXT,
+    profile_id   TEXT,
+    model        TEXT,
+    summary      TEXT NOT NULL DEFAULT '',
+    error        TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_schedule_runs_schedule
+    ON schedule_runs(schedule_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_schedule_runs_session
+    ON schedule_runs(session_id);
 
 CREATE TABLE IF NOT EXISTS maintenance_state (
     name             TEXT PRIMARY KEY,

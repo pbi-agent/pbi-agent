@@ -15,6 +15,7 @@ import pytest
 from pbi_agent.tools import raw_output
 from pbi_agent.tools import shell as shell_tool
 from pbi_agent.tools.types import ToolContext
+from pbi_agent.workspace_context import SESSION_ID_ENV
 
 
 def _without_duration(result: dict) -> dict:
@@ -479,3 +480,18 @@ def test_shell_preserves_osc_hyperlink_text(terminator: str) -> None:
         stdout=link, stderr=f"{link} visible\x1b]0;title\x07 end"
     )
     assert payload == {"stdout": "label", "stderr": "label visible end"}
+
+
+def test_commands_know_the_chat_that_runs_them(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Not the chat of a pbi-agent that started this one.
+    monkeypatch.setenv(SESSION_ID_ENV, "outer")
+    script = f"import os; print(os.environ.get('{SESSION_ID_ENV}'))"
+    command = f'"{sys.executable}" -c "{script}"'
+    for session_id, expected in (("chat-1", "chat-1"), (None, "None")):
+        result = shell_tool.handle(
+            {"intent": "Show the chat", "command": command},
+            ToolContext(workspace_root=tmp_path, session_id=session_id),
+        )
+        assert result["stdout"].strip() == expected

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
+from dataclasses import fields
 
 from pbi_agent.storage.attachments import (
     deserialize_image_attachments,
@@ -9,6 +10,14 @@ from pbi_agent.storage.attachments import (
 )
 from pbi_agent.storage.database import Database, normalize_directory_key, now_iso
 from pbi_agent.storage.records import MessageImageAttachment, SessionRecord
+
+_SESSION_COLUMNS = frozenset(item.name for item in fields(SessionRecord))
+
+
+def _session_record(row: sqlite3.Row) -> SessionRecord:
+    """Read a session. A newer version may have added columns to the database."""
+    values = {key: row[key] for key in row.keys() if key in _SESSION_COLUMNS}
+    return SessionRecord(**values)
 
 
 def insert_session_locked(
@@ -346,7 +355,7 @@ class SessionsMixin(Database):
             ).fetchone()
         if row is None:
             return None
-        return SessionRecord(**dict(row))
+        return _session_record(row)
 
     def list_sessions(
         self,
@@ -356,7 +365,13 @@ class SessionsMixin(Database):
         search: str | None = None,
         *,
         offset: int = 0,
+        hide_scheduled: bool = False,
     ) -> list[SessionRecord]:
+        """Return sessions, latest first.
+
+        ``hide_scheduled`` leaves out what scheduled tasks did by themselves,
+        until someone goes on with the chat.
+        """
         clauses: list[str] = []
         params: list[object] = []
         if directory is not None:
@@ -365,6 +380,8 @@ class SessionsMixin(Database):
         if provider:
             clauses.append("s.provider = ?")
             params.append(provider)
+        if hide_scheduled:
+            clauses.append("(s.schedule_id IS NULL OR s.schedule_continued = 1)")
         normalized_search = search.strip() if search else ""
         if normalized_search:
             clauses.append(
@@ -386,7 +403,7 @@ class SessionsMixin(Database):
         sql = f"SELECT s.* FROM sessions s{where} ORDER BY s.updated_at DESC, s.session_id DESC LIMIT ? OFFSET ?"
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
-        return [SessionRecord(**dict(r)) for r in rows]
+        return [_session_record(r) for r in rows]
 
     def list_all_sessions(self, limit: int = 20) -> list[SessionRecord]:
         return self.list_sessions(None, limit=limit)
@@ -422,6 +439,10 @@ class SessionsMixin(Database):
             )
             self._conn.execute(
                 "DELETE FROM session_prompts WHERE session_id = ?",
+                (session_id,),
+            )
+            self._conn.execute(
+                "UPDATE schedule_runs SET session_id = NULL WHERE session_id = ?",
                 (session_id,),
             )
             self._conn.execute(

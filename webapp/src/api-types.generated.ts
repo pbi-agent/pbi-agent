@@ -97,6 +97,8 @@ export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_pr
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
+export type CreateScheduleRequest = { name: string; prompt: string; cron: string; profile_id?: string | null; enabled?: boolean; catch_up?: boolean; max_minutes?: number };
+
 export type CreateSessionRequest = { title?: string; profile_id?: string | null; worktree?: SessionPlaceRequest | null };
 
 export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
@@ -215,7 +217,7 @@ export type LiveSessionInputRequest = { text?: string; file_paths?: string[]; im
 
 export type LiveSessionLifecycleSseEventPayloadModel = { live_session: LiveSessionModel };
 
-export type LiveSessionModel = { live_session_id: string; session_id: string | null; resume_session_id?: string | null; task_id: string | null; kind: "session" | "task"; project_dir: string; provider_id: string | null; profile_id: string | null; provider: string; model: string; reasoning_effort: string; compact_threshold: number; created_at: string; status: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; exit_code: number | null; fatal_error: string | null; ended_at: string | null; last_event_seq?: number };
+export type LiveSessionModel = { live_session_id: string; session_id: string | null; resume_session_id?: string | null; task_id: string | null; kind: "session" | "task" | "schedule"; project_dir: string; provider_id: string | null; profile_id: string | null; provider: string; model: string; reasoning_effort: string; compact_threshold: number; created_at: string; status: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; exit_code: number | null; fatal_error: string | null; ended_at: string | null; last_event_seq?: number };
 
 export type LiveSessionResponse = { session: LiveSessionModel };
 
@@ -361,6 +363,24 @@ export type RunSessionModel = { run_session_id: string; session_id: string | nul
 
 export type RuntimeSummaryModel = { provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; compact_threshold?: number | null };
 
+export type ScheduleModel = { schedule_id: string; name: string; prompt: string; profile_id: string | null; cron: string; enabled: boolean; catch_up: boolean; max_minutes: number; next_run_at: string | null; created_at: string; updated_at: string; problem: string | null; active_run: ScheduleRunModel | null; last_run: ScheduleRunModel | null };
+
+export type SchedulePreviewRequest = { cron: string };
+
+export type SchedulePreviewResponse = { next_runs: string[]; error: string | null; time_zone: string };
+
+export type ScheduleResponse = { schedule: ScheduleModel };
+
+export type ScheduleRunModel = { run_id: string; schedule_id: string; reason: "schedule" | "catch_up" | "manual"; status: "queued" | "running" | "completed" | "failed" | "skipped" | "interrupted"; due_at: string | null; created_at: string; started_at: string | null; finished_at: string | null; session_id: string | null; profile_id: string | null; model: string | null; summary: string; error: string | null };
+
+export type ScheduleRunsResponse = { runs: ScheduleRunModel[] };
+
+export type SchedulesResponse = { schedules: ScheduleModel[]; time_zone: string };
+
+export type SchedulesUpdatedSseEventModel = { seq: number; created_at: string; type: "schedules_updated"; payload: SchedulesUpdatedSseEventPayloadModel };
+
+export type SchedulesUpdatedSseEventPayloadModel = { schedule_id: string };
+
 export type ServerConnectedSseEventModel = { seq: number; created_at: string; type: "server.connected"; payload: EmptyPayloadModel };
 
 export type ServerHeartbeatSseEventModel = { seq: number; created_at: string; type: "server.heartbeat"; payload: EmptyPayloadModel };
@@ -385,7 +405,7 @@ export type SessionImageUploadResponse = { uploads: ImageAttachmentModel[] };
 
 export type SessionPlaceRequest = { path?: string | null; base?: string };
 
-export type SessionRecordModel = { session_id: string; directory: string; worktree_path?: string | null; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
+export type SessionRecordModel = { session_id: string; directory: string; worktree_path?: string | null; schedule_id?: string | null; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
 
 export type SessionResetSseEventModel = { seq: number; created_at: string; type: "session_reset"; payload: EmptyPayloadModel };
 
@@ -495,6 +515,8 @@ export type TurnActivitySseEventPayloadModel = { live_session_id: string; sessio
 
 export type UpdateBoardStagesRequest = { board_stages: BoardStageUpdateModel[] };
 
+export type UpdateScheduleRequest = { name?: string | null; prompt?: string | null; cron?: string | null; profile_id?: string | null; enabled?: boolean | null; catch_up?: boolean | null; max_minutes?: number | null };
+
 export type UpdateSessionRequest = { title: string };
 
 export type UpdateTaskRequest = { title?: string | null; prompt?: string | null; stage?: string | null; position?: number | null; project_dir?: string | null; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] | null };
@@ -557,13 +579,13 @@ export type WorkspaceSwitchedSseEventModel = { seq: number; created_at: string; 
 
 export type WorkspaceSwitchedSseEventPayloadModel = { workspace_key: string };
 
-export type AppSseEventModel = SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
+export type AppSseEventModel = SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | SchedulesUpdatedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
 
 export type SessionSseEventModel = SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel;
 
 export type SseControlEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel;
 
-export type SseEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel | SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel | SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
+export type SseEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel | SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel | SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | SchedulesUpdatedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
 
 export type ApiOperationResponses = {
   "GET /api/agents/search": AgentMentionSearchResponse;
@@ -664,6 +686,14 @@ export type ApiOperationResponses = {
   "GET /api/runs": AllRunsResponse;
   "GET /api/runs/{run_session_id}": RunSessionDetailResponse;
   "GET /api/runs/{run_session_id}/events/{step_index}": ObservabilityEventModel;
+  "GET /api/schedules": SchedulesResponse;
+  "POST /api/schedules": ScheduleResponse;
+  "POST /api/schedules/preview": SchedulePreviewResponse;
+  "DELETE /api/schedules/{schedule_id}": void;
+  "PATCH /api/schedules/{schedule_id}": ScheduleResponse;
+  "POST /api/schedules/{schedule_id}/run": ScheduleResponse;
+  "GET /api/schedules/{schedule_id}/runs": ScheduleRunsResponse;
+  "POST /api/schedules/{schedule_id}/stop": ScheduleResponse;
   "GET /api/sessions": SessionsResponse;
   "POST /api/sessions": SessionResponse;
   "POST /api/sessions/expand-input": ExpandInputResponse;
@@ -749,6 +779,9 @@ export type ApiJsonRequestBodies = {
   "POST /api/prompt/enhance": PromptEnhancementRequest;
   "POST /api/provider-auth/{provider_id}/flows": ProviderAuthFlowStartRequest;
   "POST /api/provider-auth/{provider_id}/import": ProviderAuthImportRequest;
+  "POST /api/schedules": CreateScheduleRequest;
+  "POST /api/schedules/preview": SchedulePreviewRequest;
+  "PATCH /api/schedules/{schedule_id}": UpdateScheduleRequest;
   "POST /api/sessions": CreateSessionRequest;
   "POST /api/sessions/expand-input": ExpandInputRequest;
   "PATCH /api/sessions/{session_id}": UpdateSessionRequest;
@@ -789,6 +822,11 @@ export type ApiOperationPathParams = {
   "GET /api/provider-auth/{provider_id}/usage-limits": { provider_id: string };
   "GET /api/runs/{run_session_id}": { run_session_id: string };
   "GET /api/runs/{run_session_id}/events/{step_index}": { run_session_id: string; step_index: number };
+  "DELETE /api/schedules/{schedule_id}": { schedule_id: string };
+  "PATCH /api/schedules/{schedule_id}": { schedule_id: string };
+  "POST /api/schedules/{schedule_id}/run": { schedule_id: string };
+  "GET /api/schedules/{schedule_id}/runs": { schedule_id: string };
+  "POST /api/schedules/{schedule_id}/stop": { schedule_id: string };
   "DELETE /api/sessions/{session_id}": { session_id: string };
   "GET /api/sessions/{session_id}": { session_id: string };
   "PATCH /api/sessions/{session_id}": { session_id: string };
@@ -855,7 +893,8 @@ export type ApiOperationQueryParams = {
   "GET /api/runs": { limit?: number; offset?: number; status?: string | null; provider?: string | null; model?: string | null; start_date?: string | null; end_date?: string | null; sort_by?: string; sort_dir?: string; scope?: string };
   "GET /api/runs/{run_session_id}": { scope?: string };
   "GET /api/runs/{run_session_id}/events/{step_index}": { scope?: string };
-  "GET /api/sessions": { scope?: string; limit?: number | null; offset?: number; q?: string | null };
+  "GET /api/schedules/{schedule_id}/runs": { status?: "queued" | "running" | "completed" | "failed" | "skipped" | "interrupted" | null; limit?: number; offset?: number };
+  "GET /api/sessions": { scope?: string; limit?: number | null; offset?: number; q?: string | null; scheduled?: boolean };
   "POST /api/sessions/expand-input": { folder?: string | null };
   "DELETE /api/sessions/{session_id}": { scope?: string; discard_worktree_files?: boolean };
   "PATCH /api/sessions/{session_id}": { scope?: string };

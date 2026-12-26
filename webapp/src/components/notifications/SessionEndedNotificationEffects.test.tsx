@@ -7,7 +7,7 @@ import {
   setNotificationPreferences,
 } from "../../lib/notificationPreferences";
 import { renderWithProviders } from "../../test/render";
-import type { LiveSession, LiveSessionLifecycleEvent, TaskRecord } from "../../types";
+import type { LiveSession, LiveSessionLifecycleEvent, Schedule, TaskRecord } from "../../types";
 
 class NotificationMock {
   static instances: NotificationMock[] = [];
@@ -249,6 +249,22 @@ describe("SessionEndedNotificationEffects", () => {
     );
     expect(focusSpy).toHaveBeenCalledTimes(1);
     expect(NotificationMock.instances[0].close).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [null, "pbi-agent scheduled task finished", "“Morning check” finished while this tab was hidden or unfocused."],
+    ["No credit left.", "pbi-agent scheduled task failed", "“Morning check” ended with an error."],
+  ])("names the scheduled task (error: %s)", async (fatalError, title, body) => {
+    const scheduled = { kind: "schedule", task_id: "check" } as const;
+    const schedules = [{ schedule_id: "check", name: "Morning check" } as Schedule];
+    const effects = (liveSession: LiveSession) => (
+      <SessionEndedNotificationEffects liveSessions={[liveSession]} tasks={[]} schedules={schedules} />
+    );
+    const { rerender } = renderWithProviders(effects(makeLiveSession(scheduled)));
+    rerender(effects(makeLiveSession({ ...scheduled, status: "ended", fatal_error: fatalError })));
+    await waitFor(() => expect(NotificationMock.instances).toHaveLength(1));
+    expect(NotificationMock.instances[0].title).toBe(title);
+    expect(NotificationMock.instances[0].options?.body).toBe(body);
   });
 
   it("uses the generic finished notification when a kanban task record is missing", async () => {

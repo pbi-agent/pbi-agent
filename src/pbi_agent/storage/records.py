@@ -29,6 +29,10 @@ class SessionRecord:
     root_path: str | None = None
     # Folder of its own that the session works in, instead of the workspace.
     worktree_path: str | None = None
+    # The scheduled task that started the session, and whether someone went on
+    # with it since. Until then the chat list leaves it out.
+    schedule_id: str | None = None
+    schedule_continued: int = 0
 
     @property
     def project_dir(self) -> str:
@@ -215,3 +219,39 @@ class ChannelConfigRecord:
     status: str
     error: str | None
     updated_at: str
+
+
+@dataclass(slots=True)
+class ScheduleRecord:
+    schedule_id: str
+    directory: str
+    name: str
+    prompt: str
+    model_profile_id: str | None
+    cron: str
+    enabled: bool
+    catch_up: bool
+    max_minutes: int
+    # In UTC. ``None`` while the task is switched off.
+    next_run_at: str | None
+    created_at: str
+    updated_at: str
+
+
+@dataclass(slots=True)
+class ScheduleRunRecord:
+    run_id: str
+    schedule_id: str
+    # The web app instance that runs it, or ``SCHEDULE_OWNER_CLI``.
+    owner: str
+    reason: str
+    status: str
+    due_at: str | None
+    created_at: str
+    started_at: str | None
+    finished_at: str | None
+    session_id: str | None
+    profile_id: str | None
+    model: str | None
+    summary: str
+    error: str | None

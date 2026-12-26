@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import threading
-import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -19,20 +18,15 @@ from pbi_agent.session_store import (
     MessageRecord,
     SessionStore,
 )
-from pbi_agent.web.display import WebDisplay, _plain_text
+from pbi_agent.web.display import _plain_text
 from pbi_agent.web.session.events import LIVE_ONLY_WEB_EVENT_KEY
 from pbi_agent.web.session.serializers import (
-    _runtime_summary,
     _serialize_board_stage,
     _serialize_history_message,
     _serialize_task,
 )
-from pbi_agent.web.session.state import (
-    EventStream,
-    LiveSessionSnapshot,
-    LiveSessionState,
-    _now_iso,
-)
+from pbi_agent.web.session.state import EventStream, LiveSessionState, _now_iso
+from pbi_agent.web.session.unattended import UnattendedSessionsMixin
 
 if TYPE_CHECKING:
     from pbi_agent.config import CommandConfig, InternalConfig, ModelProfileConfig
@@ -41,7 +35,7 @@ if TYPE_CHECKING:
 _NON_RUNNABLE_BOARD_STAGE_IDS = frozenset({KANBAN_STAGE_BACKLOG, KANBAN_STAGE_DONE})
 
 
-class TasksMixin:
+class TasksMixin(UnattendedSessionsMixin):
     _app_stream: EventStream
     _directory_key: str
     _live_sessions: dict[str, LiveSessionState]
@@ -53,18 +47,7 @@ class TasksMixin:
 
     if TYPE_CHECKING:
 
-        def _bind_live_session(
-            self,
-            live_session_id: str,
-            next_bound_session_id: str | None,
-        ) -> None: ...
-
         def _command_map(self) -> dict[str, CommandConfig]: ...
-
-        def _create_live_run_projection(
-            self,
-            live_session: LiveSessionState,
-        ) -> None: ...
 
         def _ensure_worker_creation_allowed_locked(self) -> None: ...
 
@@ -92,11 +75,6 @@ class TasksMixin:
             payload: dict[str, Any],
         ) -> dict[str, Any] | None: ...
 
-        def _publish_live_session_runtime(
-            self,
-            live_session: LiveSessionState,
-        ) -> None: ...
-
         def _resolve_runtime(self, profile_id: str | None) -> ResolvedRuntime: ...
 
         def _resolve_task_runtime(
@@ -113,11 +91,6 @@ class TasksMixin:
             live_session_id: str,
             initial_user_message_id: int | None,
         ) -> None: ...
-
-        def _serialize_live_session(
-            self,
-            live_session: LiveSessionState,
-        ) -> dict[str, Any]: ...
 
     def list_tasks(self) -> list[dict[str, Any]]:
         with SessionStore() as store:
@@ -566,68 +539,18 @@ class TasksMixin:
         record: KanbanTaskRecord,
         runtime: ResolvedRuntime,
     ) -> LiveSessionState:
-        bound_session_id = record.session_id
-        new_live_session_id = uuid.uuid4().hex
-        event_stream = EventStream()
-        snapshot = LiveSessionSnapshot(
-            session_id=bound_session_id,
-            runtime=_runtime_summary(runtime),
-        )
-
-        def publish_display_event(
-            event_type: str,
-            payload: dict[str, Any],
-            current: str = new_live_session_id,
-        ) -> None:
-            self._publish_task_live_event(
-                current,
-                record.task_id,
-                event_type,
-                payload,
-            )
-
-        display = WebDisplay(
-            publish_event=publish_display_event,
-            verbose=runtime.settings.verbose,
-            model=runtime.settings.model,
-            reasoning_effort=runtime.settings.reasoning_effort,
-            bind_session=lambda next_bound_session_id, current=new_live_session_id: (
-                self._bind_live_session(current, next_bound_session_id)
-            ),
-        )
-        live_session = LiveSessionState(
-            live_session_id=new_live_session_id,
-            event_stream=event_stream,
-            snapshot=snapshot,
-            display=display,
-            worker=None,
-            runtime=runtime,
-            bound_session_id=bound_session_id,
-            created_at=_now_iso(),
+        return self._open_unattended_session(
             kind="task",
             task_id=record.task_id,
+            session_id=record.session_id,
             project_dir=record.project_dir,
-            status="starting",
+            runtime=runtime,
+            publish_event=lambda live_session_id, event_type, payload: (
+                self._publish_task_live_event(
+                    live_session_id, record.task_id, event_type, payload
+                )
+            ),
         )
-        with self._lock:
-            self._live_sessions[new_live_session_id] = live_session
-        self._create_live_run_projection(live_session)
-        self._publish_live_session_runtime(live_session)
-        self._publish_live_event(
-            new_live_session_id,
-            "session_state",
-            {
-                "state": "starting",
-                "live_session_id": new_live_session_id,
-                "session_id": bound_session_id,
-                "resume_session_id": bound_session_id,
-            },
-        )
-        self._app_stream.publish(
-            "live_session_started",
-            {"live_session": self._serialize_live_session(live_session)},
-        )
-        return live_session
 
     def _persist_task_user_prompt(
         self,

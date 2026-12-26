@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 from pbi_agent.tools.stream_buffer import StreamBuffer
+from pbi_agent.workspace_context import SESSION_ID_ENV
 
 _READ_CHUNK = 4096
 
@@ -91,16 +92,24 @@ def spawn_attached_process(
     working_directory: str,
     shell_executable: str | None,
     tty: bool = False,
+    session_id: str | None = None,
 ) -> AttachedProcess:
     """Start ``command`` in its own process group.
 
     Without ``tty`` stdin is closed, so commands that prompt fail fast.
+    ``session_id`` tells pbi-agent commands which chat runs them.
     """
+    env = dict(os.environ)
+    if session_id is None:
+        env.pop(SESSION_ID_ENV, None)
+    else:
+        env[SESSION_ID_ENV] = session_id
     if tty:
         return _spawn_tty_process(
             command,
             working_directory=working_directory,
             shell_executable=shell_executable,
+            env=env,
         )
     popen_kwargs: dict[str, Any] = {}
     if os.name == "nt":
@@ -120,6 +129,7 @@ def spawn_attached_process(
             text=False,
             shell=True,
             executable=shell_executable,
+            env=env,
             **popen_kwargs,
         ),
     )
@@ -141,15 +151,15 @@ def _spawn_tty_process(
     *,
     working_directory: str,
     shell_executable: str | None,
+    env: dict[str, str],
 ) -> AttachedProcess:
     if os.name == "nt":
         raise OSError(TTY_UNSUPPORTED_ERROR)
     import pty
 
     master_fd, slave_fd = pty.openpty()
-    env = dict(os.environ)
     # A dumb terminal keeps colors and cursor tricks out of model-facing output.
-    env["TERM"] = "dumb"
+    env = {**env, "TERM": "dumb"}
     try:
         process = cast(
             subprocess.Popen[bytes],
