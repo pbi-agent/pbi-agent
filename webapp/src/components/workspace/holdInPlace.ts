@@ -1,7 +1,7 @@
 import { SCROLLER_ATTRIBUTE } from "@/lib/nearViewport";
 
 /** As long as the slowest animation that moves the content. */
-const HOLD_MS = 420;
+export const HOLD_MS = 420;
 
 const held = new WeakMap<Element, Element>();
 

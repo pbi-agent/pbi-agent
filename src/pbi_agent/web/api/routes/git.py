@@ -68,6 +68,7 @@ from pbi_agent.web.git_history import (
     commit_diff,
     workspace_git_history,
 )
+from pbi_agent.web.git_pages import server_pages
 from pbi_agent.web.git_repository import GitActionError
 from pbi_agent.web.git_requests import (
     RequestState,
@@ -93,6 +94,8 @@ def git_history(
     history = workspace_git_history(folder)
     undo = available_undo(folder) if history.is_repository else None
     latest = history.commits[0] if history.commits else None
+    sync = sync_state(folder, manager.workspace_root)
+    pages = server_pages(folder, sync.remote)
     return GitHistoryResponse(
         is_repository=history.is_repository,
         has_server=history.has_server,
@@ -103,6 +106,7 @@ def git_history(
                 author=commit.author,
                 date=commit.date,
                 local=commit.local,
+                link=pages.commit(commit.id) if pages and not commit.local else None,
             )
             for commit in history.commits
         ],
@@ -110,9 +114,7 @@ def git_history(
         undo=None if undo is None else model_from_payload(GitUndoModel, asdict(undo)),
         can_take_back=latest is not None and latest.local and len(latest.parents) < 2,
         writes_messages=load_internal_config().web.write_commit_messages,
-        sync=model_from_payload(
-            GitSyncModel, asdict(sync_state(folder, manager.workspace_root))
-        ),
+        sync=model_from_payload(GitSyncModel, asdict(sync)),
         worktrees=bool(history.commits) and not manager.is_sandbox,
         commands=[
             GitCommandModel(
@@ -296,7 +298,7 @@ def git_delete_merged(folder: WorkspaceFolderDep) -> GitActionResponse:
 
 @router.post("/push", response_model=GitActionResponse)
 def git_push(folder: WorkspaceFolderDep) -> GitActionResponse:
-    return _act(lambda: GitActionResponse(link=push(folder)))
+    return _act(lambda: GitActionResponse.model_validate(asdict(push(folder))))
 
 
 @router.post("/get-commits", response_model=GitActionResponse)

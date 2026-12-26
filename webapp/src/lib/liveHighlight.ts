@@ -14,7 +14,13 @@ export type LiveCode = {
   /** Source after the finished lines. */
   rest: string;
 };
-type LiveState = LiveCode & { value: string; prefix: string; grammarState?: GrammarState };
+type LiveState = LiveCode & {
+  value: string;
+  prefix: string;
+  grammarState?: GrammarState;
+  /** What `grammarState` belongs to. */
+  grammar?: ReturnType<Highlighter["getLanguage"]>;
+};
 
 const THEMES = { light: "github-light", dark: "github-dark" } as const;
 // Catching up on a long block is spread over several tasks to keep typing smooth.
@@ -50,7 +56,11 @@ function passEnd(value: string, from: number, end: number): number {
 }
 
 export function advance(highlighter: Highlighter, language: string, previous: LiveState, value: string): LiveState {
-  let { prefix, rows, grammarState } = value.startsWith(previous.prefix) ? previous : EMPTY;
+  // Shiki builds a grammar again when a language that it can embed arrives, such
+  // as Python for Markdown. A state of the old one does not fit the new one.
+  const grammar = highlighter.getLanguage(language);
+  const goesOn = previous.grammar === grammar && value.startsWith(previous.prefix);
+  let { prefix, rows, grammarState } = goesOn ? previous : EMPTY;
   const tokenize = (code: string) => highlighter.codeToTokens(code, {
     lang: language as BundledLanguage,
     themes: THEMES,
@@ -69,7 +79,7 @@ export function advance(highlighter: Highlighter, language: string, previous: Li
   }
   const rest = value.slice(end);
   const tail = end === linesEnd && rest.length <= MAX_LINE_LENGTH ? tokenize(rest).tokens[0] ?? [] : null;
-  return { value, prefix, rows, grammarState, tail, rest };
+  return { value, prefix, rows, grammarState, grammar, tail, rest };
 }
 
 export function useLiveHighlight(value: string, language: string | undefined): LiveCode | null {

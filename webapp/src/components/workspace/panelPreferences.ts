@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { ChangeGrouping } from "./changeGroups";
 
 export const EXPLORER_WIDTH = { default: 232, min: 160, max: 480 };
 
@@ -11,6 +12,8 @@ type Preferences = {
   wrap: boolean;
   /** Both versions side by side. Null follows the room there is. */
   split: boolean | null;
+  /** How changed files are listed. */
+  grouping: ChangeGrouping;
   /** Per workspace and path, the version of a changed file that was marked as viewed. */
   viewed: Record<string, Record<string, string>>;
   /** Files opened per workspace, latest first. */
@@ -31,6 +34,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   explorerWidth: EXPLORER_WIDTH.default,
   wrap: true,
   split: null,
+  grouping: "folders",
   viewed: {},
   recent: {},
 };

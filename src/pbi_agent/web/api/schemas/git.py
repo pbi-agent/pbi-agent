@@ -21,6 +21,8 @@ class GitCommitModel(BaseModel):
     author: str
     date: str
     local: bool
+    # Its web page, if a known server has it.
+    link: str | None = None
 
 
 class GitUndoModel(BaseModel):
@@ -43,6 +45,8 @@ class GitSyncModel(BaseModel):
     project_missing: int = 0
     # Without a branch: commits that no branch has.
     loose: int = 0
+    # Web page of the branch, once the server has it.
+    page: str | None = None
 
 
 class GitWorktreeModel(BaseModel):
@@ -134,7 +138,9 @@ class GitActionResponse(BaseModel):
     note: str | None = None
     # Page where the server offers to go on, such as a new pull request.
     link: str | None = None
-    # Commits brought in or branches deleted.
+    # Page of what was pushed.
+    page: str | None = None
+    # Commits brought in or pushed, or branches deleted.
     count: int | None = None
 
 

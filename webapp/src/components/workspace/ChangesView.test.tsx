@@ -57,7 +57,7 @@ describe("ChangesView", () => {
     show([change("src/a.ts"), change("src/lib/b.ts"), change("src/c.ts", { status: "D", additions: 0, deletions: 4 })]);
     await waitFor(() => expect(shownLines(section("src/a.ts"))).toEqual(["old src/a.ts", "new src/a.ts"]));
     expect([...document.querySelectorAll("[data-file-section]")].map((element) => element.getAttribute("data-file-section")))
-      .toEqual(["src/a.ts", "src/c.ts", "src/lib/b.ts"]);
+      .toEqual(["src/lib/b.ts", "src/a.ts", "src/c.ts"]);
     const deleted = within(section("src/c.ts"));
     expect(deleted.getByRole("button", { name: "Unfold src/c.ts" })).toHaveAttribute("aria-expanded", "false");
     expect(fetchWorkspaceFileDiff).not.toHaveBeenCalledWith(FOLDER, "src/c.ts");
@@ -124,6 +124,46 @@ describe("ChangesView", () => {
     expect(screen.queryByRole("region", { name: "dist/chunk-0.js" })).not.toBeInTheDocument();
     await user.click(folder);
     expect(section("dist/chunk-0.js")).toBeInTheDocument();
+  });
+
+  it("folds all files at once, and unfolds them again", async () => {
+    show([change("a.ts"), change("b.ts"), change("c.ts", { status: "D" })]);
+    await waitFor(() => expect(shownLines(section("b.ts"))).toHaveLength(2));
+    const states = () => ["a.ts", "b.ts", "c.ts"].map((path) => within(section(path)).getByRole("button", { name: /^(Fold|Unfold)/ }).getAttribute("aria-expanded"));
+    pressInPanel("a");
+    expect(states()).toEqual(["false", "false", "false"]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Unfold all files" }));
+    expect(states()).toEqual(["true", "true", "true"]);
+    expect(screen.getByRole("button", { name: "Fold all files" })).toBeInTheDocument();
+  });
+
+  it("unfolds the file that is clicked in the list, and only that one", async () => {
+    show([change("a.ts"), change("b.ts"), change("c.ts", { status: "D" })]);
+    await waitFor(() => expect(shownLines(section("b.ts"))).toHaveLength(2));
+    pressInPanel("a");
+    const user = userEvent.setup();
+    const list = screen.getByRole("navigation", { name: "Changed files" });
+    await user.click(within(list).getByTitle("b.ts"));
+    expect(within(section("b.ts")).getByRole("button", { name: "Fold b.ts" })).toBeInTheDocument();
+    expect(within(section("a.ts")).getByRole("button", { name: "Unfold a.ts" })).toBeInTheDocument();
+    await user.click(within(list).getByTitle("c.ts"));
+    expect(within(section("c.ts")).getByRole("button", { name: "Fold c.ts" })).toBeInTheDocument();
+  });
+
+  it("lists files by folder or flat, in the same order as the page", async () => {
+    show([change("src/z.ts"), change("src/lib/b.ts"), change("a.md")]);
+    const list = await screen.findByRole("navigation", { name: "Changed files" });
+    const page = () => [...document.querySelectorAll("[data-file-section]")].map((element) => element.getAttribute("data-file-section"));
+    const listed = () => [...list.querySelectorAll("[data-left-out], li > button[title]")].map((element) => element.getAttribute("title")).filter((path) => path?.includes("."));
+    expect(within(list).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["src", "lib"]);
+    expect(page()).toEqual(["src/lib/b.ts", "src/z.ts", "a.md"]);
+    expect(listed()).toEqual(page());
+    pressInPanel("e");
+    await userEvent.setup().click(screen.getByRole("button", { name: "List by folder" }));
+    expect(within(list).queryByRole("heading")).not.toBeInTheDocument();
+    expect(page()).toEqual(["a.md", "src/lib/b.ts", "src/z.ts"]);
+    expect(listed()).toEqual(page());
+    expect(screen.getByRole("button", { name: "List by folder" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("unfolds the file of a link", async () => {

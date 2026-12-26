@@ -1,19 +1,34 @@
 import { describe, expect, it } from "vitest";
 import type { WorkspaceFileChange } from "../../types";
-import { changesFromTree, groupByFolder, opensByItself, totals } from "./changeGroups";
+import { arrangeChanges, changesFromTree, opensByItself, totals } from "./changeGroups";
 
 function change(path: string, extra: Partial<WorkspaceFileChange> = {}): WorkspaceFileChange {
   return { path, status: "M", version: "1", additions: 1, deletions: 0, ...extra };
 }
 
 describe("changed files", () => {
-  it("keeps the files of a folder together", () => {
-    const groups = groupByFolder([change("docs/a.md"), change("docs/api/b.md"), change("docs/z.md"), change("README.md")]);
-    expect(groups.map(({ folder, files }) => [folder, files.map((file) => file.path)])).toEqual([
-      ["docs/", ["docs/a.md", "docs/z.md"]],
+  const order = (files: WorkspaceFileChange[], grouping: "folders" | "flat") => (
+    arrangeChanges(files, grouping).groups.map((group) => [group.folder, group.files.map((file) => file.path)])
+  );
+
+  it("lists folder by folder in the order of the tree, or flat", () => {
+    const files = [change("docs/a.md"), change("docs/api/b.md"), change("docs/z.md"), change("README.md")];
+    expect(order(files, "folders")).toEqual([
       ["docs/api/", ["docs/api/b.md"]],
+      ["docs/", ["docs/a.md", "docs/z.md"]],
       ["", ["README.md"]],
     ]);
+    expect(order(files, "flat")).toEqual([["", ["docs/a.md", "docs/api/b.md", "docs/z.md", "README.md"]]]);
+    expect(order([], "flat")).toEqual([]);
+  });
+
+  it("hides the files of a crowded folder, and only folds them in a flat list", () => {
+    const files = [change("a.ts"), ...Array.from({ length: 13 }, (_, index) => change(`dist/${index}.js`))];
+    expect(arrangeChanges(files, "folders").groups.map((group) => group.crowded)).toEqual([true, false]);
+    const flat = arrangeChanges(files, "flat");
+    expect(flat.groups.map((group) => group.crowded)).toEqual([false]);
+    expect(flat.folded.size).toBe(13);
+    expect(flat.folded.has("a.ts")).toBe(false);
   });
 
   it("leaves deleted, very long and binary changes closed", () => {

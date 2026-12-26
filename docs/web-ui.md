@@ -113,6 +113,8 @@ current view.
 | `Shift+J`, `Shift+K` | Go to the next or previous file in Changes. |
 | `D` | Switch between the changes and the whole file. |
 | `P` | Show a Markdown or SVG file rendered, or go back to its text. |
+| `A` | Fold all files in Changes, or unfold them. |
+| `G` | List changed files by folder, or as a flat list. |
 | `S` | Show both versions side by side. This happens by itself when there is room. |
 | `W` | Wrap long lines, or not. |
 | `C` | Comment on the change you are reading. |
@@ -145,6 +147,11 @@ stays in view while you scroll through it, and the ticks on the right edge lead
 to the other files. Deleted files, very long changes, and folders with many
 changed files start closed. If the workspace is a folder inside a repository,
 only the changes in that folder are listed.
+
+The list of files shows folders inside each other. `G` turns it into a flat list
+with the path next to each name, and the changes follow the same order. The
+choice is remembered. `A` folds all files, to go through the titles first.
+A click on a file in the list unfolds it and goes there.
 
 **Viewed** folds a file and counts it as done. It opens again as soon as the
 file changes. While the agent is still working, new lines light up when they
@@ -242,8 +249,20 @@ agent works in the workspace, in whichever chat or task.
 With a server, the button below the changes also offers the next step:
 **Push** when commits are only here, and **Get new commits** when the server has
 newer ones. pbi-agent pushes the current branch under its own name, and never
-forces anything. Commits are only exchanged when you ask for it. If the server prints a link after a push, for example to open a pull
-or merge request, a button leads there.
+forces anything. Commits are only exchanged when you ask for it.
+
+After each step that changes something on the server, a button leads to the
+result:
+
+| Step | Where the button leads |
+| --- | --- |
+| Push | To the new commit, to all new commits side by side, or to a new branch. Without `gh`, first to the page that the server offers, for example to open a pull or merge request. |
+| Open, finish or merge a pull request | To the pull request. |
+
+It stays until the next step. **See the branch** in the **More** menu and the
+arrow next to an earlier commit lead to the server at any time. These addresses
+are known for GitHub, GitLab, Bitbucket, Gitea and Forgejo, also on a host of
+your own if its name says which one it is, such as `gitlab.example.com`.
 
 **Get new commits** in the **More** menu brings in what others pushed to this
 branch, and **Catch up with** the main branch what changed there. Both
@@ -271,9 +290,10 @@ pushing works without it.
    commits, the chat, and the template of the repository. Change them, tick
    **Draft** if it is one, and press the button again. Commits that are only here
    are pushed first.
-2. One line then shows the request, its checks, and what it waits for. While the
-   Changes view is open, the server is asked about once a minute, and more often
-   while checks run.
+2. One line then shows the request, its checks, and what it waits for. The checks
+   lead to their page, a failed one to its own. **Fix** next to it
+   puts the task into the prompt box, with the link. While the Changes view is open,
+   the server is asked once a minute, and every 15 seconds while checks run.
 3. **Merge** asks how: with a merge commit, as one commit, or rebased, depending
    on what the repository allows. The second press merges, unless new commits
    arrived that you have not seen.

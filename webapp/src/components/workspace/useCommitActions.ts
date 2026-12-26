@@ -14,6 +14,14 @@ function describe(files: WorkspaceFileChange[]): string {
   return files.length === 1 ? splitPath(files[0].path).name : plural(files.length, "file");
 }
 
+/** Where to see what an action did, for as long as nothing else happens. */
+export type ResultPage = { link: string; label: string };
+
+function pushedPage({ page, count }: GitActionResult): ResultPage | null {
+  if (!page) return null;
+  return { link: page, label: count === 1 ? "View commit" : count ? `View ${plural(count, "commit")}` : "View branch" };
+}
+
 /** Says what just happened, for a moment. */
 function useNotice() {
   const [notice, setNotice] = useState<string | null>(null);
@@ -38,7 +46,7 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
   const [found, setFound] = useState<{ problem: CommitProblem; branch: string | null } | null>(null);
   /** What is happening, for actions that wait for a server. */
   const [doing, setDoing] = useState<string | null>(null);
-  const [page, setPage] = useState<{ branch: string | null; link: string } | null>(null);
+  const [page, setPage] = useState<{ branch: string | null; result: ResultPage | null; offer: string | null } | null>(null);
   const undoable: GitHistory["undo"] = history?.undo ?? null;
   const sync = history?.sync;
   const branch = sync?.branch ?? null;
@@ -49,6 +57,7 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
   async function act(action: () => Promise<GitActionResult>, done: (result: GitActionResult) => void, during: string | null = null, on = branch) {
     if (running) return;
     setProblem(null);
+    setPage(null);
     setDoing(during);
     const result = await run(action);
     setDoing(null);
@@ -58,9 +67,9 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
 
   /** A commit may have started another branch just before. */
   function push(on = branch) {
-    return act(() => pushCommits(folder), ({ link }) => {
+    return act(() => pushCommits(folder), (result) => {
       setNotice("Pushed");
-      setPage(link ? { branch: on, link } : null);
+      setPage({ branch: on, result: pushedPage(result), offer: result.link ?? null });
     }, `Pushing to ${sync?.remote ?? "the server"}`, on);
   }
 
@@ -69,6 +78,7 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
     const started = draft.branch;
     if (running || !chosen.length || !message.trim()) return;
     setProblem(null);
+    setPage(null);
     const { error } = await run(() => commitFiles(folder, {
       paths: chosen.map((file) => file.path), message, ...(started ? { branch: started } : {}),
     }));
@@ -87,7 +97,11 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
 
   return {
     act,
-    say: setNotice,
+    /** Tells what happened, and where to see it. */
+    say: (text: string, result: ResultPage | null = null) => {
+      setNotice(text);
+      setPage(result && { branch, result, offer: null });
+    },
     notice,
     problem,
     dismissProblem: () => setProblem(null),
@@ -96,8 +110,8 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
     undoable,
     commit,
     push: () => push(),
-    /** Where the server offers to go on with what was pushed last. */
-    page: page && page.branch === branch && !sync?.ahead ? page.link : null,
+    /** Where to see the result of the last action, and what the server offers next. */
+    page: page && page.branch === branch && !sync?.ahead ? page : null,
     getCommits: (source: "server" | "main") => act(() => getCommits(folder, source), ({ count }) => {
       setNotice(count ? `Got ${plural(count, "new commit")}` : "No new commits");
     }, "Asking for new commits"),

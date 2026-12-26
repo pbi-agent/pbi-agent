@@ -1,5 +1,5 @@
 import { act, render, waitFor } from "@testing-library/react";
-import { codeToHtml } from "shiki";
+import { codeToHtml, getSingletonHighlighter } from "shiki";
 import { expect, it } from "vitest";
 import { CodeBlock } from "@/components/ui/code-block";
 
@@ -42,4 +42,21 @@ it("keeps unknown languages and replaced values readable", async () => {
   await waitFor(() => expect(container.querySelectorAll(".line")).toHaveLength(2));
   rerender(<CodeBlock live language="ts" value="new" />);
   expect(container.textContent).toBe("new");
+});
+
+it("goes on when a language that Markdown can embed arrives later", async () => {
+  const start = "1. One line\n   and more\n\n```python\nx = 1\n";
+  const { container, rerender } = render(<CodeBlock live language="markdown" value={start} />);
+  await waitFor(() => expect(container.querySelector("[data-code-block='live']")).not.toBeNull());
+  await act(async () => {
+    await getSingletonHighlighter({ langs: ["python", "tsx"], themes: ["github-light", "github-dark"] });
+  });
+  const value = `${start}y = 2\n\`\`\`\n\n2. Another **line**\n`;
+  rerender(<CodeBlock live language="markdown" value={value} />);
+  expect(container.textContent).toBe(value);
+  const expected = document.createElement("div");
+  expected.innerHTML = await codeToHtml(value, {
+    lang: "markdown", themes: { light: "github-light", dark: "github-dark" }, defaultColor: false,
+  });
+  expect(styles(container)).toEqual(styles(expected));
 });

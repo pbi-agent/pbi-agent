@@ -19,6 +19,7 @@ from pbi_agent.web.git_branches import (
     upstream_of,
 )
 from pbi_agent.web.git_command import run_git, split_output
+from pbi_agent.web.git_pages import server_pages
 from pbi_agent.web.git_repository import (
     GitActionError,
     GitRun,
@@ -61,6 +62,18 @@ class GitSync:
     project_missing: int = 0
     # Without a branch: commits that no branch has.
     loose: int = 0
+    # Web page of the branch, once the server has it.
+    page: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Pushed:
+    # Page that the server offers, such as for a new pull request.
+    link: str | None = None
+    # Page of what is new there.
+    page: str | None = None
+    # New commits, or None for a branch that the server did not have.
+    count: int | None = None
 
 
 def sync_state(root: Path, project: Path | None = None) -> GitSync:
@@ -96,11 +109,21 @@ def sync_state(root: Path, project: Path | None = None) -> GitSync:
             else 0
         ),
         loose=loose_commits(repository),
+        page=_branch_page(repository, remote, branch),
     )
 
 
-def push(root: Path) -> str | None:
-    """Push the current branch. Return the page the server offers, if any."""
+def _branch_page(
+    repository: Repository, remote: str | None, branch: str | None
+) -> str | None:
+    if branch is None or repository.commit_of(f"{_REMOTES}{remote}/{branch}") is None:
+        return None
+    pages = server_pages(repository.top, remote)
+    return pages.branch(branch) if pages else None
+
+
+def push(root: Path) -> Pushed:
+    """Push the current branch. Return where to see it."""
     with repository_action(root) as repository:
         branch = repository.branch()
         if branch is None:
@@ -110,6 +133,7 @@ def push(root: Path) -> str | None:
             raise GitActionError("This repository has no server.")
         follow = ["--set-upstream"] if _needs_upstream(repository, branch) else []
         reference = f"refs/heads/{branch}"
+        before = repository.commit_of(f"{_REMOTES}{remote}/{branch}")
         done = repository.run(
             "push",
             "--porcelain",
@@ -121,7 +145,30 @@ def push(root: Path) -> str | None:
         if done.code != 0:
             raise _push_error(done, remote, branch)
         link = _LINK.search(done.output)
-        return link[1] if link else None
+        count = repository.count(reference, f"^{before}") if before else None
+        return Pushed(
+            link=link[1] if link else None,
+            page=_pushed_page(repository, remote, branch, before, count),
+            count=count,
+        )
+
+
+def _pushed_page(
+    repository: Repository,
+    remote: str,
+    branch: str,
+    before: str | None,
+    count: int | None,
+) -> str | None:
+    """Return the page of the new commits, or of the branch when it is new."""
+    pages = server_pages(repository.top, remote)
+    head = repository.head()
+    if pages is None or head is None:
+        return None
+    if count == 1:
+        return pages.commit(head)
+    compared = pages.compare(before, head) if before and count else None
+    return compared or pages.branch(branch)
 
 
 def get_commits(root: Path, source: Literal["server", "main"] = "server") -> int:

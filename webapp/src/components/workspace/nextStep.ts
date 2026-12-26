@@ -40,14 +40,17 @@ function commitStep(source: StepSource): NextStep {
   return { label: `Commit ${plural(draft.chosen.length, "file")}`, run: () => void (history && actions.commit()) };
 }
 
-const REVIEW_TASKS: Partial<Record<NonNullable<GitRequest["blocker"]>, { label: string; text: (request: GitRequest) => string }>> = {
-  checks_failed: {
-    label: "Let the agent fix the checks",
-    text: ({ number, checks }) => {
-      const failed = checks.filter((check) => check.state === "failed").map(({ name, link }) => (link ? `${name} (${link})` : name));
-      return `These checks of pull request #${number} failed: ${failed.join(", ")}. Read their logs with gh, find the cause and fix it here. Do not commit.`;
-    },
+/** What the agent has to do about failed checks, also those that do not stand in the way of a merge. */
+export const FIX_CHECKS = {
+  label: "Let the agent fix the checks",
+  text: ({ number, checks }: GitRequest) => {
+    const failed = checks.filter((check) => check.state === "failed").map(({ name, link }) => (link ? `${name} (${link})` : name));
+    return `These checks of pull request #${number} failed: ${failed.join(", ")}. Read what they report with gh, find the cause and fix it here. If a report is a false alarm, tell me why instead of changing code. Do not commit.`;
   },
+};
+
+const REVIEW_TASKS: Partial<Record<NonNullable<GitRequest["blocker"]>, { label: string; text: (request: GitRequest) => string }>> = {
+  checks_failed: FIX_CHECKS,
   changes_requested: {
     label: "Let the agent handle the review",
     text: ({ number }) => `Read the review of pull request #${number} with gh, including the comments on lines. Treat them as suggestions: make the changes that are right, and tell me which ones you left out and why. Do not commit, and do not answer on GitHub.`,

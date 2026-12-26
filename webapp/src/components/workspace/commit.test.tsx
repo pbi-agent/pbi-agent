@@ -164,15 +164,15 @@ describe("Committing", () => {
       const path = this.getAttribute("data-file-section");
       return { top: path && path !== "a.ts" ? 500 : 0 } as DOMRect;
     });
-    show([change("a.ts"), change("b.ts"), change("c/.env", { status: "?", caution: "secret" })]);
+    show([change("a.ts"), change("b.ts"), change("z.env", { status: "?", caution: "secret" })]);
     expect(await screen.findByText("2 files, 1 left out")).toBeInTheDocument();
     pressInPanel("x");
     expect(screen.getByText("1 file, 2 left out")).toBeInTheDocument();
-    const secret = within(screen.getByRole("region", { name: "c/.env" }));
-    await userEvent.setup().click(secret.getByRole("button", { name: "Commit .env too" }));
+    const secret = within(screen.getByRole("region", { name: "z.env" }));
+    await userEvent.setup().click(secret.getByRole("button", { name: "Commit z.env too" }));
     await openBox();
     press();
-    await waitFor(() => expect(commitFiles).toHaveBeenCalledWith(FOLDER, { paths: ["b.ts", "c/.env"], message: expect.any(String) as string }));
+    await waitFor(() => expect(commitFiles).toHaveBeenCalledWith(FOLDER, { paths: ["b.ts", "z.env"], message: expect.any(String) as string }));
     measure.mockRestore();
   });
 
@@ -310,7 +310,34 @@ describe("Committing", () => {
     expect(commitFiles).toHaveBeenCalledOnce();
     expect(await screen.findByText("Pushed")).toBeInTheDocument();
     rerenderFiles([]);
-    expect(await screen.findByRole("link", { name: "git.example.com" })).toHaveAttribute("href", "https://git.example.com/new");
+    expect(await screen.findByRole("link", { name: "Go on at git.example.com" })).toHaveAttribute("href", "https://git.example.com/new");
+  });
+
+  it.each([
+    [1, "View commit"],
+    [3, "View 3 commits"],
+    [null, "View branch"],
+  ])("leads to what was pushed: %s", async (count, name) => {
+    vi.mocked(pushCommits).mockResolvedValue({ error: null, page: "https://github.com/team/app/new", count });
+    const { rerenderFiles } = show([change("a.ts")], { history: { sync: syncOf(), commits: [commitOf("c1")] } });
+    await openBox();
+    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+    fireEvent.keyDown(field(), { key: "Enter", metaKey: true, shiftKey: true });
+    // Files that were left out do not hide it.
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", "https://github.com/team/app/new");
+    rerenderFiles([]);
+    expect(screen.getByRole("link", { name })).toBeInTheDocument();
+  });
+
+  it("leads to the branch and to a commit on the server", async () => {
+    const page = "https://github.com/team/app/tree/feat";
+    show([], { history: { has_server: true, sync: syncOf({ page }), commits: [{ ...commitOf("c1"), link: "https://github.com/team/app/commit/c1" }] } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "More git actions" }));
+    expect(screen.getByRole("menuitem", { name: "See the branch on github.com" })).toHaveAttribute("href", page);
+    await user.click(screen.getByRole("menuitem", { name: "Show commits" }));
+    await user.click(await screen.findByRole("button", { name: /c1/i }));
+    expect(await screen.findByRole("link", { name: "View commit on the server" })).toHaveAttribute("href", "https://github.com/team/app/commit/c1");
   });
 
   it("offers what comes next when nothing is left to commit", async () => {

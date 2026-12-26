@@ -63,6 +63,66 @@ function show(state: Partial<GitRequestState>, { sync, ...history }: Omit<Partia
 }
 
 describe("Pull requests", () => {
+  const failed = (name: string, link: string | null) => ({ name, state: "failed" as const, link });
+
+  it("leads to the check that failed", async () => {
+    show({ request: requestOf({ checks: [failed("lint", "https://ci.example.com/1"), { name: "test", state: "passed", link: null }] }) });
+    expect(await screen.findByRole("link", { name: "Open the failed check lint" })).toHaveAttribute("href", "https://ci.example.com/1");
+  });
+
+  it("hands failed checks to the agent although the merge is allowed", async () => {
+    show({ request: requestOf({ checks: [failed("CodeQL", "https://ci.example.com/1")] }) });
+    expect(await step("Merge")).toBeInTheDocument();
+    await userEvent.setup().click(await step("Let the agent fix the checks"));
+    expect(onAskAgent).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("CodeQL (https://ci.example.com/1)"));
+  });
+
+  it("offers the fix once when it is the next step", async () => {
+    show({ request: requestOf({ blocker: "checks_failed", checks: [failed("lint", "https://ci.example.com/1")] }) });
+    await step("Let the agent fix the checks");
+    expect(screen.getAllByRole("button", { name: "Let the agent fix the checks" })).toHaveLength(1);
+  });
+
+  it("lists the checks when several failed", async () => {
+    const user = userEvent.setup();
+    show({ request: requestOf({ checks: [failed("lint", "https://ci.example.com/1"), failed("test", "https://ci.example.com/2")] }) });
+    await user.click(await screen.findByRole("button", { name: "Show 2 failed checks" }));
+    expect(screen.getByRole("menuitem", { name: "lint" })).toHaveAttribute("href", "https://ci.example.com/1");
+    expect(screen.getByRole("menuitem", { name: "test" })).toHaveAttribute("href", "https://ci.example.com/2");
+  });
+
+  it.each([
+    ["running", "Checks: 0 of 1 passed"],
+    ["passed", "Checks: 1 passed"],
+  ] as const)("leads to all checks while they are %s", async (state, name) => {
+    show({ request: requestOf({ checks: [{ name: "test", state, link: null }] }) });
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", "https://github.com/team/app/pull/7/checks");
+  });
+
+  it("leads to the pull request after each step", async () => {
+    vi.mocked(openRequest).mockResolvedValue({ error: null, link: "https://github.com/team/app/pull/8" });
+    const { unmount } = show({});
+    await step("Open a pull request");
+    press();
+    const title = await screen.findByRole("textbox", { name: "Title of the pull request" });
+    await waitFor(() => expect(title).toHaveValue("Export invoices"));
+    press();
+    expect(await screen.findByRole("link", { name: "View pull request" })).toHaveAttribute("href", "https://github.com/team/app/pull/8");
+    unmount();
+    show({ request: requestOf() });
+    await step("Merge");
+    press();
+    await step("Merge now");
+    press();
+    expect(await screen.findByRole("link", { name: "View pull request" })).toHaveAttribute("href", "https://github.com/team/app/pull/7");
+  });
+
+  it("only tells about a failed check without a page", async () => {
+    show({ request: requestOf({ checks: [failed("lint", null)] }) });
+    expect(await screen.findByText("1 failed")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /lint/ })).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(writeRequestText).mockResolvedValue("Export invoices\n\nAs CSV, for the accountants.");
