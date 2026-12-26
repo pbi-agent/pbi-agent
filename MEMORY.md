@@ -72,3 +72,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Changes list: `arrangeChanges` gives list and page one order, as a folder tree or flat (`grouping` preference, `G`); `A` folds all files (user requests). [verified 2026-12-26]
 
 - Full-mode Chat in WorkspacePanel matches 26px tabs; verified identical label positions in isolated Chrome header. Build, lint, typecheck and quality gate passed; 1,589 web tests passed.
+- PR #545: server-selected workspace roots and shared realpath containment for previews/Git; 380 web tests, Ruff, basedpyright and quality passed. CodeQL rerun pending on GitHub.

@@ -106,6 +106,7 @@ from pbi_agent.web.uploads import (
     uploaded_file_type,
     uploaded_image_path,
 )
+from pbi_agent.web.workspace_paths import resolve_workspace_path
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -783,7 +784,7 @@ def search_file_mentions(
         limit=limit,
         refresh=refresh,
         exact=exact,
-        folder=folder,
+        folder=folder.root,
     )
     return FileMentionSearchResponse(
         items=[
@@ -809,7 +810,9 @@ def search_mentions(
     limit: MentionLimitQuery = 8,
     refresh: Annotated[bool, Query()] = False,
 ) -> MentionSuggestionSearchResponse:
-    payload = manager.search_mentions(q, limit=limit, refresh=refresh, folder=folder)
+    payload = manager.search_mentions(
+        q, limit=limit, refresh=refresh, folder=folder.root
+    )
     return MentionSuggestionSearchResponse(
         items=[
             (
@@ -840,7 +843,9 @@ def search_mentions(
 def workspace_file_tree(
     manager: SessionManagerDep, folder: WorkspaceFolderDep
 ) -> WorkspaceFileTreeResponse:
-    return _workspace_file_tree_response(folder, manager.workspace_file_tree(folder))
+    return _workspace_file_tree_response(
+        folder.root, manager.workspace_file_tree(folder.root)
+    )
 
 
 @router.post("/files/tree/refresh", response_model=WorkspaceFileTreeResponse)
@@ -848,7 +853,7 @@ def refresh_workspace_file_tree(
     manager: SessionManagerDep, folder: WorkspaceFolderDep
 ) -> WorkspaceFileTreeResponse:
     return _workspace_file_tree_response(
-        folder, manager.refresh_workspace_file_tree(folder)
+        folder.root, manager.refresh_workspace_file_tree(folder.root)
     )
 
 
@@ -897,7 +902,7 @@ def changed_workspace_files(
     return WorkspaceFileChangesResponse(
         files=[
             model_from_payload(WorkspaceFileChangeModel, asdict(change))
-            for change in workspace_git_changes(folder)
+            for change in workspace_git_changes(folder.root)
         ]
     )
 
@@ -908,7 +913,7 @@ def diff_workspace_file(
     path: Annotated[str, Query(min_length=1, max_length=4096)],
     whole_file: bool = False,
 ) -> WorkspaceFileDiffResponse:
-    diff = workspace_git_diff(folder, path, whole_file=whole_file)
+    diff = workspace_git_diff(folder.root, path, whole_file=whole_file)
     return WorkspaceFileDiffResponse(
         path=diff.path, diff=diff.diff, complete=diff.complete, error=diff.error
     )
@@ -943,12 +948,7 @@ _MEDIA_TYPES = {
 
 def _workspace_preview_target(root: Path, path: str) -> Path | None:
     try:
-        relative = Path(path)
-        if relative.anchor or ".." in relative.parts:
-            return None
-        target = (root / relative).resolve()
-        target.relative_to(root)
-        return target
+        return resolve_workspace_path(root, path)
     except (OSError, ValueError):
         return None
 
@@ -958,7 +958,7 @@ def get_workspace_media(
     folder: WorkspaceFolderDep,
     path: Annotated[str, Query(min_length=1, max_length=4096)],
 ) -> FileResponse:
-    target = _workspace_preview_target(folder, path.strip().replace("\\", "/"))
+    target = _workspace_preview_target(folder.root, path.strip().replace("\\", "/"))
     if target is None or not target.is_file():
         raise not_found("Media not found.")
     media_type = _MEDIA_TYPES.get(target.suffix.lower())
@@ -982,7 +982,7 @@ def preview_workspace_file(
     path: Annotated[str, Query(min_length=1, max_length=4096)],
 ) -> WorkspaceFilePreviewResponse:
     clean_path = path.strip().replace("\\", "/")
-    target = _workspace_preview_target(folder, clean_path)
+    target = _workspace_preview_target(folder.root, clean_path)
     if target is None:
         return WorkspaceFilePreviewResponse(path=clean_path, error="outside_workspace")
 
@@ -1030,7 +1030,7 @@ def get_workspace_image(
     try:
         candidate = Path(clean_path).expanduser()
         if not candidate.is_absolute():
-            candidate = folder / candidate
+            candidate = folder.root / candidate
         target = candidate.resolve()
     except (OSError, ValueError) as exc:
         raise not_found("Image not found.") from exc
@@ -1095,7 +1095,7 @@ def expand_session_input(
 ) -> ExpandInputResponse:
     expanded_text, file_paths, image_paths, warnings = expand_input_mentions(
         request.text,
-        root=folder,
+        root=folder.root,
     )
     return ExpandInputResponse(
         text=expanded_text,

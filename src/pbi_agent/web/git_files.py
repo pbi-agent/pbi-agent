@@ -10,6 +10,7 @@ from typing import Literal
 
 from pbi_agent.web.git_command import run_git
 from pbi_agent.web.git_ignore import filter_gitignored_paths
+from pbi_agent.web.workspace_paths import resolve_workspace_path
 
 GitFileStatus = Literal["M", "A", "D", "R", "U", "?"]
 # Why a new file is better not committed without a second look.
@@ -156,7 +157,7 @@ def workspace_git_diff(
     """Return the changes of one file, optionally with all of its unchanged lines."""
     clean_path = path.strip().replace("\\", "/")
     try:
-        _resolve_workspace_path(root, clean_path)
+        resolve_workspace_path(root, clean_path)
     except (OSError, ValueError):
         return GitDiffSnapshot(path=clean_path, error="outside_workspace")
 
@@ -271,7 +272,7 @@ def line_counts(
 
 def _count_lines(root: Path, path: str) -> int | None:
     try:
-        target = _resolve_workspace_path(root, path)
+        target = resolve_workspace_path(root, path)
         if target.stat().st_size > _DIFF_MAX_BYTES:
             return None
         raw = target.read_bytes()
@@ -284,7 +285,7 @@ def _count_lines(root: Path, path: str) -> int | None:
 
 def _file_size(root: Path, path: str) -> int:
     try:
-        return _resolve_workspace_path(root, path).stat().st_size
+        return resolve_workspace_path(root, path).stat().st_size
     except (OSError, ValueError):
         return 0
 
@@ -302,7 +303,7 @@ def _caution(root: Path, path: str) -> GitCaution | None:
 
 def _file_version(root: Path, path: str, committed: str) -> str:
     try:
-        stat_result = _resolve_workspace_path(root, path).stat()
+        stat_result = resolve_workspace_path(root, path).stat()
     except (OSError, ValueError):
         return f"missing-{committed[:12]}"
     return f"{stat_result.st_mtime_ns:x}-{stat_result.st_size:x}-{committed[:12]}"
@@ -394,8 +395,8 @@ def _status_version(root: Path, statuses: dict[str, GitFileStatus]) -> str:
         if status == "D":
             continue
         try:
-            stat_result = _resolve_workspace_path(root, path).stat()
-        except OSError:
+            stat_result = resolve_workspace_path(root, path).stat()
+        except (OSError, ValueError):
             continue
         digest.update(str(stat_result.st_mtime_ns).encode())
         digest.update(b"\0")
@@ -405,7 +406,7 @@ def _status_version(root: Path, statuses: dict[str, GitFileStatus]) -> str:
 
 
 def untracked_diff(root: Path, path: str) -> GitDiffSnapshot:
-    target = _resolve_workspace_path(root, path)
+    target = resolve_workspace_path(root, path)
     if not target.exists() or not target.is_file():
         return GitDiffSnapshot(path=path, error="not_found")
     if target.stat().st_size > _DIFF_MAX_BYTES:
@@ -431,12 +432,3 @@ def untracked_diff(root: Path, path: str) -> GitDiffSnapshot:
     if content and not content.endswith("\n"):
         diff_lines.append("\n\\ No newline at end of file\n")
     return GitDiffSnapshot(path=path, diff="".join(diff_lines), complete=True)
-
-
-def _resolve_workspace_path(root: Path, path: str) -> Path:
-    relative = Path(path)
-    if relative.is_absolute() or ".." in relative.parts:
-        raise ValueError
-    target = (root / relative).resolve()
-    target.relative_to(root.resolve())
-    return target

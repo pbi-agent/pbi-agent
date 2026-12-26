@@ -91,11 +91,11 @@ CommitIdPath = Annotated[str, FastAPIPath(min_length=7, max_length=64)]
 def git_history(
     manager: SessionManagerDep, folder: WorkspaceFolderDep
 ) -> GitHistoryResponse:
-    history = workspace_git_history(folder)
-    undo = available_undo(folder) if history.is_repository else None
+    history = workspace_git_history(folder.root)
+    undo = available_undo(folder.root) if history.is_repository else None
     latest = history.commits[0] if history.commits else None
-    sync = sync_state(folder, manager.workspace_root)
-    pages = server_pages(folder, sync.remote)
+    sync = sync_state(folder.root, manager.workspace_root)
+    pages = server_pages(folder.root, sync.remote)
     return GitHistoryResponse(
         is_repository=history.is_repository,
         has_server=history.has_server,
@@ -123,7 +123,7 @@ def git_history(
                 description=command.description,
                 step=command.step,
             )
-            for command in list_command_configs(folder)
+            for command in list_command_configs(folder.root)
             if command.step is not None
         ],
     )
@@ -134,7 +134,7 @@ def git_commit_changes(
     commit_id: CommitIdPath, folder: WorkspaceFolderDep
 ) -> WorkspaceFileChangesResponse:
     try:
-        changes = commit_changes(folder, commit_id)
+        changes = commit_changes(folder.root, commit_id)
     except KeyError as exc:
         raise not_found("Commit not found.") from exc
     return WorkspaceFileChangesResponse(
@@ -152,7 +152,7 @@ def git_commit_diff(
     path: Annotated[str, Query(min_length=1, max_length=4096)],
 ) -> WorkspaceFileDiffResponse:
     try:
-        diff = commit_diff(folder, commit_id, path)
+        diff = commit_diff(folder.root, commit_id, path)
     except KeyError as exc:
         raise not_found("Commit not found.") from exc
     return WorkspaceFileDiffResponse(
@@ -165,7 +165,7 @@ def git_commit(
     request: GitCommitRequest, folder: WorkspaceFolderDep
 ) -> GitActionResponse:
     def commit() -> GitActionResponse:
-        commit_files(folder, request.paths, request.message, branch=request.branch)
+        commit_files(folder.root, request.paths, request.message, branch=request.branch)
         return GitActionResponse(message=request.message.strip())
 
     return _act(commit)
@@ -173,7 +173,7 @@ def git_commit(
 
 @router.post("/take-back", response_model=GitActionResponse)
 def git_take_back(folder: WorkspaceFolderDep) -> GitActionResponse:
-    return _act(lambda: GitActionResponse(message=take_back_commit(folder)))
+    return _act(lambda: GitActionResponse(message=take_back_commit(folder.root)))
 
 
 @router.post("/discard", response_model=GitActionResponse)
@@ -181,14 +181,14 @@ def git_discard(
     request: GitDiscardRequest, manager: SessionManagerDep, folder: WorkspaceFolderDep
 ) -> GitActionResponse:
     return _change_files(
-        manager, folder, lambda: discard_changes(folder, request.paths)
+        manager, folder.root, lambda: discard_changes(folder.root, request.paths)
     )
 
 
 @router.post("/undo", response_model=GitActionResponse)
 def git_undo(folder: WorkspaceFolderDep) -> GitActionResponse:
     def undo() -> GitActionResponse:
-        undone = undo_last_action(folder)
+        undone = undo_last_action(folder.root)
         return GitActionResponse(
             message=undone.message if undone.kind == "commit" else None
         )
@@ -198,7 +198,7 @@ def git_undo(folder: WorkspaceFolderDep) -> GitActionResponse:
 
 @router.post("/init", response_model=GitActionResponse)
 def git_init(folder: WorkspaceFolderDep) -> GitActionResponse:
-    return _act(lambda: start_repository(folder))
+    return _act(lambda: start_repository(folder.root))
 
 
 @router.post("/message", response_model=GitMessageResponse)
@@ -207,7 +207,7 @@ def git_message(
 ) -> GitMessageResponse:
     try:
         payload = manager.write_commit_message(
-            folder,
+            folder.root,
             request.paths,
             session_id=request.session_id,
             feedback=request.feedback,
@@ -235,7 +235,7 @@ def git_branches(
     manager: SessionManagerDep, folder: WorkspaceFolderDep
 ) -> GitBranchesResponse:
     chats = manager.worktree_sessions()
-    listed = list_branches(folder)
+    listed = list_branches(folder.root)
     return GitBranchesResponse(
         main=listed.main,
         branches=[
@@ -259,9 +259,11 @@ def git_switch(
 ) -> GitActionResponse:
     return _change_files(
         manager,
-        folder,
+        folder.root,
         lambda: GitActionResponse(
-            note=switch_branch(folder, request.branch, leave_files=request.leave_files)
+            note=switch_branch(
+                folder.root, request.branch, leave_files=request.leave_files
+            )
         ),
     )
 
@@ -274,9 +276,9 @@ def git_create_branch(
 ) -> GitActionResponse:
     return _change_files(
         manager,
-        folder,
+        folder.root,
         lambda: create_branch(
-            folder,
+            folder.root,
             request.branch,
             start=request.start,
             leave_files=request.leave_files,
@@ -288,17 +290,17 @@ def git_create_branch(
 def git_move_to_branch(
     request: GitMoveRequest, folder: WorkspaceFolderDep
 ) -> GitActionResponse:
-    return _act(lambda: move_to_branch(folder, request.branch))
+    return _act(lambda: move_to_branch(folder.root, request.branch))
 
 
 @router.post("/delete-merged", response_model=GitActionResponse)
 def git_delete_merged(folder: WorkspaceFolderDep) -> GitActionResponse:
-    return _act(lambda: GitActionResponse(count=delete_merged_branches(folder)))
+    return _act(lambda: GitActionResponse(count=delete_merged_branches(folder.root)))
 
 
 @router.post("/push", response_model=GitActionResponse)
 def git_push(folder: WorkspaceFolderDep) -> GitActionResponse:
-    return _act(lambda: GitActionResponse.model_validate(asdict(push(folder))))
+    return _act(lambda: GitActionResponse.model_validate(asdict(push(folder.root))))
 
 
 @router.post("/get-commits", response_model=GitActionResponse)
@@ -309,8 +311,8 @@ def git_get_commits(
 ) -> GitActionResponse:
     return _change_files(
         manager,
-        folder,
-        lambda: GitActionResponse(count=get_commits(folder, request.source)),
+        folder.root,
+        lambda: GitActionResponse(count=get_commits(folder.root, request.source)),
     )
 
 
@@ -323,7 +325,7 @@ def git_bring_in(
     return _change_files(
         manager,
         project,
-        lambda: GitActionResponse(count=bring_in(project, folder, request.into)),
+        lambda: GitActionResponse(count=bring_in(project, folder.root, request.into)),
         "the project folder",
     )
 
@@ -331,7 +333,7 @@ def git_bring_in(
 @router.get("/request", response_model=GitRequestResponse)
 def git_request(folder: WorkspaceFolderDep) -> GitRequestResponse:
     try:
-        state = request_state(folder)
+        state = request_state(folder.root)
     except GitActionError as exc:
         state = RequestState(error=str(exc))
     return model_from_payload(GitRequestResponse, asdict(state))
@@ -343,7 +345,9 @@ def git_open_request(
 ) -> GitActionResponse:
     return _act(
         lambda: GitActionResponse(
-            link=open_request(folder, request.title, request.body, draft=request.draft)
+            link=open_request(
+                folder.root, request.title, request.body, draft=request.draft
+            )
         )
     )
 
@@ -355,7 +359,7 @@ def git_request_text(
     folder: WorkspaceFolderDep,
 ) -> GitMessageResponse:
     try:
-        payload = manager.write_request_text(folder, session_id=request.session_id)
+        payload = manager.write_request_text(folder.root, session_id=request.session_id)
     except KeyError as exc:
         raise not_found("Session not found.") from exc
     except Exception as exc:
@@ -368,7 +372,7 @@ def git_merge_request(
     request: GitMergeRequestRequest, folder: WorkspaceFolderDep
 ) -> GitActionResponse:
     return _act(
-        lambda: merge_request(folder, request.number, request.method, request.head)
+        lambda: merge_request(folder.root, request.number, request.method, request.head)
     )
 
 
@@ -376,7 +380,7 @@ def git_merge_request(
 def git_finish_draft(
     request: GitFinishDraftRequest, folder: WorkspaceFolderDep
 ) -> GitActionResponse:
-    return _act(lambda: finish_draft(folder, request.number))
+    return _act(lambda: finish_draft(folder.root, request.number))
 
 
 def _session_in(folder: str | None, chats: dict[str, str]) -> str | None:

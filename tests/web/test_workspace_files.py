@@ -471,3 +471,30 @@ def test_workspace_image_endpoint(monkeypatch, tmp_path: Path) -> None:
             assert (
                 client.get("/api/files/image", params={"path": bad}).status_code == 404
             )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Requires symlink privileges")
+def test_workspace_reads_distinguish_sibling_prefix_from_root(
+    monkeypatch, tmp_path: Path
+) -> None:
+    workspace = tmp_path / "project"
+    sibling = tmp_path / "project-old"
+    workspace.mkdir()
+    sibling.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=workspace, check=True)
+    (sibling / "outside.png").write_bytes(b"outside")
+    (workspace / "escape.png").symlink_to(sibling / "outside.png")
+    (workspace / "inside.txt").write_text("inside", encoding="utf-8")
+    (workspace / "link.txt").symlink_to("inside.txt")
+    monkeypatch.chdir(workspace)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+
+    with TestClient(create_app(_settings())) as client:
+        params = {"path": "escape.png"}
+        for route in ("preview", "diff"):
+            response = client.get(f"/api/files/{route}", params=params)
+            assert response.json()["error"] == "outside_workspace"
+        assert client.get("/api/files/media", params=params).status_code == 404
+        assert client.get("/api/files/changes").status_code == 200
+        preview = client.get("/api/files/preview", params={"path": "link.txt"})
+        assert preview.json()["content"] == "inside"
