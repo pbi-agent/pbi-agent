@@ -126,15 +126,15 @@ export function PlacePicker({ place: work, projectKey, onDone }: {
   const { icon: Icon, label } = LOOKS[place.kind];
   const name = place.kind === "existing" ? place.name : label;
   if (creating) {
-    return <span role="status" className="flex h-6 items-center gap-2 px-2 text-xs font-medium text-primary"><PulseGrid />Creating the worktree</span>;
+    return <span role="status" className="flex h-6 items-center gap-2 px-2 text-xs font-medium text-primary"><PulseGrid /><span data-drop="5">Creating the worktree</span></span>;
   }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <StatusLineItem aria-label={`Works in: ${name}`} aria-keyshortcuts={WORKTREE_KEY.keys} title="Where this session works" className="shrink">
+        <StatusLineItem aria-label={`Works in: ${name}`} aria-keyshortcuts={WORKTREE_KEY.keys} title={`Where this session works: ${name}`} className="shrink">
           <Icon aria-hidden="true" className={place.kind === "project" ? undefined : "text-primary"} />
-          <span className="hidden max-w-40 truncate @md/chat:inline">{name}</span>
-          <ChevronDownIcon aria-hidden="true" className="opacity-60" />
+          <span data-drop="5" data-crop="place" className="truncate">{name}</span>
+          <ChevronDownIcon aria-hidden="true" data-drop="4" className="opacity-60" />
         </StatusLineItem>
       </DropdownMenuTrigger>
       <DropdownMenuContent

@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
-import { describe, expect, it, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/render";
 import { useSidebarStore } from "../hooks/useSidebar";
 import { AppSidebarLayout } from "./AppSidebar";
@@ -53,6 +53,39 @@ describe("AppSidebar", () => {
     renderSidebar("/board");
 
     expect(screen.queryByRole("button", { name: "New session" })).not.toBeInTheDocument();
+  });
+
+  describe("in a narrow window", () => {
+    const media = window.matchMedia("(width < 40rem)");
+    beforeEach(() => void vi.spyOn(window, "matchMedia").mockReturnValue({ ...media, matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    afterEach(() => vi.restoreAllMocks());
+
+    it("covers the page, which cannot be used below it", async () => {
+      renderSidebar("/board");
+      // A page that was just opened shows itself.
+      expect(useSidebarStore.getState().isOpen).toBe(false);
+      expect(screen.getByTestId("path").closest("[inert]")).toBeNull();
+      await userEvent.setup().keyboard("{Tab}{Enter}");
+      expect(useSidebarStore.getState().isOpen).toBe(true);
+      expect(screen.getByTestId("path").closest("[inert]")).not.toBeNull();
+    });
+
+    it("closes when it leads somewhere, also to the page below it", async () => {
+      renderSidebar("/board");
+      const user = userEvent.setup();
+      for (const page of ["Kanban", "Dashboard"]) {
+        act(() => useSidebarStore.getState().open());
+        await user.click(screen.getByRole("link", { name: page }));
+        expect(useSidebarStore.getState().isOpen).toBe(false);
+      }
+      expect(screen.getByTestId("path")).toHaveTextContent("/dashboard");
+    });
+  });
+
+  it("stays next to the page when there is room for both", () => {
+    renderSidebar("/board");
+    expect(useSidebarStore.getState().isOpen).toBe(true);
+    expect(screen.getByTestId("path").closest("[inert]")).toBeNull();
   });
 
   describe("hover", () => {

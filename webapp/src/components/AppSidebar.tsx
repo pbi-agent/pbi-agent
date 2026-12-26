@@ -10,7 +10,7 @@ import {
 import { NavLink, useLocation } from "react-router-dom";
 import { useLastOpenedSessionPath } from "../hooks/useLastOpenedSession";
 import { useSettingsDialog } from "../hooks/useSettingsDialog";
-import { useSidebarPeekDismiss, useSidebarStore } from "../hooks/useSidebar";
+import { useSidebarCover, useSidebarPeekDismiss, useSidebarStore } from "../hooks/useSidebar";
 import { AppSessionsContextPanel } from "./AppSessionsContextPanel";
 import { WorkspaceBadge } from "./WorkspaceBadge";
 import { Button } from "./ui/button";
@@ -93,6 +93,7 @@ export type AppSidebarLayoutProps = {
 export function AppSidebarLayout({ children, contextPanel }: AppSidebarLayoutProps) {
   const isOpen = useSidebarStore((state) => state.isOpen);
   const close = useSidebarStore((state) => state.close);
+  const isCovered = useSidebarCover(useLocation().key);
 
   function handleMainClick() {
     if (isOpen) close();
@@ -104,7 +105,7 @@ export function AppSidebarLayout({ children, contextPanel }: AppSidebarLayoutPro
       data-sidebar-state={isOpen ? "open" : "collapsed"}
     >
       <AppSidebar contextPanel={contextPanel} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" onClick={handleMainClick}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" inert={isCovered} onClick={handleMainClick}>
         {children}
       </div>
     </div>
@@ -125,10 +126,10 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
   const resolvedContext = contextPanel ?? <AppSessionsContextPanel />;
   return (
     <>
-      {/* Only a pinned sidebar takes layout space; peeking never shifts the page content. */}
+      {/* Only a pinned sidebar takes layout space, unless it covers the page; peeking never shifts the page content. */}
       <div
         aria-hidden="true"
-        className={cn("shrink-0", SIDEBAR_MOTION, isOpen ? EXPANDED_WIDTH : "w-0")}
+        className={cn("shrink-0", SIDEBAR_MOTION, isOpen ? cn(EXPANDED_WIDTH, "max-sm:w-0") : "w-0")}
       />
       {/* Final open area: a fast pointer can outrun the opening animation. */}
       <div

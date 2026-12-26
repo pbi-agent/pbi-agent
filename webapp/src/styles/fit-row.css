@@ -1,0 +1,108 @@
+/* A row that stays on one line. `fitRow.ts` adds the steps it needs to `data-squeeze`. */
+[data-fit-row] {
+  --crop-branch: 20rem;
+  --crop-place: 12rem;
+  --crop-profile: 14rem;
+  /* Measuring only lays out this row. */
+  contain: layout;
+  /* For when there is hardly any room at all. */
+  overflow-x: clip;
+  overflow-clip-margin: 0.25rem;
+}
+
+/* Only the names give way, so the parts never slide over each other. */
+[data-fit-row] > * {
+  flex: none;
+}
+
+/* Unless one of them is still folding away. It makes room at once. */
+[data-fit-row]:not([data-measuring]) > [data-slot="status-fold"] {
+  flex: 0 1 auto;
+}
+
+/* While measuring, every part takes the width that it would like to have. */
+[data-fit-row][data-measuring] > * {
+  width: max-content;
+}
+
+/* How short names may get at a step. They take what is left in the row on top of that. */
+[data-fit-row][data-squeeze~="2"] {
+  --crop-branch: 10rem;
+  --crop-place: 7rem;
+  --crop-profile: 8rem;
+}
+
+[data-fit-row][data-squeeze~="6"] {
+  --crop-branch: 7rem;
+  --crop-profile: 5rem;
+}
+
+/* An empty meter only shows where the context is going to be. */
+[data-fit-row][data-squeeze~="6"] [data-slot="cell-meter"] > :nth-child(n + 5) {
+  display: none;
+}
+
+[data-fit-row][data-squeeze~="8"] {
+  --crop-branch: 5rem;
+  --crop-profile: 4rem;
+}
+
+/* Too short for a beginning and an end, so the beginning is left. */
+[data-fit-row][data-squeeze~="8"] [data-middle-crop] {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-fit-row][data-squeeze~="8"] [data-middle-crop] > * {
+  display: inline;
+}
+
+[data-fit-row][data-uncropped] {
+  --crop-branch: 20rem;
+  --crop-place: 12rem;
+  --crop-profile: 14rem;
+}
+
+[data-fit-row] [data-crop="branch"] {
+  max-width: var(--crop-branch);
+}
+
+[data-fit-row] [data-crop="place"] {
+  max-width: var(--crop-place);
+}
+
+[data-fit-row] [data-crop="profile"] {
+  max-width: var(--crop-profile);
+}
+
+[data-fit-row][data-squeeze~="1"] [data-drop="1"],
+[data-fit-row][data-squeeze~="2"] [data-drop="2"],
+[data-fit-row][data-squeeze~="3"] [data-drop="3"],
+[data-fit-row][data-squeeze~="4"] [data-drop="4"],
+[data-fit-row][data-squeeze~="5"] [data-drop="5"],
+[data-fit-row][data-squeeze~="6"] [data-drop="6"],
+[data-fit-row][data-squeeze~="7"] [data-drop="7"],
+[data-fit-row][data-squeeze~="8"] [data-drop="8"],
+[data-fit-row]:not([data-squeeze~="1"]) [data-instead="1"],
+[data-fit-row]:not([data-squeeze~="2"]) [data-instead="2"],
+[data-fit-row]:not([data-squeeze~="3"]) [data-instead="3"],
+[data-fit-row]:not([data-squeeze~="4"]) [data-instead="4"],
+[data-fit-row]:not([data-squeeze~="5"]) [data-instead="5"],
+[data-fit-row]:not([data-squeeze~="6"]) [data-instead="6"],
+[data-fit-row]:not([data-squeeze~="7"]) [data-instead="7"],
+[data-fit-row]:not([data-squeeze~="8"]) [data-instead="8"] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-fit-row] :is([data-drop], [data-instead]) {
+    animation: fit-row-in 200ms ease-out;
+  }
+
+  @keyframes fit-row-in {
+    from {
+      opacity: 0;
+    }
+  }
+}

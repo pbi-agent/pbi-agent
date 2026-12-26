@@ -78,6 +78,13 @@ The status line under the prompt box shows, from left to right:
 | Context meter | The share of the context used before compaction. Opens the run history. |
 | Model profile | The profile for the next turn, plus **Interactive mode** (`Shift+Tab`) and **Tool history** (`Alt+Shift+H`). |
 
+The line always stays in one row. When space runs out, it shortens long names and
+turns labels into icons, step by step. On a phone, the views share one button.
+Hover over a shortened name to read all of it.
+
+In a window too narrow for both, an open sidebar covers the whole page. It closes
+when you choose a session or another page, or with `Ctrl+B` (`Cmd+B` on macOS).
+
 ### Workspace panel
 
 The panel next to the chat shows the workspace the agent works in. Its views are

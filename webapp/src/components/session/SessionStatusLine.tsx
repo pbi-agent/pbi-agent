@@ -1,12 +1,15 @@
-import type { ReactNode } from "react";
+import { PanelRightIcon } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { useSidebarStore } from "../../hooks/useSidebar";
 import { WorkspaceBadge } from "../WorkspaceBadge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Kbd } from "../ui/kbd";
 import { StatusLine, StatusLineGroup, StatusLineItem } from "../ui/status-line";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { BasePicker } from "./BasePicker";
 import { ConnectionBadge } from "./ConnectionBadge";
 import { PlacePicker, WorktreeMark } from "./PlacePicker";
+import { fitRow } from "./fitRow";
 import { ProfileSelector } from "./ProfileSelector";
 import { RunHistory } from "./RunHistory";
 import { BranchSwitcher } from "../workspace/BranchSwitcher";
@@ -55,8 +58,8 @@ function ViewToggle({ view, hint = PANEL_VIEWS[view].hint, onOpen, children }: {
           aria-keyshortcuts={shortcut.keys}
           onClick={() => onOpen(view)}
         >
-          <Icon aria-hidden="true" className="@3xl/chat:hidden" />
-          <span className="hidden @3xl/chat:inline">{label}</span>
+          <Icon aria-hidden="true" data-instead="3" />
+          <span data-drop="3">{label}</span>
           {children}
         </StatusLineItem>
       </TooltipTrigger>
@@ -68,6 +71,35 @@ function ViewToggle({ view, hint = PANEL_VIEWS[view].hint, onOpen, children }: {
   );
 }
 
+type ViewEntry = { view: PanelView; hint?: string; readout?: ReactNode };
+
+/** All views behind one button, for when there is no room for one each. */
+function ViewsMenu({ entries, onOpen }: { entries: ViewEntry[]; onOpen: (view: PanelView) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <StatusLineItem data-instead="7" aria-label="Open a view" title="Open a view">
+          <PanelRightIcon aria-hidden="true" />
+          {entries.map(({ view, readout }) => (view === "tasks" ? <Fragment key={view}>{readout}</Fragment> : null))}
+        </StatusLineItem>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="end" className="w-56">
+        {entries.map(({ view, readout }) => {
+          const { label, icon: Icon } = PANEL_VIEWS[view];
+          return (
+            <DropdownMenuItem key={view} onSelect={() => onOpen(view)}>
+              <Icon aria-hidden="true" />
+              <span className="flex-1">{label}</span>
+              {readout}
+              <Kbd>{panelShortcut(view).hint}</Kbd>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** Ways into the workspace panel. Once it is open they fold away, because the panel has them as tabs. */
 function ViewToggles({ route, panels, views, workspace }: Pick<SessionStatusLineProps, "route" | "panels" | "views" | "workspace">) {
   const { todoFilePaths, workspaceQueryKey, treeUpdatedAt } = workspace;
@@ -75,30 +107,35 @@ function ViewToggles({ route, panels, views, workspace }: Pick<SessionStatusLine
   const runningTasks = (route.sessionState?.backgroundTasks ?? [])
     .filter((task) => task.status === "running").length;
   const open = panels.view !== null;
+  const entries: ViewEntry[] = [
+    { view: "files" },
+    { view: "terminal" },
+    {
+      view: "tasks",
+      hint: runningTasks > 0 ? `Background tasks: ${runningTasks} running` : undefined,
+      readout: runningTasks > 0 ? (
+        <span data-readout="" className="inline-flex items-center gap-1 text-primary tabular-nums">
+          <span className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" />
+          {runningTasks}
+        </span>
+      ) : null,
+    },
+    {
+      view: "todo",
+      hint: todo ? `Todo: ${todo.done} of ${todo.total} done` : undefined,
+      readout: todo ? <span data-readout="" className="tabular-nums opacity-80">{todo.done}/{todo.total}</span> : null,
+    },
+  ];
+  const shown = entries.filter(({ view }) => views.includes(view));
   return (
     <div data-slot="status-fold" data-shown={open ? undefined : ""} inert={open}>
       <StatusLineGroup aria-label="Workspace views">
-        <ViewToggle view="files" onOpen={panels.show} />
-        <ViewToggle view="terminal" onOpen={panels.show} />
-        {views.includes("tasks") ? (
-          <ViewToggle
-            view="tasks"
-            hint={runningTasks > 0 ? `Background tasks: ${runningTasks} running` : undefined}
-            onOpen={panels.show}
-          >
-            {runningTasks > 0 ? (
-              <span data-readout="" className="inline-flex items-center gap-1 text-primary tabular-nums">
-                <span className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" />
-                {runningTasks}
-              </span>
-            ) : null}
-          </ViewToggle>
-        ) : null}
-        {views.includes("todo") ? (
-          <ViewToggle view="todo" hint={todo ? `Todo: ${todo.done} of ${todo.total} done` : undefined} onOpen={panels.show}>
-            {todo ? <span data-readout="" className="hidden tabular-nums opacity-80 @md/chat:inline">{todo.done}/{todo.total}</span> : null}
-          </ViewToggle>
-        ) : null}
+        <div data-drop="7" className="contents">
+          {shown.map(({ view, hint, readout }) => (
+            <ViewToggle key={view} view={view} hint={hint} onOpen={panels.show}>{readout}</ViewToggle>
+          ))}
+        </div>
+        <ViewsMenu entries={shown} onOpen={panels.show} />
       </StatusLineGroup>
     </div>
   );
@@ -135,15 +172,14 @@ function ChangesToggle({ count, panels }: { count: number; panels: SessionStatus
 function WorkPlace({ place: work, workspace, panels, focusComposer }: Pick<SessionStatusLineProps, "place" | "workspace" | "panels" | "focusComposer">) {
   const { available, place } = work;
   const picker = available ? <PlacePicker place={work} projectKey={workspace.projectKey} onDone={focusComposer} /> : null;
-  const branchWidth = "flex max-w-36 min-w-0 empty:hidden @3xl/chat:max-w-52";
   // The branch and the changes of the project folder stay out of a new worktree.
   if (place.kind === "new") {
-    return <>{picker}<div className={branchWidth}><BasePicker place={work} base={place.base} workspace={workspace} onDone={focusComposer} /></div></>;
+    return <>{picker}<div data-crop="branch" className="flex min-w-0"><BasePicker place={work} base={place.base} workspace={workspace} onDone={focusComposer} /></div></>;
   }
   return (
     <>
       {picker ?? (workspace.worktree ? <WorktreeMark path={workspace.worktree} /> : null)}
-      <div className={branchWidth}><BranchSwitcher workspace={workspace} place="chat" /></div>
+      <div data-crop="branch" className="flex min-w-0 empty:hidden"><BranchSwitcher workspace={workspace} place="chat" /></div>
       <ChangesToggle count={workspace.changedFiles.length} panels={panels} />
     </>
   );
@@ -163,11 +199,11 @@ export function SessionStatusLine({
     ? "ready"
     : rawConnection;
   return (
-    <StatusLine data-session-status-line="" className="mt-1 flex-wrap">
+    <StatusLine ref={fitRow} data-session-status-line="" data-fit-row="" className="mt-1">
       <StatusLineGroup aria-label="Workspace">
         <ConnectionBadge connection={connection} />
         {!isSidebarOpen ? (
-          <div data-status-workspace="" className="hidden min-w-0 pl-2 @3xl/chat:flex" aria-label="Current workspace">
+          <div data-status-workspace="" data-drop="1" className="flex min-w-0 pl-2" aria-label="Current workspace">
             <WorkspaceBadge variant="text" tooltipSide="top" className="max-w-48" />
           </div>
         ) : null}

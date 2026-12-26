@@ -92,3 +92,11 @@
 - [x] Docs, design status and memory updated; docs build passes.
 - [x] All web and Python checks, quality gates and the bundle build pass.
 - [x] Live check of the whole flow in light, dark and 390 px, with real messages. Fixed: undo lost the suggested branch name.
+
+## Footer in one row
+
+- [x] Read the footer parts; decide what goes first when space runs out.
+- [x] The footer measures itself and shortens in steps until it fits; tests pass.
+- [x] Live check from 320 px to wide, sidebar and panel open or closed, long names.
+- [x] All web checks, quality gates and the bundle build pass.
+- [x] While the open sidebar leaves the chat too narrow, the sidebar takes the whole window; tests pass.

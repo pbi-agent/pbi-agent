@@ -156,10 +156,15 @@
   --topbar-height: 48px;
 }
 
-/* A viewport unit, so content inside the animating sidebar can use its final width. */
-@media (width < 48rem) {
+/* Beside the sidebar, the page would be too narrow to use, so a pinned sidebar covers it. The page keeps its width below.
+   Viewport units, so content inside the animating sidebar can use its final width. The same limit is in useSidebar.ts. */
+@media (width < 40rem) {
   :root {
-    --sidebar-width: 80vw;
+    --sidebar-width: min(280px, 80vw);
+  }
+
+  [data-sidebar-state="open"] {
+    --sidebar-width: 100vw;
   }
 }
 

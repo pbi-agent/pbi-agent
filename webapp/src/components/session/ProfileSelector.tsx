@@ -87,17 +87,18 @@ export function ProfileSelector({
       <DropdownMenuTrigger asChild>
         <StatusLineItem
           data-status-control="profile"
-          className="max-w-48 shrink"
+          data-crop="profile"
+          className="shrink"
           disabled={disabled && !behavior}
           aria-label={`Model profile: ${label}`}
           aria-description={behavior
             ? `Interactive mode ${behavior.interactiveMode ? "on" : "off"}. Tool history ${behavior.includeToolHistory ? "on" : "off"}.`
             : undefined}
         >
-          <span className="min-w-0 truncate text-left">{label}</span>
-          {behavior?.interactiveMode ? <LayoutDashboardIcon aria-hidden="true" data-behavior="interactive" className="size-3 opacity-70" /> : null}
-          {behavior?.includeToolHistory ? <HistoryIcon aria-hidden="true" data-behavior="tool-history" className="size-3 opacity-70" /> : null}
-          <ChevronDownIcon aria-hidden="true" className="size-3 opacity-70" />
+          <span className="min-w-0 truncate text-left" title={label}>{label}</span>
+          {behavior?.interactiveMode ? <LayoutDashboardIcon aria-hidden="true" data-behavior="interactive" data-drop="4" className="size-3 opacity-70" /> : null}
+          {behavior?.includeToolHistory ? <HistoryIcon aria-hidden="true" data-behavior="tool-history" data-drop="4" className="size-3 opacity-70" /> : null}
+          <ChevronDownIcon aria-hidden="true" data-drop="4" className="size-3 opacity-70" />
         </StatusLineItem>
       </DropdownMenuTrigger>
 

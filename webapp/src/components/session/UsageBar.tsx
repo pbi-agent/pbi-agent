@@ -60,8 +60,11 @@ export const UsageBar = forwardRef<HTMLButtonElement, UsageBarProps>(function Us
       aria-label={`${interactive ? "Run history. " : ""}${label}. ${counts}. ${detail}`}
       {...buttonProps}
     >
-      <CellMeter percent={percent} tone={percent === null ? "default" : contextLevel(percent)} />
-      <span className="tabular-nums">{percent === null ? "Context" : `${percent}%`}</span>
+      {/* Either one is enough when space is short: the number, or the empty meter. */}
+      <span data-drop={percent === null ? undefined : "6"} className="inline-flex">
+        <CellMeter percent={percent} tone={percent === null ? "default" : contextLevel(percent)} />
+      </span>
+      <span data-drop={percent === null ? "4" : undefined} className="tabular-nums">{percent === null ? "Context" : `${percent}%`}</span>
     </StatusLineItem>
   );
 });

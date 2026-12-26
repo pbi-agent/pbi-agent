@@ -11,6 +11,7 @@ import type { useSessionWorkspace } from "../session/useSessionWorkspace";
 import { Button } from "../ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { StatusLineItem } from "../ui/status-line";
+import { MiddleCrop } from "./MiddleCrop";
 import { PickList, PickText } from "./PickList";
 import { branchChoices, branchName, nameFromTitle, type BranchChoice } from "./branchChoices";
 import { BRANCHES_KEY, useBranchSwitcher, type SwitcherPlace } from "./switcherPlace";
@@ -208,7 +209,7 @@ export function BranchSwitcher({ workspace, place }: { workspace: Workspace; pla
           className="max-w-full shrink"
         >
           <Icon aria-hidden="true" />
-          <span className="min-w-6 truncate">{name}</span>
+          <MiddleCrop text={name} />
           {history ? <Distance ahead={history.sync.ahead} behind={history.sync.behind} /> : null}
         </StatusLineItem>
       </PopoverTrigger>

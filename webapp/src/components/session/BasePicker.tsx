@@ -6,6 +6,7 @@ import { fetchGitBranches } from "../../api";
 import type { GitBranch } from "../../types";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { StatusLineItem } from "../ui/status-line";
+import { MiddleCrop } from "../workspace/MiddleCrop";
 import { PickList, PickText } from "../workspace/PickList";
 import { matchesBranch } from "../workspace/branchChoices";
 import { BRANCHES_KEY, useBranchSwitcher } from "../workspace/switcherPlace";
@@ -73,8 +74,9 @@ export function BasePicker({ onDone, ...props }: BasePickerProps) {
           className="max-w-full shrink"
         >
           <GitBranchIcon aria-hidden="true" />
-          <span className="min-w-6 truncate">from {from}</span>
-          <ChevronDownIcon aria-hidden="true" className="opacity-60" />
+          <span data-drop="8">from</span>
+          <MiddleCrop text={from} />
+          <ChevronDownIcon aria-hidden="true" data-drop="4" className="opacity-60" />
         </StatusLineItem>
       </PopoverTrigger>
       <PopoverContent
