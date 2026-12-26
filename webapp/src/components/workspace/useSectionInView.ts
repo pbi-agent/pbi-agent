@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { glideTo } from "./glideTo";
-import { holdInPlace } from "./holdInPlace";
+import { HOLD_MS, holdInPlace } from "./holdInPlace";
 
 const SECTION = "data-file-section";
+/** Less than the height of a title, so the first of several folded files counts. */
+const READING_LINE = 24;
 
 function sectionsOf(scroller: HTMLElement | null): HTMLElement[] {
   return [...(scroller?.querySelectorAll<HTMLElement>(`[${SECTION}]`) ?? [])];
@@ -27,7 +29,7 @@ export function useSectionInView(scrollerRef: RefObject<HTMLElement | null>, cou
         setCurrent(asked.current.path);
         return;
       }
-      const top = scroller.getBoundingClientRect().top + 60;
+      const top = scroller.getBoundingClientRect().top + READING_LINE;
       const section = sectionsOf(scroller).findLast((element) => element.getBoundingClientRect().top <= top);
       setCurrent(section?.getAttribute(SECTION) ?? null);
     }
@@ -92,5 +94,30 @@ export function useSectionInView(scrollerRef: RefObject<HTMLElement | null>, cou
     setCurrent(next);
   }, [scrollerRef]);
 
-  return { current, pass, scrollTo };
+  /** Stays with a file while all others change their height. Call it right before that. */
+  const stayAt = useCallback((path: string) => {
+    const scroller = scrollerRef.current;
+    const section = sectionsOf(scroller).find((element) => element.getAttribute(SECTION) === path);
+    if (!scroller || !section) return;
+    const here = { path, at: scroller.scrollTop, gliding: true };
+    asked.current = here;
+    holdInPlace(scroller, section);
+    window.setTimeout(() => {
+      // Lines of files above may have come late. Someone who scrolled wants to be somewhere else.
+      if (asked.current === here && here.gliding) scrollTo(path);
+    }, HOLD_MS);
+  }, [scrollTo, scrollerRef]);
+
+  /** Goes to a file that is just being unfolded, and once more when it is long enough to reach the top. */
+  const scrollToOpening = useCallback((path: string) => {
+    scrollTo(path);
+    const here = asked.current;
+    window.setTimeout(() => {
+      const scroller = scrollerRef.current;
+      if (!scroller || !here || asked.current !== here) return;
+      if (here.gliding || Math.abs(scroller.scrollTop - here.at) <= 2) scrollTo(path);
+    }, 2 * HOLD_MS);
+  }, [scrollTo, scrollerRef]);
+
+  return { current, pass, scrollTo, scrollToOpening, stayAt };
 }

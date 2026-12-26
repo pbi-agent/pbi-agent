@@ -248,6 +248,9 @@ def test_only_folders_of_the_workspace_can_be_read(
     for folder in (tmp_path, repo / "..", "/"):
         read = client.get("/api/files/changes", params={"folder": str(folder)})
         assert read.status_code == 404
+    for route in ("/api/git/history", "/api/files/preview"):
+        params = {"folder": str(tmp_path), "path": "page.txt"}
+        assert client.get(route, params=params).status_code == 404
     named = client.get("/api/files/changes", params={"folder": str(repo)})
     assert named.status_code == 200
 

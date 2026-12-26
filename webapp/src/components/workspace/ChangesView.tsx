@@ -1,5 +1,5 @@
 import {
-  ArrowDownIcon, ArrowUpIcon, Columns2Icon, ListIcon, PencilLineIcon, Rows2Icon,
+  ArrowDownIcon, ArrowUpIcon, ChevronsDownUpIcon, ChevronsUpDownIcon, Columns2Icon, FolderTreeIcon, ListIcon, PencilLineIcon, Rows2Icon,
   WrapTextIcon,
 } from "lucide-react";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -22,7 +22,7 @@ import { KeysHelp } from "./KeysHelp";
 import { PanelAction, PanelStatus, PanelWell } from "./PanelParts";
 import { PanelSplit } from "./PanelSplit";
 import { StartHistory } from "./StartHistory";
-import { CROWDED_FOLDER, groupByFolder, opensByItself, totals, type ChangeGroup } from "./changeGroups";
+import { arrangeChanges, opensByItself, totals, type ChangeGroup } from "./changeGroups";
 import { claimFocus } from "./claimFocus";
 import { splitPath } from "./fileTree";
 import { plural } from "./labels";
@@ -42,7 +42,7 @@ import { useSplit } from "./useSplit";
 import { useBranchSwitcher } from "./switcherPlace";
 import { useStops } from "./useStops";
 
-const CHANGES_KEYS = ["commit", "push", "branches", "leaveOut", "undo", "change", "file", "comment", "viewed", "lens", "split", "wrap", "list", "full", "back"] as const;
+const CHANGES_KEYS = ["commit", "push", "branches", "leaveOut", "undo", "change", "file", "comment", "viewed", "lens", "foldAll", "grouping", "split", "wrap", "list", "full", "back"] as const;
 const MIN_TICKS = 2;
 const MAX_TICKS = 60;
 
@@ -61,7 +61,7 @@ function useOpenFolders(groups: ChangeGroup[], revealed: string | null) {
     });
   }, []);
   const shown = useMemo(
-    () => groups.flatMap(({ folder, files }) => (files.length > CROWDED_FOLDER && !open.folders.has(folder) ? [] : files)),
+    () => groups.flatMap(({ folder, files, crowded }) => (crowded && !open.folders.has(folder) ? [] : files)),
     [groups, open.folders],
   );
   return { openFolders: open.folders, toggleFolder: toggle, shown };
@@ -107,16 +107,19 @@ function LatestChange({ path, onShow }: { path: string | null; onShow: (path: st
 type ChangedFiles = ReturnType<typeof useChangedFiles>;
 
 /** Which files are folded: the user decides, and starts over for a file that changed again. */
-function useFolds({ isViewed }: ChangedFiles) {
+function useFolds({ isViewed, folded }: Pick<ChangedFiles, "isViewed"> & { folded: ReadonlySet<string> }) {
   const [folds, setFolds] = useState<Record<string, { version: string; open: boolean }>>({});
   const setOpen = useCallback((file: WorkspaceFileChange, open: boolean) => {
     setFolds((current) => ({ ...current, [file.path]: { version: file.version, open } }));
   }, []);
+  const setAllOpen = (files: readonly WorkspaceFileChange[], open: boolean) => {
+    setFolds((current) => ({ ...current, ...Object.fromEntries(files.map((file) => [file.path, { version: file.version, open }])) }));
+  };
   const isOpen = (file: WorkspaceFileChange) => {
     const fold = folds[file.path];
-    return fold?.version === file.version ? fold.open : !isViewed(file) && opensByItself(file);
+    return fold?.version === file.version ? fold.open : !isViewed(file) && !folded.has(file.path) && opensByItself(file);
   };
-  return { isOpen, setOpen };
+  return { isOpen, setOpen, setAllOpen };
 }
 
 /** One function for good that runs the latest version, so files that stay the same are not drawn again. */
@@ -170,8 +173,11 @@ function useLinkedFile(target: WorkspaceFileReveal | null, shown: WorkspaceFileC
   }, [file, goThere, target]);
 }
 
-function ViewOptions({ step, canSplit, split, toggleSplit, wrap, onToggleWrap }: ReturnType<typeof useSplit> & {
+function ViewOptions({ step, anyOpen, onFoldAll, canSplit, split, toggleSplit, wrap, onToggleWrap }: ReturnType<typeof useSplit> & {
   step: (direction: 1 | -1) => void;
+  /** Some file shows its lines. */
+  anyOpen: boolean;
+  onFoldAll: () => void;
   wrap: boolean;
   onToggleWrap: () => void;
 }) {
@@ -179,6 +185,7 @@ function ViewOptions({ step, canSplit, split, toggleSplit, wrap, onToggleWrap }:
     <StatusLineGroup aria-label="View options">
       <PanelAction icon={ArrowUpIcon} label="Previous change" shortcut="K" onClick={() => step(-1)} />
       <PanelAction icon={ArrowDownIcon} label="Next change" shortcut="J" onClick={() => step(1)} />
+      <PanelAction icon={anyOpen ? ChevronsDownUpIcon : ChevronsUpDownIcon} label={anyOpen ? "Fold all files" : "Unfold all files"} shortcut="A" onClick={onFoldAll} />
       {canSplit ? (
         <PanelAction icon={split ? Rows2Icon : Columns2Icon} label={split ? "Show in one column" : "Show side by side"} shortcut="S" onClick={toggleSplit} />
       ) : null}
@@ -188,15 +195,20 @@ function ViewOptions({ step, canSplit, split, toggleSplit, wrap, onToggleWrap }:
   );
 }
 
-function ReviewSummary({ files, isViewed, committed, navOpen, onToggleNav }: Pick<ChangedFiles, "files" | "isViewed"> & {
+function ReviewSummary({ files, isViewed, committed, navOpen, onToggleNav, byFolder, onToggleGrouping }: Pick<ChangedFiles, "files" | "isViewed"> & {
   committed: boolean;
   navOpen: boolean;
   onToggleNav: () => void;
+  byFolder: boolean;
+  onToggleGrouping: () => void;
 }) {
   const viewed = files.filter(isViewed).length;
   return (
     <StatusLineGroup aria-label="Changed files">
       <PanelAction icon={ListIcon} label={navOpen ? "Hide the list of files" : "Show the list of files"} shortcut="E" aria-pressed={navOpen} onClick={onToggleNav} />
+      {navOpen && files.length ? (
+        <PanelAction icon={FolderTreeIcon} label="List by folder" hint={byFolder ? "Show as a flat list" : "List by folder"} shortcut="G" aria-pressed={byFolder} onClick={onToggleGrouping} />
+      ) : null}
       {files.length ? (
         <span className="flex items-center gap-2 px-2 tabular-nums">
           <span>{plural(files.length, "file")}</span>
@@ -269,10 +281,12 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
   const setPreferences = usePanelPreferences((state) => state.set);
 
   const target = commit ? null : linkedChange(reveal, workspaceQueryKey);
-  const groups = useMemo(() => groupByFolder(files), [files]);
+  const grouping = usePanelPreferences((state) => state.grouping);
+  const arrangement = useMemo(() => arrangeChanges(files, grouping), [files, grouping]);
+  const { groups } = arrangement;
   const { openFolders, toggleFolder, shown } = useOpenFolders(groups, target?.path ?? null);
-  const { isOpen, setOpen } = useFolds({ ...changes, isViewed });
-  const { current, pass, scrollTo } = useSectionInView(scrollerRef, shown.length);
+  const { isOpen, setOpen, setAllOpen } = useFolds({ isViewed, folded: arrangement.folded });
+  const { current, pass, scrollTo, scrollToOpening, stayAt } = useSectionInView(scrollerRef, shown.length);
   const { step, currentElement } = useStops(scrollerRef);
   const comment = useLineComments(scrollerRef);
   const nav = useNavigator({ start: "roomy", empty: false });
@@ -283,9 +297,18 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
   useEffect(() => {
     claimFocus(scrollerRef.current);
   }, []);
-  useLinkedFile(target, shown, (file) => {
+  /** Someone who asks for a file wants to see its changes, also if it was folded. */
+  const visit = (path: string) => {
+    const file = shown.find((item) => item.path === path);
+    if (!file || isOpen(file)) {
+      scrollTo(path);
+      return;
+    }
     setOpen(file, true);
-    scrollTo(file.path);
+    scrollToOpening(path);
+  };
+  useLinkedFile(target, shown, (file) => {
+    visit(file.path);
     claimFocus(scrollerRef.current);
   });
   useFocusAfter(draft.open || request.form.open, scrollerRef);
@@ -310,6 +333,12 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
     const next = shown[current === null ? 0 : index + direction];
     if (next) scrollTo(next.path);
   };
+  const anyOpen = shown.some(isOpen);
+  const foldAll = () => {
+    if (current !== null) stayAt(current);
+    setAllOpen(shown, !anyOpen);
+  };
+  const toggleGrouping = () => setPreferences({ grouping: grouping === "folders" ? "flat" : "folders" });
   const toggleWrap = () => setPreferences({ wrap: !wrap });
   const pick = (commitId: string | null) => {
     nav.picked();
@@ -329,6 +358,8 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
     c: () => comment(currentElement()),
     "shift+j": () => stepFile(1),
     "shift+k": () => stepFile(-1),
+    a: foldAll,
+    g: toggleGrouping,
     e: nav.toggle,
     s: splitting.toggleSplit,
     w: toggleWrap,
@@ -344,7 +375,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
       nav={(
         <ChangesNav history={history} changed={changes.files.length} commit={commitId} onSelect={pick}>
           <ChangeList
-            groups={groups}
+            arrangement={arrangement}
             current={current}
             isViewed={isViewed}
             isOut={isOut}
@@ -352,7 +383,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
             onToggleFolder={toggleFolder}
             onPick={(path) => {
               nav.picked();
-              scrollTo(path);
+              visit(path);
             }}
             onOutChange={commit ? undefined : draft.leaveOut}
           />
@@ -368,7 +399,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
           tabIndex={0}
           role="region"
           aria-label="Changes"
-          className="min-h-0 flex-1 overflow-auto outline-none"
+          className="scrollbar-stable min-h-0 flex-1 overflow-auto outline-none"
         >
           <div className="flex min-h-full flex-col">
             {files.length === 0 ? <NoFiles commit={commit !== null} loading={source.loading} error={source.error} /> : (
@@ -394,14 +425,14 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
             )}
           </div>
         </div>
-        <FileTicks files={shown} current={current} isViewed={isViewed} onPick={scrollTo} />
+        <FileTicks files={shown} current={current} isViewed={isViewed} onPick={visit} />
         {commit ? null : (
           <div className="relative shrink-0">
             <LatestChange
               path={news.latest}
               onShow={(path) => {
                 news.dismiss();
-                scrollTo(path);
+                visit(path);
               }}
             />
             <CommitDock
@@ -423,9 +454,9 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
         )}
       </PanelWell>
       <PanelStatus>
-        <ReviewSummary files={files} isViewed={isViewed} committed={commit !== null} navOpen={nav.open} onToggleNav={nav.toggle} />
+        <ReviewSummary files={files} isViewed={isViewed} committed={commit !== null} navOpen={nav.open} onToggleNav={nav.toggle} byFolder={grouping === "folders"} onToggleGrouping={toggleGrouping} />
         {files.length ? (
-          <ViewOptions step={step} {...splitting} wrap={wrap} onToggleWrap={toggleWrap} />
+          <ViewOptions step={step} anyOpen={anyOpen} onFoldAll={foldAll} {...splitting} wrap={wrap} onToggleWrap={toggleWrap} />
         ) : null}
       </PanelStatus>
     </PanelSplit>

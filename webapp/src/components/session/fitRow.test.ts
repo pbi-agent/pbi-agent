@@ -21,7 +21,7 @@ it.each([
   [499, "1"],
   [380, "1 2 3"],
   // Nothing more to give up: the names crop themselves then.
-  [50, "1 2 3 4 5 6 7 8"],
+  [50, "1 2 3 4 5 6 7 8 9"],
 ])("gives up what it has to for a room of %i", (room, squeezed) => {
   const row = rowWith(() => room);
   fitRow(row);
@@ -81,5 +81,17 @@ describe("names", () => {
     ["share what is missing", 120, ["80.0px", "40.0px"]],
   ])("%s", (_, room, widths) => {
     expect(crops(room)).toEqual(widths);
+  });
+
+  it("never rounds a name down", () => {
+    const row = document.createElement("div");
+    row.innerHTML = '<div data-crop="workspace"></div><div data-crop="branch"></div>';
+    vi.spyOn(row, "clientWidth", "get").mockReturnValue(200);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.getAttribute("data-crop") === "workspace") return new DOMRect(0, 0, 80.64, 24);
+      return new DOMRect(0, 0, row.hasAttribute("data-uncropped") || !row.dataset.squeeze ? 200 : 100, 24);
+    });
+    fitRow(row);
+    expect(row.style.getPropertyValue("--crop-workspace")).toBe("80.7px");
   });
 });

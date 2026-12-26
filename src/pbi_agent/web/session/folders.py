@@ -49,11 +49,15 @@ class FoldersMixin:
             str(self._workspace_root).lower(),
         }:
             return self._workspace_root
-        if not self.sessions_in_folder(path) and (
-            Path(path) not in worktree_folders(self._workspace_root)
-        ):
-            raise KeyError(path)
-        return _existing(path)
+        # Select a server-owned path; never use the query value as a root.
+        for saved in self.worktree_sessions():
+            if saved == path:
+                return _existing(saved)
+        requested = Path(path)
+        for kept in worktree_folders(self._workspace_root):
+            if kept == requested:
+                return _existing(str(kept))
+        raise KeyError(path)
 
     def sessions_in_folder(self, path: str) -> list[str]:
         """Return the sessions of a worktree, latest first."""

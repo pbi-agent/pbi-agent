@@ -28,7 +28,6 @@ import {
   sendSessionMessage,
   transcribeSttAudio,
 } from "../../api";
-import { useSidebarStore } from "../../hooks/useSidebar";
 import { createEmptySessionState, getSavedSessionKey, useSessionStore } from "../../store";
 import type { SessionDetailPayload } from "../../types";
 
@@ -330,11 +329,7 @@ describe("SessionPage", () => {
     });
   });
 
-  it("names the sandbox workspace in the status line while the sidebar is collapsed", async () => {
-    const user = userEvent.setup();
-    act(() => {
-      useSidebarStore.setState({ isOpen: false });
-    });
+  it("names the sandbox workspace in the status line", async () => {
     vi.mocked(fetchBootstrap).mockResolvedValue({
       ...makeBootstrap(),
       workspace_root: "/workspace/d0918d973e2e241d",
@@ -346,14 +341,9 @@ describe("SessionPage", () => {
     renderSessionRoute("/sessions/session-1");
 
     const statusLine = getStatusLine();
-    const workspaceLabel = await within(statusLine).findByText("Sandbox: ada/project");
-    expect(within(statusLine).queryByText("workspace/d0918d973e2e241d")).not.toBeInTheDocument();
-
-    const workspaceBadge = workspaceLabel;
-    expect(workspaceBadge).toHaveAccessibleName("Switch workspace");
-    expect(workspaceBadge).toHaveClass("min-w-0", "truncate");
-    await user.hover(workspaceBadge);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("/Users/ada/project");
+    const workspace = await within(statusLine).findByRole("button", { name: "Workspace: Sandbox: project" });
+    expect(workspace).toHaveAttribute("title", "/Users/ada/project");
+    expect(statusLine).not.toHaveTextContent("d0918d973e2e241d");
   });
 
   it("changes both behavior settings in one visit to the run settings menu", async () => {

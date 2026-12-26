@@ -4,7 +4,7 @@
  * `data-instead="3"` comes at step 3, and `data-crop` names get shorter, but
  * never more than they have to. See `fit-row.css`.
  */
-const STEPS = 8;
+const STEPS = 9;
 /** Room for a letter or two next to the dots. */
 const MIN_NAME = 40;
 
@@ -39,7 +39,8 @@ function shareRoom(row: HTMLElement, left: number) {
     const width = left >= wanted ? Math.ceil(full) + 1
       : left >= 0 ? short + (full - short) * (left / wanted)
       : Math.max(MIN_NAME, short * (1 + left / taken));
-    row.style.setProperty(`--crop-${key}`, `${width.toFixed(1)}px`);
+    // Rounded up, because a name that lacks a fraction of a pixel already loses letters.
+    row.style.setProperty(`--crop-${key}`, `${(Math.ceil(width * 10) / 10).toFixed(1)}px`);
   }
 }
 

@@ -19,6 +19,8 @@ const KEYS = {
   branches: [[BRANCHES_KEY.hint], "Branches"],
   leaveOut: [["X"], "Leave the file out of the commit"],
   undo: [["Z"], "Undo the last git action"],
+  foldAll: [["A"], "Fold or unfold all files"],
+  grouping: [["G"], "List by folder, or flat"],
   split: [["S"], "Side by side"],
   wrap: [["W"], "Wrap long lines"],
   list: [["E"], "Show or hide the list"],

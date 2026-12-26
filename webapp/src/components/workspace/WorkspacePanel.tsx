@@ -91,7 +91,7 @@ function ViewTab({ view, ...readout }: { view: PanelView; workspace: SessionWork
 /** In full mode the chat is out of sight, so this tells what it is doing. */
 function BackToChat({ chat, onClick }: { chat: ChatState; onClick: () => void }) {
   return (
-    <PanelAction icon={ArrowLeftIcon} label={chat.asking ? "Back to chat: the agent has a question" : "Back to chat"} shortcut="Esc" side="bottom" onClick={onClick}>
+    <PanelAction className="h-6.5" icon={ArrowLeftIcon} label={chat.asking ? "Back to chat: the agent has a question" : "Back to chat"} shortcut="Esc" side="bottom" onClick={onClick}>
       <span>Chat</span>
       {chat.asking ? <span className="size-1.5 rounded-full bg-usage-amber" /> : chat.active ? <span className="text-primary"><PulseGrid /></span> : null}
     </PanelAction>

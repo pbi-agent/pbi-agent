@@ -1,15 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangleIcon, CheckIcon, FolderOpenIcon } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-
-import {
-  fetchRecentWorkspaces,
-  pickWorkspace,
-  switchWorkspace,
-} from "../api";
+import { useWorkspaceSwitch } from "../hooks/useWorkspaceSwitch";
 import { cn } from "../lib/utils";
-import { resetWorkspaceScopedClientState } from "../workspaceState";
-import type { BootstrapPayload, WorkspacePickerPayload } from "../types";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Button } from "./ui/button";
 import {
@@ -30,48 +21,10 @@ export function WorkspaceSwitcherDialog({
   open,
   onOpenChange,
 }: WorkspaceSwitcherDialogProps) {
-  const client = useQueryClient();
-  const navigate = useNavigate();
-  const recentQuery = useQuery({
-    queryKey: ["workspaces", "recent"],
-    queryFn: fetchRecentWorkspaces,
+  const { workspaces, isLoading, switchTo, pickFolder, isSwitching, isPicking, error, pickerMessage } = useWorkspaceSwitch({
     enabled: open,
+    onSwitched: () => onOpenChange(false),
   });
-
-  function applyWorkspaceSwitch(bootstrap: BootstrapPayload) {
-    resetWorkspaceScopedClientState(client, bootstrap);
-    void navigate("/sessions");
-    onOpenChange(false);
-  }
-
-  const switchMutation = useMutation({
-    mutationFn: switchWorkspace,
-    onSuccess: (payload) => applyWorkspaceSwitch(payload.bootstrap),
-  });
-
-  const pickMutation = useMutation({
-    mutationFn: pickWorkspace,
-    onSuccess: (payload: WorkspacePickerPayload) => {
-      if (payload.status === "switched" && payload.bootstrap) {
-        applyWorkspaceSwitch(payload.bootstrap);
-      }
-    },
-  });
-
-  const pickerMessage = pickMutation.data?.status !== "switched"
-    ? pickMutation.data?.message
-    : null;
-  const pickerUnavailableMessage =
-    pickerMessage ??
-    (recentQuery.data?.picker_available === false
-      ? "Folder picking is not available in this environment."
-      : null);
-  const mutationError =
-    switchMutation.error instanceof Error
-      ? switchMutation.error.message
-      : pickMutation.error instanceof Error
-        ? pickMutation.error.message
-        : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -83,18 +36,18 @@ export function WorkspaceSwitcherDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {mutationError ? (
+        {error ? (
           <Alert variant="destructive">
-            <AlertDescription>{mutationError}</AlertDescription>
+            <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
         <div className="flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto">
-          {recentQuery.isLoading ? (
+          {isLoading ? (
             <div className="px-3 py-6 text-center text-sm text-muted-foreground">
               Loading recent workspaces…
             </div>
-          ) : recentQuery.data?.workspaces.length ? (
-            recentQuery.data.workspaces.map((workspace) => (
+          ) : workspaces.length ? (
+            workspaces.map((workspace) => (
               <button
                 key={workspace.directory_key}
                 type="button"
@@ -104,10 +57,10 @@ export function WorkspaceSwitcherDialog({
                   "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
                   workspace.is_current && "bg-muted",
                 )}
-                disabled={switchMutation.isPending}
+                disabled={isSwitching}
                 onClick={() => {
                   if (!workspace.is_current) {
-                    switchMutation.mutate(workspace.directory_key);
+                    switchTo(workspace.directory_key);
                   }
                 }}
               >
@@ -139,16 +92,16 @@ export function WorkspaceSwitcherDialog({
           variant="outline"
           size="lg"
           className="w-full"
-          onClick={() => pickMutation.mutate()}
-          disabled={pickMutation.isPending}
+          onClick={pickFolder}
+          disabled={isPicking}
         >
           <FolderOpenIcon data-icon="inline-start" />
           Choose folder…
         </Button>
-        {pickerUnavailableMessage ? (
+        {pickerMessage ? (
           <Alert data-workspace-picker-warning="">
             <AlertTriangleIcon />
-            <AlertDescription>{pickerUnavailableMessage}</AlertDescription>
+            <AlertDescription>{pickerMessage}</AlertDescription>
           </Alert>
         ) : null}
       </DialogContent>

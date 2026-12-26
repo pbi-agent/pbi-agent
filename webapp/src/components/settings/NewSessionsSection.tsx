@@ -1,5 +1,6 @@
-import { FolderGit2Icon, FolderIcon } from "lucide-react";
+import { LaptopIcon } from "lucide-react";
 import { useState } from "react";
+import { WorktreeIcon } from "../WorktreeIcon";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Segmented, SegmentedItem } from "../ui/segmented";
 import { SettingsPanel, SettingsSection } from "./settings-layout";
@@ -43,8 +44,8 @@ export function NewSessionsSection({ inWorktree, onSave }: {
             value={saving ?? inWorktree ? "worktree" : "project"}
             onValueChange={(value) => void choose(value === "worktree")}
           >
-            <SegmentedItem value="project" disabled={saving !== null}><FolderIcon aria-hidden="true" />Project folder</SegmentedItem>
-            <SegmentedItem value="worktree" disabled={saving !== null}><FolderGit2Icon aria-hidden="true" />Git worktree</SegmentedItem>
+            <SegmentedItem value="project" disabled={saving !== null}><LaptopIcon aria-hidden="true" />Project folder</SegmentedItem>
+            <SegmentedItem value="worktree" disabled={saving !== null}><WorktreeIcon aria-hidden="true" />Git worktree</SegmentedItem>
           </Segmented>
         </div>
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}

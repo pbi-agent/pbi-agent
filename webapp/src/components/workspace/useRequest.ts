@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { fetchGitRequest, finishDraft, getCommits, mergeRequest, openRequest, switchBranch, writeRequestText } from "../../api";
 import type { GitHistory, GitRequest, GitRequestState } from "../../types";
-import type { CommitActions } from "./useCommitActions";
+import type { CommitActions, ResultPage } from "./useCommitActions";
 import { REQUEST } from "./useGitWork";
 
 /** How often the server is asked while the changes are on screen. */
 const REFRESH_MS = 60_000;
 /** The same while checks run, or while the server works out whether it can merge. */
-const WAITING_REFRESH_MS = 10_000;
+const WAITING_REFRESH_MS = 15_000;
 
 export type MergeMethod = GitRequest["methods"][number];
 
@@ -55,6 +55,8 @@ type RequestSource = {
   actions: CommitActions;
 };
 
+const requestPage = (link: string | null | undefined): ResultPage | null => (link ? { link, label: "View pull request" } : null);
+
 /** What the pull request is about to become, each as one git action. */
 function requestActions({ folder, history, actions }: RequestSource, form: ReturnType<typeof useRequestForm>, request: GitRequest | null) {
   const { act, say } = actions;
@@ -62,23 +64,23 @@ function requestActions({ folder, history, actions }: RequestSource, form: Retur
     submit: () => {
       if (!form.title.trim()) return;
       const { title, body, draft } = form;
-      return act(() => openRequest(folder, { title, body, draft }), () => {
+      return act(() => openRequest(folder, { title, body, draft }), ({ link }) => {
         form.reset();
-        say(draft ? "Opened a draft" : "Opened the pull request");
+        say(draft ? "Opened a draft" : "Opened the pull request", requestPage(link));
       }, "Opening the pull request");
     },
     merge: (method: MergeMethod, done: () => void) => {
       if (!request) return;
-      const { number, head } = request;
+      const { number, head, link } = request;
       return act(() => mergeRequest(folder, { number, method, head }), () => {
         done();
-        say(`Merged into ${request.base}`);
+        say(`Merged into ${request.base}`, requestPage(link));
       }, "Merging");
     },
     ready: () => {
       if (!request) return;
-      const { number } = request;
-      return act(() => finishDraft(folder, number), () => say("Ready for review"), "Asking for a review");
+      const { number, link } = request;
+      return act(() => finishDraft(folder, number), () => say("Ready for review", requestPage(link)), "Asking for a review");
     },
     /** After the merge: the main branch, with what was merged into it. */
     leave: () => {

@@ -179,7 +179,7 @@ def test_push_sets_the_upstream_and_returns_the_page_of_the_server(
     state = sync_state(repo)
     assert (state.remote, state.ahead, state.behind) == ("origin", 1, 0)
     if os.name != "nt":
-        assert push(repo) == "https://git.example.com/new"
+        assert push(repo).link == "https://git.example.com/new"
     else:
         push(repo)
     assert sync_state(repo).ahead == 0
@@ -339,3 +339,26 @@ def test_branches_work_before_the_first_commit(tmp_path: Path) -> None:
     assert branch(root) == "start"
     assert list_branches(root).branches == []
     assert sync_state(root).branch == "start"
+
+
+def test_a_push_leads_to_what_is_new_on_the_server(repo: Path, server: Path) -> None:
+    home = "https://github.com/team/app"
+    git(repo, "remote", "set-url", "--push", "origin", str(server))
+    git(repo, "remote", "set-url", "origin", "git@github.com:team/app.git")
+    git(repo, "switch", "-qc", "feat/x")
+    assert sync_state(repo).page is None
+    commit(repo, "First", a_txt="1\n")
+    pushed = push(repo)
+    assert (pushed.page, pushed.count) == (f"{home}/tree/feat/x", None)
+    assert sync_state(repo).page == f"{home}/tree/feat/x"
+
+    commit(repo, "Second", a_txt="2\n")
+    head = git(repo, "rev-parse", "HEAD").strip()
+    pushed = push(repo)
+    assert (pushed.page, pushed.count) == (f"{home}/commit/{head}", 1)
+
+    commit(repo, "Third", a_txt="3\n")
+    commit(repo, "Fourth", a_txt="4\n")
+    latest = git(repo, "rev-parse", "HEAD").strip()
+    pushed = push(repo)
+    assert (pushed.page, pushed.count) == (f"{home}/compare/{head}...{latest}", 2)

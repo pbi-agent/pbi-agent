@@ -140,24 +140,17 @@ describe("SessionPage", () => {
     expect(fetchWorkspaceFilePreview).not.toHaveBeenCalled();
   });
 
-  it("names the workspace in the status line only while the sidebar is collapsed", async () => {
+  it.each([true, false])("names the workspace in the status line when the sidebar is open: %s", async (isOpen) => {
+    act(() => {
+      useSidebarStore.setState({ isOpen });
+    });
+    const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
 
-    const statusLine = getStatusLine();
-    const sidebar = screen.getByRole("complementary", { name: "Application sidebar" });
-    expect(await within(sidebar).findByText("workspace/demo")).toBeInTheDocument();
-    expect(within(statusLine).queryByText("workspace/demo")).not.toBeInTheDocument();
-
-    act(() => {
-      useSidebarStore.setState({ isOpen: false });
-    });
-
-    const workspaceLabel = await within(statusLine).findByText("workspace/demo");
-    expect(workspaceLabel.closest("[data-status-workspace]")).toBeInTheDocument();
-    expect(workspaceLabel).toHaveAccessibleName("Switch workspace");
-    expect(workspaceLabel.closest('[data-slot="badge"]')).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
-    expect(within(sidebar).queryByText("workspace/demo")).not.toBeInTheDocument();
+    const workspace = await within(getStatusLine()).findByRole("button", { name: "Workspace: demo" });
+    expect(workspace).toHaveTextContent("demo");
+    await user.click(workspace);
+    expect(await screen.findByRole("menuitem", { name: "Choose folder…" })).toBeInTheDocument();
   });
 
   it.each([true, false])("titles the page with the session when the sidebar is open: %s", async (isOpen) => {

@@ -196,6 +196,16 @@ _RUN = {"name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"}
         (
             {
                 "mergeStateStatus": "BLOCKED",
+                "statusCheckRollup": [
+                    {"context": "scan", "state": "FAILURE"},
+                    {**_RUN, "conclusion": ""},
+                ],
+            },
+            "checks_running",
+        ),
+        (
+            {
+                "mergeStateStatus": "BLOCKED",
                 "reviewDecision": "REVIEW_REQUIRED",
                 "statusCheckRollup": [{"context": "ci", "state": "FAILURE"}],
             },

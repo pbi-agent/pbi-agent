@@ -22,6 +22,7 @@ from pbi_agent.web.git_branches import (
     push_remote,
 )
 from pbi_agent.web.git_command import run_git
+from pbi_agent.web.git_pages import server_pages
 from pbi_agent.web.git_repository import GitActionError, Repository
 from pbi_agent.web.git_sync import push
 
@@ -227,7 +228,9 @@ def _blocker(
         return "behind"
     if status == "BLOCKED":
         states = {check.state for check in checks}
-        if "failed" in states:
+        # GitHub does not say which check blocks, so a failed one only counts
+        # once nothing runs any more. It may not be required at all.
+        if "failed" in states and "running" not in states:
             return "checks_failed"
         if data["reviewDecision"] == "CHANGES_REQUESTED":
             return "changes_requested"
@@ -282,8 +285,8 @@ def _server_repository(root: Path, link: str) -> _Repository | None:
 
 
 def _on_github(repository: Repository, remote: str) -> bool:
-    address = run_git(repository.top, "remote", "get-url", remote).stdout
-    return b"github.com" in address
+    pages = server_pages(repository.top, remote)
+    return pages is not None and pages.kind == "github"
 
 
 def _open(root: Path) -> Repository:

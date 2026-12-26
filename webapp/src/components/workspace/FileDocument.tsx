@@ -297,7 +297,7 @@ export function FileDocument({ document, workspaceKey, status, version, navOpen,
               data-document-path={path}
               data-wrap={view.wrap || view.lens === "preview" ? undefined : "off"}
               tabIndex={0}
-              className="min-h-0 flex-1 overflow-auto outline-none"
+              className="scrollbar-stable min-h-0 flex-1 overflow-auto outline-none"
             >
               <div data-slot="document-page" key={path} className="flex min-h-full flex-col">
                 <DocumentBody document={document} file={file} lens={view.lens} split={view.split} />

@@ -16,7 +16,7 @@ import { RequestDock } from "./RequestDock";
 import { isInWorkspacePanel } from "./claimFocus";
 import { COMMIT_KEY, PUSH_KEY } from "./commitKeys";
 import { plural } from "./labels";
-import { commandLabel, nextStep, type NextStep, type StepSource } from "./nextStep";
+import { commandLabel, nextStep, requestTask, type NextStep, type StepSource } from "./nextStep";
 import type { CommitProblem } from "./useCommitActions";
 import type { CommitDraft } from "./useCommitDraft";
 
@@ -204,6 +204,13 @@ function ServerItems({ history, actions, request, paused, onOpenTerminal }: Dock
         <UploadIcon aria-hidden="true" />{sync.ahead ? `Push ${plural(sync.ahead, "commit")}` : "Push"}
       </DropdownMenuItem>
       <RequestItems request={request} actions={actions} onOpenTerminal={onOpenTerminal} />
+      {sync.page ? (
+        <DropdownMenuItem asChild>
+          <a href={sync.page} target="_blank" rel="noreferrer">
+            <ExternalLinkIcon aria-hidden="true" /><span className="truncate">See the branch on {new URL(sync.page).hostname}</span>
+          </a>
+        </DropdownMenuItem>
+      ) : null}
       <DropdownMenuSeparator />
     </>
   );
@@ -272,10 +279,21 @@ function useStepKey(press: (all: boolean) => void) {
   }, []);
 }
 
-function PageLink({ link }: { link: string }) {
+/**
+ * Where to see what just happened. A server that offers to open a pull request
+ * comes first, unless that can be done right here.
+ */
+function PageLink({ actions: { page }, request }: Pick<DockProps, "actions" | "request">) {
+  if (!page) return null;
+  const offer = request.canOpen || request.request ? null : page.offer;
+  const target = offer ? { link: offer, label: `Go on at ${new URL(offer).hostname}` } : page.result;
+  if (!target) return null;
   return (
-    <Button asChild size="sm" variant="secondary">
-      <a href={link} target="_blank" rel="noreferrer"><ExternalLinkIcon aria-hidden="true" />{new URL(link).hostname}</a>
+    <Button asChild size="sm" variant="ghost">
+      <a href={target.link} target="_blank" rel="noreferrer" aria-label={target.label} title={target.label}>
+        <ExternalLinkIcon aria-hidden="true" />
+        <span className="hidden @md/panel:inline">{target.label}</span>
+      </a>
     </Button>
   );
 }
@@ -315,16 +333,17 @@ function StepButton({ step, running, paused }: { step: NextStep; running: boolea
   );
 }
 
-/** What stands next to the next step: undo, the page of the server, or the way back. */
-function SideActions({ actions, request, writing, idle }: Pick<DockProps, "actions" | "request"> & { writing: boolean; idle: boolean }) {
+/** What stands next to the next step: undo, where to see the result, or the way back. */
+function SideActions({ actions, request, writing }: Pick<DockProps, "actions" | "request"> & { writing: boolean }) {
   const { form, merging } = request;
   if (form.open || merging.asking) {
     return <Button type="button" size="sm" variant="ghost" onClick={() => (form.open ? form.setOpen(false) : merging.setAsking(false))}>Cancel</Button>;
   }
+  if (writing) return null;
   return (
     <>
-      {writing ? null : <UndoAction actions={actions} />}
-      {actions.page && idle && !request.request ? <PageLink link={actions.page} /> : null}
+      <PageLink actions={actions} request={request} />
+      <UndoAction actions={actions} />
     </>
   );
 }
@@ -337,6 +356,8 @@ export function CommitDock(props: DockProps) {
   const { draft, actions, history, paused, request, branch } = props;
   const open = draft.open && draft.chosen.length > 0 && !request.form.open;
   const step = nextStep(props);
+  const pull = request.request;
+  const task = pull && !paused ? requestTask(pull, step) : null;
   const news = actions.doing ?? actions.notice;
   const canPush = open && Boolean(history?.sync.remote && (history.sync.branch || draft.branch));
   useStepKey((all) => {
@@ -346,7 +367,11 @@ export function CommitDock(props: DockProps) {
   return (
     <section data-slot="commit-dock" aria-label="Commit" className="shrink-0 border-t bg-sidebar p-1.5">
       {actions.problem ? <Problem {...props} problem={actions.problem} /> : null}
-      <RequestDock work={request} running={actions.running} />
+      <RequestDock
+        work={request}
+        running={actions.running}
+        fix={pull && task ? { label: task.label, run: () => props.onAskAgent(task.text(pull)) } : null}
+      />
       <Reveal open={open} from="end"><div className="flex flex-col gap-1.5 pb-1.5">{draft.needsBranch ? <BranchField draft={draft} disabled={actions.running} /> : null}<MessageField draft={draft} disabled={actions.running} /></div></Reveal>
       <div className="flex min-h-8 items-center gap-1 pl-2 text-xs">
         <div className="mr-auto flex min-w-0 items-center gap-1">
@@ -356,7 +381,7 @@ export function CommitDock(props: DockProps) {
             {summary(props)}
           </span>
         </div>
-        <SideActions actions={actions} request={request} writing={open} idle={step === null} />
+        <SideActions actions={actions} request={request} writing={open} />
         {canPush ? (
           <Button type="button" size="sm" variant="ghost" className="hidden @md/panel:inline-flex" disabled={step?.disabled} aria-keyshortcuts={PUSH_KEY.keys} title={PUSH_KEY.hint} onClick={() => void actions.commit(true)}>
             Commit and push

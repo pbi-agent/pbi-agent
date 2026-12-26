@@ -191,7 +191,6 @@ describe("SessionPage", () => {
 
     expect(await screen.findByText("Composer can create true")).toBeInTheDocument();
     expect(screen.getByText("Composer input enabled true")).toBeInTheDocument();
-    expect(screen.getByText("Connection ready")).toBeInTheDocument();
     expect(screen.getByText("Composer live session")).toBeInTheDocument();
     await waitFor(() => expect(composerFocusMock).toHaveBeenCalled());
   });
@@ -236,17 +235,13 @@ describe("SessionPage", () => {
       useSessionStore.getState().setConnection(sessionKey, "recovering");
     });
 
-    await waitFor(() => {
-      expect(screen.getByText("Connection recovering")).toBeInTheDocument();
-    });
-    expect(layout).toHaveAttribute("data-debug-connection", "recovering");
+    await waitFor(() => expect(layout).toHaveAttribute("data-debug-connection", "recovering"));
     expect(screen.getByText("Recovering the session from the latest snapshot...")).toBeInTheDocument();
 
     act(() => {
       useSessionStore.getState().setConnection(sessionKey, "recovery_failed");
     });
 
-    expect(screen.getByText("Connection recovery_failed")).toBeInTheDocument();
     expect(screen.getByText(
       "Unable to recover the live stream. Refresh the session to reload the latest snapshot.",
     )).toBeInTheDocument();

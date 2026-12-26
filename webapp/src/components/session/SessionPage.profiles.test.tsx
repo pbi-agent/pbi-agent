@@ -363,7 +363,6 @@ describe("SessionPage", () => {
     expect(await screen.findByText("Composer live session live-processing")).toBeInTheDocument();
     expect(screen.getByText("Composer input enabled false")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Interrupt current run" })).toBeEnabled();
-    expect(screen.getByText("Connection disconnected")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Interrupt current run" }));
     await waitFor(() => {
@@ -565,8 +564,7 @@ describe("SessionPage", () => {
 
     renderSessionRoute("/sessions");
 
-    expect(await screen.findByText("Connection ready")).toBeInTheDocument();
-    expect(screen.getByText("Composer can create true")).toBeInTheDocument();
+    expect(await screen.findByText("Composer can create true")).toBeInTheDocument();
     expect(screen.getByText("Composer live session")).toBeInTheDocument();
     expect(vi.mocked(useLiveSessionEvents)).toHaveBeenLastCalledWith(null, null, null);
   });
@@ -588,7 +586,6 @@ describe("SessionPage", () => {
     await waitFor(() => {
       expect(screen.getByText("Composer can create true")).toBeInTheDocument();
     });
-    expect(screen.getByText("Connection ready")).toBeInTheDocument();
     expect(vi.mocked(useLiveSessionEvents)).toHaveBeenLastCalledWith(null, null, null);
   });
 
@@ -604,7 +601,6 @@ describe("SessionPage", () => {
     await waitFor(() => {
       expect(screen.getByText("Composer can create true")).toBeInTheDocument();
     });
-    expect(screen.getByText("Connection ready")).toBeInTheDocument();
     expect(vi.mocked(useLiveSessionEvents)).toHaveBeenLastCalledWith(null, null, null);
   });
 

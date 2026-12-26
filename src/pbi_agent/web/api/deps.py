@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -52,6 +53,13 @@ def get_session_manager(request: Request) -> WebSessionManager:
 SessionManagerDep = Annotated[WebSessionManager, Depends(get_session_manager)]
 
 
+@dataclass(frozen=True, slots=True)
+class WorkspaceFolder:
+    """The authorized root selected by the folder query parameter."""
+
+    root: Path
+
+
 def get_workspace_folder(
     manager: SessionManagerDep,
     folder: Annotated[
@@ -61,16 +69,16 @@ def get_workspace_folder(
             description="The workspace, or the worktree of one of its sessions.",
         ),
     ] = None,
-) -> Path:
+) -> WorkspaceFolder:
     try:
-        return manager.workspace_folder(folder)
+        return WorkspaceFolder(manager.workspace_folder(folder))
     except KeyError as exc:
         raise not_found("This folder is not part of the workspace.") from exc
     except FileNotFoundError as exc:
         raise not_found(str(exc)) from exc
 
 
-WorkspaceFolderDep = Annotated[Path, Depends(get_workspace_folder)]
+WorkspaceFolderDep = Annotated[WorkspaceFolder, Depends(get_workspace_folder)]
 
 
 def model_from_payload[T: BaseModel](model_type: type[T], payload: Any) -> T:

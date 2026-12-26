@@ -73,7 +73,7 @@ The status line under the prompt box shows, from left to right:
 
 | Item | What it shows and opens |
 | --- | --- |
-| Dot, workspace, branch | The connection, the workspace while the sidebar is closed, and the Git branch with commits to push (`↑`) and to get (`↓`). Click the branch, or press `Alt+Shift+G`, to [go to another one](#branches-and-servers). A new session also shows [where it will work](#working-in-a-git-worktree). |
+| Workspace, branch | The workspace, whose menu lists recent ones and opens any other folder, and the Git branch with commits to push (`↑`) and to get (`↓`). Click the branch, or press `Alt+Shift+G`, to [go to another one](#branches-and-servers). A new session also shows [where it will work](#working-in-a-git-worktree). |
 | `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
 | Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total items of `TODO.md`. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
@@ -114,6 +114,8 @@ current view.
 | `Shift+J`, `Shift+K` | Go to the next or previous file in Changes. |
 | `D` | Switch between the changes and the whole file. |
 | `P` | Show a Markdown or SVG file rendered, or go back to its text. |
+| `A` | Fold all files in Changes, or unfold them. |
+| `G` | List changed files by folder, or as a flat list. |
 | `S` | Show both versions side by side. This happens by itself when there is room. |
 | `W` | Wrap long lines, or not. |
 | `C` | Comment on the change you are reading. |
@@ -146,6 +148,11 @@ stays in view while you scroll through it, and the ticks on the right edge lead
 to the other files. Deleted files, very long changes, and folders with many
 changed files start closed. If the workspace is a folder inside a repository,
 only the changes in that folder are listed.
+
+The list of files shows folders inside each other. `G` turns it into a flat list
+with the path next to each name, and the changes follow the same order. The
+choice is remembered. `A` folds all files, to go through the titles first.
+A click on a file in the list unfolds it and goes there.
 
 **Viewed** folds a file and counts it as done. It opens again as soon as the
 file changes. While the agent is still working, new lines light up when they
@@ -189,15 +196,15 @@ A session normally works in the project folder. It can also have a git worktree:
 a copy of the project with files of its own. Several sessions can then work at
 the same time without touching the files of each other or yours.
 
-Choose before the first message, in the menu under the prompt box:
+Choose before the first message, in the menu next to the workspace under the prompt box:
 
 | Choice | Where the session works |
 | --- | --- |
-| **Project folder** | On your files, on the branch they are on. |
-| **New worktree** | In a clean copy. **from** next to it picks the branch that it starts from, `Alt+Shift+G` opens that list. Changes that are not committed stay in the project folder. |
-| A worktree in the list | Where another session worked before, with its branch and its changes. |
+| **Worktree** off | In the project folder: on your files, on the branch they are on. |
+| **Worktree** on | In a new worktree, a clean copy. **from** next to it picks the branch that it starts from, `Alt+Shift+G` opens that list. Changes that are not committed stay in the project folder. |
+| **Go on in a worktree** | Where another session worked before, with its branch and its changes. |
 
-`Alt+Shift+W` switches between the project folder and a new worktree. **Settings →
+`Alt+Shift+W` also turns **Worktree** on and off. **Settings →
 New sessions** sets what new sessions start with; the default is the project
 folder.
 
@@ -210,7 +217,7 @@ branch** is the next step, since pushing needs one.
 
 Everything of that session happens in its worktree: the agent and its
 sub-agents, shell commands, background tasks, the terminal, files, changes,
-branches, commits, and pull requests. A folder icon marks it in the sidebar and
+branches, commits, and pull requests. A fork icon marks it in the sidebar and
 under the prompt box. A session keeps the place it started with, and a fork
 shares the worktree of the original.
 
@@ -243,8 +250,20 @@ agent works in the workspace, in whichever chat or task.
 With a server, the button below the changes also offers the next step:
 **Push** when commits are only here, and **Get new commits** when the server has
 newer ones. pbi-agent pushes the current branch under its own name, and never
-forces anything. Commits are only exchanged when you ask for it. If the server prints a link after a push, for example to open a pull
-or merge request, a button leads there.
+forces anything. Commits are only exchanged when you ask for it.
+
+After each step that changes something on the server, a button leads to the
+result:
+
+| Step | Where the button leads |
+| --- | --- |
+| Push | To the new commit, to all new commits side by side, or to a new branch. Without `gh`, first to the page that the server offers, for example to open a pull or merge request. |
+| Open, finish or merge a pull request | To the pull request. |
+
+It stays until the next step. **See the branch** in the **More** menu and the
+arrow next to an earlier commit lead to the server at any time. These addresses
+are known for GitHub, GitLab, Bitbucket, Gitea and Forgejo, also on a host of
+your own if its name says which one it is, such as `gitlab.example.com`.
 
 **Get new commits** in the **More** menu brings in what others pushed to this
 branch, and **Catch up with** the main branch what changed there. Both
@@ -272,9 +291,12 @@ pushing works without it.
    commits, the chat, and the template of the repository. Change them, tick
    **Draft** if it is one, and press the button again. Commits that are only here
    are pushed first.
-2. One line then shows the request, its checks, and what it waits for. While the
-   Changes view is open, the server is asked about once a minute, and more often
-   while checks run.
+2. One line then shows the request, its checks, and what it waits for. The checks
+   lead to their page, a failed one to its own. **Fix** puts the task to settle
+   conflicts, work through a review, or repair failed checks into the prompt box,
+   also while you still have files to commit. Checks that still run are counted
+   next to it. While the Changes view is open, the server is asked once a minute, and
+   every 15 seconds while checks run.
 3. **Merge** asks how: with a merge commit, as one commit, or rebased, depending
    on what the repository allows. The second press merges, unless new commits
    arrived that you have not seen.
@@ -284,7 +306,8 @@ pushing works without it.
 | --- | --- |
 | Failed checks | The agent gets the task to read the logs and fix the cause. |
 | Requested changes | The agent gets the task to work through the review. |
-| Commits of the main branch, or a conflict | **Catch up with** the main branch, then push. |
+| A conflict | The agent gets the task to bring in the base branch and settle it. |
+| Commits of the main branch | **Catch up with** the main branch, then push. |
 | A review, or maintainers who may merge | Nothing to do here. |
 
 Tasks for the agent only fill the prompt box; you send them.

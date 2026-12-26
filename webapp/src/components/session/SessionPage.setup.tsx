@@ -66,10 +66,6 @@ export function findWorkspacePanel(): Promise<HTMLElement> {
   return screen.findByRole("complementary", { name: "Workspace panel" });
 }
 
-vi.mock("./ConnectionBadge", () => ({
-  ConnectionBadge: ({ connection }: { connection: string }) => <div>Connection {connection}</div>,
-}));
-
 vi.mock("./RunHistory", () => ({
   RunHistory: ({
     sessionId,
@@ -329,6 +325,7 @@ vi.mock("../../api", async (importOriginal) => {
     fetchSessionDetail: vi.fn(),
     fetchSessions: vi.fn(),
     switchWorkspace: vi.fn(),
+    fetchRecentWorkspaces: vi.fn().mockResolvedValue({ picker_available: true, workspaces: [] }),
     fetchGitBranches: vi.fn(),
     fetchGitWorktrees: vi.fn(() => Promise.resolve([])),
     fetchGitHistory: vi.fn(() => Promise.resolve({

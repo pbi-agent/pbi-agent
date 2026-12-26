@@ -5,7 +5,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "..
 import { ChangeSection } from "./ChangeSection";
 import { LineCounts } from "./FileParts";
 import { LoadingLines } from "./PanelParts";
-import { CROWDED_FOLDER, totals, type ChangeGroup } from "./changeGroups";
+import { totals, type ChangeGroup } from "./changeGroups";
 
 /** Stands in for the files while there are none. */
 export function NoFiles({ commit, loading, error }: { commit: boolean; loading: boolean; error: string | null }) {
@@ -34,7 +34,7 @@ function CrowdedFolder({ group, open, onToggle }: { group: ChangeGroup; open: bo
       onClick={() => onToggle(group.folder)}
     >
       <FolderGlyph aria-hidden="true" className="size-4 shrink-0" />
-      <span className="truncate">{group.folder}</span>
+      <span className="truncate">{group.folder || "Workspace folder"}</span>
       <span className="ml-auto shrink-0">{open ? "Hide" : "Show"} {group.files.length} files</span>
       <LineCounts {...totals(group.files)} />
     </button>
@@ -57,11 +57,10 @@ export function ChangeSections({ groups, openFolders, onToggleFolder, version, c
   isViewed: Check;
 } & Omit<SectionProps, "file" | "current" | "out" | "open" | "viewed">) {
   return groups.map((group) => {
-    const crowded = group.files.length > CROWDED_FOLDER;
-    const open = !crowded || openFolders.has(group.folder);
+    const open = !group.crowded || openFolders.has(group.folder);
     return (
       <div key={group.folder} role="group" aria-label={group.folder || "Workspace folder"}>
-        {crowded ? <CrowdedFolder group={group} open={open} onToggle={onToggleFolder} /> : null}
+        {group.crowded ? <CrowdedFolder group={group} open={open} onToggle={onToggleFolder} /> : null}
         {open ? group.files.map((file) => (
           <ChangeSection
             key={`${commit ?? ""}:${file.path}`}

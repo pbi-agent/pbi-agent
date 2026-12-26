@@ -129,7 +129,7 @@ export type FormField = { presentation?: "auto" | "table" | "cards" | null; befo
 
 export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
 
-export type GitActionResponse = { error?: GitErrorModel | null; message?: string | null; note?: string | null; link?: string | null; count?: number | null };
+export type GitActionResponse = { error?: GitErrorModel | null; message?: string | null; note?: string | null; link?: string | null; page?: string | null; count?: number | null };
 
 export type GitBranchModel = { name: string; title: string; date: string; current: boolean; remote: string | null; ahead: number; behind: number; folder: string | null; session_id?: string | null; in_project?: boolean; waiting: boolean; merged: boolean };
 
@@ -139,7 +139,7 @@ export type GitBringInRequest = { into: string };
 
 export type GitCommandModel = { name: string; alias: string; description: string; step: "commit" | "push" | "request" | "merge" | "menu" };
 
-export type GitCommitModel = { id: string; title: string; author: string; date: string; local: boolean };
+export type GitCommitModel = { id: string; title: string; author: string; date: string; local: boolean; link?: string | null };
 
 export type GitCommitRequest = { paths: string[]; message: string; branch?: string };
 
@@ -171,7 +171,7 @@ export type GitRequestTextRequest = { session_id?: string | null };
 
 export type GitSwitchRequest = { branch: string; leave_files?: boolean };
 
-export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number; main_ahead?: number; project_branch?: string | null; project_missing?: number; loose?: number };
+export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number; main_ahead?: number; project_branch?: string | null; project_missing?: number; loose?: number; page?: string | null };
 
 export type GitUndoModel = { kind: "commit" | "take_back" | "discard" | "update"; title: string; message: string; branch?: string | null };
 
