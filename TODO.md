@@ -7,3 +7,6 @@
 - [x] Return server-owned roots and consolidate containment guards.
 - [x] Add regression coverage for folder selection and file escapes.
 - [x] 380 web tests, Ruff, basedpyright and quality passed; API types unchanged. CodeQL unavailable locally; GitHub rerun pending.
+- [x] Conflicts of a pull request: **Fix** next to its state, and the next step once everything is committed, hand them to the agent.
+- [x] Tests for both places, also with failed checks and merged requests; docs updated.
+- [x] 1,591 web tests, lint, types, quality gate, bundle and docs builds passed; driven live against a stand-in for `gh`.

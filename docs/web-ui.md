@@ -291,9 +291,10 @@ pushing works without it.
    **Draft** if it is one, and press the button again. Commits that are only here
    are pushed first.
 2. One line then shows the request, its checks, and what it waits for. The checks
-   lead to their page, a failed one to its own. **Fix** next to it puts the task
-   into the prompt box, with the link. Checks that still run are counted next to
-   it. While the Changes view is open, the server is asked once a minute, and
+   lead to their page, a failed one to its own. **Fix** puts the task to settle
+   conflicts, work through a review, or repair failed checks into the prompt box,
+   also while you still have files to commit. Checks that still run are counted
+   next to it. While the Changes view is open, the server is asked once a minute, and
    every 15 seconds while checks run.
 3. **Merge** asks how: with a merge commit, as one commit, or rebased, depending
    on what the repository allows. The second press merges, unless new commits
@@ -304,7 +305,8 @@ pushing works without it.
 | --- | --- |
 | Failed checks | The agent gets the task to read the logs and fix the cause. |
 | Requested changes | The agent gets the task to work through the review. |
-| Commits of the main branch, or a conflict | **Catch up with** the main branch, then push. |
+| A conflict | The agent gets the task to bring in the base branch and settle it. |
+| Commits of the main branch | **Catch up with** the main branch, then push. |
 | A review, or maintainers who may merge | Nothing to do here. |
 
 Tasks for the agent only fill the prompt box; you send them.

@@ -94,8 +94,11 @@ function Checks({ checks, link }: { checks: Check[]; link: string }) {
   );
 }
 
+/** Something the agent can do about the pull request. */
+type Fix = { label: string; run: () => void };
+
 /** One line about the pull request. It leads to its page. */
-function RequestLine({ request, onFix }: { request: GitRequest; onFix: (() => void) | null }) {
+function RequestLine({ request, fix }: { request: GitRequest; fix: Fix | null }) {
   const merged = request.state === "merged";
   const Icon = merged ? GitMergeIcon : GitPullRequestIcon;
   const need = merged ? `Merged into ${request.base}` : request.blocker ? NEEDS[request.blocker] : request.approved ? "Approved" : "Ready to merge";
@@ -109,8 +112,8 @@ function RequestLine({ request, onFix }: { request: GitRequest; onFix: (() => vo
       {/* In a narrow panel, running and failed checks say enough. */}
       <span className={cn("shrink-0 text-muted-foreground", hasFailed && request.blocker === "checks_running" && "hidden @lg/panel:inline")}>{need}</span>
       {merged ? null : <Checks checks={request.checks} link={request.link} />}
-      {!merged && onFix && hasFailed ? (
-        <Button type="button" size="xs" variant="secondary" aria-label="Let the agent fix the checks" title="Puts the task into the prompt box" onClick={onFix}>
+      {fix ? (
+        <Button type="button" size="xs" variant="secondary" aria-label={fix.label} title={`${fix.label}. Puts the task into the prompt box.`} onClick={fix.run}>
           <SparklesIcon aria-hidden="true" />Fix
         </Button>
       ) : null}
@@ -171,16 +174,16 @@ function MergeChoice({ request, merging }: { request: GitRequest; merging: Reque
 }
 
 /** The pull request above the next step: its state, or what is needed to open or merge it. */
-export function RequestDock({ work, running, onFix }: {
+export function RequestDock({ work, running, fix }: {
   work: RequestWork;
   running: boolean;
-  /** Hands failed checks to the agent, unless that is the next step anyway. */
-  onFix: (() => void) | null;
+  /** Hands a problem to the agent, unless that is the next step anyway. */
+  fix: Fix | null;
 }) {
   const { request, form, merging } = work;
   return (
     <>
-      {request ? <RequestLine request={request} onFix={onFix} /> : null}
+      {request ? <RequestLine request={request} fix={fix} /> : null}
       <Reveal open={form.open} from="end">
         <RequestForm form={form} disabled={running} />
       </Reveal>

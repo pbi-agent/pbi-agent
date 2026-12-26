@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  fetchGitHistory, fetchGitRequest, finishDraft, getCommits, mergeRequest, openRequest, pushCommits, refreshWorkspaceFileTree, switchBranch,
+  fetchGitHistory, fetchGitRequest, fetchWorkspaceFileChanges, finishDraft, getCommits, mergeRequest, openRequest, pushCommits, refreshWorkspaceFileTree, switchBranch,
   writeRequestText,
 } from "../../api";
 import type { GitHistory, GitRequest, GitRequestState } from "../../types";
@@ -16,6 +16,7 @@ vi.mock("../../api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../api")>(),
   fetchGitHistory: vi.fn(),
   fetchGitRequest: vi.fn(),
+  fetchWorkspaceFileChanges: vi.fn(),
   finishDraft: vi.fn(),
   getCommits: vi.fn(),
   mergeRequest: vi.fn(),
@@ -36,19 +37,20 @@ const onOpenTerminal = vi.fn();
 const press = () => pressInPanel("Enter", { ctrlKey: true });
 const step = (name: string | RegExp) => screen.findByRole("button", { name });
 
-function show(state: Partial<GitRequestState>, { sync, ...history }: Omit<Partial<GitHistory>, "sync"> & { sync?: Partial<GitHistory["sync"]> } = {}) {
+function show(state: Partial<GitRequestState>, { sync, ...history }: Omit<Partial<GitHistory>, "sync"> & { sync?: Partial<GitHistory["sync"]> } = {}, changed: string[] = []) {
   vi.mocked(fetchGitRequest).mockResolvedValue({ available: true, missing: null, error: null, request: null, ...state });
   vi.mocked(fetchGitHistory).mockResolvedValue(gitHistory({
     commits: [{ id: "c1", title: "Export invoices", author: "Kim", date: new Date().toISOString(), local: false }],
     sync: { branch: "feat", remote: "origin", ahead: 0, behind: 0, main: "main", main_behind: 0, main_ahead: 1, ...sync },
     ...history,
   }));
-  const tree = treePayload([], { git_repository: true, git_branch: "feat", git_status_version: "1" });
+  vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue(changed.map((path) => ({ path, status: "M", version: "1", additions: 1, deletions: 1 })));
+  const tree = treePayload(changed.map((path) => ({ path, kind: "file", git_status: "M" })), { git_repository: true, git_branch: "feat", git_status_version: "1" });
   vi.mocked(refreshWorkspaceFileTree).mockResolvedValue(tree);
   return renderInPanel(
     <ChangesView
       workspace={{
-        workspaceQueryKey: FOLDER, projectKey: FOLDER, tree, changedFiles: [], todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
+        workspaceQueryKey: FOLDER, projectKey: FOLDER, tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
         indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
       }}
       reveal={null}
@@ -92,6 +94,23 @@ describe("Pull requests", () => {
     show({ request: requestOf({ blocker: "checks_failed", checks: [failed("lint", "https://ci.example.com/1")] }) });
     await step("Let the agent fix the checks");
     expect(screen.getAllByRole("button", { name: "Let the agent fix the checks" })).toHaveLength(1);
+  });
+
+  it("offers to fix conflicts while there is something to commit", async () => {
+    show({ request: requestOf({ blocker: "conflict", checks: [failed("lint", null)] }) }, {}, ["a.ts"]);
+    expect(await step("Commit")).toBeInTheDocument();
+    const fix = await step("Let the agent fix the conflicts");
+    expect(fix).toHaveTextContent("Fix");
+    // One thing at a time: the checks run again after that anyway.
+    expect(screen.queryByRole("button", { name: "Let the agent fix the checks" })).not.toBeInTheDocument();
+    await userEvent.setup().click(fix);
+    expect(onAskAgent).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("#7 has conflicts with main"));
+  });
+
+  it("offers no fix for a merged request", async () => {
+    show({ request: requestOf({ state: "merged", checks: [failed("lint", null)] }) });
+    await step("Go to main");
+    expect(screen.queryByRole("button", { name: /Let the agent/ })).not.toBeInTheDocument();
   });
 
   it("lists the checks when several failed", async () => {
@@ -198,7 +217,7 @@ describe("Pull requests", () => {
   it.each([
     ["draft", "Ask for a review", () => expect(finishDraft).toHaveBeenCalledWith(FOLDER, 7)],
     ["behind", "Catch up with main", () => expect(getCommits).toHaveBeenCalledWith(FOLDER, "main")],
-    ["conflict", "Catch up with main", () => expect(getCommits).toHaveBeenCalledWith(FOLDER, "main")],
+    ["conflict", "Let the agent fix the conflicts", () => expect(onAskAgent).toHaveBeenCalledWith(expect.stringMatching(/#7 has conflicts with main.*do not push/))],
     ["checks_failed", "Let the agent fix the checks", () => expect(onAskAgent).toHaveBeenCalledWith(expect.stringContaining("lint (https://ci.example.com/1)"))],
     ["changes_requested", "Let the agent handle the review", () => expect(onAskAgent).toHaveBeenCalledWith(expect.stringContaining("#7"))],
   ] as const)("leads out of what stands in the way: %s", async (blocker, name, happened) => {

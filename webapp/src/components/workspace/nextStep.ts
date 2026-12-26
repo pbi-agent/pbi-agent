@@ -40,22 +40,39 @@ function commitStep(source: StepSource): NextStep {
   return { label: `Commit ${plural(draft.chosen.length, "file")}`, run: () => void (history && actions.commit()) };
 }
 
-/** What the agent has to do about failed checks, also those that do not stand in the way of a merge. */
-export const FIX_CHECKS = {
+/** Work on a pull request that the agent can do. */
+type RequestTask = { label: string; text: (request: GitRequest) => string };
+
+const FIX_CHECKS: RequestTask = {
   label: "Let the agent fix the checks",
-  text: ({ number, checks }: GitRequest) => {
+  text: ({ number, checks }) => {
     const failed = checks.filter((check) => check.state === "failed").map(({ name, link }) => (link ? `${name} (${link})` : name));
     return `These checks of pull request #${number} failed: ${failed.join(", ")}. Read what they report with gh, find the cause and fix it here. If a report is a false alarm, tell me why instead of changing code. Do not commit.`;
   },
 };
 
-const REVIEW_TASKS: Partial<Record<NonNullable<GitRequest["blocker"]>, { label: string; text: (request: GitRequest) => string }>> = {
+const REQUEST_TASKS: Partial<Record<NonNullable<GitRequest["blocker"]>, RequestTask>> = {
+  conflict: {
+    label: "Let the agent fix the conflicts",
+    text: ({ number, base }) => `Pull request #${number} has conflicts with ${base}. Fetch the latest ${base} and bring it into this branch the way this repository does it (merge or rebase). Keep the intent of both sides, and build generated files anew instead of merging them by hand. Do not lose uncommitted changes: if they are in the way, stop and tell me. Commit only what this needs, tell me what you decided, and do not push.`,
+  },
   checks_failed: FIX_CHECKS,
   changes_requested: {
     label: "Let the agent handle the review",
     text: ({ number }) => `Read the review of pull request #${number} with gh, including the comments on lines. Treat them as suggestions: make the changes that are right, and tell me which ones you left out and why. Do not commit, and do not answer on GitHub.`,
   },
 };
+
+/** What the agent can do about a pull request besides the next step, the most urgent first. */
+export function requestTask(request: GitRequest, next: NextStep | null): RequestTask | null {
+  if (request.state === "merged") return null;
+  const tasks = [
+    request.blocker ? REQUEST_TASKS[request.blocker] : undefined,
+    // Failed checks do not always stand in the way of a merge.
+    request.checks.some((check) => check.state === "failed") ? FIX_CHECKS : undefined,
+  ];
+  return tasks.find((task) => task && task.label !== next?.label) ?? null;
+}
 
 function requestStep(source: StepSource, request: GitRequest): NextStep | null {
   const { request: work, actions, history, paused, onAskAgent } = source;
@@ -65,11 +82,11 @@ function requestStep(source: StepSource, request: GitRequest): NextStep | null {
   }
   const { blocker } = request;
   if (blocker === "draft") return { label: "Ask for a review", run: () => void work.ready() };
-  if (blocker === "behind" || blocker === "conflict") {
+  if (blocker === "behind") {
     return { label: `Catch up with ${request.base}`, disabled: paused, run: () => void actions.getCommits("main") };
   }
   if (blocker) {
-    const task = REVIEW_TASKS[blocker];
+    const task = REQUEST_TASKS[blocker];
     return task ? { label: task.label, disabled: paused, run: () => onAskAgent(task.text(request)) } : null;
   }
   if (work.merging.asking) return { label: "Merge now", run: () => void work.merge(work.merging.method, () => work.merging.setAsking(false)) };

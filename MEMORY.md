@@ -73,3 +73,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 
 - Full-mode Chat in WorkspacePanel matches 26px tabs; verified identical label positions in isolated Chrome header. Build, lint, typecheck and quality gate passed; 1,589 web tests passed.
 - PR #545: server-selected workspace roots and shared realpath containment for previews/Git; 380 web tests, Ruff, basedpyright and quality passed. CodeQL rerun pending on GitHub.
+- Conflicts of a pull request go to the agent (user request): `requestTask` in `nextStep.ts` picks what **Fix** in the pull request line does (conflicts, review, failed checks), unless it is the next step already. 1,591 web tests, lint, types, quality gate and builds passed; driven live against a stand-in for `gh`. [verified 2026-12-26]

@@ -16,7 +16,7 @@ import { RequestDock } from "./RequestDock";
 import { isInWorkspacePanel } from "./claimFocus";
 import { COMMIT_KEY, PUSH_KEY } from "./commitKeys";
 import { plural } from "./labels";
-import { commandLabel, FIX_CHECKS, nextStep, type NextStep, type StepSource } from "./nextStep";
+import { commandLabel, nextStep, requestTask, type NextStep, type StepSource } from "./nextStep";
 import type { CommitProblem } from "./useCommitActions";
 import type { CommitDraft } from "./useCommitDraft";
 
@@ -356,6 +356,8 @@ export function CommitDock(props: DockProps) {
   const { draft, actions, history, paused, request, branch } = props;
   const open = draft.open && draft.chosen.length > 0 && !request.form.open;
   const step = nextStep(props);
+  const pull = request.request;
+  const task = pull && !paused ? requestTask(pull, step) : null;
   const news = actions.doing ?? actions.notice;
   const canPush = open && Boolean(history?.sync.remote && (history.sync.branch || draft.branch));
   useStepKey((all) => {
@@ -368,7 +370,7 @@ export function CommitDock(props: DockProps) {
       <RequestDock
         work={request}
         running={actions.running}
-        onFix={paused || step?.label === FIX_CHECKS.label ? null : () => request.request && props.onAskAgent(FIX_CHECKS.text(request.request))}
+        fix={pull && task ? { label: task.label, run: () => props.onAskAgent(task.text(pull)) } : null}
       />
       <Reveal open={open} from="end"><div className="flex flex-col gap-1.5 pb-1.5">{draft.needsBranch ? <BranchField draft={draft} disabled={actions.running} /> : null}<MessageField draft={draft} disabled={actions.running} /></div></Reveal>
       <div className="flex min-h-8 items-center gap-1 pl-2 text-xs">
