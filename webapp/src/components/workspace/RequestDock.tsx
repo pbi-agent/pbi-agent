@@ -67,26 +67,30 @@ function FailedChecks({ failed, title }: { failed: Check[]; title: string }) {
   );
 }
 
+/** How far the checks are. Failed ones follow on their own, but never hide that others still run. */
 function Checks({ checks, link }: { checks: Check[]; link: string }) {
   const having = (state: Check["state"]) => checks.filter((check) => check.state === state);
   const [failed, running, passed] = [having("failed"), having("running").length, having("passed").length];
   const title = checks.map(({ name, state }) => `${name}: ${state}`).join("\n");
-  if (failed.length) return <FailedChecks failed={failed} title={title} />;
-  if (!running && !passed) return null;
   const Icon = running ? CircleDashedIcon : CheckIcon;
-  const text = running ? `${passed} of ${passed + running} passed` : `${passed} passed`;
+  const text = !running ? `${passed} passed` : failed.length ? `${running} running` : `${passed} of ${passed + running} passed`;
   return (
-    <a
-      href={`${link}/checks`}
-      target="_blank"
-      rel="noreferrer"
-      className={cn(CHECK_LINK, running ? "text-usage-amber" : "text-(--color-success)")}
-      aria-label={`Checks: ${text}`}
-      title={title}
-    >
-      <Icon aria-hidden="true" className={cn(running && "motion-safe:animate-spin")} />
-      {text}
-    </a>
+    <>
+      {running || (passed && !failed.length) ? (
+        <a
+          href={`${link}/checks`}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(CHECK_LINK, running ? "text-usage-amber" : "text-(--color-success)")}
+          aria-label={`Checks: ${text}`}
+          title={title}
+        >
+          <Icon aria-hidden="true" className={cn(running && "motion-safe:animate-spin")} />
+          {text}
+        </a>
+      ) : null}
+      {failed.length ? <FailedChecks failed={failed} title={title} /> : null}
+    </>
   );
 }
 
@@ -95,15 +99,17 @@ function RequestLine({ request, onFix }: { request: GitRequest; onFix: (() => vo
   const merged = request.state === "merged";
   const Icon = merged ? GitMergeIcon : GitPullRequestIcon;
   const need = merged ? `Merged into ${request.base}` : request.blocker ? NEEDS[request.blocker] : request.approved ? "Approved" : "Ready to merge";
+  const hasFailed = request.checks.some((check) => check.state === "failed");
   return (
     <div className="flex min-h-7 min-w-0 items-center gap-2 px-2 text-xs" aria-label="Pull request" role="group">
       <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", merged ? "text-primary" : "text-muted-foreground")} />
-      <a href={request.link} target="_blank" rel="noreferrer" title={request.title} className="min-w-0 truncate font-medium underline-offset-4 outline-none hover:underline focus-visible:underline">
+      <a href={request.link} target="_blank" rel="noreferrer" title={request.title} className="mr-auto min-w-0 truncate font-medium underline-offset-4 outline-none hover:underline focus-visible:underline">
         <span className="text-muted-foreground tabular-nums">#{request.number}</span> {request.title}
       </a>
-      <span className="ml-auto shrink-0 text-muted-foreground">{need}</span>
+      {/* In a narrow panel, running and failed checks say enough. */}
+      <span className={cn("shrink-0 text-muted-foreground", hasFailed && request.blocker === "checks_running" && "hidden @lg/panel:inline")}>{need}</span>
       {merged ? null : <Checks checks={request.checks} link={request.link} />}
-      {!merged && onFix && request.checks.some((check) => check.state === "failed") ? (
+      {!merged && onFix && hasFailed ? (
         <Button type="button" size="xs" variant="secondary" aria-label="Let the agent fix the checks" title="Puts the task into the prompt box" onClick={onFix}>
           <SparklesIcon aria-hidden="true" />Fix
         </Button>

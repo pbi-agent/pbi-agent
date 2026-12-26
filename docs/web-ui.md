@@ -291,9 +291,10 @@ pushing works without it.
    **Draft** if it is one, and press the button again. Commits that are only here
    are pushed first.
 2. One line then shows the request, its checks, and what it waits for. The checks
-   lead to their page, a failed one to its own. **Fix** next to it
-   puts the task into the prompt box, with the link. While the Changes view is open,
-   the server is asked once a minute, and every 15 seconds while checks run.
+   lead to their page, a failed one to its own. **Fix** next to it puts the task
+   into the prompt box, with the link. Checks that still run are counted next to
+   it. While the Changes view is open, the server is asked once a minute, and
+   every 15 seconds while checks run.
 3. **Merge** asks how: with a merge commit, as one commit, or rebased, depending
    on what the repository allows. The second press merges, unless new commits
    arrived that you have not seen.

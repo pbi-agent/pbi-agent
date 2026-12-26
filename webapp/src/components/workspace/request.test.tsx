@@ -77,6 +77,17 @@ describe("Pull requests", () => {
     expect(onAskAgent).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("CodeQL (https://ci.example.com/1)"));
   });
 
+  it("tells about running checks although another one failed", async () => {
+    const checks = [failed("CodeQL", "https://ci.example.com/1"), { name: "test", state: "running" as const, link: null }, { name: "lint", state: "passed" as const, link: null }];
+    show({ request: requestOf({ blocker: "checks_running", checks }) });
+    expect(await screen.findByRole("link", { name: "Checks: 1 running" })).toHaveAttribute("href", "https://github.com/team/app/pull/7/checks");
+    expect(screen.getByRole("link", { name: "Open the failed check CodeQL" })).toBeInTheDocument();
+    expect(screen.getByText("Waiting for checks")).toBeInTheDocument();
+    // The fix can start already, but nothing claims that this check is in the way.
+    expect(screen.getByRole("button", { name: "Let the agent fix the checks" })).toHaveTextContent("Fix");
+    expect(screen.queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
+  });
+
   it("offers the fix once when it is the next step", async () => {
     show({ request: requestOf({ blocker: "checks_failed", checks: [failed("lint", "https://ci.example.com/1")] }) });
     await step("Let the agent fix the checks");

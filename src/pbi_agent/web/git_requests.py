@@ -228,7 +228,9 @@ def _blocker(
         return "behind"
     if status == "BLOCKED":
         states = {check.state for check in checks}
-        if "failed" in states:
+        # GitHub does not say which check blocks, so a failed one only counts
+        # once nothing runs any more. It may not be required at all.
+        if "failed" in states and "running" not in states:
             return "checks_failed"
         if data["reviewDecision"] == "CHANGES_REQUESTED":
             return "changes_requested"

@@ -48,3 +48,7 @@
 - [x] Fixed: with folded files, the second one was highlighted instead of the first.
 - [x] Checks, builds and live check pass.
 - [x] A click on a file in the list unfolds it, also after all were folded; tests pass.
+
+## Running and failed checks
+
+- [x] Running checks show next to failed ones, and the merge waits for them instead of naming the failure; tests pass.
