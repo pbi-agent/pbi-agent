@@ -70,3 +70,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Pull request line: failed checks link to their page (a list for several), checks are read every 15 s while they run (user requests). Fixed a page crash in code colors, see `web.md`. An icon that moves into a shared chunk can rename ~690 bundle files: check `git status` after `web:build`. [verified 2026-12-26]
 - Git steps that change something on the server end with a link to the result (user decision: every important step gets the relevant link). Local steps get none. Details in `web.md`. [verified 2026-12-26]
 - Changes list: `arrangeChanges` gives list and page one order, as a folder tree or flat (`grouping` preference, `G`); `A` folds all files (user requests). [verified 2026-12-26]
+
+- Full-mode Chat in WorkspacePanel matches 26px tabs; verified identical label positions in isolated Chrome header. Build, lint, typecheck and quality gate passed; 1,589 web tests passed.
