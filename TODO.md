@@ -1,20 +1,23 @@
-# Review of PR 546: scheduled tasks
+- [x] Trace workspace binding from form to execution.
+- [x] Verify workspace isolation against tests and history.
+- [x] Map global scheduling, workspace selection and shell cwd paths.
+- [x] Route global web management and execution to owning workspaces.
+- [x] Add absolute CLI workspace override and guides.
+- [x] Show all tasks and default the form selector to current workspace.
+- [x] Test cross-workspace management and switched shell CLI creation.
+- [x] Forward background run events to the global page and test delivery.
+- [x] Fix discovery clock restart failure in observability test.
+- [x] Keep long paths identifiable on mobile and check in Chrome.
+- [x] Validate Python, frontend, generated assets and quality gates (3,983 Python passed, 20 skipped; 1,630 web passed).
 
-- [x] Read the storage, service, web and CLI code behind the three findings.
-- [x] Regression tests that fail on the PR head, one per finding.
-- [x] An edit never restores a time that was already claimed; test passes.
-- [x] A CLI run keeps the deadline it started with; test and upgrade of existing databases pass.
-- [x] The latest result is the one that ended last; test passes.
-- [x] Quality gate, Ruff, basedpyright and full pytest pass.
-- [x] Original Chrome tab: 884/873px crosses the 880px split threshold.
-- [x] Confirmed concurrent scrollbar-stable edit in both diff scrollers.
-- [-] No duplicate implementation or regression test; concurrent work owns the fix.
-- [x] Original tab isolated overflow check: stable gutter held 873px. Frontend suite skipped (inspection only).
-- [x] Estimated validation refactor scope.
-- [x] Inspect trusted root sources and shared path callers.
-- [x] Return server-owned roots and consolidate containment guards.
-- [x] Add regression coverage for folder selection and file escapes.
-- [x] 380 web tests, Ruff, basedpyright and quality passed; API types unchanged. CodeQL unavailable locally; GitHub rerun pending.
-- [x] Conflicts of a pull request: **Fix** next to its state, and the next step once everything is committed, hand them to the agent.
-- [x] Tests for both places, also with failed checks and merged requests; docs updated.
-- [x] 1,591 web tests, lint, types, quality gate, bundle and docs builds passed; driven live against a stand-in for `gh`.
+- [x] Check Claude CLI print, model and permission flags.
+- [x] Confirmed claude-opus-5-6 returned changes requested: one P1, two P2, three P3. Reviewer pytest attempts blocked by CLI permissions.
+- [x] Evaluate six review findings against workspace and lease behavior.
+- [x] Reproduced all six findings in regression tests before fixes.
+- [x] Normalize CLI worktree and sandbox identities and refresh stale paths.
+- [x] Release idle background owners, coordinate shutdown and recover abandoned runs.
+- [x] Validation: 3,990 Python passed, 20 skipped; 1,630 frontend passed; static checks and both quality gates passed.
+- [x] Confirmed sandbox-to-host CLI registration using the launcher's resolved host path. Initial smoke setup used macOS /var instead of its canonical /private/var alias; corrected and passed.
+- [x] Repeat five scheduling lifecycle checks across five trials (25 passed).
+- [x] Verify a separate process can open B after server A skips a missed B run.
+- [x] Document sandbox/worktree identity and background leases; 515 CLI guide tests and docs build passed.

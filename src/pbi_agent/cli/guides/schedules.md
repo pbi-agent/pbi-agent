@@ -3,11 +3,11 @@
 Plan prompts that run by themselves at set times in the current workspace, and look at what they did.
 
 ## Purpose
-A scheduled task is a prompt with a time and a model profile. Each run starts a session of its own that you can open and continue. Tasks belong to the workspace they were created in and always run in its folder. The web UI shows the same tasks under **Scheduled**. A task created from a session that works in a git worktree belongs to the project itself.
+A scheduled task is a prompt with a time and a model profile. Each run starts a session of its own that you can open and continue. Tasks belong to the workspace they were created in and always run in its folder. The web UI shows the same tasks under **Scheduled**. A pbi-agent chat worktree resolves to its project even when named explicitly. Passing the current sandbox folder also keeps its host workspace identity.
 
 ## Usage
 ```text
-pbi-agent schedules <action> ...
+pbi-agent schedules [--workspace PATH] <action> ...
 ```
 
 ## Subcommands
@@ -21,12 +21,12 @@ pbi-agent schedules <action> ...
 An action is required: `pbi-agent schedules` alone is a usage error and exits 2.
 
 ## Options and arguments
-No options besides `-h/--help` and `--doc`.
+Every action accepts `--workspace PATH` before or after the action name. Use an absolute folder path, or omit it for the current workspace.
 
 ## Examples
 ```bash
 pbi-agent schedules create --name "Dependency check" --prompt "List outdated dependencies and their risks." --cron "0 9 * * mon-fri"
-pbi-agent schedules list
+pbi-agent schedules list --workspace /projects/example
 pbi-agent schedules show "Dependency check"
 ```
 
@@ -41,7 +41,7 @@ pbi-agent schedules show "Dependency check"
 - `pbi-agent config profiles list`: list the model profiles.
 
 ## Pitfalls
-- Tasks run while `pbi-agent web` is open and has had this workspace open since it started. For anything that must run in any case, call `pbi-agent schedules run` from the scheduler of the operating system.
+- Tasks run while `pbi-agent web` is open. For anything that must run in any case, call `pbi-agent schedules run` from the scheduler of the operating system.
 - The app looks for due tasks every 5 minutes, at 9:00, 9:05 and so on. A task at 9:03 starts at 9:05.
 - Nobody approves what a run does. The tools allowed in the model profile are the real limit.
 - A scheduled run cannot create, change, delete or start scheduled tasks.

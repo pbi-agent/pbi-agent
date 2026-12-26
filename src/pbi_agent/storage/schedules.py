@@ -140,14 +140,25 @@ class SchedulesMixin(Database):
             ).fetchone()
         return None if row is None else _schedule_record(row)
 
-    def list_schedules(self, directory: str) -> list[ScheduleRecord]:
+    def list_schedules(self, directory: str | None = None) -> list[ScheduleRecord]:
         with self._lock:
             rows = self._conn.execute(
-                "SELECT * FROM schedules WHERE directory = ? "
+                "SELECT * FROM schedules WHERE (? IS NULL OR directory = ?) "
                 "ORDER BY name COLLATE NOCASE, created_at",
-                (normalize_directory_key(directory),),
+                (
+                    directory,
+                    normalize_directory_key(directory) if directory else directory,
+                ),
             ).fetchall()
         return [_schedule_record(row) for row in rows]
+
+    def due_schedule_directories(self, now: str) -> list[str]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT DISTINCT directory FROM schedules WHERE enabled = 1 AND next_run_at <= ?",
+                (now,),
+            ).fetchall()
+        return [row["directory"] for row in rows]
 
     def due_schedules(self, directory: str, now: str) -> list[ScheduleRecord]:
         with self._lock:
@@ -278,7 +289,7 @@ class SchedulesMixin(Database):
         return [_run_record(row) for row in rows]
 
     def latest_schedule_runs(
-        self, directory: str, *, active: bool
+        self, directory: str | None = None, *, active: bool
     ) -> dict[str, ScheduleRunRecord]:
         """Return the run of each task that works, or the one that ended last."""
         wanted = "IN" if active else "NOT IN"
@@ -287,10 +298,13 @@ class SchedulesMixin(Database):
                 f"SELECT {_RUN_COLUMNS} FROM (SELECT *, ROW_NUMBER() OVER ("
                 "PARTITION BY schedule_id ORDER BY finished_at DESC, id DESC"
                 f") AS place FROM schedule_runs WHERE status {wanted} {_ACTIVE} "
-                "AND schedule_id IN "
-                "(SELECT schedule_id FROM schedules WHERE directory = ?)) "
+                "AND (? IS NULL OR schedule_id IN "
+                "(SELECT schedule_id FROM schedules WHERE directory = ?))) "
                 "WHERE place = 1",
-                (normalize_directory_key(directory),),
+                (
+                    directory,
+                    normalize_directory_key(directory) if directory else directory,
+                ),
             ).fetchall()
         return {row["schedule_id"]: _run_record(row) for row in rows}
 

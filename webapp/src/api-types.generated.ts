@@ -97,7 +97,7 @@ export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_pr
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
-export type CreateScheduleRequest = { name: string; prompt: string; cron: string; profile_id?: string | null; enabled?: boolean; catch_up?: boolean; max_minutes?: number };
+export type CreateScheduleRequest = { workspace_key?: string | null; name: string; prompt: string; cron: string; profile_id?: string | null; enabled?: boolean; catch_up?: boolean; max_minutes?: number };
 
 export type CreateSessionRequest = { title?: string; profile_id?: string | null; worktree?: SessionPlaceRequest | null };
 
@@ -363,7 +363,7 @@ export type RunSessionModel = { run_session_id: string; session_id: string | nul
 
 export type RuntimeSummaryModel = { provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; compact_threshold?: number | null };
 
-export type ScheduleModel = { schedule_id: string; name: string; prompt: string; profile_id: string | null; cron: string; enabled: boolean; catch_up: boolean; max_minutes: number; next_run_at: string | null; created_at: string; updated_at: string; problem: string | null; active_run: ScheduleRunModel | null; last_run: ScheduleRunModel | null };
+export type ScheduleModel = { workspace_key: string; workspace_path: string; schedule_id: string; name: string; prompt: string; profile_id: string | null; cron: string; enabled: boolean; catch_up: boolean; max_minutes: number; next_run_at: string | null; created_at: string; updated_at: string; problem: string | null; active_run: ScheduleRunModel | null; last_run: ScheduleRunModel | null };
 
 export type SchedulePreviewRequest = { cron: string };
 
@@ -375,7 +375,7 @@ export type ScheduleRunModel = { run_id: string; schedule_id: string; reason: "s
 
 export type ScheduleRunsResponse = { runs: ScheduleRunModel[] };
 
-export type SchedulesResponse = { schedules: ScheduleModel[]; time_zone: string };
+export type SchedulesResponse = { current_workspace: string; workspaces: Record<string, string>; schedules: ScheduleModel[]; time_zone: string };
 
 export type SchedulesUpdatedSseEventModel = { seq: number; created_at: string; type: "schedules_updated"; payload: SchedulesUpdatedSseEventPayloadModel };
 

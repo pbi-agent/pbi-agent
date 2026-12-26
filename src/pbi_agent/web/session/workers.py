@@ -174,8 +174,9 @@ class WorkersMixin:
         for session in sessions:
             session.display.request_shutdown()
         for session in sessions:
-            if session.worker is not None:
-                session.worker.join(timeout=1.5)
+            worker = session.worker
+            if worker is not None:
+                worker.join(timeout=1.5)
         task_workers = list(self._task_workers.values())
         for worker in task_workers:
             worker.join(timeout=1.5)

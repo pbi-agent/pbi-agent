@@ -118,8 +118,9 @@ def test_create_explains_mistakes(extra: list[str], message: str, capsys) -> Non
     assert tasks() == []
 
 
+@pytest.mark.parametrize("explicit", [True, False])
 def test_a_chat_in_a_worktree_plans_for_the_project(
-    monkeypatch: pytest.MonkeyPatch, project: Path
+    explicit: bool, monkeypatch: pytest.MonkeyPatch, project: Path
 ) -> None:
     folder = worktrees.WORKTREES_ROOT / "copy"
     folder.mkdir(parents=True)
@@ -127,7 +128,7 @@ def test_a_chat_in_a_worktree_plans_for_the_project(
     git.mkdir(parents=True)
     (folder / ".git").write_text(f"gitdir: {git}\n", encoding="utf-8")
     monkeypatch.chdir(folder)
-    assert cli.main(CREATE) == 0
+    assert cli.main([*CREATE, *(["--workspace", str(folder)] if explicit else [])]) == 0
     assert [task.name for task in tasks(project.resolve())] == ["Morning check"]
 
 
@@ -275,3 +276,56 @@ def test_a_scheduled_run_cannot_plan_more_tasks(
     with SessionStore() as store:
         store.finish_schedule_run(run.run_id, status="completed")
     assert cli.main(CREATE) == 0
+
+
+def test_absolute_workspace_override(tmp_path: Path, answer, capsys) -> None:
+    other = tmp_path / "Another Project"
+    other.mkdir()
+    option = ["--workspace", str(other)]
+    assert cli.main([*CREATE, *option]) == 0
+    assert tasks() == []
+    (task,) = tasks(other)
+    with SessionStore() as store:
+        workspace = store.get_recent_workspace(task.directory)
+        assert workspace and workspace.root_path == str(other)
+    capsys.readouterr()
+    assert cli.main(["schedules", *option, "list", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["schedule_id"] == task.schedule_id
+    assert cli.main(["schedules", "run", task.schedule_id, *option]) == 0
+    assert answer[0]["workspace_root"] == other
+    assert cli.main(["schedules", "delete", task.schedule_id, *option]) == 0
+    assert not tasks(other)
+
+
+def test_workspace_must_be_absolute_and_available(tmp_path: Path) -> None:
+    for path in (".", str(tmp_path / "missing")):
+        assert cli.main([*CREATE, "--workspace", path]) == 2
+    assert not tasks()
+
+
+def test_explicit_sandbox_root_keeps_host_key(
+    monkeypatch, project: Path, tmp_path: Path, capsys
+) -> None:
+    host = tmp_path / "Host"
+    monkeypatch.setenv("PBI_AGENT_WORKSPACE_KEY", str(host))
+    monkeypatch.setenv("PBI_AGENT_SANDBOX", "1")
+    assert cli.main([*CREATE, "--workspace", str(project)]) == 0
+    assert "open this sandbox workspace" in capsys.readouterr().err
+    assert not tasks(project)
+    (task,) = tasks(host)
+    assert cli.main(["schedules", "show", task.schedule_id]) == 0
+
+
+def test_host_creation_repairs_sandbox_registration(project: Path) -> None:
+    with SessionStore() as store:
+        store.record_recent_workspace(
+            directory_key=str(project),
+            root_path="/container",
+            display_path=str(project),
+            is_sandbox=True,
+        )
+    assert cli.main(CREATE) == 0
+    with SessionStore() as store:
+        workspace = store.get_recent_workspace(str(project))
+        assert workspace and not workspace.is_sandbox
+        assert workspace.root_path == str(project)

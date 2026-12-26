@@ -30,6 +30,7 @@ function ScheduleRow({ schedule, selected, onToggle }: { schedule: Schedule; sel
         className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
       >
         <span className={cn("truncate text-sm font-medium", !schedule.enabled && "text-muted-foreground")}>{schedule.name}</span>
+        <span dir="rtl" className="truncate text-left text-xs text-muted-foreground" title={schedule.workspace_path}><bdi dir="ltr">{schedule.workspace_path}</bdi></span>
         <span className="truncate text-xs text-muted-foreground">
           {schedule.enabled ? describeCron(schedule.cron) : "Switched off"}
         </span>
@@ -71,7 +72,7 @@ function NoSchedules({ onCreate }: { onCreate: () => void }) {
     <div className="flex flex-1 items-center justify-center p-6">
       <EmptyState
         title="No scheduled tasks yet"
-        description="Let a prompt run by itself in this workspace, such as a check every morning, and read here what came of it."
+        description="Choose a workspace and schedule a prompt, such as a check every morning. Results appear here."
         action={<Button type="button" onClick={onCreate}><PlusIcon data-icon="inline-start" />New task</Button>}
       />
     </div>
@@ -129,7 +130,7 @@ function useProfiles(): ModelProfileView[] {
   return data?.model_profiles ?? NO_PROFILES;
 }
 
-/** Prompts that run by themselves in this workspace, and everything they did. */
+/** Prompts that run by themselves across workspaces, and everything they did. */
 export function SchedulesPage() {
   const navigate = useNavigate();
   const { scheduleId } = useParams<{ scheduleId?: string }>();
@@ -160,8 +161,10 @@ export function SchedulesPage() {
         ) : null}
       </PageHeader>
       {content}
-      {form ? (
+      {form && data ? (
         <ScheduleForm
+          currentWorkspace={data.current_workspace}
+          workspaces={data.workspaces}
           schedule={form === "new" ? undefined : form}
           profiles={profiles}
           onSaved={(saved) => {

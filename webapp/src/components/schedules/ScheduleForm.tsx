@@ -19,15 +19,18 @@ const NEW_SCHEDULE = { name: "", prompt: "", profile_id: null, cron: cronOf(DEFA
 type Props = {
   /** The task to change, or none for a new one. */
   schedule?: Schedule;
+  currentWorkspace: string;
+  workspaces: Record<string, string>;
   profiles: ModelProfileView[];
   onSaved: (schedule: Schedule) => void;
   onClose: () => void;
 };
 
-export function ScheduleForm({ schedule, profiles, onSaved, onClose }: Props) {
+export function ScheduleForm({ schedule, currentWorkspace, workspaces, profiles, onSaved, onClose }: Props) {
   const client = useQueryClient();
   const id = useId();
   const initial = schedule ?? NEW_SCHEDULE;
+  const [workspace, setWorkspace] = useState(schedule?.workspace_key ?? currentWorkspace);
   const [name, setName] = useState(initial.name);
   const [prompt, setPrompt] = useState(initial.prompt);
   const [profileId, setProfileId] = useState(initial.profile_id);
@@ -39,7 +42,7 @@ export function ScheduleForm({ schedule, profiles, onSaved, onClose }: Props) {
   const save = useMutation({
     mutationFn: () => {
       const payload = { name, prompt, cron, profile_id: profileId, catch_up: catchUp, max_minutes: Number(maxMinutes) };
-      return schedule ? updateSchedule(schedule.schedule_id, payload) : createSchedule(payload);
+      return schedule ? updateSchedule(schedule.schedule_id, payload) : createSchedule({ ...payload, workspace_key: workspace });
     },
     onSuccess: async (saved) => {
       await client.invalidateQueries({ queryKey: ["schedules"] });
@@ -71,6 +74,7 @@ export function ScheduleForm({ schedule, profiles, onSaved, onClose }: Props) {
       }}
       onCancel={onClose}
     >
+      <WorkspaceField id={`${id}-workspace`} schedule={schedule} current={currentWorkspace} workspaces={workspaces} value={workspace} onChange={setWorkspace} />
       <Field>
         <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
         <Input id={`${id}-name`} value={name} maxLength={120} required autoFocus onChange={(event) => setName(event.target.value)} />
@@ -111,6 +115,36 @@ export function ScheduleForm({ schedule, profiles, onSaved, onClose }: Props) {
         />
       </Field>
     </FormDialog>
+  );
+}
+
+function WorkspaceField({ id, schedule, current, workspaces, value, onChange }: {
+  id: string;
+  schedule?: Schedule;
+  current: string;
+  workspaces: Record<string, string>;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const label = (key: string) => `${workspaces[key]}${key === current ? " (current)" : ""}`;
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>Workspace</FieldLabel>
+      {schedule ? (
+        <Input id={id} value={schedule.workspace_path} readOnly />
+      ) : (
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger id={id} className="w-full" title={label(value)}>
+            <SelectValue><span dir="rtl" className="truncate"><bdi dir="ltr">{label(value)}</bdi></span></SelectValue>
+          </SelectTrigger>
+          <SelectContent position="popper" className="w-(--radix-select-trigger-width)">
+            {Object.keys(workspaces).map((key) => (
+              <SelectItem key={key} value={key} className="break-all">{label(key)}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </Field>
   );
 }
 

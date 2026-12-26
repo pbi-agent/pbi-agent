@@ -123,3 +123,60 @@ def test_stop_also_ends_the_command_at_work(
     assert time.monotonic() - started < 15
     assert len(requests) == 1
     assert not (tmp_path / "finished").exists()
+
+
+def test_switched_chat_shell_creates_schedule_in_selected_workspace(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, make_http_response
+) -> None:
+    initial = tmp_path / "Initial"
+    selected = tmp_path / "Selected Project"
+    initial.mkdir()
+    selected.mkdir()
+    monkeypatch.chdir(initial)
+    with SessionStore() as store:
+        store.record_recent_workspace(
+            directory_key=str(selected),
+            root_path=str(selected),
+            display_path=str(selected),
+            is_sandbox=False,
+        )
+    command = "pwd > shell-cwd && pbi-agent schedules create --name Check --prompt Check --cron @daily"
+    requests = []
+
+    def urlopen(request: urllib.request.Request, timeout: float | None = None):
+        assert isinstance(request.data, bytes)
+        requests.append(json.loads(request.data))
+        return make_http_response(
+            _shell_call(command) if len(requests) == 1 else _message(content="Ok.")
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    settings = Settings(
+        api_key="key",
+        provider="generic",
+        model="test-model",
+        generic_api_url="http://127.0.0.1:9/v1/chat/completions",
+    )
+    with TestClient(create_app(settings), base_url="http://localhost") as client:
+        switched = client.post(
+            "/api/workspaces/switch", json={"directory_key": str(selected).lower()}
+        )
+        assert switched.status_code == 200
+        session_id = client.post("/api/sessions", json={"title": "Plan"}).json()[
+            "session"
+        ]["session_id"]
+        response = client.post(
+            f"/api/sessions/{session_id}/messages", json={"text": "Schedule it"}
+        )
+        assert response.status_code == 200, response.text
+        deadline = time.monotonic() + 15
+        while len(requests) < 2:
+            assert time.monotonic() < deadline, requests
+            time.sleep(0.02)
+        assert (selected / "shell-cwd").read_text().strip() == str(selected)
+        assert Path.cwd() == initial
+        with SessionStore() as store:
+            assert not store.list_schedules(str(initial))
+            assert [task.name for task in store.list_schedules(str(selected))] == [
+                "Check"
+            ], requests[-1]["messages"][-1]

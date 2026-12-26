@@ -7,10 +7,11 @@ Removes the task for good. The sessions of its runs stay and can be found with `
 
 ## Usage
 ```text
-pbi-agent schedules delete TASK
+pbi-agent schedules delete [--workspace PATH] TASK
 ```
 
 ## Options and arguments
+- `--workspace PATH`: absolute path to an existing workspace folder. Defaults to the current workspace.
 - `TASK` (required): the task ID, its first characters (at least 4), or its exact name in any case. No match, or several, exits 2.
 
 ## Examples

@@ -64,7 +64,12 @@ def create_schedule(
 ) -> ScheduleResponse:
     with _refusals():
         return _response(
-            manager.create_schedule(service.ScheduleChanges(**request.model_dump()))
+            manager.create_schedule(
+                service.ScheduleChanges(
+                    **request.model_dump(exclude={"workspace_key"})
+                ),
+                workspace_key=request.workspace_key,
+            )
         )
 
 

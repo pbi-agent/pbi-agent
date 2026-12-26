@@ -11,6 +11,7 @@ ScheduleRunReason = Literal["schedule", "catch_up", "manual"]
 
 
 class CreateScheduleRequest(BaseModel):
+    workspace_key: str | None = None
     name: str
     prompt: str
     cron: str
@@ -51,6 +52,8 @@ class ScheduleRunModel(BaseModel):
 
 
 class ScheduleModel(BaseModel):
+    workspace_key: str
+    workspace_path: str
     schedule_id: str
     name: str
     prompt: str
@@ -69,6 +72,8 @@ class ScheduleModel(BaseModel):
 
 
 class SchedulesResponse(BaseModel):
+    current_workspace: str
+    workspaces: dict[str, str]
     schedules: list[ScheduleModel]
     # The zone that the cron expressions are read in.
     time_zone: str
