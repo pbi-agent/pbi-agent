@@ -236,9 +236,9 @@ def test_run_refuses_while_the_task_works(capsys, answer) -> None:
         assert cli.main(["schedules", "run", "Morning check"]) == 2
         assert cli.main(["schedules", "delete", "Morning check"]) == 2
         # A command that was killed does not block the task for good.
-        long_ago = datetime.now(UTC) - timedelta(minutes=task.max_minutes + 6)
+        long_ago = datetime.now(UTC) - timedelta(minutes=1)
         store._conn.execute(
-            "UPDATE schedule_runs SET created_at = ?", (long_ago.isoformat(),)
+            "UPDATE schedule_runs SET deadline_at = ?", (long_ago.isoformat(),)
         )
         store._conn.commit()
     assert cli.main(["schedules", "run", "Morning check"]) == 0

@@ -269,6 +269,8 @@ CREATE TABLE IF NOT EXISTS schedule_runs (
     status       TEXT NOT NULL,
     due_at       TEXT,
     created_at   TEXT NOT NULL,
+    -- When a run from a terminal counts as lost.
+    deadline_at  TEXT,
     started_at   TEXT,
     finished_at  TEXT,
     session_id   TEXT,

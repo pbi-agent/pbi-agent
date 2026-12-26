@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from itertools import islice
+from typing import Any
 
 from pbi_agent.config import ResolvedRuntime, load_internal_config, slugify
 from pbi_agent.display.formatting import shorten
@@ -71,27 +72,31 @@ def change_schedule(
     now: datetime | None = None,
 ) -> ScheduleRecord:
     """Save the changes. Only a new time or switching on plans the next run anew."""
-    updated = replace(record)
+    values: dict[str, Any] = {}
     if changes.name is not None:
-        updated.name = _checked_name(changes.name)
+        values["name"] = _checked_name(changes.name)
     if changes.prompt is not None:
-        updated.prompt = _checked_prompt(changes.prompt)
+        values["prompt"] = _checked_prompt(changes.prompt)
     if changes.profile_id is not None:
-        updated.model_profile_id = _checked_profile(changes.profile_id)
+        values["model_profile_id"] = _checked_profile(changes.profile_id)
     if changes.cron is not None:
-        checked_cron(changes.cron)
-        updated.cron = _normalized(changes.cron)
+        values["cron"] = _normalized(changes.cron)
     if changes.enabled is not None:
-        updated.enabled = changes.enabled
+        values["enabled"] = changes.enabled
     if changes.catch_up is not None:
-        updated.catch_up = changes.catch_up
+        values["catch_up"] = changes.catch_up
     if changes.max_minutes is not None:
-        updated.max_minutes = _checked_minutes(changes.max_minutes)
-    if not updated.enabled:
-        updated.next_run_at = None
-    elif updated.cron != record.cron or not record.enabled:
-        updated.next_run_at = next_run(updated.cron, now)
-    saved = store.update_schedule(updated)
+        values["max_minutes"] = _checked_minutes(changes.max_minutes)
+
+    def change(current: ScheduleRecord) -> ScheduleRecord:
+        updated = replace(current, **values)
+        if not updated.enabled:
+            updated.next_run_at = None
+        elif updated.cron != current.cron or not current.enabled:
+            updated.next_run_at = next_run(updated.cron, now)
+        return updated
+
+    saved = store.update_schedule(record.schedule_id, change)
     if saved is None:
         raise KeyError(record.schedule_id)
     return saved

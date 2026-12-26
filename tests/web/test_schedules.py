@@ -3,6 +3,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -554,10 +555,10 @@ def test_the_next_start_ends_lost_runs_and_catches_up(
         assert record is not None
         # The process died in the middle of this run.
         assert store.add_schedule_run(record, owner="gone") is not None
-        record = store.get_schedule(missed)
-        assert record is not None
-        record.next_run_at = service.utc_text(datetime.now(UTC) - timedelta(hours=3))
-        store.update_schedule(record)
+        due_at = service.utc_text(datetime.now(UTC) - timedelta(hours=3))
+        store.update_schedule(
+            missed, lambda current: replace(current, next_run_at=due_at)
+        )
     with TestClient(create_app(_settings()), base_url="http://localhost") as second:
         assert history(second, lost)[0]["status"] == "interrupted"
         # The check at the start finds it, without waiting for five minutes.

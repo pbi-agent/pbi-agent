@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import datetime, timedelta
 
 from pbi_agent.storage.database import Database, normalize_directory_key, now_iso
 from pbi_agent.storage.records import ScheduleRecord, ScheduleRunRecord
@@ -86,9 +87,22 @@ class SchedulesMixin(Database):
             )
         return record
 
-    def update_schedule(self, record: ScheduleRecord) -> ScheduleRecord | None:
-        """Save every field that a user can change."""
+    def update_schedule(
+        self, schedule_id: str, change: Callable[[ScheduleRecord], ScheduleRecord]
+    ) -> ScheduleRecord | None:
+        """Save what ``change`` makes of the task as it is right now.
+
+        Nobody can claim or edit the task in between, so that a change never
+        writes back an old value, such as a time that was taken already.
+        ``change`` must not use the store.
+        """
         with self._changes():
+            row = self._conn.execute(
+                "SELECT * FROM schedules WHERE schedule_id = ?", (schedule_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            record = replace(change(_schedule_record(row)), updated_at=now_iso())
             self._conn.execute(
                 "UPDATE schedules SET name = ?, prompt = ?, model_profile_id = ?, "
                 "cron = ?, enabled = ?, catch_up = ?, max_minutes = ?, "
@@ -102,11 +116,11 @@ class SchedulesMixin(Database):
                     record.catch_up,
                     record.max_minutes,
                     record.next_run_at,
-                    now_iso(),
-                    record.schedule_id,
+                    record.updated_at,
+                    schedule_id,
                 ),
             )
-        return self.get_schedule(record.schedule_id)
+        return record
 
     def delete_schedule(self, schedule_id: str) -> bool:
         """Delete a task and its history. Its sessions stay."""
@@ -266,15 +280,16 @@ class SchedulesMixin(Database):
     def latest_schedule_runs(
         self, directory: str, *, active: bool
     ) -> dict[str, ScheduleRunRecord]:
-        """Return the latest run of each task that works, or that has ended."""
+        """Return the run of each task that works, or the one that ended last."""
         wanted = "IN" if active else "NOT IN"
         with self._lock:
             rows = self._conn.execute(
-                f"SELECT {_RUN_COLUMNS} FROM schedule_runs WHERE id IN ("
-                "SELECT MAX(run.id) FROM schedule_runs AS run "
-                "JOIN schedules AS task ON task.schedule_id = run.schedule_id "
-                f"WHERE task.directory = ? AND run.status {wanted} {_ACTIVE} "
-                "GROUP BY run.schedule_id)",
+                f"SELECT {_RUN_COLUMNS} FROM (SELECT *, ROW_NUMBER() OVER ("
+                "PARTITION BY schedule_id ORDER BY finished_at DESC, id DESC"
+                f") AS place FROM schedule_runs WHERE status {wanted} {_ACTIVE} "
+                "AND schedule_id IN "
+                "(SELECT schedule_id FROM schedules WHERE directory = ?)) "
+                "WHERE place = 1",
                 (normalize_directory_key(directory),),
             ).fetchall()
         return {row["schedule_id"]: _run_record(row) for row in rows}
@@ -310,17 +325,16 @@ class SchedulesMixin(Database):
             self._conn.commit()
 
     def _is_running(self, schedule: ScheduleRecord) -> bool:
-        limit = timedelta(minutes=schedule.max_minutes) + _CLI_GRACE
         self._conn.execute(
             "UPDATE schedule_runs SET status = 'interrupted', finished_at = ?, "
             f"error = ? WHERE schedule_id = ? AND status IN {_ACTIVE} "
-            "AND owner = ? AND created_at < ?",
+            "AND owner = ? AND deadline_at < ?",
             (
                 now_iso(),
                 "The command that started it did not finish.",
                 schedule.schedule_id,
                 SCHEDULE_OWNER_CLI,
-                (datetime.now(UTC) - limit).isoformat(),
+                now_iso(),
             ),
         )
         row = self._conn.execute(
@@ -340,10 +354,14 @@ class SchedulesMixin(Database):
         skipped: str | None = None,
     ) -> ScheduleRunRecord:
         now = now_iso()
+        # The run keeps this limit when someone changes that of the task.
+        limit = timedelta(minutes=schedule.max_minutes) + _CLI_GRACE
+        deadline = datetime.fromisoformat(now) + limit
         run_id = uuid.uuid4().hex
         self._conn.execute(
             "INSERT INTO schedule_runs (run_id, schedule_id, owner, reason, status, "
-            "due_at, created_at, finished_at, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "due_at, created_at, deadline_at, finished_at, error) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 run_id,
                 schedule.schedule_id,
@@ -352,6 +370,7 @@ class SchedulesMixin(Database):
                 "queued" if skipped is None else "skipped",
                 due_at,
                 now,
+                deadline.isoformat(),
                 None if skipped is None else now,
                 skipped,
             ),
