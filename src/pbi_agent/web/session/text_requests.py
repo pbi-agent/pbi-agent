@@ -65,6 +65,8 @@ class TextRequest:
 class TextResult:
     text: str
     session: SessionRecord | None = None
+    # A name for the branch, if the request asked for one.
+    branch: str | None = None
 
 
 class _NoopDisplay:

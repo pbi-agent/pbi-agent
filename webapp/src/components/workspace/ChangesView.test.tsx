@@ -25,7 +25,7 @@ function change(path: string, extra: Partial<WorkspaceFileChange> = {}): Workspa
 function workspaceWith(files: WorkspaceFileChange[]) {
   const tree = treePayload(files.map(({ path, status }) => ({ path, kind: "file", git_status: status })));
   return {
-    workspaceQueryKey: FOLDER, tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
+    workspaceQueryKey: FOLDER, projectKey: FOLDER, tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
     indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
   } satisfies ReturnType<typeof useSessionWorkspace>;
 }

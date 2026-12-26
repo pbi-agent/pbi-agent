@@ -415,7 +415,7 @@ class SavedSessionsMixin:
             if result.session is None
             else self._publish_session_usage(result.session)
         )
-        return {"text": result.text, "session": session}
+        return {"text": result.text, "session": session, "branch": result.branch}
 
     def _publish_session_usage(
         self,

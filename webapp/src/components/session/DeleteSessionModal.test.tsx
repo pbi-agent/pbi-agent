@@ -82,6 +82,9 @@ describe("DeleteSessionModal with a worktree", () => {
     const { dialog } = await show({ exists: true, branch: "fix", changed_files: 0 });
     expect(dialog).toHaveTextContent("Its worktree is deleted too. No commit is lost.");
     cleanup();
+    expect((await show({ exists: true, branch: null, changed_files: 0, loose_commits: 2 })).dialog)
+      .toHaveTextContent("Its worktree has 2 commits on no branch, so it stays.");
+    cleanup();
     expect((await show(null)).dialog).toHaveTextContent("Other sessions use its worktree, so that stays.");
   });
 });

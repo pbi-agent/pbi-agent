@@ -12,6 +12,7 @@ from pbi_agent.web.git_branches import (
     clashing_files,
     default_remote,
     distance,
+    loose_commits,
     main_branch,
     main_reference,
     push_remote,
@@ -58,6 +59,8 @@ class GitSync:
     # In a worktree: the branch of the project folder, and the commits it misses.
     project_branch: str | None = None
     project_missing: int = 0
+    # Without a branch: commits that no branch has.
+    loose: int = 0
 
 
 def sync_state(root: Path, project: Path | None = None) -> GitSync:
@@ -67,10 +70,13 @@ def sync_state(root: Path, project: Path | None = None) -> GitSync:
         return GitSync()
     branch = repository.branch()
     main = main_branch(repository)
-    if branch is None or repository.head() is None:
+    if repository.head() is None:
         return GitSync(branch=branch, main=main)
-    remote = push_remote(repository, branch)
-    ahead, behind = distance(repository, branch) if remote else (0, 0)
+    ahead = behind = 0
+    if branch is None:
+        remote = default_remote(repository, None)
+    elif remote := push_remote(repository, branch):
+        ahead, behind = distance(repository, branch)
     reference = None if branch == main else main_reference(repository)
     project_branch = (
         Repository.open(project).branch() if project and project != root else None
@@ -89,6 +95,7 @@ def sync_state(root: Path, project: Path | None = None) -> GitSync:
             if project_branch
             else 0
         ),
+        loose=loose_commits(repository),
     )
 
 
@@ -142,14 +149,15 @@ def get_commits(root: Path, source: Literal["server", "main"] = "server") -> int
 
 def bring_in(project: Path, worktree: Path, into: str) -> int:
     """Add the commits of a worktree to the branch in the project folder."""
-    branch = Repository.open(worktree).branch()
-    if branch is None:
-        raise GitActionError("Go to a branch first.")
+    source = Repository.open(worktree)
+    branch = source.branch()
+    target = f"refs/heads/{branch}" if branch else source.head()
+    if target is None:
+        raise GitActionError("There is no commit to add yet.")
     with repository_action(project) as repository:
         # The branch may have changed since the user saw it.
         if repository.branch() != into:
             raise GitActionError(f"The project folder is not on {into} any more.")
-        target = f"refs/heads/{branch}"
         new = repository.count(target, "^HEAD")
         if new:
             try:

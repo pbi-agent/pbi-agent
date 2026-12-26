@@ -1,36 +1,48 @@
 import { useCallback, useState } from "react";
-import type { NewWorktreeRequest } from "../../api-types.generated";
+import type { SessionPlaceRequest } from "../../api-types.generated";
 import { useGitWork } from "../workspace/useGitWork";
+import type { useSessionWorkspace } from "./useSessionWorkspace";
 
-type Choice = { worktree?: boolean; branch: string; start: "main" | "here" };
+/** A new worktree starts from a branch, or from where the project folder is. */
+export type PlaceChoice =
+  | { kind: "project" }
+  | { kind: "new"; base: string | null }
+  | { kind: "existing"; path: string; name: string };
 
-const UNTOUCHED: Choice = { branch: "", start: "here" };
-const MAX_HINT = 200;
+/** What the user picked for the next session. Every session starts with the default again. */
+export function usePlaceChoice(isNew: boolean) {
+  const [choice, choose] = useState<PlaceChoice | null>(null);
+  if (!isNew && choice !== null) choose(null);
+  return {
+    choice: isNew ? choice : null,
+    choose,
+    /** The folder of the session, as long as that is known before it starts. */
+    folder: isNew && choice?.kind === "existing" ? choice.path : null,
+  };
+}
 
-/** Where the next session works: in the project folder, or in a git worktree of its own. */
+/** Where the next session works: in the project folder, in a new worktree, or in one that exists. */
 export function useNewSessionPlace(
-  workspace: Parameters<typeof useGitWork>[0], isNew: boolean, worktreeByDefault: boolean,
+  { choice, choose }: ReturnType<typeof usePlaceChoice>,
+  workspace: ReturnType<typeof useSessionWorkspace>,
+  { isNew, worktreeByDefault, creating }: { isNew: boolean; worktreeByDefault: boolean; creating: boolean },
 ) {
   const { history } = useGitWork(workspace, false);
-  const available = isNew && history?.worktrees === true;
-  const [choice, setChoice] = useState<Choice>(UNTOUCHED);
-  const worktree = available && (choice.worktree ?? worktreeByDefault);
-  const change = useCallback((next: Partial<Choice>) => setChoice((current) => ({ ...current, ...next })), []);
+  const available = isNew && (choice?.kind === "existing" || history?.worktrees === true);
+  const place: PlaceChoice = (available ? choice : null) ?? (available && worktreeByDefault ? { kind: "new", base: null } : { kind: "project" });
+  const isWorktree = place.kind === "new";
   return {
     available,
-    sync: history?.sync,
-    /** Changed files that stay where they are when the session gets a worktree. */
-    changedFiles: workspace.tree?.items.filter((item) => item.git_status != null).length ?? 0,
-    worktree,
-    branch: choice.branch,
-    start: choice.start,
-    change,
-    /** What the server needs to know. Without a name, the first message gives one. */
-    request: (firstMessage: string): NewWorktreeRequest | undefined => (worktree ? {
-      branch: choice.branch.trim().replace(/\s+/g, "-"), hint: firstMessage.slice(0, MAX_HINT), start: choice.start,
-    } : undefined),
-    /** Every session starts with the default again. */
-    reset: useCallback(() => setChoice(UNTOUCHED), []),
+    place,
+    choose,
+    toggle: useCallback(() => choose(isWorktree ? { kind: "project" } : { kind: "new", base: null }), [choose, isWorktree]),
+    /** A large project takes a moment to copy. */
+    creating: creating && isWorktree,
+    /** What the server needs to know. */
+    request: (): SessionPlaceRequest | undefined => {
+      if (place.kind === "project") return undefined;
+      return place.kind === "existing" ? { path: place.path } : { base: place.base ?? "" };
+    },
   };
 }
 

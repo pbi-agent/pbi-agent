@@ -24,7 +24,10 @@ it("starts a branch from the main branch or from here", () => {
 });
 
 it.each([
-  ["feat: Remember the sidebar!", "feat-remember-the-sidebar"],
+  ["feat: Remember the sidebar!", "feat/remember-the-sidebar"],
+  ["fix(cart)!: Round the total", "fix/round-the-total"],
+  ["Sidebar: keep it open", "sidebar-keep-it-open"],
+  ["fix:", "fix"],
   ["\u00c9t\u00e9 / caf\u00e9", "e-te-/-cafe"],
   ["", "new-branch"],
   ["A title that goes on and on and on, far too long for a name", "a-title-that-goes-on-and-on-and-on-far-t"],

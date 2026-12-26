@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field
 
 from pbi_agent.models.forms import FormResponse, InteractionForm
 from pbi_agent.web.api.deps import NonEmptyString
@@ -398,26 +398,26 @@ class SessionsResponse(BaseModel):
     sessions: list[SessionRecordModel]
 
 
-class NewWorktreeRequest(BaseModel):
-    # Without a branch, a name is made from the hint, such as the first message.
-    branch: Annotated[str, StringConstraints(strip_whitespace=True)] = Field(
-        default="", max_length=200
-    )
-    hint: str = Field(default="", max_length=200)
-    start: Literal["main", "here"] = "here"
+class SessionPlaceRequest(BaseModel):
+    # A worktree that exists already. Without it, a new one is made.
+    path: str | None = Field(default=None, max_length=4096)
+    # The branch that a new one starts from, instead of where the workspace is.
+    base: str = Field(default="", max_length=250)
 
 
 class CreateSessionRequest(BaseModel):
     title: str = ""
     profile_id: str | None = None
     # A folder of its own for this session. Without it, the workspace is used.
-    worktree: NewWorktreeRequest | None = None
+    worktree: SessionPlaceRequest | None = None
 
 
 class SessionWorktreeModel(BaseModel):
     exists: bool
     branch: str | None
     changed_files: int
+    # Commits that are on no branch. The worktree stays because of them.
+    loose_commits: int = 0
 
 
 class SessionWorktreeResponse(BaseModel):

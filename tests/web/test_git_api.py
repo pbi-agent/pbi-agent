@@ -22,6 +22,7 @@ from pbi_agent.session_store import SESSION_DB_PATH_ENV, SessionStore
 from pbi_agent.web.serve import create_app
 from pbi_agent.web.session_manager import WebSessionManager
 
+from .git_helpers import git
 from .helpers import _settings
 
 
@@ -272,3 +273,31 @@ def test_every_chat_and_task_counts_as_a_working_agent(client: TestClient) -> No
         assert manager.agent_is_working(root) is False
     finally:
         del manager._live_sessions["other"]
+
+
+def test_the_first_commit_suggests_a_branch(
+    client: TestClient, repo: Path, model: dict[str, Any]
+) -> None:
+    def ask() -> dict[str, Any]:
+        return client.post("/api/git/message", json={"paths": ["a.txt"]}).json()
+
+    model["answer"] = "branch: feat/odd\n\nfeat: change a"
+    # On a branch, nothing is asked and nothing is taken out.
+    assert ask()["branch"] is None and "new branch" not in model["system_prompt"]
+
+    (repo / "AGENTS.md").write_text("Branch names start with the type.\n")
+    for name in ("fix/total", "feat/change-a"):
+        git(repo, "branch", name)
+    git(repo, "switch", "-q", "--detach")
+    model["answer"] = "```\nbranch: `feat/change-a`\n\nfeat: change a\n\nBecause.\n```"
+    answer = ask()
+    assert answer["text"] == "feat: change a\n\nBecause."
+    # The name is taken already.
+    assert answer["branch"] == "feat/change-a-2"
+    assert "new branch" in model["system_prompt"]
+    assert "start with the type" in model["input"] and "fix/total" in model["input"]
+
+    for unusable in ("branch: no..good\n\nfeat: a", "feat: a"):
+        model["answer"] = unusable
+        answer = ask()
+        assert (answer["text"], answer["branch"]) == ("feat: a", None)

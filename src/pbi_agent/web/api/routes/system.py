@@ -62,6 +62,7 @@ from pbi_agent.web.api.schemas.system import (
     SessionDetailResponse,
     SessionFileUploadResponse,
     SessionImageUploadResponse,
+    SessionPlaceRequest,
     SessionRecordModel,
     SessionResponse,
     SessionRunsResponse,
@@ -186,6 +187,17 @@ def list_sessions(
     )
 
 
+def _session_place(
+    manager: SessionManagerDep, place: SessionPlaceRequest | None
+) -> Path | None:
+    if place is None:
+        return None
+    if place.path is None:
+        return manager.add_session_worktree(base=place.base)
+    folder = manager.workspace_folder(place.path)
+    return None if folder == manager.workspace_root else folder
+
+
 @router.post("/sessions", response_model=SessionResponse)
 def create_session(
     request: CreateSessionRequest,
@@ -195,18 +207,12 @@ def create_session(
         session = manager.create_session_record(
             title=request.title,
             profile_id=request.profile_id,
-            worktree=(
-                manager.add_session_worktree(
-                    branch=request.worktree.branch,
-                    hint=request.worktree.hint,
-                    start=request.worktree.start,
-                )
-                if request.worktree is not None
-                else None
-            ),
+            worktree=_session_place(manager, request.worktree),
         )
     except GitActionError as exc:
         raise bad_request("\n".join(filter(None, (str(exc), exc.output)))) from exc
+    except KeyError as exc:
+        raise bad_request("This worktree is not part of the project.") from exc
     except Exception as exc:
         raise bad_request(str(exc)) from exc
     return SessionResponse(session=model_from_payload(SessionRecordModel, session))

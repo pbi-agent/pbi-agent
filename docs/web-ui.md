@@ -178,15 +178,27 @@ In a folder without a repository, **Start a history** creates one, with a
 #### Working in a git worktree
 
 A session normally works in the project folder. It can also have a git worktree:
-a copy of the project on a branch of its own. Several sessions can then work at
+a copy of the project with files of its own. Several sessions can then work at
 the same time without touching the files of each other or yours.
 
-Choose before the first message, in the status line under the prompt box, or
-with `Alt+Shift+W`. **Settings → New sessions** sets what new sessions start
-with; the default is the project folder. The branch is named after your first
-message unless you type a name, and starts from the branch you are on or from
-the main branch. The name of an existing branch opens that branch. Changes that
-are not committed stay in the project folder.
+Choose before the first message, in the menu under the prompt box:
+
+| Choice | Where the session works |
+| --- | --- |
+| **Project folder** | On your files, on the branch they are on. |
+| **New worktree** | In a clean copy. **from** next to it picks the branch that it starts from, `Alt+Shift+G` opens that list. Changes that are not committed stay in the project folder. |
+| A worktree in the list | Where another session worked before, with its branch and its changes. |
+
+`Alt+Shift+W` switches between the project folder and a new worktree. **Settings →
+New sessions** sets what new sessions start with; the default is the project
+folder.
+
+A new worktree has no branch yet, because nobody knows at the start what the work
+will become. The first commit starts one. The commit box suggests a name from the
+changes, in the style of the branches and written rules of the project. Type
+another name, or clear the field to stay without a branch. **Undo** takes the
+branch away together with the commit. If the agent commits by itself, **Name the
+branch** is the next step, since pushing needs one.
 
 Everything of that session happens in its worktree: the agent and its
 sub-agents, shell commands, background tasks, the terminal, files, changes,
@@ -199,8 +211,9 @@ branch of the project folder in the **More** menu of the Changes view. Without a
 server, that is the next step after a commit.
 
 Deleting a session also deletes its worktree, but never work: a worktree with
-files that are not committed stays unless you tick the box, and a branch with
-commits that are nowhere else stays.
+files that are not committed stays unless you tick the box, and commits that are
+nowhere else always stay. A worktree that stayed is still in the list for new
+sessions.
 
 Worktrees are in `~/.pbi-agent/worktrees/`. They contain what git tracks, so
 ignored files such as `.env` or installed packages are missing at first. Hooks

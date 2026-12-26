@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from pbi_agent.config import update_new_session_config
 from pbi_agent.session_store import SessionRecord, SessionStore
@@ -14,12 +14,15 @@ from pbi_agent.web.git_worktrees import (
     WorktreeState,
     add_worktree,
     remove_worktree,
+    worktree_folders,
     worktree_state,
+    worktree_states,
 )
 from pbi_agent.web.input_mentions import WorkspaceFileIndex
 from pbi_agent.web.session.state import LiveSessionState
 
 _log = logging.getLogger(__name__)
+_MAX_LISTED = 50
 
 
 class FoldersMixin:
@@ -35,6 +38,9 @@ class FoldersMixin:
     def workspace_folder(self, path: str | None) -> Path:
         """Return the folder that ``path`` names, if it belongs to this workspace.
 
+        That is the workspace, the worktree of a session, or one that was kept
+        for its files when its session was deleted.
+
         Raises ``KeyError`` for any other folder, so the web UI cannot be used
         to read elsewhere, and ``FileNotFoundError`` for a deleted worktree.
         """
@@ -43,7 +49,9 @@ class FoldersMixin:
             str(self._workspace_root).lower(),
         }:
             return self._workspace_root
-        if not self.sessions_in_folder(path):
+        if not self.sessions_in_folder(path) and (
+            Path(path) not in worktree_folders(self._workspace_root)
+        ):
             raise KeyError(path)
         return _existing(path)
 
@@ -56,6 +64,32 @@ class FoldersMixin:
         """Return the latest session of each worktree, by its path."""
         with SessionStore() as store:
             return store.worktree_sessions(self._directory_key)
+
+    def list_worktrees(self) -> list[dict[str, Any]]:
+        """Describe the worktrees that a new session can go on in, latest first."""
+        folders = worktree_folders(self._workspace_root)
+        with SessionStore() as store:
+            chats = {
+                folder: store.get_session(session_id)
+                for folder, session_id in store.worktree_sessions(
+                    self._directory_key
+                ).items()
+            }
+        found = [(folder, chats.get(str(folder))) for folder in folders]
+        found.sort(key=lambda item: item[1].updated_at if item[1] else "", reverse=True)
+        del found[_MAX_LISTED:]
+        states = worktree_states([folder for folder, _ in found])
+        return [
+            {
+                "path": str(folder),
+                "title": chat.title if chat else "",
+                "session_id": chat.session_id if chat else None,
+                "branch": state.branch,
+                "changed_files": state.changed_files,
+            }
+            for (folder, chat), state in zip(found, states, strict=True)
+            if state.exists
+        ]
 
     def agent_is_working(self, folder: Path) -> bool:
         """Tell whether a turn runs in this folder, in whichever chat or task."""
@@ -81,13 +115,11 @@ class FoldersMixin:
             index = self._file_indexes.setdefault(folder, WorkspaceFileIndex(folder))
         return index
 
-    def add_session_worktree(
-        self, *, branch: str, hint: str, start: Literal["main", "here"]
-    ) -> Path:
+    def add_session_worktree(self, *, base: str = "") -> Path:
         if self._workspace_context.is_sandbox:
             # Git stores absolute paths, which mean nothing outside the sandbox.
             raise GitActionError("Worktrees are not available in the sandbox.")
-        return add_worktree(self._workspace_root, branch=branch, hint=hint, start=start)
+        return add_worktree(self._workspace_root, base=base)
 
     def set_new_sessions(
         self, *, in_worktree: bool, expected_revision: str

@@ -97,7 +97,7 @@ export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_pr
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
-export type CreateSessionRequest = { title?: string; profile_id?: string | null; worktree?: NewWorktreeRequest | null };
+export type CreateSessionRequest = { title?: string; profile_id?: string | null; worktree?: SessionPlaceRequest | null };
 
 export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
 
@@ -139,7 +139,7 @@ export type GitCommandModel = { name: string; alias: string; description: string
 
 export type GitCommitModel = { id: string; title: string; author: string; date: string; local: boolean };
 
-export type GitCommitRequest = { paths: string[]; message: string };
+export type GitCommitRequest = { paths: string[]; message: string; branch?: string };
 
 export type GitCreateBranchRequest = { branch: string; start?: "main" | "here"; leave_files?: boolean };
 
@@ -157,7 +157,7 @@ export type GitMergeRequestRequest = { number: number; method: "merge" | "squash
 
 export type GitMessageRequest = { paths: string[]; session_id?: string | null; feedback?: string };
 
-export type GitMessageResponse = { text: string; session?: SessionRecordModel | null };
+export type GitMessageResponse = { text: string; branch?: string | null; session?: SessionRecordModel | null };
 
 export type GitMoveRequest = { branch: string };
 
@@ -169,9 +169,13 @@ export type GitRequestTextRequest = { session_id?: string | null };
 
 export type GitSwitchRequest = { branch: string; leave_files?: boolean };
 
-export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number; main_ahead?: number; project_branch?: string | null; project_missing?: number };
+export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number; main_ahead?: number; project_branch?: string | null; project_missing?: number; loose?: number };
 
-export type GitUndoModel = { kind: "commit" | "take_back" | "discard" | "update"; title: string; message: string };
+export type GitUndoModel = { kind: "commit" | "take_back" | "discard" | "update"; title: string; message: string; branch?: string | null };
+
+export type GitWorktreeModel = { path: string; title: string; session_id: string | null; branch: string | null; changed_files: number };
+
+export type GitWorktreesResponse = { worktrees: GitWorktreeModel[] };
 
 export type HTTPValidationError = { detail?: ValidationError[] };
 
@@ -270,8 +274,6 @@ export type NewSessionConfigRequest = { new_sessions_in_worktree: boolean };
 export type NewSessionConfigResponse = { new_sessions_in_worktree: boolean; config_revision: string };
 
 export type NewSessionRequest = { profile_id?: string | null };
-
-export type NewWorktreeRequest = { branch?: string; hint?: string; start?: "main" | "here" };
 
 export type ObservabilityEventModel = { run_session_id: string; session_id: string | null; step_index: number; event_type: string; timestamp: string; duration_ms: number | null; provider: string | null; model: string | null; url: string | null; tool_name: string | null; tool_call_id: string | null; tool_duration_ms: number | null; prompt_tokens: number | null; completion_tokens: number | null; total_tokens: number | null; cached_input_tokens: number | null; reasoning_tokens: number | null; status_code: number | null; success: boolean | null; error_message: string | null; has_payload: boolean; request_config: unknown | null; request_payload: unknown | null; response_payload: unknown | null; tool_input: unknown | null; tool_output: unknown | null; metadata: unknown | null };
 
@@ -381,6 +383,8 @@ export type SessionIdentitySseEventPayloadModel = { live_session_id?: string | n
 
 export type SessionImageUploadResponse = { uploads: ImageAttachmentModel[] };
 
+export type SessionPlaceRequest = { path?: string | null; base?: string };
+
 export type SessionRecordModel = { session_id: string; directory: string; worktree_path?: string | null; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
 
 export type SessionResetSseEventModel = { seq: number; created_at: string; type: "session_reset"; payload: EmptyPayloadModel };
@@ -401,7 +405,7 @@ export type SessionUpdatedSseEventModel = { seq: number; created_at: string; typ
 
 export type SessionUpdatedSseEventPayloadModel = { session: SessionRecordModel };
 
-export type SessionWorktreeModel = { exists: boolean; branch: string | null; changed_files: number };
+export type SessionWorktreeModel = { exists: boolean; branch: string | null; changed_files: number; loose_commits?: number };
 
 export type SessionWorktreeResponse = { worktree: SessionWorktreeModel | null };
 
@@ -642,6 +646,7 @@ export type ApiOperationResponses = {
   "POST /api/git/switch": GitActionResponse;
   "POST /api/git/take-back": GitActionResponse;
   "POST /api/git/undo": GitActionResponse;
+  "GET /api/git/worktrees": GitWorktreesResponse;
   "GET /api/hooks": HookListResponse;
   "POST /api/hooks/disable": HookActionResponse;
   "POST /api/hooks/enable": HookActionResponse;

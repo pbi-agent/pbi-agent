@@ -40,6 +40,8 @@ from pbi_agent.web.api.schemas.git import (
     GitSwitchRequest,
     GitSyncModel,
     GitUndoModel,
+    GitWorktreeModel,
+    GitWorktreesResponse,
 )
 from pbi_agent.web.api.schemas.system import (
     WorkspaceFileChangeModel,
@@ -161,7 +163,7 @@ def git_commit(
     request: GitCommitRequest, folder: WorkspaceFolderDep
 ) -> GitActionResponse:
     def commit() -> GitActionResponse:
-        commit_files(folder, request.paths, request.message)
+        commit_files(folder, request.paths, request.message, branch=request.branch)
         return GitActionResponse(message=request.message.strip())
 
     return _act(commit)
@@ -213,6 +215,17 @@ def git_message(
     except Exception as exc:
         raise bad_request(str(exc)) from exc
     return model_from_payload(GitMessageResponse, payload)
+
+
+@router.get("/worktrees", response_model=GitWorktreesResponse)
+def git_worktrees(manager: SessionManagerDep) -> GitWorktreesResponse:
+    """List the worktrees of this workspace that a new session can go on in."""
+    return GitWorktreesResponse(
+        worktrees=[
+            model_from_payload(GitWorktreeModel, item)
+            for item in manager.list_worktrees()
+        ]
+    )
 
 
 @router.get("/branches", response_model=GitBranchesResponse)

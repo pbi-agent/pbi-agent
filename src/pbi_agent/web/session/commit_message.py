@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 from pbi_agent.agent.conversation_context import model_context_messages
 from pbi_agent.session_store import MessageRecord
+from pbi_agent.web.git_branches import free_name, latest_names
 from pbi_agent.web.git_command import run_git
 from pbi_agent.web.git_files import (
     GitChange,
@@ -18,6 +20,7 @@ from pbi_agent.web.git_files import (
     workspace_git_changes,
 )
 from pbi_agent.web.git_history import workspace_git_history
+from pbi_agent.web.git_repository import Repository
 from pbi_agent.web.session.text_requests import (
     TextRequest,
     TextRequestService,
@@ -44,6 +47,19 @@ _REQUEST = TextRequest(
     system_prompt=_SYSTEM_PROMPT, kind="commit_message", label="The commit message"
 )
 
+# The first commit of work that is not on a branch yet gives the branch its name.
+_BRANCH_PROMPT = """
+This work also needs a new branch. Write its name on the very first line, as `branch: <name>`, then an empty line, then the message.
+
+- The name says what the work is about in two to four short words, in lower case, joined by hyphens.
+- Follow the branches of the project: prefixes such as `feat/`, ticket numbers, order and language. Written rules win. Without either, use the words alone.
+""".strip()
+
+_REQUEST_WITH_BRANCH = replace(
+    _REQUEST, system_prompt=f"{_SYSTEM_PROMPT}\n\n{_BRANCH_PROMPT}"
+)
+
+_MAX_BRANCHES = 20
 _MAX_DIFF_CHARS = 24_000
 _MAX_SHOWN_FILES = 40
 _MAX_LISTED_FILES = 150
@@ -54,6 +70,8 @@ _MAX_RULES_CHARS = 1_500
 _MAX_FEEDBACK_CHARS = 2_000
 _RULE_FILES = ("AGENTS.md", "CONTRIBUTING.md")
 _COMMIT_RULE = re.compile(r"\bcommits?\b|\bcommit message", re.IGNORECASE)
+_BRANCH_RULE = re.compile(r"\bbranch(es)?\b", re.IGNORECASE)
+_BRANCH_LINE = re.compile(r"\A[`*]*branch[`*]*:[ \t]*([^\n]*)\n*", re.IGNORECASE)
 _FENCE = re.compile(r"\A```[^\n]*\n(.*?)\n?```\Z", re.DOTALL)
 
 
@@ -72,10 +90,13 @@ def write_commit_message(
         raise ValueError("The files changed in the meantime. Try again.")
     history = workspace_git_history(root, limit=10).commits
     since = history[0].date if history else None
+    repository = Repository.open(root)
+    unnamed = repository.branch() is None and bool(history)
 
     def build_input(messages: list[MessageRecord]) -> str:
         sections = [
             *_style_sections(root, [commit.title for commit in history]),
+            *(_branch_sections(root, repository) if unnamed else ()),
             *chat_sections(messages, since),
             f"Changed files:\n{file_list(changes)}",
             f"Changes:\n{file_diffs(root, changes)}",
@@ -85,20 +106,37 @@ def write_commit_message(
             sections.append(f"Git refused the previous message:\n{reason}")
         return "\n\n".join(sections)
 
-    result = service.run(_REQUEST, build_input=build_input, session_id=session_id)
+    request = _REQUEST_WITH_BRANCH if unnamed else _REQUEST
+    result = service.run(request, build_input=build_input, session_id=session_id)
     result.text = clean_answer(result.text)
+    if unnamed and (line := _BRANCH_LINE.match(result.text)):
+        name = "-".join(line[1].strip("`'\"* \t").split())
+        result.branch = free_name(repository, name)
+        result.text = clean_answer(result.text[line.end() :])
     return result
 
 
-def _style_sections(root: Path, titles: list[str]) -> Iterable[str]:
-    rules = "\n".join(
+def _rules(root: Path, about: re.Pattern[str]) -> str:
+    """Return the written rules of the project on one subject."""
+    lines = (
         line.strip()
         for name in _RULE_FILES
         for line in _read(root / name).splitlines()
-        if _COMMIT_RULE.search(line)
+        if about.search(line)
     )
-    if rules:
-        yield f"Rules of the project that mention commits:\n{rules[:_MAX_RULES_CHARS]}"
+    return "\n".join(lines)[:_MAX_RULES_CHARS]
+
+
+def _branch_sections(root: Path, repository: Repository) -> Iterable[str]:
+    if rules := _rules(root, _BRANCH_RULE):
+        yield f"Rules of the project that mention branches:\n{rules}"
+    if names := latest_names(repository, _MAX_BRANCHES):
+        yield "Branches of the project, latest first:\n" + "\n".join(names)
+
+
+def _style_sections(root: Path, titles: list[str]) -> Iterable[str]:
+    if rules := _rules(root, _COMMIT_RULE):
+        yield f"Rules of the project that mention commits:\n{rules}"
     template = run_git(root, "config", "--type=path", "commit.template").stdout
     if template.strip():
         text = _read(root / template.decode(errors="replace").strip())

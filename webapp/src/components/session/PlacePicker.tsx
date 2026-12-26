@@ -1,103 +1,161 @@
-import { ChevronDownIcon, FolderGit2Icon, FolderIcon } from "lucide-react";
-import { useContext, useEffect, useId } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDownIcon, FolderGit2Icon, FolderIcon, FolderPlusIcon } from "lucide-react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { fetchGitWorktrees, fetchWorkspaceFileTree } from "../../api";
 import { settingsUrl } from "../../hooks/useSettingsDialog";
 import { WorkspaceHidden } from "../../hooks/workspaceHidden";
-import { Field, FieldLabel } from "../ui/field";
-import { Input } from "../ui/input";
+import type { GitWorktree } from "../../types";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
 import { Kbd } from "../ui/kbd";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { Segmented, SegmentedItem } from "../ui/segmented";
+import { PulseGrid } from "../ui/pulse-grid";
 import { StatusLineItem } from "../ui/status-line";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { WORKTREES } from "../workspace/useGitWork";
+import { splitPath } from "../workspace/fileTree";
 import { plural } from "../workspace/labels";
 import { altShiftShortcut, matchesAltShift } from "./sessionShortcuts";
 import type { NewSessionPlace } from "./useNewSessionPlace";
+import { workspaceFileTreeQueryKey } from "./workspaceFileTreeQueries";
 
 const WORKTREE_KEY = altShiftShortcut("W");
+const PROJECT = "project";
+const NEW = "new";
 
-function WorktreeOptions({ place }: { place: NewSessionPlace }) {
-  const { sync, changedFiles } = place;
-  const id = useId();
-  const main = sync?.main ?? null;
-  const here = sync?.branch ?? null;
+function worktreeName({ title, session_id, path }: GitWorktree): string {
+  return title || (session_id ? "Untitled session" : splitPath(path).name);
+}
+
+/** Branch and changes of a folder, as far as there are any. */
+function folderDetail(branch: string | null | undefined, changedFiles: number): string {
+  return [branch ?? "No branch yet", ...(changedFiles ? [plural(changedFiles, "changed file")] : [])].join(" \u00b7 ");
+}
+
+function PlaceItem({ value, icon: Icon, title, detail, children }: {
+  value: string;
+  icon: typeof FolderIcon;
+  title: string;
+  detail: string;
+  children?: ReactNode;
+}) {
   return (
-    <>
-      <Field>
-        <FieldLabel htmlFor={id}>Branch</FieldLabel>
-        <Input
-          id={id}
-          value={place.branch}
-          placeholder="Named after your first message"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => place.change({ branch: event.target.value })}
-        />
-      </Field>
-      {main !== null && here !== null && main !== here ? (
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-medium">Start from</span>
-          <Segmented aria-label="Start from" className="min-w-0 shrink" value={place.start} onValueChange={(start) => place.change({ start })}>
-            <SegmentedItem value="here" className="min-w-0"><span className="truncate">{here}</span></SegmentedItem>
-            <SegmentedItem value="main" className="min-w-0"><span className="truncate">{main}</span></SegmentedItem>
-          </Segmented>
-        </div>
-      ) : null}
-      {changedFiles ? (
-        <p className="text-xs text-muted-foreground">
-          {plural(changedFiles, "changed file")} that {changedFiles === 1 ? "is" : "are"} not committed {changedFiles === 1 ? "stays" : "stay"} in the project folder.
-        </p>
-      ) : null}
-    </>
+    <DropdownMenuRadioItem value={value}>
+      <Icon aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{title}</span>
+        <span className="block text-xs text-muted-foreground">{detail}</span>
+      </span>
+      {children}
+    </DropdownMenuRadioItem>
   );
 }
 
+function Places({ place: { place, choose }, projectKey }: { place: NewSessionPlace; projectKey: string | null }) {
+  const { data: project } = useQuery({
+    queryKey: workspaceFileTreeQueryKey(projectKey),
+    queryFn: () => fetchWorkspaceFileTree(projectKey),
+    staleTime: Infinity,
+  });
+  const { data: worktrees = [] } = useQuery({ queryKey: [WORKTREES, projectKey], queryFn: fetchGitWorktrees, staleTime: 0 });
+  const changedFiles = project?.items.filter((item) => item.git_status != null).length ?? 0;
+  const staying = changedFiles ? ` ${plural(changedFiles, "changed file")} ${changedFiles === 1 ? "stays" : "stay"} here.` : "";
+  const pick = (value: string) => {
+    if (value === PROJECT) choose({ kind: "project" });
+    else if (value === NEW) choose({ kind: "new", base: null });
+    else {
+      const worktree = worktrees.find(({ path }) => path === value);
+      if (worktree) choose({ kind: "existing", path: worktree.path, name: worktreeName(worktree) });
+    }
+  };
+  return (
+    <DropdownMenuRadioGroup value={place.kind === "existing" ? place.path : place.kind} onValueChange={pick}>
+      <PlaceItem value={PROJECT} icon={FolderIcon} title="Project folder" detail={folderDetail(project?.git_branch, changedFiles)} />
+      <PlaceItem value={NEW} icon={FolderPlusIcon} title="New worktree" detail={`A clean copy.${staying}`}>
+        <Kbd>{WORKTREE_KEY.hint}</Kbd>
+      </PlaceItem>
+      {worktrees.length ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Go on in a worktree</DropdownMenuLabel>
+          <div className="max-h-56 overflow-y-auto">
+            {worktrees.map((worktree) => (
+              <PlaceItem
+                key={worktree.path}
+                value={worktree.path}
+                icon={FolderGit2Icon}
+                title={worktreeName(worktree)}
+                detail={folderDetail(worktree.branch, worktree.changed_files)}
+              />
+            ))}
+          </div>
+        </>
+      ) : null}
+    </DropdownMenuRadioGroup>
+  );
+}
+
+const LOOKS = {
+  project: { icon: FolderIcon, label: "Project folder" },
+  new: { icon: FolderPlusIcon, label: "New worktree" },
+  existing: { icon: FolderGit2Icon, label: "Worktree" },
+} as const;
+
 /** Chooses where a new session works. Sessions that exist keep their folder. */
-export function PlacePicker({ place }: { place: NewSessionPlace }) {
-  const { worktree, change } = place;
+export function PlacePicker({ place: work, projectKey, onDone }: {
+  place: NewSessionPlace;
+  projectKey: string | null;
+  /** Back to the message, since that comes next. */
+  onDone: () => void;
+}) {
+  const { place, toggle, creating } = work;
   const hidden = useContext(WorkspaceHidden);
+  const leaving = useRef(false);
   useEffect(() => {
     if (hidden) return;
     function onKey(event: KeyboardEvent) {
       if (!matchesAltShift(event, "W")) return;
       event.preventDefault();
-      change({ worktree: !worktree });
+      toggle();
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [change, hidden, worktree]);
-  const Icon = worktree ? FolderGit2Icon : FolderIcon;
-  const label = worktree ? "New worktree" : "Project folder";
+  }, [hidden, toggle]);
+  const { icon: Icon, label } = LOOKS[place.kind];
+  const name = place.kind === "existing" ? place.name : label;
+  if (creating) {
+    return <span role="status" className="flex h-6 items-center gap-2 px-2 text-xs font-medium text-primary"><PulseGrid />Creating the worktree</span>;
+  }
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <StatusLineItem aria-label={`Works in: ${label}`} aria-keyshortcuts={WORKTREE_KEY.keys} title={`Where this session works (${WORKTREE_KEY.hint})`}>
-          <Icon aria-hidden="true" className={worktree ? "text-primary" : undefined} />
-          <span className="hidden @md/chat:inline">{label}</span>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <StatusLineItem aria-label={`Works in: ${name}`} aria-keyshortcuts={WORKTREE_KEY.keys} title="Where this session works" className="shrink">
+          <Icon aria-hidden="true" className={place.kind === "project" ? undefined : "text-primary"} />
+          <span className="hidden max-w-40 truncate @md/chat:inline">{name}</span>
           <ChevronDownIcon aria-hidden="true" className="opacity-60" />
         </StatusLineItem>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="start" collisionPadding={12} aria-label="Where this session works" className="w-88 max-w-(--radix-popover-content-available-width)">
-        <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <Segmented aria-label="Work in" value={worktree ? "worktree" : "project"} onValueChange={(value) => change({ worktree: value === "worktree" })}>
-            <SegmentedItem value="project"><FolderIcon aria-hidden="true" />Project folder</SegmentedItem>
-            <SegmentedItem value="worktree"><FolderGit2Icon aria-hidden="true" />Git worktree</SegmentedItem>
-          </Segmented>
-          <Kbd className="ml-auto">{WORKTREE_KEY.hint}</Kbd>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {worktree
-            ? "A copy of the project on its own branch. Its files, changes and terminal stay apart from everything else."
-            : "Works on the files that you have open, on the branch they are on."}
-        </p>
-        {worktree ? <WorktreeOptions place={place} /> : null}
-        <Link to={settingsUrl("new-sessions")} className="self-start text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          Change the default
-        </Link>
-        </div>
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        collisionPadding={12}
+        aria-label="Where this session works"
+        className="w-88 max-w-(--radix-dropdown-menu-content-available-width)"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (!leaving.current) onDone();
+          leaving.current = false;
+        }}
+      >
+        <Places place={work} projectKey={projectKey} />
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild onSelect={() => { leaving.current = true; }}>
+          <Link to={settingsUrl("new-sessions")} className="text-muted-foreground">Change the default</Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

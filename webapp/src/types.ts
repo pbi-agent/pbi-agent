@@ -34,6 +34,8 @@ import type {
   GitActionResponse,
   GitBranchModel,
   GitBranchesResponse,
+  GitMessageResponse,
+  GitWorktreeModel,
   GitCommitModel,
   GitErrorModel,
   GitHistoryResponse,
@@ -290,6 +292,11 @@ export type GitRequest = ReviewRequestModel;
 export type GitBranch = GitBranchModel;
 
 export type GitBranches = GitBranchesResponse;
+
+export type GitWorktree = GitWorktreeModel;
+
+/** A message for a commit, with a branch for it when there is none yet. */
+export type CommitText = Pick<GitMessageResponse, "text" | "branch">;
 
 /** What a git action did, or why it did nothing. */
 export type GitActionResult = GitActionResponse;

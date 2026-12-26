@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import json
 import tempfile
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
+from pbi_agent.web.git_branches import drop_new_branch, new_branch
 from pbi_agent.web.git_command import run_git, split_output
 from pbi_agent.web.git_files import workspace_git_status
 from pbi_agent.web.git_history import GitCommit, workspace_git_history
@@ -51,6 +53,8 @@ class ActionRecord(TypedDict):
     head_after: str | None
     # Id of the stored files after the action.
     files_after: str
+    # A commit that started its branch: the branch before it, if there was one.
+    started_from: NotRequired[str | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +62,8 @@ class GitUndo:
     kind: GitActionKind
     title: str
     message: str
+    # The branch that a commit started. It goes away together with the commit.
+    branch: str | None = None
 
 
 def remember(repository: Repository, record: ActionRecord, files_before: str) -> None:
@@ -88,17 +94,31 @@ def available_undo(root: Path) -> GitUndo | None:
         return None
     if record is None or not _can_undo(repository, record):
         return None
-    return GitUndo(record["kind"], record["title"], record["message"])
+    return _describe(record)
 
 
-def commit_files(root: Path, paths: list[str], message: str) -> GitCommit:
-    """Commit the current state of ``paths``, and nothing else."""
+def _describe(record: ActionRecord) -> GitUndo:
+    started = record["branch"] if "started_from" in record else None
+    return GitUndo(record["kind"], record["title"], record["message"], started)
+
+
+def commit_files(
+    root: Path, paths: list[str], message: str, *, branch: str = ""
+) -> GitCommit:
+    """Commit the current state of ``paths``, and nothing else.
+
+    With ``branch``, the commit starts a new branch of that name.
+    """
     if not message.strip():
         raise GitActionError("The commit needs a message.")
     with repository_action(root) as repository:
         changed = _changed_paths(root, repository, paths)
         head = repository.head()
-        with repository.index_with(changed) as index:
+        previous = repository.branch()
+        with (
+            repository.index_with(changed) as index,
+            new_branch(repository, branch) if branch else nullcontext(),
+        ):
             files = repository.write_tree(index)
             if (
                 head
@@ -109,21 +129,20 @@ def commit_files(root: Path, paths: list[str], message: str) -> GitCommit:
             _commit(repository, index, message)
         repository.unstage(changed)
         commit = workspace_git_history(root, limit=1).commits[0]
-        remember(
-            repository,
-            {
-                "kind": "commit",
-                "title": commit.title,
-                "message": message.strip(),
-                "paths": changed,
-                "branch": repository.branch(),
-                "head_before": head,
-                "head_after": commit.id,
-                # A hook may have formatted the files.
-                "files_after": repository.store_files(changed),
-            },
-            files,
-        )
+        record: ActionRecord = {
+            "kind": "commit",
+            "title": commit.title,
+            "message": message.strip(),
+            "paths": changed,
+            "branch": repository.branch(),
+            "head_before": head,
+            "head_after": commit.id,
+            # A hook may have formatted the files.
+            "files_after": repository.store_files(changed),
+        }
+        if branch:
+            record["started_from"] = previous
+        remember(repository, record, files)
         return commit
 
 
@@ -211,7 +230,7 @@ def undo_last_action(root: Path) -> GitUndo:
         if repository.store_files(paths) != record["files_after"]:
             raise GitActionError("The files were changed since, so this stays.")
         if record["head_before"] != record["head_after"]:
-            repository.move_head(record["head_before"], record["head_after"])
+            _move_back(repository, record)
         differing = repository.git(
             "diff-tree",
             "-r",
@@ -225,7 +244,14 @@ def undo_last_action(root: Path) -> GitUndo:
         repository.restore_files(f"{_UNDO_REF}:files", restored)
         repository.unstage(paths)
         repository.git("update-ref", "-d", _UNDO_REF)
-        return GitUndo(record["kind"], record["title"], record["message"])
+        return _describe(record)
+
+
+def _move_back(repository: Repository, record: ActionRecord) -> None:
+    before, branch = record["head_before"], record["branch"]
+    repository.move_head(before, record["head_after"])
+    if "started_from" in record and before and branch:
+        drop_new_branch(repository, branch, record["started_from"], before)
 
 
 def start_repository(root: Path) -> None:

@@ -1,6 +1,6 @@
 import type { ApiJsonBody, ApiResponse } from "./api-types.generated";
 import { apiRequest, inFolder, jsonBody, pathFor, queryString } from "./apiTransport";
-import type { GitActionResult, GitBranches, GitHistory, GitRequestState, WorkspaceFileChange, WorkspaceFileDiffPayload } from "./types";
+import type { CommitText, GitActionResult, GitBranches, GitHistory, GitRequestState, GitWorktree, WorkspaceFileChange, WorkspaceFileDiffPayload } from "./types";
 
 export async function fetchGitHistory(folder: string | null): Promise<GitHistory> {
   return apiRequest("GET /api/git/history", `/api/git/history${inFolder("GET /api/git/history", folder)}`);
@@ -20,10 +20,11 @@ export async function fetchCommitDiff(folder: string | null, commitId: string, p
   );
 }
 
-export async function commitFiles(folder: string | null, paths: string[], message: string): Promise<GitActionResult> {
+/** With a branch, the commit starts it. */
+export async function commitFiles(folder: string | null, payload: ApiJsonBody<"POST /api/git/commit">): Promise<GitActionResult> {
   return apiRequest("POST /api/git/commit", `/api/git/commit${inFolder("POST /api/git/commit", folder)}`, {
     method: "POST",
-    body: jsonBody("POST /api/git/commit", { paths, message }),
+    body: jsonBody("POST /api/git/commit", payload),
   });
 }
 
@@ -47,12 +48,16 @@ export async function startGitRepository(folder: string | null): Promise<GitActi
   return apiRequest("POST /api/git/init", `/api/git/init${inFolder("POST /api/git/init", folder)}`, { method: "POST" });
 }
 
-export async function writeCommitMessage(folder: string | null, payload: ApiJsonBody<"POST /api/git/message">): Promise<string> {
-  const { text } = await apiRequest("POST /api/git/message", `/api/git/message${inFolder("POST /api/git/message", folder)}`, {
+export async function writeCommitMessage(folder: string | null, payload: ApiJsonBody<"POST /api/git/message">): Promise<CommitText> {
+  return apiRequest("POST /api/git/message", `/api/git/message${inFolder("POST /api/git/message", folder)}`, {
     method: "POST",
     body: jsonBody("POST /api/git/message", payload),
   });
-  return text;
+}
+
+/** Worktrees of this workspace that a new session can go on in. */
+export async function fetchGitWorktrees(): Promise<GitWorktree[]> {
+  return (await apiRequest("GET /api/git/worktrees", "/api/git/worktrees")).worktrees;
 }
 
 export async function fetchGitBranches(folder: string | null): Promise<GitBranches> {

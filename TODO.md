@@ -81,3 +81,14 @@
 - [x] Close idle chats before deleting, keep working ones; tests pass.
 - [x] Python checks, quality gates and all Python tests pass.
 - [x] Live check: delete a used session and its worktree, refuse a working one.
+
+## Worktrees without a branch, clearer picker
+
+- [x] Read the commit, branch and picker code; decide the design.
+- [x] Server: a new worktree has no branch and starts from any branch; existing worktrees are listed; tests pass.
+- [x] Server: the first commit creates a branch with a suggested name; tests pass.
+- [x] Web: one list for project folder, new and existing worktrees; "from branch" button; tests pass.
+- [x] Web: branch name in the commit box, also before push; tests pass.
+- [x] Docs, design status and memory updated; docs build passes.
+- [x] All web and Python checks, quality gates and the bundle build pass.
+- [x] Live check of the whole flow in light, dark and 390 px, with real messages. Fixed: undo lost the suggested branch name.

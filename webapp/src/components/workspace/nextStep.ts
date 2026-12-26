@@ -16,6 +16,8 @@ export type StepSource = {
   /** The agent is still changing files. */
   paused: boolean;
   onAskAgent: (text: string) => void;
+  /** Puts the commits that no server has on a new branch. */
+  onMoveCommits: () => void;
 };
 
 type Command = NonNullable<GitHistory["commands"]>[number];
@@ -79,14 +81,15 @@ function serverStep(source: StepSource): NextStep | null {
   if (sync?.behind) {
     return { label: `Get ${plural(sync.behind, "new commit")}`, disabled: paused, run: () => void actions.getCommits("server") };
   }
-  if (!sync?.remote && sync?.project_missing) {
+  if (!sync?.remote && sync?.project_missing && (sync.branch || sync.loose)) {
     return { label: `Add ${plural(sync.project_missing, "commit")} to ${sync.project_branch}`, disabled: paused, run: () => void actions.bringIn() };
   }
+  if (sync?.loose) return { label: "Name the branch", run: source.onMoveCommits };
   if (sync?.remote && sync.ahead) {
     return ownStep(source, "push") ?? { label: `Push ${plural(sync.ahead, "commit")}`, run: () => void actions.push() };
   }
   if (request.request) return requestStep(source, request.request);
-  if (sync?.main_ahead && sync.branch !== sync.main) {
+  if (sync?.main_ahead && sync.branch && sync.branch !== sync.main) {
     const own = ownStep(source, "request");
     if (own) return own;
     if (request.canOpen) return { label: "Open a pull request", run: () => request.form.setOpen(true) };

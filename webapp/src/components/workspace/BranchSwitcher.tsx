@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckIcon, CloudIcon, GitBranchIcon, GitCommitHorizontalIcon, PlusIcon, SearchIcon } from "lucide-react";
-import { useId, useState, type KeyboardEvent } from "react";
+import { CheckIcon, CloudIcon, GitBranchIcon, GitCommitHorizontalIcon, PlusIcon } from "lucide-react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -9,9 +9,9 @@ import { createBranch, deleteMergedBranches, fetchGitBranches, moveToBranch, swi
 import type { GitActionResult, GitBranch, GitError, GitHistory } from "../../types";
 import type { useSessionWorkspace } from "../session/useSessionWorkspace";
 import { Button } from "../ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { StatusLineItem } from "../ui/status-line";
+import { PickList, PickText } from "./PickList";
 import { branchChoices, branchName, nameFromTitle, type BranchChoice } from "./branchChoices";
 import { BRANCHES_KEY, useBranchSwitcher, type SwitcherPlace } from "./switcherPlace";
 import { splitPath } from "./fileTree";
@@ -19,8 +19,6 @@ import { plural } from "./labels";
 import { BRANCHES, useGitWork } from "./useGitWork";
 
 type Workspace = Pick<ReturnType<typeof useSessionWorkspace>, "workspaceQueryKey" | "tree">;
-
-const ROW = "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left data-picked:bg-hover [&_svg]:size-3.5 [&_svg]:shrink-0";
 
 /** Commits on their way in either direction. */
 function Distance({ ahead, behind }: { ahead: number; behind: number }) {
@@ -37,10 +35,7 @@ function BranchText({ branch }: { branch: GitBranch }) {
   const detail = branch.session_id ? "Open in another session" : branch.in_project ? "Open in the project folder" : branch.folder ? `Open in ${branch.folder}` : `${branch.title}, ${timeAgo(branch.date)}`;
   return (
     <>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{branch.name}</span>
-        <span className="block truncate text-xs text-muted-foreground" title={detail}>{detail}</span>
-      </span>
+      <PickText title={branch.name} detail={detail} />
       <span className="flex shrink-0 items-center gap-2 text-xs">
         {branch.waiting ? <span className="text-(--color-warning)">files waiting</span> : null}
         {branch.remote ? <span className="text-muted-foreground">{branch.remote}</span> : null}
@@ -50,35 +45,15 @@ function BranchText({ branch }: { branch: GitBranch }) {
   );
 }
 
-function ChoiceRow({ choice, id, picked, onPoint, onChoose }: {
-  choice: BranchChoice;
-  id: string;
-  picked: boolean;
-  onPoint: () => void;
-  onChoose: () => void;
-}) {
+function ChoiceText({ choice }: { choice: BranchChoice }) {
   const Icon = choice.kind !== "go" ? PlusIcon : choice.branch.current ? CheckIcon : choice.branch.remote ? CloudIcon : GitBranchIcon;
   return (
-    <li
-      id={id}
-      role="option"
-      aria-selected={picked}
-      data-picked={picked || undefined}
-      className={cn(ROW, choice.kind === "go" && choice.branch.folder && !choice.branch.session_id && "opacity-60")}
-      ref={picked ? (row) => row?.scrollIntoView?.({ block: "nearest" }) : undefined}
-      onPointerMove={onPoint}
-      onClick={onChoose}
-    >
+    <>
       <Icon aria-hidden="true" className={cn(choice.kind === "go" && !choice.branch.current && "text-muted-foreground")} />
-      {choice.kind === "go" ? <BranchText branch={choice.branch} /> : (
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">Create {choice.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {choice.kind === "move" ? "Takes your commits with it" : `From ${choice.from}`}
-          </span>
-        </span>
-      )}
-    </li>
+      {choice.kind === "go"
+        ? <BranchText branch={choice.branch} />
+        : <PickText title={`Create ${choice.name}`} detail={choice.kind === "move" ? "Takes your commits with it" : `From ${choice.from}`} />}
+    </>
   );
 }
 
@@ -120,13 +95,11 @@ function BranchList({ workspace, history, moving, onDone }: {
   moving: boolean;
   onDone: () => void;
 }) {
-  const id = useId();
   const { workspaceQueryKey, tree } = workspace;
   const current = tree?.git_branch ?? null;
   const { run, running } = useGitWork(workspace, false);
   const navigate = useNavigate();
   const [query, setQuery] = useState(() => (moving ? nameFromTitle(ownTitle(history)) : ""));
-  const [picked, setPicked] = useState(0);
   const [question, setQuestion] = useState<Question | null>(null);
   const [error, setError] = useState<GitError | null>(null);
   const { data, error: loadError } = useQuery({
@@ -153,10 +126,11 @@ function BranchList({ workspace, history, moving, onDone }: {
     }
   }
 
-  function choose(choice: BranchChoice | undefined) {
-    if (!choice) return;
+  function choose(choice: BranchChoice) {
     if (choice.kind === "move") {
-      void act(() => moveToBranch(workspaceQueryKey, choice.name));
+      const { name } = choice;
+      // Commits that are on no branch have none to be taken off.
+      void act(() => (current === null ? createBranch(workspaceQueryKey, name, "here") : moveToBranch(workspaceQueryKey, name)));
     } else if (choice.kind === "create") {
       const { name, start, from } = choice;
       void act(() => createBranch(workspaceQueryKey, name, start), { target: from, leave: () => createBranch(workspaceQueryKey, name, start, true) });
@@ -169,14 +143,6 @@ function BranchList({ workspace, history, moving, onDone }: {
       const { name } = choice.branch;
       void act(() => switchBranch(workspaceQueryKey, name), { target: name, leave: () => switchBranch(workspaceQueryKey, name, true) });
     }
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
-    if (step && choices.length) setPicked((picked + step + choices.length) % choices.length);
-    else if (event.key === "Enter" && !event.nativeEvent.isComposing) choose(choices[picked]);
-    else return;
-    event.preventDefault();
   }
 
   if (question) {
@@ -193,38 +159,18 @@ function BranchList({ workspace, history, moving, onDone }: {
   }
   return (
     <>
-      <InputGroup>
-        <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput
-          autoFocus
-          role="combobox"
-          aria-label={moving ? "Name of the new branch" : "Find or create a branch"}
-          aria-expanded="true"
-          aria-controls={`${id}-list`}
-          aria-activedescendant={choices.length ? `${id}-${picked}` : undefined}
-          placeholder={moving ? "Name of the new branch" : "Find or create a branch"}
-          autoComplete="off"
-          spellCheck={false}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPicked(0);
-          }}
-          onKeyDown={onKeyDown}
-        />
-      </InputGroup>
-      <ul id={`${id}-list`} role="listbox" aria-label="Branches" aria-busy={running} className={cn("-mx-1 max-h-80 overflow-y-auto", running && "opacity-60")}>
-        {choices.map((choice, index) => (
-          <ChoiceRow
-            key={choice.key}
-            id={`${id}-${index}`}
-            choice={choice}
-            picked={index === picked}
-            onPoint={() => setPicked(index)}
-            onChoose={() => choose(choice)}
-          />
-        ))}
-      </ul>
+      <PickList
+        label={moving ? "Name of the new branch" : "Find or create a branch"}
+        listLabel="Branches"
+        query={query}
+        onQuery={setQuery}
+        items={choices}
+        busy={running}
+        isFaint={(choice) => choice.kind === "go" && Boolean(choice.branch.folder) && !choice.branch.session_id}
+        onPick={choose}
+      >
+        {(choice) => <ChoiceText choice={choice} />}
+      </PickList>
       {error || loadError ? (
         <div role="alert" className="text-xs">
           <p className="text-destructive">{error?.message ?? loadError?.message}</p>
@@ -248,8 +194,9 @@ export function BranchSwitcher({ workspace, place }: { workspace: Workspace; pla
   const { history } = useGitWork(workspace, false);
   const branch = tree?.git_branch;
   if (!tree?.git_repository) return null;
-  const name = branch ?? (tree.git_detached_head ? `Detached at ${tree.git_detached_head.slice(0, 7)}` : null);
-  if (name === null) return null;
+  if (!branch && !tree.git_detached_head) return null;
+  const name = branch ?? "No branch";
+  const where = branch ?? `No branch, at ${tree.git_detached_head?.slice(0, 7)}`;
   const Icon = branch ? GitBranchIcon : GitCommitHorizontalIcon;
   return (
     <Popover open={openPlace === place} onOpenChange={(next) => (next ? open(place) : close())}>
@@ -257,7 +204,7 @@ export function BranchSwitcher({ workspace, place }: { workspace: Workspace; pla
         <StatusLineItem
           aria-label={branch ? `Branch ${name}` : name}
           aria-keyshortcuts={BRANCHES_KEY.keys}
-          title={`${name}\nBranches (${BRANCHES_KEY.hint})`}
+          title={`${where}\nBranches (${BRANCHES_KEY.hint})`}
           className="max-w-full shrink"
         >
           <Icon aria-hidden="true" />

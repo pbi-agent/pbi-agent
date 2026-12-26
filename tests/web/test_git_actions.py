@@ -280,3 +280,41 @@ def test_risky_new_files_are_marked(repo: Path) -> None:
         "server.key": "secret",
         "notes.txt": None,
     }
+
+
+def test_a_commit_can_start_its_branch(repo: Path) -> None:
+    git(repo, "switch", "-q", "--detach")
+    before = git(repo, "rev-parse", "HEAD")
+    # Hooks that read the name of the branch see the new one.
+    hook = 'test "$(git branch --show-current)" = "fix/a" || exit 1'
+    add_hook(repo / ".git", "pre-commit", hook)
+    (repo / "a.txt").write_text("two\n")
+    git(repo, "add", "a.txt")
+    (repo / "b.txt").write_text("two\n")
+
+    with pytest.raises(GitActionError, match="cannot be the name"):
+        commit_files(repo, ["a.txt"], "Fix a", branch="no good")
+    with pytest.raises(GitActionError, match="main already"):
+        commit_files(repo, ["a.txt"], "Fix a", branch="main")
+    # Nothing is left of a branch whose first commit was refused.
+    with pytest.raises(GitActionError, match="pre-commit hook"):
+        commit_files(repo, ["a.txt"], "Fix a", branch="fix/b")
+    assert git(repo, "branch", "--show-current") == ""
+    assert git(repo, "branch", "--list", "fix/*") == ""
+
+    commit_files(repo, ["a.txt"], "Fix a", branch="fix/a")
+    assert git(repo, "branch", "--show-current").strip() == "fix/a"
+    assert git(repo, "rev-parse", "main") == before
+    assert statuses(repo) == {"b.txt": "M"}
+
+    # Undo also takes the branch away.
+    assert undo_last_action(repo).branch == "fix/a"
+    assert git(repo, "branch", "--show-current") == ""
+    assert git(repo, "rev-parse", "HEAD") == before
+    assert git(repo, "branch", "--list", "fix/*") == ""
+    assert statuses(repo) == {"a.txt": "M", "b.txt": "M"}
+
+    git(repo, "switch", "-q", "main")
+    commit_files(repo, ["a.txt"], "Fix a", branch="fix/a")
+    undo_last_action(repo)
+    assert git(repo, "branch", "--show-current").strip() == "main"

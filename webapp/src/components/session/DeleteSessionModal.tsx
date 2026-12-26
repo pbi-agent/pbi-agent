@@ -19,6 +19,7 @@ function WorktreeNote({ session, discard, onDiscard }: { session: SessionRecord;
   if (error) return <p className="mt-2">Its worktree stays if it has files that are not committed.</p>;
   if (!worktree) return <p className="mt-2">Other sessions use its worktree, so that stays.</p>;
   if (!worktree.exists) return null;
+  if (worktree.loose_commits) return <p className="mt-2">Its worktree has {plural(worktree.loose_commits, "commit")} on no branch, so it stays.</p>;
   if (!worktree.changed_files) return <p className="mt-2">Its worktree is deleted too. No commit is lost.</p>;
   const files = plural(worktree.changed_files, "changed file");
   return (

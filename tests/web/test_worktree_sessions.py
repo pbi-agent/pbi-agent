@@ -46,64 +46,61 @@ def client(repo: Path) -> Iterator[TestClient]:
         yield client
 
 
-def _chat(client: TestClient, **worktree: str) -> dict[str, Any]:
-    created = client.post("/api/sessions", json={"worktree": worktree})
+def _chat(client: TestClient, title: str = "", **worktree: str) -> dict[str, Any]:
+    created = client.post("/api/sessions", json={"title": title, "worktree": worktree})
     assert created.status_code == 200, created.text
     return created.json()["session"]
 
 
-def test_a_worktree_is_named_after_the_first_message(repo: Path) -> None:
-    git(repo, "branch", "fix-the-login")
+def _name_branch(folder: Path, name: str) -> Path:
+    git(folder, "switch", "-qc", name)
+    return folder
+
+
+def test_a_worktree_starts_without_a_branch(repo: Path) -> None:
     (repo / "a.txt").write_text("still here\n")
-    folder = add_worktree(repo, hint="Fix the Lögin: page redirects to /home forever")
-    assert git(folder, "branch", "--show-current").strip() == (
-        "fix-the-login-page-redirects-to-home"
-    )
+    folder = add_worktree(repo)
+    assert git(folder, "branch", "--show-current") == ""
     assert folder.is_relative_to(worktrees.WORKTREES_ROOT.resolve())
+    assert folder.name.startswith("work-") and add_worktree(repo) != folder
     # Work that is not committed stays where it is.
     assert (folder / "a.txt").read_text() == "one\n"
-    names = [
-        git(add_worktree(repo, hint=hint), "branch", "--show-current").strip()
-        for hint in ("Fix the login", "修复登录", "")
-    ]
-    assert names == ["fix-the-login-2", "chat", "chat-2"]
+    assert git(repo, "branch", "--format=%(refname:short)").split() == ["main"]
 
 
-def test_start_from_the_main_branch_or_an_existing_one(
-    repo: Path, tmp_path: Path
-) -> None:
+def test_a_worktree_starts_from_any_branch(repo: Path, tmp_path: Path) -> None:
     git(repo, "switch", "-qc", "feat/x")
     commit(repo, "More", b_txt="b\n")
-    assert not (add_worktree(repo, branch="new", start="main") / "b.txt").exists()
-    assert (add_worktree(repo, branch="also", start="here") / "b.txt").exists()
-    git(repo, "branch", "waiting")
-    waiting = add_worktree(repo, branch="waiting")
-    # Asking for it again opens the same folder.
-    assert add_worktree(repo, branch="waiting") == waiting
-    with pytest.raises(GitActionError, match="feat/x is open in"):
-        add_worktree(repo, branch="feat/x")
-    with pytest.raises(GitActionError, match="cannot be the name"):
-        add_worktree(repo, branch="no good")
+    assert (add_worktree(repo) / "b.txt").exists()
+    assert not (add_worktree(repo, base="main") / "b.txt").exists()
+    # A branch that is open elsewhere is no obstacle, since only its commit is used.
+    assert (add_worktree(repo, base="feat/x") / "b.txt").exists()
+    with pytest.raises(GitActionError, match="no branch other"):
+        add_worktree(repo, base="other")
 
     git(tmp_path, "clone", "-q", "--bare", str(repo), "hub.git")
+    git(tmp_path, "clone", "-q", str(tmp_path / "hub.git"), "other")
+    git(tmp_path / "other", "switch", "-q", "main")
+    commit(tmp_path / "other", "Newer", new_txt="new\n")
+    git(tmp_path / "other", "push", "-q", "origin", "main", "main:theirs")
+    git(tmp_path / "hub.git", "symbolic-ref", "HEAD", "refs/heads/main")
     git(repo, "remote", "add", "origin", str(tmp_path / "hub.git"))
-    git(tmp_path / "hub.git", "branch", "theirs", "feat/x")
     git(repo, "fetch", "-q", "origin")
-    theirs = add_worktree(repo, branch="theirs")
-    assert git(theirs, "rev-parse", "--abbrev-ref", "@{u}").strip() == "origin/theirs"
+    for base in ("theirs", "main"):
+        assert (add_worktree(repo, base=base) / "new.txt").exists()
 
 
 def test_a_workspace_inside_of_a_repository(repo: Path) -> None:
     app = repo / "app"
     app.mkdir()
-    with_nothing_committed = add_worktree(app, branch="empty")
+    with_nothing_committed = add_worktree(app)
     assert with_nothing_committed.name == "app" and with_nothing_committed.is_dir()
     assert worktrees.project_folder(with_nothing_committed) == app.resolve()
     assert remove_worktree(app, with_nothing_committed)
 
 
 def test_removing_never_loses_work(repo: Path) -> None:
-    folder = add_worktree(repo, branch="work")
+    folder = _name_branch(add_worktree(repo), "work")
     (folder / "new.txt").write_text("not committed\n")
     assert worktree_state(folder).changed_files == 1
     assert remove_worktree(repo, folder) is False and folder.is_dir()
@@ -112,14 +109,14 @@ def test_removing_never_loses_work(repo: Path) -> None:
     assert remove_worktree(repo, folder) is True and not folder.exists()
     assert "Own commit" in git(repo, "log", "--format=%s", "work")
 
-    empty = add_worktree(repo, branch="nothing")
+    empty = _name_branch(add_worktree(repo), "nothing")
     (empty / "new.txt").write_text("not committed\n")
     assert remove_worktree(repo, empty, discard_files=True) is True
     assert "nothing" not in git(repo, "branch")
 
-    detached = add_worktree(repo, branch="loose")
-    git(detached, "switch", "-q", "--detach")
+    detached = add_worktree(repo)
     commit(detached, "Only here", c_txt="c\n")
+    assert worktree_state(detached).loose_commits == 1
     assert remove_worktree(repo, detached, discard_files=True) is False
     # Nothing outside of the folder for worktrees is ever deleted.
     assert remove_worktree(repo, repo, discard_files=True) is False
@@ -141,7 +138,7 @@ def test_a_repository_without_commits_has_no_worktrees(
 def test_everything_of_a_chat_happens_in_its_worktree(
     client: TestClient, repo: Path
 ) -> None:
-    chat = _chat(client, hint="Add a page")
+    chat = _chat(client)
     folder = Path(chat["worktree_path"])
     params = {"folder": str(folder)}
     assert folder != repo and chat["directory"] == str(repo).lower()
@@ -157,7 +154,7 @@ def test_everything_of_a_chat_happens_in_its_worktree(
 
     tree = client.post("/api/files/tree/refresh", params=params).json()
     assert "page.txt" in {item["path"] for item in tree["items"]}
-    assert tree["git_branch"] == "add-a-page"
+    assert tree["git_branch"] is None and tree["git_detached_head"]
     changes = client.get("/api/files/changes", params=params).json()["files"]
     assert [item["path"] for item in changes] == ["page.txt"]
     assert client.get("/api/files/changes").json()["files"] == []
@@ -173,9 +170,10 @@ def test_everything_of_a_chat_happens_in_its_worktree(
     done = client.post(
         "/api/git/commit",
         params=params,
-        json={"paths": ["page.txt"], "message": "Add a page"},
+        json={"paths": ["page.txt"], "message": "Add a page", "branch": "feat/page"},
     )
     assert done.json()["error"] is None
+    assert git(folder, "branch", "--show-current").strip() == "feat/page"
     assert "Add a page" not in git(repo, "log", "--format=%s")
 
     with client.websocket_connect(
@@ -188,10 +186,11 @@ def test_everything_of_a_chat_happens_in_its_worktree(
 def test_commits_of_a_worktree_go_to_the_branch_of_the_project(
     client: TestClient, repo: Path
 ) -> None:
-    folder = Path(_chat(client, branch="page")["worktree_path"])
+    folder = Path(_chat(client)["worktree_path"])
     params = {"folder": str(folder)}
     commit(folder, "Add a page", page_txt="hello\n")
     sync = client.get("/api/git/history", params=params).json()["sync"]
+    assert (sync["branch"], sync["loose"]) == (None, 1)
     assert (sync["project_branch"], sync["project_missing"]) == ("main", 1)
     assert client.get("/api/git/history").json()["sync"]["project_branch"] is None
 
@@ -211,7 +210,8 @@ def test_commits_of_a_worktree_go_to_the_branch_of_the_project(
 
 
 def test_branches_tell_which_chat_has_them_open(client: TestClient, repo: Path) -> None:
-    chat = _chat(client, branch="page")
+    chat = _chat(client)
+    _name_branch(Path(chat["worktree_path"]), "page")
     here = {
         item["name"]: (item["session_id"], item["in_project"])
         for item in client.get("/api/git/branches").json()["branches"]
@@ -225,6 +225,23 @@ def test_branches_tell_which_chat_has_them_open(client: TestClient, repo: Path) 
     assert there["main"] == (None, True)
 
 
+def test_a_new_chat_can_go_on_in_a_worktree(
+    client: TestClient, repo: Path, tmp_path: Path
+) -> None:
+    first = _chat(client, title="First")
+    second = _chat(client, title="Second", base="main")
+    _name_branch(Path(first["worktree_path"]), "page")
+    Path(second["worktree_path"], "new.txt").write_text("not committed\n")
+    listed = client.get("/api/git/worktrees").json()["worktrees"]
+    assert sorted(
+        (item["title"], item["branch"], item["changed_files"]) for item in listed
+    ) == [("First", "page", 0), ("Second", None, 1)]
+    assert _chat(client, path=str(repo))["worktree_path"] is None
+    for path in (tmp_path, repo / "..", "/"):
+        refused = client.post("/api/sessions", json={"worktree": {"path": str(path)}})
+        assert refused.status_code == 400
+
+
 def test_only_folders_of_the_workspace_can_be_read(
     client: TestClient, repo: Path, tmp_path: Path
 ) -> None:
@@ -236,7 +253,7 @@ def test_only_folders_of_the_workspace_can_be_read(
 
 
 def test_a_deleted_folder_is_reported(client: TestClient) -> None:
-    chat = _chat(client, hint="gone")
+    chat = _chat(client)
     shutil.rmtree(chat["worktree_path"])
     read = client.get("/api/files/changes", params={"folder": chat["worktree_path"]})
     assert read.status_code == 404 and "is gone" in read.json()["detail"]
@@ -247,13 +264,18 @@ def test_a_deleted_folder_is_reported(client: TestClient) -> None:
 
 
 def test_deleting_a_chat_deletes_its_worktree(client: TestClient) -> None:
-    chat = _chat(client, hint="short")
+    chat = _chat(client)
     folder = Path(chat["worktree_path"])
     url = f"/api/sessions/{chat['session_id']}"
     state = client.get(f"{url}/worktree").json()["worktree"]
-    assert state == {"exists": True, "branch": "short", "changed_files": 0}
+    assert state == {
+        "exists": True,
+        "branch": None,
+        "changed_files": 0,
+        "loose_commits": 0,
+    }
     # A second chat in the same folder keeps it alive.
-    again = _chat(client, branch="short")
+    again = _chat(client, path=str(folder))
     assert again["worktree_path"] == str(folder)
     assert client.get(f"{url}/worktree").json()["worktree"] is None
     assert client.delete(url).status_code == 204
@@ -265,10 +287,22 @@ def test_deleting_a_chat_deletes_its_worktree(client: TestClient) -> None:
     client.delete(url, params={"discard_worktree_files": True})
     assert not folder.exists()
 
-    kept = _chat(client, hint="kept")
-    Path(kept["worktree_path"], "new.txt").write_text("not committed\n")
+    kept = _chat(client, title="Kept")
+    path = kept["worktree_path"]
+    Path(path, "new.txt").write_text("not committed\n")
     client.delete(f"/api/sessions/{kept['session_id']}")
-    assert Path(kept["worktree_path"], "new.txt").exists()
+    assert Path(path, "new.txt").exists()
+    # What was kept can be opened again.
+    assert client.get("/api/git/worktrees").json()["worktrees"] == [
+        {
+            "path": path,
+            "title": "",
+            "session_id": None,
+            "branch": None,
+            "changed_files": 1,
+        }
+    ]
+    assert _chat(client, path=path)["worktree_path"] == path
 
 
 def test_an_agent_only_blocks_its_own_folder(repo: Path) -> None:
@@ -277,7 +311,7 @@ def test_an_agent_only_blocks_its_own_folder(repo: Path) -> None:
     )
     manager.start()
     try:
-        folder = manager.add_session_worktree(branch="a", hint="", start="here")
+        folder = manager.add_session_worktree()
         chat = manager.create_session_record(worktree=folder)
         live = manager.create_live_session(session_id=chat["session_id"])
         state = manager._live_sessions[live["live_session_id"]]
@@ -311,7 +345,7 @@ def test_hooks_reviewed_in_the_project_run_in_its_worktrees(
     handler = {"type": "command", "command": "true"}
     config.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [handler]}]}}))
     commit(repo, "Hooks")
-    folder = add_worktree(repo, branch="hooks")
+    folder = add_worktree(repo)
     store = HookTrustStore(tmp_path / "hooks_state.json")
     settings = Settings()
 

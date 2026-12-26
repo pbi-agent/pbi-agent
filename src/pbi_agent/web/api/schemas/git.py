@@ -27,6 +27,8 @@ class GitUndoModel(BaseModel):
     kind: Literal["commit", "take_back", "discard", "update"]
     title: str
     message: str
+    # The branch that goes away together with the commit that started it.
+    branch: str | None = None
 
 
 class GitSyncModel(BaseModel):
@@ -39,6 +41,21 @@ class GitSyncModel(BaseModel):
     main_ahead: int = 0
     project_branch: str | None = None
     project_missing: int = 0
+    # Without a branch: commits that no branch has.
+    loose: int = 0
+
+
+class GitWorktreeModel(BaseModel):
+    path: str
+    # Title of the latest session there. Empty if it was deleted.
+    title: str
+    session_id: str | None
+    branch: str | None
+    changed_files: int
+
+
+class GitWorktreesResponse(BaseModel):
+    worktrees: list[GitWorktreeModel]
 
 
 class GitBranchModel(BaseModel):
@@ -87,6 +104,10 @@ class GitHistoryResponse(BaseModel):
 class GitCommitRequest(BaseModel):
     paths: GitPaths
     message: Annotated[str, StringConstraints(max_length=20_000)]
+    # Starts a new branch with this commit.
+    branch: Annotated[str, StringConstraints(strip_whitespace=True)] = Field(
+        default="", max_length=250
+    )
 
 
 class GitDiscardRequest(BaseModel):
@@ -155,6 +176,8 @@ class GitMessageRequest(BaseModel):
 
 class GitMessageResponse(BaseModel):
     text: str
+    # A name for a branch, when the work is not on one yet.
+    branch: str | None = None
     session: SessionRecordModel | None = None
 
 

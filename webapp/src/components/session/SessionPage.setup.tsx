@@ -329,6 +329,8 @@ vi.mock("../../api", async (importOriginal) => {
     fetchSessionDetail: vi.fn(),
     fetchSessions: vi.fn(),
     switchWorkspace: vi.fn(),
+    fetchGitBranches: vi.fn(),
+    fetchGitWorktrees: vi.fn(() => Promise.resolve([])),
     fetchGitHistory: vi.fn(() => Promise.resolve({
       is_repository: true, has_server: false, commits: [], pending: null, undo: null, can_take_back: false, writes_messages: false,
       sync: { branch: null, remote: null, ahead: 0, behind: 0, main: null, main_behind: 0 },

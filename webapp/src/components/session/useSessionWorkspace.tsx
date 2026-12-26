@@ -65,15 +65,18 @@ export function useSessionWorkspace(
   workspaceRoot: string | undefined, workspaceKey: string | undefined,
   { view, showFile }: ReturnType<typeof useSessionPanels>,
   { routeSessionId, loadedSessionRecord, sessionDetailError, sessionState }: SessionRoute,
+  /** The worktree that a session which has not started yet is going to work in. */
+  chosenFolder: string | null = null,
 ) {
   const client = useQueryClient();
   // These views show what is on disk right now.
   const watching = view === "files" || view === "changes";
-  const worktree = routeSessionId ? loadedSessionRecord?.worktree_path ?? null : null;
+  const worktree = routeSessionId ? loadedSessionRecord?.worktree_path ?? null : chosenFolder;
   // Until the session is known, its files could be those of another folder.
   const known = !routeSessionId || loadedSessionRecord !== null || sessionDetailError !== null;
   /** Where this session works. It names the folder in requests, and in the keys of what they return. */
-  const workspaceQueryKey = worktree ?? workspaceKey ?? workspaceRoot ?? null;
+  const projectKey = workspaceKey ?? workspaceRoot ?? null;
+  const workspaceQueryKey = worktree ?? projectKey;
   const root = worktree ?? workspaceRoot;
   const workspaceFileTreeKey = useMemo(
     () => workspaceFileTreeQueryKey(workspaceQueryKey),
@@ -105,7 +108,7 @@ export function useSessionWorkspace(
   const changes = useWorkspaceChanges(known ? workspaceFileTreeSummaryQuery.data?.items : undefined);
   const tree = workspaceFileTreeSummaryQuery.isError || !known ? undefined : workspaceFileTreeSummaryQuery.data;
   return {
-    ...changes, workspaceQueryKey, root, worktree, openWorkspaceFileLink, tree,
+    ...changes, workspaceQueryKey, projectKey, root, worktree, openWorkspaceFileLink, tree,
     indexGeneration: workspaceFileTreeSummaryQuery.data?.index_generation ?? null,
     indexRevision: workspaceFileTreeSummaryQuery.data?.index_revision ?? null,
     treeUpdatedAt: workspaceFileTreeSummaryQuery.dataUpdatedAt,

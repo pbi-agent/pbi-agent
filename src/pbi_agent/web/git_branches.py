@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -225,6 +226,70 @@ def create_branch(
             ["--no-track", "-c", name, *source],
             leave_files=leave_files,
         )
+
+
+@contextmanager
+def new_branch(repository: Repository, name: str) -> Iterator[None]:
+    """Start a branch at this commit for what follows. If that fails, it goes again.
+
+    Files, the staging area and hooks are not involved.
+    """
+    check_new_name(repository, name)
+    previous, head = repository.branch(), repository.head()
+    if head is None:
+        raise GitActionError("A new branch needs a commit to start from.")
+    repository.git("branch", "--no-track", name, head)
+    repository.git("symbolic-ref", "HEAD", _HEADS + name)
+    try:
+        yield
+    except BaseException:
+        drop_new_branch(repository, name, previous, head)
+        raise
+
+
+def drop_new_branch(
+    repository: Repository, name: str, previous: str | None, head: str
+) -> None:
+    """Go back to where a branch was started, and delete it."""
+    if previous is None:
+        repository.git("update-ref", "--no-deref", "HEAD", head)
+    else:
+        repository.git("symbolic-ref", "HEAD", _HEADS + previous)
+    repository.git("branch", "-D", "--", name)
+
+
+def loose_commits(repository: Repository) -> int:
+    """Count commits that are on no branch, so only this folder keeps them."""
+    if repository.branch() is not None or repository.head() is None:
+        return 0
+    return repository.count("HEAD", "--not", "--branches", "--remotes")
+
+
+def free_name(repository: Repository, wanted: str) -> str | None:
+    """Return a name for a new branch like ``wanted``, if git accepts it."""
+    checked = run_git(repository.top, "check-ref-format", "--branch", wanted)
+    if checked.returncode != 0 or _decode(checked.stdout) != wanted or wanted == "@":
+        return None
+    name = wanted
+    number = 2
+    # Also finds branches such as <name>/more, which cannot exist beside <name>.
+    while repository.git("for-each-ref", "--count=1", _HEADS + name) or (
+        remote_reference(repository, name)
+    ):
+        name = f"{wanted}-{number}"
+        number += 1
+    return name
+
+
+def latest_names(repository: Repository, limit: int) -> list[str]:
+    """Return the names of branches in use, latest first, without the main branch."""
+    names: dict[str, None] = {}
+    for item in _references(repository, _HEADS):
+        names[item.name] = None
+    for item in _references(repository, _REMOTES):
+        names[item.name.partition("/")[2]] = None
+    names.pop(main_branch(repository) or "", None)
+    return list(names)[:limit]
 
 
 def move_to_branch(root: Path, name: str) -> None:

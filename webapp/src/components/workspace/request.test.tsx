@@ -48,7 +48,7 @@ function show(state: Partial<GitRequestState>, { sync, ...history }: Omit<Partia
   return renderInPanel(
     <ChangesView
       workspace={{
-        workspaceQueryKey: FOLDER, tree, changedFiles: [], todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
+        workspaceQueryKey: FOLDER, projectKey: FOLDER, tree, changedFiles: [], todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
         indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
       }}
       reveal={null}

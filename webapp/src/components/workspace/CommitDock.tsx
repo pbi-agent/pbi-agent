@@ -1,4 +1,4 @@
-import { DownloadIcon, EllipsisIcon, ExternalLinkIcon, FolderInputIcon, GitPullRequestIcon, HistoryIcon, SparklesIcon, SquareSlashIcon, Undo2Icon, UploadIcon } from "lucide-react";
+import { DownloadIcon, EllipsisIcon, ExternalLinkIcon, FolderInputIcon, GitBranchIcon, GitPullRequestIcon, HistoryIcon, SparklesIcon, SquareSlashIcon, Undo2Icon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { GitHistory } from "../../types";
@@ -7,7 +7,7 @@ import { Button } from "../ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "../ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from "../ui/input-group";
 import { Kbd } from "../ui/kbd";
 import { PulseGrid } from "../ui/pulse-grid";
 import { Reveal } from "../ui/reveal";
@@ -25,11 +25,28 @@ const LONG_TITLE = 72;
 type DockProps = StepSource & {
   onShowCommits: () => void;
   onOpenTerminal: () => void;
-  /** Puts the commits that no server has on a new branch. */
-  onMoveCommits: () => void;
   /** The branch, when nothing else on screen shows it. */
   branch: ReactNode;
 };
+
+/** The first commit of work that is on no branch yet names the branch. */
+function BranchField({ draft, disabled }: { draft: CommitDraft; disabled: boolean }) {
+  return (
+    <InputGroup>
+      <InputGroupAddon><GitBranchIcon aria-hidden="true" /></InputGroupAddon>
+      <InputGroupInput
+        aria-label="New branch"
+        placeholder="Stay without a branch"
+        autoComplete="off"
+        spellCheck={false}
+        disabled={disabled}
+        value={draft.typedBranch ?? draft.branch}
+        onChange={(event) => draft.typeBranch(event.target.value)}
+      />
+      {draft.branch ? <InputGroupAddon align="inline-end"><span className="text-xs font-normal">new branch</span></InputGroupAddon> : null}
+    </InputGroup>
+  );
+}
 
 function MessageField({ draft, disabled }: { draft: CommitDraft; disabled: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -230,9 +247,11 @@ function summary({ draft, actions, history, total }: DockProps): string {
   if (actions.notice) return actions.notice;
   if (history?.pending) return `A ${history.pending} is not finished`;
   const out = total - draft.chosen.length;
+  const loose = history?.sync.loose;
   if (total) return out ? `${plural(draft.chosen.length, "file")}, ${out} left out` : plural(total, "file");
+  if (loose) return `${plural(loose, "commit")} on no branch yet`;
   if (!history?.commits.length) return "Nothing to commit yet";
-  return history.sync.remote && !history.sync.ahead ? `Everything is on ${history.sync.remote}` : "Everything is committed";
+  return history.sync.remote && history.sync.branch && !history.sync.ahead ? `Everything is on ${history.sync.remote}` : "Everything is committed";
 }
 
 /** Runs the next step from any place in the panel, also while typing the message. */
@@ -319,7 +338,7 @@ export function CommitDock(props: DockProps) {
   const open = draft.open && draft.chosen.length > 0 && !request.form.open;
   const step = nextStep(props);
   const news = actions.doing ?? actions.notice;
-  const canPush = open && Boolean(history?.sync.remote && history.sync.branch);
+  const canPush = open && Boolean(history?.sync.remote && (history.sync.branch || draft.branch));
   useStepKey((all) => {
     if (all && canPush && !step?.disabled) void actions.commit(true);
     else if (step && !step.disabled) step.run();
@@ -328,7 +347,7 @@ export function CommitDock(props: DockProps) {
     <section data-slot="commit-dock" aria-label="Commit" className="shrink-0 border-t bg-sidebar p-1.5">
       {actions.problem ? <Problem {...props} problem={actions.problem} /> : null}
       <RequestDock work={request} running={actions.running} />
-      <Reveal open={open} from="end"><div className="pb-1.5"><MessageField draft={draft} disabled={actions.running} /></div></Reveal>
+      <Reveal open={open} from="end"><div className="flex flex-col gap-1.5 pb-1.5">{draft.needsBranch ? <BranchField draft={draft} disabled={actions.running} /> : null}<MessageField draft={draft} disabled={actions.running} /></div></Reveal>
       <div className="flex min-h-8 items-center gap-1 pl-2 text-xs">
         <div className="mr-auto flex min-w-0 items-center gap-1">
           {/* A phone has room for one of them: the branch, or what just happened. */}

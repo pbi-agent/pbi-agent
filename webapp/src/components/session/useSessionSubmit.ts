@@ -45,19 +45,18 @@ export function useSessionSubmit({
     return () => window.clearTimeout(timeoutId);
   }, [inputWarnings]);
 
-  const startSession = async (firstMessage: string) => {
-    const worktree = place.request(firstMessage);
+  const startSession = async () => {
+    const worktree = place.request();
     const created = await createSession({
       ...(selectedSavedProfileId ? { profile_id: selectedSavedProfileId } : {}),
       ...(worktree ? { worktree } : {}),
     });
-    place.reset();
     return { sessionId: created.session_id, folder: created.worktree_path ?? currentFolder };
   };
 
-  const ensureDraftSession = async (firstMessage: string) => {
+  const ensureDraftSession = async () => {
     const sessionId = routeSessionId ?? currentSessionId;
-    return sessionId ? { sessionId, folder: currentFolder } : startSession(firstMessage);
+    return sessionId ? { sessionId, folder: currentFolder } : startSession();
   };
 
   const uploadImagesForCurrentSession = async (images: File[], sessionId: string) => {
@@ -94,7 +93,7 @@ export function useSessionSubmit({
         if (hasAttachments) {
           throw new Error("New session commands cannot include attachments.");
         }
-        await startSession("");
+        await startSession();
         return;
       }
       if (text.startsWith("!")) {
@@ -108,7 +107,7 @@ export function useSessionSubmit({
         if (!command) {
           throw new Error("Shell command must be a non-empty string.");
         }
-        const { sessionId } = await ensureDraftSession(command);
+        const { sessionId } = await ensureDraftSession();
         if (!routeSessionId) {
           void navigate(`/sessions/${encodeURIComponent(sessionId)}`, { replace: true });
         }
@@ -120,7 +119,7 @@ export function useSessionSubmit({
         return;
       }
       // Mentioned files are looked up where the session works.
-      const { sessionId, folder } = await ensureDraftSession(text);
+      const { sessionId, folder } = await ensureDraftSession();
       const expanded = text.startsWith("/")
         ? { text, file_paths: [], image_paths: [], warnings: [] }
         : await expandSessionInput(folder, text);

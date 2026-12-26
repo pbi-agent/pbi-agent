@@ -34,7 +34,7 @@ export function NewSessionsSection({ inWorktree, onSave }: {
           <div>
             <p className="text-sm font-medium">Work in</p>
             <p className="text-xs text-muted-foreground">
-              A git worktree is a copy of the project on its own branch, so sessions do not get in each other&apos;s way.
+              A git worktree is a copy of the project with files and a branch of its own, so sessions do not get in each other&apos;s way.
             </p>
           </div>
           <Segmented

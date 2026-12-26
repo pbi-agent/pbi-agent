@@ -2,22 +2,34 @@ import { getStatusLine, makeConfigBootstrap, makeSessionRecord, renderSessionRou
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
-  createSession, expandSessionInput, fetchConfigBootstrap, fetchGitHistory, fetchSessionDetail, fetchWorkspaceFileTree,
+  createSession, expandSessionInput, fetchConfigBootstrap, fetchGitBranches, fetchGitHistory, fetchGitWorktrees, fetchSessionDetail,
+  fetchWorkspaceFileTree,
 } from "../../api";
-import type { WorkspaceFileTreePayload } from "../../types";
+import type { GitBranch, WorkspaceFileTreePayload } from "../../types";
+import { useBranchSwitcher } from "../workspace/switcherPlace";
 
 const TREE = "/trees/fix";
 
 async function useGit(extra: Partial<WorkspaceFileTreePayload> = {}) {
   const tree = await fetchWorkspaceFileTree("/workspace");
+  const items: WorkspaceFileTreePayload["items"] = [{ path: "a.ts", kind: "file", git_status: "M" }];
   vi.mocked(fetchWorkspaceFileTree).mockImplementation((folder) => Promise.resolve({
-    ...tree, git_repository: true, git_branch: folder === TREE ? "fix" : "feat", git_status_error: null, ...extra,
+    ...tree, items, git_repository: true, git_branch: folder === TREE ? "fix" : "feat", git_status_error: null, ...extra,
   }));
   vi.mocked(fetchGitHistory).mockResolvedValue({
     ...await fetchGitHistory("/workspace"),
     sync: { branch: "feat", remote: null, ahead: 0, behind: 0, main: "main", main_behind: 0 },
     worktrees: true,
   });
+  const branch = (name: string, current: boolean): GitBranch => ({
+    name, current, title: "Start", date: new Date().toISOString(), remote: null, ahead: 0, behind: 0, folder: null, waiting: false, merged: false,
+  });
+  vi.mocked(fetchGitBranches).mockResolvedValue({ main: "main", branches: [branch("feat", true), branch("main", false)] });
+  vi.mocked(fetchGitWorktrees).mockResolvedValue([
+    { path: TREE, title: "Slow login page", session_id: "s1", branch: "fix", changed_files: 3 },
+    { path: "/trees/work-3f9a", title: "", session_id: null, branch: null, changed_files: 0 },
+  ]);
+  useBranchSwitcher.getState().close();
 }
 
 describe("Where a session works", () => {
@@ -33,23 +45,53 @@ describe("Where a session works", () => {
     expect(vi.mocked(createSession).mock.calls[0]?.[0]).not.toHaveProperty("worktree");
   });
 
-  it("makes a worktree for the first message, and looks up files there", async () => {
+  it("makes a worktree from another branch, and looks up files there", async () => {
     await useGit();
     vi.mocked(createSession).mockResolvedValue(makeSessionRecord({ session_id: "fresh-session", worktree_path: TREE }));
     const user = userEvent.setup();
     renderSessionRoute("/sessions");
     await user.click(await screen.findByRole("button", { name: "Works in: Project folder" }));
-    await user.click(screen.getByRole("radio", { name: "Git worktree" }));
-    await user.type(screen.getByRole("textbox", { name: "Branch" }), "fix it");
-    await user.click(screen.getByRole("radio", { name: "main" }));
-    await user.keyboard("{Escape}");
+    expect(screen.getByRole("menuitemradio", { name: /Project folder/ })).toHaveTextContent("feat \u00b7 1 changed file");
+    expect(screen.getByRole("menuitemradio", { name: /New worktree/ })).toHaveTextContent("1 changed file stays here.");
+    await user.click(screen.getByRole("menuitemradio", { name: /New worktree/ }));
     expect(screen.getByRole("button", { name: "Works in: New worktree" })).toBeInTheDocument();
+    // The branch and the changes of the project folder are not those of the session.
+    expect(screen.queryByRole("button", { name: "Branch feat" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "1 changed file" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Starts from feat" }));
+    await screen.findByRole("option", { name: /^main/ });
+    await user.keyboard("mai{Enter}");
+    expect(await screen.findByRole("button", { name: "Starts from main" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
     await waitFor(() => expect(expandSessionInput).toHaveBeenCalledWith(TREE, expect.any(String)));
-    expect(createSession).toHaveBeenCalledWith(
-      expect.objectContaining({ worktree: { branch: "fix-it", start: "main", hint: expect.stringContaining("review") as string } }),
-      expect.anything(),
-    );
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ worktree: { base: "main" } }), expect.anything());
+  });
+
+  it("goes on in a worktree that exists, and shows what is in it", async () => {
+    await useGit();
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions");
+    await user.click(await screen.findByRole("button", { name: "Works in: Project folder" }));
+    const item = await screen.findByRole("menuitemradio", { name: /Slow login page/ });
+    expect(item).toHaveTextContent("fix \u00b7 3 changed files");
+    expect(screen.getByRole("menuitemradio", { name: /work-3f9a/ })).toHaveTextContent("No branch yet");
+    await user.click(item);
+    expect(await screen.findByRole("button", { name: "Works in: Slow login page" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Branch fix" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
+    await waitFor(() => expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ worktree: { path: TREE } }), expect.anything()));
+  });
+
+  it("tells that the worktree is being made", async () => {
+    await useGit();
+    vi.mocked(createSession).mockReturnValue(new Promise(() => undefined));
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions");
+    await screen.findByRole("button", { name: "Works in: Project folder" });
+    fireEvent.keyDown(window, { code: "KeyW", key: "W", altKey: true, shiftKey: true });
+    await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
+    expect(await screen.findByText("Creating the worktree")).toBeInTheDocument();
   });
 
   it("follows the setting, and switches with a key", async () => {

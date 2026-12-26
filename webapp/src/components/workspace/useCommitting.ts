@@ -13,9 +13,11 @@ export function useCommitting({ git, files, workspaceKey, sessionId, sessionTitl
   sessionTitle: string | null;
   agentActive: boolean;
 }) {
+  const { history } = git;
   const draft = useCommitDraft({
-    workspaceKey, sessionId, sessionTitle, files, writes: git.history?.writes_messages ?? false, paused: agentActive,
+    workspaceKey, sessionId, sessionTitle, files, writes: history?.writes_messages ?? false, paused: agentActive,
+    needsBranch: Boolean(history?.commits.length && !history.pending && history.sync.branch === null),
   });
   const actions = useCommitActions(git, draft, agentActive);
-  return { draft, actions, request: useRequest({ folder: git.folder, history: git.history, actions, sessionId }) };
+  return { draft, actions, request: useRequest({ folder: git.folder, history, actions, sessionId }) };
 }

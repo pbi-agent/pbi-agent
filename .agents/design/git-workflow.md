@@ -116,6 +116,6 @@ Each step is useful alone and works for more people than the next one.
 4. **GitLab, conflicts page.**
 5. Later, if asked for: who wrote a line.
 
-**A worktree for each session** came in between, because users asked for it. It is chosen before the first message, with a default in the settings. Everything of that session happens there. Bringing the work back is a pull request, or adding the commits to the branch of the project folder.
+**A worktree for each session** came in between, because users asked for it. It is chosen before the first message, with a default in the settings. Everything of that session happens there. The worktree starts without a branch, from any branch, and the first commit names it: Codex and opencode start without one too, and names made from the first message were poor. Bringing the work back is a pull request, or adding the commits to the branch of the project folder.
 
 Beyond git, two things still send people to an IDE: editing a file by hand and searching inside files. They are separate, and small enough to go in between.

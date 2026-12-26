@@ -17,7 +17,7 @@ import { SessionTimeline } from "./SessionTimeline";
 import { PromptSlot } from "./TimelineNavigation";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
 import { SessionActionsContext, type ReplyOptions } from "./sessionActions";
-import { useNewSessionPlace } from "./useNewSessionPlace";
+import { useNewSessionPlace, usePlaceChoice } from "./useNewSessionPlace";
 import { useSessionDisplay } from "./useSessionDisplay";
 import { useSessionMutations } from "./useSessionMutations";
 import { useSessionPanels } from "./useSessionPanels";
@@ -277,11 +277,14 @@ export function SessionPage({
     }
   }, [composerInputEnabled, sessionState?.sessionEnded]);
   useLiveSession(route);
-  const workspace = useSessionWorkspace(workspaceRoot, workspaceKey, panels, route);
+  const placeChoice = usePlaceChoice(!routeSessionId);
+  const workspace = useSessionWorkspace(workspaceRoot, workspaceKey, panels, route, placeChoice.folder);
   const views = usePanelViews(panels, workspace, isSubAgentRoute);
   useSessionNavigationShortcuts(panels, views);
   const profile = useSessionProfile(route, mutations, composerInputEnabled, supportsImageInputs);
-  const place = useNewSessionPlace(workspace, !routeSessionId, profile.worktreeByDefault);
+  const place = useNewSessionPlace(placeChoice, workspace, {
+    isNew: !routeSessionId, worktreeByDefault: profile.worktreeByDefault, creating: mutations.createSessionMutation.isPending,
+  });
   const submit = useSessionSubmit({
     folder: workspace.workspaceQueryKey,
     place,
@@ -372,6 +375,7 @@ export function SessionPage({
                 profile={profile}
                 display={display}
                 composerInputEnabled={composerInputEnabled}
+                focusComposer={focusComposer}
               />
             </div>
           </div>

@@ -10,6 +10,7 @@ const HISTORY_REFRESH_MS = 10_000;
 const HISTORY = "git-history";
 export const BRANCHES = "git-branches";
 export const REQUEST = "git-request";
+export const WORKTREES = "git-worktrees";
 
 /** The latest commits, and a way to run one git action after the other. */
 export function useGitWork({ workspaceQueryKey, tree }: Pick<ReturnType<typeof useSessionWorkspace>, "workspaceQueryKey" | "tree">, watch = true) {

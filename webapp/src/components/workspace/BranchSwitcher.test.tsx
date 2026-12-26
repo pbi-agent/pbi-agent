@@ -133,4 +133,15 @@ describe("BranchSwitcher", () => {
     await userEvent.setup().keyboard("{Enter}");
     expect(moveToBranch).toHaveBeenCalledWith(FOLDER, "keep-the-sidebar-open");
   });
+
+  it("names the branch of work that has none", async () => {
+    renderWithProviders(<BranchSwitcher place="chat" workspace={{ workspaceQueryKey: FOLDER, tree: treePayload([], { git_branch: null, git_detached_head: "8c1bd45e117f" }) }} />);
+    expect(await screen.findByRole("button", { name: "No branch" })).toHaveAttribute("title", expect.stringContaining("at 8c1bd45"));
+    await waitFor(() => expect(screen.getByTitle("2 commits only here")).toBeInTheDocument());
+    act(() => useBranchSwitcher.getState().open("chat", true));
+    await screen.findByRole("combobox", { name: "Name of the new branch" });
+    await userEvent.setup().keyboard("{Enter}");
+    expect(createBranch).toHaveBeenCalledWith(FOLDER, "keep-the-sidebar-open", "here");
+    expect(moveToBranch).not.toHaveBeenCalled();
+  });
 });
