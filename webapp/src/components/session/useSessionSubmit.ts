@@ -7,7 +7,10 @@ import {
   uploadSavedSessionFiles,
   uploadSavedSessionImages,
 } from "../../api";
+import type { CreateSessionRequest } from "../../api-types.generated";
 import { getSavedSessionKey, useSessionStore } from "../../store";
+import type { SessionRecord } from "../../types";
+import type { NewSessionPlace } from "./useNewSessionPlace";
 
 const NEW_SESSION_COMMAND = "/new";
 
@@ -17,15 +20,18 @@ function normalizeSessionCommand(value: string): string {
 
 export function useSessionSubmit({
   routeSessionId, sessionId: currentSessionId, selectedSavedProfileId,
-  interactiveMode, includeToolHistory, createSession, setStatusOpen,
+  interactiveMode, includeToolHistory, createSession, setStatusOpen, folder: currentFolder, place,
 }: {
   routeSessionId: string | undefined;
   sessionId: string | null | undefined;
   selectedSavedProfileId: string | null;
   interactiveMode: boolean;
   includeToolHistory: boolean;
-  createSession: (options: { profile_id?: string }) => Promise<{ session_id: string }>;
+  createSession: (options: CreateSessionRequest) => Promise<SessionRecord>;
   setStatusOpen: (open: boolean) => void;
+  /** Where the current session works, or a new one unless `place` says otherwise. */
+  folder: string | null;
+  place: NewSessionPlace;
 }) {
   const navigate = useWorkspaceNavigate();
   const attachLiveSession = useSessionStore((state) => state.attachLiveSession);
@@ -39,13 +45,19 @@ export function useSessionSubmit({
     return () => window.clearTimeout(timeoutId);
   }, [inputWarnings]);
 
-  const ensureDraftSession = async (): Promise<string> => {
-    const existingSessionId = routeSessionId ?? currentSessionId;
-    if (existingSessionId) return existingSessionId;
+  const startSession = async (firstMessage: string) => {
+    const worktree = place.request(firstMessage);
     const created = await createSession({
       ...(selectedSavedProfileId ? { profile_id: selectedSavedProfileId } : {}),
+      ...(worktree ? { worktree } : {}),
     });
-    return created.session_id;
+    place.reset();
+    return { sessionId: created.session_id, folder: created.worktree_path ?? currentFolder };
+  };
+
+  const ensureDraftSession = async (firstMessage: string) => {
+    const sessionId = routeSessionId ?? currentSessionId;
+    return sessionId ? { sessionId, folder: currentFolder } : startSession(firstMessage);
   };
 
   const uploadImagesForCurrentSession = async (images: File[], sessionId: string) => {
@@ -82,9 +94,7 @@ export function useSessionSubmit({
         if (hasAttachments) {
           throw new Error("New session commands cannot include attachments.");
         }
-        await createSession({
-          ...(selectedSavedProfileId ? { profile_id: selectedSavedProfileId } : {}),
-        });
+        await startSession("");
         return;
       }
       if (text.startsWith("!")) {
@@ -98,7 +108,7 @@ export function useSessionSubmit({
         if (!command) {
           throw new Error("Shell command must be a non-empty string.");
         }
-        const sessionId = await ensureDraftSession();
+        const { sessionId } = await ensureDraftSession(command);
         if (!routeSessionId) {
           void navigate(`/sessions/${encodeURIComponent(sessionId)}`, { replace: true });
         }
@@ -109,13 +119,14 @@ export function useSessionSubmit({
         });
         return;
       }
+      // Mentioned files are looked up where the session works.
+      const { sessionId, folder } = await ensureDraftSession(text);
       const expanded = text.startsWith("/")
         ? { text, file_paths: [], image_paths: [], warnings: [] }
-        : await expandSessionInput(text);
+        : await expandSessionInput(folder, text);
       if (expanded.warnings.length > 0) {
         setInputWarnings(expanded.warnings);
       }
-      const sessionId = await ensureDraftSession();
       const uploadedImageIds = await uploadImagesForCurrentSession(images, sessionId);
       const session = await sendSessionMessage(sessionId, {
         text: expanded.text,

@@ -12,6 +12,7 @@ import {
   refreshProviderAuth,
   setActiveModelProfile,
   setCommitMessages,
+  setNewSessions,
   setPromptEnhancementProfile,
   setSttProvider,
   updateComputerConfig,
@@ -222,6 +223,15 @@ export function useSettingsConfig() {
     }
   }
 
+  async function handleSetNewSessions(inWorktree: boolean): Promise<void> {
+    try {
+      await setNewSessions(inWorktree, getRevision());
+      await invalidateBoth();
+    } catch (err) {
+      wrapStale(err);
+    }
+  }
+
   async function handleSaveMaintenance(retentionDays: number): Promise<void> {
     try {
       await updateMaintenanceConfig(retentionDays, getRevision());
@@ -286,6 +296,7 @@ export function useSettingsConfig() {
     handleSetSttProvider,
     handleSetPromptEnhancementProfile,
     handleSetCommitMessages,
+    handleSetNewSessions,
     handleSaveMaintenance,
     handleSaveComputer,
     handleSaveUserProfile,

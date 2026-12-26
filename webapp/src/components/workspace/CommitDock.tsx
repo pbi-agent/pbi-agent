@@ -1,4 +1,4 @@
-import { DownloadIcon, EllipsisIcon, ExternalLinkIcon, HistoryIcon, SparklesIcon, Undo2Icon, UploadIcon } from "lucide-react";
+import { DownloadIcon, EllipsisIcon, ExternalLinkIcon, FolderInputIcon, HistoryIcon, SparklesIcon, Undo2Icon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { GitHistory } from "../../types";
@@ -80,6 +80,12 @@ function agentTask(problem: CommitProblem, history: GitHistory | undefined): { l
   if (problem.retrying || problem.reason === "auth" || problem.reason === "refused") return null;
   if (problem.reason === "conflict") {
     const files = (problem.files ?? []).join(", ");
+    if (problem.into) {
+      return {
+        label: "Let the agent settle it",
+        text: `Merge the branch ${problem.into} into ${history?.sync.branch ?? "this branch"} here, in this worktree. Both sides changed ${files}. Keep the intent of both, and tell me what you decided. Do not touch the project folder, and do not push.`,
+      };
+    }
     return {
       label: "Let the agent settle it",
       text: `Bring the new commits into ${history?.sync.branch ?? "this branch"} the way this repository does it (merge or rebase). Both sides changed ${files}. Keep the intent of both, and tell me what you decided. Do not push.`,
@@ -151,6 +157,11 @@ function MoreActions({ draft, actions, history, paused, onShowCommits }: DockPro
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="end" className="w-64">
         <ServerItems history={history} actions={actions} paused={paused} />
+        {history?.sync.project_branch ? (
+          <DropdownMenuItem disabled={!history.sync.project_missing || paused || actions.running} onSelect={() => void actions.bringIn()}>
+            <FolderInputIcon aria-hidden="true" />Add to {history.sync.project_branch} in the project folder
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onSelect={onShowCommits}><HistoryIcon aria-hidden="true" />Show commits</DropdownMenuItem>
         <DropdownMenuItem disabled={!history?.can_take_back || actions.running} onSelect={() => void actions.takeBack()}>
           <Undo2Icon aria-hidden="true" />Take back the last commit
@@ -189,6 +200,9 @@ function nextStep({ draft, actions, history, total, paused }: DockProps): NextSt
   if (files) return { label: "Commit", disabled, run: () => draft.setOpen(true) };
   if (sync?.behind) {
     return { label: `Get ${plural(sync.behind, "new commit")}`, disabled: disabled || paused, run: () => void actions.getCommits("server") };
+  }
+  if (!sync?.remote && sync?.project_missing) {
+    return { label: `Add ${plural(sync.project_missing, "commit")} to ${sync.project_branch}`, disabled: disabled || paused, run: () => void actions.bringIn() };
   }
   if (sync?.remote && sync.ahead) return { label: `Push ${plural(sync.ahead, "commit")}`, disabled, run: () => void actions.push() };
   return total ? { label: "Commit", disabled: true, run: () => undefined } : null;

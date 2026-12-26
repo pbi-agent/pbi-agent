@@ -373,7 +373,7 @@ function TodoPage({ path, query, filter, onClearFilter }: {
 function useTodoFile(path: string | null, workspaceKey: string | null) {
   const { data, isPending, isError } = useQuery({
     queryKey: workspaceFilePreviewQueryKey(workspaceKey, path),
-    queryFn: () => fetchWorkspaceFilePreview(path ?? ""),
+    queryFn: () => fetchWorkspaceFilePreview(workspaceKey, path ?? ""),
     enabled: path !== null,
     refetchInterval: TODO_PREVIEW_REFETCH_INTERVAL_MS,
   });

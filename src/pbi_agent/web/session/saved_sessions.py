@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import threading
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from pbi_agent.config import ResolvedRuntime
@@ -181,6 +182,7 @@ class SavedSessionsMixin:
     _workspace_root: Any
 
     if TYPE_CHECKING:
+        _drop_worktree: Callable[..., None]
         _find_live_session_for_saved_session: Callable[[str], LiveSessionState | None]
         _find_live_session_for_saved_session_locked: Callable[
             [str], LiveSessionState | None
@@ -234,6 +236,7 @@ class SavedSessionsMixin:
         *,
         title: str = "",
         profile_id: str | None = None,
+        worktree: Path | None = None,
     ) -> dict[str, Any]:
         runtime = self._resolve_runtime(profile_id)
         with SessionStore() as store:
@@ -245,6 +248,7 @@ class SavedSessionsMixin:
                 provider_id=runtime.provider_id,
                 profile_id=runtime.profile_id,
                 root_path=self._workspace_context.key,
+                worktree_path=None if worktree is None else str(worktree),
             )
             record = store.get_session(session_id)
         if record is None:
@@ -359,16 +363,17 @@ class SavedSessionsMixin:
 
     def write_commit_message(
         self,
-        *,
+        folder: Path,
         paths: list[str],
+        *,
         session_id: str | None = None,
         feedback: str = "",
     ) -> dict[str, Any]:
-        service = self._text_requests(self._resolve_commit_message_runtime)
+        service = self._text_requests(self._resolve_commit_message_runtime, folder)
         return self._text_payload(
             write_commit_message(
                 service,
-                self._workspace_root,
+                folder,
                 paths,
                 session_id=session_id,
                 feedback=feedback,
@@ -376,11 +381,13 @@ class SavedSessionsMixin:
         )
 
     def _text_requests(
-        self, resolve_configured_runtime: Callable[[], ResolvedRuntime | None]
+        self,
+        resolve_configured_runtime: Callable[[], ResolvedRuntime | None],
+        folder: Path | None = None,
     ) -> TextRequestService:
         return TextRequestService(
             directory_key=self._directory_key,
-            workspace_root=self._workspace_root,
+            workspace_root=folder or self._workspace_root,
             default_runtime=self._default_runtime,
             resolve_runtime=self._resolve_runtime,
             resolve_configured_runtime=resolve_configured_runtime,
@@ -559,7 +566,9 @@ class SavedSessionsMixin:
                 end_date=end_date,
             )
 
-    def delete_session(self, session_id: str) -> None:
+    def delete_session(
+        self, session_id: str, *, discard_worktree_files: bool = False
+    ) -> None:
         with self._lock:
             if self._find_live_session_for_saved_session_locked(session_id) is not None:
                 raise RuntimeError(
@@ -610,6 +619,8 @@ class SavedSessionsMixin:
             raise KeyError(session_id)
 
         delete_uploaded_images(upload_ids)
+
+        self._drop_worktree(record, discard_files=discard_worktree_files)
 
         for task in updated_tasks:
             self._publish_task_updated(task)

@@ -422,6 +422,8 @@ class WebConfig:
     # Without a profile, the model of the chat writes them.
     commit_message_profile_id: str | None = None
     write_commit_messages: bool = True
+    # What a new chat starts with. Each chat can choose otherwise.
+    new_sessions_in_worktree: bool = False
 
 
 @dataclass(slots=True)

@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,8 @@ import type { GitBranch } from "../../types";
 import { BranchSwitcher } from "./BranchSwitcher";
 import { gitHistory, treePayload } from "./panel.setup";
 import { useBranchSwitcher } from "./switcherPlace";
+
+const FOLDER = "workspace";
 
 vi.mock("../../api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../api")>(),
@@ -26,9 +29,13 @@ const branch = (name: string, extra: Partial<GitBranch> = {}): GitBranch => ({
   folder: null, waiting: false, merged: false, ...extra,
 });
 
+function Address() {
+  return <output>{useLocation().pathname}</output>;
+}
+
 async function openList(tree = treePayload([], { git_branch: "feat" })) {
   const user = userEvent.setup();
-  renderWithProviders(<BranchSwitcher place="chat" workspace={{ workspaceQueryKey: "workspace", tree }} />);
+  renderWithProviders(<><BranchSwitcher place="chat" workspace={{ workspaceQueryKey: FOLDER, tree }} /><Address /></>);
   await user.click(screen.getByRole("button", { name: "Branch feat" }));
   await screen.findByRole("option", { name: /^main/ });
   return user;
@@ -62,7 +69,7 @@ describe("BranchSwitcher", () => {
     const user = await openList();
     expect(screen.getByRole("combobox", { name: "Find or create a branch" })).toHaveFocus();
     await user.keyboard("total{Enter}");
-    expect(switchBranch).toHaveBeenCalledWith("fix/total");
+    expect(switchBranch).toHaveBeenCalledWith(FOLDER, "fix/total");
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
   });
 
@@ -73,7 +80,7 @@ describe("BranchSwitcher", () => {
       "Create new-exportFrom main", "Create new-exportFrom feat",
     ]);
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(createBranch).toHaveBeenCalledWith("new-export", "here");
+    expect(createBranch).toHaveBeenCalledWith(FOLDER, "new-export", "here");
   });
 
   it("asks before files stay behind", async () => {
@@ -87,8 +94,20 @@ describe("BranchSwitcher", () => {
     vi.mocked(switchBranch).mockResolvedValueOnce({ error: { message: "", reason: "clash", files: ["src/a.ts"] } });
     await user.click(screen.getByRole("option", { name: /^main/ }));
     await user.click(await screen.findByRole("button", { name: "Leave my files here" }));
-    expect(switchBranch).toHaveBeenLastCalledWith("main", true);
+    expect(switchBranch).toHaveBeenLastCalledWith(FOLDER, "main", true);
     await waitFor(() => expect(screen.queryByText(/is different on/)).not.toBeInTheDocument());
+  });
+
+  it("leads to the session that has a branch open", async () => {
+    vi.mocked(fetchGitBranches).mockResolvedValue({
+      main: "main",
+      branches: [branch("main", { folder: "/work", in_project: true }), branch("side", { folder: "/trees/side", session_id: "s2" })],
+    });
+    const user = await openList();
+    expect(screen.getByRole("option", { name: /main/ })).toHaveTextContent("Open in the project folder");
+    await user.click(screen.getByRole("option", { name: /side/ }));
+    expect(switchBranch).not.toHaveBeenCalled();
+    expect(screen.getByText("/sessions/s2")).toBeInTheDocument();
   });
 
   it("stays open and says why it could not switch", async () => {
@@ -107,11 +126,11 @@ describe("BranchSwitcher", () => {
   });
 
   it("moves commits to a branch named after them", async () => {
-    renderWithProviders(<BranchSwitcher place="chat" workspace={{ workspaceQueryKey: "workspace", tree: treePayload([], { git_branch: "main" }) }} />);
+    renderWithProviders(<BranchSwitcher place="chat" workspace={{ workspaceQueryKey: FOLDER, tree: treePayload([], { git_branch: "main" }) }} />);
     await waitFor(() => expect(screen.getByTitle("2 commits only here")).toBeInTheDocument());
     act(() => useBranchSwitcher.getState().open("chat", true));
     expect(await screen.findByRole("combobox", { name: "Name of the new branch" })).toHaveValue("keep-the-sidebar-open");
     await userEvent.setup().keyboard("{Enter}");
-    expect(moveToBranch).toHaveBeenCalledWith("keep-the-sidebar-open");
+    expect(moveToBranch).toHaveBeenCalledWith(FOLDER, "keep-the-sidebar-open");
   });
 });

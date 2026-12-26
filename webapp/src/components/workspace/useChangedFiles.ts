@@ -13,7 +13,7 @@ export function useChangedFiles({ workspaceQueryKey, tree, changedFiles }: Retur
   const version = tree?.git_status_version ?? null;
   const { data } = useQuery({
     queryKey: ["workspace-file-changes", workspaceQueryKey, version],
-    queryFn: fetchWorkspaceFileChanges,
+    queryFn: () => fetchWorkspaceFileChanges(workspaceQueryKey),
     enabled: changedFiles.length > 0,
     placeholderData: (previous: WorkspaceFileChange[] | undefined, query: { queryKey: readonly unknown[] } | undefined) => (
       query?.queryKey[1] === workspaceQueryKey ? previous : undefined

@@ -8,6 +8,8 @@ import type { WorkspaceFileReveal } from "../session/workspaceFileLinks";
 import { ChangesView } from "./ChangesView";
 import { diffPayload, gitHistory, pressInPanel, renderInPanel, shownLines, treePayload } from "./panel.setup";
 
+const FOLDER = "workspace";
+
 vi.mock("../../api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../api")>(),
   fetchGitHistory: vi.fn(),
@@ -23,7 +25,7 @@ function change(path: string, extra: Partial<WorkspaceFileChange> = {}): Workspa
 function workspaceWith(files: WorkspaceFileChange[]) {
   const tree = treePayload(files.map(({ path, status }) => ({ path, kind: "file", git_status: status })));
   return {
-    workspaceQueryKey: "workspace", tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0,
+    workspaceQueryKey: FOLDER, tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
     indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
   } satisfies ReturnType<typeof useSessionWorkspace>;
 }
@@ -43,10 +45,10 @@ describe("ChangesView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(fetchGitHistory).mockResolvedValue(gitHistory());
-    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((path) => (
+    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((_folder, path) => (
       Promise.resolve(diffPayload(path, `@@ -1,1 +1,1 @@\n-old ${path}\n+new ${path}\n`))
     ));
-    vi.mocked(fetchWorkspaceFilePreview).mockImplementation((path) => (
+    vi.mocked(fetchWorkspaceFilePreview).mockImplementation((_folder, path) => (
       Promise.resolve({ path, content: "same\n", size_bytes: 5, truncated: false, error: null })
     ));
   });
@@ -58,7 +60,7 @@ describe("ChangesView", () => {
       .toEqual(["src/a.ts", "src/c.ts", "src/lib/b.ts"]);
     const deleted = within(section("src/c.ts"));
     expect(deleted.getByRole("button", { name: "Unfold src/c.ts" })).toHaveAttribute("aria-expanded", "false");
-    expect(fetchWorkspaceFileDiff).not.toHaveBeenCalledWith("src/c.ts");
+    expect(fetchWorkspaceFileDiff).not.toHaveBeenCalledWith(FOLDER, "src/c.ts");
     expect(screen.getByRole("group", { name: "Changed files" })).toHaveTextContent("3 filesAdded +2Removed −60 viewed");
   });
 
@@ -90,7 +92,7 @@ describe("ChangesView", () => {
     await waitFor(() => expect(shownLines()).toHaveLength(4));
     await waitFor(() => expect(fetchWorkspaceFileChanges).toHaveBeenCalled());
     vi.mocked(fetchWorkspaceFileDiff).mockClear();
-    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((path) => (
+    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((_folder, path) => (
       Promise.resolve(diffPayload(path, `@@ -1,1 +1,2 @@\n-old ${path}\n+new ${path}\n+more\n`))
     ));
     const edited = [change("a.ts", { version: "2" }), change("b.ts")];
@@ -99,7 +101,7 @@ describe("ChangesView", () => {
     workspace.tree = { ...workspace.tree, git_status_version: "v2" };
     update(view(workspace));
     await waitFor(() => expect(shownLines(section("a.ts"))).toEqual(["old a.ts", "new a.ts", "more"]));
-    expect(vi.mocked(fetchWorkspaceFileDiff).mock.calls).toEqual([["a.ts"]]);
+    expect(vi.mocked(fetchWorkspaceFileDiff).mock.calls).toEqual([[FOLDER, "a.ts"]]);
     expect(shownLines(section("b.ts"))).toHaveLength(2);
   });
 
@@ -131,7 +133,7 @@ describe("ChangesView", () => {
   });
 
   it("explains files without changed lines", async () => {
-    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((path) => Promise.resolve(path === "new.md"
+    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((_folder, path) => Promise.resolve(path === "new.md"
       ? { path, diff: "diff --git a/old.md b/new.md\nsimilarity index 100%\nrename from old.md\nrename to new.md\n", complete: true, error: null }
       : { path, diff: null, error: "binary" }));
     show([change("new.md", { status: "R", old_path: "old.md", additions: 0, deletions: 0 }), change("data.bin", { additions: null, deletions: null })]);

@@ -75,7 +75,7 @@ type FileRequest = { workspaceKey: string | null; path: string; enabled: boolean
 function useChanges({ workspaceKey, path, enabled, version, commit }: FileRequest & { version: string | null; commit: string | null }) {
   const { data, error, isPending, isSuccess } = useQuery({
     queryKey: commit === null ? workspaceFileDiffQueryKey(workspaceKey, path, version) : ["git-commit-diff", workspaceKey, path, commit],
-    queryFn: () => (commit === null ? fetchWorkspaceFileDiff(path) : fetchCommitDiff(commit, path)),
+    queryFn: () => (commit === null ? fetchWorkspaceFileDiff(workspaceKey, path) : fetchCommitDiff(workspaceKey, commit, path)),
     enabled,
     placeholderData: sameFile<WorkspaceFileDiffPayload>(path),
   });
@@ -93,7 +93,7 @@ function useChanges({ workspaceKey, path, enabled, version, commit }: FileReques
 function useContent({ workspaceKey, path, enabled }: FileRequest) {
   const { data, error, isPending } = useQuery({
     queryKey: workspaceFilePreviewQueryKey(workspaceKey, path),
-    queryFn: () => fetchWorkspaceFilePreview(path),
+    queryFn: () => fetchWorkspaceFilePreview(workspaceKey, path),
     enabled,
     refetchInterval: CONTENT_REFRESH_MS,
     placeholderData: sameFile<WorkspaceFilePreviewPayload>(path),

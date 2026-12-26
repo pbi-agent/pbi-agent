@@ -42,7 +42,7 @@ function terminalTheme() {
 }
 
 /** Stays connected while another view of the panel is in front. */
-export function TerminalPanel({ active = true }: { active?: boolean }) {
+export function TerminalPanel({ folder, active = true }: { folder: string | null; active?: boolean }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -74,9 +74,10 @@ export function TerminalPanel({ active = true }: { active?: boolean }) {
       // container not measurable yet (e.g. jsdom)
     }
 
-    const terminalId = useTerminalStore.getState().terminalId;
+    const terminalId = useTerminalStore.getState().terminalIds[folder ?? ""] ?? null;
     const socket = new WebSocket(
       terminalSocketUrl(window.location, {
+        folder,
         terminalId,
         cols: term.cols,
         rows: term.rows,
@@ -98,11 +99,11 @@ export function TerminalPanel({ active = true }: { active?: boolean }) {
           message?: string;
         };
         if (message.type === "ready" && message.terminal_id) {
-          useTerminalStore.getState().setTerminalId(message.terminal_id);
+          useTerminalStore.getState().setTerminalId(folder, message.terminal_id);
           setStatus("connected");
         } else if (message.type === "exit") {
           setStatus("exited");
-          useTerminalStore.getState().setTerminalId(null);
+          useTerminalStore.getState().setTerminalId(folder, null);
           term.write(`\r\n[process exited${message.code != null ? ` with code ${message.code}` : ""}]\r\n`);
         } else if (message.type === "error") {
           term.write(`\r\n[terminal error: ${message.message ?? "unknown"}]\r\n`);
@@ -144,7 +145,7 @@ export function TerminalPanel({ active = true }: { active?: boolean }) {
       terminalRef.current = null;
       term.dispose();
     };
-  }, [generation]);
+  }, [folder, generation]);
 
   useEffect(() => {
     if (active) terminalRef.current?.focus();
@@ -164,7 +165,7 @@ export function TerminalPanel({ active = true }: { active?: boolean }) {
     if (socket && socket.readyState === WebSocket.OPEN && status !== "exited") {
       socket.send(JSON.stringify({ type: "close" }));
     }
-    useTerminalStore.getState().setTerminalId(null);
+    useTerminalStore.getState().setTerminalId(folder, null);
     setStatus("connecting");
     setGeneration((value) => value + 1);
   };

@@ -270,6 +270,7 @@ def web_config_from_payload(payload: object) -> WebConfig:
         if isinstance(commit_message_profile_id, str)
         else None,
         write_commit_messages=payload.get("write_commit_messages") is not False,
+        new_sessions_in_worktree=payload.get("new_sessions_in_worktree") is True,
     )
 
 
@@ -369,6 +370,7 @@ def internal_config_payload(config: InternalConfig) -> dict[str, Any]:
             "prompt_enhancement_profile_id": config.web.prompt_enhancement_profile_id,
             "commit_message_profile_id": config.web.commit_message_profile_id,
             "write_commit_messages": config.web.write_commit_messages,
+            "new_sessions_in_worktree": config.web.new_sessions_in_worktree,
         },
         "maintenance": {"retention_days": config.maintenance.retention_days},
         "computer": {

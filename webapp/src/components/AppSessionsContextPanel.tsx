@@ -59,7 +59,7 @@ export function AppSessionsContextPanel() {
   const history = useSidebarSessions(trimmedSessionSearchQuery, pageCount);
 
   const deleteSessionMutation = useMutation({
-    mutationFn: (id: string) => deleteSession(id, "global"),
+    mutationFn: ({ id, discardFiles }: { id: string; discardFiles: boolean }) => deleteSession(id, { scope: "global", discardFiles }),
   });
 
   const updateSessionMutation = useMutation({
@@ -100,10 +100,10 @@ export function AppSessionsContextPanel() {
     });
   };
 
-  const handleDeleteSession = async () => {
+  const handleDeleteSession = async (discardFiles: boolean) => {
     if (!pendingDeleteSession) return;
     const deletingActive = pendingDeleteSession.session_id === routeSessionId;
-    await deleteSessionMutation.mutateAsync(pendingDeleteSession.session_id);
+    await deleteSessionMutation.mutateAsync({ id: pendingDeleteSession.session_id, discardFiles });
     forgetLastOpenedSessionId(pendingDeleteSession.session_id);
     client.setQueriesData<SessionRecord[] | undefined>({ queryKey: ["sessions"] }, (sessions) =>
       (sessions ?? []).filter(
@@ -149,8 +149,8 @@ export function AppSessionsContextPanel() {
           session={pendingDeleteSession}
           isDeleting={isDeleteBusy}
           error={deleteSessionMutation.error?.message ?? null}
-          onConfirm={() => {
-            void handleDeleteSession();
+          onConfirm={(discardFiles) => {
+            void handleDeleteSession(discardFiles);
           }}
           onClose={() => {
             if (!isDeleteBusy) {

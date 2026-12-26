@@ -46,8 +46,8 @@ describe("FilesView", () => {
       { path: "src/app.py", kind: "file", git_status: "M" },
       { path: "src/util.py", kind: "file", git_status: null },
     ]));
-    mockContent.mockImplementation((path) => Promise.resolve(content(path, "print('new')\n")));
-    mockDiff.mockImplementation((path) => Promise.resolve(diffPayload(path, "@@ -1,2 +1,2 @@\n import os\n-print('old')\n+print('new')\n")));
+    mockContent.mockImplementation((_folder, path) => Promise.resolve(content(path, "print('new')\n")));
+    mockDiff.mockImplementation((_folder, path) => Promise.resolve(diffPayload(path, "@@ -1,2 +1,2 @@\n import os\n-print('old')\n+print('new')\n")));
   });
 
   it("marks changes in the tree and opens a changed file with its diff", async () => {
@@ -64,7 +64,7 @@ describe("FilesView", () => {
     await user.click(file);
     const page = await findDocument();
     await waitFor(() => expect(shownLines(page)).toEqual(["import os", "print('old')", "print('new')"]));
-    expect(mockDiff).toHaveBeenCalledWith("src/app.py");
+    expect(mockDiff).toHaveBeenCalledWith("workspace", "src/app.py");
     expect(mockContent).not.toHaveBeenCalled();
     expect(option("Diff")).toBeChecked();
     expect(screen.queryByRole("radio", { name: "Preview" })).not.toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("FilesView", () => {
 
   it("shows files without changes as they are, and Markdown as a page", async () => {
     const user = userEvent.setup();
-    mockContent.mockImplementation((path) => Promise.resolve(content(path, "---\ntitle: Read me\n---\n# Title\n\nSome *text*")));
+    mockContent.mockImplementation((_folder, path) => Promise.resolve(content(path, "---\ntitle: Read me\n---\n# Title\n\nSome *text*")));
     show();
     await user.click(await screen.findByRole("button", { name: "README.md" }));
     const page = await findDocument();
@@ -105,7 +105,7 @@ describe("FilesView", () => {
   });
 
   it("does not render a page of which only the changes are known", async () => {
-    mockDiff.mockImplementation((path) => Promise.resolve(diffPayload(path, "@@ -900,1 +900,1 @@\n-old\n+new\n", { complete: false })));
+    mockDiff.mockImplementation((_folder, path) => Promise.resolve(diffPayload(path, "@@ -900,1 +900,1 @@\n-old\n+new\n", { complete: false })));
     show({ path: "MEMORY.md" });
     const page = await findDocument();
     await waitFor(() => expect(shownLines(page)).toEqual(["old", "new"]));

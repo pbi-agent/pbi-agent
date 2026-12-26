@@ -30,13 +30,14 @@ from pbi_agent.workspace_context import WorkspaceContext
 
 class _CatalogsManager(Protocol):
     _live_sessions: dict[str, LiveSessionState]
-    _mention_index: WorkspaceFileIndex
     _workspace_context: WorkspaceContext
     _workspace_root: Path
     _directory_key: str
 
     @property
     def settings(self) -> Settings: ...
+
+    def _file_index(self, folder: Path | None = None) -> WorkspaceFileIndex: ...
 
     def _resolve_runtime_optional(
         self,
@@ -72,10 +73,10 @@ class CatalogsMixin:
         return cast(_CatalogsManager, self)
 
     def warm_file_mentions_cache(self) -> None:
-        self._catalogs_manager()._mention_index.warm_cache()
+        self._catalogs_manager()._file_index().warm_cache()
 
-    def refresh_file_mentions_cache(self) -> None:
-        self._catalogs_manager()._mention_index.refresh_cache()
+    def refresh_file_mentions_cache(self, folder: Path | None = None) -> None:
+        self._catalogs_manager()._file_index(folder).refresh_cache()
 
     def search_file_mentions(
         self,
@@ -84,12 +85,17 @@ class CatalogsMixin:
         limit: int = 20,
         refresh: bool = False,
         exact: bool = False,
+        folder: Path | None = None,
     ) -> MentionSearchPayload:
-        return self._catalogs_manager()._mention_index.search(
-            query,
-            limit=limit,
-            refresh=refresh,
-            exact=exact,
+        return (
+            self._catalogs_manager()
+            ._file_index(folder)
+            .search(
+                query,
+                limit=limit,
+                refresh=refresh,
+                exact=exact,
+            )
         )
 
     def search_mentions(
@@ -98,10 +104,11 @@ class CatalogsMixin:
         *,
         limit: int = 20,
         refresh: bool = False,
+        folder: Path | None = None,
     ) -> MentionSuggestionPayload:
         manager = self._catalogs_manager()
         bounded_limit = max(1, min(limit, 200))
-        files = manager._mention_index.search(
+        files = manager._file_index(folder).search(
             query,
             limit=bounded_limit,
             refresh=refresh,
@@ -119,11 +126,15 @@ class CatalogsMixin:
             limit=bounded_limit,
         )
 
-    def workspace_file_tree(self) -> WorkspaceFileTreePayload:
-        return self._catalogs_manager()._mention_index.tree_snapshot()
+    def workspace_file_tree(
+        self, folder: Path | None = None
+    ) -> WorkspaceFileTreePayload:
+        return self._catalogs_manager()._file_index(folder).tree_snapshot()
 
-    def refresh_workspace_file_tree(self) -> WorkspaceFileTreePayload:
-        index = self._catalogs_manager()._mention_index
+    def refresh_workspace_file_tree(
+        self, folder: Path | None = None
+    ) -> WorkspaceFileTreePayload:
+        index = self._catalogs_manager()._file_index(folder)
         index.refresh_cache()
         index.wait_for_refresh(timeout=5)
         return index.tree_snapshot()

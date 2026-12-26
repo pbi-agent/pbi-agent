@@ -17,6 +17,7 @@ import { SessionTimeline } from "./SessionTimeline";
 import { PromptSlot } from "./TimelineNavigation";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
 import { SessionActionsContext, type ReplyOptions } from "./sessionActions";
+import { useNewSessionPlace } from "./useNewSessionPlace";
 import { useSessionDisplay } from "./useSessionDisplay";
 import { useSessionMutations } from "./useSessionMutations";
 import { useSessionPanels } from "./useSessionPanels";
@@ -276,11 +277,14 @@ export function SessionPage({
     }
   }, [composerInputEnabled, sessionState?.sessionEnded]);
   useLiveSession(route);
-  const workspace = useSessionWorkspace(workspaceRoot, workspaceKey, panels, sessionState);
+  const workspace = useSessionWorkspace(workspaceRoot, workspaceKey, panels, route);
   const views = usePanelViews(panels, workspace, isSubAgentRoute);
   useSessionNavigationShortcuts(panels, views);
   const profile = useSessionProfile(route, mutations, composerInputEnabled, supportsImageInputs);
+  const place = useNewSessionPlace(workspace, !routeSessionId, profile.worktreeByDefault);
   const submit = useSessionSubmit({
+    folder: workspace.workspaceQueryKey,
+    place,
     routeSessionId,
     sessionId: sessionState?.sessionId,
     selectedSavedProfileId: profile.selectedSavedProfileId,
@@ -298,7 +302,7 @@ export function SessionPage({
 
   return (
     <SessionActions
-      workspaceRoot={workspaceRoot}
+      workspaceRoot={workspace.root}
       openFile={workspace.openWorkspaceFileLink}
       composerRef={composerRef}
       canReply={!isSubAgentRoute}
@@ -363,6 +367,7 @@ export function SessionPage({
                 panels={panels}
                 views={views}
                 workspace={workspace}
+                place={place}
                 preferences={preferences}
                 profile={profile}
                 display={display}

@@ -37,10 +37,11 @@ async def terminal_socket(websocket: WebSocket) -> None:
     try:
         terminal = manager.get_or_create(
             params.get("terminal_id") or None,
+            app.state.manager.workspace_folder(params.get("folder")),
             cols=_clamp(params.get("cols"), 80),
             rows=_clamp(params.get("rows"), 24),
         )
-    except OSError as exc:
+    except (KeyError, OSError) as exc:
         await websocket.send_text(json.dumps({"type": "error", "message": str(exc)}))
         await websocket.close(code=1011)
         return

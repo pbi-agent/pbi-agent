@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, CloudIcon, GitBranchIcon, GitCommitHorizontalIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { useId, useState, type KeyboardEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/timeAgo";
@@ -33,7 +34,7 @@ function Distance({ ahead, behind }: { ahead: number; behind: number }) {
 }
 
 function BranchText({ branch }: { branch: GitBranch }) {
-  const detail = branch.folder ? `Open in ${branch.folder}` : `${branch.title}, ${timeAgo(branch.date)}`;
+  const detail = branch.session_id ? "Open in another session" : branch.in_project ? "Open in the project folder" : branch.folder ? `Open in ${branch.folder}` : `${branch.title}, ${timeAgo(branch.date)}`;
   return (
     <>
       <span className="min-w-0 flex-1">
@@ -63,7 +64,7 @@ function ChoiceRow({ choice, id, picked, onPoint, onChoose }: {
       role="option"
       aria-selected={picked}
       data-picked={picked || undefined}
-      className={cn(ROW, choice.kind === "go" && choice.branch.folder && "opacity-60")}
+      className={cn(ROW, choice.kind === "go" && choice.branch.folder && !choice.branch.session_id && "opacity-60")}
       ref={picked ? (row) => row?.scrollIntoView?.({ block: "nearest" }) : undefined}
       onPointerMove={onPoint}
       onClick={onChoose}
@@ -123,13 +124,14 @@ function BranchList({ workspace, history, moving, onDone }: {
   const { workspaceQueryKey, tree } = workspace;
   const current = tree?.git_branch ?? null;
   const { run, running } = useGitWork(workspace, false);
+  const navigate = useNavigate();
   const [query, setQuery] = useState(() => (moving ? nameFromTitle(ownTitle(history)) : ""));
   const [picked, setPicked] = useState(0);
   const [question, setQuestion] = useState<Question | null>(null);
   const [error, setError] = useState<GitError | null>(null);
   const { data, error: loadError } = useQuery({
     queryKey: [BRANCHES, workspaceQueryKey],
-    queryFn: fetchGitBranches,
+    queryFn: () => fetchGitBranches(workspaceQueryKey),
   });
   const listed = data ?? { main: null, branches: [] };
   const choices: BranchChoice[] = moving
@@ -154,15 +156,18 @@ function BranchList({ workspace, history, moving, onDone }: {
   function choose(choice: BranchChoice | undefined) {
     if (!choice) return;
     if (choice.kind === "move") {
-      void act(() => moveToBranch(choice.name));
+      void act(() => moveToBranch(workspaceQueryKey, choice.name));
     } else if (choice.kind === "create") {
       const { name, start, from } = choice;
-      void act(() => createBranch(name, start), { target: from, leave: () => createBranch(name, start, true) });
+      void act(() => createBranch(workspaceQueryKey, name, start), { target: from, leave: () => createBranch(workspaceQueryKey, name, start, true) });
     } else if (choice.branch.current) {
       onDone();
+    } else if (choice.branch.session_id) {
+      onDone();
+      void navigate(`/sessions/${encodeURIComponent(choice.branch.session_id)}`);
     } else {
       const { name } = choice.branch;
-      void act(() => switchBranch(name), { target: name, leave: () => switchBranch(name, true) });
+      void act(() => switchBranch(workspaceQueryKey, name), { target: name, leave: () => switchBranch(workspaceQueryKey, name, true) });
     }
   }
 
@@ -229,7 +234,7 @@ function BranchList({ workspace, history, moving, onDone }: {
       {merged && !query && !moving ? (
         <div className="-mx-2.5 flex items-center justify-between gap-2 border-t px-2.5 pt-2 text-xs text-muted-foreground">
           <span>{merged === 1 ? "1 branch is" : `${merged} branches are`} already in {listed.main}</span>
-          <Button type="button" size="xs" variant="ghost" disabled={running} onClick={() => void act(deleteMergedBranches)}>Delete</Button>
+          <Button type="button" size="xs" variant="ghost" disabled={running} onClick={() => void act(() => deleteMergedBranches(workspaceQueryKey))}>Delete</Button>
         </div>
       ) : null}
     </>

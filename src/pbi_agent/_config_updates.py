@@ -416,6 +416,19 @@ def update_commit_message_config(
     return config.web, revision
 
 
+def update_new_session_config(
+    *, in_worktree: bool, expected_revision: str | None = None
+) -> tuple[bool, str]:
+    from pbi_agent import config as cfg
+
+    config = cfg.load_internal_config()
+    config.web.new_sessions_in_worktree = in_worktree
+    revision = cfg.save_internal_config_with_revision(
+        config, expected_revision=expected_revision
+    )
+    return in_worktree, revision
+
+
 def update_maintenance_config(
     *,
     retention_days: int,

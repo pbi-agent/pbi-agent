@@ -18,6 +18,7 @@ import {
   refreshProviderAuth,
   setActiveModelProfile,
   setCommitMessages,
+  setNewSessions,
   setPromptEnhancementProfile,
   setSttProvider,
   startProviderAuthFlow,
@@ -158,6 +159,7 @@ vi.mock("../../api", async (importOriginal) => {
     deleteModelProfile: vi.fn(),
     setActiveModelProfile: vi.fn(),
     setCommitMessages: vi.fn(),
+    setNewSessions: vi.fn(),
     setPromptEnhancementProfile: vi.fn(),
     setSttProvider: vi.fn(),
     startProviderAuthFlow: vi.fn(),
@@ -502,6 +504,7 @@ export function setupSettingsPage() {
       stt_provider_id: "deepgram-main",
       config_revision: "rev-2",
     });
+    vi.mocked(setNewSessions).mockResolvedValue({ new_sessions_in_worktree: true, config_revision: "rev-2" });
     vi.mocked(setCommitMessages).mockResolvedValue({
       write_commit_messages: true,
       commit_message_profile_id: null,

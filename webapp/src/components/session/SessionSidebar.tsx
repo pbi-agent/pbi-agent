@@ -2,6 +2,7 @@ import { type FormEvent, type MouseEvent, useContext, useEffect, useState } from
 import { Link } from "react-router-dom";
 import {
   ChevronRightIcon,
+  FolderGit2Icon,
   ListFilterIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -229,6 +230,9 @@ export function SessionSidebar({
                 >
                   {session.title || "Untitled session"}
                 </TruncatedText>
+                {session.worktree_path ? (
+                  <FolderGit2Icon role="img" aria-label="Works in its own worktree" className="size-3.5 shrink-0 text-muted-foreground group-hover/session:hidden group-data-menu-open/session:hidden" />
+                ) : null}
                 {isProcessing ? (
                   <span
                     className={cn(SESSION_MARKER_CLASSES, "text-primary")}

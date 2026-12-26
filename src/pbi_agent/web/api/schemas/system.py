@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from pbi_agent.models.forms import FormResponse, InteractionForm
 from pbi_agent.web.api.deps import NonEmptyString
@@ -179,6 +179,7 @@ class ExpandInputResponse(BaseModel):
 class SessionRecordModel(BaseModel):
     session_id: str
     directory: str
+    worktree_path: str | None = None
     provider: str
     provider_id: str | None
     model: str
@@ -397,9 +398,30 @@ class SessionsResponse(BaseModel):
     sessions: list[SessionRecordModel]
 
 
+class NewWorktreeRequest(BaseModel):
+    # Without a branch, a name is made from the hint, such as the first message.
+    branch: Annotated[str, StringConstraints(strip_whitespace=True)] = Field(
+        default="", max_length=200
+    )
+    hint: str = Field(default="", max_length=200)
+    start: Literal["main", "here"] = "here"
+
+
 class CreateSessionRequest(BaseModel):
     title: str = ""
     profile_id: str | None = None
+    # A folder of its own for this session. Without it, the workspace is used.
+    worktree: NewWorktreeRequest | None = None
+
+
+class SessionWorktreeModel(BaseModel):
+    exists: bool
+    branch: str | None
+    changed_files: int
+
+
+class SessionWorktreeResponse(BaseModel):
+    worktree: SessionWorktreeModel | None
 
 
 class UpdateSessionRequest(BaseModel):

@@ -245,7 +245,7 @@ def test_branches_and_push(client: TestClient, repo: Path, tmp_path: Path) -> No
 def test_files_stay_while_an_agent_works(
     client: TestClient, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(WebSessionManager, "agent_is_working", lambda _: True)
+    monkeypatch.setattr(WebSessionManager, "agent_is_working", lambda *_: True)
     for path, body in (
         ("switch", {"branch": "main"}),
         ("branches", {"branch": "new"}),
@@ -261,12 +261,14 @@ def test_files_stay_while_an_agent_works(
 
 def test_every_chat_and_task_counts_as_a_working_agent(client: TestClient) -> None:
     manager = client.app.state.manager.active_manager  # type: ignore[attr-defined]
-    assert manager.agent_is_working() is False
-    busy = SimpleNamespace(turn_in_progress=True, status="ready")
+    root = manager.workspace_root
+    assert manager.agent_is_working(root) is False
+    busy = SimpleNamespace(turn_in_progress=True, status="ready", worktree=None)
     manager._live_sessions["other"] = busy
     try:
-        assert manager.agent_is_working() is True
+        assert manager.agent_is_working(root) is True
+        assert manager.agent_is_working(root / "elsewhere") is False
         busy.status = "ended"
-        assert manager.agent_is_working() is False
+        assert manager.agent_is_working(root) is False
     finally:
         del manager._live_sessions["other"]

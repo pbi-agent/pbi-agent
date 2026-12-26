@@ -369,6 +369,15 @@ class CommitMessageConfigResponse(BaseModel):
     config_revision: str
 
 
+class NewSessionConfigRequest(BaseModel):
+    new_sessions_in_worktree: bool
+
+
+class NewSessionConfigResponse(BaseModel):
+    new_sessions_in_worktree: bool
+    config_revision: str
+
+
 class MaintenanceConfigModel(BaseModel):
     retention_days: int = Field(ge=1)
 
@@ -618,6 +627,7 @@ class ConfigBootstrapResponse(BaseModel):
     prompt_enhancement_profile_id: str | None
     commit_message_profile_id: str | None
     write_commit_messages: bool
+    new_sessions_in_worktree: bool
     maintenance: MaintenanceConfigModel
     computer: ComputerConfigModel
     config_revision: str

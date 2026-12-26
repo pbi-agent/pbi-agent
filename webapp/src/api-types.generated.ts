@@ -93,11 +93,11 @@ export type ComputerConfigResponse = { computer: ComputerConfigModel; config_rev
 
 export type ComputerStatusModel = { supported: boolean; missing_permissions?: string[]; host_app?: string };
 
-export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; commit_message_profile_id: string | null; write_commit_messages: boolean; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
+export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; commit_message_profile_id: string | null; write_commit_messages: boolean; new_sessions_in_worktree: boolean; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
-export type CreateSessionRequest = { title?: string; profile_id?: string | null };
+export type CreateSessionRequest = { title?: string; profile_id?: string | null; worktree?: NewWorktreeRequest | null };
 
 export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
 
@@ -129,9 +129,11 @@ export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<
 
 export type GitActionResponse = { error?: GitErrorModel | null; message?: string | null; note?: string | null; link?: string | null; count?: number | null };
 
-export type GitBranchModel = { name: string; title: string; date: string; current: boolean; remote: string | null; ahead: number; behind: number; folder: string | null; waiting: boolean; merged: boolean };
+export type GitBranchModel = { name: string; title: string; date: string; current: boolean; remote: string | null; ahead: number; behind: number; folder: string | null; session_id?: string | null; in_project?: boolean; waiting: boolean; merged: boolean };
 
 export type GitBranchesResponse = { main: string | null; branches: GitBranchModel[] };
+
+export type GitBringInRequest = { into: string };
 
 export type GitCommitModel = { id: string; title: string; author: string; date: string; local: boolean };
 
@@ -145,7 +147,7 @@ export type GitErrorModel = { message: string; output?: string; hook?: string | 
 
 export type GitGetCommitsRequest = { source?: "server" | "main" };
 
-export type GitHistoryResponse = { is_repository: boolean; has_server: boolean; commits: GitCommitModel[]; pending: string | null; undo: GitUndoModel | null; can_take_back: boolean; writes_messages: boolean; sync: GitSyncModel };
+export type GitHistoryResponse = { is_repository: boolean; has_server: boolean; commits: GitCommitModel[]; pending: string | null; undo: GitUndoModel | null; can_take_back: boolean; writes_messages: boolean; worktrees?: boolean; sync: GitSyncModel };
 
 export type GitMessageRequest = { paths: string[]; session_id?: string | null; feedback?: string };
 
@@ -155,7 +157,7 @@ export type GitMoveRequest = { branch: string };
 
 export type GitSwitchRequest = { branch: string; leave_files?: boolean };
 
-export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number };
+export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number; project_branch?: string | null; project_missing?: number };
 
 export type GitUndoModel = { kind: "commit" | "take_back" | "discard" | "update"; title: string; message: string };
 
@@ -251,7 +253,13 @@ export type ModelProfileUpdateRequest = { name?: string | null; provider_id?: st
 
 export type ModelProfileViewModel = { id: string; name: string; provider_id: string; provider: ModelProfileProviderModel; model: string | null; sub_agent_model: string | null; reasoning_effort: string | null; reasoning_mode: string | null; max_tokens: number | null; service_tier: string | null; allowed_tools: string[] | null; max_tool_workers: number | null; max_retries: number | null; compact_threshold: number | null; compact_tail_turns: number | null; compact_preserve_recent_tokens: number | null; compact_tool_output_max_chars: number | null; is_active_default: boolean; resolved_runtime: ResolvedRuntimeViewModel };
 
+export type NewSessionConfigRequest = { new_sessions_in_worktree: boolean };
+
+export type NewSessionConfigResponse = { new_sessions_in_worktree: boolean; config_revision: string };
+
 export type NewSessionRequest = { profile_id?: string | null };
+
+export type NewWorktreeRequest = { branch?: string; hint?: string; start?: "main" | "here" };
 
 export type ObservabilityEventModel = { run_session_id: string; session_id: string | null; step_index: number; event_type: string; timestamp: string; duration_ms: number | null; provider: string | null; model: string | null; url: string | null; tool_name: string | null; tool_call_id: string | null; tool_duration_ms: number | null; prompt_tokens: number | null; completion_tokens: number | null; total_tokens: number | null; cached_input_tokens: number | null; reasoning_tokens: number | null; status_code: number | null; success: boolean | null; error_message: string | null; has_payload: boolean; request_config: unknown | null; request_payload: unknown | null; response_payload: unknown | null; tool_input: unknown | null; tool_output: unknown | null; metadata: unknown | null };
 
@@ -357,7 +365,7 @@ export type SessionIdentitySseEventPayloadModel = { live_session_id?: string | n
 
 export type SessionImageUploadResponse = { uploads: ImageAttachmentModel[] };
 
-export type SessionRecordModel = { session_id: string; directory: string; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
+export type SessionRecordModel = { session_id: string; directory: string; worktree_path?: string | null; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
 
 export type SessionResetSseEventModel = { seq: number; created_at: string; type: "session_reset"; payload: EmptyPayloadModel };
 
@@ -376,6 +384,10 @@ export type SessionStateSseEventPayloadModel = { live_session_id?: string | null
 export type SessionUpdatedSseEventModel = { seq: number; created_at: string; type: "session_updated"; payload: SessionUpdatedSseEventPayloadModel };
 
 export type SessionUpdatedSseEventPayloadModel = { session: SessionRecordModel };
+
+export type SessionWorktreeModel = { exists: boolean; branch: string | null; changed_files: number };
+
+export type SessionWorktreeResponse = { worktree: SessionWorktreeModel | null };
 
 export type SessionsResponse = { sessions: SessionRecordModel[] };
 
@@ -566,6 +578,7 @@ export type ApiOperationResponses = {
   "POST /api/config/model-profiles": ModelProfileResponse;
   "DELETE /api/config/model-profiles/{profile_id}": void;
   "PATCH /api/config/model-profiles/{profile_id}": ModelProfileResponse;
+  "PUT /api/config/new-sessions": NewSessionConfigResponse;
   "PUT /api/config/profile": UserProfileConfigResponse;
   "PUT /api/config/prompt-enhancement-profile": PromptEnhancementProfileResponse;
   "GET /api/config/providers": ProviderListResponse;
@@ -593,6 +606,7 @@ export type ApiOperationResponses = {
   "POST /api/files/tree/refresh": WorkspaceFileTreeResponse;
   "GET /api/git/branches": GitBranchesResponse;
   "POST /api/git/branches": GitActionResponse;
+  "POST /api/git/bring-in": GitActionResponse;
   "POST /api/git/commit": GitActionResponse;
   "GET /api/git/commits/{commit_id}/changes": WorkspaceFileChangesResponse;
   "GET /api/git/commits/{commit_id}/diff": WorkspaceFileDiffResponse;
@@ -646,6 +660,7 @@ export type ApiOperationResponses = {
   "POST /api/sessions/{session_id}/runs": LiveSessionResponse;
   "POST /api/sessions/{session_id}/shell-command": LiveSessionResponse;
   "POST /api/sessions/{session_id}/tool-calls/{call_id}/interrupt": LiveSessionResponse;
+  "GET /api/sessions/{session_id}/worktree": SessionWorktreeResponse;
   "GET /api/skills/search": SkillMentionSearchResponse;
   "GET /api/slash-commands/search": SlashCommandSearchResponse;
   "GET /api/stt/local": LocalSttStatusResponse;
@@ -680,6 +695,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/memory": MemoryChange;
   "POST /api/config/model-profiles": ModelProfileMutationRequest;
   "PATCH /api/config/model-profiles/{profile_id}": ModelProfileUpdateRequest;
+  "PUT /api/config/new-sessions": NewSessionConfigRequest;
   "PUT /api/config/profile": UserProfileConfigModel;
   "PUT /api/config/prompt-enhancement-profile": PromptEnhancementProfileRequest;
   "POST /api/config/providers": ProviderMutationRequest;
@@ -690,6 +706,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/skills/{skill_name}/enabled": SkillEnabledRequest;
   "PUT /api/config/stt-provider": SttProviderRequest;
   "POST /api/git/branches": GitCreateBranchRequest;
+  "POST /api/git/bring-in": GitBringInRequest;
   "POST /api/git/commit": GitCommitRequest;
   "POST /api/git/discard": GitDiscardRequest;
   "POST /api/git/get-commits": GitGetCommitsRequest;
@@ -761,6 +778,7 @@ export type ApiOperationPathParams = {
   "POST /api/sessions/{session_id}/runs": { session_id: string };
   "POST /api/sessions/{session_id}/shell-command": { session_id: string };
   "POST /api/sessions/{session_id}/tool-calls/{call_id}/interrupt": { session_id: string; call_id: string };
+  "GET /api/sessions/{session_id}/worktree": { session_id: string };
   "DELETE /api/tasks/{task_id}": { task_id: string };
   "PATCH /api/tasks/{task_id}": { task_id: string };
   "POST /api/tasks/{task_id}/run": { task_id: string };
@@ -773,19 +791,40 @@ export type ApiOperationQueryParams = {
   "GET /api/dashboard/stats": { start_date?: string | null; end_date?: string | null; status?: string | null; provider?: string | null; model?: string | null; scope?: string };
   "GET /api/events/sessions/{session_id}": { since?: number; live_session_id?: string | null };
   "GET /api/events/{stream_id}": { since?: number };
-  "GET /api/files/diff": { path: string; whole_file?: boolean };
-  "GET /api/files/image": { path: string };
-  "GET /api/files/media": { path: string };
-  "GET /api/files/preview": { path: string };
-  "GET /api/files/search": { q?: string; limit?: number; refresh?: boolean; exact?: boolean };
-  "GET /api/git/commits/{commit_id}/diff": { path: string };
-  "GET /api/mentions/search": { q?: string; limit?: number; refresh?: boolean };
+  "GET /api/files/changes": { folder?: string | null };
+  "GET /api/files/diff": { path: string; whole_file?: boolean; folder?: string | null };
+  "GET /api/files/image": { path: string; folder?: string | null };
+  "GET /api/files/media": { path: string; folder?: string | null };
+  "GET /api/files/preview": { path: string; folder?: string | null };
+  "GET /api/files/search": { q?: string; limit?: number; refresh?: boolean; exact?: boolean; folder?: string | null };
+  "GET /api/files/tree": { folder?: string | null };
+  "POST /api/files/tree/refresh": { folder?: string | null };
+  "GET /api/git/branches": { folder?: string | null };
+  "POST /api/git/branches": { folder?: string | null };
+  "POST /api/git/bring-in": { folder?: string | null };
+  "POST /api/git/commit": { folder?: string | null };
+  "GET /api/git/commits/{commit_id}/changes": { folder?: string | null };
+  "GET /api/git/commits/{commit_id}/diff": { path: string; folder?: string | null };
+  "POST /api/git/delete-merged": { folder?: string | null };
+  "POST /api/git/discard": { folder?: string | null };
+  "POST /api/git/get-commits": { folder?: string | null };
+  "GET /api/git/history": { folder?: string | null };
+  "POST /api/git/init": { folder?: string | null };
+  "POST /api/git/message": { folder?: string | null };
+  "POST /api/git/move": { folder?: string | null };
+  "POST /api/git/push": { folder?: string | null };
+  "POST /api/git/switch": { folder?: string | null };
+  "POST /api/git/take-back": { folder?: string | null };
+  "POST /api/git/undo": { folder?: string | null };
+  "GET /api/mentions/search": { q?: string; limit?: number; refresh?: boolean; folder?: string | null };
   "GET /api/runs": { limit?: number; offset?: number; status?: string | null; provider?: string | null; model?: string | null; start_date?: string | null; end_date?: string | null; sort_by?: string; sort_dir?: string; scope?: string };
   "GET /api/runs/{run_session_id}": { scope?: string };
   "GET /api/runs/{run_session_id}/events/{step_index}": { scope?: string };
   "GET /api/sessions": { scope?: string; limit?: number | null; offset?: number; q?: string | null };
-  "DELETE /api/sessions/{session_id}": { scope?: string };
+  "POST /api/sessions/expand-input": { folder?: string | null };
+  "DELETE /api/sessions/{session_id}": { scope?: string; discard_worktree_files?: boolean };
   "PATCH /api/sessions/{session_id}": { scope?: string };
+  "GET /api/sessions/{session_id}/worktree": { scope?: string };
   "GET /api/skills/search": { q?: string; limit?: number };
   "GET /api/slash-commands/search": { q?: string; limit?: number };
   "GET /api/uploads/{upload_id}": { download?: boolean };

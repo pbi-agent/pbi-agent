@@ -218,6 +218,7 @@ export function useComposerCompletions({
                     mentionRefreshRef.current.dispatched = true;
                   }
                   const mentionResult = await searchMentions(
+                    workspaceKey,
                     requestQuery,
                     COMPLETION_RESULT_LIMIT,
                     shouldRefreshFiles ? { refresh: true } : undefined,

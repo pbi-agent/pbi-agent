@@ -15,7 +15,7 @@ export function useGitWork({ workspaceQueryKey, tree }: Pick<ReturnType<typeof u
   const client = useQueryClient();
   const { data: history } = useQuery({
     queryKey: [HISTORY, workspaceQueryKey, tree?.git_branch ?? tree?.git_detached_head, tree?.git_status_version],
-    queryFn: fetchGitHistory,
+    queryFn: () => fetchGitHistory(workspaceQueryKey),
     enabled: tree?.git_repository === true,
     refetchInterval: watch ? HISTORY_REFRESH_MS : false,
     placeholderData: (previous: GitHistory | undefined, query: { queryKey: readonly unknown[] } | undefined) => (
@@ -30,21 +30,21 @@ export function useGitWork({ workspaceQueryKey, tree }: Pick<ReturnType<typeof u
         return { error: { message: error instanceof Error ? error.message : "The request failed." } };
       } finally {
         const treeKey = workspaceFileTreeQueryKey(workspaceQueryKey);
-        await refreshWorkspaceFileTree()
+        await refreshWorkspaceFileTree(workspaceQueryKey)
           .then((payload) => client.setQueryData(treeKey, payload))
           .catch(() => client.invalidateQueries({ queryKey: treeKey }));
         await Promise.all([HISTORY, BRANCHES].map((key) => client.invalidateQueries({ queryKey: [key, workspaceQueryKey] })));
       }
     },
   });
-  return { history, run: mutateAsync, running: isPending };
+  return { folder: workspaceQueryKey, history, run: mutateAsync, running: isPending };
 }
 
 /** What a commit changed. It stays the same forever. */
 export function useCommitFiles(workspaceKey: string | null, commitId: string | null) {
   const { data, error } = useQuery({
     queryKey: ["git-commit-changes", workspaceKey, commitId],
-    queryFn: () => fetchCommitChanges(commitId ?? ""),
+    queryFn: () => fetchCommitChanges(workspaceKey, commitId ?? ""),
     enabled: commitId !== null,
     staleTime: Infinity,
   });

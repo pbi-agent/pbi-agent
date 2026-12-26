@@ -7,10 +7,10 @@ import { PanelStatus, PanelWell } from "./PanelParts";
 import type { useGitWork } from "./useGitWork";
 
 /** For folders without a git repository. */
-export function StartHistory({ run, running }: ReturnType<typeof useGitWork>) {
+export function StartHistory({ folder, run, running }: ReturnType<typeof useGitWork>) {
   const [error, setError] = useState<string | null>(null);
   async function start() {
-    const result = await run(startGitRepository);
+    const result = await run(() => startGitRepository(folder));
     setError(result.error?.message ?? null);
   }
   return (

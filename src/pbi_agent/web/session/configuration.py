@@ -153,6 +153,7 @@ class ConfigurationMixin(CatalogViewsMixin):
             "prompt_enhancement_profile_id": config.web.prompt_enhancement_profile_id,
             "commit_message_profile_id": config.web.commit_message_profile_id,
             "write_commit_messages": config.web.write_commit_messages,
+            "new_sessions_in_worktree": config.web.new_sessions_in_worktree,
             "maintenance": self._maintenance_view(config.maintenance),
             "computer": self._computer_view(config.computer),
             "config_revision": revision,

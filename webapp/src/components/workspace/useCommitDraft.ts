@@ -57,7 +57,7 @@ export function useCommitDraft({ workspaceKey, sessionId, sessionTitle, files, w
   const known = chosen.length > 0 && chosen.every((file) => file.version !== "");
   const { data, isFetching, error } = useQuery({
     queryKey: ["commit-message", workspaceKey, sessionId, attempt.round, attempt.retry, selection],
-    queryFn: () => writeCommitMessage({
+    queryFn: () => writeCommitMessage(workspaceKey, {
       paths: chosen.map((file) => file.path), session_id: sessionId, feedback: attempt.feedback,
     }),
     enabled: open && writes && !paused && typed === null && known && settled,

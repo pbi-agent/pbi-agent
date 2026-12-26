@@ -60,7 +60,7 @@ def create_app(
     public_url: str | None = None,
 ) -> FastAPI:
     manager = WebWorkspaceCoordinator(settings, runtime_args=runtime_args)
-    terminals = TerminalManager(lambda: manager.workspace_root)
+    terminals = TerminalManager()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):

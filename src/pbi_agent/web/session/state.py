@@ -5,6 +5,7 @@ import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from pbi_agent.auth.browser_callback import BrowserAuthCallbackListener
@@ -235,6 +236,8 @@ class LiveSessionState:
     kind: str = "session"
     task_id: str | None = None
     project_dir: str = "."
+    # Folder of its own, instead of the workspace.
+    worktree: Path | None = None
     status: str = "starting"
     exit_code: int | None = None
     fatal_error: str | None = None

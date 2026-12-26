@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  commitFiles, discardFiles, fetchCommitChanges, fetchCommitDiff, fetchGitHistory, fetchWorkspaceFileChanges, fetchWorkspaceFileDiff,
+  bringIntoProject, commitFiles, discardFiles, fetchCommitChanges, fetchCommitDiff, fetchGitHistory, fetchWorkspaceFileChanges, fetchWorkspaceFileDiff,
   getCommits, pushCommits, refreshWorkspaceFileTree, startGitRepository, takeBackCommit, undoGitAction, writeCommitMessage,
 } from "../../api";
 import type { GitCommit, GitHistory, WorkspaceFileChange } from "../../types";
@@ -10,8 +10,11 @@ import { ChangesView } from "./ChangesView";
 import { useBranchSwitcher } from "./switcherPlace";
 import { diffPayload, gitHistory, pressInPanel, renderInPanel, shownLines, treePayload } from "./panel.setup";
 
+const FOLDER = "workspace";
+
 vi.mock("../../api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../api")>(),
+  bringIntoProject: vi.fn(),
   commitFiles: vi.fn(),
   discardFiles: vi.fn(),
   fetchCommitChanges: vi.fn(),
@@ -53,7 +56,7 @@ function changesOf(files: WorkspaceFileChange[], { agentActive = false, git = tr
   return (
     <ChangesView
       workspace={{
-        workspaceQueryKey: "workspace", tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0,
+        workspaceQueryKey: FOLDER, tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
         indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
       }}
       reveal={null}
@@ -87,7 +90,7 @@ describe("Committing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useBranchSwitcher.getState().close();
-    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((path) => Promise.resolve(diffPayload(path, `@@ -1,1 +1,1 @@\n-old ${path}\n+new ${path}\n`)));
+    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((_folder, path) => Promise.resolve(diffPayload(path, `@@ -1,1 +1,1 @@\n-old ${path}\n+new ${path}\n`)));
     vi.mocked(writeCommitMessage).mockResolvedValue("feat: export invoices");
     for (const action of [commitFiles, discardFiles, getCommits, pushCommits, takeBackCommit, undoGitAction, startGitRepository]) {
       vi.mocked(action).mockResolvedValue({ error: null, message: null });
@@ -101,9 +104,9 @@ describe("Committing", () => {
     expect(field()).toHaveFocus();
     expect(commitFiles).not.toHaveBeenCalled();
     await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
-    expect(writeCommitMessage).toHaveBeenCalledExactlyOnceWith({ paths: ["a.ts", "b.ts"], session_id: "s1", feedback: "" });
+    expect(writeCommitMessage).toHaveBeenCalledExactlyOnceWith(FOLDER, { paths: ["a.ts", "b.ts"], session_id: "s1", feedback: "" });
     fireEvent.keyDown(field(), { key: "Enter", metaKey: true });
-    await waitFor(() => expect(commitFiles).toHaveBeenCalledExactlyOnceWith(["a.ts", "b.ts"], "feat: export invoices"));
+    await waitFor(() => expect(commitFiles).toHaveBeenCalledExactlyOnceWith(FOLDER, ["a.ts", "b.ts"], "feat: export invoices"));
     expect(await screen.findByText("Committed 2 files")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Commit message" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Changes" })).toHaveFocus();
@@ -163,7 +166,7 @@ describe("Committing", () => {
     await userEvent.setup().click(secret.getByRole("button", { name: "Commit .env too" }));
     await openBox();
     press();
-    await waitFor(() => expect(commitFiles).toHaveBeenCalledWith(["b.ts", "c/.env"], expect.any(String)));
+    await waitFor(() => expect(commitFiles).toHaveBeenCalledWith(FOLDER, ["b.ts", "c/.env"], expect.any(String)));
   });
 
   it("closes the box with Escape before anything else", async () => {
@@ -182,7 +185,7 @@ describe("Committing", () => {
     press();
     expect(await screen.findByRole("alert")).toHaveTextContent("Here is another message.");
     await waitFor(() => expect(field()).toHaveValue("feat: export invoices, ABC-1"));
-    expect(writeCommitMessage).toHaveBeenLastCalledWith(expect.objectContaining({ feedback: "feat: export invoices\n\nticket missing" }));
+    expect(writeCommitMessage).toHaveBeenLastCalledWith(FOLDER, expect.objectContaining({ feedback: "feat: export invoices\n\nticket missing" }));
     expect(commitFiles).toHaveBeenCalledTimes(1);
     press();
     await userEvent.setup().click(await screen.findByRole("button", { name: "Ask the agent to fix it" }));
@@ -205,11 +208,11 @@ describe("Committing", () => {
     const user = userEvent.setup();
     const { unmount } = show([change("a.ts"), change("b.ts")]);
     await user.click(await screen.findByRole("button", { name: "Discard the changes in a.ts" }));
-    await waitFor(() => expect(discardFiles).toHaveBeenCalledWith(["a.ts"]));
+    await waitFor(() => expect(discardFiles).toHaveBeenCalledWith(FOLDER, ["a.ts"]));
     expect(await screen.findByText("Discarded a.ts")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "More git actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Discard 2 files" }));
-    await waitFor(() => expect(discardFiles).toHaveBeenLastCalledWith(["a.ts", "b.ts"]));
+    await waitFor(() => expect(discardFiles).toHaveBeenLastCalledWith(FOLDER, ["a.ts", "b.ts"]));
     unmount();
     vi.mocked(discardFiles).mockClear();
     show([change("a.ts")], { agentActive: true });
@@ -257,7 +260,7 @@ describe("Committing", () => {
     show([], { history: { sync: syncOf({ ahead: 2, behind: 3 }), commits: [commitOf("c1")] } });
     await userEvent.setup().click(await screen.findByRole("button", { name: "Get 3 new commits" }));
     expect(await screen.findByText("Got 3 new commits")).toBeInTheDocument();
-    expect(getCommits).toHaveBeenCalledWith("server");
+    expect(getCommits).toHaveBeenCalledWith(FOLDER, "server");
   });
 
   it("needs no server to be useful", async () => {
@@ -268,7 +271,7 @@ describe("Committing", () => {
   });
 
   it.each([
-    ["behind", "Get new commits", () => expect(getCommits).toHaveBeenCalledWith("server")],
+    ["behind", "Get new commits", () => expect(getCommits).toHaveBeenCalledWith(FOLDER, "server")],
     ["auth", "Open the terminal", () => expect(onOpenTerminal).toHaveBeenCalledOnce()],
     ["refused", "Move to a branch", () => expect(useBranchSwitcher.getState()).toMatchObject({ place: "chat", moving: true })],
   ] as const)("leads out of a push that failed: %s", async (reason, name, happened) => {
@@ -280,13 +283,29 @@ describe("Committing", () => {
     await waitFor(happened);
   });
 
+  it("brings the commits of a worktree into the project folder", async () => {
+    vi.mocked(bringIntoProject).mockResolvedValueOnce({ error: { message: "Both sides changed the same lines.", reason: "conflict", files: ["a.ts"] } });
+    const sync = syncOf({ remote: null, project_branch: "main", project_missing: 2 });
+    show([], { history: { sync, commits: [commitOf("c1")] } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add 2 commits to main" }));
+    await user.click(await screen.findByRole("button", { name: "Let the agent settle it" }));
+    expect(onAskAgent).toHaveBeenCalledWith(expect.stringMatching(/Merge the branch main into feat here.*a\.ts/s));
+
+    vi.mocked(bringIntoProject).mockResolvedValue({ error: null, count: 2 });
+    await user.click(screen.getByRole("button", { name: "More git actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Add to main in the project folder" }));
+    expect(await screen.findByText("2 commits added to main")).toBeInTheDocument();
+    expect(bringIntoProject).toHaveBeenLastCalledWith(FOLDER, "main");
+  });
+
   it("hands conflicts to the agent", async () => {
     vi.mocked(getCommits).mockResolvedValue({ error: { message: "Both sides changed the same lines.", reason: "conflict", files: ["a.ts"] } });
     show([], { history: { sync: syncOf(), commits: [commitOf("c1")] } });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "More git actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Catch up with main" }));
-    expect(getCommits).toHaveBeenCalledWith("main");
+    expect(getCommits).toHaveBeenCalledWith(FOLDER, "main");
     await user.click(await screen.findByRole("button", { name: "Let the agent settle it" }));
     expect(onAskAgent).toHaveBeenCalledWith(expect.stringMatching(/feat.*a\.ts.*Do not push/s));
   });
@@ -300,7 +319,7 @@ describe("Committing", () => {
     expect(commits.getByText("just now, only here")).toBeInTheDocument();
     await user.click(commits.getByRole("button", { name: /Commit c1/, hidden: true }));
     await waitFor(() => expect(shownLines()).toEqual(["before", "after"]));
-    expect(fetchCommitDiff).toHaveBeenCalledWith("c1", "old.ts");
+    expect(fetchCommitDiff).toHaveBeenCalledWith(FOLDER, "c1", "old.ts");
     expect(screen.getByRole("heading", { name: "Commit c1" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Commit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /as viewed/ })).not.toBeInTheDocument();

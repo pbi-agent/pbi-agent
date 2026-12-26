@@ -65,7 +65,7 @@ describe("SessionPage", () => {
 
     const panel = await findWorkspacePanel();
     expect(await within(panel).findByText("Next item")).toBeInTheDocument();
-    expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("TODO.md");
+    expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("/workspace", "TODO.md");
     expect(within(panel).getByRole("tab", { name: "Todo" })).toHaveAttribute("aria-selected", "true");
     // The panel has them as tabs now, so the buttons that open it step aside.
     expect(toggle.closest("[data-slot=status-fold]")).toHaveAttribute("inert");
@@ -85,7 +85,7 @@ describe("SessionPage", () => {
 
   it("updates the branch with workspace refreshes and hides it outside Git", async () => {
     useSidebarStore.setState({ isOpen: false });
-    const tree = await fetchWorkspaceFileTree();
+    const tree = await fetchWorkspaceFileTree("/workspace");
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: true, git_branch: "feature/chat" });
     const { queryClient } = renderSessionRoute("/sessions/session-1");
     const statusLine = within(getStatusLine());
@@ -106,7 +106,7 @@ describe("SessionPage", () => {
       });
     };
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
-      ...await fetchWorkspaceFileTree(),
+      ...await fetchWorkspaceFileTree("/workspace"),
       items: [{ path: "TODO.md", kind: "file" }],
     });
     setTodo("- [x] One\n- [ ] Two\n- [ ] Three\n");
@@ -555,7 +555,7 @@ describe("SessionPage", () => {
     await user.click(appFile);
 
     await waitFor(() => {
-      expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("src/app.ts");
+      expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("/workspace", "src/app.ts");
     });
     expect(await screen.findByRole("button", { name: "Show src/app.ts in the file tree" })).toBeInTheDocument();
   });
@@ -612,7 +612,7 @@ describe("SessionPage", () => {
     const panel = await findWorkspacePanel();
     const preview = await within(panel).findByRole("region", { name: "File preview" });
     expect(await within(preview).findByRole("heading", { name: "Pilot criteria overview" })).toBeInTheDocument();
-    expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith(path);
+    expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("/workspace", path);
     // The file gets all the room, and the keys of the page work right away.
     expect(panel.querySelector("[data-slot=panel-split]")).toHaveAttribute("data-nav", "closed");
     expect(panel.querySelector(`[data-document-path="${path}"]`)).toHaveFocus();
@@ -624,10 +624,10 @@ describe("SessionPage", () => {
 
     await user.click(screen.getByRole("link", { name: "Screenshot" }));
     const image = await within(panel).findByRole("img", { name: "images/my shot.PNG" });
-    expect(image).toHaveAttribute("src", "/api/files/media?path=images%2Fmy+shot.PNG");
+    expect(image).toHaveAttribute("src", "/api/files/media?path=images%2Fmy+shot.PNG&folder=%2Fworkspace");
     await user.click(within(panel).getByRole("button", { name: "Actual size" }));
     expect(within(panel).getByRole("button", { name: "Fit to panel" })).toBeInTheDocument();
-    expect(fetchWorkspaceFilePreview).not.toHaveBeenCalledWith("images/my shot.PNG");
+    expect(fetchWorkspaceFilePreview).not.toHaveBeenCalledWith("/workspace", "images/my shot.PNG");
 
     const absoluteLink = screen.getByRole("link", { name: "Full link" });
     act(() => absoluteLink.focus());
@@ -708,7 +708,7 @@ describe("SessionPage", () => {
     await user.click(await screen.findByRole("button", { name: "README.md" }));
 
     await waitFor(() => {
-      expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("README.md");
+      expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("/workspace", "README.md");
     });
     expect(
       await screen.findByRole("heading", { name: "Project title", level: 1 }),

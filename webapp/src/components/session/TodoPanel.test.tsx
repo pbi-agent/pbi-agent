@@ -59,7 +59,7 @@ describe("countTodoItems", () => {
 describe("TodoPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockFetchPreview.mockImplementation((path: string) =>
+    mockFetchPreview.mockImplementation((_folder, path) =>
       Promise.resolve(
         preview(path, path === "TODO.md" ? ROOT_TODO : "- [ ] Nested task\n"),
       ),
@@ -101,7 +101,7 @@ describe("TodoPanel", () => {
 
     const panel = document.body;
     expect(await within(panel).findByRole("heading", { name: "Tasks" })).toBeInTheDocument();
-    expect(mockFetchPreview).toHaveBeenCalledWith("TODO.md");
+    expect(mockFetchPreview).toHaveBeenCalledWith("ws", "TODO.md");
 
     const statusOf = (text: string) =>
       within(panel).getByText(text).closest("li")?.getAttribute("data-todo-status");
@@ -180,7 +180,7 @@ describe("TodoPanel", () => {
     await user.click(within(panel).getByRole("radio", { name: "pkg/TODO.md" }));
 
     expect(await within(panel).findByText("Nested task")).toBeInTheDocument();
-    expect(mockFetchPreview).toHaveBeenCalledWith("pkg/TODO.md");
+    expect(mockFetchPreview).toHaveBeenCalledWith("ws", "pkg/TODO.md");
   });
 
   it("shows an empty state when the workspace has no TODO.md", async () => {

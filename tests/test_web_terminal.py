@@ -7,6 +7,7 @@ import signal
 import time
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
@@ -29,7 +30,10 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("PS1", "$ ")
     monkeypatch.delenv("PBI_AGENT_SHELL_BOOTSTRAP", raising=False)
     application = FastAPI()
-    application.state.terminals = TerminalManager(lambda: tmp_path)
+    application.state.terminals = TerminalManager()
+    application.state.manager = SimpleNamespace(
+        workspace_folder=lambda folder: tmp_path / (folder or "")
+    )
     application.state.debug = False
     application.include_router(router)
     yield application
@@ -78,15 +82,15 @@ def test_origin_allowed_accepts_configured_public_host() -> None:
 def test_manager_prunes_exited_detached_terminals(tmp_path) -> None:
     from pbi_agent.web.terminal import TerminalManager
 
-    manager = TerminalManager(lambda: tmp_path)
+    manager = TerminalManager()
     try:
-        first = manager.get_or_create(None)
+        first = manager.get_or_create(None, tmp_path)
         first.write(b"exit\r")
         deadline = time.monotonic() + 5
         while not first.closed and time.monotonic() < deadline:
             time.sleep(0.05)
         assert first.closed
-        manager.get_or_create(None)
+        manager.get_or_create(None, tmp_path)
         assert first.terminal_id not in manager._terminals
     finally:
         manager.shutdown()
@@ -224,9 +228,9 @@ def test_windows_close_kills_processes_started_in_terminal(tmp_path) -> None:
             check=False,
         ).stdout
 
-    manager = TerminalManager(lambda: tmp_path)
+    manager = TerminalManager()
     try:
-        terminal = manager.get_or_create(None)
+        terminal = manager.get_or_create(None, tmp_path)
         assert terminal._conpty is not None
         shell_pid = terminal._conpty.pid
         assert shell_pid is not None

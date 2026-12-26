@@ -1,6 +1,6 @@
 # Git in pbi-agent
 
-Status: steps 1 and 2 (commit, undo, branches, push, get new commits) are built, without *Split by task*. The rest is a proposal. Clickable prototype with sample data and eight kinds of repository: [git-workflow.html](git-workflow.html).
+Status: steps 1 and 2 (commit, undo, branches, push, get new commits) and a worktree for each session are built, without *Split by task*. The rest is a proposal. Clickable prototype with sample data and eight kinds of repository: [git-workflow.html](git-workflow.html).
 
 ## Goal
 
@@ -114,6 +114,8 @@ Each step is useful alone and works for more people than the next one.
 2. **Branches, push, get new commits.** Every remote. *Built. Two buttons, **Commit** and **Commit and push**, stand in for the row of steps until step 3. Servers are contacted only on request. The main branch is detected, not configurable yet.*
 3. **Requests on GitHub, and project commands in the dock.**
 4. **GitLab, conflicts page.**
-5. Later, if asked for: who wrote a line, a folder of its own for each chat.
+5. Later, if asked for: who wrote a line.
+
+**A worktree for each session** came in between, because users asked for it. It is chosen before the first message, with a default in the settings. Everything of that session happens there. Adding the commits to the branch of the project folder brings the work back.
 
 Beyond git, two things still send people to an IDE: editing a file by hand and searching inside files. They are separate, and small enough to go in between.

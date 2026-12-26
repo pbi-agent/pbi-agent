@@ -22,19 +22,20 @@ import { useSkillCatalog } from "../../hooks/useSkillCatalog";
 import { cn } from "@/lib/utils";
 import { workspaceMediaUrl } from "../../api";
 import { workspaceMediaKind } from "./WorkspaceMediaPreview";
-import { OpenWorkspaceFileLinkContext, workspaceFileTargetForLink } from "./workspaceFileLinks";
+import { OpenWorkspaceFileLinkContext, WorkspaceRootContext, workspaceFileTargetForLink } from "./workspaceFileLinks";
 
 const emptyFiles = new Set<string>();
 
 function AssistantImage({ src, alt, title }: { src?: string; alt?: string; title?: string }) {
   const [failedSrc, setFailedSrc] = useState<string>();
+  const folder = useContext(WorkspaceRootContext);
   const target = src && !src.startsWith("/")
     ? workspaceFileTargetForLink(src, window.location.origin, emptyFiles)
     : null;
   if (!target || workspaceMediaKind(target.path) !== "image") {
     return <img src={src} alt={alt} title={title} />;
   }
-  const url = workspaceMediaUrl(target.path);
+  const url = workspaceMediaUrl(folder, target.path);
   if (failedSrc === url) return <span>Image unavailable: {alt || target.path}</span>;
   return (
     <img src={url} alt={alt} title={title} className="h-auto max-w-full" onError={() => setFailedSrc(url)} />

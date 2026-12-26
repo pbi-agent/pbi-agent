@@ -49,6 +49,8 @@ export type RunSessionStatus = RunSessionModel["status"];
 export type SessionRecord = {
   session_id: string;
   directory: string;
+  /** Folder of its own that the session works in, instead of the workspace. */
+  worktree_path?: string | null;
   provider: string;
   provider_id: string | null;
   model: string;
@@ -708,6 +710,7 @@ export type ConfigBootstrapPayload = {
   prompt_enhancement_profile_id: string | null;
   commit_message_profile_id: string | null;
   write_commit_messages: boolean;
+  new_sessions_in_worktree: boolean;
   maintenance: MaintenanceConfig;
   computer: ComputerConfig;
   config_revision: string;

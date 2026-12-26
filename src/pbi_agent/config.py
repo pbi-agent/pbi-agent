@@ -96,6 +96,9 @@ from pbi_agent._config_updates import (
 from pbi_agent._config_updates import (
     update_model_profile_config as update_model_profile_config,
 )
+from pbi_agent._config_updates import (
+    update_new_session_config as update_new_session_config,
+)
 from pbi_agent._config_updates import update_provider_config as update_provider_config
 from pbi_agent._config_updates import (
     update_user_profile_config as update_user_profile_config,

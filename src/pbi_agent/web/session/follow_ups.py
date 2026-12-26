@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import uuid
-from pathlib import Path
 from typing import Any, Literal
 
 from pbi_agent.agent.error_formatting import format_user_facing_error
@@ -26,7 +25,7 @@ MAX_CONSECUTIVE_BACKGROUND_WAKES = 5
 
 class FollowUpsMixin:
     _live_sessions: dict[str, LiveSessionState]
-    _workspace_root: Path
+    _live_folder: Any
     _find_live_session_for_saved_session: Any
     _publish_live_event: Any
     _maybe_publish_turn_ready: Any
@@ -120,7 +119,7 @@ class FollowUpsMixin:
         self._publish_queued_follow_ups_updated(live_session)
         try:
             resolved_images, message_image_attachments = self._resolve_follow_up_images(
-                follow_up
+                live_session, follow_up
             )
             live_session.display.submit_checkpoint_follow_up(
                 follow_up.text,
@@ -176,10 +175,11 @@ class FollowUpsMixin:
 
     def _resolve_follow_up_images(
         self,
+        live_session: LiveSessionState,
         follow_up: QueuedFollowUpInput,
     ) -> tuple[list[ImageAttachment], list[MessageImageAttachment]]:
         resolved_images = [
-            load_workspace_image(self._workspace_root, image_path)
+            load_workspace_image(self._live_folder(live_session), image_path)
             for image_path in follow_up.image_paths
         ]
         resolved_images.extend(

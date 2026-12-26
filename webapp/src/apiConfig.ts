@@ -652,6 +652,17 @@ export async function setCommitMessages(
   });
 }
 
+export async function setNewSessions(
+  inWorktree: boolean,
+  configRevision: string,
+): Promise<ApiResponse<"PUT /api/config/new-sessions">> {
+  return apiRequest("PUT /api/config/new-sessions", "/api/config/new-sessions", {
+    method: "PUT",
+    headers: { "If-Match": configRevision },
+    body: jsonBody("PUT /api/config/new-sessions", { new_sessions_in_worktree: inWorktree }),
+  });
+}
+
 export async function fetchLocalSttStatus(): Promise<LocalSttStatus> {
   return apiRequest<"GET /api/stt/local", LocalSttStatus>(
     "GET /api/stt/local",

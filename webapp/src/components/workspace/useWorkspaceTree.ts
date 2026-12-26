@@ -17,7 +17,7 @@ function isScanning(tree: WorkspaceFileTreePayload | undefined): boolean {
 export function useWorkspaceTree(workspaceKey: string | null) {
   const { data, error, isPending, isFetching, refetch } = useQuery({
     queryKey: workspaceFileTreeQueryKey(workspaceKey),
-    queryFn: fetchWorkspaceFileTree,
+    queryFn: () => fetchWorkspaceFileTree(workspaceKey),
     staleTime: WORKSPACE_FILE_TREE_STALE_TIME_MS,
   });
   const scanning = isScanning(data);

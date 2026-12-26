@@ -66,6 +66,7 @@ class WorkersMixin:
     _shutdown_provider_auth_flow_browser_listener: Any
     _task_prompt_for_run: Any
     refresh_file_mentions_cache: Any
+    _live_folder: Any
 
     def _ensure_worker_creation_allowed_locked(self) -> None:
         if self._shutdown_requested:
@@ -154,6 +155,7 @@ class WorkersMixin:
 
     def _run_session_worker(self, live_session_id: str) -> None:
         live_session = self._live_sessions[live_session_id]
+        folder = self._live_folder(live_session)
         live_session.status = "running"
         self._publish_live_event(
             live_session_id,
@@ -171,9 +173,9 @@ class WorkersMixin:
                 live_session.runtime,
                 live_session.display,
                 resume_session_id=live_session.bound_session_id,
-                on_reload=self.refresh_file_mentions_cache,
+                on_reload=lambda: self.refresh_file_mentions_cache(folder),
                 include_tool_history=live_session.include_tool_history,
-                workspace_root=self._workspace_root,
+                workspace_root=folder,
                 workspace_directory_key=self._directory_key,
             )
             if live_session.terminal_status is None:
@@ -206,7 +208,7 @@ class WorkersMixin:
                 },
             )
         finally:
-            self.refresh_file_mentions_cache()
+            self.refresh_file_mentions_cache(folder)
             with self._lock:
                 self._finalize_live_session_locked(live_session)
             self._finalize_shutdown_if_idle()

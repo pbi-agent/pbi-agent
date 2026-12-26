@@ -194,12 +194,11 @@ def switch_branch(root: Path, name: str, *, leave_files: bool = False) -> str | 
         if repository.commit_of(_HEADS + name):
             target, arguments = _HEADS + name, ["--no-guess", name]
         else:
-            target = _remote_reference(repository, name)
+            target = remote_reference(repository, name)
+            if target is None:
+                raise GitActionError(f"There is no branch {name}.")
             arguments = ["-c", name, "--track", target.removeprefix(_REMOTES)]
-        folder = next(
-            (item.folder for item in _references(repository, _HEADS + name)), ""
-        )
-        if folder:
+        if folder := branch_folder(repository, name):
             raise GitActionError(f"{name} is open in {folder}.")
         _switch(repository, target, arguments, leave_files=leave_files)
         return _bring_back_files(repository, name)
@@ -214,7 +213,7 @@ def create_branch(
 ) -> None:
     """Start a branch and go there, together with the changed files."""
     with repository_action(root) as repository:
-        _check_new_name(repository, name)
+        check_new_name(repository, name)
         target = main_reference(repository) if start == "main" else "HEAD"
         if target is None:
             raise GitActionError("There is no main branch to start from.")
@@ -231,7 +230,7 @@ def create_branch(
 def move_to_branch(root: Path, name: str) -> None:
     """Put the commits no server has on a new branch, and take them off this one."""
     with repository_action(root) as repository:
-        _check_new_name(repository, name)
+        check_new_name(repository, name)
         branch = repository.branch()
         source = branch and (
             upstream_of(repository, branch)
@@ -259,7 +258,7 @@ def clashing_files(repository: Repository, target: str) -> list[str]:
     """Return changed files that ``target`` has in another version than this commit."""
     if repository.head() is None:
         return []
-    changed = set(_changed_files(repository))
+    changed = set(changed_files(repository))
     if not changed:
         return []
     differing = repository.git(
@@ -291,7 +290,8 @@ def _switch(
     raise GitActionError("Git could not switch.", output=done.output, hook=done.hook)
 
 
-def _changed_files(repository: Repository) -> list[str]:
+def changed_files(repository: Repository) -> list[str]:
+    """Return files that differ from the last commit, new ones included."""
     raw = repository.git(
         "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"
     )
@@ -302,7 +302,7 @@ def _leave_files(repository: Repository) -> bool:
     branch = repository.branch()
     if branch is None:
         raise GitActionError("Files can only wait on a branch.")
-    if not _changed_files(repository):
+    if not changed_files(repository):
         return False
     note = _WAITING + branch
     repository.git("stash", "push", "--include-untracked", "--quiet", "-m", note)
@@ -343,7 +343,7 @@ def _fits(repository: Repository, stash: str) -> bool:
         if repository.commit_of(added)
         else []
     )
-    if set(_changed_files(repository)) & {*tracked, *new}:
+    if set(changed_files(repository)) & {*tracked, *new}:
         return False
     if any((repository.top / path).exists() for path in new):
         return False
@@ -362,7 +362,8 @@ def _fits(repository: Repository, stash: str) -> bool:
     )
 
 
-def _check_new_name(repository: Repository, name: str) -> None:
+def check_new_name(repository: Repository, name: str) -> None:
+    """Refuse what git does not accept as a name, and names in use."""
     checked = run_git(repository.top, "check-ref-format", "--branch", name)
     if checked.returncode != 0 or _decode(checked.stdout) != name or name == "@":
         raise GitActionError(f"{name} cannot be the name of a branch.")
@@ -370,7 +371,16 @@ def _check_new_name(repository: Repository, name: str) -> None:
         raise GitActionError(f"There is a branch {name} already.")
 
 
-def _remote_reference(repository: Repository, name: str) -> str:
+def branch_folder(repository: Repository, name: str) -> str | None:
+    """Return the working folder that has a local branch open."""
+    for item in _references(repository, _HEADS + name):
+        if item.name == name:
+            return item.folder or None
+    return None
+
+
+def remote_reference(repository: Repository, name: str) -> str | None:
+    """Return the branch of a server with this name."""
     preferred = default_remote(repository, None)
     names = [
         item.name
@@ -378,7 +388,7 @@ def _remote_reference(repository: Repository, name: str) -> str:
         if item.name.partition("/")[2] == name
     ]
     if not names:
-        raise GitActionError(f"There is no branch {name}.")
+        return None
     own = f"{preferred}/{name}"
     return _REMOTES + (own if own in names else names[0])
 

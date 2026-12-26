@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
   AlertTriangleIcon, Bell, Bot, Boxes, Cable, ChevronDown, Database, GitCommitHorizontal, Layers,
-  MessagesSquare, Mic, Monitor, Palette, Plug, Search, Sparkles, Terminal,
+  MessageSquarePlus, MessagesSquare, Mic, Monitor, Palette, Plug, Search, Sparkles, Terminal,
   UserRound, WandSparkles, XIcon, type LucideIcon,
 } from "lucide-react";
 import type { ConfigBootstrapPayload, ProviderView } from "../../types";
@@ -28,6 +28,7 @@ import { ProviderAuthFlowModal } from "./ProviderAuthFlowModal";
 import { ProviderUsageLimitsDialog } from "./ProviderUsageLimitsDialog";
 import { ProvidersSettingsSection } from "./ProvidersSettingsSection";
 import { ProfileSettingsSection } from "./ProfileSettingsSection";
+import { NewSessionsSection } from "./NewSessionsSection";
 import { TaskModelSection } from "./TaskModelSection";
 import { ProviderModal } from "./ProviderModal";
 import { KitsSettingsSection } from "./KitsSettingsSection";
@@ -44,6 +45,7 @@ const SETTINGS_NAV_GROUPS: Array<{
     label: "General",
     items: [
       { id: "profile", label: "Profile", icon: UserRound },
+      { id: "new-sessions", label: "New sessions", icon: MessageSquarePlus },
     ],
   },
   {
@@ -353,6 +355,7 @@ function SettingsContent() {
     handleSetSttProvider,
     handleSetPromptEnhancementProfile,
     handleSetCommitMessages,
+    handleSetNewSessions,
     handleSaveMaintenance,
     handleSaveComputer,
     handleSaveUserProfile,
@@ -396,6 +399,7 @@ function SettingsContent() {
     prompt_enhancement_profile_id,
     commit_message_profile_id,
     write_commit_messages,
+    new_sessions_in_worktree,
     maintenance,
     computer,
     options,
@@ -479,6 +483,10 @@ function SettingsContent() {
                   : handleSetCommitMessages(true, profileId)
               )}
             />
+          )}
+
+          {activeTab === "new-sessions" && (
+            <NewSessionsSection inWorktree={new_sessions_in_worktree} onSave={handleSetNewSessions} />
           )}
 
           {activeTab === "model-profiles" && (

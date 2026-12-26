@@ -8,6 +8,7 @@ export type SettingsTabId =
   | "providers"
   | "prompt-enhancement"
   | "commit-messages"
+  | "new-sessions"
   | "speech"
   | "model-profiles"
   | "kits"

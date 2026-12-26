@@ -53,3 +53,15 @@
 - [x] Docs, design status and memory updated; docs build passes.
 - [x] All web and Python checks, quality gates and the bundle build pass.
 - [x] Live check with a server repository, a protected branch and a second clone, also at 390 px. Fixed: branch and message overlapped on phones, a solved problem stayed on screen after moving commits, a new branch was named after a merge commit.
+
+## Worktree sessions
+
+- [x] Commit step 2 after a live check in a scratch repository.
+- [x] Find where the server and the web app use the workspace folder; decide the design.
+- [x] Server: a chat can have its own git worktree; create, remove, resume; tests pass.
+- [x] Server: files, git, mentions, terminal, shell and agent turns run in the folder of the chat; tests pass.
+- [x] Setting: where new chats work; tests pass.
+- [x] New-chat option in the web app, folder shown on the chat, delete dialog; tests pass.
+- [x] Files, Changes, terminal and links of the web app follow the folder of the chat; tests pass.
+- [x] Docs, design status and memory updated; docs build passes.
+- [x] Live check: a real agent turn, terminal, commit, bringing it into the project folder and deleting the session, next to a session in the project folder.

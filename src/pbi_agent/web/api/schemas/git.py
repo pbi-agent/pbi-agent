@@ -34,6 +34,8 @@ class GitSyncModel(BaseModel):
     behind: int
     main: str | None
     main_behind: int
+    project_branch: str | None = None
+    project_missing: int = 0
 
 
 class GitBranchModel(BaseModel):
@@ -45,6 +47,9 @@ class GitBranchModel(BaseModel):
     ahead: int
     behind: int
     folder: str | None
+    # The chat that works in that folder.
+    session_id: str | None = None
+    in_project: bool = False
     waiting: bool
     merged: bool
 
@@ -62,6 +67,8 @@ class GitHistoryResponse(BaseModel):
     undo: GitUndoModel | None
     can_take_back: bool
     writes_messages: bool
+    # A new session can have a worktree of its own.
+    worktrees: bool = False
     sync: GitSyncModel
 
 
@@ -117,6 +124,11 @@ class GitCreateBranchRequest(BaseModel):
 
 class GitMoveRequest(BaseModel):
     branch: GitBranchName
+
+
+class GitBringInRequest(BaseModel):
+    # The branch of the project folder, as the user saw it.
+    into: str = Field(min_length=1, max_length=255)
 
 
 class GitGetCommitsRequest(BaseModel):

@@ -317,7 +317,7 @@ describe("Composer", () => {
     const shell = container.querySelector('[data-highlight="shell"]');
     expect(shell).toHaveTextContent("!ls");
     expect(shell).toHaveClass("text-usage-amber");
-    expect(searchFileMentions).not.toHaveBeenCalledWith("src/x.py", expect.anything(), expect.anything());
+    expect(searchFileMentions).not.toHaveBeenCalledWith(null, "src/x.py", expect.anything(), expect.anything());
   });
 
   it("enables message and image controls for lazy-created sessions", () => {
@@ -1825,11 +1825,12 @@ describe("Composer", () => {
     expect(await screen.findByText("@src/main.py", {}, { timeout: 2_000 })).toBeInTheDocument();
     expect(searchMentions).toHaveBeenCalledTimes(2);
     expect(vi.mocked(searchMentions).mock.calls[0]).toEqual([
+      null,
       "",
       8,
       { refresh: true },
     ]);
-    expect(vi.mocked(searchMentions).mock.calls[1]).toEqual(["", 8, undefined]);
+    expect(vi.mocked(searchMentions).mock.calls[1]).toEqual([null, "", 8, undefined]);
     expect(screen.queryByText("Indexing files...")).not.toBeInTheDocument();
   });
 
@@ -1860,10 +1861,10 @@ describe("Composer", () => {
     expect(screen.getByText("Refreshing file index...")).toBeInTheDocument();
     expect(await screen.findByText("@src/main.py", {}, { timeout: 2_000 })).toBeInTheDocument();
     expect(searchMentions).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(searchMentions).mock.calls[0]?.[2]).toEqual({
+    expect(vi.mocked(searchMentions).mock.calls[0]?.[3]).toEqual({
       refresh: true,
     });
-    expect(vi.mocked(searchMentions).mock.calls[1]?.[2]).toBeUndefined();
+    expect(vi.mocked(searchMentions).mock.calls[1]?.[3]).toBeUndefined();
     expect(screen.queryByText("Refreshing file index...")).not.toBeInTheDocument();
   });
 
@@ -1880,7 +1881,7 @@ describe("Composer", () => {
     expect(
       vi
         .mocked(searchMentions)
-        .mock.calls.filter((call) => call[2]?.refresh === true),
+        .mock.calls.filter((call) => call[3]?.refresh === true),
     ).toHaveLength(2);
   });
 
@@ -1900,6 +1901,7 @@ describe("Composer", () => {
 
     expect(searchMentions).toHaveBeenNthCalledWith(
       2,
+      null,
       "new",
       8,
       { refresh: true },
@@ -1928,6 +1930,7 @@ describe("Composer", () => {
 
     expect(searchMentions).toHaveBeenCalledTimes(1);
     expect(searchMentions).toHaveBeenCalledWith(
+      null,
       "new",
       8,
       { refresh: true },
@@ -2063,6 +2066,7 @@ describe("Composer", () => {
 
     expect(await screen.findByText("@icons/icon@2x.png")).toBeInTheDocument();
     expect(searchMentions).toHaveBeenLastCalledWith(
+      null,
       "icons/icon@2",
       8,
       { refresh: true },

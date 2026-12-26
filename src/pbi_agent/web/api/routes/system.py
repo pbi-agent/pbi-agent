@@ -18,6 +18,7 @@ from pbi_agent.web.api.deps import (
     SessionManagerDep,
     ToolCallIdPath,
     UploadIdPath,
+    WorkspaceFolderDep,
     model_from_payload,
 )
 from pbi_agent.web.api.errors import bad_request, not_found
@@ -65,6 +66,8 @@ from pbi_agent.web.api.schemas.system import (
     SessionResponse,
     SessionRunsResponse,
     SessionsResponse,
+    SessionWorktreeModel,
+    SessionWorktreeResponse,
     SkillMentionItemModel,
     SkillMentionSearchResponse,
     SlashCommandItemModel,
@@ -89,6 +92,7 @@ from pbi_agent.web.git_files import (
     workspace_git_diff,
     workspace_git_status,
 )
+from pbi_agent.web.git_repository import GitActionError
 from pbi_agent.web.input_mentions import WorkspaceFileTreePayload, expand_input_mentions
 from pbi_agent.web.session_manager import (
     WebWorkspaceCoordinator,
@@ -191,7 +195,18 @@ def create_session(
         session = manager.create_session_record(
             title=request.title,
             profile_id=request.profile_id,
+            worktree=(
+                manager.add_session_worktree(
+                    branch=request.worktree.branch,
+                    hint=request.worktree.hint,
+                    start=request.worktree.start,
+                )
+                if request.worktree is not None
+                else None
+            ),
         )
+    except GitActionError as exc:
+        raise bad_request("\n".join(filter(None, (str(exc), exc.output)))) from exc
     except Exception as exc:
         raise bad_request(str(exc)) from exc
     return SessionResponse(session=model_from_payload(SessionRecordModel, session))
@@ -713,11 +728,14 @@ def delete_session(
     session_id: SessionIdPath,
     manager: SessionManagerDep,
     scope: ScopeQuery = "workspace",
+    discard_worktree_files: bool = False,
 ) -> Response:
     try:
         if scope == "global" and isinstance(manager, WebWorkspaceCoordinator):
             manager = manager.manager_for_saved_session(session_id)
-        manager.delete_session(session_id)
+        manager.delete_session(
+            session_id, discard_worktree_files=discard_worktree_files
+        )
     except KeyError as exc:
         raise not_found("Session not found.") from exc
     except Exception as exc:
@@ -725,9 +743,30 @@ def delete_session(
     return Response(status_code=204)
 
 
+@router.get("/sessions/{session_id}/worktree", response_model=SessionWorktreeResponse)
+def get_session_worktree(
+    session_id: SessionIdPath,
+    manager: SessionManagerDep,
+    scope: ScopeQuery = "workspace",
+) -> SessionWorktreeResponse:
+    """Describe the worktree that is deleted together with this session, if any."""
+    try:
+        if scope == "global" and isinstance(manager, WebWorkspaceCoordinator):
+            manager = manager.manager_for_saved_session(session_id)
+        state = manager.session_worktree_state(session_id)
+    except KeyError as exc:
+        raise not_found("Session not found.") from exc
+    return SessionWorktreeResponse(
+        worktree=None
+        if state is None
+        else model_from_payload(SessionWorktreeModel, asdict(state))
+    )
+
+
 @router.get("/files/search", response_model=FileMentionSearchResponse)
 def search_file_mentions(
     manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
     q: MentionQuery = "",
     limit: MentionLimitQuery = 8,
     refresh: Annotated[bool, Query()] = False,
@@ -738,6 +777,7 @@ def search_file_mentions(
         limit=limit,
         refresh=refresh,
         exact=exact,
+        folder=folder,
     )
     return FileMentionSearchResponse(
         items=[
@@ -758,11 +798,12 @@ def search_file_mentions(
 @router.get("/mentions/search", response_model=MentionSuggestionSearchResponse)
 def search_mentions(
     manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
     q: MentionQuery = "",
     limit: MentionLimitQuery = 8,
     refresh: Annotated[bool, Query()] = False,
 ) -> MentionSuggestionSearchResponse:
-    payload = manager.search_mentions(q, limit=limit, refresh=refresh)
+    payload = manager.search_mentions(q, limit=limit, refresh=refresh, folder=folder)
     return MentionSuggestionSearchResponse(
         items=[
             (
@@ -790,24 +831,26 @@ def search_mentions(
 
 
 @router.get("/files/tree", response_model=WorkspaceFileTreeResponse)
-def workspace_file_tree(manager: SessionManagerDep) -> WorkspaceFileTreeResponse:
-    payload = manager.workspace_file_tree()
-    return _workspace_file_tree_response(manager, payload)
+def workspace_file_tree(
+    manager: SessionManagerDep, folder: WorkspaceFolderDep
+) -> WorkspaceFileTreeResponse:
+    return _workspace_file_tree_response(folder, manager.workspace_file_tree(folder))
 
 
 @router.post("/files/tree/refresh", response_model=WorkspaceFileTreeResponse)
 def refresh_workspace_file_tree(
-    manager: SessionManagerDep,
+    manager: SessionManagerDep, folder: WorkspaceFolderDep
 ) -> WorkspaceFileTreeResponse:
-    payload = manager.refresh_workspace_file_tree()
-    return _workspace_file_tree_response(manager, payload)
+    return _workspace_file_tree_response(
+        folder, manager.refresh_workspace_file_tree(folder)
+    )
 
 
 def _workspace_file_tree_response(
-    manager: SessionManagerDep,
+    folder: Path,
     payload: WorkspaceFileTreePayload,
 ) -> WorkspaceFileTreeResponse:
-    git_status = workspace_git_status(manager.workspace_root)
+    git_status = workspace_git_status(folder)
     items_by_path = {
         item.path: WorkspaceFileTreeItemModel(
             path=item.path,
@@ -843,23 +886,23 @@ def _workspace_file_tree_response(
 
 @router.get("/files/changes", response_model=WorkspaceFileChangesResponse)
 def changed_workspace_files(
-    manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
 ) -> WorkspaceFileChangesResponse:
     return WorkspaceFileChangesResponse(
         files=[
             model_from_payload(WorkspaceFileChangeModel, asdict(change))
-            for change in workspace_git_changes(manager.workspace_root)
+            for change in workspace_git_changes(folder)
         ]
     )
 
 
 @router.get("/files/diff", response_model=WorkspaceFileDiffResponse)
 def diff_workspace_file(
-    manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
     path: Annotated[str, Query(min_length=1, max_length=4096)],
     whole_file: bool = False,
 ) -> WorkspaceFileDiffResponse:
-    diff = workspace_git_diff(manager.workspace_root, path, whole_file=whole_file)
+    diff = workspace_git_diff(folder, path, whole_file=whole_file)
     return WorkspaceFileDiffResponse(
         path=diff.path, diff=diff.diff, complete=diff.complete, error=diff.error
     )
@@ -906,12 +949,10 @@ def _workspace_preview_target(root: Path, path: str) -> Path | None:
 
 @router.get("/files/media")
 def get_workspace_media(
-    manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
     path: Annotated[str, Query(min_length=1, max_length=4096)],
 ) -> FileResponse:
-    target = _workspace_preview_target(
-        manager.workspace_root, path.strip().replace("\\", "/")
-    )
+    target = _workspace_preview_target(folder, path.strip().replace("\\", "/"))
     if target is None or not target.is_file():
         raise not_found("Media not found.")
     media_type = _MEDIA_TYPES.get(target.suffix.lower())
@@ -931,11 +972,11 @@ def get_workspace_media(
 
 @router.get("/files/preview", response_model=WorkspaceFilePreviewResponse)
 def preview_workspace_file(
-    manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
     path: Annotated[str, Query(min_length=1, max_length=4096)],
 ) -> WorkspaceFilePreviewResponse:
     clean_path = path.strip().replace("\\", "/")
-    target = _workspace_preview_target(manager.workspace_root, clean_path)
+    target = _workspace_preview_target(folder, clean_path)
     if target is None:
         return WorkspaceFilePreviewResponse(path=clean_path, error="outside_workspace")
 
@@ -976,14 +1017,14 @@ def preview_workspace_file(
 
 @router.get("/files/image")
 def get_workspace_image(
-    manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
     path: Annotated[str, Query(min_length=1, max_length=4096)],
 ) -> FileResponse:
     clean_path = path.strip().replace("\\", "/")
     try:
         candidate = Path(clean_path).expanduser()
         if not candidate.is_absolute():
-            candidate = manager.workspace_root / candidate
+            candidate = folder / candidate
         target = candidate.resolve()
     except (OSError, ValueError) as exc:
         raise not_found("Image not found.") from exc
@@ -1044,11 +1085,11 @@ def search_available_slash_commands(
 @router.post("/sessions/expand-input", response_model=ExpandInputResponse)
 def expand_session_input(
     request: ExpandInputRequest,
-    manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
 ) -> ExpandInputResponse:
     expanded_text, file_paths, image_paths, warnings = expand_input_mentions(
         request.text,
-        root=manager.workspace_root,
+        root=folder,
     )
     return ExpandInputResponse(
         text=expanded_text,

@@ -72,7 +72,7 @@ The status line under the prompt box shows, from left to right:
 
 | Item | What it shows and opens |
 | --- | --- |
-| Dot, workspace, branch | The connection, the workspace while the sidebar is closed, and the Git branch with commits to push (`↑`) and to get (`↓`). Click the branch, or press `Alt+Shift+G`, to [go to another one](#branches-and-servers). |
+| Dot, workspace, branch | The connection, the workspace while the sidebar is closed, and the Git branch with commits to push (`↑`) and to get (`↓`). Click the branch, or press `Alt+Shift+G`, to [go to another one](#branches-and-servers). A new session also shows [where it will work](#working-in-a-git-worktree). |
 | `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
 | Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total items of `TODO.md`. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
@@ -174,6 +174,38 @@ here** marks commits that no server has yet. `Esc` leads back to your changes.
 
 In a folder without a repository, **Start a history** creates one, with a
 `.gitignore` file for common package folders if there is none.
+
+#### Working in a git worktree
+
+A session normally works in the project folder. It can also have a git worktree:
+a copy of the project on a branch of its own. Several sessions can then work at
+the same time without touching the files of each other or yours.
+
+Choose before the first message, in the status line under the prompt box, or
+with `Alt+Shift+W`. **Settings → New sessions** sets what new sessions start
+with; the default is the project folder. The branch is named after your first
+message unless you type a name, and starts from the branch you are on or from
+the main branch. The name of an existing branch opens that branch. Changes that
+are not committed stay in the project folder.
+
+Everything of that session happens in its worktree: the agent and its
+sub-agents, shell commands, background tasks, the terminal, files, changes,
+branches, and commits. A folder icon marks it in the sidebar and
+under the prompt box. A session keeps the place it started with, and a fork
+shares the worktree of the original.
+
+To bring the work back, push it, or use **Add to** the
+branch of the project folder in the **More** menu of the Changes view. Without a
+server, that is the next step after a commit.
+
+Deleting a session also deletes its worktree, but never work: a worktree with
+files that are not committed stays unless you tick the box, and a branch with
+commits that are nowhere else stays.
+
+Worktrees are in `~/.pbi-agent/worktrees/`. They contain what git tracks, so
+ignored files such as `.env` or installed packages are missing at first. Hooks
+that you trust in the project are trusted there too. Worktrees need a repository
+with at least one commit and are not available in the sandbox.
 
 #### Branches and servers
 
@@ -294,6 +326,7 @@ The Settings page manages persistent local configuration under `~/.pbi-agent/`:
   sub-agents receive this context when a new or reloaded session starts.
 - Providers hold connection settings such as provider kind, API key, auth mode, endpoint URLs, and Google Cloud project/location values.
 - Model profiles hold runnable model/runtime settings tied to one saved provider.
+- New sessions sets whether they start in the project folder or in a [git worktree](#working-in-a-git-worktree) of their own.
 - The active default profile is used when a session or run does not specify another profile.
 - Computer use shows whether the desktop is ready and sets the limits of the `computer` tool. See [Computer Use](/computer-use).
 - Speech-to-text selects the saved provider used for web UI dictation.

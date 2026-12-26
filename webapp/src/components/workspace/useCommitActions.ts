@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { commitFiles, discardFiles, getCommits, pushCommits, takeBackCommit, undoGitAction } from "../../api";
+import { bringIntoProject, commitFiles, discardFiles, getCommits, pushCommits, takeBackCommit, undoGitAction } from "../../api";
 import type { GitActionResult, GitError, GitHistory, WorkspaceFileChange } from "../../types";
 import { splitPath } from "./fileTree";
 import { plural } from "./labels";
@@ -28,10 +28,12 @@ function useNotice() {
 export type CommitProblem = GitError & {
   /** Another message is on its way, because a hook refused the first one. */
   retrying?: boolean;
+  /** The commits were on their way to this branch of the project folder. */
+  into?: string;
 };
 
 /** Everything the commit box does to the repository. */
-export function useCommitActions({ history, run, running }: ReturnType<typeof useGitWork>, draft: CommitDraft, paused: boolean) {
+export function useCommitActions({ folder, history, run, running }: ReturnType<typeof useGitWork>, draft: CommitDraft, paused: boolean) {
   const [notice, setNotice] = useNotice();
   const [found, setFound] = useState<{ problem: CommitProblem; branch: string | null } | null>(null);
   /** What is happening, for actions that wait for a server. */
@@ -55,7 +57,7 @@ export function useCommitActions({ history, run, running }: ReturnType<typeof us
   }
 
   function push() {
-    return act(pushCommits, ({ link }) => {
+    return act(() => pushCommits(folder), ({ link }) => {
       setNotice("Pushed");
       setPage(link ? { branch, link } : null);
     }, `Pushing to ${sync?.remote ?? "the server"}`);
@@ -65,7 +67,7 @@ export function useCommitActions({ history, run, running }: ReturnType<typeof us
     const { chosen, message, typed, canWrite } = draft;
     if (running || !chosen.length || !message.trim()) return;
     setProblem(null);
-    const { error } = await run(() => commitFiles(chosen.map((file) => file.path), message));
+    const { error } = await run(() => commitFiles(folder, chosen.map((file) => file.path), message));
     if (!error) {
       draft.reset();
       draft.setOpen(false);
@@ -90,12 +92,21 @@ export function useCommitActions({ history, run, running }: ReturnType<typeof us
     push,
     /** Where the server offers to go on with what was pushed last. */
     page: page && page.branch === branch && !sync?.ahead ? page.link : null,
-    getCommits: (source: "server" | "main") => act(() => getCommits(source), ({ count }) => {
+    getCommits: (source: "server" | "main") => act(() => getCommits(folder, source), ({ count }) => {
       setNotice(count ? `Got ${plural(count, "new commit")}` : "No new commits");
     }, "Asking for new commits"),
+    /** For a session in a worktree: adds its commits to what is open in the project folder. */
+    bringIn: async () => {
+      const into = sync?.project_branch;
+      if (running || !into) return;
+      setProblem(null);
+      const { error, count } = await run(() => bringIntoProject(folder, into));
+      if (error) setProblem({ ...error, into });
+      else setNotice(`${plural(count ?? 0, "commit")} added to ${into}`);
+    },
     undo: () => {
       if (!undoable) return;
-      return act(undoGitAction, ({ message }) => {
+      return act(() => undoGitAction(folder), ({ message }) => {
         // The message of an undone commit waits for the next one.
         if (undoable.kind === "commit") draft.reset(message || null);
         setNotice(UNDONE[undoable.kind]);
@@ -103,9 +114,9 @@ export function useCommitActions({ history, run, running }: ReturnType<typeof us
     },
     discard: (files: WorkspaceFileChange[]) => {
       if (paused || !files.length) return;
-      return act(() => discardFiles(files.map((file) => file.path)), () => setNotice(`Discarded ${describe(files)}`));
+      return act(() => discardFiles(folder, files.map((file) => file.path)), () => setNotice(`Discarded ${describe(files)}`));
     },
-    takeBack: () => act(takeBackCommit, ({ message }) => {
+    takeBack: () => act(() => takeBackCommit(folder), ({ message }) => {
       draft.reset(message || null);
       setNotice("Took back the last commit");
     }),

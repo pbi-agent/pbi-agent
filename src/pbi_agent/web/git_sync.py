@@ -53,9 +53,12 @@ class GitSync:
     main: str | None = None
     # Commits of the main branch that are missing here.
     main_behind: int = 0
+    # In a worktree: the branch of the project folder, and the commits it misses.
+    project_branch: str | None = None
+    project_missing: int = 0
 
 
-def sync_state(root: Path) -> GitSync:
+def sync_state(root: Path, project: Path | None = None) -> GitSync:
     try:
         repository = Repository.open(root)
     except (GitActionError, OSError):
@@ -67,6 +70,9 @@ def sync_state(root: Path) -> GitSync:
     remote = push_remote(repository, branch)
     ahead, behind = distance(repository, branch) if remote else (0, 0)
     reference = None if branch == main else main_reference(repository)
+    project_branch = (
+        Repository.open(project).branch() if project and project != root else None
+    )
     return GitSync(
         branch=branch,
         remote=remote,
@@ -74,6 +80,12 @@ def sync_state(root: Path) -> GitSync:
         behind=behind,
         main=main,
         main_behind=repository.count(reference, "^HEAD") if reference else 0,
+        project_branch=project_branch,
+        project_missing=(
+            repository.count("HEAD", f"^refs/heads/{project_branch}")
+            if project_branch
+            else 0
+        ),
     )
 
 
@@ -122,6 +134,32 @@ def get_commits(root: Path, source: Literal["server", "main"] = "server") -> int
         new = repository.count(target, "^HEAD")
         if new:
             _bring_in(repository, target, branch, rebase=source == "server")
+        return new
+
+
+def bring_in(project: Path, worktree: Path, into: str) -> int:
+    """Add the commits of a worktree to the branch in the project folder."""
+    branch = Repository.open(worktree).branch()
+    if branch is None:
+        raise GitActionError("Go to a branch first.")
+    with repository_action(project) as repository:
+        # The branch may have changed since the user saw it.
+        if repository.branch() != into:
+            raise GitActionError(f"The project folder is not on {into} any more.")
+        target = f"refs/heads/{branch}"
+        new = repository.count(target, "^HEAD")
+        if new:
+            try:
+                _bring_in(repository, target, into, rebase=False)
+            except GitActionError as exc:
+                if exc.reason != "clash":
+                    raise
+                raise GitActionError(
+                    "The project folder has changes in these files that are not "
+                    "committed.",
+                    reason="clash",
+                    files=exc.files,
+                ) from exc
         return new
 
 

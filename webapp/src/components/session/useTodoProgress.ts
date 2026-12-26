@@ -14,7 +14,7 @@ function progress({ content }: WorkspaceFilePreviewPayload) {
 export function useTodoProgress(path: string | null, workspaceKey: string | null, treeUpdatedAt: number) {
   const { data, refetch } = useQuery({
     queryKey: workspaceFilePreviewQueryKey(workspaceKey, path),
-    queryFn: () => fetchWorkspaceFilePreview(path ?? ""),
+    queryFn: () => fetchWorkspaceFilePreview(workspaceKey, path ?? ""),
     enabled: path !== null,
     select: progress,
   });

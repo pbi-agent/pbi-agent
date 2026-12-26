@@ -5,10 +5,12 @@ import { Kbd } from "../ui/kbd";
 import { StatusLine, StatusLineGroup, StatusLineItem } from "../ui/status-line";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ConnectionBadge } from "./ConnectionBadge";
+import { PlacePicker, WorktreeMark } from "./PlacePicker";
 import { ProfileSelector } from "./ProfileSelector";
 import { RunHistory } from "./RunHistory";
 import { BranchSwitcher } from "../workspace/BranchSwitcher";
 import { PANEL_VIEWS, panelShortcut } from "../workspace/panelViews";
+import type { NewSessionPlace } from "./useNewSessionPlace";
 import type { useSessionDisplay } from "./useSessionDisplay";
 import type { PanelView, useSessionPanels } from "./useSessionPanels";
 import type { useSessionPreferences } from "./useSessionPreferences";
@@ -22,6 +24,8 @@ type SessionStatusLineProps = {
   panels: ReturnType<typeof useSessionPanels>;
   /** Views that this workspace has. */
   views: readonly PanelView[];
+  /** Where the next session works. */
+  place: NewSessionPlace;
   preferences: ReturnType<typeof useSessionPreferences>;
   profile: ReturnType<typeof useSessionProfile>;
   workspace: ReturnType<typeof useSessionWorkspace>;
@@ -130,7 +134,7 @@ function ChangesToggle({ count, panels }: { count: number; panels: SessionStatus
  * workspace, and how the next turn runs.
  */
 export function SessionStatusLine({
-  route, panels, views, preferences, profile, workspace, display, composerInputEnabled,
+  route, panels, views, place, preferences, profile, workspace, display, composerInputEnabled,
 }: SessionStatusLineProps) {
   const { routeSessionId, isSubAgentRoute, sessionState } = route;
   const isSidebarOpen = useSidebarStore((state) => state.isOpen);
@@ -147,6 +151,8 @@ export function SessionStatusLine({
             <WorkspaceBadge variant="text" tooltipSide="top" className="max-w-48" />
           </div>
         ) : null}
+        {place.available ? <PlacePicker place={place} /> : null}
+        {workspace.worktree ? <WorktreeMark path={workspace.worktree} /> : null}
         <div className="flex max-w-36 min-w-0 empty:hidden @3xl/chat:max-w-52"><BranchSwitcher workspace={workspace} place="chat" /></div>
         <ChangesToggle count={workspace.changedFiles.length} panels={panels} />
       </StatusLineGroup>

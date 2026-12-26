@@ -82,15 +82,10 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
     _update_saved_session_runtime: Any
     _workspace_context: Any
     _workspace_root: Path
+    _session_worktree: Any
 
-    def agent_is_working(self) -> bool:
-        """Tell whether a turn runs in this workspace, in whichever chat or task."""
-        with self._lock:
-            sessions = list(self._live_sessions.values())
-        return any(
-            session.turn_in_progress and session.status != "ended"
-            for session in sessions
-        )
+    def _live_folder(self, live_session: LiveSessionState) -> Path:
+        return live_session.worktree or self._workspace_root
 
     def list_live_sessions(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -136,6 +131,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                     self._live_sessions[live_session_id]
                 )
             self._ensure_worker_creation_allowed_locked()
+            worktree = self._session_worktree(bound_session_id)
 
             new_live_session_id = live_session_id or uuid.uuid4().hex
             event_stream = EventStream()
@@ -183,6 +179,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 bound_session_id=bound_session_id,
                 created_at=_now_iso(),
                 include_tool_history=include_tool_history,
+                worktree=worktree,
             )
             live_session.background_tasks = BackgroundTaskManager(
                 on_finished=lambda task, current=new_live_session_id: (
@@ -287,7 +284,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         live_session.interactive_mode = interactive_mode
         live_session.include_tool_history = include_tool_history
         command_profile_id = self._command_profile_id_for_submission(
-            text,
+            text, self._live_folder(live_session)
         )
         selected_runtime = self._resolve_runtime(profile_id)
         current_runtime = live_session.runtime
@@ -326,7 +323,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         resolved_images: list[ImageAttachment] = []
         message_image_attachments: list[MessageImageAttachment] = []
         for image_path in image_paths or []:
-            image = load_workspace_image(self._workspace_root, image_path)
+            image = load_workspace_image(self._live_folder(live_session), image_path)
             resolved_images.append(image)
             message_image_attachments.append(
                 _message_image_attachment(store_image_attachment(image))
@@ -347,7 +344,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                     is_project_command = (
                         find_command_config_by_alias(
                             message_head,
-                            workspace=self._workspace_root,
+                            workspace=self._live_folder(live_session),
                         )
                         is not None
                     )
@@ -361,7 +358,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                     and not is_project_command
                     and find_extension_for_slash(
                         message_head,
-                        self._workspace_root,
+                        self._live_folder(live_session),
                         reserved_names=_reserved_extension_names(),
                     )
                     is not None
@@ -489,10 +486,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
             "stale",
         }
 
-    def _command_profile_id_for_submission(
-        self,
-        text: str,
-    ) -> str | None:
+    def _command_profile_id_for_submission(self, text: str, folder: Path) -> str | None:
         stripped = text.strip()
         if not stripped.startswith("/"):
             return None
@@ -500,14 +494,14 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         if _normalize_user_command(head) in _LOCAL_COMMANDS:
             return None
         try:
-            command = find_command_config_by_alias(head, workspace=self._workspace_root)
+            command = find_command_config_by_alias(head, workspace=folder)
         except ConfigError:
             return None
         if command is None:
             if (
                 find_extension_for_slash(
                     head,
-                    self._workspace_root,
+                    folder,
                     reserved_names=_reserved_extension_names(),
                 )
                 is not None
@@ -741,7 +735,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 ToolContext(
                     settings=live_session.runtime.settings,
                     display=live_session.display,
-                    workspace_root=self._workspace_root,
+                    workspace_root=self._live_folder(live_session),
                     background_handoff=False,
                 ),
             )
@@ -930,6 +924,10 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         if live_session is None:
             return
         previous_session_id = live_session.bound_session_id
+        if session_id != previous_session_id and session_id and live_session.worktree:
+            # A session that starts inside of a running one stays in its folder.
+            with SessionStore() as store:
+                store.set_session_worktree(session_id, str(live_session.worktree))
         live_session.bound_session_id = session_id
         live_session.snapshot.session_id = session_id
         self._update_live_run_projection(live_session)
@@ -1010,7 +1008,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
                 metadata={
                     "source": getattr(self, "_run_source", "web"),
                     "directory": self._directory_key,
-                    "workspace_root": str(self._workspace_root),
+                    "workspace_root": str(self._live_folder(live_session)),
                     "workspace_display_path": self._workspace_context.display_path,
                     "live_session_id": live_session.live_session_id,
                     "runtime": _runtime_summary(live_session.runtime),

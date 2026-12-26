@@ -136,15 +136,21 @@ def test_generated_api_types_include_operation_contracts() -> None:
     assert '"GET /api/runs/{run_session_id}": { run_session_id: string }' in generated
     assert "export type ApiOperationQueryParams =" in generated
     assert (
-        '"GET /api/files/search": { q?: string; limit?: number; refresh?: boolean; exact?: boolean }'
+        '"GET /api/files/search": { q?: string; limit?: number; refresh?: boolean; exact?: boolean; folder?: string | null }'
         in generated
     )
     assert (
-        '"GET /api/mentions/search": { q?: string; limit?: number; refresh?: boolean }'
+        '"GET /api/mentions/search": { q?: string; limit?: number; refresh?: boolean; folder?: string | null }'
         in generated
     )
-    assert '"GET /api/files/diff": { path: string; whole_file?: boolean }' in generated
-    assert '"GET /api/files/preview": { path: string }' in generated
+    assert (
+        '"GET /api/files/diff": { path: string; whole_file?: boolean; folder?: string | null }'
+        in generated
+    )
+    assert (
+        '"GET /api/files/preview": { path: string; folder?: string | null }'
+        in generated
+    )
     assert '"GET /api/files/diff": WorkspaceFileDiffResponse' in generated
     assert '"GET /api/files/tree": WorkspaceFileTreeResponse' in generated
     assert '"GET /api/mentions/search": MentionSuggestionSearchResponse' in generated
