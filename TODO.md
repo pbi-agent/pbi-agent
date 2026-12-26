@@ -74,3 +74,10 @@
 - [x] Docs, design status and memory updated; docs build passes.
 - [x] All web and Python checks, quality gates and the bundle build pass.
 - [x] Live check with a stand-in for `gh`: push, open, wait for checks, merge, back to the main branch.
+
+## Delete idle sessions
+
+- [x] Find why an idle session counts as running: its worker waits for the next message.
+- [x] Close idle chats before deleting, keep working ones; tests pass.
+- [x] Python checks, quality gates and all Python tests pass.
+- [x] Live check: delete a used session and its worktree, refuse a working one.

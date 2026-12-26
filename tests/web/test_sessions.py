@@ -554,7 +554,7 @@ def test_delete_session_endpoint_rejects_active_bound_live_session(
             _wait_for_first_task_status(client, "completed")
 
     assert delete_response.status_code == 400
-    assert "active run" in delete_response.json()["detail"]
+    assert "still working" in delete_response.json()["detail"]
     assert persisted_session is not None
     assert persisted_task is not None
     assert persisted_task.session_id == session_id

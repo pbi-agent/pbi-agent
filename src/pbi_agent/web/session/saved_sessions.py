@@ -33,6 +33,7 @@ from pbi_agent.web.session.serializers import (
     _web_event_from_record,
 )
 from pbi_agent.web.session.text_requests import TextRequestService, TextResult
+from pbi_agent.web.session.workers import SESSION_WORKING_MESSAGE
 from pbi_agent.web.uploads import delete_uploaded_images
 
 _PERSISTED_MESSAGE_ID_PATTERN = re.compile(r"^msg-(\d+)$")
@@ -183,6 +184,7 @@ class SavedSessionsMixin:
     _workspace_root: Any
 
     if TYPE_CHECKING:
+        _close_idle_chats: Callable[[str], None]
         _drop_worktree: Callable[..., None]
         _find_live_session_for_saved_session: Callable[[str], LiveSessionState | None]
         _find_live_session_for_saved_session_locked: Callable[
@@ -581,11 +583,11 @@ class SavedSessionsMixin:
     def delete_session(
         self, session_id: str, *, discard_worktree_files: bool = False
     ) -> None:
+        self._require_saved_session(session_id)
+        self._close_idle_chats(session_id)
         with self._lock:
             if self._find_live_session_for_saved_session_locked(session_id) is not None:
-                raise RuntimeError(
-                    "Cannot delete a session while an active run is still running."
-                )
+                raise RuntimeError(SESSION_WORKING_MESSAGE)
 
             with SessionStore() as store:
                 record = store.get_session(session_id)
@@ -602,9 +604,7 @@ class SavedSessionsMixin:
                 if any(
                     task.task_id in self._running_task_ids for task in affected_tasks
                 ):
-                    raise RuntimeError(
-                        "Cannot delete a session while an active run is still running."
-                    )
+                    raise RuntimeError(SESSION_WORKING_MESSAGE)
                 updated_tasks: list[KanbanTaskRecord] = []
                 for task in affected_tasks:
                     updated = store.update_kanban_task(

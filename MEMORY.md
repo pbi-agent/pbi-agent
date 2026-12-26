@@ -26,7 +26,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Web tests flaky under load: `SessionPage.test.tsx` "jumps to the linked line..." and one unhandled error, 2 of 6 full runs during gh-473, not reproduced after. [unverified]
 - Composer: dark shell-mode border (`chart-4`, 2.57:1) is fainter than the raised idle border after gh-473. (`web.md`)
 - Tests write to real `~/.pbi-agent/auth.json` (and a `sessions.db`): `tests/conftest.py` lacks `PBI_AGENT_AUTH_STORE_PATH` isolation. Until fixed run pytest with `HOME=<scratch>`. [verified 2026-11-28]
-- Web: a session that ran anything since the server started cannot be deleted until a restart ("active run is still running"), although it is idle; since May 2026. (`session/saved_sessions.py`) [verified 2026-12-26]
 
 ## Topic Pages
 - `.agents/memory/tooling.md`: Ruff exceptions, tool pins, test hygiene, releases, upgrade, security.
@@ -61,3 +60,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Git step 2: branch switcher (`Alt+Shift+G`), files that wait on their branch, push, commit and push, get new commits, catch up with the main branch, ways out of protected branches, late pushes, clashes and conflicts. 1,515 web tests and all Python tests passed; driven live against a protected server and a second clone, also at 390 px. Details in `web.md`. [verified 2026-12-26]
 - Worktree sessions: a session can work in a git worktree of its own under `~/.pbi-agent/worktrees/` (user request). Choice in the status line before the first message (`Alt+Shift+W`), default in **Settings → New sessions** (project folder). Details in `web.md`. [verified 2026-12-26]
 - Git step 3: pull requests through `gh` (open with written text, checks, merge, back to main) and `step:` in project commands. Driven live only against a stand-in for `gh`; reading was tried on the real one. Details in `web.md`. [verified 2026-12-26]
+- Deleting an idle session works without a restart: its chat is closed first. A working one is still refused. Tests in `tests/web/test_delete_sessions.py`. [verified 2026-12-26]

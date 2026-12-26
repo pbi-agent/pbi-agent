@@ -16,12 +16,17 @@ from pbi_agent.session_store import (
 )
 from pbi_agent.task_runner import run_single_turn_in_directory
 from pbi_agent.web.display import WebDisplay
+from pbi_agent.web.session.serializers import _is_active_live_session
 from pbi_agent.web.session.state import LiveSessionState, _now_iso
 from pbi_agent.web.uploads import load_uploaded_image
 
 _WEB_MANAGER_LEASE_HEARTBEAT_SECS = 5.0
 _WEB_MANAGER_LEASE_BUSY_RETRY_DELAY_SECS = 0.25
 _SHUTDOWN_INTERRUPTED_MESSAGE = "Interrupted during app shutdown."
+_CLOSE_TIMEOUT_SECS = 10.0
+SESSION_WORKING_MESSAGE = (
+    "This session is still working. Stop it or wait until it is done, then delete it."
+)
 _TASK_FINALIZATION_PERSISTENCE_FAILED_MESSAGE = (
     "Failed to persist terminal live session finalization."
 )
@@ -109,7 +114,34 @@ class WorkersMixin:
             live_session.fatal_error = previous_fatal_error
             live_session.terminal_status = previous_terminal_status
             raise
-        self._publish_live_session_lifecycle("live_session_ended", live_session)
+        if not live_session.display.closed:
+            # Nobody wants to hear that a chat they delete has finished.
+            self._publish_live_session_lifecycle("live_session_ended", live_session)
+
+    def _close_idle_chats(self, session_id: str) -> None:
+        """End the chats of a session. Raises ``RuntimeError`` if one is working.
+
+        A chat keeps its worker between turns, waiting for the next message.
+        Call this without the lock: the workers need it to finish.
+        """
+        with self._lock:
+            chats = [
+                chat
+                for chat in self._live_sessions.values()
+                if chat.bound_session_id == session_id and _is_active_live_session(chat)
+            ]
+        if any(chat.kind != "session" or chat.turn_in_progress for chat in chats):
+            raise RuntimeError(SESSION_WORKING_MESSAGE)
+        for chat in chats:
+            if not chat.display.close_if_idle():
+                raise RuntimeError(SESSION_WORKING_MESSAGE)
+        for chat in chats:
+            if chat.worker is not None:
+                chat.worker.join(timeout=_CLOSE_TIMEOUT_SECS)
+            if chat.ended_at is None:
+                raise RuntimeError("This session is still closing. Try again.")
+            with self._lock:
+                self._live_sessions.pop(chat.live_session_id, None)
 
     def _mark_task_live_session_finalization_failed_locked(
         self,
