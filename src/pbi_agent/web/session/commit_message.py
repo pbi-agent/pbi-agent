@@ -76,9 +76,9 @@ def write_commit_message(
     def build_input(messages: list[MessageRecord]) -> str:
         sections = [
             *_style_sections(root, [commit.title for commit in history]),
-            *_chat_sections(messages, since),
-            f"Changed files:\n{_file_list(changes)}",
-            f"Changes:\n{_diffs(root, changes)}",
+            *chat_sections(messages, since),
+            f"Changed files:\n{file_list(changes)}",
+            f"Changes:\n{file_diffs(root, changes)}",
         ]
         if feedback:
             reason = feedback[-_MAX_FEEDBACK_CHARS:]
@@ -86,7 +86,7 @@ def write_commit_message(
         return "\n\n".join(sections)
 
     result = service.run(_REQUEST, build_input=build_input, session_id=session_id)
-    result.text = _clean(result.text)
+    result.text = clean_answer(result.text)
     return result
 
 
@@ -108,7 +108,7 @@ def _style_sections(root: Path, titles: list[str]) -> Iterable[str]:
         yield "Latest messages, newest first:\n" + "\n".join(titles)
 
 
-def _chat_sections(messages: list[MessageRecord], since: str | None) -> Iterable[str]:
+def chat_sections(messages: list[MessageRecord], since: str | None) -> Iterable[str]:
     """What the user asked for since the last commit, and the latest answer."""
     said = [item for item in model_context_messages(messages) if item.content.strip()]
     if since is not None:
@@ -118,14 +118,14 @@ def _chat_sections(messages: list[MessageRecord], since: str | None) -> Iterable
         ]
     asked = [item.content for item in said if item.role == "user"][-_MAX_MESSAGES:]
     if asked:
-        shown = "\n---\n".join(_shorten(text, _MAX_MESSAGE_CHARS) for text in asked)
+        shown = "\n---\n".join(shorten(text, _MAX_MESSAGE_CHARS) for text in asked)
         yield f"Messages of the user since the last commit:\n{shown}"
     answers = [item.content for item in said if item.role == "assistant"]
     if answers:
-        yield f"Latest answer:\n{_shorten(answers[-1], _MAX_ANSWER_CHARS)}"
+        yield f"Latest answer:\n{shorten(answers[-1], _MAX_ANSWER_CHARS)}"
 
 
-def _file_list(changes: list[GitChange]) -> str:
+def file_list(changes: list[GitChange]) -> str:
     lines = [
         f"{item.status} {item.path}"
         + (f" (was {item.old_path})" if item.old_path else "")
@@ -141,8 +141,11 @@ def _file_list(changes: list[GitChange]) -> str:
     return "\n".join(lines)
 
 
-def _diffs(root: Path, changes: list[GitChange]) -> str:
-    """Small changes in full, and the start of long ones."""
+def file_diffs(root: Path, changes: list[GitChange], *revisions: str) -> str:
+    """Small changes in full, and the start of long ones.
+
+    Compares two ``revisions``, or the last commit with the files as they are.
+    """
     readable = sorted(
         (
             item
@@ -159,9 +162,11 @@ def _diffs(root: Path, changes: list[GitChange]) -> str:
         snapshot = (
             untracked_diff(root, item.path)
             if item.status == "?"
-            else compare_file(root, item.path, "HEAD", old_path=item.old_path)
+            else compare_file(
+                root, item.path, *(revisions or ("HEAD",)), old_path=item.old_path
+            )
         )
-        text = _shorten(snapshot.diff or "", remaining // (len(readable) - position))
+        text = shorten(snapshot.diff or "", remaining // (len(readable) - position))
         remaining -= len(text)
         if text:
             parts.append(text)
@@ -175,12 +180,12 @@ def _read(path: Path) -> str:
         return ""
 
 
-def _shorten(text: str, limit: int) -> str:
+def shorten(text: str, limit: int) -> str:
     text = text.strip()
     return text if len(text) <= limit else text[:limit].rstrip() + "\n[shortened]"
 
 
-def _clean(text: str) -> str:
+def clean_answer(text: str) -> str:
     text = text.strip()
     if fenced := _FENCE.match(text):
         text = fenced.group(1).strip()

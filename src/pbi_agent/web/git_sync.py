@@ -53,6 +53,8 @@ class GitSync:
     main: str | None = None
     # Commits of the main branch that are missing here.
     main_behind: int = 0
+    # Commits here that the main branch does not have.
+    main_ahead: int = 0
     # In a worktree: the branch of the project folder, and the commits it misses.
     project_branch: str | None = None
     project_missing: int = 0
@@ -80,6 +82,7 @@ def sync_state(root: Path, project: Path | None = None) -> GitSync:
         behind=behind,
         main=main,
         main_behind=repository.count(reference, "^HEAD") if reference else 0,
+        main_ahead=repository.count("HEAD", f"^{reference}") if reference else 0,
         project_branch=project_branch,
         project_missing=(
             repository.count("HEAD", f"^refs/heads/{project_branch}")

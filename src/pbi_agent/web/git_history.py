@@ -94,6 +94,11 @@ def commit_changes(root: Path, commit_id: str) -> list[GitChange]:
     revisions = _revisions(root, commit_id)
     if revisions is None:
         raise KeyError(commit_id)
+    return changes_between(root, *revisions)
+
+
+def changes_between(root: Path, *revisions: str) -> list[GitChange]:
+    """Return what changed from the first to the second revision."""
     listed = run_git(
         root, "diff", "--name-status", "-z", "--find-renames", "--relative", *revisions
     )

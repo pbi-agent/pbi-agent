@@ -1,7 +1,8 @@
-import { DownloadIcon, EllipsisIcon, ExternalLinkIcon, FolderInputIcon, HistoryIcon, SparklesIcon, Undo2Icon, UploadIcon } from "lucide-react";
+import { DownloadIcon, EllipsisIcon, ExternalLinkIcon, FolderInputIcon, GitPullRequestIcon, HistoryIcon, SparklesIcon, SquareSlashIcon, Undo2Icon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { GitHistory } from "../../types";
+import { useTerminalStore } from "../terminal/terminalStore";
 import { Button } from "../ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -11,24 +12,18 @@ import { Kbd } from "../ui/kbd";
 import { PulseGrid } from "../ui/pulse-grid";
 import { Reveal } from "../ui/reveal";
 import { PanelAction } from "./PanelParts";
+import { RequestDock } from "./RequestDock";
 import { isInWorkspacePanel } from "./claimFocus";
 import { COMMIT_KEY, PUSH_KEY } from "./commitKeys";
 import { plural } from "./labels";
-import type { CommitActions, CommitProblem } from "./useCommitActions";
+import { commandLabel, nextStep, type NextStep, type StepSource } from "./nextStep";
+import type { CommitProblem } from "./useCommitActions";
 import type { CommitDraft } from "./useCommitDraft";
 
 const LONG_TITLE = 72;
 
-type DockProps = {
-  draft: CommitDraft;
-  actions: CommitActions;
-  history: GitHistory | undefined;
-  /** Files that could be committed, chosen or not. */
-  total: number;
-  /** The agent is still changing files. */
-  paused: boolean;
+type DockProps = StepSource & {
   onShowCommits: () => void;
-  onAskAgent: (text: string) => void;
   onOpenTerminal: () => void;
   /** Puts the commits that no server has on a new branch. */
   onMoveCommits: () => void;
@@ -125,8 +120,56 @@ function Problem({ problem, ...props }: { problem: CommitProblem } & DockProps) 
   );
 }
 
+/** Pull requests, or what is missing to have them. */
+function RequestItems({ request, actions, onOpenTerminal }: Pick<DockProps, "request" | "actions" | "onOpenTerminal">) {
+  const runCommand = useTerminalStore((state) => state.runCommand);
+  if (request.canOpen) {
+    return (
+      <DropdownMenuItem disabled={actions.running} onSelect={() => request.form.setOpen(true)}>
+        <GitPullRequestIcon aria-hidden="true" />Open a pull request
+      </DropdownMenuItem>
+    );
+  }
+  if (request.missing === "sign_in") {
+    return (
+      <DropdownMenuItem
+        onSelect={() => {
+          onOpenTerminal();
+          runCommand("gh auth login");
+        }}
+      >
+        <GitPullRequestIcon aria-hidden="true" />Sign in for pull requests
+      </DropdownMenuItem>
+    );
+  }
+  if (request.missing !== "tool") return null;
+  return (
+    <DropdownMenuItem asChild>
+      <a href="https://cli.github.com" target="_blank" rel="noreferrer">
+        <GitPullRequestIcon aria-hidden="true" />Install gh for pull requests
+      </a>
+    </DropdownMenuItem>
+  );
+}
+
+/** Commands that the project adds to these actions. */
+function ProjectItems({ history, onAskAgent }: Pick<DockProps, "history" | "onAskAgent">) {
+  const commands = history?.commands?.filter((command) => command.step === "menu") ?? [];
+  if (!commands.length) return null;
+  return (
+    <>
+      {commands.map((command) => (
+        <DropdownMenuItem key={command.alias} title={command.description} onSelect={() => onAskAgent(command.alias)}>
+          <SquareSlashIcon aria-hidden="true" />{commandLabel(command)}
+        </DropdownMenuItem>
+      ))}
+      <DropdownMenuSeparator />
+    </>
+  );
+}
+
 /** Actions that need a server. */
-function ServerItems({ history, actions, paused }: Pick<DockProps, "history" | "actions" | "paused">) {
+function ServerItems({ history, actions, request, paused, onOpenTerminal }: DockProps) {
   const sync = history?.sync;
   if (!sync?.remote || !sync.branch) return null;
   const { main } = sync;
@@ -143,12 +186,14 @@ function ServerItems({ history, actions, paused }: Pick<DockProps, "history" | "
       <DropdownMenuItem disabled={!sync.ahead || actions.running} onSelect={() => void actions.push()}>
         <UploadIcon aria-hidden="true" />{sync.ahead ? `Push ${plural(sync.ahead, "commit")}` : "Push"}
       </DropdownMenuItem>
+      <RequestItems request={request} actions={actions} onOpenTerminal={onOpenTerminal} />
       <DropdownMenuSeparator />
     </>
   );
 }
 
-function MoreActions({ draft, actions, history, paused, onShowCommits }: DockProps) {
+function MoreActions(props: DockProps) {
+  const { draft, actions, history, paused, onShowCommits } = props;
   const { chosen } = draft;
   return (
     <DropdownMenu>
@@ -156,7 +201,8 @@ function MoreActions({ draft, actions, history, paused, onShowCommits }: DockPro
         <Button type="button" variant="ghost" size="icon-sm" aria-label="More git actions" title="More"><EllipsisIcon /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="end" className="w-64">
-        <ServerItems history={history} actions={actions} paused={paused} />
+        <ProjectItems {...props} />
+        <ServerItems {...props} />
         {history?.sync.project_branch ? (
           <DropdownMenuItem disabled={!history.sync.project_missing || paused || actions.running} onSelect={() => void actions.bringIn()}>
             <FolderInputIcon aria-hidden="true" />Add to {history.sync.project_branch} in the project folder
@@ -189,25 +235,6 @@ function summary({ draft, actions, history, total }: DockProps): string {
   return history.sync.remote && !history.sync.ahead ? `Everything is on ${history.sync.remote}` : "Everything is committed";
 }
 
-type NextStep = { label: string; run: () => void; disabled?: boolean };
-
-/** The one thing to do next: commit, then get what is new, then push. */
-function nextStep({ draft, actions, history, total, paused }: DockProps): NextStep | null {
-  const files = draft.chosen.length;
-  const disabled = actions.running || Boolean(history?.pending);
-  const sync = history?.sync;
-  if (files && draft.open) return { label: `Commit ${plural(files, "file")}`, disabled, run: () => void (history && actions.commit()) };
-  if (files) return { label: "Commit", disabled, run: () => draft.setOpen(true) };
-  if (sync?.behind) {
-    return { label: `Get ${plural(sync.behind, "new commit")}`, disabled: disabled || paused, run: () => void actions.getCommits("server") };
-  }
-  if (!sync?.remote && sync?.project_missing) {
-    return { label: `Add ${plural(sync.project_missing, "commit")} to ${sync.project_branch}`, disabled: disabled || paused, run: () => void actions.bringIn() };
-  }
-  if (sync?.remote && sync.ahead) return { label: `Push ${plural(sync.ahead, "commit")}`, disabled, run: () => void actions.push() };
-  return total ? { label: "Commit", disabled: true, run: () => undefined } : null;
-}
-
 /** Runs the next step from any place in the panel, also while typing the message. */
 function useStepKey(press: (all: boolean) => void) {
   const latest = useRef(press);
@@ -234,13 +261,62 @@ function PageLink({ link }: { link: string }) {
   );
 }
 
+function UndoAction({ actions }: Pick<DockProps, "actions">) {
+  const { undoable, running, undo } = actions;
+  if (!undoable) return null;
+  return (
+    <PanelAction
+      icon={Undo2Icon}
+      label="Undo"
+      hint={undoable.title ? `Undo: ${undoable.title}` : "Undo the last action"}
+      shortcut="Z"
+      disabled={running}
+      onClick={() => void undo()}
+    >
+      <span className="hidden @md/panel:inline">Undo</span>
+    </PanelAction>
+  );
+}
+
+function StepButton({ step, running, paused }: { step: NextStep; running: boolean; paused: boolean }) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      disabled={step.disabled}
+      aria-label={step.label}
+      aria-keyshortcuts={COMMIT_KEY.keys}
+      title={paused ? "The agent is still working" : undefined}
+      onClick={step.run}
+    >
+      {running ? <PulseGrid /> : null}
+      {step.label}
+      <Kbd>{COMMIT_KEY.hint}</Kbd>
+    </Button>
+  );
+}
+
+/** What stands next to the next step: undo, the page of the server, or the way back. */
+function SideActions({ actions, request, writing, idle }: Pick<DockProps, "actions" | "request"> & { writing: boolean; idle: boolean }) {
+  const { form, merging } = request;
+  if (form.open || merging.asking) {
+    return <Button type="button" size="sm" variant="ghost" onClick={() => (form.open ? form.setOpen(false) : merging.setAsking(false))}>Cancel</Button>;
+  }
+  return (
+    <>
+      {writing ? null : <UndoAction actions={actions} />}
+      {actions.page && idle && !request.request ? <PageLink link={actions.page} /> : null}
+    </>
+  );
+}
+
 /**
  * The next step for the changes above it. The first press opens the message,
  * the second one commits.
  */
 export function CommitDock(props: DockProps) {
-  const { draft, actions, history, paused, branch } = props;
-  const open = draft.open && draft.chosen.length > 0;
+  const { draft, actions, history, paused, request, branch } = props;
+  const open = draft.open && draft.chosen.length > 0 && !request.form.open;
   const step = nextStep(props);
   const news = actions.doing ?? actions.notice;
   const canPush = open && Boolean(history?.sync.remote && history.sync.branch);
@@ -251,6 +327,7 @@ export function CommitDock(props: DockProps) {
   return (
     <section data-slot="commit-dock" aria-label="Commit" className="shrink-0 border-t bg-sidebar p-1.5">
       {actions.problem ? <Problem {...props} problem={actions.problem} /> : null}
+      <RequestDock work={request} running={actions.running} />
       <Reveal open={open} from="end"><div className="pb-1.5"><MessageField draft={draft} disabled={actions.running} /></div></Reveal>
       <div className="flex min-h-8 items-center gap-1 pl-2 text-xs">
         <div className="mr-auto flex min-w-0 items-center gap-1">
@@ -260,39 +337,13 @@ export function CommitDock(props: DockProps) {
             {summary(props)}
           </span>
         </div>
-        {actions.undoable && !open ? (
-          <PanelAction
-            icon={Undo2Icon}
-            label="Undo"
-            hint={actions.undoable.title ? `Undo: ${actions.undoable.title}` : "Undo the last action"}
-            shortcut="Z"
-            disabled={actions.running}
-            onClick={() => void actions.undo()}
-          >
-            <span className="hidden @md/panel:inline">Undo</span>
-          </PanelAction>
-        ) : null}
-        {actions.page && !step ? <PageLink link={actions.page} /> : null}
+        <SideActions actions={actions} request={request} writing={open} idle={step === null} />
         {canPush ? (
           <Button type="button" size="sm" variant="ghost" className="hidden @md/panel:inline-flex" disabled={step?.disabled} aria-keyshortcuts={PUSH_KEY.keys} title={PUSH_KEY.hint} onClick={() => void actions.commit(true)}>
             Commit and push
           </Button>
         ) : null}
-        {step ? (
-          <Button
-            type="button"
-            size="sm"
-            disabled={step.disabled}
-            aria-label={step.label}
-            aria-keyshortcuts={COMMIT_KEY.keys}
-            title={paused ? "The agent is still working" : undefined}
-            onClick={step.run}
-          >
-            {actions.running ? <PulseGrid /> : null}
-            {step.label}
-            <Kbd>{COMMIT_KEY.hint}</Kbd>
-          </Button>
-        ) : null}
+        {step ? <StepButton step={step} running={actions.running} paused={paused} /> : null}
         <MoreActions {...props} />
       </div>
     </section>

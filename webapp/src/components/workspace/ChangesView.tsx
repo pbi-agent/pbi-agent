@@ -31,6 +31,7 @@ import { usePanelPreferences } from "./panelPreferences";
 import { NO, useChangeSource } from "./useChangeSource";
 import { useChangedFiles } from "./useChangedFiles";
 import type { CommitDraft } from "./useCommitDraft";
+import type { RequestWork } from "./useRequest";
 import { useCommitting } from "./useCommitting";
 import { useGitWork } from "./useGitWork";
 import { useLatestChange } from "./useLatestChange";
@@ -128,8 +129,10 @@ function useStable<Args extends unknown[]>(run: (...args: Args) => void): (...ar
 }
 
 /** Escape leaves the picked commit or the message before it closes the panel. */
-function stepBackKey(leaveCommit: (() => void) | null, draft: CommitDraft): PanelKeyMap {
+function stepBackKey(leaveCommit: (() => void) | null, draft: CommitDraft, request: RequestWork): PanelKeyMap {
   if (leaveCommit) return { escape: () => leaveCommit() };
+  if (request.form.open) return { escape: () => request.form.setOpen(false) };
+  if (request.merging.asking) return { escape: () => request.merging.setAsking(false) };
   return draft.open ? { escape: () => draft.setOpen(false) } : {};
 }
 
@@ -257,7 +260,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
   const { version, markViewed } = changes;
   const source = useChangeSource(changes, history, workspaceQueryKey, reveal);
   const { commit, commitId, files, isViewed } = source;
-  const { draft, actions } = useCommitting({ git, files: changes.files, workspaceKey: workspaceQueryKey, sessionId, sessionTitle, agentActive });
+  const { draft, actions, request } = useCommitting({ git, files: changes.files, workspaceKey: workspaceQueryKey, sessionId, sessionTitle, agentActive });
   const isOut = commit ? NO : draft.isOut;
   const openLink = useContext(OpenWorkspaceFileLinkContext);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -285,7 +288,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
     scrollTo(file.path);
     claimFocus(scrollerRef.current);
   });
-  useFocusAfter(draft.open, scrollerRef);
+  useFocusAfter(draft.open || request.form.open, scrollerRef);
   useFocusAfter(commit !== null, scrollerRef);
   useFocusAfter(nav.covering && nav.open, scrollerRef);
 
@@ -316,7 +319,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
   const leaveCommit = useStable(() => pick(null));
   const openFile = commit ? undefined : shown[index];
   usePanelKeys({
-    ...stepBackKey(commit ? leaveCommit : null, draft),
+    ...stepBackKey(commit ? leaveCommit : null, draft, request),
     ...(openFile ? {
       v: () => setViewed(openFile, !isViewed(openFile)),
       x: () => draft.leaveOut(openFile, !isOut(openFile)),
@@ -404,6 +407,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
             <CommitDock
               draft={draft}
               actions={actions}
+              request={request}
               history={history}
               total={changes.files.length}
               paused={agentActive}

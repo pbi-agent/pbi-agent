@@ -1,6 +1,6 @@
 # Git in pbi-agent
 
-Status: steps 1 and 2 (commit, undo, branches, push, get new commits) and a worktree for each session are built, without *Split by task*. The rest is a proposal. Clickable prototype with sample data and eight kinds of repository: [git-workflow.html](git-workflow.html).
+Status: steps 1 to 3 (commit, undo, branches, push, get new commits, pull requests on GitHub, project commands) and a worktree for each session are built, without *Split by task*. The rest is a proposal. Clickable prototype with sample data and eight kinds of repository: [git-workflow.html](git-workflow.html).
 
 ## Goal
 
@@ -111,11 +111,11 @@ Not tested: `glab`, forks with two remotes, very large repositories, Windows.
 Each step is useful alone and works for more people than the next one.
 
 1. **Commit and undo.** Every repository, no server needed. *Built. Restore points exist around git actions only, so **Split by task** waits for those around agent turns.*
-2. **Branches, push, get new commits.** Every remote. *Built. Two buttons, **Commit** and **Commit and push**, stand in for the row of steps until step 3. Servers are contacted only on request. The main branch is detected, not configurable yet.*
-3. **Requests on GitHub, and project commands in the dock.**
+2. **Branches, push, get new commits.** Every remote. *Built. Two buttons, **Commit** and **Commit and push**, stand in for the row of steps. The main branch is detected, not configurable yet.*
+3. **Requests on GitHub, and project commands in the dock.** *Built. The dock offers one next step at a time, so there is no row of steps and no run of several steps. Requests are read once a minute while the Changes view is open.*
 4. **GitLab, conflicts page.**
 5. Later, if asked for: who wrote a line.
 
-**A worktree for each session** came in between, because users asked for it. It is chosen before the first message, with a default in the settings. Everything of that session happens there. Adding the commits to the branch of the project folder brings the work back.
+**A worktree for each session** came in between, because users asked for it. It is chosen before the first message, with a default in the settings. Everything of that session happens there. Bringing the work back is a pull request, or adding the commits to the branch of the project folder.
 
 Beyond git, two things still send people to an IDE: editing a file by hand and searching inside files. They are separate, and small enough to go in between.

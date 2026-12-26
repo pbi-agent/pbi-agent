@@ -190,11 +190,11 @@ are not committed stay in the project folder.
 
 Everything of that session happens in its worktree: the agent and its
 sub-agents, shell commands, background tasks, the terminal, files, changes,
-branches, and commits. A folder icon marks it in the sidebar and
+branches, commits, and pull requests. A folder icon marks it in the sidebar and
 under the prompt box. A session keeps the place it started with, and a fork
 shares the worktree of the original.
 
-To bring the work back, push it, or use **Add to** the
+To bring the work back, push it and open a pull request, or use **Add to** the
 branch of the project folder in the **More** menu of the Changes view. Without a
 server, that is the next step after a commit.
 
@@ -221,9 +221,8 @@ agent works in the workspace, in whichever chat or task.
 
 With a server, the button below the changes also offers the next step:
 **Push** when commits are only here, and **Get new commits** when the server has
-newer ones. pbi-agent contacts a server only when you push or ask for new
-commits. It pushes the current branch under its own name, and never forces
-anything. If the server prints a link after a push, for example to open a pull
+newer ones. pbi-agent pushes the current branch under its own name, and never
+forces anything. Commits are only exchanged when you ask for it. If the server prints a link after a push, for example to open a pull
 or merge request, a button leads there.
 
 **Get new commits** in the **More** menu brings in what others pushed to this
@@ -240,6 +239,37 @@ When something is in the way, the message says what to do:
 | New commits change a file that you changed too | Commit or discard that file first. |
 | Both sides changed the same lines | Nothing is touched. **Let the agent settle it** puts the task into the prompt box. |
 | The server asks you to sign in | **Open the terminal** and sign in there. |
+
+#### Pull requests
+
+For repositories on GitHub, the steps go on after pushing. pbi-agent uses the
+[GitHub CLI](https://cli.github.com) and its sign-in, so no token is stored. If
+`gh` is missing or not signed in, the **More** menu says so, and everything up to
+pushing works without it.
+
+1. **Open a pull request** shows a title and a description, written from the
+   commits, the chat, and the template of the repository. Change them, tick
+   **Draft** if it is one, and press the button again. Commits that are only here
+   are pushed first.
+2. One line then shows the request, its checks, and what it waits for. While the
+   Changes view is open, the server is asked about once a minute, and more often
+   while checks run.
+3. **Merge** asks how: with a merge commit, as one commit, or rebased, depending
+   on what the repository allows. The second press merges, unless new commits
+   arrived that you have not seen.
+4. **Go to** the main branch brings you to the merged state.
+
+| It waits for | Next step |
+| --- | --- |
+| Failed checks | The agent gets the task to read the logs and fix the cause. |
+| Requested changes | The agent gets the task to work through the review. |
+| Commits of the main branch, or a conflict | **Catch up with** the main branch, then push. |
+| A review, or maintainers who may merge | Nothing to do here. |
+
+Tasks for the agent only fill the prompt box; you send them.
+
+A project can replace a step with a [command of its own](/customization/commands#git-steps),
+for example to follow another review process.
 
 #### Commenting on code
 

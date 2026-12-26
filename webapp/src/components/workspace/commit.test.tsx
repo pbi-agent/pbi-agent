@@ -20,6 +20,7 @@ vi.mock("../../api", async (importOriginal) => ({
   fetchCommitChanges: vi.fn(),
   fetchCommitDiff: vi.fn(),
   fetchGitHistory: vi.fn(),
+  fetchGitRequest: vi.fn(() => Promise.resolve({ available: false, missing: null, error: null, request: null })),
   fetchWorkspaceFileChanges: vi.fn(),
   fetchWorkspaceFileDiff: vi.fn(),
   getCommits: vi.fn(),

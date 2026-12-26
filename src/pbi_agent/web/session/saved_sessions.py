@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from pbi_agent.config import ResolvedRuntime
+from pbi_agent.config import ResolvedRuntime, load_internal_config
 from pbi_agent.session_store import (
     KanbanTaskRecord,
     ObservabilityEventSummaryRecord,
@@ -16,6 +16,7 @@ from pbi_agent.session_store import (
 )
 from pbi_agent.web.session.commit_message import write_commit_message
 from pbi_agent.web.session.prompt_enhancement import enhance_prompt
+from pbi_agent.web.session.request_text import plain_request_text, write_request_text
 from pbi_agent.web.session.serializers import (
     _RUN_RECORD_STATUSES,
     _combined_timeline_snapshot,
@@ -378,6 +379,17 @@ class SavedSessionsMixin:
                 session_id=session_id,
                 feedback=feedback,
             )
+        )
+
+    def write_request_text(
+        self, folder: Path, *, session_id: str | None = None
+    ) -> dict[str, Any]:
+        """Write the title and description of a pull request."""
+        if not load_internal_config().web.write_commit_messages:
+            return {"text": plain_request_text(folder), "session": None}
+        service = self._text_requests(self._resolve_commit_message_runtime, folder)
+        return self._text_payload(
+            write_request_text(service, folder, session_id=session_id)
         )
 
     def _text_requests(

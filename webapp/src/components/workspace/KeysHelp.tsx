@@ -14,7 +14,7 @@ const KEYS = {
   preview: [["P"], "Rendered page"],
   comment: [["C"], "Comment on the change"],
   viewed: [["V"], "Mark the file as viewed"],
-  commit: [[COMMIT_KEY.hint], "Write the message, then commit"],
+  commit: [[COMMIT_KEY.hint], "Do the next step"],
   push: [[PUSH_KEY.hint], "Commit and push"],
   branches: [[BRANCHES_KEY.hint], "Branches"],
   leaveOut: [["X"], "Leave the file out of the commit"],

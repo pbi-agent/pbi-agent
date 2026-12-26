@@ -1,0 +1,101 @@
+import type { GitHistory, GitRequest } from "../../types";
+import { plural } from "./labels";
+import type { CommitActions } from "./useCommitActions";
+import type { CommitDraft } from "./useCommitDraft";
+import type { RequestWork } from "./useRequest";
+
+export type NextStep = { label: string; run: () => void; disabled?: boolean };
+
+export type StepSource = {
+  draft: CommitDraft;
+  actions: CommitActions;
+  request: RequestWork;
+  history: GitHistory | undefined;
+  /** Files that could be committed, chosen or not. */
+  total: number;
+  /** The agent is still changing files. */
+  paused: boolean;
+  onAskAgent: (text: string) => void;
+};
+
+type Command = NonNullable<GitHistory["commands"]>[number];
+
+/** A name such as `send-to-review`, as a label. */
+export function commandLabel({ name }: Command): string {
+  const words = name.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The project can put a command of its own in the place of a step. */
+function ownStep({ history, onAskAgent }: StepSource, step: Command["step"]): NextStep | null {
+  const command = history?.commands?.find((item) => item.step === step);
+  return command ? { label: commandLabel(command), run: () => onAskAgent(command.alias) } : null;
+}
+
+function commitStep(source: StepSource): NextStep {
+  const { draft, actions, history } = source;
+  if (!draft.open) return ownStep(source, "commit") ?? { label: "Commit", run: () => draft.setOpen(true) };
+  return { label: `Commit ${plural(draft.chosen.length, "file")}`, run: () => void (history && actions.commit()) };
+}
+
+const REVIEW_TASKS: Partial<Record<NonNullable<GitRequest["blocker"]>, { label: string; text: (request: GitRequest) => string }>> = {
+  checks_failed: {
+    label: "Let the agent fix the checks",
+    text: ({ number, checks }) => {
+      const failed = checks.filter((check) => check.state === "failed").map(({ name, link }) => (link ? `${name} (${link})` : name));
+      return `These checks of pull request #${number} failed: ${failed.join(", ")}. Read their logs with gh, find the cause and fix it here. Do not commit.`;
+    },
+  },
+  changes_requested: {
+    label: "Let the agent handle the review",
+    text: ({ number }) => `Read the review of pull request #${number} with gh, including the comments on lines. Treat them as suggestions: make the changes that are right, and tell me which ones you left out and why. Do not commit, and do not answer on GitHub.`,
+  },
+};
+
+function requestStep(source: StepSource, request: GitRequest): NextStep | null {
+  const { request: work, actions, history, paused, onAskAgent } = source;
+  if (request.state === "merged") {
+    // In a worktree, the main branch is open somewhere else.
+    return history?.sync.project_branch || !history?.sync.main ? null : { label: `Go to ${history.sync.main}`, disabled: paused, run: () => void work.leave() };
+  }
+  const { blocker } = request;
+  if (blocker === "draft") return { label: "Ask for a review", run: () => void work.ready() };
+  if (blocker === "behind" || blocker === "conflict") {
+    return { label: `Catch up with ${request.base}`, disabled: paused, run: () => void actions.getCommits("main") };
+  }
+  if (blocker) {
+    const task = REVIEW_TASKS[blocker];
+    return task ? { label: task.label, disabled: paused, run: () => onAskAgent(task.text(request)) } : null;
+  }
+  if (work.merging.asking) return { label: "Merge now", run: () => void work.merge(work.merging.method, () => work.merging.setAsking(false)) };
+  return ownStep(source, "merge") ?? { label: "Merge", run: () => work.merging.setAsking(true) };
+}
+
+/** What follows once everything is committed: get what is new, push, ask for a review, merge. */
+function serverStep(source: StepSource): NextStep | null {
+  const { actions, request, history, paused, total } = source;
+  const sync = history?.sync;
+  if (request.form.open) return { label: "Open pull request", disabled: !request.form.title.trim(), run: () => void request.submit() };
+  if (sync?.behind) {
+    return { label: `Get ${plural(sync.behind, "new commit")}`, disabled: paused, run: () => void actions.getCommits("server") };
+  }
+  if (!sync?.remote && sync?.project_missing) {
+    return { label: `Add ${plural(sync.project_missing, "commit")} to ${sync.project_branch}`, disabled: paused, run: () => void actions.bringIn() };
+  }
+  if (sync?.remote && sync.ahead) {
+    return ownStep(source, "push") ?? { label: `Push ${plural(sync.ahead, "commit")}`, run: () => void actions.push() };
+  }
+  if (request.request) return requestStep(source, request.request);
+  if (sync?.main_ahead && sync.branch !== sync.main) {
+    const own = ownStep(source, "request");
+    if (own) return own;
+    if (request.canOpen) return { label: "Open a pull request", run: () => request.form.setOpen(true) };
+  }
+  return total ? { label: "Commit", disabled: true, run: () => undefined } : null;
+}
+
+/** The one thing to do next. */
+export function nextStep(source: StepSource): NextStep | null {
+  const step = source.draft.chosen.length && !source.request.form.open ? commitStep(source) : serverStep(source);
+  return step && { ...step, disabled: step.disabled || source.actions.running || Boolean(source.history?.pending) };
+}

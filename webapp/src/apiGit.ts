@@ -1,6 +1,6 @@
 import type { ApiJsonBody, ApiResponse } from "./api-types.generated";
 import { apiRequest, inFolder, jsonBody, pathFor, queryString } from "./apiTransport";
-import type { GitActionResult, GitBranches, GitHistory, WorkspaceFileChange, WorkspaceFileDiffPayload } from "./types";
+import type { GitActionResult, GitBranches, GitHistory, GitRequestState, WorkspaceFileChange, WorkspaceFileDiffPayload } from "./types";
 
 export async function fetchGitHistory(folder: string | null): Promise<GitHistory> {
   return apiRequest("GET /api/git/history", `/api/git/history${inFolder("GET /api/git/history", folder)}`);
@@ -103,5 +103,40 @@ export async function bringIntoProject(folder: string | null, into: string): Pro
   return apiRequest("POST /api/git/bring-in", `/api/git/bring-in${inFolder("POST /api/git/bring-in", folder)}`, {
     method: "POST",
     body: jsonBody("POST /api/git/bring-in", { into }),
+  });
+}
+
+/** The pull request of the current branch. Its server is asked, so this can take a second. */
+export async function fetchGitRequest(folder: string | null): Promise<GitRequestState> {
+  return apiRequest("GET /api/git/request", `/api/git/request${inFolder("GET /api/git/request", folder)}`);
+}
+
+export async function writeRequestText(folder: string | null, sessionId: string | null): Promise<string> {
+  const { text } = await apiRequest("POST /api/git/request/text", `/api/git/request/text${inFolder("POST /api/git/request/text", folder)}`, {
+    method: "POST",
+    body: jsonBody("POST /api/git/request/text", { session_id: sessionId }),
+  });
+  return text;
+}
+
+/** Pushes what the server does not have yet, then asks for a review. */
+export async function openRequest(folder: string | null, payload: ApiJsonBody<"POST /api/git/request">): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/request", `/api/git/request${inFolder("POST /api/git/request", folder)}`, {
+    method: "POST",
+    body: jsonBody("POST /api/git/request", payload),
+  });
+}
+
+export async function mergeRequest(folder: string | null, payload: ApiJsonBody<"POST /api/git/request/merge">): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/request/merge", `/api/git/request/merge${inFolder("POST /api/git/request/merge", folder)}`, {
+    method: "POST",
+    body: jsonBody("POST /api/git/request/merge", payload),
+  });
+}
+
+export async function finishDraft(folder: string | null, number: number): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/request/ready", `/api/git/request/ready${inFolder("POST /api/git/request/ready", folder)}`, {
+    method: "POST",
+    body: jsonBody("POST /api/git/request/ready", { number }),
   });
 }

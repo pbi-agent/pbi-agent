@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from fastapi import Path as FastAPIPath
 
-from pbi_agent.config import load_internal_config
+from pbi_agent.config import list_command_configs, load_internal_config
 from pbi_agent.web.api.deps import (
     SessionManagerDep,
     WorkspaceFolderDep,
@@ -21,16 +21,22 @@ from pbi_agent.web.api.schemas.git import (
     GitBranchesResponse,
     GitBranchModel,
     GitBringInRequest,
+    GitCommandModel,
     GitCommitModel,
     GitCommitRequest,
     GitCreateBranchRequest,
     GitDiscardRequest,
     GitErrorModel,
+    GitFinishDraftRequest,
     GitGetCommitsRequest,
     GitHistoryResponse,
+    GitMergeRequestRequest,
     GitMessageRequest,
     GitMessageResponse,
     GitMoveRequest,
+    GitOpenRequestRequest,
+    GitRequestResponse,
+    GitRequestTextRequest,
     GitSwitchRequest,
     GitSyncModel,
     GitUndoModel,
@@ -61,6 +67,13 @@ from pbi_agent.web.git_history import (
     workspace_git_history,
 )
 from pbi_agent.web.git_repository import GitActionError
+from pbi_agent.web.git_requests import (
+    RequestState,
+    finish_draft,
+    merge_request,
+    open_request,
+    request_state,
+)
 from pbi_agent.web.git_sync import bring_in, get_commits, push, sync_state
 from pbi_agent.web.session_manager import WebSessionManager
 
@@ -99,6 +112,16 @@ def git_history(
             GitSyncModel, asdict(sync_state(folder, manager.workspace_root))
         ),
         worktrees=bool(history.commits) and not manager.is_sandbox,
+        commands=[
+            GitCommandModel(
+                name=command.name,
+                alias=command.slash_alias,
+                description=command.description,
+                step=command.step,
+            )
+            for command in list_command_configs(folder)
+            if command.step is not None
+        ],
     )
 
 
@@ -288,6 +311,57 @@ def git_bring_in(
         lambda: GitActionResponse(count=bring_in(project, folder, request.into)),
         "the project folder",
     )
+
+
+@router.get("/request", response_model=GitRequestResponse)
+def git_request(folder: WorkspaceFolderDep) -> GitRequestResponse:
+    try:
+        state = request_state(folder)
+    except GitActionError as exc:
+        state = RequestState(error=str(exc))
+    return model_from_payload(GitRequestResponse, asdict(state))
+
+
+@router.post("/request", response_model=GitActionResponse)
+def git_open_request(
+    request: GitOpenRequestRequest, folder: WorkspaceFolderDep
+) -> GitActionResponse:
+    return _act(
+        lambda: GitActionResponse(
+            link=open_request(folder, request.title, request.body, draft=request.draft)
+        )
+    )
+
+
+@router.post("/request/text", response_model=GitMessageResponse)
+def git_request_text(
+    request: GitRequestTextRequest,
+    manager: SessionManagerDep,
+    folder: WorkspaceFolderDep,
+) -> GitMessageResponse:
+    try:
+        payload = manager.write_request_text(folder, session_id=request.session_id)
+    except KeyError as exc:
+        raise not_found("Session not found.") from exc
+    except Exception as exc:
+        raise bad_request(str(exc)) from exc
+    return model_from_payload(GitMessageResponse, payload)
+
+
+@router.post("/request/merge", response_model=GitActionResponse)
+def git_merge_request(
+    request: GitMergeRequestRequest, folder: WorkspaceFolderDep
+) -> GitActionResponse:
+    return _act(
+        lambda: merge_request(folder, request.number, request.method, request.head)
+    )
+
+
+@router.post("/request/ready", response_model=GitActionResponse)
+def git_finish_draft(
+    request: GitFinishDraftRequest, folder: WorkspaceFolderDep
+) -> GitActionResponse:
+    return _act(lambda: finish_draft(folder, request.number))
 
 
 def _session_in(folder: str | None, chats: dict[str, str]) -> str | None:

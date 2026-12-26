@@ -135,6 +135,8 @@ export type GitBranchesResponse = { main: string | null; branches: GitBranchMode
 
 export type GitBringInRequest = { into: string };
 
+export type GitCommandModel = { name: string; alias: string; description: string; step: "commit" | "push" | "request" | "merge" | "menu" };
+
 export type GitCommitModel = { id: string; title: string; author: string; date: string; local: boolean };
 
 export type GitCommitRequest = { paths: string[]; message: string };
@@ -145,9 +147,13 @@ export type GitDiscardRequest = { paths: string[] };
 
 export type GitErrorModel = { message: string; output?: string; hook?: string | null; reason?: "auth" | "behind" | "busy" | "clash" | "conflict" | "refused" | null; files?: string[] };
 
+export type GitFinishDraftRequest = { number: number };
+
 export type GitGetCommitsRequest = { source?: "server" | "main" };
 
-export type GitHistoryResponse = { is_repository: boolean; has_server: boolean; commits: GitCommitModel[]; pending: string | null; undo: GitUndoModel | null; can_take_back: boolean; writes_messages: boolean; worktrees?: boolean; sync: GitSyncModel };
+export type GitHistoryResponse = { is_repository: boolean; has_server: boolean; commits: GitCommitModel[]; pending: string | null; undo: GitUndoModel | null; can_take_back: boolean; writes_messages: boolean; worktrees?: boolean; sync: GitSyncModel; commands?: GitCommandModel[] };
+
+export type GitMergeRequestRequest = { number: number; method: "merge" | "squash" | "rebase"; head: string };
 
 export type GitMessageRequest = { paths: string[]; session_id?: string | null; feedback?: string };
 
@@ -155,9 +161,15 @@ export type GitMessageResponse = { text: string; session?: SessionRecordModel | 
 
 export type GitMoveRequest = { branch: string };
 
+export type GitOpenRequestRequest = { title: string; body?: string; draft?: boolean };
+
+export type GitRequestResponse = { available: boolean; missing: "tool" | "sign_in" | null; error: string | null; request: ReviewRequestModel | null };
+
+export type GitRequestTextRequest = { session_id?: string | null };
+
 export type GitSwitchRequest = { branch: string; leave_files?: boolean };
 
-export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number; project_branch?: string | null; project_missing?: number };
+export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number; main_ahead?: number; project_branch?: string | null; project_missing?: number };
 
 export type GitUndoModel = { kind: "commit" | "take_back" | "discard" | "update"; title: string; message: string };
 
@@ -333,7 +345,11 @@ export type QueuedFollowUpsUpdatedSseEventModel = { seq: number; created_at: str
 
 export type QueuedFollowUpsUpdatedSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; queued_follow_ups?: QueuedFollowUpModel[] };
 
+export type RequestCheckModel = { name: string; state: "passed" | "failed" | "running" | "skipped"; link: string | null };
+
 export type ResolvedRuntimeViewModel = { provider: string; provider_id: string; profile_id: string; model: string; sub_agent_model: string | null; reasoning_effort: string; max_tokens: number; service_tier: string | null; allowed_tools: string[] | null; max_tool_workers: number; max_retries: number; compact_threshold: number; compact_tail_turns: number; compact_preserve_recent_tokens: number; compact_tool_output_max_chars: number; responses_url: string; generic_api_url: string; supports_image_inputs: boolean };
+
+export type ReviewRequestModel = { number: number; title: string; link: string; state: "open" | "merged"; base: string; head: string; draft: boolean; approved: boolean; blocker: "draft" | "conflict" | "behind" | "checks_failed" | "checks_running" | "changes_requested" | "review" | "permission" | "rules" | "unknown" | null; checks: RequestCheckModel[]; methods: ("merge" | "squash" | "rebase")[] };
 
 export type RunFilterValuesResponse = { statuses: string[]; providers: string[]; models: string[] };
 
@@ -618,6 +634,11 @@ export type ApiOperationResponses = {
   "POST /api/git/message": GitMessageResponse;
   "POST /api/git/move": GitActionResponse;
   "POST /api/git/push": GitActionResponse;
+  "GET /api/git/request": GitRequestResponse;
+  "POST /api/git/request": GitActionResponse;
+  "POST /api/git/request/merge": GitActionResponse;
+  "POST /api/git/request/ready": GitActionResponse;
+  "POST /api/git/request/text": GitMessageResponse;
   "POST /api/git/switch": GitActionResponse;
   "POST /api/git/take-back": GitActionResponse;
   "POST /api/git/undo": GitActionResponse;
@@ -712,6 +733,10 @@ export type ApiJsonRequestBodies = {
   "POST /api/git/get-commits": GitGetCommitsRequest;
   "POST /api/git/message": GitMessageRequest;
   "POST /api/git/move": GitMoveRequest;
+  "POST /api/git/request": GitOpenRequestRequest;
+  "POST /api/git/request/merge": GitMergeRequestRequest;
+  "POST /api/git/request/ready": GitFinishDraftRequest;
+  "POST /api/git/request/text": GitRequestTextRequest;
   "POST /api/git/switch": GitSwitchRequest;
   "POST /api/hooks/disable": HookActionRequest;
   "POST /api/hooks/enable": HookActionRequest;
@@ -813,6 +838,11 @@ export type ApiOperationQueryParams = {
   "POST /api/git/message": { folder?: string | null };
   "POST /api/git/move": { folder?: string | null };
   "POST /api/git/push": { folder?: string | null };
+  "GET /api/git/request": { folder?: string | null };
+  "POST /api/git/request": { folder?: string | null };
+  "POST /api/git/request/merge": { folder?: string | null };
+  "POST /api/git/request/ready": { folder?: string | null };
+  "POST /api/git/request/text": { folder?: string | null };
   "POST /api/git/switch": { folder?: string | null };
   "POST /api/git/take-back": { folder?: string | null };
   "POST /api/git/undo": { folder?: string | null };

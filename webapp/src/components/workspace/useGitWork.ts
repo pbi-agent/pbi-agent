@@ -9,6 +9,7 @@ const HISTORY_REFRESH_MS = 10_000;
 
 const HISTORY = "git-history";
 export const BRANCHES = "git-branches";
+export const REQUEST = "git-request";
 
 /** The latest commits, and a way to run one git action after the other. */
 export function useGitWork({ workspaceQueryKey, tree }: Pick<ReturnType<typeof useSessionWorkspace>, "workspaceQueryKey" | "tree">, watch = true) {
@@ -33,7 +34,7 @@ export function useGitWork({ workspaceQueryKey, tree }: Pick<ReturnType<typeof u
         await refreshWorkspaceFileTree(workspaceQueryKey)
           .then((payload) => client.setQueryData(treeKey, payload))
           .catch(() => client.invalidateQueries({ queryKey: treeKey }));
-        await Promise.all([HISTORY, BRANCHES].map((key) => client.invalidateQueries({ queryKey: [key, workspaceQueryKey] })));
+        await Promise.all([HISTORY, BRANCHES, REQUEST].map((key) => client.invalidateQueries({ queryKey: [key, workspaceQueryKey] })));
       }
     },
   });

@@ -17,7 +17,7 @@ from dataclasses import dataclass as dataclass
 from dataclasses import field as field
 from dataclasses import replace as replace
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 from dotenv import load_dotenv as load_dotenv
 
@@ -28,6 +28,7 @@ from pbi_agent._config_models import DEFAULT_MODEL as DEFAULT_MODEL
 from pbi_agent._config_models import DEFAULT_RESPONSES_URL as DEFAULT_RESPONSES_URL
 from pbi_agent._config_models import CommandConfig as CommandConfig
 from pbi_agent._config_models import CommandManifestError as CommandManifestError
+from pbi_agent._config_models import CommandStep as CommandStep
 from pbi_agent._config_models import ComputerConfig as ComputerConfig
 from pbi_agent._config_models import ConfigConflictError as ConfigConflictError
 from pbi_agent._config_models import ConfigError as ConfigError
@@ -359,6 +360,7 @@ def list_command_configs(workspace: Path | None = None) -> list[CommandConfig]:
             allowed_tools=parse_csv_setting(metadata.get("allowed_tools")),
             skills=parse_csv_setting(metadata.get("skills")),
             sub_agents=parse_csv_setting(metadata.get("sub_agents")),
+            step=_command_step(metadata.get("step")),
         )
         try:
             command.validate()
@@ -367,6 +369,11 @@ def list_command_configs(workspace: Path | None = None) -> list[CommandConfig]:
         seen_ids.add(command.id)
         commands.append(command)
     return commands
+
+
+def _command_step(value: str | None) -> CommandStep | None:
+    name = (value or "").strip().lower()
+    return next((step for step in get_args(CommandStep) if step == name), None)
 
 
 def parse_command_markdown(content: str) -> tuple[str, dict[str, str]]:
@@ -395,6 +402,7 @@ def parse_command_markdown(content: str) -> tuple[str, dict[str, str]]:
                     "allowed_tools",
                     "skills",
                     "sub_agents",
+                    "step",
                 }
             ),
         )

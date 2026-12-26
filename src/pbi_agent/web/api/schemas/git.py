@@ -4,8 +4,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from pbi_agent.config import CommandStep
 from pbi_agent.web.api.schemas.system import SessionRecordModel
 from pbi_agent.web.git_repository import GitProblem
+from pbi_agent.web.git_requests import Blocker, CheckState, MergeMethod, Missing
 
 GitPaths = Annotated[
     list[Annotated[str, StringConstraints(min_length=1, max_length=4096)]],
@@ -34,6 +36,7 @@ class GitSyncModel(BaseModel):
     behind: int
     main: str | None
     main_behind: int
+    main_ahead: int = 0
     project_branch: str | None = None
     project_missing: int = 0
 
@@ -59,6 +62,13 @@ class GitBranchesResponse(BaseModel):
     branches: list[GitBranchModel]
 
 
+class GitCommandModel(BaseModel):
+    name: str
+    alias: str
+    description: str
+    step: CommandStep
+
+
 class GitHistoryResponse(BaseModel):
     is_repository: bool
     has_server: bool
@@ -70,6 +80,8 @@ class GitHistoryResponse(BaseModel):
     # A new session can have a worktree of its own.
     worktrees: bool = False
     sync: GitSyncModel
+    # Project commands that take over a step, or belong to the other actions.
+    commands: list[GitCommandModel] = []
 
 
 class GitCommitRequest(BaseModel):
@@ -144,3 +156,55 @@ class GitMessageRequest(BaseModel):
 class GitMessageResponse(BaseModel):
     text: str
     session: SessionRecordModel | None = None
+
+
+class RequestCheckModel(BaseModel):
+    name: str
+    state: CheckState
+    link: str | None
+
+
+class ReviewRequestModel(BaseModel):
+    number: int
+    title: str
+    link: str
+    state: Literal["open", "merged"]
+    base: str
+    head: str
+    draft: bool
+    approved: bool
+    blocker: Blocker | None
+    checks: list[RequestCheckModel]
+    methods: list[MergeMethod]
+
+
+class GitRequestResponse(BaseModel):
+    """The pull request of the current branch, if its server has them."""
+
+    available: bool
+    missing: Missing | None
+    error: str | None
+    request: ReviewRequestModel | None
+
+
+class GitOpenRequestRequest(BaseModel):
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=250)
+    ]
+    body: Annotated[str, StringConstraints(max_length=60_000)] = ""
+    draft: bool = False
+
+
+class GitRequestTextRequest(BaseModel):
+    session_id: str | None = None
+
+
+class GitMergeRequestRequest(BaseModel):
+    number: int = Field(ge=1)
+    method: MergeMethod
+    # The latest commit that the user saw.
+    head: str = Field(pattern=r"^[0-9a-f]{7,64}$")
+
+
+class GitFinishDraftRequest(BaseModel):
+    number: int = Field(ge=1)

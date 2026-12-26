@@ -82,6 +82,8 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
   }
 
   return {
+    act,
+    say: setNotice,
     notice,
     problem,
     dismissProblem: () => setProblem(null),

@@ -37,6 +37,8 @@ import type {
   GitCommitModel,
   GitErrorModel,
   GitHistoryResponse,
+  GitRequestResponse,
+  ReviewRequestModel,
   WorkspaceFileChangeModel,
 } from "./api-types.generated";
 
@@ -280,6 +282,10 @@ export type WorkspaceFileChange = WorkspaceFileChangeModel;
 export type GitCommit = GitCommitModel;
 
 export type GitHistory = GitHistoryResponse;
+
+export type GitRequestState = GitRequestResponse;
+
+export type GitRequest = ReviewRequestModel;
 
 export type GitBranch = GitBranchModel;
 

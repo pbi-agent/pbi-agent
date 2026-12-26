@@ -65,3 +65,12 @@
 - [x] Files, Changes, terminal and links of the web app follow the folder of the chat; tests pass.
 - [x] Docs, design status and memory updated; docs build passes.
 - [x] Live check: a real agent turn, terminal, commit, bringing it into the project folder and deleting the session, next to a session in the project folder.
+
+## Git step 3: requests and project commands
+
+- [x] Server: read, open and merge pull requests through `gh`; tests pass.
+- [x] Server: `step:` in project commands; tests pass.
+- [x] Commit box: request, checks, merge, project commands; tests pass.
+- [x] Docs, design status and memory updated; docs build passes.
+- [x] All web and Python checks, quality gates and the bundle build pass.
+- [x] Live check with a stand-in for `gh`: push, open, wait for checks, merge, back to the main branch.
