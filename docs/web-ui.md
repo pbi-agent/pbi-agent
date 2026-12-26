@@ -19,6 +19,7 @@ The web UI is the default interactive workspace. It combines live chat sessions,
 | --- | --- |
 | Sessions | Start or resume agent conversations, use `@file` mentions, upload images, run shell commands, and inspect run history. |
 | Kanban | Manage task cards across configurable workflow stages and start automated task runs. |
+| Scheduled | [Run prompts by themselves](/scheduled-tasks) at set times and follow their history. |
 | Dashboard | Review run observability, cost/token totals, duration, errors, and provider/model breakdowns. |
 | Settings | Configure your global profile, providers, model profiles, speech-to-text, account auth, and project skill/command installs. |
 
@@ -415,6 +416,7 @@ These commands are documented in [Session Commands](/session-commands).
 ## Related pages
 
 - [Kanban Dashboard](/kanban-dashboard)
+- [Scheduled Tasks](/scheduled-tasks)
 - [Model Profiles](/model-profiles)
 - [Speech-to-text](/speech-to-text)
 - [Session Commands](/session-commands)

@@ -29,6 +29,7 @@ const EVENT_TYPES = new Set([
   "board_stages_updated",
   "task_updated",
   "task_deleted",
+  "schedules_updated",
   "turn_activity",
   "memory_changed",
   "live_session_started",

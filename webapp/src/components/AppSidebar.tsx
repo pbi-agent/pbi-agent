@@ -1,5 +1,6 @@
 import { type ComponentType, type ReactNode, type SVGProps, useRef } from "react";
 import {
+  CalendarClockIcon,
   ChartNoAxesCombinedIcon,
   MessageSquareDotIcon,
   PanelLeftCloseIcon,
@@ -13,6 +14,8 @@ import { useSettingsDialog } from "../hooks/useSettingsDialog";
 import { useSidebarCover, useSidebarPeekDismiss, useSidebarStore } from "../hooks/useSidebar";
 import { AppSessionsContextPanel } from "./AppSessionsContextPanel";
 import { WorkspaceBadge } from "./WorkspaceBadge";
+import { useUnseenFailures } from "./schedules/useSchedules";
+import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
 import { Separator } from "./ui/separator";
@@ -40,6 +43,10 @@ function SidebarKanbanIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
   return <SquareKanbanIcon {...props} className={sidebarIconClassName(className)} />;
 }
 
+function SidebarSchedulesIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
+  return <CalendarClockIcon {...props} className={sidebarIconClassName(className)} />;
+}
+
 function SidebarDashboardIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
   return <ChartNoAxesCombinedIcon {...props} className={sidebarIconClassName(className)} />;
 }
@@ -60,11 +67,25 @@ type NavItem = {
   to: string;
   label: string;
   icon: IconType;
+  /** Shown at the end of the entry when something there needs a look. */
+  marker?: ComponentType;
 };
+
+function UnseenFailures() {
+  const count = useUnseenFailures();
+  if (count === 0) return null;
+  return (
+    <Badge variant="failed" size="meta" className="ml-auto">
+      <span className="sr-only">Failed scheduled tasks: </span>
+      {count}
+    </Badge>
+  );
+}
 
 const appNavItems: NavItem[] = [
   { to: "/sessions", label: "Sessions", icon: SidebarSessionsIcon },
   { to: "/board", label: "Kanban", icon: SidebarKanbanIcon },
+  { to: "/schedules", label: "Scheduled", icon: SidebarSchedulesIcon, marker: UnseenFailures },
   { to: "/dashboard", label: "Dashboard", icon: SidebarDashboardIcon },
 ];
 
@@ -74,10 +95,7 @@ const TOGGLE_SHORTCUT_HINT = APPLE_PLATFORM ? "⌘B" : "Ctrl+B";
 const SETTINGS_SHORTCUT_HINT = APPLE_PLATFORM ? "⌘," : "Ctrl+,";
 
 function isNavItemActive(pathname: string, itemPath: string) {
-  if (itemPath === "/sessions") {
-    return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
-  }
-  return pathname === itemPath;
+  return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
 }
 
 export type AppSidebarLayoutProps = {
@@ -274,7 +292,7 @@ function AppSidebarNav() {
 }
 
 function SidebarNavLink({ item, targetPath }: { item: NavItem; targetPath: string }) {
-  const Icon = item.icon;
+  const { icon: Icon, marker: Marker } = item;
   const { pathname } = useLocation();
   const isActive = isNavItemActive(pathname, item.to);
   const open = useSidebarStore((state) => state.open);
@@ -290,6 +308,7 @@ function SidebarNavLink({ item, targetPath }: { item: NavItem; targetPath: strin
     >
       <Icon aria-hidden="true" />
       <span>{item.label}</span>
+      {Marker ? <Marker /> : null}
     </NavLink>
   );
 }

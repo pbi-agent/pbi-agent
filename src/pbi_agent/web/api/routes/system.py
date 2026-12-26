@@ -172,6 +172,9 @@ def list_sessions(
     limit: Annotated[int | None, Query(ge=1, le=200)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     q: Annotated[str | None, Query(max_length=200)] = None,
+    scheduled: Annotated[
+        bool, Query(description="Also list what scheduled tasks did by themselves.")
+    ] = False,
 ) -> SessionsResponse:
     search = q.strip() if q else None
     return SessionsResponse(
@@ -182,6 +185,7 @@ def list_sessions(
                 search=search,
                 offset=offset,
                 global_scope=scope == "global",
+                scheduled=scheduled,
             )
         ]
     )

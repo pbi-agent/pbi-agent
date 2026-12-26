@@ -324,6 +324,34 @@ By default, `kanban list` shows tasks from every stage. Use `--stage` to filter 
 | `--stage STAGE` | all stages | Only show tasks in an existing board stage by ID, name, or slugified name. `--lane` and `--state` are aliases. |
 | `--json` | `false` | Print a machine-readable task array for scripts. |
 
+## `pbi-agent schedules`
+
+Run prompts at set times in the current workspace. See [Scheduled Tasks](/scheduled-tasks) for how and when they run.
+
+```bash
+pbi-agent schedules create --name "Dependency check" --prompt "List outdated dependencies." --cron "0 9 * * mon-fri"
+pbi-agent schedules list
+pbi-agent schedules show "Dependency check"
+pbi-agent schedules update "Dependency check" --disable
+pbi-agent schedules run "Dependency check"
+pbi-agent schedules delete "Dependency check"
+```
+
+`TASK` is the ID, its first characters, or the exact name. `list`, `show`, `create` and `update` print JSON with `--json`.
+
+| Option of `create` and `update` | Default | Description |
+| --- | --- | --- |
+| `--name NAME` | required to create | Short name. |
+| `--prompt PROMPT` | required to create | What the agent does on each run. |
+| `--cron CRON` | required to create | Five cron fields in local time, or a name such as `@daily`. At most every 5 minutes. |
+| `--profile-id PROFILE_ID` | active profile | Saved model profile. An empty value goes back to the active one. |
+| `--catch-up`, `--no-catch-up` | on | Whether a missed time runs once later. |
+| `--max-minutes N` | `60` | Time limit of a run, up to 1440. |
+| `--disabled` | `false` | `create` only: save the task switched off. |
+| `--enable`, `--disable` | none | `update` only: switch the task on or off. |
+
+`schedules run` works without the web app and exits with 0 when the run is done, 1 when it failed, 2 when it could not start and 130 when it was stopped.
+
 ## `pbi-agent config`
 
 Manage the saved internal config file under `~/.pbi-agent/config.json` (or `PBI_AGENT_INTERNAL_CONFIG_PATH` in tests and custom setups).

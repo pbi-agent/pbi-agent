@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from .channels import CommandParserFactory
+from .parser_schedules import add_schedules_parser
 
 
 def add_workspace_parsers(
@@ -14,6 +15,7 @@ def add_workspace_parsers(
     _add_sessions_parser(add_command_parser, formatter_class)
     _add_hooks_parser(add_command_parser, formatter_class)
     _add_kanban_parser(add_command_parser, formatter_class)
+    add_schedules_parser(add_command_parser, formatter_class=formatter_class)
 
 
 def _add_sessions_parser(

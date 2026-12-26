@@ -8,12 +8,12 @@ pbi-agent runs an agent loop against an LLM provider. The default tools are `she
 Provider backends: OpenAI (Responses API), Azure, ChatGPT subscription, GitHub Copilot subscription, xAI, Google Gemini, Google Cloud Vertex AI (`google_gcp`), Anthropic (Messages API), and any generic OpenAI-compatible Chat Completions endpoint.
 
 There are two ways to run the agent:
-- `pbi-agent web` serves the browser UI (chat, Kanban board, settings). It is the default command: `pbi-agent` with no command runs `web`.
+- `pbi-agent web` serves the browser UI (chat, Kanban board, scheduled tasks, settings). It is the default command: `pbi-agent` with no command runs `web`.
 - `pbi-agent run -p "..."` runs one prompt turn in the terminal and exits, for scripts and automation.
 
-Everything else manages the workspace (`init`, `skills`, `commands`, `agents`, `kits`, `hooks`, `kanban`, `channels`), saved user-level configuration (`config`), past sessions (`sessions`), the Docker sandbox (`sandbox`) and the installation itself (`upgrade`).
+Everything else manages the workspace (`init`, `skills`, `commands`, `agents`, `kits`, `hooks`, `kanban`, `schedules`, `channels`), saved user-level configuration (`config`), past sessions (`sessions`), the Docker sandbox (`sandbox`) and the installation itself (`upgrade`).
 
-User-level data lives in `~/.pbi-agent/`: `config.json` (saved providers, profiles, maintenance, desktop control limits), `sessions.db` (sessions, Kanban, channel and skill state) and account auth sessions. Nothing internal is written to the workspace.
+User-level data lives in `~/.pbi-agent/`: `config.json` (saved providers, profiles, maintenance, desktop control limits), `sessions.db` (sessions, Kanban, scheduled tasks, channel and skill state) and account auth sessions. Nothing internal is written to the workspace.
 
 ## Usage
 ```text
@@ -102,6 +102,8 @@ Workspace setup:
 Workspace data:
 - `pbi-agent kanban`: manage Kanban board tasks.
   - `pbi-agent kanban create`, `pbi-agent kanban list`.
+- `pbi-agent schedules`: run prompts at set times.
+  - `pbi-agent schedules list`, `pbi-agent schedules show`, `pbi-agent schedules create`, `pbi-agent schedules update`, `pbi-agent schedules delete`, `pbi-agent schedules run`.
 - `pbi-agent channels`: show and configure chat channels.
   - `pbi-agent channels show`: show all channel settings.
   - `pbi-agent channels telegram`: manage the Telegram channel.

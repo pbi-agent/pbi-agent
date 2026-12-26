@@ -205,6 +205,7 @@ class SavedSessionsMixin:
         *,
         global_scope: bool = False,
         offset: int = 0,
+        scheduled: bool = False,
         live_lookup: Callable[[SessionRecord], LiveSessionState | None] | None = None,
     ) -> list[dict[str, Any]]:
         with SessionStore() as store:
@@ -213,6 +214,7 @@ class SavedSessionsMixin:
                 limit=limit,
                 offset=offset,
                 search=search,
+                hide_scheduled=not (search or scheduled),
             )
             ids = [session.session_id for session in sessions]
             active, latest, web = store.latest_session_activity_runs(ids)

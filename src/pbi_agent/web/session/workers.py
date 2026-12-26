@@ -60,6 +60,8 @@ class WorkersMixin:
     _bind_live_session: Any
     _cancel_provider_auth_flow_browser_timeout: Any
     _channel_manager: Any
+    _close_schedule_runs: Any
+    _stop_schedules: Any
     _next_board_stage_id: Any
     _persist_task_user_prompt: Any
     _publish_live_event: Any
@@ -167,6 +169,7 @@ class WorkersMixin:
         with self._lock:
             self._shutdown_requested = True
         self._channel_manager.stop()
+        self._stop_schedules()
         sessions = list(self._live_sessions.values())
         for session in sessions:
             session.display.request_shutdown()
@@ -177,6 +180,7 @@ class WorkersMixin:
         for worker in task_workers:
             worker.join(timeout=1.5)
         self._interrupt_noncooperative_workers()
+        self._close_schedule_runs()
         with self._lock:
             provider_auth_flows = list(self._provider_auth_flows.values())
             self._provider_auth_flows.clear()

@@ -103,6 +103,7 @@ The active default profile is used by:
 - New web sessions when no explicit profile is selected.
 - `pbi-agent run` when no `--profile-id` or environment override is provided.
 - Kanban task runs when neither the task nor its stage specifies a profile.
+- Scheduled tasks without a profile of their own, at the time of each run.
 
 You can clear the active default in Settings by choosing **No default**.
 
@@ -117,6 +118,7 @@ You can clear the active default in Settings by choosing **No default**.
 | Project sub-agent | `model_profile_id` in the `.agents/agents/*.md` agent frontmatter |
 | Kanban stage | Stage profile in the board editor |
 | Kanban task | Task profile override in the task modal |
+| Scheduled task | Model profile in the form of the task, or `--profile-id` of `pbi-agent schedules` |
 
 A project slash command profile override applies only to that command submission. It bypasses the profile selected in the web session for the submitted turn, but does not change the active default profile or that selection for later non-command turns.
 

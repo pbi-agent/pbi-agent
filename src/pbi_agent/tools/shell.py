@@ -109,6 +109,7 @@ def _handle_background(
             timeout_ms=DEFAULT_BACKGROUND_TIMEOUT_MS,
             tool_call_id=context.tool_call_id,
             tty=tty,
+            session_id=context.chat_id(),
         )
     except Exception as exc:
         return {"error": f"Failed to start background task: {exc}"}
@@ -182,6 +183,7 @@ def _run_interruptible(
         working_directory=str(working_directory),
         shell_executable=shell_executable,
         tty=tty,
+        session_id=context.chat_id(),
     )
     process = attached.process
     tracked = _track_foreground(

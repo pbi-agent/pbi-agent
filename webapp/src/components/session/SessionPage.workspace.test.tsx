@@ -202,6 +202,16 @@ describe("SessionPage", () => {
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
+  it("leads back to the scheduled task that started the session", async () => {
+    vi.mocked(fetchSessionDetail).mockResolvedValue({
+      session: makeSessionRecord({ schedule_id: "check" }),
+      history_items: [],
+      active_live_session: null,
+    } satisfies SessionDetailPayload);
+    renderSessionRoute("/sessions/session-1");
+    expect(await screen.findByRole("link", { name: "Open scheduled task" })).toHaveAttribute("href", "/schedules/check");
+  });
+
   it("fades in a title that replaces the previous one for the same session", async () => {
     const { queryClient } = renderSessionRoute("/sessions/session-1");
     const placeholder = await screen.findByText("Planning session");

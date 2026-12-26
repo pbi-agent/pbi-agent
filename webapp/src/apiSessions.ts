@@ -47,6 +47,8 @@ export async function fetchSessions(options: {
   scope?: "global";
   limit?: number;
   offset?: number;
+  /** Also list what scheduled tasks did by themselves. */
+  scheduled?: boolean;
 } = {}): Promise<SessionRecord[]> {
   const query = options.query?.trim() ?? "";
   const params = queryString("GET /api/sessions", {
@@ -54,6 +56,7 @@ export async function fetchSessions(options: {
     scope: options.scope,
     limit: options.limit,
     offset: options.offset,
+    scheduled: options.scheduled,
   });
   const result = await apiRequest<
     "GET /api/sessions",
