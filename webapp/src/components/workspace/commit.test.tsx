@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   commitFiles, discardFiles, fetchCommitChanges, fetchCommitDiff, fetchGitHistory, fetchWorkspaceFileChanges, fetchWorkspaceFileDiff,
-  refreshWorkspaceFileTree, startGitRepository, takeBackCommit, undoGitAction, writeCommitMessage,
+  getCommits, pushCommits, refreshWorkspaceFileTree, startGitRepository, takeBackCommit, undoGitAction, writeCommitMessage,
 } from "../../api";
 import type { GitCommit, GitHistory, WorkspaceFileChange } from "../../types";
 import { ChangesView } from "./ChangesView";
+import { useBranchSwitcher } from "./switcherPlace";
 import { diffPayload, gitHistory, pressInPanel, renderInPanel, shownLines, treePayload } from "./panel.setup";
 
 vi.mock("../../api", async (importOriginal) => ({
@@ -18,6 +19,8 @@ vi.mock("../../api", async (importOriginal) => ({
   fetchGitHistory: vi.fn(),
   fetchWorkspaceFileChanges: vi.fn(),
   fetchWorkspaceFileDiff: vi.fn(),
+  getCommits: vi.fn(),
+  pushCommits: vi.fn(),
   refreshWorkspaceFileTree: vi.fn(),
   startGitRepository: vi.fn(),
   takeBackCommit: vi.fn(),
@@ -33,18 +36,24 @@ const commitOf = (id: string, extra: Partial<GitCommit> = {}): GitCommit => (
 );
 
 const onAskAgent = vi.fn();
+const onOpenTerminal = vi.fn();
 
-function show(files: WorkspaceFileChange[], { history = {}, agentActive = false, git = true }: {
-  history?: Partial<GitHistory>; agentActive?: boolean; git?: boolean;
-} = {}) {
+const syncOf = (extra: Partial<GitHistory["sync"]> = {}): GitHistory["sync"] => (
+  { branch: "feat", remote: "origin", ahead: 0, behind: 0, main: "main", main_behind: 0, ...extra }
+);
+
+type Shown = { history?: Partial<GitHistory>; agentActive?: boolean; git?: boolean };
+
+function changesOf(files: WorkspaceFileChange[], { agentActive = false, git = true }: Shown) {
   vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue(files);
-  vi.mocked(fetchGitHistory).mockResolvedValue(gitHistory(history));
-  const tree = treePayload(files.map(({ path, status }) => ({ path, kind: "file", git_status: status })), { git_repository: git });
+  const tree = treePayload(files.map(({ path, status }) => ({ path, kind: "file", git_status: status })), {
+    git_repository: git, git_branch: "feat", git_status_version: String(files.length),
+  });
   vi.mocked(refreshWorkspaceFileTree).mockResolvedValue(tree);
-  return renderInPanel(
+  return (
     <ChangesView
       workspace={{
-        workspaceQueryKey: "workspace", tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, branchIndicator: null,
+        workspaceQueryKey: "workspace", tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0,
         indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
       }}
       reveal={null}
@@ -52,8 +61,16 @@ function show(files: WorkspaceFileChange[], { history = {}, agentActive = false,
       sessionTitle="Export invoices"
       agentActive={agentActive}
       onAskAgent={onAskAgent}
-    />,
+      onOpenTerminal={onOpenTerminal}
+      covering={false}
+    />
   );
+}
+
+function show(files: WorkspaceFileChange[], options: Shown = {}) {
+  vi.mocked(fetchGitHistory).mockResolvedValue(gitHistory(options.history));
+  const result = renderInPanel(changesOf(files, options));
+  return { ...result, rerenderFiles: (next: WorkspaceFileChange[]) => result.update(changesOf(next, options)) };
 }
 
 const field = () => screen.getByRole("textbox", { name: "Commit message" });
@@ -69,9 +86,10 @@ async function openBox() {
 describe("Committing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useBranchSwitcher.getState().close();
     vi.mocked(fetchWorkspaceFileDiff).mockImplementation((path) => Promise.resolve(diffPayload(path, `@@ -1,1 +1,1 @@\n-old ${path}\n+new ${path}\n`)));
     vi.mocked(writeCommitMessage).mockResolvedValue("feat: export invoices");
-    for (const action of [commitFiles, discardFiles, takeBackCommit, undoGitAction, startGitRepository]) {
+    for (const action of [commitFiles, discardFiles, getCommits, pushCommits, takeBackCommit, undoGitAction, startGitRepository]) {
       vi.mocked(action).mockResolvedValue({ error: null, message: null });
     }
   });
@@ -214,6 +232,63 @@ describe("Committing", () => {
     show([change("a.ts")], { history: { pending: "merge" } });
     expect(await screen.findByText("A merge is not finished")).toBeInTheDocument();
     expect(await commitButton()).toBeDisabled();
+  });
+
+  it("commits and pushes with one key, and links to the page of the server", async () => {
+    vi.mocked(pushCommits).mockResolvedValue({ error: null, link: "https://git.example.com/new" });
+    const { rerenderFiles } = show([change("a.ts")], { history: { sync: syncOf(), commits: [commitOf("c1")] } });
+    await openBox();
+    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+    fireEvent.keyDown(field(), { key: "Enter", metaKey: true, shiftKey: true });
+    await waitFor(() => expect(pushCommits).toHaveBeenCalledOnce());
+    expect(commitFiles).toHaveBeenCalledOnce();
+    expect(await screen.findByText("Pushed")).toBeInTheDocument();
+    rerenderFiles([]);
+    expect(await screen.findByRole("link", { name: "git.example.com" })).toHaveAttribute("href", "https://git.example.com/new");
+  });
+
+  it("offers what comes next when nothing is left to commit", async () => {
+    const { unmount } = show([], { history: { sync: syncOf({ ahead: 2 }), commits: [commitOf("c1")] } });
+    expect(await screen.findByRole("button", { name: "Push 2 commits" })).toBeEnabled();
+    press();
+    await waitFor(() => expect(pushCommits).toHaveBeenCalledOnce());
+    unmount();
+    vi.mocked(getCommits).mockResolvedValue({ error: null, count: 3 });
+    show([], { history: { sync: syncOf({ ahead: 2, behind: 3 }), commits: [commitOf("c1")] } });
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Get 3 new commits" }));
+    expect(await screen.findByText("Got 3 new commits")).toBeInTheDocument();
+    expect(getCommits).toHaveBeenCalledWith("server");
+  });
+
+  it("needs no server to be useful", async () => {
+    show([], { history: { commits: [commitOf("c1")] } });
+    expect(await screen.findByText("Everything is committed")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "More git actions" }));
+    expect(screen.queryByRole("menuitem", { name: /Push|Get new commits/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["behind", "Get new commits", () => expect(getCommits).toHaveBeenCalledWith("server")],
+    ["auth", "Open the terminal", () => expect(onOpenTerminal).toHaveBeenCalledOnce()],
+    ["refused", "Move to a branch", () => expect(useBranchSwitcher.getState()).toMatchObject({ place: "chat", moving: true })],
+  ] as const)("leads out of a push that failed: %s", async (reason, name, happened) => {
+    vi.mocked(pushCommits).mockResolvedValue({ error: { message: "No.", reason } });
+    show([], { history: { sync: syncOf({ ahead: 1 }), commits: [commitOf("c1")] } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Push 1 commit" }));
+    await user.click(await screen.findByRole("button", { name }));
+    await waitFor(happened);
+  });
+
+  it("hands conflicts to the agent", async () => {
+    vi.mocked(getCommits).mockResolvedValue({ error: { message: "Both sides changed the same lines.", reason: "conflict", files: ["a.ts"] } });
+    show([], { history: { sync: syncOf(), commits: [commitOf("c1")] } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "More git actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Catch up with main" }));
+    expect(getCommits).toHaveBeenCalledWith("main");
+    await user.click(await screen.findByRole("button", { name: "Let the agent settle it" }));
+    expect(onAskAgent).toHaveBeenCalledWith(expect.stringMatching(/feat.*a\.ts.*Do not push/s));
   });
 
   it("shows what an earlier commit changed, and leads back", async () => {

@@ -32,6 +32,8 @@ import type {
   ComputerConfigModel,
   UserProfileConfigModel,
   GitActionResponse,
+  GitBranchModel,
+  GitBranchesResponse,
   GitCommitModel,
   GitErrorModel,
   GitHistoryResponse,
@@ -276,6 +278,10 @@ export type WorkspaceFileChange = WorkspaceFileChangeModel;
 export type GitCommit = GitCommitModel;
 
 export type GitHistory = GitHistoryResponse;
+
+export type GitBranch = GitBranchModel;
+
+export type GitBranches = GitBranchesResponse;
 
 /** What a git action did, or why it did nothing. */
 export type GitActionResult = GitActionResponse;

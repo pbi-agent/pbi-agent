@@ -331,6 +331,7 @@ vi.mock("../../api", async (importOriginal) => {
     switchWorkspace: vi.fn(),
     fetchGitHistory: vi.fn(() => Promise.resolve({
       is_repository: true, has_server: false, commits: [], pending: null, undo: null, can_take_back: false, writes_messages: false,
+      sync: { branch: null, remote: null, ahead: 0, behind: 0, main: null, main_behind: 0 },
     })),
     fetchWorkspaceFileChanges: vi.fn(),
     fetchWorkspaceFileDiff: vi.fn(),

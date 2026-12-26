@@ -46,7 +46,8 @@ export function treePayload(items: WorkspaceFileTreeItem[], extra: Partial<Works
 
 export function gitHistory(extra: Partial<GitHistory> = {}): GitHistory {
   return {
-    is_repository: true, has_server: false, commits: [], pending: null, undo: null, can_take_back: false, writes_messages: true, ...extra,
+    is_repository: true, has_server: false, commits: [], pending: null, undo: null, can_take_back: false, writes_messages: true,
+    sync: { branch: "main", remote: null, ahead: 0, behind: 0, main: "main", main_behind: 0 }, ...extra,
   };
 }
 

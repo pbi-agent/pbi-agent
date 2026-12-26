@@ -1,6 +1,6 @@
 import type { ApiJsonBody, ApiResponse } from "./api-types.generated";
 import { apiRequest, jsonBody, pathFor, queryString } from "./apiTransport";
-import type { GitActionResult, GitHistory, WorkspaceFileChange, WorkspaceFileDiffPayload } from "./types";
+import type { GitActionResult, GitBranches, GitHistory, WorkspaceFileChange, WorkspaceFileDiffPayload } from "./types";
 
 export async function fetchGitHistory(): Promise<GitHistory> {
   return apiRequest("GET /api/git/history", "/api/git/history");
@@ -53,4 +53,47 @@ export async function writeCommitMessage(payload: ApiJsonBody<"POST /api/git/mes
     body: jsonBody("POST /api/git/message", payload),
   });
   return text;
+}
+
+export async function fetchGitBranches(): Promise<GitBranches> {
+  return apiRequest("GET /api/git/branches", "/api/git/branches");
+}
+
+/** Changed files come along, unless they are left on the branch they belong to. */
+export async function switchBranch(branch: string, leaveFiles = false): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/switch", "/api/git/switch", {
+    method: "POST",
+    body: jsonBody("POST /api/git/switch", { branch, leave_files: leaveFiles }),
+  });
+}
+
+export async function createBranch(branch: string, start: "main" | "here", leaveFiles = false): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/branches", "/api/git/branches", {
+    method: "POST",
+    body: jsonBody("POST /api/git/branches", { branch, start, leave_files: leaveFiles }),
+  });
+}
+
+/** Puts commits that no server has on a new branch, and takes them off this one. */
+export async function moveToBranch(branch: string): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/move", "/api/git/move", {
+    method: "POST",
+    body: jsonBody("POST /api/git/move", { branch }),
+  });
+}
+
+export async function deleteMergedBranches(): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/delete-merged", "/api/git/delete-merged", { method: "POST" });
+}
+
+export async function pushCommits(): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/push", "/api/git/push", { method: "POST" });
+}
+
+/** Brings in what others pushed to this branch, or to the main branch. */
+export async function getCommits(source: "server" | "main"): Promise<GitActionResult> {
+  return apiRequest("POST /api/git/get-commits", "/api/git/get-commits", {
+    method: "POST",
+    body: jsonBody("POST /api/git/get-commits", { source }),
+  });
 }

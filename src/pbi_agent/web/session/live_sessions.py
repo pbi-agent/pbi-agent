@@ -83,6 +83,15 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
     _workspace_context: Any
     _workspace_root: Path
 
+    def agent_is_working(self) -> bool:
+        """Tell whether a turn runs in this workspace, in whichever chat or task."""
+        with self._lock:
+            sessions = list(self._live_sessions.values())
+        return any(
+            session.turn_in_progress and session.status != "ended"
+            for session in sessions
+        )
+
     def list_live_sessions(self) -> list[dict[str, Any]]:
         with self._lock:
             sessions = list(self._live_sessions.values())

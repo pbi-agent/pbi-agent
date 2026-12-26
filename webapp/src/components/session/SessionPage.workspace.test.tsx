@@ -83,13 +83,13 @@ describe("SessionPage", () => {
     expect(toggle.closest("[data-slot=status-fold]")).not.toHaveAttribute("inert");
   });
 
-  it("updates the read-only branch with workspace refreshes and hides it outside Git", async () => {
+  it("updates the branch with workspace refreshes and hides it outside Git", async () => {
     useSidebarStore.setState({ isOpen: false });
     const tree = await fetchWorkspaceFileTree();
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: true, git_branch: "feature/chat" });
     const { queryClient } = renderSessionRoute("/sessions/session-1");
     const statusLine = within(getStatusLine());
-    expect(await statusLine.findByLabelText("Current branch: feature/chat")).toBeInTheDocument();
+    expect(await statusLine.findByLabelText("Branch feature/chat")).toBeInTheDocument();
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({ ...tree, git_repository: true, git_detached_head: "abc1234567" });
     await act(async () => { await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] }); });
     expect(await statusLine.findByText("Detached at abc1234")).toBeInTheDocument();

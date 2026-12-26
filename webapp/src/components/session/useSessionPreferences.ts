@@ -1,6 +1,7 @@
 import { WorkspaceHidden } from "../../hooks/workspaceHidden";
 import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useBranchSwitcher } from "../workspace/switcherPlace";
 import { FULL_MODE_KEY, PANEL_VIEWS } from "../workspace/panelViews";
 import { matchesAltShift } from "./sessionShortcuts";
 import type { PanelView, useSessionPanels } from "./useSessionPanels";
@@ -56,7 +57,7 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
 }
 
 export function useSessionNavigationShortcuts(
-  { view, toggle, show }: ReturnType<typeof useSessionPanels>,
+  { view, full, toggle, show }: ReturnType<typeof useSessionPanels>,
   views: readonly PanelView[],
 ) {
   const navigate = useNavigate();
@@ -68,6 +69,14 @@ export function useSessionNavigationShortcuts(
       if (next) {
         event.preventDefault();
         toggle(next);
+      } else if (matchesAltShift(event, "G")) {
+        event.preventDefault();
+        // While the panel covers the chat, the branch shows with the changes.
+        const covered = view !== null && full;
+        if (covered) show("changes");
+        const { place, open, close } = useBranchSwitcher.getState();
+        if (place === null) open(covered ? "panel" : "chat");
+        else close();
       } else if (view === null && matchesAltShift(event, FULL_MODE_KEY)) {
         // An open panel handles this key itself.
         event.preventDefault();
@@ -79,7 +88,7 @@ export function useSessionNavigationShortcuts(
     return () => {
       window.removeEventListener("keydown", handlePanelShortcut, true);
     };
-  }, [hidden, show, toggle, view, views]);
+  }, [full, hidden, show, toggle, view, views]);
 
   useEffect(() => {
     if (hidden) return;

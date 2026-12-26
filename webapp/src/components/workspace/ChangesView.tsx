@@ -11,6 +11,7 @@ import { Button } from "../ui/button";
 import { CellMeter } from "../ui/cell-meter";
 import { StatusLineGroup } from "../ui/status-line";
 import { Tick, TickRail } from "../ui/tick-rail";
+import { BranchSwitcher } from "./BranchSwitcher";
 import { ChangeList } from "./ChangeList";
 import { ChangeSections, NoFiles } from "./ChangeSections";
 import { CommitDock } from "./CommitDock";
@@ -37,9 +38,10 @@ import { useLineComments } from "./useLineComments";
 import { useNavigator } from "./useNavigator";
 import { useSectionInView } from "./useSectionInView";
 import { useSplit } from "./useSplit";
+import { useBranchSwitcher } from "./switcherPlace";
 import { useStops } from "./useStops";
 
-const CHANGES_KEYS = ["commit", "leaveOut", "undo", "change", "file", "comment", "viewed", "lens", "split", "wrap", "list", "full", "back"] as const;
+const CHANGES_KEYS = ["commit", "push", "branches", "leaveOut", "undo", "change", "file", "comment", "viewed", "lens", "split", "wrap", "list", "full", "back"] as const;
 const MIN_TICKS = 2;
 const MAX_TICKS = 60;
 
@@ -233,6 +235,9 @@ type ChangesProps = {
   /** Files may still change under the hands of the agent. */
   agentActive: boolean;
   onAskAgent: (text: string) => void;
+  onOpenTerminal: () => void;
+  /** The panel covers the chat, and with it the name of the branch. */
+  covering: boolean;
 };
 
 /** Changed files and commits, or a way to start with them. */
@@ -243,7 +248,7 @@ export function ChangesView(props: ChangesProps) {
 }
 
 /** Every changed file in one scroll. */
-function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAskAgent, git }: ChangesProps & {
+function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAskAgent, onOpenTerminal, covering, git }: ChangesProps & {
   git: ReturnType<typeof useGitWork>;
 }) {
   const { workspaceQueryKey } = workspace;
@@ -406,6 +411,9 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
                 if (!nav.open) nav.toggle();
               }}
               onAskAgent={onAskAgent}
+              onOpenTerminal={onOpenTerminal}
+              onMoveCommits={() => useBranchSwitcher.getState().open(covering ? "panel" : "chat", true)}
+              branch={covering ? <BranchSwitcher workspace={workspace} place="panel" /> : null}
             />
           </div>
         )}

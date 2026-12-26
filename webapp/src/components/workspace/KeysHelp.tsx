@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Kbd } from "../ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { StatusLineItem } from "../ui/status-line";
-import { COMMIT_KEY } from "./commitKeys";
+import { COMMIT_KEY, PUSH_KEY } from "./commitKeys";
+import { BRANCHES_KEY } from "./switcherPlace";
 import { usePanelKeys } from "./panelKeys";
 
 const KEYS = {
@@ -14,6 +15,8 @@ const KEYS = {
   comment: [["C"], "Comment on the change"],
   viewed: [["V"], "Mark the file as viewed"],
   commit: [[COMMIT_KEY.hint], "Write the message, then commit"],
+  push: [[PUSH_KEY.hint], "Commit and push"],
+  branches: [[BRANCHES_KEY.hint], "Branches"],
   leaveOut: [["X"], "Leave the file out of the commit"],
   undo: [["Z"], "Undo the last git action"],
   split: [["S"], "Side by side"],

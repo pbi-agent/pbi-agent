@@ -42,3 +42,14 @@
 - [x] All web and Python checks, quality gates and the bundle build pass.
 - [x] Live check in a scratch workspace with real messages. Fixed: `Esc` did nothing after picking a commit in a narrow panel.
 - [x] Verify before the commit: refusing hook, handover to the agent, take back. Fixed: `⌘Enter` was ignored until the history had loaded.
+
+## Git step 2: branches, push, get new commits
+
+- [x] Server: list, switch, create and delete branches; files that clash can wait on their branch; tests pass.
+- [x] Server: no switching while an agent works in the workspace; tests pass.
+- [x] Server: push, get new commits, catch up with the main branch; clear reasons when it fails; tests pass.
+- [x] Branch switcher under the chat and in Changes; tests pass.
+- [x] Commit box: push, commit and push, get new commits, ways out of trouble; tests pass.
+- [x] Docs, design status and memory updated; docs build passes.
+- [x] All web and Python checks, quality gates and the bundle build pass.
+- [x] Live check with a server repository, a protected branch and a second clone, also at 390 px. Fixed: branch and message overlapped on phones, a solved problem stayed on screen after moving commits, a new branch was named after a merge commit.

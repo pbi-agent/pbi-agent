@@ -23,7 +23,7 @@ function change(path: string, extra: Partial<WorkspaceFileChange> = {}): Workspa
 function workspaceWith(files: WorkspaceFileChange[]) {
   const tree = treePayload(files.map(({ path, status }) => ({ path, kind: "file", git_status: status })));
   return {
-    workspaceQueryKey: "workspace", tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, branchIndicator: null,
+    workspaceQueryKey: "workspace", tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0,
     indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
   } satisfies ReturnType<typeof useSessionWorkspace>;
 }
@@ -31,7 +31,7 @@ function workspaceWith(files: WorkspaceFileChange[]) {
 const section = (path: string) => screen.getByRole("region", { name: path });
 
 function view(workspace: ReturnType<typeof useSessionWorkspace>, reveal: WorkspaceFileReveal | null = null) {
-  return <ChangesView workspace={workspace} reveal={reveal} sessionId={null} sessionTitle={null} agentActive={false} onAskAgent={vi.fn()} />;
+  return <ChangesView workspace={workspace} reveal={reveal} sessionId={null} sessionTitle={null} agentActive={false} onAskAgent={vi.fn()} onOpenTerminal={vi.fn()} covering={false} />;
 }
 
 function show(files: WorkspaceFileChange[], reveal: WorkspaceFileReveal | null = null) {

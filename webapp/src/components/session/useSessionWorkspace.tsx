@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { fetchWorkspaceFileTree, refreshWorkspaceFileTree } from "../../api";
 import type { WorkspaceFileTreePayload } from "../../types";
-import { BranchIndicator } from "./BranchIndicator";
 import { findTodoFilePaths } from "./TodoPanel";
 import type { useSessionPanels } from "./useSessionPanels";
 import type { SessionRoute } from "./useSessionRoute";
@@ -98,11 +97,8 @@ export function useSessionWorkspace(
   useRefreshEndedWorkspace(sessionState, watching, workspaceFileTreeKey);
   const changes = useWorkspaceChanges(workspaceFileTreeSummaryQuery.data?.items);
   const tree = workspaceFileTreeSummaryQuery.isError ? undefined : workspaceFileTreeSummaryQuery.data;
-  const branchIndicator = tree?.git_repository && (tree.git_branch || tree.git_detached_head) ? (
-    <BranchIndicator branch={tree.git_branch} detachedHead={tree.git_detached_head} />
-  ) : null;
   return {
-    ...changes, workspaceQueryKey, openWorkspaceFileLink, tree, branchIndicator,
+    ...changes, workspaceQueryKey, openWorkspaceFileLink, tree,
     indexGeneration: workspaceFileTreeSummaryQuery.data?.index_generation ?? null,
     indexRevision: workspaceFileTreeSummaryQuery.data?.index_revision ?? null,
     treeUpdatedAt: workspaceFileTreeSummaryQuery.dataUpdatedAt,

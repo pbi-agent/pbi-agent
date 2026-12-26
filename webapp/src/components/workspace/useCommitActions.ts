@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { commitFiles, discardFiles, takeBackCommit, undoGitAction } from "../../api";
+import { commitFiles, discardFiles, getCommits, pushCommits, takeBackCommit, undoGitAction } from "../../api";
 import type { GitActionResult, GitError, GitHistory, WorkspaceFileChange } from "../../types";
 import { splitPath } from "./fileTree";
 import { plural } from "./labels";
@@ -8,7 +8,7 @@ import type { useGitWork } from "./useGitWork";
 
 const NOTICE_MS = 6_000;
 
-const UNDONE = { commit: "Commit undone", take_back: "Commit is back", discard: "Changes are back" } as const;
+const UNDONE = { commit: "Commit undone", take_back: "Commit is back", discard: "Changes are back", update: "New commits are gone again" } as const;
 
 function describe(files: WorkspaceFileChange[]): string {
   return files.length === 1 ? splitPath(files[0].path).name : plural(files.length, "file");
@@ -33,18 +33,35 @@ export type CommitProblem = GitError & {
 /** Everything the commit box does to the repository. */
 export function useCommitActions({ history, run, running }: ReturnType<typeof useGitWork>, draft: CommitDraft, paused: boolean) {
   const [notice, setNotice] = useNotice();
-  const [problem, setProblem] = useState<CommitProblem | null>(null);
+  const [found, setFound] = useState<{ problem: CommitProblem; branch: string | null } | null>(null);
+  /** What is happening, for actions that wait for a server. */
+  const [doing, setDoing] = useState<string | null>(null);
+  const [page, setPage] = useState<{ branch: string | null; link: string } | null>(null);
   const undoable: GitHistory["undo"] = history?.undo ?? null;
+  const sync = history?.sync;
+  const branch = sync?.branch ?? null;
+  // On another branch, it is not a problem any more.
+  const problem = found?.branch === branch ? found.problem : null;
+  const setProblem = (next: CommitProblem | null) => setFound(next && { problem: next, branch });
 
-  async function act(action: () => Promise<GitActionResult>, done: (result: GitActionResult) => void) {
+  async function act(action: () => Promise<GitActionResult>, done: (result: GitActionResult) => void, during: string | null = null) {
     if (running) return;
     setProblem(null);
+    setDoing(during);
     const result = await run(action);
+    setDoing(null);
     if (result.error) setProblem(result.error);
     else done(result);
   }
 
-  async function commit() {
+  function push() {
+    return act(pushCommits, ({ link }) => {
+      setNotice("Pushed");
+      setPage(link ? { branch, link } : null);
+    }, `Pushing to ${sync?.remote ?? "the server"}`);
+  }
+
+  async function commit(andPush = false) {
     const { chosen, message, typed, canWrite } = draft;
     if (running || !chosen.length || !message.trim()) return;
     setProblem(null);
@@ -53,6 +70,7 @@ export function useCommitActions({ history, run, running }: ReturnType<typeof us
       draft.reset();
       draft.setOpen(false);
       setNotice(`Committed ${describe(chosen)}`);
+      if (andPush) await push();
       return;
     }
     // One more try by itself; the user reads the new message before it is used.
@@ -66,8 +84,15 @@ export function useCommitActions({ history, run, running }: ReturnType<typeof us
     problem,
     dismissProblem: () => setProblem(null),
     running,
+    doing,
     undoable,
     commit,
+    push,
+    /** Where the server offers to go on with what was pushed last. */
+    page: page && page.branch === branch && !sync?.ahead ? page.link : null,
+    getCommits: (source: "server" | "main") => act(() => getCommits(source), ({ count }) => {
+      setNotice(count ? `Got ${plural(count, "new commit")}` : "No new commits");
+    }, "Asking for new commits"),
     undo: () => {
       if (!undoable) return;
       return act(undoGitAction, ({ message }) => {

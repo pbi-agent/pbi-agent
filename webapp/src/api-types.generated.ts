@@ -127,23 +127,37 @@ export type FormField = { presentation?: "auto" | "table" | "cards" | null; befo
 
 export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
 
-export type GitActionResponse = { error?: GitErrorModel | null; message?: string | null };
+export type GitActionResponse = { error?: GitErrorModel | null; message?: string | null; note?: string | null; link?: string | null; count?: number | null };
+
+export type GitBranchModel = { name: string; title: string; date: string; current: boolean; remote: string | null; ahead: number; behind: number; folder: string | null; waiting: boolean; merged: boolean };
+
+export type GitBranchesResponse = { main: string | null; branches: GitBranchModel[] };
 
 export type GitCommitModel = { id: string; title: string; author: string; date: string; local: boolean };
 
 export type GitCommitRequest = { paths: string[]; message: string };
 
+export type GitCreateBranchRequest = { branch: string; start?: "main" | "here"; leave_files?: boolean };
+
 export type GitDiscardRequest = { paths: string[] };
 
-export type GitErrorModel = { message: string; output?: string; hook?: string | null };
+export type GitErrorModel = { message: string; output?: string; hook?: string | null; reason?: "auth" | "behind" | "busy" | "clash" | "conflict" | "refused" | null; files?: string[] };
 
-export type GitHistoryResponse = { is_repository: boolean; has_server: boolean; commits: GitCommitModel[]; pending: string | null; undo: GitUndoModel | null; can_take_back: boolean; writes_messages: boolean };
+export type GitGetCommitsRequest = { source?: "server" | "main" };
+
+export type GitHistoryResponse = { is_repository: boolean; has_server: boolean; commits: GitCommitModel[]; pending: string | null; undo: GitUndoModel | null; can_take_back: boolean; writes_messages: boolean; sync: GitSyncModel };
 
 export type GitMessageRequest = { paths: string[]; session_id?: string | null; feedback?: string };
 
 export type GitMessageResponse = { text: string; session?: SessionRecordModel | null };
 
-export type GitUndoModel = { kind: "commit" | "take_back" | "discard"; title: string; message: string };
+export type GitMoveRequest = { branch: string };
+
+export type GitSwitchRequest = { branch: string; leave_files?: boolean };
+
+export type GitSyncModel = { branch: string | null; remote: string | null; ahead: number; behind: number; main: string | null; main_behind: number };
+
+export type GitUndoModel = { kind: "commit" | "take_back" | "discard" | "update"; title: string; message: string };
 
 export type HTTPValidationError = { detail?: ValidationError[] };
 
@@ -577,13 +591,20 @@ export type ApiOperationResponses = {
   "GET /api/files/search": FileMentionSearchResponse;
   "GET /api/files/tree": WorkspaceFileTreeResponse;
   "POST /api/files/tree/refresh": WorkspaceFileTreeResponse;
+  "GET /api/git/branches": GitBranchesResponse;
+  "POST /api/git/branches": GitActionResponse;
   "POST /api/git/commit": GitActionResponse;
   "GET /api/git/commits/{commit_id}/changes": WorkspaceFileChangesResponse;
   "GET /api/git/commits/{commit_id}/diff": WorkspaceFileDiffResponse;
+  "POST /api/git/delete-merged": GitActionResponse;
   "POST /api/git/discard": GitActionResponse;
+  "POST /api/git/get-commits": GitActionResponse;
   "GET /api/git/history": GitHistoryResponse;
   "POST /api/git/init": GitActionResponse;
   "POST /api/git/message": GitMessageResponse;
+  "POST /api/git/move": GitActionResponse;
+  "POST /api/git/push": GitActionResponse;
+  "POST /api/git/switch": GitActionResponse;
   "POST /api/git/take-back": GitActionResponse;
   "POST /api/git/undo": GitActionResponse;
   "GET /api/hooks": HookListResponse;
@@ -668,9 +689,13 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/skills/install": SkillInstallRequest;
   "POST /api/config/skills/{skill_name}/enabled": SkillEnabledRequest;
   "PUT /api/config/stt-provider": SttProviderRequest;
+  "POST /api/git/branches": GitCreateBranchRequest;
   "POST /api/git/commit": GitCommitRequest;
   "POST /api/git/discard": GitDiscardRequest;
+  "POST /api/git/get-commits": GitGetCommitsRequest;
   "POST /api/git/message": GitMessageRequest;
+  "POST /api/git/move": GitMoveRequest;
+  "POST /api/git/switch": GitSwitchRequest;
   "POST /api/hooks/disable": HookActionRequest;
   "POST /api/hooks/enable": HookActionRequest;
   "POST /api/hooks/trust": HookActionRequest;

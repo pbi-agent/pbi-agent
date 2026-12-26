@@ -169,6 +169,8 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
         sessionId={sessionId}
         sessionTitle={sessionTitle}
         agentActive={chat.active}
+        covering={full}
+        onOpenTerminal={() => show("terminal")}
         onAskAgent={(text) => {
           suggest?.(text);
           if (mobile) close();

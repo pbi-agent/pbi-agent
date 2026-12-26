@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from pbi_agent.web.git_actions import (
-    GitActionError,
     available_undo,
     commit_files,
     discard_changes,
@@ -21,22 +20,15 @@ from pbi_agent.web.git_history import (
     commit_diff,
     workspace_git_history,
 )
+from pbi_agent.web.git_repository import GitActionError
 
-
-def git(root: Path, *args: str) -> str:
-    done = subprocess.run(
-        ["git", *args], cwd=root, check=True, capture_output=True, text=True
-    )
-    return done.stdout
+from .git_helpers import add_hook, git, write_identity
 
 
 @pytest.fixture(autouse=True)
 def _identity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = tmp_path / "gitconfig"
-    config.write_text(
-        "[user]\nname = Kim\nemail = kim@example.com\n"
-        "[init]\ndefaultBranch = main\n[core]\nautocrlf = false\n"
-    )
+    write_identity(config)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
@@ -60,13 +52,6 @@ def statuses(root: Path) -> dict[str, str]:
 
 def titles(root: Path) -> list[str]:
     return [commit.title for commit in workspace_git_history(root).commits]
-
-
-def add_hook(root: Path, name: str, script: str) -> None:
-    hook = root / ".git" / "hooks" / name
-    hook.parent.mkdir(exist_ok=True)
-    hook.write_text(f"#!/bin/sh\n{script}\n")
-    hook.chmod(0o755)
 
 
 def test_commit_takes_only_the_chosen_files_and_keeps_the_staging_area(
@@ -202,7 +187,11 @@ def test_undo_is_invisible_in_the_history(repo: Path) -> None:
 
 @pytest.mark.skipif(os.name == "nt", reason="Hooks are shell scripts.")
 def test_a_hook_that_refuses_leaves_everything_as_it_was(repo: Path) -> None:
-    add_hook(repo, "commit-msg", "printf '\\033[31mno ticket\\033[0m\\n' >&2; exit 1")
+    add_hook(
+        repo / ".git",
+        "commit-msg",
+        "printf '\\033[31mno ticket\\033[0m\\n' >&2; exit 1",
+    )
     (repo / "a.txt").write_text("two\n")
     (repo / "new.txt").write_text("new\n")
     before = git(repo, "status", "--porcelain")
@@ -215,7 +204,7 @@ def test_a_hook_that_refuses_leaves_everything_as_it_was(repo: Path) -> None:
 
 @pytest.mark.skipif(os.name == "nt", reason="Hooks are shell scripts.")
 def test_a_hook_may_format_the_committed_files(repo: Path) -> None:
-    add_hook(repo, "pre-commit", "echo formatted > a.txt; git add a.txt")
+    add_hook(repo / ".git", "pre-commit", "echo formatted > a.txt; git add a.txt")
     (repo / "a.txt").write_text("two\n")
     commit_files(repo, ["a.txt"], "Second")
     assert statuses(repo) == {}

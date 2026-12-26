@@ -8,15 +8,16 @@ import { workspaceFileTreeQueryKey } from "../session/workspaceFileTreeQueries";
 const HISTORY_REFRESH_MS = 10_000;
 
 const HISTORY = "git-history";
+export const BRANCHES = "git-branches";
 
 /** The latest commits, and a way to run one git action after the other. */
-export function useGitWork({ workspaceQueryKey, tree }: ReturnType<typeof useSessionWorkspace>) {
+export function useGitWork({ workspaceQueryKey, tree }: Pick<ReturnType<typeof useSessionWorkspace>, "workspaceQueryKey" | "tree">, watch = true) {
   const client = useQueryClient();
   const { data: history } = useQuery({
     queryKey: [HISTORY, workspaceQueryKey, tree?.git_branch ?? tree?.git_detached_head, tree?.git_status_version],
     queryFn: fetchGitHistory,
     enabled: tree?.git_repository === true,
-    refetchInterval: HISTORY_REFRESH_MS,
+    refetchInterval: watch ? HISTORY_REFRESH_MS : false,
     placeholderData: (previous: GitHistory | undefined, query: { queryKey: readonly unknown[] } | undefined) => (
       query?.queryKey[1] === workspaceQueryKey ? previous : undefined
     ),
@@ -32,7 +33,7 @@ export function useGitWork({ workspaceQueryKey, tree }: ReturnType<typeof useSes
         await refreshWorkspaceFileTree()
           .then((payload) => client.setQueryData(treeKey, payload))
           .catch(() => client.invalidateQueries({ queryKey: treeKey }));
-        await client.invalidateQueries({ queryKey: [HISTORY, workspaceQueryKey] });
+        await Promise.all([HISTORY, BRANCHES].map((key) => client.invalidateQueries({ queryKey: [key, workspaceQueryKey] })));
       }
     },
   });

@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ConnectionBadge } from "./ConnectionBadge";
 import { ProfileSelector } from "./ProfileSelector";
 import { RunHistory } from "./RunHistory";
+import { BranchSwitcher } from "../workspace/BranchSwitcher";
 import { PANEL_VIEWS, panelShortcut } from "../workspace/panelViews";
 import type { useSessionDisplay } from "./useSessionDisplay";
 import type { PanelView, useSessionPanels } from "./useSessionPanels";
@@ -146,9 +147,7 @@ export function SessionStatusLine({
             <WorkspaceBadge variant="text" tooltipSide="top" className="max-w-48" />
           </div>
         ) : null}
-        {workspace.branchIndicator ? (
-          <div className="flex max-w-28 min-w-0 pl-2 @3xl/chat:max-w-40">{workspace.branchIndicator}</div>
-        ) : null}
+        <div className="flex max-w-36 min-w-0 empty:hidden @3xl/chat:max-w-52"><BranchSwitcher workspace={workspace} place="chat" /></div>
         <ChangesToggle count={workspace.changedFiles.length} panels={panels} />
       </StatusLineGroup>
       <ViewToggles route={route} panels={panels} views={views} workspace={workspace} />

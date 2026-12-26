@@ -1,6 +1,6 @@
 # Git in pbi-agent
 
-Status: step 1 (commit and undo) is built, without *Split by task*. The rest is a proposal. Clickable prototype with sample data and eight kinds of repository: [git-workflow.html](git-workflow.html).
+Status: steps 1 and 2 (commit, undo, branches, push, get new commits) are built, without *Split by task*. The rest is a proposal. Clickable prototype with sample data and eight kinds of repository: [git-workflow.html](git-workflow.html).
 
 ## Goal
 
@@ -111,7 +111,7 @@ Not tested: `glab`, forks with two remotes, very large repositories, Windows.
 Each step is useful alone and works for more people than the next one.
 
 1. **Commit and undo.** Every repository, no server needed. *Built. Restore points exist around git actions only, so **Split by task** waits for those around agent turns.*
-2. **Branches, push, get new commits.** Every remote.
+2. **Branches, push, get new commits.** Every remote. *Built. Two buttons, **Commit** and **Commit and push**, stand in for the row of steps until step 3. Servers are contacted only on request. The main branch is detected, not configurable yet.*
 3. **Requests on GitHub, and project commands in the dock.**
 4. **GitLab, conflicts page.**
 5. Later, if asked for: who wrote a line, a folder of its own for each chat.

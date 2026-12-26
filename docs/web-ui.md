@@ -72,7 +72,7 @@ The status line under the prompt box shows, from left to right:
 
 | Item | What it shows and opens |
 | --- | --- |
-| Dot, workspace, branch | The connection, the Git branch, and the workspace while the sidebar is closed. |
+| Dot, workspace, branch | The connection, the workspace while the sidebar is closed, and the Git branch with commits to push (`↑`) and to get (`↓`). Click the branch, or press `Alt+Shift+G`, to [go to another one](#branches-and-servers). |
 | `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
 | Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total items of `TODO.md`. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
@@ -111,8 +111,9 @@ current view.
 | `C` | Comment on the change you are reading. |
 | `V` | Mark the file as viewed and go on to the next one. |
 | `⌘Enter`, `Ctrl+Enter` | Open the commit message in Changes, then commit. |
+| `⇧⌘Enter`, `Ctrl+Shift+Enter` | Commit and push. |
 | `X` | Leave the file out of the commit, or take it back in. |
-| `Z` | Undo the last commit or discard. |
+| `Z` | Undo the last commit, discard, or arrival of new commits. |
 | `E` | Show or hide the list of files. |
 | `/` | Type part of a file name to open it. |
 
@@ -173,6 +174,40 @@ here** marks commits that no server has yet. `Esc` leads back to your changes.
 
 In a folder without a repository, **Start a history** creates one, with a
 `.gitignore` file for common package folders if there is none.
+
+#### Branches and servers
+
+`Alt+Shift+G`, or a click on the branch under the prompt box, opens one field
+that finds or creates a branch. It searches names and the latest commit titles.
+Type a new name to start a branch from the main branch or from where you are.
+
+Changed files come along. If a file is different on the other branch, you can
+leave all changed files where they are. They come back by themselves when you
+return, and until then they are an ordinary Git stash. Branches that are already
+in the main branch can be deleted together. Files are never replaced while an
+agent works in the workspace, in whichever chat or task.
+
+With a server, the button below the changes also offers the next step:
+**Push** when commits are only here, and **Get new commits** when the server has
+newer ones. pbi-agent contacts a server only when you push or ask for new
+commits. It pushes the current branch under its own name, and never forces
+anything. If the server prints a link after a push, for example to open a pull
+or merge request, a button leads there.
+
+**Get new commits** in the **More** menu brings in what others pushed to this
+branch, and **Catch up with** the main branch what changed there. Both
+fast-forward when possible. Otherwise they merge, or rebase the branch if
+`pull.rebase` says so. `Z` takes the new commits out again.
+
+When something is in the way, the message says what to do:
+
+| Problem | Way out |
+| --- | --- |
+| The server has newer commits | **Get new commits**, then push again. |
+| The server refuses the push, as for a protected branch | **Move to a branch** puts your commits on a new branch and takes them off this one. |
+| New commits change a file that you changed too | Commit or discard that file first. |
+| Both sides changed the same lines | Nothing is touched. **Let the agent settle it** puts the task into the prompt box. |
+| The server asks you to sign in | **Open the terminal** and sign in there. |
 
 #### Commenting on code
 

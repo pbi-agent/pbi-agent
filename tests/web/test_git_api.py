@@ -5,6 +5,7 @@ import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -19,6 +20,7 @@ from pbi_agent.config import (
 from pbi_agent.models.messages import CompletedResponse, TokenUsage, UserTurnInput
 from pbi_agent.session_store import SESSION_DB_PATH_ENV, SessionStore
 from pbi_agent.web.serve import create_app
+from pbi_agent.web.session_manager import WebSessionManager
 
 from .helpers import _settings
 
@@ -89,10 +91,10 @@ def test_from_a_plain_folder_to_a_commit_and_back(
 ) -> None:
     empty = client.get("/api/git/history").json()
     assert empty["is_repository"] is False and empty["commits"] == []
-    assert client.post("/api/git/init").json() == {"error": None, "message": None}
+    assert client.post("/api/git/init").json()["error"] is None
     (root / "a.txt").write_text("one\n")
     done = client.post("/api/git/commit", json={"paths": ["a.txt"], "message": "Start"})
-    assert done.json() == {"error": None, "message": "Start"}
+    assert (done.json()["error"], done.json()["message"]) == (None, "Start")
 
     history = client.get("/api/git/history").json()
     assert [item["title"] for item in history["commits"]] == ["Start"]
@@ -113,7 +115,7 @@ def test_from_a_plain_folder_to_a_commit_and_back(
 def test_discard_and_take_back(client: TestClient, repo: Path) -> None:
     client.post("/api/git/discard", json={"paths": ["a.txt"]})
     assert (repo / "a.txt").read_text() == "one\n"
-    assert client.post("/api/git/undo").json() == {"error": None, "message": None}
+    assert client.post("/api/git/undo").json()["error"] is None
     assert (repo / "a.txt").read_text() == "two\n"
     assert client.post("/api/git/take-back").json()["message"] == "feat: start"
 
@@ -210,3 +212,61 @@ def test_messages_can_be_turned_off(client: TestClient, repo: Path) -> None:
     assert unknown.status_code == 404
     web, _ = update_commit_message_config(enabled=True, profile_id=None)
     assert web.write_commit_messages is True
+
+
+def test_branches_and_push(client: TestClient, repo: Path, tmp_path: Path) -> None:
+    subprocess.run(
+        ["git", "init", "-q", "--bare", "server.git"], cwd=tmp_path, check=True
+    )
+    subprocess.run(
+        ["git", "remote", "add", "origin", str(tmp_path / "server.git")],
+        cwd=repo,
+        check=True,
+    )
+    made = client.post("/api/git/branches", json={"branch": " feat/x "}).json()
+    assert made["error"] is None
+    sync = client.get("/api/git/history").json()["sync"]
+    assert (sync["branch"], sync["remote"], sync["ahead"]) == ("feat/x", "origin", 1)
+    assert client.post("/api/git/push").json()["error"] is None
+    assert client.get("/api/git/history").json()["sync"]["ahead"] == 0
+    names = [
+        (item["name"], item["current"])
+        for item in client.get("/api/git/branches").json()["branches"]
+    ]
+    assert ("feat/x", True) in names
+    got = client.post("/api/git/get-commits", json={}).json()
+    assert (got["error"], got["count"]) == (None, 0)
+    gone = client.post("/api/git/switch", json={"branch": "nowhere"}).json()
+    assert gone["error"]["message"] == "There is no branch nowhere."
+    assert client.post("/api/git/delete-merged").json()["count"] == 0
+    assert (repo / "a.txt").read_text() == "two\n"
+
+
+def test_files_stay_while_an_agent_works(
+    client: TestClient, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(WebSessionManager, "agent_is_working", lambda _: True)
+    for path, body in (
+        ("switch", {"branch": "main"}),
+        ("branches", {"branch": "new"}),
+        ("discard", {"paths": ["a.txt"]}),
+        ("get-commits", {}),
+    ):
+        error = client.post(f"/api/git/{path}", json=body).json()["error"]
+        assert error["reason"] == "busy"
+    assert (repo / "a.txt").read_text() == "two\n"
+    commit = {"paths": ["a.txt"], "message": "Allowed"}
+    assert client.post("/api/git/commit", json=commit).json()["error"] is None
+
+
+def test_every_chat_and_task_counts_as_a_working_agent(client: TestClient) -> None:
+    manager = client.app.state.manager.active_manager  # type: ignore[attr-defined]
+    assert manager.agent_is_working() is False
+    busy = SimpleNamespace(turn_in_progress=True, status="ready")
+    manager._live_sessions["other"] = busy
+    try:
+        assert manager.agent_is_working() is True
+        busy.status = "ended"
+        assert manager.agent_is_working() is False
+    finally:
+        del manager._live_sessions["other"]
