@@ -62,6 +62,8 @@ function eventCreatedAtOrAfter(event: WebEvent, timestampMs: number): boolean {
 function invalidateAppSnapshotQueries(client: ReturnType<typeof useQueryClient>) {
   void client.invalidateQueries({ queryKey: ["sessions"] });
   void client.invalidateQueries({ queryKey: ["tasks"] });
+  void client.invalidateQueries({ queryKey: ["schedules"] });
+  void client.invalidateQueries({ queryKey: ["schedule-runs"] });
   void client.invalidateQueries({ queryKey: ["board-stages"] });
   void client.invalidateQueries({ queryKey: ["bootstrap"] });
   void client.invalidateQueries({ queryKey: ["dashboard-stats"] });
@@ -137,6 +139,11 @@ export function useTaskEvents(
       }
       if (event.type === "task_updated" || event.type === "task_deleted") {
         void client.invalidateQueries({ queryKey: ["tasks"] });
+        return;
+      }
+      if (event.type === "schedules_updated") {
+        void client.invalidateQueries({ queryKey: ["schedules"] });
+        void client.invalidateQueries({ queryKey: ["schedule-runs", event.payload.schedule_id] });
         return;
       }
       if (event.type === "board_stages_updated") {

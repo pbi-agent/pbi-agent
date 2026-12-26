@@ -24,8 +24,8 @@ export function useRecoverMissingSession(routeSessionId?: string) {
   // Browser tab actions bypass the sidebar click handler. Only look up the
   // owner after a scoped miss, so ordinary routes keep their fast path.
   const history = useQuery({
-    queryKey: ["sessions", { query: "", scope: "global" }],
-    queryFn: () => fetchSessions({ scope: "global" }),
+    queryKey: ["sessions", { query: "", scope: "global", scheduled: true }],
+    queryFn: () => fetchSessions({ scope: "global", scheduled: true }),
     enabled: Boolean(routeSessionId),
   });
   const client = useQueryClient();

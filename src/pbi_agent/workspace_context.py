@@ -8,6 +8,8 @@ from pathlib import Path
 WORKSPACE_KEY_ENV = "PBI_AGENT_WORKSPACE_KEY"
 WORKSPACE_DISPLAY_PATH_ENV = "PBI_AGENT_WORKSPACE_DISPLAY_PATH"
 SANDBOX_ENV = "PBI_AGENT_SANDBOX"
+# Set for shell commands of the agent: the chat that runs them.
+SESSION_ID_ENV = "PBI_AGENT_SESSION_ID"
 
 
 @dataclass(frozen=True, slots=True)

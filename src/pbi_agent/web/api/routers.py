@@ -8,6 +8,7 @@ from .routes.events import router as events_router
 from .routes.git import router as git_router
 from .routes.hooks import router as hooks_router
 from .routes.provider_auth import router as provider_auth_router
+from .routes.schedules import router as schedules_router
 from .routes.stt import router as stt_router
 from .routes.system import router as system_router
 from .routes.tasks import router as tasks_router
@@ -22,6 +23,7 @@ __all__ = [
     "git_router",
     "hooks_router",
     "provider_auth_router",
+    "schedules_router",
     "stt_router",
     "system_router",
     "tasks_router",

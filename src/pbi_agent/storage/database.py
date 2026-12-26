@@ -101,6 +101,13 @@ class Database:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN root_path TEXT")
         if "worktree_path" not in session_columns:
             self._conn.execute("ALTER TABLE sessions ADD COLUMN worktree_path TEXT")
+        if "schedule_id" not in session_columns:
+            self._conn.execute("ALTER TABLE sessions ADD COLUMN schedule_id TEXT")
+        if "schedule_continued" not in session_columns:
+            self._conn.execute(
+                "ALTER TABLE sessions "
+                "ADD COLUMN schedule_continued INTEGER NOT NULL DEFAULT 0"
+            )
 
         message_columns = {
             row["name"]
@@ -168,6 +175,19 @@ class Database:
             self._conn.execute(
                 "ALTER TABLE kanban_tasks "
                 "ADD COLUMN image_attachments_json TEXT NOT NULL DEFAULT '[]'"
+            )
+
+        schedule_run_columns = {
+            row["name"]
+            for row in self._conn.execute("PRAGMA table_info(schedule_runs)").fetchall()
+        }
+        if "deadline_at" not in schedule_run_columns:
+            self._conn.execute("ALTER TABLE schedule_runs ADD COLUMN deadline_at TEXT")
+            # The limit they started with is unknown: assume the longest, a day.
+            self._conn.execute(
+                "UPDATE schedule_runs SET deadline_at = "
+                "strftime('%Y-%m-%dT%H:%M:%S+00:00', created_at, '+1 day', "
+                "'+5 minutes') WHERE finished_at IS NULL"
             )
         self._conn.commit()
 

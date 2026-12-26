@@ -186,7 +186,7 @@ def _run_main(argv: list[str]) -> tuple[int | str | None, str, str]:
 
 
 def test_tree_has_expected_paths() -> None:
-    assert len(EXPECTED_PATHS) == 62
+    assert len(EXPECTED_PATHS) == 69
     assert EXPECTED_PATHS[0] == ()
     assert ("config", "providers", "create") in EXPECTED_PATHS
     assert ("channels", "telegram", "configure") in EXPECTED_PATHS

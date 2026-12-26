@@ -174,6 +174,7 @@ class BackgroundTaskManager:
         timeout_ms: int,
         tool_call_id: str | None,
         tty: bool = False,
+        session_id: str | None = None,
     ) -> BackgroundTask:
         with self._lock:
             self._check_capacity()
@@ -182,6 +183,7 @@ class BackgroundTaskManager:
                 working_directory=working_directory,
                 shell_executable=shell_executable,
                 tty=tty,
+                session_id=session_id,
             )
             task = self._register(
                 attached,

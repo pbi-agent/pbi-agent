@@ -147,6 +147,7 @@ def _serialize_session(  # pyright: ignore[reportUnusedFunction] - imported by s
         "session_id": record.session_id,
         "directory": record.directory,
         "worktree_path": record.worktree_path,
+        "schedule_id": record.schedule_id,
         "provider": record.provider,
         "provider_id": record.provider_id,
         "model": record.model,
@@ -587,7 +588,9 @@ def _serialize_run_as_live_session(  # pyright: ignore[reportUnusedFunction] - i
         "session_id": record.session_id,
         "resume_session_id": record.session_id,
         "task_id": record.task_id,
-        "kind": record.kind if record.kind in {"session", "task"} else "session",
+        "kind": (
+            record.kind if record.kind in {"session", "task", "schedule"} else "session"
+        ),
         "project_dir": record.project_dir or ".",
         "provider_id": record.provider_id,
         "profile_id": record.profile_id,

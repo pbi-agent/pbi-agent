@@ -368,6 +368,15 @@ class TaskDeletedSseEventModel(SseEventBaseModel):
     payload: TaskDeletedSseEventPayloadModel
 
 
+class SchedulesUpdatedSseEventPayloadModel(BaseModel):
+    schedule_id: str
+
+
+class SchedulesUpdatedSseEventModel(SseEventBaseModel):
+    type: Literal["schedules_updated"]
+    payload: SchedulesUpdatedSseEventPayloadModel
+
+
 class TurnActivitySseEventPayloadModel(BaseModel):
     live_session_id: str
     session_id: str | None
@@ -456,6 +465,7 @@ APP_SSE_EVENT_MODELS = [
     BoardStagesUpdatedSseEventModel,
     TaskUpdatedSseEventModel,
     TaskDeletedSseEventModel,
+    SchedulesUpdatedSseEventModel,
     TurnActivitySseEventModel,
     MemoryChangedSseEventModel,
     LiveSessionStartedSseEventModel,

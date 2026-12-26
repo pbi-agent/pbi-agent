@@ -8,6 +8,8 @@ const WORKSPACE_SCOPED_QUERY_PREFIXES = [
   "session",
   "session-runs",
   "tasks",
+  "schedules",
+  "schedule-runs",
   "board-stages",
   "dashboard-stats",
   "dashboard-runs",

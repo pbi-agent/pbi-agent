@@ -18,6 +18,8 @@ import type {
   BackgroundTaskModel,
   BackgroundTaskOutputModel,
   RunSessionModel,
+  ScheduleModel,
+  ScheduleRunModel,
   SessionRecordModel,
   LocalSttStatusResponse,
   SkillCandidateViewModel,
@@ -55,6 +57,8 @@ export type SessionRecord = {
   directory: string;
   /** Folder of its own that the session works in, instead of the workspace. */
   worktree_path?: string | null;
+  /** The scheduled task that started the session. */
+  schedule_id?: string | null;
   provider: string;
   provider_id: string | null;
   model: string;
@@ -106,6 +110,11 @@ export type RuntimeSummary = {
   compact_threshold?: number | null;
 };
 
+/** A prompt that runs by itself at set times. */
+export type Schedule = ScheduleModel;
+
+export type ScheduleRun = ScheduleRunModel;
+
 export type BoardStage = {
   id: string;
   name: string;
@@ -143,7 +152,7 @@ export type LiveSession = LiveSessionRuntime & {
   live_session_id: string;
   session_id: string | null;
   task_id: string | null;
-  kind: "session" | "task";
+  kind: "session" | "task" | "schedule";
   project_dir: string;
   created_at: string;
   status: SessionStatus;

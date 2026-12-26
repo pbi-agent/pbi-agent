@@ -165,7 +165,7 @@ class EventsMixin:
             if (
                 record is None
                 or record.agent_type != "web_session"
-                or record.kind not in {"session", "task"}
+                or record.kind not in {"session", "task", "schedule"}
             ):
                 raise KeyError(run_session_id)
             if record.session_id is not None:

@@ -83,6 +83,10 @@ describe("useTaskEvents", () => {
       payload: { session: { session_id: "session-2" } },
       seq: 5,
     });
+    emitAppEvent(source, { type: "schedules_updated", payload: { schedule_id: "check" }, seq: 6 });
+
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["schedules"] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["schedule-runs", "check"] });
 
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["tasks"] });
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["board-stages"] });

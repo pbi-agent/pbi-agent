@@ -19,6 +19,7 @@ The web UI is the default interactive workspace. It combines live chat sessions,
 | --- | --- |
 | Sessions | Start or resume agent conversations, use `@file` mentions, upload images, run shell commands, and inspect run history. |
 | Kanban | Manage task cards across configurable workflow stages and start automated task runs. |
+| Scheduled | [Run prompts by themselves](/scheduled-tasks) at set times and follow their history. |
 | Dashboard | Review run observability, cost/token totals, duration, errors, and provider/model breakdowns. |
 | Settings | Configure your global profile, providers, model profiles, speech-to-text, account auth, and project skill/command installs. |
 
@@ -291,9 +292,10 @@ pushing works without it.
    **Draft** if it is one, and press the button again. Commits that are only here
    are pushed first.
 2. One line then shows the request, its checks, and what it waits for. The checks
-   lead to their page, a failed one to its own. **Fix** next to it puts the task
-   into the prompt box, with the link. Checks that still run are counted next to
-   it. While the Changes view is open, the server is asked once a minute, and
+   lead to their page, a failed one to its own. **Fix** puts the task to settle
+   conflicts, work through a review, or repair failed checks into the prompt box,
+   also while you still have files to commit. Checks that still run are counted
+   next to it. While the Changes view is open, the server is asked once a minute, and
    every 15 seconds while checks run.
 3. **Merge** asks how: with a merge commit, as one commit, or rebased, depending
    on what the repository allows. The second press merges, unless new commits
@@ -304,7 +306,8 @@ pushing works without it.
 | --- | --- |
 | Failed checks | The agent gets the task to read the logs and fix the cause. |
 | Requested changes | The agent gets the task to work through the review. |
-| Commits of the main branch, or a conflict | **Catch up with** the main branch, then push. |
+| A conflict | The agent gets the task to bring in the base branch and settle it. |
+| Commits of the main branch | **Catch up with** the main branch, then push. |
 | A review, or maintainers who may merge | Nothing to do here. |
 
 Tasks for the agent only fill the prompt box; you send them.
@@ -436,6 +439,7 @@ These commands are documented in [Session Commands](/session-commands).
 ## Related pages
 
 - [Kanban Dashboard](/kanban-dashboard)
+- [Scheduled Tasks](/scheduled-tasks)
 - [Model Profiles](/model-profiles)
 - [Speech-to-text](/speech-to-text)
 - [Session Commands](/session-commands)

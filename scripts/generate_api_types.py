@@ -1,9 +1,17 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Any
+
+if __name__ == "__main__":
+    # Importing the app opens the session database and adds what is missing.
+    # That must not happen to the real one, which other versions may be using.
+    _SCRATCH = tempfile.TemporaryDirectory()
+    os.environ["PBI_AGENT_SESSION_DB_PATH"] = f"{_SCRATCH.name}/sessions.db"
 
 from pbi_agent.config import Settings
 from pbi_agent.web.api.schemas.events import API_TYPE_ALIASES, EXTRA_API_TYPE_MODELS

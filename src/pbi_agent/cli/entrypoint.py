@@ -38,6 +38,7 @@ from .kanban import _handle_kanban_command
 from .parser import _argv_with_default_command, _web_runtime_flags_in_args, build_parser
 from .run import _handle_run_command
 from .sandbox import _handle_sandbox_command
+from .schedules import handle_schedules_command
 from .sessions import _handle_sessions_command, _load_session_directory
 from .upgrade import UPGRADE_COMMANDS, _handle_upgrade_command
 from .web import _handle_web_command
@@ -131,6 +132,7 @@ def _dispatch_without_settings(args: argparse.Namespace) -> int | None:
         "agents": _handle_agents_command,
         "sessions": _handle_sessions_command,
         "kanban": _handle_kanban_command,
+        "schedules": handle_schedules_command,
         "channels": _handle_channels_command,
     }.get(args.command)
     return handler(args) if handler is not None else None

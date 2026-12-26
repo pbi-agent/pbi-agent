@@ -1,5 +1,8 @@
 import type { Ref } from "react";
+import { CalendarClockIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 import { TruncatedText } from "../TruncatedText";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import type { useSessionDisplay } from "./useSessionDisplay";
 import type { SessionRoute } from "./useSessionRoute";
 
@@ -32,11 +35,30 @@ export function SessionHeading({
   return (
     <header data-session-heading="" className={`flex h-12 shrink-0 items-center ${SESSION_GUTTER_CLASS}`}>
       <div className={`flex min-w-0 items-center gap-2 pl-10 text-sm ${SESSION_COLUMN_CLASS}`}>
+        {loadedSessionRecord.schedule_id ? <ScheduleLink scheduleId={loadedSessionRecord.schedule_id} /> : null}
         <h1 className="flex min-w-0 font-medium has-[+:not(:empty)]:max-w-3/5 has-[+:not(:empty)]:shrink-0">
           <TruncatedText data-session-title="" transitionKey={transitionKey}>{title}</TruncatedText>
         </h1>
         <span ref={promptRef} className="flex min-w-0 flex-1" />
       </div>
     </header>
+  );
+}
+
+/** Leads back to the scheduled task that started the session. */
+function ScheduleLink({ scheduleId }: { scheduleId: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          to={`/schedules/${encodeURIComponent(scheduleId)}`}
+          aria-label="Open scheduled task"
+          className="shrink-0 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <CalendarClockIcon aria-hidden="true" className="size-4" />
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">Started by a scheduled task. Open it.</TooltipContent>
+    </Tooltip>
   );
 }

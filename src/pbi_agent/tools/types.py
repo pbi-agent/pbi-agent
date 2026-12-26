@@ -70,6 +70,12 @@ class ToolContext:
     background_handoff: bool = True
     child_claims: dict[str, object] | None = None
 
+    def chat_id(self) -> str | None:
+        """The saved session that this call belongs to, also in a sub-agent."""
+        if self.session_id is not None:
+            return self.session_id
+        return self.tracer.session_id if self.tracer is not None else None
+
     def interrupted(self) -> bool:
         """Whether the user stopped the turn or this one call."""
         display = self.display

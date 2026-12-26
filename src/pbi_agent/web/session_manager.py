@@ -32,6 +32,7 @@ from pbi_agent.web.session.folders import FoldersMixin
 from pbi_agent.web.session.live_sessions import LiveSessionsMixin
 from pbi_agent.web.session.provider_auth import ProviderAuthMixin
 from pbi_agent.web.session.saved_sessions import SavedSessionsMixin
+from pbi_agent.web.session.schedules import ScheduleQueue, SchedulesMixin
 from pbi_agent.web.session.state import (
     APP_EVENT_STREAM_ID,
     EventStream,
@@ -369,6 +370,7 @@ class WebSessionManager(
     LiveSessionsMixin,
     EventsMixin,
     TasksMixin,
+    SchedulesMixin,
     WorkersMixin,
     ConfigurationMixin,
     ProviderAuthMixin,
@@ -396,6 +398,8 @@ class WebSessionManager(
         self._task_workers: dict[str, threading.Thread] = {}
         self._running_task_ids: set[str] = set()
         self._shutdown_interrupted_task_ids: set[str] = set()
+        self._schedule_queue = ScheduleQueue()
+        self._schedule_clock = None
         self._manager_owner_id = uuid.uuid4().hex
         self._lease_stop = threading.Event()
         self._lease_thread: threading.Thread | None = None
@@ -485,7 +489,9 @@ class WebSessionManager(
             )
             self._lease_thread.start()
             self._started = True
+            self._schedule_queue = ScheduleQueue()
         self._channel_manager.start_enabled()
+        self._start_schedules()
 
 
 class WebWorkspaceCoordinator:
@@ -597,9 +603,12 @@ class WebWorkspaceCoordinator:
         *,
         global_scope: bool = False,
         offset: int = 0,
+        scheduled: bool = False,
     ) -> list[dict[str, Any]]:
         if not global_scope:
-            return self.active_manager.list_sessions(limit, search, offset=offset)
+            return self.active_manager.list_sessions(
+                limit, search, offset=offset, scheduled=scheduled
+            )
 
         # Snapshot owners before taking any individual manager's lock.
         with self._lock:
@@ -613,7 +622,12 @@ class WebWorkspaceCoordinator:
             return owner._find_live_session_for_saved_session(session.session_id)
 
         return manager.list_sessions(
-            limit, search, global_scope=True, offset=offset, live_lookup=live_lookup
+            limit,
+            search,
+            global_scope=True,
+            offset=offset,
+            scheduled=scheduled,
+            live_lookup=live_lookup,
         )
 
     def manager_for_saved_session(self, session_id: str) -> WebSessionManager:

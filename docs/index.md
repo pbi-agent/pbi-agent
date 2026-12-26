@@ -87,6 +87,7 @@ pbi-agent --api-key "$OPENAI_API_KEY"
 | [Web UI](/web-ui) | Browser sessions, Settings, images, and local commands |
 | [Speech-to-text](/speech-to-text) | STT provider setup and browser dictation |
 | [Kanban Dashboard](/kanban-dashboard) | Task board automation and observability dashboard |
+| [Scheduled Tasks](/scheduled-tasks) | Prompts that run by themselves, and their history |
 | [Model Profiles](/model-profiles) | Saved runtime presets and profile resolution |
 | [Computer Use](/computer-use) | Desktop app control on macOS and Windows, its limits and how to stop it |
 | [Session Commands](/session-commands) | Interactive `@file`, `!shell`, slash commands, and `/compact` behavior |
