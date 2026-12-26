@@ -1,3 +1,4 @@
-- [x] Locate fullscreen Chat shortcut and identify alignment mismatch.
-- [x] Align shortcut with section tabs and verify visually.
-- [x] Validate frontend and quality gate.
+- [x] Original Chrome tab: 884/873px crosses the 880px split threshold.
+- [x] Confirmed concurrent scrollbar-stable edit in both diff scrollers.
+- [-] No duplicate implementation or regression test; concurrent work owns the fix.
+- [x] Original tab isolated overflow check: stable gutter held 873px. Frontend suite skipped (inspection only).

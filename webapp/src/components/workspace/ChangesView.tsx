@@ -399,7 +399,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
           tabIndex={0}
           role="region"
           aria-label="Changes"
-          className="min-h-0 flex-1 overflow-auto outline-none"
+          className="scrollbar-stable min-h-0 flex-1 overflow-auto outline-none"
         >
           <div className="flex min-h-full flex-col">
             {files.length === 0 ? <NoFiles commit={commit !== null} loading={source.loading} error={source.error} /> : (
