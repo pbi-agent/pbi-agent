@@ -17,6 +17,7 @@ def insert_session_locked(
     session_id: str,
     directory: str,
     root_path: str | None,
+    worktree_path: str | None = None,
     provider: str,
     provider_id: str | None,
     model: str,
@@ -26,16 +27,18 @@ def insert_session_locked(
 ) -> None:
     conn.execute(
         "INSERT INTO sessions "
-        "(session_id, directory, root_path, provider, provider_id, model, profile_id, "
-        "previous_id, title, "
+        "(session_id, directory, root_path, worktree_path, provider, provider_id, "
+        "model, profile_id, previous_id, title, "
         "total_tokens, input_tokens, output_tokens, cost_usd, is_fork, "
         "forked_from_session_id, forked_from_message_id, fork_created_at, "
         "created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 0, 0.0, 0, NULL, NULL, NULL, ?, ?)",
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 0, 0.0, 0, NULL, NULL, NULL, "
+        "?, ?)",
         (
             session_id,
             directory,
             root_path,
+            worktree_path,
             provider,
             provider_id,
             model,
@@ -84,12 +87,15 @@ class SessionsMixin(Database):
         provider_id: str | None = None,
         profile_id: str | None = None,
         root_path: str | None = None,
+        worktree_path: str | None = None,
     ) -> str:
         """Create a session keyed by ``directory`` (matched case-insensitively).
 
         ``root_path`` is the workspace path with its original case. Pass it
         whenever the caller knows it: ``directory`` is stored lowercased and
         cannot be used as a path on a case-sensitive filesystem.
+        ``worktree_path`` is the folder of a session that does not work in the
+        workspace itself.
         """
         session_id = uuid.uuid4().hex
         now = now_iso()
@@ -100,6 +106,7 @@ class SessionsMixin(Database):
                 session_id=session_id,
                 directory=normalized_directory,
                 root_path=root_path,
+                worktree_path=worktree_path,
                 provider=provider,
                 provider_id=provider_id,
                 model=model,
@@ -161,16 +168,17 @@ class SessionsMixin(Database):
 
                 self._conn.execute(
                     "INSERT INTO sessions "
-                    "(session_id, directory, root_path, provider, provider_id, model, "
-                    "profile_id, previous_id, title, "
+                    "(session_id, directory, root_path, worktree_path, provider, "
+                    "provider_id, model, profile_id, previous_id, title, "
                     "total_tokens, input_tokens, output_tokens, cost_usd, is_fork, "
                     "forked_from_session_id, forked_from_message_id, fork_created_at, "
                     "created_at, updated_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 0, 0.0, 1, ?, ?, ?, ?, ?)",
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 0, 0.0, 1, ?, ?, ?, ?, ?)",
                     (
                         new_session_id,
                         session_row["directory"],
                         session_row["root_path"],
+                        session_row["worktree_path"],
                         session_row["provider"],
                         session_row["provider_id"],
                         session_row["model"],
@@ -288,6 +296,35 @@ class SessionsMixin(Database):
         with self._lock:
             self._conn.execute(sql, params)
             self._conn.commit()
+
+    def set_session_worktree(self, session_id: str, worktree_path: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE sessions SET worktree_path = ? WHERE session_id = ?",
+                (worktree_path, session_id),
+            )
+            self._conn.commit()
+
+    def sessions_in_worktree(self, directory: str, worktree_path: str) -> list[str]:
+        """Return the ids of the sessions that work there, latest first."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT session_id FROM sessions "
+                "WHERE directory = ? AND worktree_path = ? ORDER BY updated_at DESC",
+                (normalize_directory_key(directory), worktree_path),
+            ).fetchall()
+        return [row["session_id"] for row in rows]
+
+    def worktree_sessions(self, directory: str) -> dict[str, str]:
+        """Return the latest session of each worktree, by its path."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT worktree_path, session_id FROM sessions "
+                "WHERE directory = ? AND worktree_path IS NOT NULL "
+                "ORDER BY updated_at",
+                (normalize_directory_key(directory),),
+            ).fetchall()
+        return {row["worktree_path"]: row["session_id"] for row in rows}
 
     def replace_session_title(
         self, session_id: str, *, expected: str, title: str

@@ -101,7 +101,7 @@ export function WorkspaceSwitcherDialog({
                 aria-current={workspace.is_current ? "page" : undefined}
                 data-current={workspace.is_current ? "true" : undefined}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+                  "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
                   workspace.is_current && "bg-muted",
                 )}
                 disabled={switchMutation.isPending}

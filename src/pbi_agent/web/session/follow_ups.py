@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import uuid
-from pathlib import Path
 from typing import Any, Literal
 
 from pbi_agent.agent.error_formatting import format_user_facing_error
@@ -26,7 +25,7 @@ MAX_CONSECUTIVE_BACKGROUND_WAKES = 5
 
 class FollowUpsMixin:
     _live_sessions: dict[str, LiveSessionState]
-    _workspace_root: Path
+    _live_folder: Any
     _find_live_session_for_saved_session: Any
     _publish_live_event: Any
     _maybe_publish_turn_ready: Any
@@ -69,6 +68,7 @@ class FollowUpsMixin:
         live_session: LiveSessionState,
         *,
         text: str,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         image_upload_ids: list[str] | None = None,
@@ -79,6 +79,7 @@ class FollowUpsMixin:
         follow_up = self._build_queued_follow_up(
             delivery="after_finish",
             text=text,
+            upload_paths=upload_paths,
             file_paths=file_paths,
             image_paths=image_paths,
             image_upload_ids=image_upload_ids,
@@ -95,6 +96,7 @@ class FollowUpsMixin:
         live_session: LiveSessionState,
         *,
         text: str,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         image_upload_ids: list[str] | None = None,
@@ -105,6 +107,7 @@ class FollowUpsMixin:
         follow_up = self._build_queued_follow_up(
             delivery="checkpoint",
             text=text,
+            upload_paths=upload_paths,
             file_paths=file_paths,
             image_paths=image_paths,
             image_upload_ids=image_upload_ids,
@@ -116,10 +119,11 @@ class FollowUpsMixin:
         self._publish_queued_follow_ups_updated(live_session)
         try:
             resolved_images, message_image_attachments = self._resolve_follow_up_images(
-                follow_up
+                live_session, follow_up
             )
             live_session.display.submit_checkpoint_follow_up(
                 follow_up.text,
+                upload_paths=follow_up.upload_paths,
                 file_paths=follow_up.file_paths,
                 images=resolved_images or None,
                 image_attachments=message_image_attachments or None,
@@ -138,6 +142,7 @@ class FollowUpsMixin:
         *,
         delivery: FollowUpDelivery,
         text: str,
+        upload_paths: list[str] | None,
         file_paths: list[str] | None,
         image_paths: list[str] | None,
         image_upload_ids: list[str] | None,
@@ -157,6 +162,7 @@ class FollowUpsMixin:
             follow_up_id=uuid.uuid4().hex,
             delivery=delivery,
             text=message_text,
+            upload_paths=list(upload_paths or []),
             file_paths=list(file_paths or []),
             image_paths=list(image_paths or []),
             image_upload_ids=uploads,
@@ -169,10 +175,11 @@ class FollowUpsMixin:
 
     def _resolve_follow_up_images(
         self,
+        live_session: LiveSessionState,
         follow_up: QueuedFollowUpInput,
     ) -> tuple[list[ImageAttachment], list[MessageImageAttachment]]:
         resolved_images = [
-            load_workspace_image(self._workspace_root, image_path)
+            load_workspace_image(self._live_folder(live_session), image_path)
             for image_path in follow_up.image_paths
         ]
         resolved_images.extend(
@@ -342,6 +349,7 @@ class FollowUpsMixin:
             return self.submit_session_input(
                 live_session.live_session_id,
                 text=item.text,
+                upload_paths=item.upload_paths,
                 file_paths=item.file_paths,
                 image_paths=item.image_paths,
                 image_upload_ids=item.image_upload_ids,
@@ -428,6 +436,7 @@ class FollowUpsMixin:
             follow_up_id=uuid.uuid4().hex,
             delivery="checkpoint",
             text=render_background_result(task),
+            upload_paths=[],
             file_paths=[],
             image_paths=[],
             image_upload_ids=[],

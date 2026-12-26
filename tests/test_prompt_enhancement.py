@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-import pbi_agent.web.session.prompt_enhancement as prompt_enhancement_module
+import pbi_agent.web.session.text_requests as text_requests_module
 from pbi_agent.config import (
     ModelProfileConfig,
     ProviderConfig,
@@ -97,7 +97,7 @@ def _install_fake_provider(
         yield _FakeProvider(runtime.settings, calls)
 
     monkeypatch.setattr(
-        prompt_enhancement_module,
+        text_requests_module,
         "open_runtime_provider",
         fake_open_runtime_provider,
     )

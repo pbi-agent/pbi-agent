@@ -50,7 +50,7 @@ describe("MarkdownContent file-with-line links", () => {
 
 describe("MarkdownContent run-in-terminal", () => {
   beforeEach(() => {
-    useTerminalStore.setState({ open: false, terminalId: null, pendingRun: null });
+    useTerminalStore.setState({ open: false, terminalIds: {}, pendingRun: null });
   });
 
   it("offers Run on bash snippets and queues the command", () => {

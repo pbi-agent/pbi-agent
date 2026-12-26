@@ -17,6 +17,7 @@ import { apiRequest, jsonBody, pathFor, queryString, requestJson } from "./apiTr
 
 export { ApiError } from "./apiTransport";
 export * from "./apiConfig";
+export * from "./apiGit";
 export * from "./apiSessions";
 
 type BoardStagesResponsePayload = { board_stages: BoardStage[] };
@@ -242,8 +243,8 @@ export async function fetchRunFilterValues(
   );
 }
 
-export function workspaceImageUrl(path: string): string {
-  return `/api/files/image?${new URLSearchParams({ path }).toString()}`;
+export function workspaceImageUrl(folder: string | null, path: string): string {
+  return `/api/files/image${queryString("GET /api/files/image", { path, folder })}`;
 }
 
 export function browserRecordingUrl(id: string): string {
@@ -254,6 +255,6 @@ export function browserRecordingVideoUrl(id: string): string {
   return `${browserRecordingUrl(id)}/video`;
 }
 
-export function workspaceMediaUrl(path: string): string {
-  return `/api/files/media${queryString("GET /api/files/media", { path })}`;
+export function workspaceMediaUrl(folder: string | null, path: string): string {
+  return `/api/files/media${queryString("GET /api/files/media", { path, folder })}`;
 }

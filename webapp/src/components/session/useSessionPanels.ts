@@ -1,68 +1,111 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTerminalStore } from "../terminal/terminalStore";
-import { type WorkspaceFileReveal } from "./workspaceFileLinks";
+import type { WorkspaceFileReveal } from "./workspaceFileLinks";
 
-type SidePanel = "files" | WorkspaceFileReveal | "background" | "terminal" | "todo" | null;
+export type PanelView = "files" | "changes" | "todo" | "tasks" | "terminal";
 
-// Keep the outgoing view mounted only while its width is transitioning.
-export function useSidePanelTransition(visiblePanel: SidePanel) {
-  const elementRef = useRef<HTMLDivElement>(null);
-  const [renderedPanel, setRenderedPanel] = useState(visiblePanel);
-  if (visiblePanel !== null && visiblePanel !== renderedPanel) {
-    setRenderedPanel(visiblePanel);
-  }
+type PanelState = {
+  /** The view in front, or null while the panel is closed. */
+  view: PanelView | null;
+  /** Covers the whole window instead of sitting next to the chat. */
+  full: boolean;
+  /** File that a link asked for. A new object asks again. */
+  reveal: WorkspaceFileReveal | null;
+};
 
-  useLayoutEffect(() => {
-    if (visiblePanel !== null || renderedPanel === null) return;
-    const animations = elementRef.current?.getAnimations?.() ?? [];
-    let cancelled = false;
-    void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
-      if (!cancelled) setRenderedPanel(null);
-    });
-    return () => { cancelled = true; };
-  }, [visiblePanel, renderedPanel]);
+const WIDTH = "--panel-width";
 
-  return { renderedPanel, elementRef };
+function whenStill(element: HTMLElement, done: () => void) {
+  const animations = element.getAnimations?.() ?? [];
+  let stale = false;
+  void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+    if (!stale) done();
+  });
+  return () => { stale = true; };
 }
 
-export function isFilesSidePanel(panel: SidePanel): boolean {
-  return panel === "files" || (panel !== null && typeof panel === "object");
+/**
+ * Lets the panel slide in and out at a steady width, so its text never wraps on
+ * the way. The outgoing view stays mounted until it is out of sight.
+ */
+export function usePanelSlide(view: PanelView | null) {
+  const elementRef = useRef<HTMLDivElement>(null);
+  const [renderedView, setRenderedView] = useState(view);
+  if (view !== null && view !== renderedView) setRenderedView(view);
+  const open = view !== null;
+  const mounted = renderedView !== null;
+
+  useLayoutEffect(() => {
+    const element = elementRef.current;
+    if (!mounted || !element) return;
+    if (!open) {
+      element.style.setProperty(WIDTH, `${element.offsetWidth}px`);
+      return whenStill(element, () => setRenderedView(null));
+    }
+    const settle = () => element.style.removeProperty(WIDTH);
+    let stop: (() => void) | undefined;
+    // The column gets its size, and with it a transition, only after this frame.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        stop = whenStill(element, settle);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      stop?.();
+    };
+  }, [open, mounted]);
+
+  /** Called with the opening column and the share of the space it will take. */
+  const prepare = useCallback((element: HTMLElement | null, percent: number) => {
+    const group = element?.parentElement;
+    if (!element || !group) return;
+    const divider = (element.previousElementSibling as HTMLElement | null)?.offsetWidth ?? 0;
+    if (group.clientWidth) element.style.setProperty(WIDTH, `${((group.clientWidth - divider) * percent) / 100}px`);
+  }, []);
+
+  return { renderedView, elementRef, prepare };
 }
 
 export function useSessionPanels() {
-  const [sidePanel, setSidePanel] = useState<SidePanel>(
-    () => (useTerminalStore.getState().open ? "terminal" : null),
-  );
-  const fileTreeOpen = isFilesSidePanel(sidePanel);
-  const backgroundPanelOpen = sidePanel === "background";
-  const terminalPanelOpen = sidePanel === "terminal";
-  const todoPanelOpen = sidePanel === "todo";
-  const terminalRequestedOpen = useTerminalStore((state) => state.open);
-  const setTerminalRequestedOpen = useTerminalStore((state) => state.setOpen);
-  // Only react to an opening edge: switching panels must still dismiss the terminal.
-  const [previousRequest, setPreviousRequest] = useState(terminalRequestedOpen);
-  if (previousRequest !== terminalRequestedOpen) {
-    setPreviousRequest(terminalRequestedOpen);
-    if (terminalRequestedOpen) setSidePanel("terminal");
+  const [{ view, full, reveal }, setState] = useState<PanelState>(() => ({
+    view: useTerminalStore.getState().open ? "terminal" : null,
+    full: false,
+    reveal: null,
+  }));
+  const terminalRequested = useTerminalStore((state) => state.open);
+  const requestTerminal = useTerminalStore((state) => state.setOpen);
+  // Only react to an opening edge: switching views must still dismiss the terminal.
+  const [previousRequest, setPreviousRequest] = useState(terminalRequested);
+  if (previousRequest !== terminalRequested) {
+    setPreviousRequest(terminalRequested);
+    if (terminalRequested) setState((state) => ({ ...state, view: "terminal", full: state.view !== null && state.full }));
   }
   useEffect(() => {
-    if (sidePanel !== "terminal" && useTerminalStore.getState().open) {
-      setTerminalRequestedOpen(false);
-    }
-  }, [sidePanel, setTerminalRequestedOpen]);
-  const setFileTreeOpen = useCallback(
-    (next: boolean | ((current: boolean) => boolean)) => {
-      setSidePanel((current) => {
-        const isOpen = isFilesSidePanel(current);
-        const open = typeof next === "function" ? next(isOpen) : next;
-        return open === isOpen ? current : open ? "files" : null;
-      });
-    },
-    [],
-  );
+    if (view !== "terminal" && useTerminalStore.getState().open) requestTerminal(false);
+  }, [view, requestTerminal]);
 
-  return {
-    sidePanel, setSidePanel, fileTreeOpen, backgroundPanelOpen,
-    terminalPanelOpen, todoPanelOpen, setFileTreeOpen,
-  };
+  const show = useCallback((next: PanelView, { full: covers }: { full?: boolean } = {}) => {
+    setState((state) => ({ ...state, view: next, full: covers ?? (state.view !== null && state.full) }));
+  }, []);
+  const close = useCallback(() => {
+    // Full mode stays on while the panel fades out, and ends with the next opening.
+    setState((state) => ({ ...state, view: null, reveal: null }));
+  }, []);
+  const toggle = useCallback((next: PanelView) => {
+    setState((state) => (state.view === next
+      ? { ...state, view: null, reveal: null }
+      : { ...state, view: next, full: state.view !== null && state.full }));
+  }, []);
+  const setFull = useCallback((next: boolean) => {
+    setState((state) => ({ ...state, full: next }));
+  }, []);
+  const showFile = useCallback((target: WorkspaceFileReveal, next: "files" | "changes" = "files") => {
+    setState((state) => ({ view: next, reveal: target, full: state.view !== null && state.full }));
+  }, []);
+
+  return useMemo(
+    () => ({ view, full, reveal, show, close, toggle, setFull, showFile }),
+    [view, full, reveal, show, close, toggle, setFull, showFile],
+  );
 }

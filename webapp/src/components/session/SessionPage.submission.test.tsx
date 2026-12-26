@@ -3,10 +3,11 @@ import {
   composerFocusMock,
   makeLiveSession,
   makeSessionRecord,
+  openRunSettings,
   renderSessionRoute,
 } from "./SessionPage.setup";
 import userEvent from "@testing-library/user-event";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import {
   createSession,
   expandSessionInput,
@@ -29,9 +30,7 @@ describe("SessionPage", () => {
     if (saved !== null) window.localStorage.setItem("pbi-agent.interactive-mode", saved);
     renderSessionRoute("/sessions");
 
-    const name = enabled ? "Disable interactive mode" : "Enable interactive mode";
-    expect(await screen.findByRole("button", { name })).toHaveAttribute("aria-pressed", String(enabled));
-    expect(screen.getByText(`Composer interactive ${enabled}`)).toBeInTheDocument();
+    expect(await screen.findByText(`Composer interactive ${enabled}`)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
 
     await waitFor(() => expect(sendSessionMessage).toHaveBeenCalledTimes(1));
@@ -49,10 +48,7 @@ describe("SessionPage", () => {
 
     expect(await screen.findByText("Timeline 0")).toBeInTheDocument();
 
-    expect(screen.getByRole("button", { name: "Disable interactive mode" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(screen.getByText("Composer interactive true")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
 
@@ -98,6 +94,7 @@ describe("SessionPage", () => {
       text: "/plan",
       file_paths: [],
       image_paths: [],
+      file_upload_ids: ["file-1"],
       image_upload_ids: ["saved-upload-1"],
       profile_id: "analysis",
       interactive_mode: false,
@@ -154,15 +151,13 @@ describe("SessionPage", () => {
     renderSessionRoute("/sessions/session-1");
 
     expect(await screen.findByText("Timeline 0")).toBeInTheDocument();
-    const toggle = screen.getByRole("button", { name: "Enable tool history" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(toggle).toHaveAttribute("data-topbar-control", "tool-history");
-
+    const menu = await openRunSettings(user);
+    const toggle = within(menu).getByRole("menuitemcheckbox", { name: "Tool history" });
+    expect(toggle).not.toBeChecked();
     await user.click(toggle);
-    const enabledToggle = await screen.findByRole("button", { name: "Disable tool history" });
-    expect(enabledToggle).toHaveAttribute("aria-pressed", "true");
-    expect(enabledToggle).toHaveAttribute("data-topbar-control", "tool-history");
+    expect(toggle).toBeChecked();
     expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("true");
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Submit Slash" }));
 
     await waitFor(() => expect(sendSessionMessage).toHaveBeenCalledTimes(1));

@@ -4,9 +4,13 @@ import {
   expandSessionInput,
   runSessionShellCommand,
   sendSessionMessage,
+  uploadSavedSessionFiles,
   uploadSavedSessionImages,
 } from "../../api";
+import type { CreateSessionRequest } from "../../api-types.generated";
 import { getSavedSessionKey, useSessionStore } from "../../store";
+import type { SessionRecord } from "../../types";
+import type { NewSessionPlace } from "./useNewSessionPlace";
 
 const NEW_SESSION_COMMAND = "/new";
 
@@ -16,15 +20,18 @@ function normalizeSessionCommand(value: string): string {
 
 export function useSessionSubmit({
   routeSessionId, sessionId: currentSessionId, selectedSavedProfileId,
-  interactiveMode, includeToolHistory, createSession, setStatusOpen,
+  interactiveMode, includeToolHistory, createSession, setStatusOpen, folder: currentFolder, place,
 }: {
   routeSessionId: string | undefined;
   sessionId: string | null | undefined;
   selectedSavedProfileId: string | null;
   interactiveMode: boolean;
   includeToolHistory: boolean;
-  createSession: (options: { profile_id?: string }) => Promise<{ session_id: string }>;
+  createSession: (options: CreateSessionRequest) => Promise<SessionRecord>;
   setStatusOpen: (open: boolean) => void;
+  /** Where the current session works, or a new one unless `place` says otherwise. */
+  folder: string | null;
+  place: NewSessionPlace;
 }) {
   const navigate = useWorkspaceNavigate();
   const attachLiveSession = useSessionStore((state) => state.attachLiveSession);
@@ -38,13 +45,18 @@ export function useSessionSubmit({
     return () => window.clearTimeout(timeoutId);
   }, [inputWarnings]);
 
-  const ensureDraftSession = async (): Promise<string> => {
-    const existingSessionId = routeSessionId ?? currentSessionId;
-    if (existingSessionId) return existingSessionId;
+  const startSession = async () => {
+    const worktree = place.request();
     const created = await createSession({
       ...(selectedSavedProfileId ? { profile_id: selectedSavedProfileId } : {}),
+      ...(worktree ? { worktree } : {}),
     });
-    return created.session_id;
+    return { sessionId: created.session_id, folder: created.worktree_path ?? currentFolder };
+  };
+
+  const ensureDraftSession = async () => {
+    const sessionId = routeSessionId ?? currentSessionId;
+    return sessionId ? { sessionId, folder: currentFolder } : startSession();
   };
 
   const uploadImagesForCurrentSession = async (images: File[], sessionId: string) => {
@@ -57,17 +69,19 @@ export function useSessionSubmit({
   const handleSubmit = async (payload: {
     text: string;
     images: File[];
+    files?: File[];
     followUpDelivery?: "checkpoint" | "after_finish";
   }) => {
     if (submitInFlightRef.current) return;
     submitInFlightRef.current = true;
     setDirectSubmitPending(true);
     try {
-      const { text, images, followUpDelivery } = payload;
+      const { text, images, files = [], followUpDelivery } = payload;
+      const hasAttachments = images.length + files.length > 0;
       setInputWarnings([]);
       if (normalizeSessionCommand(text) === "/status") {
-        if (images.length > 0) {
-          throw new Error("Status commands cannot include image attachments.");
+        if (hasAttachments) {
+          throw new Error("Status commands cannot include attachments.");
         }
         setStatusOpen(true);
         return;
@@ -76,26 +90,24 @@ export function useSessionSubmit({
         if (followUpDelivery) {
           throw new Error("New session commands cannot be sent as follow-ups.");
         }
-        if (images.length > 0) {
-          throw new Error("New session commands cannot include image attachments.");
+        if (hasAttachments) {
+          throw new Error("New session commands cannot include attachments.");
         }
-        await createSession({
-          ...(selectedSavedProfileId ? { profile_id: selectedSavedProfileId } : {}),
-        });
+        await startSession();
         return;
       }
       if (text.startsWith("!")) {
         if (followUpDelivery) {
           throw new Error("Shell commands cannot be sent as follow-ups while the assistant is processing.");
         }
-        if (images.length > 0) {
-          throw new Error("Shell commands cannot include image attachments.");
+        if (hasAttachments) {
+          throw new Error("Shell commands cannot include attachments.");
         }
         const command = text.slice(1).trim();
         if (!command) {
           throw new Error("Shell command must be a non-empty string.");
         }
-        const sessionId = await ensureDraftSession();
+        const { sessionId } = await ensureDraftSession();
         if (!routeSessionId) {
           void navigate(`/sessions/${encodeURIComponent(sessionId)}`, { replace: true });
         }
@@ -106,40 +118,21 @@ export function useSessionSubmit({
         });
         return;
       }
-      if (text.startsWith("/")) {
-        const sessionId = await ensureDraftSession();
-        const uploadedImageIds = await uploadImagesForCurrentSession(images, sessionId);
-        const session = await sendSessionMessage(sessionId, {
-          text,
-          file_paths: [],
-          image_paths: [],
-          image_upload_ids: uploadedImageIds,
-          profile_id: selectedSavedProfileId,
-          interactive_mode: interactiveMode,
-          include_tool_history: includeToolHistory,
-          follow_up_delivery: followUpDelivery ?? null,
-        });
-        attachLiveSession(getSavedSessionKey(sessionId), session, {
-          preserveItems: true,
-          preserveEventCursor: true,
-        });
-        if (!routeSessionId) {
-          void navigate(`/sessions/${encodeURIComponent(sessionId)}`, { replace: true });
-        }
-        return;
-      }
-
-      const expanded = await expandSessionInput(text);
+      // Mentioned files are looked up where the session works.
+      const { sessionId, folder } = await ensureDraftSession();
+      const expanded = text.startsWith("/")
+        ? { text, file_paths: [], image_paths: [], warnings: [] }
+        : await expandSessionInput(folder, text);
       if (expanded.warnings.length > 0) {
         setInputWarnings(expanded.warnings);
       }
-      const sessionId = await ensureDraftSession();
       const uploadedImageIds = await uploadImagesForCurrentSession(images, sessionId);
       const session = await sendSessionMessage(sessionId, {
         text: expanded.text,
         file_paths: expanded.file_paths,
         image_paths: Array.from(new Set(expanded.image_paths)),
         image_upload_ids: uploadedImageIds,
+        ...(files.length ? { file_upload_ids: await uploadSavedSessionFiles(sessionId, files) } : {}),
         profile_id: selectedSavedProfileId,
         interactive_mode: interactiveMode,
         include_tool_history: includeToolHistory,

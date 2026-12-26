@@ -1,15 +1,17 @@
-import { useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useContext, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { workspaceImageUrl } from "../../api";
 import { ImageLightbox } from "./ImageLightbox";
+import { WorkspaceRootContext } from "./workspaceFileLinks";
 
 export type ToolImage = { key: string; path: string; uploadId?: string };
 
-function imageUrl({ path, uploadId }: ToolImage) {
-  return uploadId ? `/api/uploads/${encodeURIComponent(uploadId)}` : workspaceImageUrl(path);
+function imageUrl(folder: string | null, { path, uploadId }: ToolImage) {
+  return uploadId ? `/api/uploads/${encodeURIComponent(uploadId)}` : workspaceImageUrl(folder, path);
 }
 
 export function ToolImageGallery({ images, className }: { images: ToolImage[]; className?: string }) {
+  const folder = useContext(WorkspaceRootContext);
   const [active, setActive] = useState(0);
   const [fullscreen, setFullscreen] = useState<number | null>(null);
   const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -55,14 +57,14 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
             tabIndex={index === current ? 0 : -1}
             title={image.path}
             className={cn(
-              "flex w-full flex-col gap-1 rounded-md border border-border bg-background p-1 text-left outline-none transition-colors hover:border-primary/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/50",
+              "flex w-full flex-col gap-1 rounded-md border border-border bg-background p-1 text-left outline-none transition-colors hover:border-primary/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/50",
               index === current && "border-primary/40",
             )}
             onFocus={() => setActive(index)}
             onClick={() => { setActive(index); setFullscreen(index); }}
           >
             <img
-              src={imageUrl(image)}
+              src={imageUrl(folder, image)}
               alt={image.path}
               loading="lazy"
               className="aspect-square w-full rounded-sm bg-muted object-cover"
@@ -74,7 +76,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
       </div>
       {fullscreen !== null ? (
         <ImageLightbox
-          images={images.map((image) => ({ name: image.path, src: imageUrl(image) }))}
+          images={images.map((image) => ({ name: image.path, src: imageUrl(folder, image) }))}
           index={fullscreen}
           onIndexChange={(next) => { setFullscreen(next); setActive(next); }}
           onClose={() => { setFullscreen(null); }}

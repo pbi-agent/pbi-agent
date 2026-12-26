@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -33,6 +33,30 @@ export const useSidebarStore = create<SidebarStore>()(
     },
   ),
 );
+
+/** Next to a pinned sidebar, less than this leaves no usable page. The same limit is in tokens.css. */
+const NARROW_WINDOW = "(width < 40rem)";
+
+function watchWindow(onChange: () => void) {
+  const query = window.matchMedia(NARROW_WINDOW);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+const isNarrowWindow = () => window.matchMedia(NARROW_WINDOW).matches;
+
+/**
+ * Tells whether the pinned sidebar covers the page, as it does in a narrow
+ * window. Going somewhere closes it then, so that the page shows.
+ */
+export function useSidebarCover(locationKey: string): boolean {
+  const isOpen = useSidebarStore((state) => state.isOpen);
+  const narrow = useSyncExternalStore(watchWindow, isNarrowWindow);
+  useEffect(() => {
+    if (isNarrowWindow()) useSidebarStore.getState().close();
+  }, [locationKey]);
+  return isOpen && narrow;
+}
 
 /**
  * Listen for Cmd/Ctrl+B globally and toggle the sidebar.

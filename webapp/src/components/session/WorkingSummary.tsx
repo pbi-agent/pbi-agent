@@ -36,6 +36,11 @@ export function formatWorkingDuration(seconds: number | null | undefined): strin
   return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
+/** Time worth mentioning once something is over; less than a second is not. */
+export function notableSeconds(seconds: number | null): number | null {
+  return seconds !== null && seconds >= 1 ? seconds : null;
+}
+
 export function formatCostUsd(cost: number | null | undefined): string | null {
   if (typeof cost !== "number" || !Number.isFinite(cost) || cost <= 0) {
     return null;

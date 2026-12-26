@@ -1,29 +1,29 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BotIcon,
+  CheckIcon,
   ChevronRightIcon,
-  Maximize2Icon,
-  Minimize2Icon,
+  CircleAlertIcon,
+  LayersIcon,
   SquareIcon,
-  XIcon,
 } from "lucide-react";
 import { getBackgroundTaskOutput } from "../../api";
 import type { BackgroundTask, BackgroundTaskOutput } from "../../types";
 import { cn } from "../../lib/utils";
 import { Badge } from "../ui/badge";
-import { Card } from "../ui/card";
 import { Button } from "../ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
+import { PulseGrid } from "../ui/pulse-grid";
+import { StatusLineGroup } from "../ui/status-line";
+import { PanelStatus, PanelWell } from "../workspace/PanelParts";
+import { claimFocus } from "../workspace/claimFocus";
 
 type Props = {
   sessionId: string | null;
   tasks: BackgroundTask[];
   onKill?: (taskId: string) => Promise<void> | void;
-  onClose?: () => void;
-  expanded?: boolean;
-  onToggleExpand?: () => void;
 };
 
 /** Finished rows shown before "Show more" reveals the rest. */
@@ -34,10 +34,10 @@ const PRE_CLASS_NAME =
 
 const ENTER_CLASS_NAME = "motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200";
 
-const ROW_CLASS_NAME = "flex min-w-0 items-center gap-2 px-3";
+const ROW_CLASS_NAME = "group/task flex min-h-8 min-w-0 items-center gap-2 rounded-md px-2 transition-colors hover:bg-hover/60";
 
 const ROW_BUTTON_CLASS_NAME =
-  "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default";
+  "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default";
 
 const OUTCOME_VARIANT = {
   failed: "failed",
@@ -109,6 +109,19 @@ function OutcomeBadge({ task }: { task: BackgroundTask }) {
         {exit}
       </Badge>
     </span>
+  );
+}
+
+/** How the task is doing, in the same place on every row. */
+function TaskGlyph({ task }: { task: BackgroundTask }) {
+  if (task.status === "running") return <span className="shrink-0 text-primary"><PulseGrid /></span>;
+  if (task.kind === "sub_agent") return <BotIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />;
+  if (task.status === "completed") return <CheckIcon aria-hidden="true" className="size-3.5 shrink-0 text-(--color-success)" />;
+  return (
+    <CircleAlertIcon
+      aria-hidden="true"
+      className={cn("size-3.5 shrink-0", task.status === "failed" ? "text-destructive" : "text-usage-amber")}
+    />
   );
 }
 
@@ -214,7 +227,7 @@ function TaskGroup({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen} data-task-group={label.toLowerCase()}>
-      <section className="flex min-w-0 flex-col gap-1.5" aria-label={`${label} tasks`}>
+      <section className="flex min-w-0 flex-col gap-1" aria-label={`${label} tasks`}>
         <CollapsibleTrigger asChild>
           <button
             type="button"
@@ -233,27 +246,24 @@ function TaskGroup({
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent animated>
-          <div className="flex min-w-0 flex-col gap-3 px-1 py-1">{children}</div>
+          <div className="flex min-w-0 flex-col">{children}</div>
         </CollapsibleContent>
       </section>
     </Collapsible>
   );
 }
 
-export function BackgroundTasksPanel({
-  sessionId,
-  tasks,
-  onKill,
-  onClose,
-  expanded = false,
-  onToggleExpand,
-}: Props) {
+export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
   const navigate = useNavigate();
   const { running, finished } = groupTasks(tasks);
   const now = useNow(running.length > 0);
   const [openRows, setOpenRows] = useState<Map<string, "live" | "history">>(() => new Map());
   const [liveOrder, setLiveOrder] = useState<Map<string, number>>(() => new Map());
   const [showAllFinished, setShowAllFinished] = useState(false);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    claimFocus(scrollerRef.current);
+  }, []);
 
   // Keep the same keyed siblings while reading output. Reordering around a focused
   // card can move its DOM node and drop focus even if its own index doesn't change.
@@ -311,24 +321,21 @@ export function BackgroundTasksPanel({
     const agentId = task.kind === "sub_agent" ? task.sub_agent_id : null;
     const summary = (
       <>
-        {agentId ? (
-          <BotIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronRightIcon
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform data-[open=true]:rotate-90"
-            data-open={isOpen ? "true" : "false"}
-          />
-        )}
+        <TaskGlyph task={task} />
         {task.intent || agentId ? (
-          <span className="min-w-0 flex-1 truncate text-sm" title={task.command}>
+          <span className="min-w-0 truncate text-sm" title={task.command}>
             {title}
           </span>
         ) : (
-          <code className="min-w-0 flex-1 truncate font-mono text-xs" title={task.command}>
+          <code className="min-w-0 truncate font-mono text-xs" title={task.command}>
             {task.command}
           </code>
         )}
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="mr-auto size-3 shrink-0 text-muted-foreground opacity-0 transition-all group-hover/task:opacity-100 data-[open=true]:rotate-90 data-[open=true]:opacity-100 motion-reduce:transition-none"
+          data-open={isOpen ? "true" : "false"}
+        />
         <span className="flex shrink-0 items-center gap-1 empty:hidden">
           <ModeBadge task={task} />
           <OutcomeBadge task={task} />
@@ -343,8 +350,7 @@ export function BackgroundTasksPanel({
     );
     return (
       <div key={task.task_id} className={ENTER_CLASS_NAME}>
-        <Card
-          size="sm"
+        <div
           className="min-w-0"
           data-task-row={task.task_id}
           data-task-mode={isBackgroundMode(task) ? "background" : "foreground"}
@@ -382,7 +388,7 @@ export function BackgroundTasksPanel({
               {renderStop(task)}
             </div>
             <CollapsibleContent animated>
-              <div className="mt-3 flex min-w-0 flex-col gap-2 border-t px-3 pt-3">
+              <div className="mt-1 mb-3 ml-3.75 flex min-w-0 flex-col gap-2 border-l pl-4">
                 <span className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
                   <span className="font-mono">{task.task_id}</span>
                   {typeof task.exit_code === "number" && task.status !== "running" && (
@@ -393,7 +399,7 @@ export function BackgroundTasksPanel({
               </div>
             </CollapsibleContent>
           </Collapsible>
-        </Card>
+        </div>
       </div>
     );
   };
@@ -404,46 +410,13 @@ export function BackgroundTasksPanel({
   const hiddenFinishedCount = history.length - visibleFinished.length;
 
   return (
-    <aside
-      id="background-tasks-panel"
-      className="flex size-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
-      aria-label="Background tasks"
-    >
-      <header
-        data-panel-header=""
-        className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-sidebar px-3"
-      >
-        <h2 className="min-w-0 truncate text-sm font-semibold">Background tasks</h2>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={
-              expanded ? "Restore background tasks panel size" : "Expand background tasks panel"
-            }
-            aria-pressed={expanded}
-            disabled={!onToggleExpand}
-            onClick={onToggleExpand}
-          >
-            {expanded ? <Minimize2Icon aria-hidden="true" /> : <Maximize2Icon aria-hidden="true" />}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close background tasks panel"
-            onClick={onClose}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
-      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-        <div className="flex min-w-0 flex-col gap-4 px-3 py-3">
+    <>
+      <PanelWell>
+        <div ref={scrollerRef} tabIndex={0} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto p-3 outline-none">
           {tasks.length === 0 ? (
             <Empty>
               <EmptyHeader>
+                <EmptyMedia variant="icon"><LayersIcon /></EmptyMedia>
                 <EmptyTitle>No tasks yet</EmptyTitle>
                 <EmptyDescription>
                   Shell commands the agent runs and background sub-agents appear here.
@@ -457,7 +430,8 @@ export function BackgroundTasksPanel({
             </TaskGroup>
           ) : null}
           {history.length > 0 ? (
-            <TaskGroup label="Finished" count={history.length} defaultOpen={false}>
+            // Nothing else to see, so there is no reason to hide what is done.
+            <TaskGroup label="Finished" count={history.length} defaultOpen={active.length === 0}>
               {visibleFinished.map(renderRow)}
               {hiddenFinishedCount > 0 ? (
                 <Button
@@ -473,7 +447,15 @@ export function BackgroundTasksPanel({
             </TaskGroup>
           ) : null}
         </div>
-      </div>
-    </aside>
+      </PanelWell>
+      <PanelStatus>
+        <StatusLineGroup aria-label="Tasks">
+          <span className="flex gap-3 px-2 tabular-nums">
+            {running.length ? <span className="text-primary">{running.length} running</span> : <span>Nothing running</span>}
+            {finished.length ? <span>{finished.length} finished</span> : null}
+          </span>
+        </StatusLineGroup>
+      </PanelStatus>
+    </>
   );
 }

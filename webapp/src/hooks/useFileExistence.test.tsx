@@ -67,7 +67,7 @@ describe("useFileExistence", () => {
       await vi.advanceTimersByTimeAsync(750);
     });
 
-    const [query, limit, init] = vi.mocked(searchFileMentions).mock.calls[0] ?? [];
+    const [, query, limit, init] = vi.mocked(searchFileMentions).mock.calls[0] ?? [];
     expect(query).toBe("docs/file name.md");
     expect(limit).toBe(8);
     expect(init?.exact).toBe(true);
@@ -256,7 +256,7 @@ describe("useFileExistence", () => {
   });
 
   it("does not regress the observed revision when an older response arrives last", async () => {
-    vi.mocked(searchFileMentions).mockImplementation(async (query) => {
+    vi.mocked(searchFileMentions).mockImplementation(async (_folder, query) => {
       if (query === "src/first.py") {
         return {
           ...FILE_INDEX_METADATA,
@@ -335,7 +335,7 @@ describe("useFileExistence", () => {
 
   it("aborts pending requests when token changes", async () => {
     const abortSignals: AbortSignal[] = [];
-    vi.mocked(searchFileMentions).mockImplementation((_query, _limit, init) => {
+    vi.mocked(searchFileMentions).mockImplementation((_folder, _query, _limit, init) => {
       if (init?.signal) abortSignals.push(init.signal);
       return new Promise(() => undefined);
     });

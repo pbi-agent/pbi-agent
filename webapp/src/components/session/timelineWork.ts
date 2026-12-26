@@ -1,4 +1,4 @@
-import type { TimelineThinkingItem, TimelineToolGroupEntry, TimelineToolGroupItem } from "../../types";
+import type { TimelineItem, TimelineThinkingItem, TimelineToolGroupEntry, TimelineToolGroupItem } from "../../types";
 import { executionStatus } from "./ExecutionTrace";
 import { type ToolImage } from "./ToolImageGallery";
 import { type CountSummaryItem } from "./WorkingSummary";
@@ -105,6 +105,7 @@ function toolEntriesForGroup(item: TimelineToolGroupItem): ToolListEntry[] {
     return {
       key: `${item.itemId}-${index}`,
       itemId: item.itemId,
+      source: item,
       label,
       displayLabel: friendlyToolName(label),
       entry,
@@ -166,9 +167,11 @@ export function workRunCountItems(items: WorkItem[], showSubAgentCards: boolean)
   ];
 }
 
-type ToolListEntry = {
+export type ToolListEntry = {
   key: string;
   itemId: string;
+  /** Carries the timestamps; calls that ran in parallel share them. */
+  source: TimelineItem;
   label: string;
   displayLabel: string;
   entry: TimelineToolGroupEntry;
@@ -260,6 +263,12 @@ export function buildWorkingGroups(items: WorkItem[], showSubAgentCards: boolean
   return groups;
 }
 
+/** The first line of the reasoning, which models often write as a short bold title. */
+export function thinkingHeadline(items: readonly TimelineThinkingItem[]): string {
+  const line = items.at(-1)?.content.split("\n").find((text) => text.trim()) ?? "";
+  return line.replace(/[*_`#]+/g, "").trim();
+}
+
 function interactStatus(entry: ToolListEntry): string | undefined {
   const metadata = entry.entry.metadata;
   if (normalizeToolNameCandidate(entry.label) !== "interact") return undefined;
@@ -272,17 +281,24 @@ function interactStatus(entry: ToolListEntry): string | undefined {
   return objectValue(metadata?.result)?.status === "cancelled" ? "Question cancelled" : "Question answered";
 }
 
+/** Why the agent made the call, when it said so. */
+function toolIntent(entry: ToolListEntry): string | null {
+  const args = objectValue(entry.entry.metadata?.arguments);
+  return (stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent))?.trim() || null;
+}
+
+/** Whether the text of a step says enough without the name of its tool. */
+export function speaksForItself(entry: ToolListEntry): boolean {
+  return entry.label === "shell" || interactStatus(entry) !== undefined || toolIntent(entry) !== null;
+}
+
 export function toolSubtitle(entry: ToolListEntry) {
   const interaction = interactStatus(entry);
   if (interaction) return interaction;
   if (entry.label === "browser_use") return browserSummary(entry.entry.metadata);
   const args = objectValue(entry.entry.metadata?.arguments);
   const task = entry.label === "sub_agent" && stringValue(args?.task)?.trim();
-  if (task) return task;
-  const intent = stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent);
-  if (intent?.trim()) return intent.trim();
-
-  return toolTarget(entry, args);
+  return task || toolIntent(entry) || toolTarget(entry, args);
 }
 
 function toolTarget(entry: ToolListEntry, args: Record<string, unknown> | undefined) {
@@ -298,12 +314,6 @@ function toolTarget(entry: ToolListEntry, args: Record<string, unknown> | undefi
     ?? stringValue(args?.url)
     ?? entry.entry.text.split("\n")[0]
   );
-}
-
-function baseName(value: string) {
-  const trimmed = value.trim().replace(/[\\/]+$/, "");
-  const parts = trimmed.split(/[\\/]/);
-  return parts[parts.length - 1] || trimmed;
 }
 
 export function inspectedImages(items: WorkItem[]): ToolImage[] {
@@ -342,34 +352,12 @@ function computerImages(entry: ToolListEntry): ToolImage[] {
   });
 }
 
-export type LastWorkIntent = { text: string; toolName: string };
-
-function entryWorkIntent(entry: ToolListEntry): LastWorkIntent | null {
-  const toolName = normalizeToolNameCandidate(entry.label) ?? entry.label;
-  const args = objectValue(entry.entry.metadata?.arguments);
-  const intent = (stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent))?.trim();
-  if (toolName === "shell") {
-    const text = intent || stringValue(entry.entry.metadata?.command) || stringValue(args?.command);
-    return text?.trim() ? { text: text.trim().split("\n")[0], toolName } : null;
-  }
-  const direct = toolName === "browser_use"
-    ? browserSummary(entry.entry.metadata)
-    : interactStatus(entry) ?? intent;
-  if (direct) return { text: direct, toolName };
-  const subtitle = toolSubtitle(entry)?.split("\n")[0]?.trim();
-  const target = subtitle ? (/[\\/]/.test(subtitle) && !/\s/.test(subtitle) ? baseName(subtitle) : subtitle) : "";
-  return { text: target ? `${entry.displayLabel} ${target}` : entry.displayLabel, toolName };
-}
-
-export function lastWorkIntent(items: WorkItem[]): LastWorkIntent | null {
-  for (let i = items.length - 1; i >= 0; i -= 1) {
-    const item = items[i];
+/** What the agent is doing right now, in the words of its latest tool call. */
+export function currentStepText(items: readonly WorkItem[]): string | null {
+  for (const item of items.toReversed()) {
     if (item.kind !== "tool_group" || item.subAgentId) continue;
-    const entries = toolEntriesForGroup(item);
-    for (let j = entries.length - 1; j >= 0; j -= 1) {
-      const intent = entryWorkIntent(entries[j]);
-      if (intent) return intent;
-    }
+    const entry = toolEntriesForGroup(item).at(-1);
+    if (entry) return (toolSubtitle(entry) || entry.displayLabel).split("\n")[0];
   }
   return null;
 }

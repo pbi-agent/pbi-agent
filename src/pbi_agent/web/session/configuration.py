@@ -62,6 +62,7 @@ from pbi_agent.config import (
     select_prompt_enhancement_profile,
     select_stt_provider,
     slugify,
+    update_commit_message_config,
 )
 from pbi_agent.config import (
     update_computer_config as save_computer_config,
@@ -150,6 +151,9 @@ class ConfigurationMixin(CatalogViewsMixin):
             "active_profile_id": config.web.active_profile_id,
             "stt_provider_id": config.web.stt_provider_id,
             "prompt_enhancement_profile_id": config.web.prompt_enhancement_profile_id,
+            "commit_message_profile_id": config.web.commit_message_profile_id,
+            "write_commit_messages": config.web.write_commit_messages,
+            "new_sessions_in_worktree": config.web.new_sessions_in_worktree,
             "maintenance": self._maintenance_view(config.maintenance),
             "computer": self._computer_view(config.computer),
             "config_revision": revision,
@@ -596,6 +600,26 @@ class ConfigurationMixin(CatalogViewsMixin):
         if profile_id is None:
             return None
         return self._resolve_runtime(profile_id)
+
+    def set_commit_messages(
+        self,
+        *,
+        enabled: bool,
+        profile_id: str | None,
+        expected_revision: str,
+    ) -> dict[str, Any]:
+        web, revision = update_commit_message_config(
+            enabled=enabled, profile_id=profile_id, expected_revision=expected_revision
+        )
+        return {
+            "commit_message_profile_id": web.commit_message_profile_id,
+            "write_commit_messages": web.write_commit_messages,
+            "config_revision": revision,
+        }
+
+    def _resolve_commit_message_runtime(self) -> ResolvedRuntime | None:
+        profile_id = load_internal_config().web.commit_message_profile_id
+        return None if profile_id is None else self._resolve_runtime(profile_id)
 
     def list_project_commands(self) -> dict[str, Any]:
         _, revision = load_internal_config_snapshot()

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangleIcon, Bell, Bot, Boxes, Cable, ChevronDown, Database, Layers,
-  MessagesSquare, Mic, Monitor, Palette, Plug, Search, Sparkles, Terminal,
+  AlertTriangleIcon, Bell, Bot, Boxes, Cable, ChevronDown, Database, GitCommitHorizontal, Layers,
+  MessageSquarePlus, MessagesSquare, Mic, Monitor, Palette, Plug, Search, Sparkles, Terminal,
   UserRound, WandSparkles, XIcon, type LucideIcon,
 } from "lucide-react";
 import type { ConfigBootstrapPayload, ProviderView } from "../../types";
@@ -28,11 +28,14 @@ import { ProviderAuthFlowModal } from "./ProviderAuthFlowModal";
 import { ProviderUsageLimitsDialog } from "./ProviderUsageLimitsDialog";
 import { ProvidersSettingsSection } from "./ProvidersSettingsSection";
 import { ProfileSettingsSection } from "./ProfileSettingsSection";
-import { PromptEnhancementSettingsSection } from "./PromptEnhancementSettingsSection";
+import { NewSessionsSection } from "./NewSessionsSection";
+import { TaskModelSection } from "./TaskModelSection";
 import { ProviderModal } from "./ProviderModal";
 import { KitsSettingsSection } from "./KitsSettingsSection";
 import { SkillsSettingsSection } from "./SkillsSettingsSection";
 import { SpeechSettingsSection } from "./SpeechSettingsSection";
+
+const NO_MESSAGES = "__no_commit_messages__";
 
 const SETTINGS_NAV_GROUPS: Array<{
   label: string;
@@ -42,6 +45,7 @@ const SETTINGS_NAV_GROUPS: Array<{
     label: "General",
     items: [
       { id: "profile", label: "Profile", icon: UserRound },
+      { id: "new-sessions", label: "New sessions", icon: MessageSquarePlus },
     ],
   },
   {
@@ -51,6 +55,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       { id: "model-profiles", label: "Model Profiles", icon: Layers },
       { id: "speech", label: "Speech-to-text", icon: Mic },
       { id: "prompt-enhancement", label: "Prompt enhancement", icon: WandSparkles },
+      { id: "commit-messages", label: "Commit messages", icon: GitCommitHorizontal },
     ],
   },
   {
@@ -138,7 +143,7 @@ function SettingsNavigation({ activeTab, onSelect }: {
                   key={id}
                   ref={activeTab === id ? selected : undefined}
                   type="button"
-                  className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-foreground/10 aria-pressed:font-medium md:min-h-8"
+                  className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm transition-colors outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-foreground/10 aria-pressed:font-medium md:min-h-8"
                   aria-pressed={activeTab === id}
                   onClick={() => select(id)}
                 >
@@ -349,6 +354,8 @@ function SettingsContent() {
     handleSetActiveProfile,
     handleSetSttProvider,
     handleSetPromptEnhancementProfile,
+    handleSetCommitMessages,
+    handleSetNewSessions,
     handleSaveMaintenance,
     handleSaveComputer,
     handleSaveUserProfile,
@@ -390,6 +397,9 @@ function SettingsContent() {
     active_profile_id,
     stt_provider_id,
     prompt_enhancement_profile_id,
+    commit_message_profile_id,
+    write_commit_messages,
+    new_sessions_in_worktree,
     maintenance,
     computer,
     options,
@@ -447,11 +457,36 @@ function SettingsContent() {
           )}
 
           {activeTab === "prompt-enhancement" && (
-            <PromptEnhancementSettingsSection
+            <TaskModelSection
+              key="prompt-enhancement"
+              id="prompt-enhancement-profile"
+              title="Prompt enhancement"
+              description="Choose the model profile used to improve composer drafts."
               profiles={model_profiles}
               profileId={prompt_enhancement_profile_id}
               onSave={handleSetPromptEnhancementProfile}
             />
+          )}
+
+          {activeTab === "commit-messages" && (
+            <TaskModelSection
+              key="commit-messages"
+              id="commit-message-profile"
+              title="Commit messages"
+              description="Choose the model profile that writes commit messages. It reads the changes and the chat that led to them."
+              profiles={model_profiles}
+              profileId={write_commit_messages ? commit_message_profile_id : NO_MESSAGES}
+              extraOption={{ value: NO_MESSAGES, label: "Do not write messages" }}
+              onSave={(profileId) => (
+                profileId === NO_MESSAGES
+                  ? handleSetCommitMessages(false, commit_message_profile_id)
+                  : handleSetCommitMessages(true, profileId)
+              )}
+            />
+          )}
+
+          {activeTab === "new-sessions" && (
+            <NewSessionsSection inWorktree={new_sessions_in_worktree} onSave={handleSetNewSessions} />
           )}
 
           {activeTab === "model-profiles" && (

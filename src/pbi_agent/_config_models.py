@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 from pbi_agent.auth.models import (
     AUTH_MODE_API_KEY,
@@ -317,6 +318,10 @@ class ModelProfileConfig:
         )
 
 
+# "menu" lists a command next to the built-in git actions.
+CommandStep = Literal["commit", "push", "request", "merge", "menu"]
+
+
 @dataclass(slots=True)
 class CommandConfig:
     id: str
@@ -329,6 +334,8 @@ class CommandConfig:
     allowed_tools: tuple[str, ...] | None = None
     skills: tuple[str, ...] | None = None
     sub_agents: tuple[str, ...] | None = None
+    # The git step that this command takes over in the web UI.
+    step: CommandStep | None = None
 
     def validate(self) -> None:
         from pbi_agent import config as cfg
@@ -419,6 +426,11 @@ class WebConfig:
     active_profile_id: str | None = None
     stt_provider_id: str | None = None
     prompt_enhancement_profile_id: str | None = None
+    # Without a profile, the model of the chat writes them.
+    commit_message_profile_id: str | None = None
+    write_commit_messages: bool = True
+    # What a new chat starts with. Each chat can choose otherwise.
+    new_sessions_in_worktree: bool = False
 
 
 @dataclass(slots=True)

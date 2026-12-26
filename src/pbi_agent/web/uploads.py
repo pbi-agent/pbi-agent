@@ -2,10 +2,15 @@ from __future__ import annotations
 
 import base64
 import json
+import mimetypes
+import re
+import shutil
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any, BinaryIO
+from urllib.parse import quote
 
 from pbi_agent.media import load_image_bytes
 from pbi_agent.models.messages import ImageAttachment
@@ -32,6 +37,82 @@ def _data_path(upload_id: str) -> Path:
 def _ensure_uploads_root() -> Path:
     _UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
     return _UPLOADS_ROOT
+
+
+def store_uploaded_file(name: str, source: BinaryIO) -> str:
+    safe_name = re.sub(r"[^\w .()-]", "_", Path(name).name).strip()[-160:] or "file"
+    while len(safe_name.encode()) > 210:
+        safe_name = safe_name[1:]
+    upload_id = f"file-{uuid.uuid4().hex}-{safe_name}"
+    path = _ensure_uploads_root() / upload_id
+    with path.open("xb") as target:
+        try:
+            shutil.copyfileobj(source, target)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
+    return upload_id
+
+
+_FILE_ID = re.compile(r"file-[0-9a-f]{32}-[\w .()-]{1,160}")
+
+
+def uploaded_file_type(name: str) -> str:
+    mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
+    if mime.startswith(("image/", "audio/", "video/")) or mime == "application/pdf":
+        return mime
+    if mime.startswith("text/") or Path(name).suffix.lower() in {
+        ".json",
+        ".jsonl",
+        ".xml",
+        ".js",
+        ".ts",
+        ".log",
+        ".yaml",
+        ".yml",
+        ".toml",
+        ".sql",
+    }:
+        return "text/plain"
+    return "application/octet-stream"
+
+
+def file_attachment_payloads(paths: list[str]) -> list[dict[str, Any]]:
+    # Only expose exact managed upload references, never other prompt context.
+    result = []
+    prefix = str(_UPLOADS_ROOT / "file-")
+    for path in paths:
+        if not path.startswith(prefix):
+            continue
+        upload_id = Path(path).name
+        if not _FILE_ID.fullmatch(upload_id) or str(_UPLOADS_ROOT / upload_id) != path:
+            continue
+        name = upload_id.split("-", 2)[2]
+        try:
+            size = Path(uploaded_file_path(upload_id)).stat().st_size
+        except (ValueError, OSError):
+            size = None
+        result.append(
+            {
+                "upload_id": upload_id,
+                "name": name,
+                "mime_type": uploaded_file_type(name),
+                "byte_count": size or 0,
+                "preview_url": f"/api/uploads/{quote(upload_id)}"
+                if size is not None
+                else "",
+            }
+        )
+    return result
+
+
+def uploaded_file_path(upload_id: str) -> str:
+    if not _FILE_ID.fullmatch(upload_id):
+        raise ValueError("Invalid file upload ID.")
+    path = _UPLOADS_ROOT / upload_id
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Uploaded file is no longer available.")
+    return str(path)
 
 
 def store_uploaded_image_bytes(

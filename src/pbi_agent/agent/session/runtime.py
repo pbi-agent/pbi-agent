@@ -1140,6 +1140,7 @@ def _drain_checkpoint_follow_ups(
             settings=provider.settings,
         )
         history_text = _user_turn_history_text(turn_input)
+        context = "\n".join(queued.upload_paths)
         if store is not None and session_id is not None:
             message_id = _add_message(
                 store,
@@ -1150,6 +1151,7 @@ def _drain_checkpoint_follow_ups(
                 file_paths=queued.file_paths,
                 image_attachments=queued.image_attachments,
             )
+            save_prompt_context(store, message_id, context)
             _publish_persisted_message(
                 display,
                 store,
@@ -1158,8 +1160,8 @@ def _drain_checkpoint_follow_ups(
             )
         elif history_text:
             display.render_user_message(history_text)
-        if turn_input.text.strip():
-            texts.append(turn_input.text.strip())
+        if turn_input.text.strip() or context:
+            texts.append(with_prompt_context(turn_input.text.strip(), context))
         images.extend(turn_input.images)
 
     return UserTurnInput(

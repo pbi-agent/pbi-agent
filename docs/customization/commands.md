@@ -45,6 +45,7 @@ Each command file must include YAML frontmatter with at least `name` and
   comma-separated list of project skill names.
 - `sub_agents` to limit delegated project sub-agents for that command turn to a
   comma-separated list of project sub-agent names.
+- `step` to offer the command as a [git step](#git-steps) in the web UI.
 
 ```yaml
 ---
@@ -56,6 +57,29 @@ skills: fastapi,shadcn
 sub_agents: confidence-checker,fixer
 ---
 ```
+
+### Git steps
+
+`step` puts a command into the Changes view of the web UI:
+
+| `step` | Where the command appears |
+| --- | --- |
+| `commit`, `push`, `request`, `merge` | As the next step, instead of the built-in one |
+| `menu` | In the **More** menu, next to the other git actions |
+
+```yaml
+---
+name: send-to-review
+description: Send the branch to our review tool.
+step: request
+---
+```
+
+The button is labeled with the name, here **Send to review**. It puts
+`/send-to-review` into the prompt box. This way a team can follow its own
+process, such as another review tool, ticket numbers, or a changelog. If several
+commands name the same step, the first by file name is used. Unknown values are
+ignored.
 
 Remote public catalogs are discovered from:
 

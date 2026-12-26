@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
-import { describe, expect, it, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test/render";
 import { useSidebarStore } from "../hooks/useSidebar";
 import { AppSidebarLayout } from "./AppSidebar";
@@ -37,24 +37,55 @@ describe("AppSidebar", () => {
     expect(window.localStorage.getItem("pbi-agent.last-opened-session-id")).toBe("session-2");
   });
 
-  it.each(["/sessions/session-2", "/board"])(
-    "starts a new session from the collapsed sidebar on %s",
-    async (route) => {
-      const user = userEvent.setup();
-      useSidebarStore.setState({ isOpen: false });
-      renderSidebar(route);
+  it("shows only the expand button while collapsed", () => {
+    useSidebarStore.setState({ isOpen: false });
+    renderSidebar("/board");
 
-      await user.click(screen.getByRole("button", { name: "New session" }));
-
-      expect(screen.getByTestId("path")).toHaveTextContent(/^\/sessions$/);
-      expect(useSidebarStore.getState().isOpen).toBe(false);
-    },
-  );
+    const sidebar = screen.getByRole("complementary", { name: "Application sidebar" });
+    expect(within(sidebar).getAllByRole("button")).toEqual([
+      screen.getByRole("button", { name: "Expand sidebar" }),
+    ]);
+    expect(within(sidebar).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText("Context panel")).not.toBeInTheDocument();
+  });
 
   it("leaves the New action to the session list while the sidebar is open", () => {
     renderSidebar("/board");
 
     expect(screen.queryByRole("button", { name: "New session" })).not.toBeInTheDocument();
+  });
+
+  describe("in a narrow window", () => {
+    const media = window.matchMedia("(width < 40rem)");
+    beforeEach(() => void vi.spyOn(window, "matchMedia").mockReturnValue({ ...media, matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    afterEach(() => vi.restoreAllMocks());
+
+    it("covers the page, which cannot be used below it", async () => {
+      renderSidebar("/board");
+      // A page that was just opened shows itself.
+      expect(useSidebarStore.getState().isOpen).toBe(false);
+      expect(screen.getByTestId("path").closest("[inert]")).toBeNull();
+      await userEvent.setup().keyboard("{Tab}{Enter}");
+      expect(useSidebarStore.getState().isOpen).toBe(true);
+      expect(screen.getByTestId("path").closest("[inert]")).not.toBeNull();
+    });
+
+    it("closes when it leads somewhere, also to the page below it", async () => {
+      renderSidebar("/board");
+      const user = userEvent.setup();
+      for (const page of ["Kanban", "Dashboard"]) {
+        act(() => useSidebarStore.getState().open());
+        await user.click(screen.getByRole("link", { name: page }));
+        expect(useSidebarStore.getState().isOpen).toBe(false);
+      }
+      expect(screen.getByTestId("path")).toHaveTextContent("/dashboard");
+    });
+  });
+
+  it("stays next to the page when there is room for both", () => {
+    renderSidebar("/board");
+    expect(useSidebarStore.getState().isOpen).toBe(true);
+    expect(screen.getByTestId("path").closest("[inert]")).toBeNull();
   });
 
   describe("hover", () => {
@@ -95,6 +126,21 @@ describe("AppSidebar", () => {
       expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     });
 
+    it("keeps the same button and workspace slot when pinned, so they can animate", () => {
+      const { container } = renderCollapsed();
+      const button = screen.getByRole("button", { name: "Expand sidebar" });
+      hoverExpandButton();
+      const slot = container.querySelector('[data-sidebar-part="workspace-slot"]');
+      const brand = container.querySelector('[data-sidebar-part="brand"]');
+      expect(slot).toBeInTheDocument();
+      expect(brand).toBeInTheDocument();
+
+      fireEvent.click(button);
+      expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBe(button);
+      expect(container.querySelector('[data-sidebar-part="workspace-slot"]')).toBe(slot);
+      expect(container.querySelector('[data-sidebar-part="brand"]')).toBe(brand);
+    });
+
     it("does not show a stale expand tooltip after peeking", async () => {
       const user = userEvent.setup();
       renderCollapsed();
@@ -117,7 +163,7 @@ describe("AppSidebar", () => {
 
     it("does not open from the rest of the collapsed sidebar or from touch", () => {
       renderCollapsed();
-      fireEvent.pointerMove(screen.getByRole("link", { name: "Kanban" }), { pointerType: "mouse" });
+      fireEvent.pointerMove(sidebar(), { pointerType: "mouse" });
       hoverExpandButton("touch");
       expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     });
@@ -128,6 +174,24 @@ describe("AppSidebar", () => {
       fireEvent.click(screen.getByRole("button", { name: "Keep sidebar open" }));
       movePointer(400);
       expect(sidebar()).toHaveAttribute("data-state", "open");
+    });
+
+    it.each(["Sessions", "Kanban", "Dashboard"])("stays open after a click on %s", (name) => {
+      renderCollapsed();
+      hoverExpandButton();
+      fireEvent.click(screen.getByRole("link", { name }));
+      movePointer(400);
+      expect(sidebar()).toHaveAttribute("data-state", "open");
+    });
+
+    it("does not stay open when a section opens in a new tab", () => {
+      renderCollapsed();
+      hoverExpandButton();
+      // jsdom cannot follow the link itself.
+      document.addEventListener("click", (event) => event.preventDefault(), { once: true });
+      fireEvent.click(screen.getByRole("link", { name: "Dashboard" }), { metaKey: true });
+      movePointer(400);
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     });
 
     it.each(["menu", "dialog", "alertdialog"])("waits for an open %s before closing", (role) => {

@@ -25,7 +25,7 @@ export function PasteSnippetCard({
     <Attachment className="items-start" data-testid="paste-snippet-card">
       <button
         type="button"
-        className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 rounded-sm p-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 rounded-sm p-1 text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setOpen(true)}
         aria-label="View pasted text"
       >

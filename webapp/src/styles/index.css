@@ -2,6 +2,9 @@
 @import 'tailwindcss';
 @import './tokens.css';
 @import './primitives.css';
+@import './code-view.css';
+@import './workspace-panel.css';
+@import './fit-row.css';
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
@@ -11,6 +14,11 @@
 /* Keeps the scrollbar's space free so content does not move when it appears. */
 @utility scrollbar-stable {
   scrollbar-gutter: stable;
+}
+
+/* Same, but keeps centered content in line with what sits outside the scroller. */
+@utility scrollbar-stable-both {
+  scrollbar-gutter: stable both-edges;
 }
 
 @theme inline {
@@ -52,6 +60,8 @@
     --color-destructive: var(--destructive);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
+    --color-hover: var(--hover);
+    --color-secondary-hover: var(--secondary-hover);
     --color-muted-foreground: var(--muted-foreground);
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);

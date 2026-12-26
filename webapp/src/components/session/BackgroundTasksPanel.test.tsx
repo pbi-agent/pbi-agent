@@ -59,8 +59,11 @@ const renderedRowIds = (group: "running" | "finished") =>
     document.querySelectorAll(`[data-task-group="${group}"] [data-task-row]`),
   ).map((row) => row.getAttribute("data-task-row"));
 
-const openFinished = () =>
-  fireEvent.click(screen.getByRole("button", { name: /^Finished \(/ }));
+/** Finished tasks fold away only while others are running. */
+const openFinished = () => {
+  const toggle = screen.getByRole("button", { name: /^Finished \(/ });
+  if (toggle.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
+};
 
 afterEach(() => {
   vi.mocked(getBackgroundTaskOutput).mockReset();
@@ -215,50 +218,13 @@ describe("BackgroundTasksPanel", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
   });
 
-  it("has expand and close header actions and no clear action", () => {
-    const onClose = vi.fn();
-    const onToggleExpand = vi.fn();
-    const { rerender } = render(
-      <BackgroundTasksPanel
-        sessionId="s"
-        tasks={[finishedTask("f-1")]}
-        onClose={onClose}
-        onToggleExpand={onToggleExpand}
-      />,
-    );
-    const header = document.querySelector<HTMLElement>("[data-panel-header]");
-    expect(header).not.toBeNull();
-    const headerButtons = within(header as HTMLElement).getAllByRole("button");
-    expect(headerButtons.map((button) => button.getAttribute("aria-label"))).toEqual([
-      "Expand background tasks panel",
-      "Close background tasks panel",
-    ]);
+  it("shows finished tasks right away when nothing is running, and counts both", () => {
+    render(<BackgroundTasksPanel sessionId="s" tasks={[finishedTask("f-1"), finishedTask("f-2")]} />);
+    expect(screen.getByRole("button", { name: "Finished (2)" })).toHaveAttribute("aria-expanded", "true");
+    const status = screen.getByRole("group", { name: "Tasks" });
+    expect(status).toHaveTextContent("Nothing running");
+    expect(status).toHaveTextContent("2 finished");
     expect(screen.queryByRole("button", { name: /clear|trash|delete/i })).not.toBeInTheDocument();
-    expect(within(header as HTMLElement).queryByText(/running ·/)).not.toBeInTheDocument();
-
-    const expand = screen.getByRole("button", { name: "Expand background tasks panel" });
-    expect(expand).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(expand);
-    expect(onToggleExpand).toHaveBeenCalledTimes(1);
-
-    rerender(
-      routes(
-        <BackgroundTasksPanel
-          sessionId="s"
-          tasks={[finishedTask("f-1")]}
-          onClose={onClose}
-          onToggleExpand={onToggleExpand}
-          expanded
-        />,
-      ),
-    );
-    const restore = screen.getByRole("button", { name: "Restore background tasks panel size" });
-    expect(restore).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(restore);
-    expect(onToggleExpand).toHaveBeenCalledTimes(2);
-
-    fireEvent.click(screen.getByRole("button", { name: "Close background tasks panel" }));
-    expect(onClose).toHaveBeenCalled();
   });
 
   it("renders compact rows: title, duration and a destructive Stop button on running tasks", () => {
@@ -326,7 +292,6 @@ describe("BackgroundTasksPanel", () => {
         .mockResolvedValueOnce({ ...done, stdout: "final output", stderr: "" });
       const { rerender } = render(panel(live));
       const card = rowOf("live");
-      expect(card).toHaveAttribute("data-slot", "card");
       const toggle = within(card).getByRole("button", { name: /^Toggle output/ });
       toggle.focus();
       fireEvent.click(toggle);

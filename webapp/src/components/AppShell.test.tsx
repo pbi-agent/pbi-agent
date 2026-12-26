@@ -1,5 +1,5 @@
 import userEvent from "@testing-library/user-event";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { renderWithProviders } from "../test/render";
 import { useSettingsDialog } from "../hooks/useSettingsDialog";
@@ -83,6 +83,9 @@ function makeConfigBootstrap(
     active_profile_id: "profile-1",
     stt_provider_id: null,
     prompt_enhancement_profile_id: null,
+    commit_message_profile_id: null,
+    write_commit_messages: true,
+    new_sessions_in_worktree: false,
     maintenance: { retention_days: 30 },
     computer: { full_screen: true, blocked_apps: ["pbi-agent", "1Password"] },
     user_profile: {
@@ -252,7 +255,7 @@ describe("AppShell", () => {
       "/logo.jpg",
     );
     expect(headerChildren[1]).toHaveAttribute("data-sidebar-part", "workspace-slot");
-    expect(headerChildren[2]).toBe(collapseButton);
+    expect(headerChildren[2]).toContainElement(collapseButton);
 
     const workspaceBadge = workspaceLabel.closest('[data-size="meta"]');
     expect(workspaceBadge).toHaveAttribute("data-variant", "secondary");
@@ -282,22 +285,13 @@ describe("AppShell", () => {
     expect(screen.queryByRole("button", { name: "Change theme" })).not.toBeInTheDocument();
   });
 
-  it("uses the shared app tooltip surface for collapsed sidebar items", async () => {
+  it("uses the shared app tooltip surface for the collapse button", async () => {
     const user = userEvent.setup();
-    act(() => {
-      useSidebarStore.setState({ isOpen: false });
-    });
-
     renderWithProviders(<AppShell />, { route: "/board" });
 
-    const kanbanLink = await screen.findByRole("link", { name: "Kanban" });
-    expect(kanbanLink).toHaveAttribute("data-collapsed", "true");
-
-    await user.hover(kanbanLink);
+    await user.hover(await screen.findByRole("button", { name: "Collapse sidebar" }));
     const tooltip = await screen.findByRole("tooltip");
-    const tooltipSurface = tooltip.closest('[data-slot="tooltip-content"]');
-    expect(tooltipSurface).toHaveAttribute("data-app-tooltip");
-    expect(tooltipSurface).toHaveAttribute("data-slot", "tooltip-content");
+    expect(tooltip.closest('[data-slot="tooltip-content"]')).toHaveAttribute("data-app-tooltip");
   });
 
   it.each(["Control", "Meta"])("opens Settings with %s+comma and returns focus on close", async (modifier) => {
@@ -317,45 +311,6 @@ describe("AppShell", () => {
     expect(settings).toHaveAttribute("aria-keyshortcuts", "Control+, Meta+,");
     await user.keyboard(",{Control>}{Alt>},{/Alt}{/Control}");
     expect(screen.queryByText("Settings Page")).toBeNull();
-  });
-
-  it("restores Settings focus without reopening the collapsed sidebar tooltip", async () => {
-    const user = userEvent.setup();
-    act(() => {
-      useSidebarStore.setState({ isOpen: false });
-    });
-    renderWithProviders(<AppShell />, { route: "/board" });
-
-    const settings = await screen.findByRole("button", { name: "Settings" });
-    await user.hover(settings);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
-    await user.click(settings);
-    await user.click(await screen.findByText("Settings Page"));
-
-    expect(settings).toHaveFocus();
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    await user.tab({ shift: true });
-    await user.tab();
-    expect(settings).toHaveFocus();
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
-  });
-
-  it("shows the keyboard tooltip after closing Settings expanded and collapsing the sidebar", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<AppShell />, { route: "/board" });
-
-    const expanded = await screen.findByRole("button", { name: "Settings" });
-    await user.click(expanded);
-    await user.click(await screen.findByText("Settings Page"));
-    expect(expanded).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
-
-    act(() => {
-      screen.getByRole("link", { name: "Dashboard" }).focus();
-    });
-    await user.tab();
-    expect(screen.getByRole("button", { name: "Settings" })).toHaveFocus();
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
   });
 
   it("opens Settings directly without mounting a workspace", async () => {
@@ -420,6 +375,23 @@ describe("AppShell", () => {
 
     await user.keyboard("{Control>}{Alt>}b{/Alt}{/Control}");
     expect(useSidebarStore.getState().isOpen).toBe(true);
+  });
+
+  it("keeps the same sidebar across pages, so pinning it from a section animates", async () => {
+    act(() => {
+      useSidebarStore.setState({ isOpen: false, isPeeking: true });
+    });
+    renderWithProviders(<AppShell />, { route: "/board" });
+    await screen.findByText("Board Page");
+    const sidebar = screen.getByRole("complementary", { name: "Application sidebar" });
+    const toggle = screen.getByRole("button", { name: "Keep sidebar open" });
+
+    // Without layout, a real pointer move would count as leaving the sidebar.
+    fireEvent.click(screen.getByRole("link", { name: "Sessions" }));
+
+    expect(await screen.findByText("Session Page")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Application sidebar" })).toBe(sidebar);
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBe(toggle);
   });
 
   it("collapses the sidebar when clicking main content", async () => {

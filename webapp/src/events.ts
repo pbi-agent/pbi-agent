@@ -235,6 +235,7 @@ function isValidMessageItemPayload(payload: Record<string, unknown>): boolean {
     && MESSAGE_ROLES.has(String(payload.role))
     && isString(payload.content)
     && isValidOptionalStringArray(payload, "file_paths")
+    && isValidOptionalImageAttachments(payload.file_attachments)
     && isValidOptionalImageAttachments(payload.image_attachments)
     && isValidOptionalMessagePartIds(payload.part_ids);
 }

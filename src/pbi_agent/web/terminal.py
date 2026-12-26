@@ -316,13 +316,12 @@ class Terminal:
 
 
 class TerminalManager:
-    def __init__(self, cwd_provider: Callable[[], Path]):
-        self._cwd_provider = cwd_provider
+    def __init__(self) -> None:
         self._terminals: dict[str, Terminal] = {}
         self._lock = threading.Lock()
 
     def get_or_create(
-        self, terminal_id: str | None, *, cols: int = 80, rows: int = 24
+        self, terminal_id: str | None, cwd: Path, *, cols: int = 80, rows: int = 24
     ) -> Terminal:
         with self._lock:
             self._prune_exited_locked()
@@ -332,7 +331,7 @@ class TerminalManager:
                     existing.resize(cols, rows)
                     return existing
             new_id = terminal_id or uuid.uuid4().hex
-            terminal = Terminal(new_id, self._cwd_provider(), cols=cols, rows=rows)
+            terminal = Terminal(new_id, cwd, cols=cols, rows=rows)
             self._terminals[new_id] = terminal
             return terminal
 

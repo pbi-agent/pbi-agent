@@ -17,6 +17,7 @@ export function mapHistoryItem(item: HistoryItem): TimelineItem {
     role: item.role,
     content: item.content,
     filePaths: item.file_paths,
+    fileAttachments: item.file_attachments,
     imageAttachments: item.image_attachments,
     markdown: item.markdown,
   };
@@ -31,6 +32,7 @@ function historyItemToSnapshotItem(item: HistoryItem): Record<string, unknown> {
     role: item.role,
     content: item.content,
     file_paths: item.file_paths,
+    file_attachments: item.file_attachments,
     image_attachments: item.image_attachments,
     markdown: item.markdown,
     created_at: item.created_at,
@@ -44,7 +46,7 @@ function messageSignature(item: Record<string, unknown>): string | null {
   const content = typeof item.content === "string" ? item.content : "";
   const filePaths = Array.isArray(item.file_paths) ? item.file_paths : [];
   const imageAttachments = Array.isArray(item.image_attachments) ? item.image_attachments : [];
-  return JSON.stringify([role, content, filePaths, imageAttachments]);
+  return JSON.stringify([role, content, filePaths, imageAttachments, item.file_attachments ?? []]);
 }
 
 function snapshotTurnUsage(item: Record<string, unknown>): unknown {

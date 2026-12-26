@@ -702,8 +702,8 @@ describe("SettingsPage", () => {
         ),
       ),
     ).toEqual([
-      ["Profile"],
-      ["Providers", "Model Profiles", "Speech-to-text", "Prompt enhancement"],
+      ["Profile", "New sessions"],
+      ["Providers", "Model Profiles", "Speech-to-text", "Prompt enhancement", "Commit messages"],
       ["Commands", "Skills", "Agents", "Kits", "Hooks", "Channels"],
       ["Appearance", "Notifications", "Computer use"],
       ["Maintenance"],

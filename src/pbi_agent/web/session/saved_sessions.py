@@ -3,9 +3,10 @@ from __future__ import annotations
 import re
 import threading
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from pbi_agent.config import ResolvedRuntime
+from pbi_agent.config import ResolvedRuntime, load_internal_config
 from pbi_agent.session_store import (
     KanbanTaskRecord,
     ObservabilityEventSummaryRecord,
@@ -13,7 +14,9 @@ from pbi_agent.session_store import (
     SessionRecord,
     SessionStore,
 )
-from pbi_agent.web.session.prompt_enhancement import PromptEnhancementService
+from pbi_agent.web.session.commit_message import write_commit_message
+from pbi_agent.web.session.prompt_enhancement import enhance_prompt
+from pbi_agent.web.session.request_text import plain_request_text, write_request_text
 from pbi_agent.web.session.serializers import (
     _RUN_RECORD_STATUSES,
     _combined_timeline_snapshot,
@@ -29,6 +32,8 @@ from pbi_agent.web.session.serializers import (
     _session_status_from_run,
     _web_event_from_record,
 )
+from pbi_agent.web.session.text_requests import TextRequestService, TextResult
+from pbi_agent.web.session.workers import SESSION_WORKING_MESSAGE
 from pbi_agent.web.uploads import delete_uploaded_images
 
 _PERSISTED_MESSAGE_ID_PATTERN = re.compile(r"^msg-(\d+)$")
@@ -179,11 +184,14 @@ class SavedSessionsMixin:
     _workspace_root: Any
 
     if TYPE_CHECKING:
+        _close_idle_chats: Callable[[str], None]
+        _drop_worktree: Callable[..., None]
         _find_live_session_for_saved_session: Callable[[str], LiveSessionState | None]
         _find_live_session_for_saved_session_locked: Callable[
             [str], LiveSessionState | None
         ]
         _publish_task_updated: Callable[[KanbanTaskRecord], None]
+        _resolve_commit_message_runtime: Callable[[], ResolvedRuntime | None]
         _resolve_prompt_enhancement_runtime: Callable[[], ResolvedRuntime | None]
         _resolve_runtime: Callable[[str | None], ResolvedRuntime]
         _resolve_saved_session_runtime: _ResolveSavedSessionRuntime
@@ -231,6 +239,7 @@ class SavedSessionsMixin:
         *,
         title: str = "",
         profile_id: str | None = None,
+        worktree: Path | None = None,
     ) -> dict[str, Any]:
         runtime = self._resolve_runtime(profile_id)
         with SessionStore() as store:
@@ -242,6 +251,7 @@ class SavedSessionsMixin:
                 provider_id=runtime.provider_id,
                 profile_id=runtime.profile_id,
                 root_path=self._workspace_context.key,
+                worktree_path=None if worktree is None else str(worktree),
             )
             record = store.get_session(session_id)
         if record is None:
@@ -349,27 +359,65 @@ class SavedSessionsMixin:
         text: str,
         session_id: str | None = None,
     ) -> dict[str, Any]:
-        result = PromptEnhancementService(
+        service = self._text_requests(self._resolve_prompt_enhancement_runtime)
+        return self._text_payload(
+            enhance_prompt(service, text=text, session_id=session_id)
+        )
+
+    def write_commit_message(
+        self,
+        folder: Path,
+        paths: list[str],
+        *,
+        session_id: str | None = None,
+        feedback: str = "",
+    ) -> dict[str, Any]:
+        service = self._text_requests(self._resolve_commit_message_runtime, folder)
+        return self._text_payload(
+            write_commit_message(
+                service,
+                folder,
+                paths,
+                session_id=session_id,
+                feedback=feedback,
+            )
+        )
+
+    def write_request_text(
+        self, folder: Path, *, session_id: str | None = None
+    ) -> dict[str, Any]:
+        """Write the title and description of a pull request."""
+        if not load_internal_config().web.write_commit_messages:
+            return {"text": plain_request_text(folder), "session": None}
+        service = self._text_requests(self._resolve_commit_message_runtime, folder)
+        return self._text_payload(
+            write_request_text(service, folder, session_id=session_id)
+        )
+
+    def _text_requests(
+        self,
+        resolve_configured_runtime: Callable[[], ResolvedRuntime | None],
+        folder: Path | None = None,
+    ) -> TextRequestService:
+        return TextRequestService(
             directory_key=self._directory_key,
-            workspace_root=self._workspace_root,
+            workspace_root=folder or self._workspace_root,
             default_runtime=self._default_runtime,
             resolve_runtime=self._resolve_runtime,
-            resolve_configured_runtime=self._resolve_prompt_enhancement_runtime,
+            resolve_configured_runtime=resolve_configured_runtime,
             resolve_saved_session_runtime=self._resolve_saved_session_runtime,
             find_live_session=self._find_live_session_for_saved_session,
-        ).enhance_prompt(
-            text=text,
-            session_id=session_id,
         )
 
-        session_payload = (
-            self._publish_prompt_enhancement_session(result.session)
-            if result.session is not None
-            else None
+    def _text_payload(self, result: TextResult) -> dict[str, Any]:
+        session = (
+            None
+            if result.session is None
+            else self._publish_session_usage(result.session)
         )
-        return {"text": result.text, "session": session_payload}
+        return {"text": result.text, "session": session, "branch": result.branch}
 
-    def _publish_prompt_enhancement_session(
+    def _publish_session_usage(
         self,
         record: SessionRecord,
     ) -> dict[str, Any]:
@@ -532,12 +580,14 @@ class SavedSessionsMixin:
                 end_date=end_date,
             )
 
-    def delete_session(self, session_id: str) -> None:
+    def delete_session(
+        self, session_id: str, *, discard_worktree_files: bool = False
+    ) -> None:
+        self._require_saved_session(session_id)
+        self._close_idle_chats(session_id)
         with self._lock:
             if self._find_live_session_for_saved_session_locked(session_id) is not None:
-                raise RuntimeError(
-                    "Cannot delete a session while an active run is still running."
-                )
+                raise RuntimeError(SESSION_WORKING_MESSAGE)
 
             with SessionStore() as store:
                 record = store.get_session(session_id)
@@ -554,9 +604,7 @@ class SavedSessionsMixin:
                 if any(
                     task.task_id in self._running_task_ids for task in affected_tasks
                 ):
-                    raise RuntimeError(
-                        "Cannot delete a session while an active run is still running."
-                    )
+                    raise RuntimeError(SESSION_WORKING_MESSAGE)
                 updated_tasks: list[KanbanTaskRecord] = []
                 for task in affected_tasks:
                     updated = store.update_kanban_task(
@@ -583,6 +631,8 @@ class SavedSessionsMixin:
             raise KeyError(session_id)
 
         delete_uploaded_images(upload_ids)
+
+        self._drop_worktree(record, discard_files=discard_worktree_files)
 
         for task in updated_tasks:
             self._publish_task_updated(task)

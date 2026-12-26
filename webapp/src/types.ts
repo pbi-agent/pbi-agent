@@ -31,6 +31,17 @@ import type {
   TokenUsagePayloadModel,
   ComputerConfigModel,
   UserProfileConfigModel,
+  GitActionResponse,
+  GitBranchModel,
+  GitBranchesResponse,
+  GitMessageResponse,
+  GitWorktreeModel,
+  GitCommitModel,
+  GitErrorModel,
+  GitHistoryResponse,
+  GitRequestResponse,
+  ReviewRequestModel,
+  WorkspaceFileChangeModel,
 } from "./api-types.generated";
 
 export type SessionLifecycleStatus = NonNullable<SessionRecordModel["status"]>;
@@ -42,6 +53,8 @@ export type RunSessionStatus = RunSessionModel["status"];
 export type SessionRecord = {
   session_id: string;
   directory: string;
+  /** Folder of its own that the session works in, instead of the workspace. */
+  worktree_path?: string | null;
   provider: string;
   provider_id: string | null;
   model: string;
@@ -178,6 +191,7 @@ export type HistoryItem = {
   role: "user" | "assistant" | "notice" | "error" | "debug";
   content: string;
   file_paths: string[];
+  file_attachments?: ImageAttachment[];
   image_attachments: ImageAttachment[];
   markdown: boolean;
   historical: boolean;
@@ -264,13 +278,41 @@ export type WorkspaceFilePreviewPayload = {
   error: "not_found" | "binary" | "too_large" | "outside_workspace" | "read_failed" | null;
 };
 
+/** One changed file with its line counts, which are missing for binary files. */
+export type WorkspaceFileChange = WorkspaceFileChangeModel;
+
+export type GitCommit = GitCommitModel;
+
+export type GitHistory = GitHistoryResponse;
+
+export type GitRequestState = GitRequestResponse;
+
+export type GitRequest = ReviewRequestModel;
+
+export type GitBranch = GitBranchModel;
+
+export type GitBranches = GitBranchesResponse;
+
+export type GitWorktree = GitWorktreeModel;
+
+/** A message for a commit, with a branch for it when there is none yet. */
+export type CommitText = Pick<GitMessageResponse, "text" | "branch">;
+
+/** What a git action did, or why it did nothing. */
+export type GitActionResult = GitActionResponse;
+
+export type GitError = GitErrorModel;
+
 export type WorkspaceFileDiffPayload = {
   path: string;
   diff: string | null;
+  /** The diff also holds every unchanged line of the file. */
+  complete?: boolean;
   error:
     | "not_git_repository"
     | "not_found"
     | "binary"
+    | "too_large"
     | "outside_workspace"
     | "git_failed"
     | null;
@@ -679,6 +721,9 @@ export type ConfigBootstrapPayload = {
   active_profile_id: string | null;
   stt_provider_id: string | null;
   prompt_enhancement_profile_id: string | null;
+  commit_message_profile_id: string | null;
+  write_commit_messages: boolean;
+  new_sessions_in_worktree: boolean;
   maintenance: MaintenanceConfig;
   computer: ComputerConfig;
   config_revision: string;
@@ -706,6 +751,7 @@ export type TimelineMessageItem = {
   role: "user" | "assistant" | "notice" | "error" | "debug";
   content: string;
   filePaths?: string[];
+  fileAttachments?: ImageAttachment[];
   imageAttachments?: ImageAttachment[];
   markdown: boolean;
   subAgentId?: string;

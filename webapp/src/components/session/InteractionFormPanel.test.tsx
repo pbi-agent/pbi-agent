@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
 import type { InteractionForm } from "../../api-types.generated";
 import { isInteractionForm } from "../../events";
+import { renderWithProviders as render } from "../../test/render";
 import { InteractionSurface } from "./InteractionSurface";
 import { InteractionFormPanel } from "./InteractionFormPanel";
 

@@ -107,6 +107,7 @@ export function useFileExistence(
   statuses: Map<string, FileExistenceStatus>;
 } {
   const workspaceKey = normalizeWorkspaceKey(options.workspaceKey);
+  const folder = options.workspaceKey ?? null;
   const [observedIndex, setObservedIndex] = useState<{
     workspaceKey: string;
     sourceGeneration: string | null;
@@ -166,7 +167,7 @@ export function useFileExistence(
         );
         controllers.set(token, controller);
         pendingTokenRequests.add(requestKey);
-        void searchFileMentions(token, 8, {
+        void searchFileMentions(folder, token, 8, {
           exact: true,
           signal: controller.signal,
         })
@@ -228,6 +229,7 @@ export function useFileExistence(
   }, [
     effectiveGeneration,
     effectiveRevision,
+    folder,
     normalizedTokens,
     optionGeneration,
     version,

@@ -1,31 +1,38 @@
-import { CircleCheckIcon, CircleDotIcon, CircleIcon, CircleXIcon } from "lucide-react";
+import { CheckIcon, XIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { FormField, StepItem } from "../../api-types.generated";
-import { Badge } from "../ui/badge";
+import { VisualHeader } from "./VisualParts";
 
-const statuses = {
-  done: ["Done", "success", CircleCheckIcon, "text-usage-emerald"],
-  active: ["In progress", "default", CircleDotIcon, "text-primary"],
-  pending: ["Pending", "secondary", CircleIcon, "text-muted-foreground"],
-  failed: ["Failed", "destructive", CircleXIcon, "text-destructive"],
-} as const;
+const LABELS = { done: "Done", active: "In progress", pending: "Pending", failed: "Failed" } as const;
+
+function Marker({ status, number }: { status: StepItem["status"]; number: number }) {
+  const frame = "flex size-5 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums [&_svg]:size-3";
+  switch (status) {
+    case "done": return <span className={cn(frame, "border-transparent bg-(--color-success)/15 text-(--color-success)")}><CheckIcon /></span>;
+    case "failed": return <span className={cn(frame, "border-transparent bg-destructive/15 text-destructive")}><XIcon /></span>;
+    case "active": return <span className={cn(frame, "border-primary")}><span className="size-2 rounded-full bg-primary" /></span>;
+    case "pending": return <span className={frame} />;
+    default: return <span className={cn(frame, "text-muted-foreground")}>{number}</span>;
+  }
+}
 
 function Step({ step, number, last }: { step: StepItem; number: number; last: boolean }) {
-  const [label, variant, Icon, color] = step.status ? statuses[step.status] : [];
+  const { status } = step;
+  const spoken = status === "done" || status === "pending";
   return (
-    <li className="flex min-w-0 gap-3" aria-current={step.status === "active" ? "step" : undefined}>
+    <li className="flex min-w-0 gap-3" aria-current={status === "active" ? "step" : undefined}>
       <div className="flex flex-col items-center" aria-hidden="true">
-        <span className="flex size-6 shrink-0 items-center justify-center">
-          {Icon ? <Icon className={`size-5 ${color}`} />
-            : <span className="flex size-6 items-center justify-center rounded-full border text-xs tabular-nums">{number}</span>}
-        </span>
+        <Marker status={status} number={number} />
         {!last && <span className="my-1 w-px flex-1 bg-border" />}
       </div>
-      <div className={`min-w-0 flex-1 ${last ? "" : "pb-4"}`}>
-        <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={step.status === "pending" ? "text-muted-foreground" : "font-medium"}>{step.title}</span>
-          {step.status === "active" || step.status === "failed"
-            ? <Badge variant={variant}>{label}</Badge>
-            : label && <span className="sr-only">{label}</span>}
+      <div className={cn("min-w-0 flex-1", !last && "pb-4")}>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className={status === "pending" ? "text-muted-foreground" : "font-medium"}>{step.title}</span>
+          {status ? (
+            <span className={spoken ? "sr-only" : cn("text-xs", status === "failed" ? "text-destructive" : "text-primary")}>
+              {LABELS[status]}
+            </span>
+          ) : null}
         </div>
         {step.detail && <p className="text-muted-foreground">{step.detail}</p>}
       </div>
@@ -38,11 +45,8 @@ export function InteractionSteps({ field }: { field: FormField }) {
   const tracked = steps.some(({ status }) => status);
   const done = steps.filter(({ status }) => status === "done").length;
   return (
-    <section aria-label={field.label} className="min-w-0 wrap-anywhere text-sm">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-medium">{field.label}</h3>
-        {tracked && <span className="text-xs text-muted-foreground tabular-nums">{done} of {steps.length} done</span>}
-      </div>
+    <section aria-label={field.label} className="flex min-w-0 flex-col gap-2 text-sm wrap-anywhere">
+      <VisualHeader label={field.label} note={tracked ? `${done} of ${steps.length} done` : null} />
       <ol>
         {steps.map((step, i) => <Step key={i} step={step} number={i + 1} last={i === steps.length - 1} />)}
       </ol>

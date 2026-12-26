@@ -4,10 +4,11 @@ export type TerminalRunRequest = { id: number; command: string };
 
 type TerminalStore = {
   open: boolean;
-  terminalId: string | null;
+  /** The running shell of each folder. */
+  terminalIds: Record<string, string | null>;
   pendingRun: TerminalRunRequest | null;
   setOpen: (open: boolean) => void;
-  setTerminalId: (terminalId: string | null) => void;
+  setTerminalId: (folder: string | null, terminalId: string | null) => void;
   runCommand: (command: string) => void;
   consumeRun: (id: number) => void;
 };
@@ -25,10 +26,11 @@ export const SHELL_SNIPPET_LANGUAGES = new Set([
 
 export const useTerminalStore = create<TerminalStore>((set) => ({
   open: false,
-  terminalId: null,
+  terminalIds: {},
   pendingRun: null,
   setOpen: (open) => set({ open }),
-  setTerminalId: (terminalId) => set({ terminalId }),
+  setTerminalId: (folder, terminalId) =>
+    set(({ terminalIds }) => ({ terminalIds: { ...terminalIds, [folder ?? ""]: terminalId } })),
   runCommand: (command) =>
     set({ open: true, pendingRun: { id: nextRunId++, command } }),
   consumeRun: (id) =>
@@ -43,13 +45,14 @@ export function snippetToTerminalInput(command: string): string {
 
 export function terminalSocketUrl(
   location: Pick<Location, "protocol" | "host">,
-  params: { terminalId: string | null; cols: number; rows: number },
+  params: { folder: string | null; terminalId: string | null; cols: number; rows: number },
 ): string {
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const search = new URLSearchParams({
     cols: String(params.cols),
     rows: String(params.rows),
   });
+  if (params.folder !== null) search.set("folder", params.folder);
   if (params.terminalId) search.set("terminal_id", params.terminalId);
   return `${protocol}//${location.host}/api/terminals/ws?${search.toString()}`;
 }

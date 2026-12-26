@@ -8,6 +8,7 @@ from pbi_agent._config_models import (
     ModelProfileConfig,
     ProviderConfig,
     UserProfileConfig,
+    WebConfig,
 )
 
 
@@ -319,6 +320,8 @@ def delete_model_profile_config(
         config.web.active_profile_id = None
     if config.web.prompt_enhancement_profile_id == normalized_id:
         config.web.prompt_enhancement_profile_id = None
+    if config.web.commit_message_profile_id == normalized_id:
+        config.web.commit_message_profile_id = None
     return cfg.save_internal_config_with_revision(
         config, expected_revision=expected_revision
     )
@@ -389,6 +392,41 @@ def select_prompt_enhancement_profile(
         config, expected_revision=expected_revision
     )
     return config.web.prompt_enhancement_profile_id, revision
+
+
+def update_commit_message_config(
+    *,
+    enabled: bool,
+    profile_id: str | None,
+    expected_revision: str | None = None,
+) -> tuple[WebConfig, str]:
+    from pbi_agent import config as cfg
+
+    config = cfg.load_internal_config()
+    if profile_id is not None:
+        profile = cfg._profile_map(config).get(cfg.slugify(profile_id))
+        if profile is None:
+            raise cfg.ConfigError(f"Unknown profile ID '{profile_id}'.")
+        profile_id = profile.id
+    config.web.write_commit_messages = enabled
+    config.web.commit_message_profile_id = profile_id
+    revision = cfg.save_internal_config_with_revision(
+        config, expected_revision=expected_revision
+    )
+    return config.web, revision
+
+
+def update_new_session_config(
+    *, in_worktree: bool, expected_revision: str | None = None
+) -> tuple[bool, str]:
+    from pbi_agent import config as cfg
+
+    config = cfg.load_internal_config()
+    config.web.new_sessions_in_worktree = in_worktree
+    revision = cfg.save_internal_config_with_revision(
+        config, expected_revision=expected_revision
+    )
+    return in_worktree, revision
 
 
 def update_maintenance_config(

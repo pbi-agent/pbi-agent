@@ -3,7 +3,9 @@ import {
   sessionTimelineMock,
   latestSessionTimelineProps,
   latestUsageBarProps,
-  getSessionTopbar,
+  findRunSettings,
+  getStatusLine,
+  openRunSettings,
   makeBootstrap,
   makeConfigBootstrap,
   makeLiveSession,
@@ -328,7 +330,7 @@ describe("SessionPage", () => {
     });
   });
 
-  it("uses the sandbox workspace label in the collapsed session topbar badge", async () => {
+  it("names the sandbox workspace in the status line while the sidebar is collapsed", async () => {
     const user = userEvent.setup();
     act(() => {
       useSidebarStore.setState({ isOpen: false });
@@ -343,9 +345,9 @@ describe("SessionPage", () => {
 
     renderSessionRoute("/sessions/session-1");
 
-    const topbar = getSessionTopbar();
-    const workspaceLabel = await within(topbar).findByText("Sandbox: ada/project");
-    expect(within(topbar).queryByText("workspace/d0918d973e2e241d")).not.toBeInTheDocument();
+    const statusLine = getStatusLine();
+    const workspaceLabel = await within(statusLine).findByText("Sandbox: ada/project");
+    expect(within(statusLine).queryByText("workspace/d0918d973e2e241d")).not.toBeInTheDocument();
 
     const workspaceBadge = workspaceLabel;
     expect(workspaceBadge).toHaveAccessibleName("Switch workspace");
@@ -354,38 +356,32 @@ describe("SessionPage", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("/Users/ada/project");
   });
 
-  it("uses the shared app tooltip for the interactive mode toggle", async () => {
+  it("changes both behavior settings in one visit to the run settings menu", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem("pbi-agent.interactive-mode", "false");
     renderSessionRoute("/sessions/session-1");
 
-    const toggle = await screen.findByRole("button", {
-      name: "Enable interactive mode",
-    });
-    expect(toggle).not.toHaveAttribute("title");
-    expect(toggle).toHaveAttribute("data-topbar-control", "interactive");
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(screen.queryByText("Interactive")).not.toBeInTheDocument();
+    const settings = await findRunSettings();
+    expect(settings).toHaveAccessibleDescription("Interactive mode off. Tool history off.");
+    expect(settings.querySelector("[data-behavior]")).toBeNull();
 
-    await user.hover(toggle);
+    const menu = await openRunSettings(user);
+    const interactive = within(menu).getByRole("menuitemcheckbox", { name: "Interactive mode" });
+    const toolHistory = within(menu).getByRole("menuitemcheckbox", { name: "Tool history" });
+    expect(interactive).not.toBeChecked();
+    expect(interactive).toHaveAttribute("aria-keyshortcuts", "Shift+Tab");
+    expect(toolHistory).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+H");
 
-    const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip).toHaveTextContent(
-      "Interactive mode off. Let the agent create forms, charts and tables tailored to your conversation. Shift+Tab to enable.",
-    );
-    expect(tooltip.closest("[data-app-tooltip]")).not.toBeNull();
+    await user.click(interactive);
+    await user.click(toolHistory);
+    expect(menu).toBeInTheDocument();
+    expect(interactive).toBeChecked();
+    expect(toolHistory).toBeChecked();
+    expect(screen.getByText("Composer interactive true")).toBeInTheDocument();
 
-    await user.click(toggle);
-
-    const enabledToggle = await screen.findByRole("button", { name: "Disable interactive mode" });
-    expect(enabledToggle).toHaveAttribute("aria-pressed", "true");
-    expect(enabledToggle).toHaveAttribute("data-topbar-control", "interactive");
-
-    await user.unhover(toggle);
-    await user.hover(enabledToggle);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Interactive mode on. The agent can create forms, charts and tables tailored to your conversation. Shift+Tab to disable.",
-    );
+    await user.keyboard("{Escape}");
+    expect(settings).toHaveAccessibleDescription("Interactive mode on. Tool history on.");
+    expect(settings.querySelectorAll("[data-behavior]")).toHaveLength(2);
   });
 
   it("remembers interactive mode across remounts after clicks and Shift+Tab", async () => {
@@ -393,18 +389,14 @@ describe("SessionPage", () => {
     const key = "pbi-agent.interactive-mode";
     window.localStorage.setItem(key, "true");
     const first = renderSessionRoute("/sessions/session-1");
-    const toggle = await screen.findByRole("button", { name: "Disable interactive mode" });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const menu = await openRunSettings(user);
     expect(screen.getByText("Composer interactive true")).toBeInTheDocument();
-    await user.click(toggle);
+    await user.click(within(menu).getByRole("menuitemcheckbox", { name: "Interactive mode", checked: true }));
     expect(window.localStorage.getItem(key)).toBe("false");
     first.unmount();
 
     const second = renderSessionRoute("/sessions/session-1");
-    expect(await screen.findByRole("button", { name: "Enable interactive mode" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(await findRunSettings()).toHaveAccessibleDescription(/^Interactive mode off/);
     expect(screen.getByText("Composer interactive false")).toBeInTheDocument();
     const { event, dispatchResult } = dispatchWindowKeydown({ key: "Tab", shiftKey: true });
     expect(event.defaultPrevented).toBe(true);
@@ -413,21 +405,14 @@ describe("SessionPage", () => {
     second.unmount();
 
     renderSessionRoute("/sessions/session-1");
-    expect(await screen.findByRole("button", { name: "Disable interactive mode" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(await findRunSettings()).toHaveAccessibleDescription(/^Interactive mode on/);
     expect(screen.getByText("Composer interactive true")).toBeInTheDocument();
   });
 
   it("ignores non-matching interactive mode shortcut variants", async () => {
     window.localStorage.setItem("pbi-agent.interactive-mode", "false");
     renderSessionRoute("/sessions/session-1");
-
-    expect(await screen.findByRole("button", { name: "Enable interactive mode" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    const settings = await findRunSettings();
 
     const ignoredShortcuts: KeyboardEventInit[] = [
       { key: "Tab" },
@@ -441,64 +426,35 @@ describe("SessionPage", () => {
       const { event, dispatchResult } = dispatchWindowKeydown(shortcut);
       expect(event.defaultPrevented).toBe(false);
       expect(dispatchResult).toBe(true);
-      expect(screen.getByRole("button", { name: "Enable interactive mode" })).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      );
+      expect(settings).toHaveAccessibleDescription(/^Interactive mode off/);
       expect(screen.getByText("Composer interactive false")).toBeInTheDocument();
     }
   });
 
   it("toggles tool history with Alt+Shift+H on main session routes", async () => {
     renderSessionRoute("/sessions/session-1");
+    const settings = await findRunSettings();
+    expect(settings).toHaveAccessibleDescription(/Tool history off\.$/);
 
-    expect(await screen.findByRole("button", { name: "Enable tool history" })).toHaveAttribute(
-      "aria-keyshortcuts",
-      "Alt+Shift+H",
-    );
-
-    const firstShortcut = dispatchWindowKeydown({
-      key: "h",
-      code: "KeyH",
-      altKey: true,
-      shiftKey: true,
-    });
-
-    expect(firstShortcut.event.defaultPrevented).toBe(true);
-    expect(firstShortcut.dispatchResult).toBe(false);
-    expect(await screen.findByRole("button", { name: "Disable tool history" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await waitFor(() => {
-      expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("true");
-    });
-
-    const secondShortcut = dispatchWindowKeydown({
-      key: "h",
-      code: "KeyH",
-      altKey: true,
-      shiftKey: true,
-    });
-
-    expect(secondShortcut.event.defaultPrevented).toBe(true);
-    expect(secondShortcut.dispatchResult).toBe(false);
-    expect(await screen.findByRole("button", { name: "Enable tool history" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-    await waitFor(() => {
-      expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("false");
-    });
+    for (const [state, saved] of [["on", "true"], ["off", "false"]]) {
+      const { event, dispatchResult } = dispatchWindowKeydown({
+        key: "h",
+        code: "KeyH",
+        altKey: true,
+        shiftKey: true,
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(dispatchResult).toBe(false);
+      await waitFor(() => {
+        expect(settings).toHaveAccessibleDescription(new RegExp(`Tool history ${state}\\.$`));
+        expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe(saved);
+      });
+    }
   });
 
   it("ignores non-matching tool history shortcut variants", async () => {
     renderSessionRoute("/sessions/session-1");
-
-    expect(await screen.findByRole("button", { name: "Enable tool history" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    const settings = await findRunSettings();
 
     const ignoredShortcuts: KeyboardEventInit[] = [
       { key: "h", altKey: true },
@@ -512,10 +468,7 @@ describe("SessionPage", () => {
       const { event, dispatchResult } = dispatchWindowKeydown(shortcut);
       expect(event.defaultPrevented).toBe(false);
       expect(dispatchResult).toBe(true);
-      expect(screen.getByRole("button", { name: "Enable tool history" })).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      );
+      expect(settings).toHaveAccessibleDescription(/Tool history off\.$/);
       expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("false");
     }
   });
@@ -570,7 +523,9 @@ describe("SessionPage", () => {
       );
     });
     expect(screen.queryByText("Composer images true")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /interactive mode/i })).not.toBeInTheDocument();
+    const settings = await findRunSettings();
+    expect(settings).toBeDisabled();
+    expect(settings).not.toHaveAccessibleDescription();
     const { event, dispatchResult } = dispatchWindowKeydown({ key: "Tab", shiftKey: true });
     expect(event.defaultPrevented).toBe(false);
     expect(dispatchResult).toBe(true);
@@ -582,8 +537,6 @@ describe("SessionPage", () => {
     });
     expect(toolHistoryShortcut.event.defaultPrevented).toBe(false);
     expect(toolHistoryShortcut.dispatchResult).toBe(true);
-    expect(screen.queryByRole("button", { name: /interactive mode/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /tool history/i })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to main session" })).toHaveAttribute(
       "href",
       "/sessions/session-1",

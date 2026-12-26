@@ -31,20 +31,272 @@ Sessions are live conversations bound to the current workspace. A session can st
 Session features include:
 
 - A session sidebar for saved and active sessions.
-- A model-profile selector for choosing the runtime profile before a turn.
-- An **Include tool history** toggle in the session topbar. It is off by
-  default and remembered globally. When enabled before continuing a saved
-  session, pbi-agent includes prior tool calls, tool arguments, tool results, and
-  useful tool errors in the resumed model context.
+- A model-profile menu for choosing the runtime profile before a turn.
+- A **Tool history** option in the same menu. It is off by default and
+  remembered globally. When enabled before continuing a saved session,
+  pbi-agent includes prior tool calls, tool arguments, tool results, and useful
+  tool errors in the resumed model context.
 - `@file` mention autocomplete for workspace files.
 - Slash-command autocomplete for built-in and project commands.
-- Image uploads from the `+` action menu or clipboard when the provider supports images.
+- Image uploads from the image button or clipboard when the provider supports images.
 - Voice dictation from the microphone when a speech-to-text provider is selected.
 - Shell command mode with `!command` for local commands that do not call the model.
 - A stop/interrupt control while the model is processing.
 - Run history attached to the saved session.
 
 See [Session Commands](/session-commands) for the full composer syntax reference.
+
+### Session screen
+
+The session title is at the top. Once a prompt has scrolled out of view, it is
+repeated next to the title until you reach the next one.
+
+Each prompt starts a turn, and one line below it follows the turn from start to
+end. While the agent works, this line shows what it is doing, the number of
+steps so far, and the time. The newest three steps stay in view, and older ones
+move into a counter you can open. When the turn ends, the steps and the notes
+written along the way fold into the line, which then shows counts, time, and
+cost. Click it to open them again, and click a step for its details. The answer,
+errors, reports, and images always stay visible. If you have scrolled up, nothing
+folds until you return to the latest message.
+
+The ticks on the right edge stand for the prompts of the session. Hover over one
+to preview the prompt, or click it to jump there.
+
+Select text in an answer to reply to that part. **Reply** opens a comment field,
+while **Go ahead**, **No go**, and **Explain** add that answer in one click. The
+quote and your comment are added to the prompt box and sent with your next
+message.
+
+The status line under the prompt box shows, from left to right:
+
+| Item | What it shows and opens |
+| --- | --- |
+| Dot, workspace, branch | The connection, the workspace while the sidebar is closed, and the Git branch with commits to push (`↑`) and to get (`↓`). Click the branch, or press `Alt+Shift+G`, to [go to another one](#branches-and-servers). A new session also shows [where it will work](#working-in-a-git-worktree). |
+| `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
+| Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total items of `TODO.md`. They fold away while the panel is open, because it has them as tabs. |
+| Context meter | The share of the context used before compaction. Opens the run history. |
+| Model profile | The profile for the next turn, plus **Interactive mode** (`Shift+Tab`) and **Tool history** (`Alt+Shift+H`). |
+
+The line always stays in one row. When space runs out, it shortens long names and
+turns labels into icons, step by step. On a phone, the views share one button.
+Hover over a shortened name to read all of it.
+
+In a window too narrow for both, an open sidebar covers the whole page. It closes
+when you choose a session or another page, or with `Ctrl+B` (`Cmd+B` on macOS).
+
+### Workspace panel
+
+The panel next to the chat shows the workspace the agent works in. Its views are
+tabs, and each keeps its place while you look at another one.
+
+| View | Opens with | What it shows |
+| --- | --- | --- |
+| Files | `Alt+Shift+E` | All files, and the one you open. |
+| Changes | `Alt+Shift+C` | Every file changed since the last commit, in one scroll, and the latest commits. |
+| Todo | `Alt+Shift+T` | `TODO.md`, with one cell per item that leads to it. |
+| Tasks | `Alt+Shift+B` | What the agent [runs in the background](#tasks). |
+| Terminal | `Alt+Shift+S` | A shell in the workspace. It stays connected while another tab is in front. |
+
+Drag the gap between the chat and the panel to resize it. The width is
+remembered. Press `F`, or `Alt+Shift+F` from anywhere, for **full mode**: the
+panel covers the window. `Esc` goes one step back, first to the chat and the
+panel side by side, then to the chat alone. In full mode, **Chat** at the top
+left tells whether the agent is still working or has a question.
+
+These keys work while the panel has the focus. Press `?` for the list of the
+current view.
+
+| Key | What it does |
+| --- | --- |
+| `J`, `K` | Go to the next or previous change. |
+| `Shift+J`, `Shift+K` | Go to the next or previous file in Changes. |
+| `D` | Switch between the changes and the whole file. |
+| `P` | Show a Markdown or SVG file rendered, or go back to its text. |
+| `S` | Show both versions side by side. This happens by itself when there is room. |
+| `W` | Wrap long lines, or not. |
+| `C` | Comment on the change you are reading. |
+| `V` | Mark the file as viewed and go on to the next one. |
+| `⌘Enter`, `Ctrl+Enter` | Open the commit message in Changes, then commit. |
+| `⇧⌘Enter`, `Ctrl+Shift+Enter` | Commit and push. |
+| `X` | Leave the file out of the commit, or take it back in. |
+| `Z` | Undo the last commit, discard, or arrival of new commits. |
+| `E` | Show or hide the list of files. |
+| `/` | Type part of a file name to open it. |
+
+#### Files
+
+A click on a file in an answer opens it here, at the lines the link names, and
+gives it all the room. `E` brings back the file tree, whose width you can drag.
+In a narrow panel, the tree takes the place of the file until you pick one.
+
+A changed file has two views of the same page. **Diff** shows the changes with
+three lines around them, and strips in place of the other lines. Click a strip
+to unfold it. **Full** unfolds everything around the line you are reading, so
+you see the file as it is now. A colored edge marks what changed: green for
+added, amber for edited, and a red wedge where lines are gone. Click an amber or
+red mark to see the earlier lines. The marks along the right edge show where in
+the file the changes are.
+
+#### Changes
+
+All changed files follow each other, including new ones. The title of a file
+stays in view while you scroll through it, and the ticks on the right edge lead
+to the other files. Deleted files, very long changes, and folders with many
+changed files start closed. If the workspace is a folder inside a repository,
+only the changes in that folder are listed.
+
+**Viewed** folds a file and counts it as done. It opens again as soon as the
+file changes. While the agent is still working, new lines light up when they
+arrive, and a button tells which file was just written to.
+
+#### Commits
+
+The line below the changes prepares a commit in any git repository, with or
+without a server. `⌘Enter` (`Ctrl+Enter`) opens the message, and the same keys
+commit. All changed files are included. Press `X` to leave out the file you are
+reading. New files that look like secrets (`.env`, keys) or are larger than 10 MB
+stay out until you add them. What you staged in a terminal stays staged.
+
+A model writes the message when you open it. It gets the changes, your messages
+since the last commit, and how the project writes its messages: lines about
+commits in `AGENTS.md` and `CONTRIBUTING.md`, the commit template, and the latest
+commit titles. Contents of files that look like secrets are not sent. Text you
+type is never replaced. **Settings → Commit messages** selects another model
+profile, or turns this off.
+
+Git runs your hooks and signing as usual. When a hook refuses a commit, its
+output is shown, and **Ask the agent to fix it** puts it into the prompt box.
+After a `commit-msg` hook refused a written message, another one is written once,
+and you decide whether to use it.
+
+`Z` or **Undo** takes back the last commit, or brings back discarded changes, as
+long as nothing was committed on top and the files were not changed since. The
+**More** menu takes back the last commit wherever it was made, unless a server
+has it already, and discards all included files. The arrow in the title of a file
+discards only that file.
+
+The list (`E`) shows the latest commits. Pick one to see what it changed. **Only
+here** marks commits that no server has yet. `Esc` leads back to your changes.
+
+In a folder without a repository, **Start a history** creates one, with a
+`.gitignore` file for common package folders if there is none.
+
+#### Working in a git worktree
+
+A session normally works in the project folder. It can also have a git worktree:
+a copy of the project with files of its own. Several sessions can then work at
+the same time without touching the files of each other or yours.
+
+Choose before the first message, in the menu under the prompt box:
+
+| Choice | Where the session works |
+| --- | --- |
+| **Project folder** | On your files, on the branch they are on. |
+| **New worktree** | In a clean copy. **from** next to it picks the branch that it starts from, `Alt+Shift+G` opens that list. Changes that are not committed stay in the project folder. |
+| A worktree in the list | Where another session worked before, with its branch and its changes. |
+
+`Alt+Shift+W` switches between the project folder and a new worktree. **Settings →
+New sessions** sets what new sessions start with; the default is the project
+folder.
+
+A new worktree has no branch yet, because nobody knows at the start what the work
+will become. The first commit starts one. The commit box suggests a name from the
+changes, in the style of the branches and written rules of the project. Type
+another name, or clear the field to stay without a branch. **Undo** takes the
+branch away together with the commit. If the agent commits by itself, **Name the
+branch** is the next step, since pushing needs one.
+
+Everything of that session happens in its worktree: the agent and its
+sub-agents, shell commands, background tasks, the terminal, files, changes,
+branches, commits, and pull requests. A folder icon marks it in the sidebar and
+under the prompt box. A session keeps the place it started with, and a fork
+shares the worktree of the original.
+
+To bring the work back, push it and open a pull request, or use **Add to** the
+branch of the project folder in the **More** menu of the Changes view. Without a
+server, that is the next step after a commit.
+
+Deleting a session also deletes its worktree, but never work: a worktree with
+files that are not committed stays unless you tick the box, and commits that are
+nowhere else always stay. A worktree that stayed is still in the list for new
+sessions.
+
+Worktrees are in `~/.pbi-agent/worktrees/`. They contain what git tracks, so
+ignored files such as `.env` or installed packages are missing at first. Hooks
+that you trust in the project are trusted there too. Worktrees need a repository
+with at least one commit and are not available in the sandbox.
+
+#### Branches and servers
+
+`Alt+Shift+G`, or a click on the branch under the prompt box, opens one field
+that finds or creates a branch. It searches names and the latest commit titles.
+Type a new name to start a branch from the main branch or from where you are.
+
+Changed files come along. If a file is different on the other branch, you can
+leave all changed files where they are. They come back by themselves when you
+return, and until then they are an ordinary Git stash. Branches that are already
+in the main branch can be deleted together. Files are never replaced while an
+agent works in the workspace, in whichever chat or task.
+
+With a server, the button below the changes also offers the next step:
+**Push** when commits are only here, and **Get new commits** when the server has
+newer ones. pbi-agent pushes the current branch under its own name, and never
+forces anything. Commits are only exchanged when you ask for it. If the server prints a link after a push, for example to open a pull
+or merge request, a button leads there.
+
+**Get new commits** in the **More** menu brings in what others pushed to this
+branch, and **Catch up with** the main branch what changed there. Both
+fast-forward when possible. Otherwise they merge, or rebase the branch if
+`pull.rebase` says so. `Z` takes the new commits out again.
+
+When something is in the way, the message says what to do:
+
+| Problem | Way out |
+| --- | --- |
+| The server has newer commits | **Get new commits**, then push again. |
+| The server refuses the push, as for a protected branch | **Move to a branch** puts your commits on a new branch and takes them off this one. |
+| New commits change a file that you changed too | Commit or discard that file first. |
+| Both sides changed the same lines | Nothing is touched. **Let the agent settle it** puts the task into the prompt box. |
+| The server asks you to sign in | **Open the terminal** and sign in there. |
+
+#### Pull requests
+
+For repositories on GitHub, the steps go on after pushing. pbi-agent uses the
+[GitHub CLI](https://cli.github.com) and its sign-in, so no token is stored. If
+`gh` is missing or not signed in, the **More** menu says so, and everything up to
+pushing works without it.
+
+1. **Open a pull request** shows a title and a description, written from the
+   commits, the chat, and the template of the repository. Change them, tick
+   **Draft** if it is one, and press the button again. Commits that are only here
+   are pushed first.
+2. One line then shows the request, its checks, and what it waits for. While the
+   Changes view is open, the server is asked about once a minute, and more often
+   while checks run.
+3. **Merge** asks how: with a merge commit, as one commit, or rebased, depending
+   on what the repository allows. The second press merges, unless new commits
+   arrived that you have not seen.
+4. **Go to** the main branch brings you to the merged state.
+
+| It waits for | Next step |
+| --- | --- |
+| Failed checks | The agent gets the task to read the logs and fix the cause. |
+| Requested changes | The agent gets the task to work through the review. |
+| Commits of the main branch, or a conflict | **Catch up with** the main branch, then push. |
+| A review, or maintainers who may merge | Nothing to do here. |
+
+Tasks for the agent only fill the prompt box; you send them.
+
+A project can replace a step with a [command of its own](/customization/commands#git-steps),
+for example to follow another review process.
+
+#### Commenting on code
+
+Click a line number, or drag over several, and write what should happen with
+these lines. You can also select text in a file, or press `C` on a change. The
+comment goes into the prompt box with the file name, the line numbers, and the
+code, so you can collect several comments and send them together.
 
 ### Session titles
 
@@ -63,10 +315,10 @@ download resumes on the next start. Until they are present, and on platforms
 without a prebuilt llama.cpp build, titles stay as the start of the first
 message. Set `PBI_AGENT_LOCAL_TITLES=0` to turn this off.
 
-### Background tasks panel
+### Tasks
 
-The **Background tasks** button in the session topbar opens a side panel that
-lists the work the main agent runs for the current session:
+The **Tasks** view of the workspace panel lists the work the main agent runs for
+the current session:
 
 - Every shell command the agent runs, including normal commands it waits for.
 - Background shell tasks, including commands handed over to the background
@@ -74,12 +326,12 @@ after `async_after_ms`. A handed-over command keeps the same row.
 - Background sub-agents.
 
 Shell commands you run yourself with `!command`, and shell calls made inside a
-sub-agent, are not listed. A dot on the topbar button means background work is
-still running; normal commands do not light it.
+sub-agent, are not listed. The number on the button counts the tasks that are
+still running.
 
-Tasks are split into two groups, each with a count. **Running** is expanded and
-**Finished** is collapsed when the panel opens; click a group label to toggle
-it. Finished holds completed, failed, killed, and timed-out tasks. Within each
+Tasks are split into two groups, each with a count. **Finished** is collapsed
+while something is running; click a group label to toggle it. Finished holds
+completed, failed, killed, and timed-out tasks. Within each
 group the most recent activity comes first: a task's start, its latest output,
 or its end. A running command that prints new output moves to the top of
 Running, and the most recently ended task leads Finished. Sub-agent rows move
@@ -89,8 +341,8 @@ reveals the rest.
 Each row shows the task's intent (or its command when there is no intent) and
 its duration, which counts up live while the task runs:
 
-- A **Background** badge marks background shell tasks and background
-  sub-agents. Normal commands carry no badge.
+- **Background** marks background shell tasks and background sub-agents. Normal
+  commands carry no mark.
 - Failed, killed, and timed-out tasks show an outcome badge, with the exit code
   for failures when there is one. Successful tasks show no badge.
 - Running tasks have a stop button. It interrupts a normal command the same way
@@ -99,10 +351,8 @@ its duration, which counts up live while the task runs:
   the command, and its stdout and stderr, refreshed while the task runs.
   Clicking a sub-agent row opens that sub-agent's session.
 
-The panel header has an expand button that widens the panel next to the chat
-and restores its previous width when clicked again, and a close button. Tasks
-are kept in memory for the live session: reloading the page shows them again,
-but they are not saved with the session history. Up to 50 finished normal
+Tasks are kept in memory for the live session: reloading the page shows them
+again, but they are not saved with the session history. Up to 50 finished normal
 commands are kept per session; older ones drop off the list.
 
 ## Saved sessions and resume behavior
@@ -110,9 +360,9 @@ commands are kept per session; older ones drop off the list.
 Saved sessions appear in the Sessions sidebar. Reopening a session restores the provider checkpoint when possible; otherwise pbi-agent replays the visible history needed to continue. The session timeline shows user turns, assistant turns, local tool activity, image attachments, shell output, and run metadata.
 
 By default, saved-session continuation sends prior user and assistant messages
-without previous tool-call exchanges. Turn on **Include tool history** before
+without previous tool-call exchanges. Turn on **Tool history** before
 submitting the next message if the agent should see previous tool calls/results
-as model context. The toggle affects the new saved-session run that starts from
+as model context. The option affects the new saved-session run that starts from
 that submission; already-active live runs keep their current in-memory context.
 
 Starting a new session resets the provider conversation state while keeping the current runtime settings.
@@ -126,6 +376,7 @@ The Settings page manages persistent local configuration under `~/.pbi-agent/`:
   sub-agents receive this context when a new or reloaded session starts.
 - Providers hold connection settings such as provider kind, API key, auth mode, endpoint URLs, and Google Cloud project/location values.
 - Model profiles hold runnable model/runtime settings tied to one saved provider.
+- New sessions sets whether they start in the project folder or in a [git worktree](#working-in-a-git-worktree) of their own.
 - The active default profile is used when a session or run does not specify another profile.
 - Computer use shows whether the desktop is ready and sets the limits of the `computer` tool. See [Computer Use](/computer-use).
 - Speech-to-text selects the saved provider used for web UI dictation.
@@ -143,7 +394,7 @@ See [Providers](/providers), [Model Profiles](/model-profiles), and
 
 For OpenAI, Google, Anthropic, and Azure-compatible image-capable endpoints, the web UI supports explicit image inputs:
 
-- Use the composer `+` action menu to choose local image files.
+- Use the image button in the prompt box to choose local image files.
 - Paste images from the clipboard.
 - Mention workspace images with `@path/to/image.png` in normal prompts.
 

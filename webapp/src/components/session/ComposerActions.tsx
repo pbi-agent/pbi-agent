@@ -288,7 +288,7 @@ export function ComposerActionButtons({
     (dictationState === "idle" && !controller.canStartDictation);
 
   return (
-      <div className="ml-auto flex items-center gap-2">
+      <div className="flex items-center gap-1">
         {showStopButton ? (
           <Tooltip>
             <TooltipTrigger asChild>

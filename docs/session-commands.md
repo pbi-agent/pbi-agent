@@ -181,7 +181,7 @@ When the user starts a turn with a project command alias, the model is instructe
 /plan Add OAuth device-flow support to provider auth
 ```
 
-Use optional `model_profile_id` to force a specific saved model profile whenever the command is submitted from the web UI. The profile id is normalized the same way as saved profile ids. If the command sets `model_profile_id`, the command turn uses that profile instead of the profile currently selected in the session header. The selected default/profile is not changed for future non-command turns.
+Use optional `model_profile_id` to force a specific saved model profile whenever the command is submitted from the web UI. The profile id is normalized the same way as saved profile ids. If the command sets `model_profile_id`, the command turn uses that profile instead of the profile currently selected under the prompt box. The selected default/profile is not changed for future non-command turns.
 
 Use optional `allowed_tools` to replace the selected profile's built-in tool
 visibility for that command turn. Use exact [built-in tool names](/tools#availability-controls). For example, `allowed_tools: shell` enables commands (including file edits). Interactive mode in chat separately controls clarification.
@@ -207,11 +207,15 @@ Reserved built-in aliases take precedence and cannot be defined by project comma
 Install reusable command presets with `pbi-agent commands add`, or add Markdown files directly under `.agents/commands/`.
 :::
 
-## Image uploads from the composer
+## File uploads from the composer
 
-For providers that support image input, the web composer can also attach local image files through the `+` action menu or from the clipboard. These uploads are attached to the next normal prompt or project slash-command turn and then cleared.
+Use **Attach files** to send any file type. The composer copies files to temporary storage and gives the agent their paths without adding those paths to your visible message. Sent files appear in chat history. Select a supported file to preview it, or use the download button. After maintenance removes a file, its name remains in history.
 
-Image uploads cannot be combined with `!` shell command mode.
+Clipboard images still use the provider’s image input when supported.
+
+Right after attaching files or pasting images, press <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>Cmd</kbd>+<kbd>Z</kbd> on macOS) in the input to detach everything you just added. Press <kbd>Esc</kbd> twice quickly to detach the most recent file or pasted snippet, one at a time.
+
+File uploads cannot be combined with `!` shell command mode.
 
 ## Pasted text snippets
 
@@ -219,7 +223,7 @@ When you paste text longer than the paste snippet limit into the web composer, t
 
 - Each card shows a short preview (the first non-empty line, cut to 80 characters) and the size, for example `1,234 characters · 12 lines`.
 - Click a card to open the full pasted text in a dialog. Use the card's remove button to drop the snippet before sending.
-- From the input, press <kbd>Esc</kbd> twice quickly to remove the most recently pasted snippet. Repeat to remove earlier ones. Typed text stays. If a suggestion or follow-up menu is open, the first <kbd>Esc</kbd> only closes it.
+- From the input, press <kbd>Esc</kbd> twice quickly to remove the most recent snippet or attached file. Repeat to remove earlier ones. Typed text stays. If a suggestion or follow-up menu is open, the first <kbd>Esc</kbd> only closes it.
 - Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>Cmd</kbd>+<kbd>Z</kbd> on macOS) right after pasting to remove the new card. Once you change the draft again, the shortcut undoes typing as usual.
 - You can paste several snippets into one message. They are kept in paste order.
 - A message can hold only snippets, with no typed text. Snippets are also sent with queued follow-ups.

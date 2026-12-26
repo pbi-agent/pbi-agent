@@ -1,3 +1,4 @@
+import { CircleAlertIcon, ClockIcon, LayersIcon } from "lucide-react";
 import type { QueuedFollowUp } from "../../types";
 import { Button } from "../ui/button";
 import type { ComposerProps } from "./Composer";
@@ -13,6 +14,11 @@ function queueLabel(item: QueuedFollowUp) {
   return item.delivery === "checkpoint"
     ? "Follow-up sends after next checkpoint"
     : "Follow-up sends after assistant finishes";
+}
+
+function QueueIcon({ item }: { item: QueuedFollowUp }) {
+  if (item.failed) return <CircleAlertIcon className="size-3.5 text-destructive" />;
+  return item.kind === "background_result" ? <LayersIcon className="size-3.5" /> : <ClockIcon className="size-3.5" />;
 }
 
 export function ComposerQueue({ session, editor }: {
@@ -39,7 +45,7 @@ export function ComposerQueue({ session, editor }: {
   return (
     <div
       data-follow-up-dock=""
-      className="mb-2 flex max-h-60 flex-col overflow-y-auto gap-3 rounded-lg border bg-card p-3"
+      className="flex max-h-60 flex-col divide-y divide-border/60 overflow-y-auto pb-1"
       aria-label={displayedQueuedFollowUps.length === 1 ? "Queued follow-up" : "Queued follow-ups"}
     >
       {displayedQueuedFollowUps.map((item) => {
@@ -53,12 +59,14 @@ export function ComposerQueue({ session, editor }: {
           && !promptEnhancementPending
           && item.kind !== "background_result";
         return (
-          <div key={item.id} className="flex w-full flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-xs font-medium text-muted-foreground">
+          <div key={item.id} className="flex w-full animate-in flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 pr-1 fade-in slide-in-from-bottom-1">
+            {/* Lines up with the prompt below: it is next in line. */}
+            <span aria-hidden="true" className="-mr-3 flex w-9 shrink-0 items-center pl-2 text-muted-foreground"><QueueIcon item={item} /></span>
+            <div className="flex min-w-0 flex-1 flex-col text-xs">
+              <span className="text-muted-foreground">
                 {queueLabel(item)}
               </span>
-              <span className="max-w-prose truncate text-xs text-muted-foreground">
+              <span className="truncate text-foreground">
                 {item.kind === "background_result"
                   ? (item.text.split("\n").find((line) => line.startsWith("command: ")) ?? "")
                   : item.text}
@@ -74,12 +82,12 @@ export function ComposerQueue({ session, editor }: {
             </div>
             <div
               data-follow-up-actions=""
-              className="flex shrink-0 flex-wrap items-center justify-end gap-2"
+              className="flex shrink-0 flex-wrap items-center justify-end gap-1"
             >
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="xs"
                 disabled={isSendingQueuedFollowUp || !canRestoreItemDraft}
                 onClick={() => {
                   void (async () => {
@@ -102,7 +110,7 @@ export function ComposerQueue({ session, editor }: {
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="xs"
                 disabled={isSendingQueuedFollowUp || !onCancelQueuedFollowUp}
                 onClick={() => {
                   void onCancelQueuedFollowUp?.(item.id);
@@ -113,7 +121,7 @@ export function ComposerQueue({ session, editor }: {
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="xs"
                 disabled={isSendingQueuedFollowUp || !canSendQueuedFollowUpNow(item)}
                 onClick={() => {
                   void onSendQueuedFollowUp?.(item.id);

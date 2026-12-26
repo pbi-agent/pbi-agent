@@ -1,0 +1,179 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  fetchGitHistory, fetchGitRequest, finishDraft, getCommits, mergeRequest, openRequest, pushCommits, refreshWorkspaceFileTree, switchBranch,
+  writeRequestText,
+} from "../../api";
+import type { GitHistory, GitRequest, GitRequestState } from "../../types";
+import { useTerminalStore } from "../terminal/terminalStore";
+import { ChangesView } from "./ChangesView";
+import { gitHistory, pressInPanel, renderInPanel, treePayload } from "./panel.setup";
+
+const FOLDER = "workspace";
+
+vi.mock("../../api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../api")>(),
+  fetchGitHistory: vi.fn(),
+  fetchGitRequest: vi.fn(),
+  finishDraft: vi.fn(),
+  getCommits: vi.fn(),
+  mergeRequest: vi.fn(),
+  openRequest: vi.fn(),
+  pushCommits: vi.fn(),
+  refreshWorkspaceFileTree: vi.fn(),
+  switchBranch: vi.fn(),
+  writeRequestText: vi.fn(),
+}));
+
+const requestOf = (extra: Partial<GitRequest> = {}): GitRequest => ({
+  number: 7, title: "Export invoices", link: "https://github.com/team/app/pull/7", state: "open", base: "main", head: "abc1234",
+  draft: false, approved: false, blocker: null, checks: [], methods: ["squash", "merge"], ...extra,
+});
+
+const onAskAgent = vi.fn();
+const onOpenTerminal = vi.fn();
+const press = () => pressInPanel("Enter", { ctrlKey: true });
+const step = (name: string | RegExp) => screen.findByRole("button", { name });
+
+function show(state: Partial<GitRequestState>, { sync, ...history }: Omit<Partial<GitHistory>, "sync"> & { sync?: Partial<GitHistory["sync"]> } = {}) {
+  vi.mocked(fetchGitRequest).mockResolvedValue({ available: true, missing: null, error: null, request: null, ...state });
+  vi.mocked(fetchGitHistory).mockResolvedValue(gitHistory({
+    commits: [{ id: "c1", title: "Export invoices", author: "Kim", date: new Date().toISOString(), local: false }],
+    sync: { branch: "feat", remote: "origin", ahead: 0, behind: 0, main: "main", main_behind: 0, main_ahead: 1, ...sync },
+    ...history,
+  }));
+  const tree = treePayload([], { git_repository: true, git_branch: "feat", git_status_version: "1" });
+  vi.mocked(refreshWorkspaceFileTree).mockResolvedValue(tree);
+  return renderInPanel(
+    <ChangesView
+      workspace={{
+        workspaceQueryKey: FOLDER, projectKey: FOLDER, tree, changedFiles: [], todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
+        indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
+      }}
+      reveal={null}
+      sessionId="s1"
+      sessionTitle={null}
+      agentActive={false}
+      onAskAgent={onAskAgent}
+      onOpenTerminal={onOpenTerminal}
+      covering={false}
+    />,
+  );
+}
+
+describe("Pull requests", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(writeRequestText).mockResolvedValue("Export invoices\n\nAs CSV, for the accountants.");
+    for (const action of [finishDraft, getCommits, mergeRequest, openRequest, pushCommits, switchBranch]) vi.mocked(action).mockResolvedValue({ error: null });
+  });
+
+  it("opens one with a written text that can be changed", async () => {
+    show({});
+    await step("Open a pull request");
+    expect(writeRequestText).not.toHaveBeenCalled();
+    press();
+    const title = await screen.findByRole("textbox", { name: "Title of the pull request" });
+    expect(title).toHaveFocus();
+    await waitFor(() => expect(title).toHaveValue("Export invoices"));
+    expect(screen.getByRole("textbox", { name: "Description of the pull request" })).toHaveValue("As CSV, for the accountants.");
+    const user = userEvent.setup();
+    await user.type(title, " as CSV");
+    await user.click(screen.getByRole("checkbox", { name: "Draft" }));
+    fireEvent.keyDown(title, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(openRequest).toHaveBeenCalledExactlyOnceWith(FOLDER, {
+      title: "Export invoices as CSV", body: "As CSV, for the accountants.", draft: true,
+    }));
+    expect(await screen.findByText("Opened a draft")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Title of the pull request" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the text when it could not be opened, and goes back with Escape", async () => {
+    vi.mocked(openRequest).mockResolvedValue({ error: { message: "The pull request could not be opened.", output: "no permission" } });
+    show({});
+    await step("Open a pull request");
+    press();
+    const title = await screen.findByRole("textbox", { name: "Title of the pull request" });
+    await waitFor(() => expect(title).toHaveValue("Export invoices"));
+    press();
+    expect(await screen.findByRole("alert")).toHaveTextContent("no permission");
+    expect(title).toHaveValue("Export invoices");
+    pressInPanel("Escape");
+    await waitFor(() => expect(title).not.toBeInTheDocument());
+  });
+
+  it("asks how before it merges, then leads to the main branch", async () => {
+    const { unmount } = show({
+      request: requestOf({ approved: true, checks: [{ name: "test", state: "passed", link: null }] }),
+    });
+    expect(await screen.findByRole("group", { name: "Pull request" })).toHaveTextContent("#7 Export invoicesApproved1 passed");
+    expect(screen.getByRole("link", { name: "#7 Export invoices" })).toHaveAttribute("href", "https://github.com/team/app/pull/7");
+    const user = userEvent.setup();
+    await user.click(await step("Merge"));
+    expect(mergeRequest).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "One commit" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Merge commit" }));
+    await user.click(screen.getByRole("button", { name: "Merge now" }));
+    expect(mergeRequest).toHaveBeenCalledExactlyOnceWith(FOLDER, { number: 7, method: "merge", head: "abc1234" });
+    unmount();
+
+    show({ request: requestOf({ state: "merged" }) });
+    await user.click(await step("Go to main"));
+    expect(switchBranch).toHaveBeenCalledWith(FOLDER, "main");
+    await waitFor(() => expect(getCommits).toHaveBeenCalledWith(FOLDER, "server"));
+  });
+
+  it.each([
+    ["draft", "Ask for a review", () => expect(finishDraft).toHaveBeenCalledWith(FOLDER, 7)],
+    ["behind", "Catch up with main", () => expect(getCommits).toHaveBeenCalledWith(FOLDER, "main")],
+    ["conflict", "Catch up with main", () => expect(getCommits).toHaveBeenCalledWith(FOLDER, "main")],
+    ["checks_failed", "Let the agent fix the checks", () => expect(onAskAgent).toHaveBeenCalledWith(expect.stringContaining("lint (https://ci.example.com/1)"))],
+    ["changes_requested", "Let the agent handle the review", () => expect(onAskAgent).toHaveBeenCalledWith(expect.stringContaining("#7"))],
+  ] as const)("leads out of what stands in the way: %s", async (blocker, name, happened) => {
+    show({ request: requestOf({ blocker, checks: [{ name: "lint", state: "failed", link: "https://ci.example.com/1" }] }) });
+    await userEvent.setup().click(await step(name));
+    await waitFor(happened);
+  });
+
+  it.each([
+    ["review", "Waiting for a review"],
+    ["checks_running", "Waiting for checks"],
+    ["permission", "Waiting for the maintainers"],
+    ["rules", "The server does not allow merging yet"],
+  ] as const)("only waits when nothing can be done: %s", async (blocker, text) => {
+    show({ request: requestOf({ blocker, checks: [{ name: "a", state: "running", link: null }, { name: "b", state: "passed", link: null }] }) });
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByLabelText("Checks: 1 of 2 passed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Merge|Push|Open a/ })).not.toBeInTheDocument();
+  });
+
+  it("pushes first when the server misses commits", async () => {
+    show({ request: requestOf() }, { sync: { ahead: 2 } });
+    await userEvent.setup().click(await step("Push 2 commits"));
+    expect(pushCommits).toHaveBeenCalledOnce();
+  });
+
+  it("says what is missing to have them", async () => {
+    show({ available: false, missing: "sign_in" });
+    const user = userEvent.setup();
+    await user.click(await step("More git actions"));
+    await user.click(await screen.findByRole("menuitem", { name: "Sign in for pull requests" }));
+    expect(onOpenTerminal).toHaveBeenCalledOnce();
+    expect(useTerminalStore.getState().pendingRun?.command).toBe("gh auth login");
+  });
+
+  it("lets commands of the project take over", async () => {
+    const commands = [
+      { name: "send-to-review", alias: "/send-to-review", description: "", step: "request" as const },
+      { name: "changelog", alias: "/changelog", description: "Adds an entry", step: "menu" as const },
+    ];
+    show({}, { commands });
+    const user = userEvent.setup();
+    await user.click(await step("Send to review"));
+    expect(onAskAgent).toHaveBeenLastCalledWith("/send-to-review");
+    await user.click(screen.getByRole("button", { name: "More git actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Changelog" }));
+    expect(onAskAgent).toHaveBeenLastCalledWith("/changelog");
+  });
+});

@@ -57,7 +57,7 @@ export function RunHistory({
             />
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuContent side="top" align="end" className="w-72">
             <ContextUsage compactThreshold={compactThreshold} usage={usage} />
             {sessionId !== null ? <DropdownMenuSeparator /> : null}
             {sessionId === null ? null : runsQuery.isLoading ? (

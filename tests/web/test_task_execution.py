@@ -198,6 +198,7 @@ def test_run_task_exposes_live_session_before_completion(monkeypatch, tmp_path) 
                     "role": "user",
                     "content": "Investigate",
                     "file_paths": [],
+                    "file_attachments": [],
                     "image_attachments": [],
                     "markdown": False,
                     "historical": True,

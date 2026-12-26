@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import threading
 from pathlib import Path
 from unittest.mock import patch
@@ -18,7 +19,13 @@ from pbi_agent.session_store import (
 from pbi_agent.tools.types import ToolResult
 from pbi_agent.web.display import WebDisplay
 from pbi_agent.web.serve import create_app
-from pbi_agent.web.uploads import load_uploaded_image, store_image_attachment
+from pbi_agent.web.uploads import (
+    file_attachment_payloads,
+    load_uploaded_image,
+    store_image_attachment,
+    store_uploaded_file,
+    uploaded_file_path,
+)
 
 from .helpers import _settings
 
@@ -29,6 +36,7 @@ def test_saved_session_continuation_persists_uploaded_image_attachments(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    root = tmp_path / "web_uploads"
     queued_seen = threading.Event()
     observed_upload_ids: list[str] = []
 
@@ -44,12 +52,14 @@ def test_saved_session_continuation_persists_uploaded_image_attachments(
         del _settings, kwargs
         queued = display.user_prompt()
         assert getattr(queued, "text", None) == "Describe this"
+        assert queued.upload_paths == [str(uploaded_path)]
+        assert not queued.file_paths
         assert len(getattr(queued, "images", [])) == 1
         assert len(getattr(queued, "image_attachments", [])) == 1
         observed_upload_ids.append(queued.image_attachments[0].upload_id)
         queued_seen.set()
         with SessionStore(db_path=tmp_path / "sessions.db") as store:
-            store.add_message(
+            message_id = store.add_message(
                 resume_session_id,
                 "user",
                 queued.text,
@@ -64,6 +74,9 @@ def test_saved_session_continuation_persists_uploaded_image_attachments(
                     for attachment in queued.image_attachments
                 ],
             )
+            store.set_message_prompt_context(
+                message_id, "hidden\n" + queued.upload_paths[0]
+            )
             store.add_message(resume_session_id, "assistant", "It is a chart.")
         return 0
 
@@ -73,6 +86,24 @@ def test_saved_session_continuation_persists_uploaded_image_attachments(
         fake_run_session_loop,
     ):
         with TestClient(app) as client:
+            result = client.post(
+                f"/api/sessions/{session_id}/files",
+                files={
+                    "files": ("../report.dat", b"\x00data", "application/octet-stream")
+                },
+            )
+            assert result.status_code == 200
+            (file_id,) = result.json()["file_upload_ids"]
+            uploaded_path = root / file_id
+            assert uploaded_path.parent == root
+            assert uploaded_path.read_bytes() == b"\x00data"
+            assert (
+                client.post(
+                    f"/api/sessions/{session_id}/runs",
+                    json={"text": "review", "file_upload_ids": ["../report.dat"]},
+                ).status_code
+                == 400
+            )
             upload_response = client.post(
                 f"/api/sessions/{session_id}/images",
                 files={"files": ("chart.png", b"\x89PNG\r\n\x1a\n", "image/png")},
@@ -88,6 +119,7 @@ def test_saved_session_continuation_persists_uploaded_image_attachments(
                 f"/api/sessions/{session_id}/runs",
                 json={
                     "text": "Describe this",
+                    "file_upload_ids": [file_id],
                     "image_upload_ids": [upload["upload_id"]],
                 },
             )
@@ -99,6 +131,19 @@ def test_saved_session_continuation_persists_uploaded_image_attachments(
             if live_session.worker is not None:
                 live_session.worker.join(timeout=2)
             detail_response = client.get(f"/api/sessions/{session_id}")
+            (attachment,) = detail_response.json()["history_items"][0][
+                "file_attachments"
+            ]
+            assert attachment["name"] == "report.dat"
+            assert attachment["byte_count"] == 5
+            assert client.get(attachment["preview_url"]).content == b"\x00data"
+            uploaded_path.unlink()
+            assert client.get(attachment["preview_url"]).status_code == 404
+            expired = client.get(f"/api/sessions/{session_id}").json()["history_items"][
+                0
+            ]
+            assert expired["file_attachments"][0]["preview_url"] == ""
+            assert expired["file_attachments"][0]["name"] == "report.dat"
 
     assert observed_upload_ids == [upload["upload_id"]]
     assert detail_response.status_code == 200
@@ -272,3 +317,24 @@ def test_desktop_screenshots_are_kept_with_their_session(monkeypatch, tmp_path) 
         )
         # Cleanup must not remove what the timeline still shows.
         assert store.referenced_upload_ids() == set(upload_ids)
+
+
+def test_file_preview_is_inert_and_downloadable(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    data = b"<script>alert(1)</script>"
+    upload_id = store_uploaded_file("session notes.html", io.BytesIO(data))
+    (attachment,) = file_attachment_payloads(
+        ["hidden context", uploaded_file_path(upload_id)]
+    )
+    assert attachment["name"] == "session notes.html"
+    url = attachment["preview_url"]
+    with TestClient(create_app(_settings())) as client:
+        response = client.get(url)
+        assert response.content == data
+        assert response.headers["content-type"].startswith("text/plain")
+        assert response.headers["content-disposition"].startswith("inline")
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert "sandbox" in response.headers["content-security-policy"]
+        download = client.get(url, params={"download": "true"})
+        assert download.headers["content-disposition"].startswith("attachment")

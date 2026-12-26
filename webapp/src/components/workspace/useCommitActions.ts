@@ -1,0 +1,132 @@
+import { useEffect, useState } from "react";
+import { bringIntoProject, commitFiles, discardFiles, getCommits, pushCommits, takeBackCommit, undoGitAction } from "../../api";
+import type { GitActionResult, GitError, GitHistory, WorkspaceFileChange } from "../../types";
+import { splitPath } from "./fileTree";
+import { plural } from "./labels";
+import type { CommitDraft } from "./useCommitDraft";
+import type { useGitWork } from "./useGitWork";
+
+const NOTICE_MS = 6_000;
+
+const UNDONE = { commit: "Commit undone", take_back: "Commit is back", discard: "Changes are back", update: "New commits are gone again" } as const;
+
+function describe(files: WorkspaceFileChange[]): string {
+  return files.length === 1 ? splitPath(files[0].path).name : plural(files.length, "file");
+}
+
+/** Says what just happened, for a moment. */
+function useNotice() {
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  return [notice, setNotice] as const;
+}
+
+export type CommitProblem = GitError & {
+  /** Another message is on its way, because a hook refused the first one. */
+  retrying?: boolean;
+  /** The commits were on their way to this branch of the project folder. */
+  into?: string;
+};
+
+/** Everything the commit box does to the repository. */
+export function useCommitActions({ folder, history, run, running }: ReturnType<typeof useGitWork>, draft: CommitDraft, paused: boolean) {
+  const [notice, setNotice] = useNotice();
+  const [found, setFound] = useState<{ problem: CommitProblem; branch: string | null } | null>(null);
+  /** What is happening, for actions that wait for a server. */
+  const [doing, setDoing] = useState<string | null>(null);
+  const [page, setPage] = useState<{ branch: string | null; link: string } | null>(null);
+  const undoable: GitHistory["undo"] = history?.undo ?? null;
+  const sync = history?.sync;
+  const branch = sync?.branch ?? null;
+  // On another branch, it is not a problem any more.
+  const problem = found?.branch === branch ? found.problem : null;
+  const setProblem = (next: CommitProblem | null, on = branch) => setFound(next && { problem: next, branch: on });
+
+  async function act(action: () => Promise<GitActionResult>, done: (result: GitActionResult) => void, during: string | null = null, on = branch) {
+    if (running) return;
+    setProblem(null);
+    setDoing(during);
+    const result = await run(action);
+    setDoing(null);
+    if (result.error) setProblem(result.error, on);
+    else done(result);
+  }
+
+  /** A commit may have started another branch just before. */
+  function push(on = branch) {
+    return act(() => pushCommits(folder), ({ link }) => {
+      setNotice("Pushed");
+      setPage(link ? { branch: on, link } : null);
+    }, `Pushing to ${sync?.remote ?? "the server"}`, on);
+  }
+
+  async function commit(andPush = false) {
+    const { chosen, message, typed, canWrite } = draft;
+    const started = draft.branch;
+    if (running || !chosen.length || !message.trim()) return;
+    setProblem(null);
+    const { error } = await run(() => commitFiles(folder, {
+      paths: chosen.map((file) => file.path), message, ...(started ? { branch: started } : {}),
+    }));
+    if (!error) {
+      draft.reset();
+      draft.setOpen(false);
+      setNotice(`Committed ${describe(chosen)}${started ? ` to ${started}` : ""}`);
+      if (andPush) await push(started || branch);
+      return;
+    }
+    // One more try by itself; the user reads the new message before it is used.
+    const retrying = error.hook === "commit-msg" && !typed && canWrite && !problem?.retrying;
+    setProblem({ ...error, retrying });
+    if (retrying) draft.rewrite(`${message}\n\n${error.output}`);
+  }
+
+  return {
+    act,
+    say: setNotice,
+    notice,
+    problem,
+    dismissProblem: () => setProblem(null),
+    running,
+    doing,
+    undoable,
+    commit,
+    push: () => push(),
+    /** Where the server offers to go on with what was pushed last. */
+    page: page && page.branch === branch && !sync?.ahead ? page.link : null,
+    getCommits: (source: "server" | "main") => act(() => getCommits(folder, source), ({ count }) => {
+      setNotice(count ? `Got ${plural(count, "new commit")}` : "No new commits");
+    }, "Asking for new commits"),
+    /** For a session in a worktree: adds its commits to what is open in the project folder. */
+    bringIn: async () => {
+      const into = sync?.project_branch;
+      if (running || !into) return;
+      setProblem(null);
+      const { error, count } = await run(() => bringIntoProject(folder, into));
+      if (error) setProblem({ ...error, into });
+      else setNotice(`${plural(count ?? 0, "commit")} added to ${into}`);
+    },
+    undo: () => {
+      if (!undoable) return;
+      return act(() => undoGitAction(folder), ({ message }) => {
+        // The message and the branch of an undone commit wait for the next one.
+        if (undoable.kind === "commit") draft.reset(message || null, undoable.branch);
+        setNotice(UNDONE[undoable.kind]);
+      });
+    },
+    discard: (files: WorkspaceFileChange[]) => {
+      if (paused || !files.length) return;
+      return act(() => discardFiles(folder, files.map((file) => file.path)), () => setNotice(`Discarded ${describe(files)}`));
+    },
+    takeBack: () => act(() => takeBackCommit(folder), ({ message }) => {
+      draft.reset(message || null);
+      setNotice("Took back the last commit");
+    }),
+  };
+}
+
+export type CommitActions = ReturnType<typeof useCommitActions>;

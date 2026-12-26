@@ -1,0 +1,377 @@
+/* Source code in the workspace panel. A file can have thousands of lines, so
+ * lines are styled by attribute instead of repeating utility classes on each. */
+
+[data-slot="code-view"] {
+  --code-line: 1.25rem;
+  --code-gutter: calc(var(--digits) * 1ch + 2.5rem);
+  --tint-added: color-mix(in oklab, var(--diff-added) 12%, transparent);
+  --tint-removed: color-mix(in oklab, var(--diff-removed) 12%, transparent);
+  --word-added: color-mix(in oklab, var(--diff-added) 34%, transparent);
+  --word-removed: color-mix(in oklab, var(--diff-removed) 34%, transparent);
+
+  position: relative;
+  min-width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  tab-size: 4;
+}
+
+[data-slot="code-chunk"] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto calc(var(--lines) * var(--code-line));
+}
+
+[data-slot="code-chunk"]:not([data-drawn]) {
+  min-height: calc(var(--lines) * var(--code-line));
+}
+
+[data-line] {
+  --line-tone: transparent;
+  --line-color: var(--line-tone);
+  display: grid;
+  grid-template-columns: var(--code-gutter) minmax(0, 1fr);
+  background-color: var(--line-color);
+}
+
+[data-line],
+[data-line] :is(code, span, mark) {
+  line-height: var(--code-line);
+}
+
+/* Wrapped text continues below the code, not below the line number. */
+[data-line] > code {
+  display: block;
+  min-width: 0;
+  padding-inline: calc(var(--hang) * 1ch) 1rem;
+  text-indent: calc(var(--hang) * -1ch);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Numbers and signs are drawn, so they never end up in copied text. */
+[data-gutter] {
+  display: flex;
+  justify-content: flex-end;
+  color: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+[data-gutter]::before {
+  content: attr(data-gutter);
+}
+
+[data-gutter]::after {
+  content: "";
+  width: 1.75rem;
+  padding-right: 0.5rem;
+  text-align: center;
+}
+
+[data-line="added"] > [data-gutter]::after {
+  content: "+";
+  color: var(--diff-added);
+}
+
+[data-line="removed"] > [data-gutter]::after {
+  content: "\2212";
+  color: var(--diff-removed);
+}
+
+[data-slot="code-view"] code :is(span, mark)[style] {
+  color: var(--shiki-light, inherit);
+}
+
+.dark [data-slot="code-view"] code :is(span, mark)[style] {
+  color: var(--shiki-dark, inherit);
+}
+
+[data-line="added"] {
+  --line-tone: var(--tint-added);
+  box-shadow: inset 2px 0 var(--diff-added);
+}
+
+[data-line="removed"] {
+  --line-tone: var(--tint-removed);
+  box-shadow: inset 2px 0 var(--diff-removed);
+}
+
+[data-line] mark {
+  border-radius: 3px;
+  color: inherit;
+  box-decoration-break: clone;
+}
+
+[data-line="added"] mark {
+  background: var(--word-added);
+}
+
+[data-line="removed"] mark {
+  background: var(--word-removed);
+}
+
+[data-cut-line] {
+  color: var(--muted-foreground);
+  font-family: var(--font-ui);
+}
+
+/* A new or deleted file is all one color, which would only get in the way of reading it. */
+[data-whole] :is([data-line="added"], [data-line="removed"]) {
+  --line-tone: transparent;
+}
+
+[data-whole] [data-gutter]::after {
+  content: "" !important;
+}
+
+/* Hidden lines leave a seam. */
+:is([data-slot="code-fold"], [data-slot="code-gap"]) {
+  display: grid;
+  width: 100%;
+  height: 1.75rem;
+  grid-template-columns: var(--code-gutter) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+  color: var(--muted-foreground);
+  font-family: var(--font-ui);
+  text-align: left;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+
+[data-slot="code-gap"] {
+  padding-left: calc(var(--code-gutter) + 0.75rem);
+  display: flex;
+}
+
+[data-slot="code-fold"] {
+  cursor: pointer;
+  outline: none;
+}
+
+[data-slot="code-fold"] > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-right: 0.6875rem;
+  justify-self: end;
+  opacity: 0.7;
+}
+
+[data-slot="code-fold"] > code {
+  overflow: hidden;
+  opacity: 0.7;
+  text-overflow: ellipsis;
+}
+
+[data-slot="code-fold"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* Both versions side by side. */
+[data-row] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+[data-row] > [data-side] {
+  display: grid;
+  min-width: 0;
+}
+
+[data-row] > [data-side="now"] {
+  border-left: 1px solid var(--border);
+}
+
+[data-line="none"] {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--muted-foreground) 14%, transparent) 0 1px,
+    transparent 1px 7px
+  );
+}
+
+/* Selecting text on one side leaves the other side alone. */
+[data-select-side="old"] [data-side="now"],
+[data-select-side="now"] [data-side="old"] {
+  user-select: none;
+}
+
+[data-change] {
+  position: relative;
+}
+
+/* The whole file reads as it is now: color moves from the lines to their edge. */
+[data-lens="full"][data-layout="unified"] [data-line="added"] {
+  --line-tone: color-mix(in oklab, var(--diff-added) 6%, transparent);
+  box-shadow: inset 3px 0 var(--diff-added);
+}
+
+[data-lens="full"][data-layout="unified"] [data-change="edited"] [data-line="added"] {
+  --line-tone: color-mix(in oklab, var(--diff-edited) 6%, transparent);
+  box-shadow: inset 3px 0 var(--diff-edited);
+}
+
+[data-lens="full"][data-layout="unified"] [data-line="added"] > [data-gutter]::after {
+  content: "";
+}
+
+[data-lens="full"][data-layout="unified"] [data-line="added"] mark {
+  background: none;
+}
+
+[data-slot="change-mark"] {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 0.875rem;
+  cursor: pointer;
+  outline: none;
+}
+
+[data-slot="change-mark"]::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--diff-edited);
+  content: "";
+}
+
+[data-slot="change-mark"]:is(:hover, :focus-visible, [aria-expanded="true"])::before {
+  width: 6px;
+}
+
+[data-slot="change-mark"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* Nothing is left of these lines, so a wedge points between their neighbors. */
+[data-change="removed"] > [data-slot="change-mark"] {
+  inset: -0.5rem auto auto 0;
+  height: 1rem;
+}
+
+[data-change="removed"] > [data-slot="change-mark"]::before {
+  inset: 0.1875rem auto auto 0;
+  width: 0.5rem;
+  height: 0.625rem;
+  border-radius: 0;
+  background: var(--diff-removed);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* What a link or a comment points at. The color of a change shows through. */
+[data-line]:is([data-target], [data-picked]) {
+  --line-color: color-mix(in oklab, var(--primary) 9%, var(--line-tone));
+  box-shadow: inset 3px 0 var(--primary);
+}
+
+[data-line][data-picked] {
+  --line-color: color-mix(in oklab, var(--primary) 16%, var(--line-tone));
+}
+
+/* Lines that do not wrap make the page wider than its view. The code then passes
+ * below the line numbers, and strips and titles stay where they can be read. */
+[data-long-scroller] {
+  container-type: inline-size;
+}
+
+[data-long-scroller][data-wrap="off"] > div {
+  width: max-content;
+  min-width: 100%;
+}
+
+[data-wrap="off"] :is(
+  [data-slot="code-fold"], [data-slot="code-gap"], [data-slot="change-title"], [data-slot="change-note"],
+  [data-layout="split"]
+) {
+  position: sticky;
+  left: 0;
+  width: 100cqw;
+}
+
+[data-wrap="off"] [data-slot="code-view"][data-layout="unified"] {
+  width: max-content;
+}
+
+[data-wrap="off"] [data-layout="unified"] [data-line] > code {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+/* Skipped chunks have no width, which would make the page jump sideways. */
+[data-wrap="off"] [data-layout="unified"] [data-slot="code-chunk"] {
+  content-visibility: visible;
+}
+
+[data-wrap="off"] [data-layout="unified"] [data-gutter] {
+  position: sticky;
+  left: 0;
+  background: linear-gradient(var(--line-color), var(--line-color)) var(--background);
+  box-shadow: inherit;
+}
+
+@media (hover: hover) {
+  [data-slot="code-fold"]:hover {
+    background: var(--hover);
+    color: var(--foreground);
+  }
+
+  [data-line]:hover > [data-gutter] {
+    color: var(--foreground);
+  }
+
+  /* A line number becomes the button that comments on its line. */
+  [data-commentable] [data-gutter]:hover::before {
+    height: var(--code-line);
+    min-width: 1.25rem;
+    border-radius: 4px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    text-align: center;
+    content: "+";
+  }
+}
+
+[data-commentable] [data-gutter] {
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-line] {
+    transition: background-color 320ms ease-out, box-shadow 320ms ease-out;
+  }
+
+  [data-slot="change-mark"]::before {
+    transition: width 160ms var(--ease-out);
+  }
+
+  /* A link lights up its lines, then leaves them readable. */
+  [data-line][data-target] {
+    animation: code-point 1400ms ease-out;
+  }
+
+  @keyframes code-point {
+    0%, 25% { background-color: color-mix(in oklab, var(--primary) 26%, transparent); }
+  }
+
+  /* Lines that arrive while you watch glow until the eye has found them. */
+  [data-line][data-fresh] {
+    animation: code-fresh 2600ms ease-out;
+  }
+
+  @keyframes code-fresh {
+    0%, 30% { background-color: color-mix(in oklab, var(--diff-added) 42%, transparent); }
+  }
+
+  /* The change you jump to lights up once. */
+  [data-stop][data-arrived] {
+    animation: code-arrive 1100ms ease-out;
+  }
+
+  @keyframes code-arrive {
+    0%, 30% { background-color: color-mix(in oklab, var(--primary) 22%, transparent); }
+    100% { background-color: transparent; }
+  }
+}

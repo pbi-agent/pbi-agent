@@ -125,14 +125,14 @@ describe("UserQuestionsPanel", () => {
   it("shows one question at a time and submits every answer", async () => {
     const onSubmit = renderPanel(multiPrompt);
 
-    expect(screen.getByRole("progressbar")).toHaveTextContent("1 / 2");
+    expect(screen.getByRole("progressbar")).toHaveTextContent("1 of 2");
     expect(screen.getByRole("group", { name: /Which API style/ })).toBeVisible();
     expect(screen.queryByRole("group", { name: /Which database/ })).toBeNull();
 
     await userEvent.click(screen.getByRole("radio", { name: /Use SSE/ }));
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(screen.getByRole("progressbar")).toHaveTextContent("2 / 2");
+    expect(screen.getByRole("progressbar")).toHaveTextContent("2 of 2");
     expect(screen.getByRole("group", { name: /Which database/ })).toBeVisible();
 
     await userEvent.click(screen.getByRole("button", { name: "Previous" }));
@@ -166,7 +166,7 @@ describe("UserQuestionsPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
 
     expect(screen.getByRole("group", { name: /Which API style/ })).toBeVisible();
-    expect(screen.getByRole("progressbar")).toHaveTextContent("1 / 2");
+    expect(screen.getByRole("progressbar")).toHaveTextContent("1 of 2");
   });
 
   it("disables sending while a submission is in flight and shows errors", () => {

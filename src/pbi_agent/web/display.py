@@ -150,6 +150,7 @@ class WebDisplay(_EventDisplayBase):
         self._pending_question_prompt: PendingInteraction | None = None
         self._prompt_counter = 0
         self._shutdown = threading.Event()
+        self._closed = False
         self._interrupt = threading.Event()
         self._direct_shell_command = threading.Event()
         self._direct_shell_command_token: object | None = None
@@ -201,6 +202,7 @@ class WebDisplay(_EventDisplayBase):
         value: str | QueuedInput | QueuedRuntimeChange,
     ) -> None:
         with self._input_state_lock:
+            self._refuse_when_closed()
             if self._direct_shell_command.is_set():
                 raise RuntimeError(
                     "Messages cannot be sent while a shell command is running."
@@ -264,6 +266,7 @@ class WebDisplay(_EventDisplayBase):
     def begin_direct_shell_command(self) -> object:
         """Atomically reserve the shell interrupt target and disable input."""
         with self._input_state_lock:
+            self._refuse_when_closed()
             if self._assistant_active:
                 raise RuntimeError(
                     "Shell commands cannot run while the assistant is processing."
@@ -450,6 +453,28 @@ class WebDisplay(_EventDisplayBase):
         self._input_event.set()
         self._question_response_event.set()
 
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def close_if_idle(self) -> bool:
+        """End the chat for good, but only while it waits for the next message."""
+        with self._input_state_lock:
+            if (
+                self._input_enabled_state is not True
+                or self._input_block_prior_states
+                or self._input_delivery_pending
+                or not self._input_queue.empty()
+            ):
+                return False
+            self._closed = True
+        self.request_shutdown()
+        return True
+
+    def _refuse_when_closed(self) -> None:
+        if self._closed:
+            raise RuntimeError("This session is closed.")
+
     def request_interrupt(
         self, *, item_id: str | None = None, input_text: str | None = None
     ) -> None:
@@ -499,6 +524,7 @@ class WebDisplay(_EventDisplayBase):
         self,
         value: str,
         *,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         images=None,
@@ -509,6 +535,7 @@ class WebDisplay(_EventDisplayBase):
     ) -> None:
         queued = QueuedInput(
             text=value,
+            upload_paths=list(upload_paths or []),
             file_paths=list(file_paths or []),
             image_paths=list(image_paths or []),
             images=list(images or []),
@@ -526,6 +553,7 @@ class WebDisplay(_EventDisplayBase):
         self,
         value: str,
         *,
+        upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
         image_paths: list[str] | None = None,
         images=None,
@@ -537,6 +565,7 @@ class WebDisplay(_EventDisplayBase):
         self._checkpoint_follow_up_queue.put(
             QueuedInput(
                 text=value,
+                upload_paths=list(upload_paths or []),
                 file_paths=list(file_paths or []),
                 image_paths=list(image_paths or []),
                 images=list(images or []),

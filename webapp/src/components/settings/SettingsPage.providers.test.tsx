@@ -20,6 +20,8 @@ import {
   logoutProviderAuth,
   refreshProviderAuth,
   setActiveModelProfile,
+  setCommitMessages,
+  setNewSessions,
   setPromptEnhancementProfile,
   setSttProvider,
   startLocalSttDownload,
@@ -171,6 +173,30 @@ describe("SettingsPage", () => {
         "rev-1",
       ),
     );
+  });
+
+  it("chooses who writes commit messages, or that nobody does", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Commit messages");
+    const select = await screen.findByRole("combobox", { name: "Commit messages model profile" });
+    expect(select).toHaveTextContent("Current model");
+    await selectRadixOption(user, select, "Analysis (OpenAI Main)");
+    await waitFor(() => expect(setCommitMessages).toHaveBeenCalledWith(true, "analysis", "rev-1"));
+    await selectRadixOption(user, select, "Do not write messages");
+    await waitFor(() => expect(setCommitMessages).toHaveBeenLastCalledWith(false, null, "rev-1"));
+  });
+
+  it("chooses where new sessions work", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "New sessions");
+    expect(await screen.findByRole("radio", { name: "Project folder" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Git worktree" }));
+    await waitFor(() => expect(setNewSessions).toHaveBeenCalledWith(true, "rev-1"));
+    vi.mocked(setNewSessions).mockRejectedValueOnce(new Error("Disk is full."));
+    await user.click(screen.getByRole("radio", { name: "Git worktree" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Disk is full.");
   });
 
   it("clears the prompt enhancement profile back to the current model", async () => {

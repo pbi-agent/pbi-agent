@@ -77,6 +77,15 @@ export function queryString<Operation extends keyof ApiOperationQueryParams>(
   return encoded ? `?${encoded}` : "";
 }
 
+/** Names the folder that a request is about: the workspace, or the worktree of a session. */
+export function inFolder<Operation extends keyof ApiOperationQueryParams>(
+  operation: Operation & ("folder" extends keyof ApiQueryParams<Operation> ? unknown : never),
+  folder: string | null,
+): string {
+  void operation;
+  return folder === null ? "" : `?${new URLSearchParams({ folder })}`;
+}
+
 export function pathFor<Operation extends keyof ApiOperationPathParams>(
   operation: Operation,
   params: ApiPathParams<Operation>,

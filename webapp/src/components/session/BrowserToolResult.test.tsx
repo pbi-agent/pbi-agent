@@ -133,7 +133,7 @@ describe("browser recordings in the timeline", () => {
       }),
     );
 
-    expect(screen.getByRole("button", { name: "Working 2 browser actions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Steps 2 browser actions" })).toBeInTheDocument();
     const gallery = screen.getByRole("listbox", { name: "Inspected images (1)" });
     expect(within(gallery).getByRole("img")).toHaveAttribute("src", "/api/uploads/shot-1");
   });

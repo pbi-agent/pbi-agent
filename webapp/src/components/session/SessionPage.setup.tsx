@@ -1,6 +1,8 @@
 import { Route, Routes } from "react-router-dom";
-import { act } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { AppSidebarLayout } from "../AppSidebar";
 import { SessionPage } from "./SessionPage";
 import { renderWithProviders } from "../../test/render";
 import {
@@ -12,6 +14,8 @@ import {
   fetchConfigBootstrap,
   fetchSessionDetail,
   fetchSessions,
+  fetchWorkspaceFileChanges,
+  fetchWorkspaceFileDiff,
   fetchWorkspaceFilePreview,
   fetchWorkspaceFileTree,
   interruptSession,
@@ -27,6 +31,7 @@ import {
 } from "../../api";
 import { useSidebarStore } from "../../hooks/useSidebar";
 import { useSessionStore } from "../../store";
+import { DEFAULT_PREFERENCES, usePanelPreferences } from "../workspace/panelPreferences";
 import type {
   BootstrapPayload,
   ConfigBootstrapPayload,
@@ -55,6 +60,11 @@ vi.mock("../../hooks/useLiveSessionEvents", () => ({
 vi.mock("../terminal/TerminalPanel", () => ({
   TerminalPanel: () => <div>Terminal panel</div>,
 }));
+
+/** The workspace next to the chat, once it is open. */
+export function findWorkspacePanel(): Promise<HTMLElement> {
+  return screen.findByRole("complementary", { name: "Workspace panel" });
+}
 
 vi.mock("./ConnectionBadge", () => ({
   ConnectionBadge: ({ connection }: { connection: string }) => <div>Connection {connection}</div>,
@@ -136,16 +146,28 @@ export function latestUsageBarProps(): { compactThreshold: number | null; usage:
   return props as { compactThreshold: number | null; usage: UsagePayload | null };
 }
 
-export function getSessionTopbar(): HTMLElement {
-  const topbar = document.querySelector("[data-session-topbar]");
-  if (!(topbar instanceof HTMLElement)) {
-    throw new Error("Expected session topbar to be rendered");
+/** The line under the prompt with workspace, panels and run settings. */
+export function getStatusLine(): HTMLElement {
+  const line = document.querySelector("[data-session-status-line]");
+  if (!(line instanceof HTMLElement)) {
+    throw new Error("Expected the session status line to be rendered");
   }
-  return topbar;
+  return line;
 }
 
-export function getChangeDot(toggle: HTMLElement): HTMLElement | null {
-  return toggle.querySelector("[data-change-dot]");
+/** The number next to a panel toggle, such as running tasks. */
+export function getReadout(toggle: HTMLElement): HTMLElement | null {
+  return toggle.querySelector("[data-readout]");
+}
+
+export function findRunSettings(): Promise<HTMLElement> {
+  return screen.findByRole("button", { name: /^Model profile/ });
+}
+
+/** Opens the menu that holds the model profile and the settings of the next turn. */
+export async function openRunSettings(user: UserEvent): Promise<HTMLElement> {
+  await user.click(await findRunSettings());
+  return screen.findByRole("menu");
 }
 
 vi.mock("./Composer", async () => {
@@ -179,7 +201,7 @@ vi.mock("./Composer", async () => {
         liveSessionId?: string | null;
         inputHistory?: string[];
         interactiveMode: boolean;
-        onSubmit: (payload: { text: string; images: File[] }) => Promise<void>;
+        onSubmit: (payload: { text: string; files?: File[]; images: File[] }) => Promise<void>;
         dictationAvailable?: boolean;
         dictationUnavailableReason?: string | null;
         onTranscribeDictation?: (file: File) => Promise<string>;
@@ -235,6 +257,7 @@ vi.mock("./Composer", async () => {
             onClick={() => {
               void onSubmit({
                 text: "/plan",
+                files: [new File(["report"], "report.pdf")],
                 images: [new File(["image"], "slash-diagram.png", { type: "image/png" })],
               });
             }}
@@ -306,6 +329,14 @@ vi.mock("../../api", async (importOriginal) => {
     fetchSessionDetail: vi.fn(),
     fetchSessions: vi.fn(),
     switchWorkspace: vi.fn(),
+    fetchGitBranches: vi.fn(),
+    fetchGitWorktrees: vi.fn(() => Promise.resolve([])),
+    fetchGitHistory: vi.fn(() => Promise.resolve({
+      is_repository: true, has_server: false, commits: [], pending: null, undo: null, can_take_back: false, writes_messages: false,
+      sync: { branch: null, remote: null, ahead: 0, behind: 0, main: null, main_behind: 0 },
+    })),
+    fetchWorkspaceFileChanges: vi.fn(),
+    fetchWorkspaceFileDiff: vi.fn(),
     fetchWorkspaceFilePreview: vi.fn(),
     fetchWorkspaceFileTree: vi.fn(),
     interruptSession: vi.fn(),
@@ -321,6 +352,7 @@ vi.mock("../../api", async (importOriginal) => {
     submitSessionQuestionResponse: vi.fn(),
     transcribeSttAudio: vi.fn(),
     updateSession: vi.fn(),
+    uploadSavedSessionFiles: vi.fn().mockResolvedValue(["file-1"]),
     uploadSavedSessionImages: vi.fn(),
   };
 });
@@ -354,6 +386,9 @@ export function makeConfigBootstrap(
     active_profile_id: "analysis",
     stt_provider_id: null,
     prompt_enhancement_profile_id: null,
+    commit_message_profile_id: null,
+    write_commit_messages: true,
+    new_sessions_in_worktree: false,
     maintenance: { retention_days: 30 },
     computer: { full_screen: true, blocked_apps: ["pbi-agent", "1Password"] },
     user_profile: {
@@ -586,20 +621,22 @@ export function mockSessionDetailWithUsage({
 
 export function renderSessionRoute(route: string) {
   return renderWithProviders(
-    <Routes>
-      <Route
-        path="/sessions"
-        element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
-      />
-      <Route
-        path="/sessions/:sessionId/sub-agents/:subAgentId"
-        element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
-      />
-      <Route
-        path="/sessions/:sessionId"
-        element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
-      />
-    </Routes>,
+    <AppSidebarLayout>
+      <Routes>
+        <Route
+          path="/sessions"
+          element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
+        />
+        <Route
+          path="/sessions/:sessionId/sub-agents/:subAgentId"
+          element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
+        />
+        <Route
+          path="/sessions/:sessionId"
+          element={<SessionPage workspaceRoot="/workspace" workspaceKey="/workspace" supportsImageInputs />}
+        />
+      </Routes>
+    </AppSidebarLayout>,
     { route },
   );
 }
@@ -621,12 +658,32 @@ export function dispatchWindowKeydown(init: KeyboardEventInit) {
 
 export { sessionTimelineMock, composerFocusMock };
 
+/**
+ * Without layout everything sits at the same point, so the resizing library
+ * would take every click for a drag of its divider. Move that out of the way.
+ */
+function moveDividersAside() {
+  const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return this.hasAttribute("data-separator") ? new DOMRect(-1000, -1000, 8, 8) : new DOMRect();
+  });
+  return () => spy.mockRestore();
+}
+
+function resetWorkspacePanel() {
+  usePanelPreferences.setState(DEFAULT_PREFERENCES);
+  vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue([]);
+  vi.mocked(fetchWorkspaceFileDiff).mockResolvedValue({ path: "", diff: null, error: "not_found" });
+}
+
 export function setupSessionPage() {
+  let restoreDividers = () => {};
   beforeEach(() => {
+    restoreDividers = moveDividersAside();
     sessionTimelineMock.mockReset();
     window.localStorage.clear();
     delete document.body.dataset.mockTranscript;
     useSidebarStore.setState({ isOpen: true });
+    resetWorkspacePanel();
     useSessionStore.setState({
       activeSessionKey: null,
       sessionsByKey: {},
@@ -721,6 +778,7 @@ export function setupSessionPage() {
   });
 
   afterEach(() => {
+    restoreDividers();
     vi.clearAllMocks();
     sessionTimelineMock.mockClear();
     composerFocusMock.mockClear();
