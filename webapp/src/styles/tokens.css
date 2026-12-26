@@ -39,6 +39,10 @@
   --series-4: #8f6ff0;
   --series-5: #ec5a72;
   --series-6: #1899b8;
+  /* What a change did to a line. Each theme brings its own success, destructive and amber. */
+  --diff-added: var(--color-success);
+  --diff-removed: var(--destructive);
+  --diff-edited: var(--usage-amber);
   --trace-bar: #29c5ff;
   --trace-agent: #f2a561;
   --trace-chat: #86e3a4;

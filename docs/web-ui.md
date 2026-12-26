@@ -73,13 +73,78 @@ The status line under the prompt box shows, from left to right:
 | Item | What it shows and opens |
 | --- | --- |
 | Dot, workspace, branch | The connection, the Git branch, and the workspace while the sidebar is closed. |
-| `±N` | The number of changed files. Opens the list; click a file for its diff. |
-| Files (`Alt+Shift+E`) | The workspace explorer. |
-| Terminal | The workspace terminal. |
-| Tasks | The number of running tasks. Opens the [background tasks panel](#background-tasks-panel). |
-| Todo (`Alt+Shift+T`) | Finished and total items of `TODO.md`, when the workspace has one. |
+| `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel. |
+| Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total items of `TODO.md`. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
 | Model profile | The profile for the next turn, plus **Interactive mode** (`Shift+Tab`) and **Tool history** (`Alt+Shift+H`). |
+
+### Workspace panel
+
+The panel next to the chat shows the workspace the agent works in. Its views are
+tabs, and each keeps its place while you look at another one.
+
+| View | Opens with | What it shows |
+| --- | --- | --- |
+| Files | `Alt+Shift+E` | All files, and the one you open. |
+| Changes | `Alt+Shift+C` | Every file changed since the last commit, in one scroll. |
+| Todo | `Alt+Shift+T` | `TODO.md`, with one cell per item that leads to it. |
+| Tasks | `Alt+Shift+B` | What the agent [runs in the background](#tasks). |
+| Terminal | `Alt+Shift+S` | A shell in the workspace. It stays connected while another tab is in front. |
+
+Drag the gap between the chat and the panel to resize it. The width is
+remembered. Press `F`, or `Alt+Shift+F` from anywhere, for **full mode**: the
+panel covers the window. `Esc` goes one step back, first to the chat and the
+panel side by side, then to the chat alone. In full mode, **Chat** at the top
+left tells whether the agent is still working or has a question.
+
+These keys work while the panel has the focus. Press `?` for the list of the
+current view.
+
+| Key | What it does |
+| --- | --- |
+| `J`, `K` | Go to the next or previous change. |
+| `Shift+J`, `Shift+K` | Go to the next or previous file in Changes. |
+| `D` | Switch between the changes and the whole file. |
+| `P` | Show a Markdown or SVG file rendered, or go back to its text. |
+| `S` | Show both versions side by side. This happens by itself when there is room. |
+| `W` | Wrap long lines, or not. |
+| `C` | Comment on the change you are reading. |
+| `V` | Mark the file as viewed and go on to the next one. |
+| `E` | Show or hide the list of files. |
+| `/` | Type part of a file name to open it. |
+
+#### Files
+
+A click on a file in an answer opens it here, at the lines the link names, and
+gives it all the room. `E` brings back the file tree, whose width you can drag.
+In a narrow panel, the tree takes the place of the file until you pick one.
+
+A changed file has two views of the same page. **Diff** shows the changes with
+three lines around them, and strips in place of the other lines. Click a strip
+to unfold it. **Full** unfolds everything around the line you are reading, so
+you see the file as it is now. A colored edge marks what changed: green for
+added, amber for edited, and a red wedge where lines are gone. Click an amber or
+red mark to see the earlier lines. The marks along the right edge show where in
+the file the changes are.
+
+#### Changes
+
+All changed files follow each other, including new ones. The title of a file
+stays in view while you scroll through it, and the ticks on the right edge lead
+to the other files. Deleted files, very long changes, and folders with many
+changed files start closed. If the workspace is a folder inside a repository,
+only the changes in that folder are listed.
+
+**Viewed** folds a file and counts it as done. It opens again as soon as the
+file changes. While the agent is still working, new lines light up when they
+arrive, and a button tells which file was just written to.
+
+#### Commenting on code
+
+Click a line number, or drag over several, and write what should happen with
+these lines. You can also select text in a file, or press `C` on a change. The
+comment goes into the prompt box with the file name, the line numbers, and the
+code, so you can collect several comments and send them together.
 
 ### Session titles
 
@@ -98,10 +163,10 @@ download resumes on the next start. Until they are present, and on platforms
 without a prebuilt llama.cpp build, titles stay as the start of the first
 message. Set `PBI_AGENT_LOCAL_TITLES=0` to turn this off.
 
-### Background tasks panel
+### Tasks
 
-The **Tasks** button in the status line under the prompt box opens a side panel that
-lists the work the main agent runs for the current session:
+The **Tasks** view of the workspace panel lists the work the main agent runs for
+the current session:
 
 - Every shell command the agent runs, including normal commands it waits for.
 - Background shell tasks, including commands handed over to the background
@@ -112,9 +177,9 @@ Shell commands you run yourself with `!command`, and shell calls made inside a
 sub-agent, are not listed. The number on the button counts the tasks that are
 still running.
 
-Tasks are split into two groups, each with a count. **Running** is expanded and
-**Finished** is collapsed when the panel opens; click a group label to toggle
-it. Finished holds completed, failed, killed, and timed-out tasks. Within each
+Tasks are split into two groups, each with a count. **Finished** is collapsed
+while something is running; click a group label to toggle it. Finished holds
+completed, failed, killed, and timed-out tasks. Within each
 group the most recent activity comes first: a task's start, its latest output,
 or its end. A running command that prints new output moves to the top of
 Running, and the most recently ended task leads Finished. Sub-agent rows move
@@ -124,8 +189,8 @@ reveals the rest.
 Each row shows the task's intent (or its command when there is no intent) and
 its duration, which counts up live while the task runs:
 
-- A **Background** badge marks background shell tasks and background
-  sub-agents. Normal commands carry no badge.
+- **Background** marks background shell tasks and background sub-agents. Normal
+  commands carry no mark.
 - Failed, killed, and timed-out tasks show an outcome badge, with the exit code
   for failures when there is one. Successful tasks show no badge.
 - Running tasks have a stop button. It interrupts a normal command the same way
@@ -134,10 +199,8 @@ its duration, which counts up live while the task runs:
   the command, and its stdout and stderr, refreshed while the task runs.
   Clicking a sub-agent row opens that sub-agent's session.
 
-The panel header has an expand button that widens the panel next to the chat
-and restores its previous width when clicked again, and a close button. Tasks
-are kept in memory for the live session: reloading the page shows them again,
-but they are not saved with the session history. Up to 50 finished normal
+Tasks are kept in memory for the live session: reloading the page shows them
+again, but they are not saved with the session history. Up to 50 finished normal
 commands are kept per session; older ones drop off the list.
 
 ## Saved sessions and resume behavior

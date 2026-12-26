@@ -11,6 +11,7 @@ import type {
   AgentMentionSearchPayload,
   ExpandedSessionInput,
   FileMentionSearchPayload,
+  WorkspaceFileChange,
   WorkspaceFileDiffPayload,
   WorkspaceFilePreviewPayload,
   WorkspaceFileTreePayload,
@@ -186,14 +187,23 @@ export async function fetchWorkspaceFilePreview(
   );
 }
 
+/** The changes of one file together with its unchanged lines, unless the file is too large. */
 export async function fetchWorkspaceFileDiff(
   path: string,
 ): Promise<WorkspaceFileDiffPayload> {
-  const params = queryString("GET /api/files/diff", { path });
+  const params = queryString("GET /api/files/diff", { path, whole_file: true });
   return apiRequest<"GET /api/files/diff", WorkspaceFileDiffResponsePayload>(
     "GET /api/files/diff",
     `/api/files/diff${params}`,
   );
+}
+
+export async function fetchWorkspaceFileChanges(): Promise<WorkspaceFileChange[]> {
+  const { files } = await apiRequest<"GET /api/files/changes", { files: WorkspaceFileChange[] }>(
+    "GET /api/files/changes",
+    "/api/files/changes",
+  );
+  return files;
 }
 
 export async function searchSkillMentions(

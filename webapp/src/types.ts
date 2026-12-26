@@ -31,6 +31,7 @@ import type {
   TokenUsagePayloadModel,
   ComputerConfigModel,
   UserProfileConfigModel,
+  WorkspaceFileChangeModel,
 } from "./api-types.generated";
 
 export type SessionLifecycleStatus = NonNullable<SessionRecordModel["status"]>;
@@ -265,13 +266,19 @@ export type WorkspaceFilePreviewPayload = {
   error: "not_found" | "binary" | "too_large" | "outside_workspace" | "read_failed" | null;
 };
 
+/** One changed file with its line counts, which are missing for binary files. */
+export type WorkspaceFileChange = WorkspaceFileChangeModel;
+
 export type WorkspaceFileDiffPayload = {
   path: string;
   diff: string | null;
+  /** The diff also holds every unchanged line of the file. */
+  complete?: boolean;
   error:
     | "not_git_repository"
     | "not_found"
     | "binary"
+    | "too_large"
     | "outside_workspace"
     | "git_failed"
     | null;

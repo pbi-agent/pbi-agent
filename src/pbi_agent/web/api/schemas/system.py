@@ -41,8 +41,11 @@ class AgentMentionSuggestionItemModel(AgentMentionItemModel):
     kind: Literal["agent"]
 
 
+GitStatus = Literal["M", "A", "D", "R", "U", "?"]
+
+
 class WorkspaceFileTreeItemModel(FileMentionItemModel):
-    git_status: Literal["M", "A", "D", "R", "U", "?"] | None = None
+    git_status: GitStatus | None = None
 
 
 ScanStatus = Literal["idle", "scanning", "ready", "failed"]
@@ -101,6 +104,7 @@ DiffError = Literal[
     "not_git_repository",
     "not_found",
     "binary",
+    "too_large",
     "outside_workspace",
     "git_failed",
 ]
@@ -117,7 +121,21 @@ class WorkspaceFilePreviewResponse(BaseModel):
 class WorkspaceFileDiffResponse(BaseModel):
     path: str
     diff: str | None = None
+    complete: bool = False
     error: DiffError | None = None
+
+
+class WorkspaceFileChangeModel(BaseModel):
+    path: str
+    status: GitStatus
+    version: str
+    old_path: str | None = None
+    additions: int | None = None
+    deletions: int | None = None
+
+
+class WorkspaceFileChangesResponse(BaseModel):
+    files: list[WorkspaceFileChangeModel]
 
 
 class SlashCommandItemModel(BaseModel):

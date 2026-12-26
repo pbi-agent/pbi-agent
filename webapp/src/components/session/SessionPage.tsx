@@ -1,6 +1,7 @@
 import { ArrowLeftIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { useSessionStore } from "../../store";
 import { EmptyState } from "../shared/EmptyState";
 import { Button } from "../ui/button";
@@ -15,7 +16,7 @@ import { SessionStatusLine } from "./SessionStatusLine";
 import { SessionTimeline } from "./SessionTimeline";
 import { PromptSlot } from "./TimelineNavigation";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
-import { SessionActionsContext } from "./sessionActions";
+import { SessionActionsContext, type ReplyOptions } from "./sessionActions";
 import { useSessionDisplay } from "./useSessionDisplay";
 import { useSessionMutations } from "./useSessionMutations";
 import { useSessionPanels } from "./useSessionPanels";
@@ -25,6 +26,8 @@ import { canEnterSessionInput, useLiveSession, useSessionRoute, type SessionRout
 import { useSessionSubmit } from "./useSessionSubmit";
 import { useSessionWorkspace } from "./useSessionWorkspace";
 import { OpenWorkspaceFileLinkContext, WorkspaceRootContext } from "./workspaceFileLinks";
+import { isInWorkspacePanel } from "../workspace/claimFocus";
+import { availableViews } from "../workspace/panelViews";
 
 type ConversationProps = {
   route: SessionRoute;
@@ -35,21 +38,13 @@ type ConversationProps = {
   composerInputEnabled: boolean;
 };
 
-function SessionConversation({
-  route, mutations, display, workspace, composerRef, composerInputEnabled, workspaceRoot,
-}: ConversationProps & { workspaceRoot: string | undefined }) {
+function SessionConversation({ route, mutations, display, composerInputEnabled }: ConversationProps) {
   const { routeSessionId, routeSubAgentId, sessionState, selectedRouteSessionKey, isSubAgentRoute } = route;
   const { forkSessionMutation, interruptShellToolMutation, requestShellToolInterrupt } = mutations;
-  const { openWorkspaceFileLink } = workspace;
   const {
     displayedItems, displayedItemsVersion, subAgentItems, displayedSubAgents, displayedProcessing,
     displayedWaitMessage, displayedTurnElapsedSeconds, displayedTurnCostUsd,
   } = display;
-  const replyRef = useRef<ReplyPopoverHandle>(null);
-  const sessionActions = useMemo(() => ({
-    suggest: (text: string) => composerRef.current?.suggest(text),
-    reply: (quote: string, trigger: HTMLElement) => replyRef.current?.open(quote, trigger),
-  }), [composerRef]);
   // Unlike the mutation itself, its functions stay the same, so finished turns do not render again.
   const { mutate: fork, reset: resetFork } = forkSessionMutation;
   const handleForkMessage = useCallback((messageId: string) => {
@@ -59,62 +54,44 @@ function SessionConversation({
   }, [fork, resetFork, isSubAgentRoute, routeSessionId]);
 
   return (
-    <>
-      {!isSubAgentRoute ? (
-        <ReplySelectionPopover
-          ref={replyRef}
-          onAddReply={(quote, comment) => composerRef.current?.addReplySnippet(quote, comment)}
-        />
-      ) : null}
-      <WorkspaceRootContext.Provider value={workspaceRoot ?? null}>
-        <SessionActionsContext.Provider value={composerInputEnabled && !sessionState?.sessionEnded ? sessionActions : null}>
-          <OpenWorkspaceFileLinkContext.Provider value={openWorkspaceFileLink}>
-            <SessionTimeline
-              key={JSON.stringify([selectedRouteSessionKey, routeSubAgentId])}
-              newSession={!routeSessionId && composerInputEnabled}
-              items={displayedItems}
-              itemsVersion={displayedItemsVersion}
-              subAgents={displayedSubAgents}
-              subAgentItems={subAgentItems}
-              turnElapsedSeconds={displayedTurnElapsedSeconds}
-              turnCostUsd={displayedTurnCostUsd}
-              connection={sessionState?.connection ?? "disconnected"}
-              waitMessage={displayedWaitMessage}
-              processing={displayedProcessing}
-              parentSessionId={routeSessionId ?? sessionState?.sessionId ?? undefined}
-              showSubAgentCards={!isSubAgentRoute}
-              onForkMessage={!isSubAgentRoute ? handleForkMessage : undefined}
-              interruptingShellCallId={
-                interruptShellToolMutation.isPending
-                  ? interruptShellToolMutation.variables
-                  : null
-              }
-              onInterruptShellTool={
-                requestShellToolInterrupt
-              }
-            />
-          </OpenWorkspaceFileLinkContext.Provider>
-        </SessionActionsContext.Provider>
-      </WorkspaceRootContext.Provider>
-    </>
+    <SessionTimeline
+      key={JSON.stringify([selectedRouteSessionKey, routeSubAgentId])}
+      newSession={!routeSessionId && composerInputEnabled}
+      items={displayedItems}
+      itemsVersion={displayedItemsVersion}
+      subAgents={displayedSubAgents}
+      subAgentItems={subAgentItems}
+      turnElapsedSeconds={displayedTurnElapsedSeconds}
+      turnCostUsd={displayedTurnCostUsd}
+      connection={sessionState?.connection ?? "disconnected"}
+      waitMessage={displayedWaitMessage}
+      processing={displayedProcessing}
+      parentSessionId={routeSessionId ?? sessionState?.sessionId ?? undefined}
+      showSubAgentCards={!isSubAgentRoute}
+      onForkMessage={!isSubAgentRoute ? handleForkMessage : undefined}
+      interruptingShellCallId={
+        interruptShellToolMutation.isPending
+          ? interruptShellToolMutation.variables
+          : null
+      }
+      onInterruptShellTool={
+        requestShellToolInterrupt
+      }
+    />
   );
 }
 
-function SessionQuestions({ route, mutations, workspace, workspaceRoot }: ConversationProps & { workspaceRoot: string | undefined }) {
+function SessionQuestions({ route, mutations }: ConversationProps) {
   const { isSubAgentRoute, sessionState } = route;
   const { questionResponseMutation } = mutations;
   return !isSubAgentRoute && sessionState?.pendingUserQuestions?.form ? (
-    <WorkspaceRootContext.Provider value={workspaceRoot ?? null}>
-      <OpenWorkspaceFileLinkContext.Provider value={workspace.openWorkspaceFileLink}>
-        <InteractionFormPanel
-          key={sessionState.pendingUserQuestions.prompt_id}
-          form={sessionState.pendingUserQuestions.form}
-          isSubmitting={questionResponseMutation.isPending}
-          errorMessage={questionResponseMutation.error?.message}
-          onRespond={(response) => questionResponseMutation.mutate(response)}
-        />
-      </OpenWorkspaceFileLinkContext.Provider>
-    </WorkspaceRootContext.Provider>
+    <InteractionFormPanel
+      key={sessionState.pendingUserQuestions.prompt_id}
+      form={sessionState.pendingUserQuestions.form}
+      isSubmitting={questionResponseMutation.isPending}
+      errorMessage={questionResponseMutation.error?.message}
+      onRespond={(response) => questionResponseMutation.mutate(response)}
+    />
   ) : !isSubAgentRoute && sessionState?.pendingUserQuestions ? (
     <UserQuestionsPanel
       prompt={sessionState.pendingUserQuestions}
@@ -222,6 +199,58 @@ function SessionInput({
   );
 }
 
+/** Views of the workspace panel that make sense here. */
+function usePanelViews(
+  { view }: ReturnType<typeof useSessionPanels>,
+  { tree, todoFilePaths }: ReturnType<typeof useSessionWorkspace>,
+  subAgent: boolean,
+) {
+  const git = tree?.git_repository === true;
+  const todo = todoFilePaths.length > 0;
+  return useMemo(() => availableViews({ subAgent, git, todo, view }), [git, subAgent, todo, view]);
+}
+
+function chatState({ sessionState }: SessionRoute, { displayedProcessing }: ConversationProps["display"]) {
+  return { active: Boolean(displayedProcessing?.active), asking: Boolean(sessionState?.pendingUserQuestions) };
+}
+
+/** What the chat and the workspace panel share: opening files, and commenting on what is on screen. */
+function SessionActions({ workspaceRoot, openFile, composerRef, canReply, quiet, enabled, children }: {
+  workspaceRoot: string | undefined;
+  openFile: ReturnType<typeof useSessionWorkspace>["openWorkspaceFileLink"];
+  composerRef: RefObject<ComposerHandle | null>;
+  /** Sub-agent sessions cannot be written to. */
+  canReply: boolean;
+  /** The message box is out of sight. */
+  quiet: boolean;
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  const replyRef = useRef<ReplyPopoverHandle>(null);
+  const actions = useMemo(() => ({
+    suggest: (text: string) => composerRef.current?.suggest(text),
+    reply: (quote: string, trigger: HTMLElement, options?: ReplyOptions) => replyRef.current?.open(quote, trigger, options),
+  }), [composerRef]);
+  return (
+    <WorkspaceRootContext value={workspaceRoot ?? null}>
+      <SessionActionsContext value={enabled ? actions : null}>
+        <OpenWorkspaceFileLinkContext value={openFile}>
+          {canReply ? (
+            <ReplySelectionPopover
+              ref={replyRef}
+              onAddReply={(quote, comment) => {
+                composerRef.current?.addReplySnippet(quote, comment);
+                if (quiet) toast("Added to your message", { description: "Go back to the chat to send it." });
+              }}
+            />
+          ) : null}
+          {children}
+        </OpenWorkspaceFileLinkContext>
+      </SessionActionsContext>
+    </WorkspaceRootContext>
+  );
+}
+
 export function SessionPage({
   workspaceRoot,
   workspaceKey,
@@ -240,15 +269,17 @@ export function SessionPage({
   const panels = useSessionPanels();
   const mutations = useSessionMutations(route);
   const preferences = useSessionPreferences(isSubAgentRoute);
-  useSessionNavigationShortcuts(panels);
   const composerInputEnabled = canEnterSessionInput(route);
   useEffect(() => {
-    if (composerInputEnabled && !sessionState?.sessionEnded) {
+    // Someone reading in the workspace panel is not interrupted when a turn ends.
+    if (composerInputEnabled && !sessionState?.sessionEnded && !isInWorkspacePanel(document.activeElement)) {
       composerRef.current?.focus();
     }
   }, [composerInputEnabled, sessionState?.sessionEnded]);
   useLiveSession(route);
   const workspace = useSessionWorkspace(workspaceRoot, workspaceKey, panels, sessionState);
+  const views = usePanelViews(panels, workspace, isSubAgentRoute);
+  useSessionNavigationShortcuts(panels, views);
   const profile = useSessionProfile(route, mutations, composerInputEnabled, supportsImageInputs);
   const submit = useSessionSubmit({
     routeSessionId,
@@ -260,74 +291,88 @@ export function SessionPage({
     setStatusOpen,
   });
   const display = useSessionDisplay(sessionState, isSubAgentRoute ? routeSubAgentId : undefined);
+  const focusComposer = useCallback(() => composerRef.current?.focus(), []);
   const conversation = { route, mutations, display, workspace, composerRef, composerInputEnabled };
   const handleNewSession = () => {
     void navigate("/sessions");
   };
 
   return (
-    <SessionSplitLayout
-      route={route}
-      panels={panels}
-      workspace={workspace}
-      killBackgroundTaskMutation={mutations.killBackgroundTaskMutation}
+    <SessionActions
+      workspaceRoot={workspaceRoot}
+      openFile={workspace.openWorkspaceFileLink}
+      composerRef={composerRef}
+      canReply={!isSubAgentRoute}
+      quiet={panels.full}
+      enabled={composerInputEnabled && !sessionState?.sessionEnded}
     >
-      <div data-session-chat="" className="@container/chat flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-        {statusOpen ? (
-          <SessionStatusDialog
-            key={routeSessionId ?? "draft"}
-            sessionId={routeSessionId ?? sessionState?.sessionId ?? null}
-            usage={sessionState?.sessionUsage ?? null}
-            compactThreshold={sessionState?.runtime?.compact_threshold ?? null}
-            onClose={() => setStatusOpen(false)}
-          />
-        ) : null}
-        <SessionHeading route={route} display={display} promptRef={setPromptSlot} />
-        <SessionNotices route={route} mutations={mutations} inputWarnings={submit.inputWarnings} />
-        {sessionNotFound ? (
-          <EmptyState
-            title="Session not found"
-            description={
-              sessionDetailError instanceof Error
-                ? sessionDetailError.message
-                : "This session does not exist in the current workspace."
-            }
-            action={
-              <Button type="button" onClick={handleNewSession}>
-                Start new session
-              </Button>
-            }
-          />
-        ) : (
-          <>
-            <PromptSlot value={promptSlot}>
-              <SessionConversation {...conversation} workspaceRoot={workspaceRoot} />
-            </PromptSlot>
-            <SessionQuestions {...conversation} workspaceRoot={workspaceRoot} />
-          </>
-        )}
-        <div className={`shrink-0 pb-3 ${SESSION_GUTTER_CLASS}`}>
-          <div data-session-deck="" className={`rounded-xl border bg-sidebar p-1 ${SESSION_COLUMN_CLASS}`}>
-            {!sessionNotFound ? (
-              <SessionInput
-                {...conversation}
-                profile={profile}
-                submit={submit}
-                interactiveMode={preferences.interactiveMode}
-              />
-            ) : null}
-            <SessionStatusLine
-              route={route}
-              panels={panels}
-              workspace={workspace}
-              preferences={preferences}
-              profile={profile}
-              display={display}
-              composerInputEnabled={composerInputEnabled}
+      <SessionSplitLayout
+        route={route}
+        panels={panels}
+        views={views}
+        workspace={workspace}
+        killBackgroundTaskMutation={mutations.killBackgroundTaskMutation}
+        chat={chatState(route, display)}
+        onFocusChat={focusComposer}
+      >
+        <div data-session-chat="" className="@container/chat flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+          {statusOpen ? (
+            <SessionStatusDialog
+              key={routeSessionId ?? "draft"}
+              sessionId={routeSessionId ?? sessionState?.sessionId ?? null}
+              usage={sessionState?.sessionUsage ?? null}
+              compactThreshold={sessionState?.runtime?.compact_threshold ?? null}
+              onClose={() => setStatusOpen(false)}
             />
+          ) : null}
+          <SessionHeading route={route} display={display} promptRef={setPromptSlot} />
+          <SessionNotices route={route} mutations={mutations} inputWarnings={submit.inputWarnings} />
+          {sessionNotFound ? (
+            <EmptyState
+              title="Session not found"
+              description={
+                sessionDetailError instanceof Error
+                  ? sessionDetailError.message
+                  : "This session does not exist in the current workspace."
+              }
+              action={
+                <Button type="button" onClick={handleNewSession}>
+                  Start new session
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <PromptSlot value={promptSlot}>
+                <SessionConversation {...conversation} />
+              </PromptSlot>
+              <SessionQuestions {...conversation} />
+            </>
+          )}
+          <div className={`shrink-0 pb-3 ${SESSION_GUTTER_CLASS}`}>
+            <div data-session-deck="" className={`rounded-xl border bg-sidebar p-1 ${SESSION_COLUMN_CLASS}`}>
+              {!sessionNotFound ? (
+                <SessionInput
+                  {...conversation}
+                  profile={profile}
+                  submit={submit}
+                  interactiveMode={preferences.interactiveMode}
+                />
+              ) : null}
+              <SessionStatusLine
+                route={route}
+                panels={panels}
+                views={views}
+                workspace={workspace}
+                preferences={preferences}
+                profile={profile}
+                display={display}
+                composerInputEnabled={composerInputEnabled}
+              />
+            </div>
           </div>
         </div>
-      </div>
-    </SessionSplitLayout>
+      </SessionSplitLayout>
+    </SessionActions>
   );
 }

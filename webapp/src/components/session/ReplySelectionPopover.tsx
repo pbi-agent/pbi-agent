@@ -4,20 +4,34 @@ import { CornerDownLeftIcon, MessageSquareQuoteIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { InputGroupTextarea } from "../ui/input-group";
 import { Separator } from "../ui/separator";
+import { formatLocation, parseCodeQuote } from "@/lib/codeQuote";
+import { SCROLLER_ATTRIBUTE } from "@/lib/nearViewport";
 import { cn } from "@/lib/utils";
+import { quoteSelection } from "../workspace/quoteLines";
+import type { ReplyOptions } from "./sessionActions";
 
 const ASSISTANT_CONTENT_SELECTOR = "[data-timeline-entry=\"assistant\"] [data-timeline-content]";
 const VIEWPORT_GUTTER = 8;
 const ANCHOR_GAP = 9;
 const NOTCH_INSET = 14;
 const QUOTE_HIGHLIGHT = "reply-quote";
+const EXPLAIN = { text: "Explain", hoverTone: "info" } as const;
 const QUICK_REPLIES = [
   { text: "Go ahead", hoverTone: "success" },
   { text: "No go", hoverTone: "danger" },
-  { text: "Explain", hoverTone: "info" },
+  EXPLAIN,
 ] as const;
+/** Code has nothing to agree with. */
+const CODE_REPLIES = [EXPLAIN];
 
-type Anchor = { top: number; bottom: number; left: number };
+type Anchor = {
+  top: number;
+  bottom: number;
+  /** Where the notch points. */
+  left: number;
+  /** Goes below and to the right, to leave the lines above it in view. */
+  below?: boolean;
+};
 
 type PopoverState = {
   mode: "shortcut" | "compose";
@@ -25,6 +39,8 @@ type PopoverState = {
   anchor: Anchor;
   /** The selected text; absent when replying to a whole turn. */
   range?: Range;
+  /** The quote is from a file. Reading goes on there afterwards, not in the message box. */
+  returnTo?: HTMLElement | null;
 };
 
 function closestElement(node: Node | null): Element | null {
@@ -32,21 +48,28 @@ function closestElement(node: Node | null): Element | null {
   return node instanceof Element ? node : node.parentElement;
 }
 
-function assistantSelection(container: HTMLElement | null): Omit<PopoverState, "mode"> | null {
-  const selection = window.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+function answerQuote(selection: Selection, container: HTMLElement | null): string | null {
   const quote = selection.toString().trim();
-  if (!quote) return null;
   const startContent = closestElement(selection.anchorNode)?.closest(ASSISTANT_CONTENT_SELECTOR);
   const endContent = closestElement(selection.focusNode)?.closest(ASSISTANT_CONTENT_SELECTOR);
-  if (!startContent || startContent !== endContent) return null;
-  if (container && !container.contains(startContent)) return null;
+  if (!quote || !startContent || startContent !== endContent) return null;
+  return container && !container.contains(startContent) ? null : quote;
+}
+
+/** Text selected in an answer, or in a file of the workspace panel. */
+function quotableSelection(container: HTMLElement | null): Omit<PopoverState, "mode"> | null {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+  const answer = answerQuote(selection, container);
+  const quote = answer ?? quoteSelection(selection);
+  if (!quote) return null;
   const range = selection.getRangeAt(0);
   const rect = range.getBoundingClientRect();
   return {
     quote,
     range: range.cloneRange(),
     anchor: { top: rect.top, bottom: rect.bottom, left: rect.left + rect.width / 2 },
+    returnTo: answer ? undefined : closestElement(selection.anchorNode)?.closest<HTMLElement>(`[${SCROLLER_ATTRIBUTE}]`),
   };
 }
 
@@ -56,11 +79,14 @@ function clamp(value: number, min: number, max: number): number {
 
 /** Keep a gutter from every viewport edge, and the notch on the quoted text. */
 function placePopover(anchor: Anchor, { width, height }: { width: number; height: number }) {
-  const left = clamp(anchor.left - width / 2, VIEWPORT_GUTTER, window.innerWidth - width - VIEWPORT_GUTTER);
+  const start = anchor.below ? anchor.left - NOTCH_INSET : anchor.left - width / 2;
+  const left = clamp(start, VIEWPORT_GUTTER, window.innerWidth - width - VIEWPORT_GUTTER);
   const above = anchor.top - height - ANCHOR_GAP;
-  const side = above >= VIEWPORT_GUTTER ? "top" as const : "bottom" as const;
+  const below = anchor.bottom + ANCHOR_GAP;
+  const fitsBelow = anchor.below && below + height <= window.innerHeight - VIEWPORT_GUTTER;
+  const side = above >= VIEWPORT_GUTTER && !fitsBelow ? "top" as const : "bottom" as const;
   const top = clamp(
-    side === "top" ? above : anchor.bottom + ANCHOR_GAP,
+    side === "top" ? above : below,
     VIEWPORT_GUTTER,
     window.innerHeight - height - VIEWPORT_GUTTER,
   );
@@ -78,7 +104,12 @@ function useQuoteHighlight(range: Range | undefined): void {
   }, [range]);
 }
 
-function SelectionActions({ onCompose, onReply }: { onCompose: () => void; onReply: (text: string) => void }): JSX.Element {
+function SelectionActions({ code, onCompose, onReply }: {
+  /** The text is from a file instead of an answer. */
+  code: boolean;
+  onCompose: () => void;
+  onReply: (text: string) => void;
+}): JSX.Element {
   return (
     // Keep the text selected while a button is pressed.
     <div
@@ -90,11 +121,11 @@ function SelectionActions({ onCompose, onReply }: { onCompose: () => void; onRep
       <span className="flex text-foreground">
         <Button type="button" size="xs" variant="ghost" onClick={onCompose}>
           <MessageSquareQuoteIcon data-icon="inline-start" aria-hidden="true" className="text-primary" />
-          Reply
+          {code ? "Comment" : "Reply"}
         </Button>
       </span>
       <Separator orientation="vertical" className="mx-0.5 my-1" />
-      {QUICK_REPLIES.map(({ text, hoverTone }) => (
+      {(code ? CODE_REPLIES : QUICK_REPLIES).map(({ text, hoverTone }) => (
         <Button key={text} type="button" size="xs" variant="ghost" hoverTone={hoverTone} onClick={() => onReply(text)}>
           {text}
         </Button>
@@ -121,9 +152,16 @@ function ReplyComposer({ quote, comment, onChange, onSubmit, onCancel }: {
       onSubmit();
     }
   };
+  const code = parseCodeQuote(quote);
   return (
     <div className="flex flex-col">
-      <blockquote className="mx-2.5 mt-2.5 mb-0 line-clamp-2 border-l-2 border-primary/60 pl-2 text-xs wrap-anywhere text-muted-foreground">{quote}</blockquote>
+      {code ? (
+        <div className="mx-2.5 mt-2 flex min-w-0 text-xs text-muted-foreground" title={formatLocation(code)}>
+          <span dir="rtl" className="min-w-0 truncate"><bdi dir="ltr">{formatLocation(code)}</bdi></span>
+        </div>
+      ) : (
+        <blockquote className="mx-2.5 mt-2.5 mb-0 line-clamp-2 border-l-2 border-primary/60 pl-2 text-xs wrap-anywhere text-muted-foreground">{quote}</blockquote>
+      )}
       <InputGroupTextarea
         autoFocus
         value={comment}
@@ -147,7 +185,7 @@ function ReplyComposer({ quote, comment, onChange, onSubmit, onCancel }: {
   );
 }
 
-export type ReplyPopoverHandle = { open: (quote: string, trigger: HTMLElement) => void };
+export type ReplyPopoverHandle = { open: (quote: string, trigger: HTMLElement, options?: ReplyOptions) => void };
 
 export function ReplySelectionPopover({
   ref,
@@ -163,12 +201,19 @@ export function ReplySelectionPopover({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const popoverRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef<(() => void) | undefined>(undefined);
   useImperativeHandle(ref, () => ({
-    open(quote, trigger) {
-      const rect = trigger.getBoundingClientRect();
+    open(quote, trigger, { anchor, onClose } = {}) {
+      const { top, bottom, left, width } = (anchor ?? trigger).getBoundingClientRect();
       triggerRef.current = trigger;
+      onCloseRef.current = onClose;
       setComment("");
-      setState({ mode: "compose", quote, anchor: { top: rect.top, bottom: rect.bottom, left: rect.left + rect.width / 2 } });
+      setState({
+        mode: "compose",
+        quote,
+        anchor: { top, bottom, left: left + width / 2, below: anchor !== undefined },
+        returnTo: anchor ? trigger : undefined,
+      });
     },
   }));
   const stateRef = useRef<PopoverState | null>(null);
@@ -178,6 +223,8 @@ export function ReplySelectionPopover({
 
   const close = useCallback(() => {
     triggerRef.current = null;
+    onCloseRef.current?.();
+    onCloseRef.current = undefined;
     setState(null);
     setComment("");
   }, []);
@@ -189,7 +236,7 @@ export function ReplySelectionPopover({
       // Wait for the browser to finalize the selection.
       window.setTimeout(() => {
         if (stateRef.current?.mode === "compose" || triggerRef.current) return;
-        const next = assistantSelection(containerRef?.current ?? null);
+        const next = quotableSelection(containerRef?.current ?? null);
         setState(next ? { mode: "shortcut", ...next } : null);
       }, 0);
     };
@@ -199,7 +246,7 @@ export function ReplySelectionPopover({
     };
     const handleSelectionChange = () => {
       if (stateRef.current?.mode !== "shortcut") return;
-      if (!assistantSelection(containerRef?.current ?? null)) setState(null);
+      if (!quotableSelection(containerRef?.current ?? null)) setState(null);
     };
     const handleScroll = () => {
       if (stateRef.current?.mode === "shortcut") setState(null);
@@ -233,10 +280,11 @@ export function ReplySelectionPopover({
     if (!trimmed) return;
     onAddReply(state.quote, trimmed);
     window.getSelection()?.removeAllRanges();
+    state.returnTo?.focus({ preventScroll: true });
     close();
   };
   const cancel = () => {
-    triggerRef.current?.focus();
+    (triggerRef.current ?? state.returnTo)?.focus({ preventScroll: true });
     close();
   };
 
@@ -281,7 +329,11 @@ export function ReplySelectionPopover({
           onCancel={cancel}
         />
       ) : (
-        <SelectionActions onCompose={() => setState({ ...state, mode: "compose" })} onReply={addReply} />
+        <SelectionActions
+          code={state.returnTo !== undefined}
+          onCompose={() => setState({ ...state, mode: "compose" })}
+          onReply={addReply}
+        />
       )}
     </div>,
     document.body,

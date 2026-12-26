@@ -16,10 +16,16 @@ const CAN_ANIMATE =
 function Reveal({
   open = true,
   appear = false,
+  from = "start",
   className,
   children,
   ...props
-}: React.ComponentProps<"div"> & { open?: boolean; appear?: boolean }) {
+}: React.ComponentProps<"div"> & {
+  open?: boolean
+  appear?: boolean
+  /** The edge that stays still: what is next to it shows first and leaves last. */
+  from?: "start" | "end"
+}) {
   const ref = React.useRef<HTMLDivElement>(null)
   const [phase, setPhase] = React.useState<Phase>(() =>
     !open ? "hidden" : appear && CAN_ANIMATE ? "opening" : "open"
@@ -48,6 +54,7 @@ function Reveal({
       ref={ref}
       data-slot="reveal"
       data-phase={phase}
+      data-from={from}
       inert={phase === "closing"}
       className={cn("grid min-w-0", className)}
       {...props}

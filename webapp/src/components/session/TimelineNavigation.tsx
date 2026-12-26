@@ -1,14 +1,12 @@
-import { cn } from "@/lib/utils";
 import { useMessageScroller } from "@shadcn/react/message-scroller";
 import { ArrowDownIcon, ChevronRightIcon } from "lucide-react";
-import { Toolbar } from "radix-ui";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { parsePasteMessage } from "../../lib/pasteSnippets";
 import { parseReplyMessage } from "../../lib/replySnippets";
 import type { TimelineMessageItem } from "../../types";
 import { Button } from "../ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { Tick, TickRail } from "../ui/tick-rail";
 import { formatCostUsd, formatWorkingDuration } from "./WorkingSummary";
 import { ActivityFollow } from "./activityFollow";
 import { summarizeTurn, type TimelineTurn } from "./timelineTurns";
@@ -85,28 +83,15 @@ const TurnTick = memo(function TurnTick({ turn, current, onJump }: {
   const { durationSeconds, costUsd } = useMemo(() => summarizeTurn(turn, true), [turn]);
   const took = [formatWorkingDuration(durationSeconds), formatCostUsd(costUsd)].filter(Boolean).join(" · ");
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Toolbar.Button
-          type="button"
-          className="group/tick flex max-h-4 min-h-1 w-7 flex-1 cursor-pointer items-center justify-end rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Go to prompt: ${preview}`}
-          aria-current={current || undefined}
-          onClick={() => onJump(turn.key)}
-        >
-          <span
-            className={cn(
-              "h-0.5 rounded-full transition-all group-hover/tick:w-6 group-hover/tick:bg-primary",
-              current ? "w-5 bg-primary" : "w-3 bg-muted-foreground/40",
-            )}
-          />
-        </Toolbar.Button>
-      </TooltipTrigger>
-      <TooltipContent side="left" align="center">
+    <Tick
+      current={current}
+      aria-label={`Go to prompt: ${preview}`}
+      onClick={() => onJump(turn.key)}
+      hint={<>
         <span className="line-clamp-3 text-left wrap-anywhere">{preview}</span>
         {took ? <span className="shrink-0 text-muted-foreground tabular-nums">{took}</span> : null}
-      </TooltipContent>
-    </Tooltip>
+      </>}
+    />
   );
 });
 
@@ -139,15 +124,11 @@ export function TurnNavigation({ turns, viewportRef }: {
         slot,
       ) : null}
       {prompted.length > 1 ? (
-        <Toolbar.Root
-          orientation="vertical"
-          aria-label="Prompts in this session"
-          className="pointer-events-none absolute inset-y-8 right-3 z-10 hidden flex-col items-end justify-center gap-px *:pointer-events-auto @2xl/chat:flex"
-        >
+        <TickRail aria-label="Prompts in this session" className="inset-y-8 right-3 z-10 hidden @2xl/chat:flex">
           {prompted.map((turn) => (
             <TurnTick key={turn.key} turn={turn} current={turn.key === view.current} onJump={jump} />
           ))}
-        </Toolbar.Root>
+        </TickRail>
       ) : null}
     </>
   );

@@ -1,7 +1,9 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -16,7 +18,6 @@ import {
   CircleSlashIcon,
   ListChecksIcon,
   OctagonAlertIcon,
-  XIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -25,15 +26,14 @@ import type { WorkspaceFilePreviewPayload } from "../../types";
 import { cn } from "@/lib/utils";
 import { MarkdownContent } from "../shared/MarkdownContent";
 import { Alert, AlertDescription } from "../ui/alert";
-import { Badge } from "../ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
-import { Button } from "../ui/button";
+import { Segmented, SegmentedItem } from "../ui/segmented";
 import { Skeleton } from "../ui/skeleton";
-import {
-  Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger,
-  TraceIcon, TraceLine, TraceTitle,
-} from "../ui/trace";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
+import { StatusLineGroup } from "../ui/status-line";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { TraceIcon, TraceLine, TraceTitle } from "../ui/trace";
+import { PanelAction, PanelStatus, PanelWell } from "../workspace/PanelParts";
+import { claimFocus } from "../workspace/claimFocus";
 import { workspaceFilePreviewQueryKey } from "./workspaceFileTreeQueries";
 
 // Re-read the open file so ticks made by the agent show up live.
@@ -80,10 +80,13 @@ const STATUS_META: Record<TodoStatus, {
 
 export type TodoCounts = Record<TodoStatus, number> & { total: number };
 
-const TODO_LINE_PATTERN = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX>!-])\]\s/;
+const TODO_LINE_PATTERN = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX>!-])\]\s+(.*)/;
 
-export function countTodoItems(content: string): TodoCounts {
-  const counts: TodoCounts = { done: 0, pending: 0, progress: 0, blocked: 0, dropped: 0, total: 0 };
+type TodoItem = { status: TodoStatus; text: string };
+
+/** The items of a TODO file in reading order, leaving out examples in code blocks. */
+function listTodoItems(content: string): TodoItem[] {
+  const items: TodoItem[] = [];
   let inFence = false;
   for (const line of content.split("\n")) {
     if (/^\s*(```|~~~)/.test(line)) {
@@ -92,8 +95,15 @@ export function countTodoItems(content: string): TodoCounts {
     }
     if (inFence) continue;
     const match = TODO_LINE_PATTERN.exec(line);
-    if (!match) continue;
-    counts[STATUS_BY_MARKER[match[1]]] += 1;
+    if (match) items.push({ status: STATUS_BY_MARKER[match[1]], text: match[2].trim() });
+  }
+  return items;
+}
+
+export function countTodoItems(content: string): TodoCounts {
+  const counts: TodoCounts = { done: 0, pending: 0, progress: 0, blocked: 0, dropped: 0, total: 0 };
+  for (const { status } of listTodoItems(content)) {
+    counts[status] += 1;
     counts.total += 1;
   }
   return counts;
@@ -182,7 +192,7 @@ function TodoListItem({
   }
   const { icon: Icon, label, className, traceStatus } = STATUS_META[status];
   return (
-    <li data-todo-status={status} className={cn("mb-2 -ml-5 list-none last:mb-0", context)}>
+    <li data-todo-status={status} className={cn("-mx-2 mb-1 list-none rounded-md px-2 py-0.5 last:mb-0 [ul_&]:-ml-7", context)}>
       <TraceLine block status={traceStatus} className="items-start">
         <TraceIcon aria-hidden={false} className="mt-0.5">
           <Icon className={className} role="img" aria-label={label} />
@@ -220,83 +230,101 @@ function previewErrorMessage(error: WorkspaceFilePreviewPayload["error"]): strin
   }
 }
 
-type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
-
-const FILTER_BADGES: { status: TodoStatus; variant: BadgeVariant; label: (counts: TodoCounts) => string }[] = [
-  { status: "done", variant: "secondary", label: (c) => `${c.done} done` },
-  { status: "progress", variant: "info", label: (c) => `${c.progress} in progress` },
-  { status: "blocked", variant: "destructive", label: (c) => `${c.blocked} blocked` },
-  { status: "pending", variant: "outline", label: (c) => `${c.pending} pending` },
-  { status: "dropped", variant: "outline", label: (c) => `${c.dropped} dropped` },
+const FILTERS: { status: TodoStatus; label: string }[] = [
+  { status: "progress", label: "in progress" },
+  { status: "blocked", label: "blocked" },
+  { status: "pending", label: "pending" },
+  { status: "done", label: "done" },
+  { status: "dropped", label: "dropped" },
 ];
 
-function TodoCountBadges({
-  counts,
-  filter,
-  onFilterChange,
-}: {
+/** Counts per status. Pressing one shows only those items. */
+function TodoFilters({ counts, filter, onChange }: {
   counts: TodoCounts;
   filter: TodoStatus | null;
-  onFilterChange: (filter: TodoStatus | null) => void;
+  onChange: (filter: TodoStatus | null) => void;
 }) {
-  if (counts.total === 0) return null;
   return (
-    <div
-      className="flex flex-wrap items-center gap-1.5"
-      data-todo-counts=""
-      role="group"
-      aria-label="Filter by status"
-    >
-      {FILTER_BADGES.filter(({ status }) => status === "done" || counts[status] > 0).map(
-        ({ status, variant, label }) => {
-          const active = filter === status;
-          return (
-            <Badge key={status} asChild variant={active ? "default" : variant}>
-              <button
-                type="button"
-                className="cursor-pointer"
-                aria-pressed={active}
-                disabled={counts[status] === 0}
-                title={active ? "Show all items" : `Show only ${STATUS_META[status].label.toLowerCase()} items`}
-                onClick={() => onFilterChange(active ? null : status)}
-              >
-                {label(counts)}
-              </button>
-            </Badge>
-          );
-        },
-      )}
+    <StatusLineGroup aria-label="Filter by status" data-todo-counts="">
+      {FILTERS.filter(({ status }) => counts[status] > 0).map(({ status, label }) => {
+        const { icon: Icon, className } = STATUS_META[status];
+        const active = filter === status;
+        return (
+          <PanelAction
+            key={status}
+            label={`${counts[status]} ${label}`}
+            hint={active ? "Show all items" : `Show only ${label} items`}
+            aria-pressed={active}
+            onClick={() => onChange(active ? null : status)}
+          >
+            <Icon aria-hidden="true" className={className} />
+            <span className="tabular-nums">{counts[status]}</span>
+            <span className="hidden @lg/panel:inline">{label}</span>
+          </PanelAction>
+        );
+      })}
+    </StatusLineGroup>
+  );
+}
+
+const CELL_CLASS: Record<TodoStatus, string> = {
+  done: "bg-primary",
+  progress: "bg-primary/60 motion-safe:animate-pulse",
+  blocked: "bg-destructive",
+  pending: "bg-muted-foreground/25",
+  dropped: "bg-muted-foreground/10",
+};
+
+/** The whole list at a glance: one cell per item, which leads to it. */
+function TodoMap({ items, onPick }: { items: TodoItem[]; onPick: (index: number) => void }) {
+  return (
+    <div role="group" aria-label="Items" className="flex min-w-0 gap-px" data-todo-map="">
+      {items.map(({ status, text }, index) => (
+        <Tooltip key={index}>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`${STATUS_META[status].label}: ${text}`}
+              className="group/cell flex h-4 max-w-8 min-w-0 flex-1 cursor-pointer items-center outline-none"
+              onClick={() => onPick(index)}
+            >
+              <span className={cn("h-1.5 w-full rounded-xs transition-all group-hover/cell:h-3", CELL_CLASS[status])} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom"><span className="line-clamp-2 text-left">{text}</span></TooltipContent>
+        </Tooltip>
+      ))}
     </div>
   );
 }
 
-function TodoFileView({ path, workspaceKey }: { path: string; workspaceKey: string | null }) {
-  const previewQuery = useQuery({
-    queryKey: workspaceFilePreviewQueryKey(workspaceKey, path),
-    queryFn: () => fetchWorkspaceFilePreview(path),
-    refetchInterval: TODO_PREVIEW_REFETCH_INTERVAL_MS,
-  });
-  const content = previewQuery.data?.content ?? null;
-  const counts = useMemo(() => (countTodoItems(content ?? "")), [content]);
-  const [selectedFilter, setSelectedFilter] = useState<TodoStatus | null>(null);
-  // Drop the filter once live edits leave no item with that status.
-  const filter = selectedFilter && counts[selectedFilter] > 0 ? selectedFilter : null;
-
-  if (previewQuery.isPending) {
+function TodoPage({ path, query, filter, onClearFilter }: {
+  path: string;
+  query: ReturnType<typeof useTodoFile>;
+  filter: TodoStatus | null;
+  onClearFilter: () => void;
+}) {
+  const { data, isPending, isError, items, counts } = query;
+  const pageRef = useRef<HTMLDivElement>(null);
+  const content = data?.content ?? null;
+  if (isPending) {
     return (
-      <div className="flex flex-col gap-2" aria-busy="true">
+      <div className="flex flex-col gap-2 p-5" aria-busy="true">
         <Skeleton className="h-4 w-1/3" />
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-5/6" />
       </div>
     );
   }
-  if (previewQuery.isError || previewQuery.data?.error) {
+  if (isError || data?.error) {
     return (
-      <Alert variant="destructive">
-        <AlertTriangleIcon />
-        <AlertDescription>{previewErrorMessage(previewQuery.data?.error ?? null)}</AlertDescription>
-      </Alert>
+      <div className="p-3">
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertDescription>{previewErrorMessage(data?.error ?? null)}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
   if (!content?.trim()) {
@@ -309,14 +337,26 @@ function TodoFileView({ path, workspaceKey }: { path: string; workspaceKey: stri
       </Empty>
     );
   }
-  const status = counts.progress ? "running" : counts.blocked ? "error" : undefined;
-  const completed = counts.done > 0 && counts.done + counts.dropped === counts.total;
-  const title = status === "running" ? `Working on tasks in ${path}`
-    : status === "error" ? `Tasks blocked in ${path}`
-    : completed ? `Completed tasks in ${path}` : path;
+  function goTo(index: number) {
+    onClearFilter();
+    // The item may have been filtered out until now.
+    requestAnimationFrame(() => {
+      const item = pageRef.current?.querySelectorAll<HTMLElement>("li[data-todo-status]")[index];
+      item?.scrollIntoView({ block: "center", behavior: "smooth" });
+      item?.toggleAttribute("data-arrived", true);
+      window.setTimeout(() => item?.removeAttribute("data-arrived"), 1200);
+    });
+  }
   return (
-    <Task title={title} status={status}>
-      <TodoCountBadges counts={counts} filter={filter} onFilterChange={setSelectedFilter} />
+    <div ref={pageRef} className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 py-5">
+      {items.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            <span className="text-foreground tabular-nums">{counts.done} of {counts.total - counts.dropped}</span> done
+          </p>
+          <TodoMap items={items} onPick={goTo} />
+        </div>
+      ) : null}
       <div className="min-w-0 text-sm" data-todo-content="">
         <TodoFilterContext.Provider value={filter}>
           <MarkdownContent
@@ -326,84 +366,41 @@ function TodoFileView({ path, workspaceKey }: { path: string; workspaceKey: stri
           />
         </TodoFilterContext.Provider>
       </div>
-    </Task>
+    </div>
   );
 }
 
-function Task({ title, status, children }: {
-  title: string;
-  status?: "running" | "error";
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(true);
-  return (
-    <Trace>
-      <TraceCollapsible open={open} onOpenChange={setOpen}>
-        <TraceCollapsibleTrigger>
-          <TraceLine status={status}>
-            <TraceTitle aria-live="polite" title={title}>{title}</TraceTitle>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent forceMount hidden={!open}>
-          <Trace>{children}</Trace>
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
-  );
+function useTodoFile(path: string | null, workspaceKey: string | null) {
+  const { data, isPending, isError } = useQuery({
+    queryKey: workspaceFilePreviewQueryKey(workspaceKey, path),
+    queryFn: () => fetchWorkspaceFilePreview(path ?? ""),
+    enabled: path !== null,
+    refetchInterval: TODO_PREVIEW_REFETCH_INTERVAL_MS,
+  });
+  const content = data?.content ?? "";
+  const items = useMemo(() => listTodoItems(content), [content]);
+  const counts = useMemo(() => countTodoItems(content), [content]);
+  return { data, isPending, isError, items, counts };
 }
 
-export function TodoPanel({
-  paths,
-  workspaceKey,
-  onClose,
-}: {
-  paths: readonly string[];
-  workspaceKey: string | null;
-  onClose?: () => void;
-}) {
+export function TodoPanel({ paths, workspaceKey }: { paths: readonly string[]; workspaceKey: string | null }) {
   const [selectedPath, setSelectedPath] = useState<string | null>(paths[0] ?? null);
-  const activePath = selectedPath && paths.includes(selectedPath) ? selectedPath : paths[0] ?? null;
+  const path = selectedPath && paths.includes(selectedPath) ? selectedPath : paths[0] ?? null;
+  const query = useTodoFile(path, workspaceKey);
+  const [chosen, setChosen] = useState<{ path: string | null; filter: TodoStatus | null }>({ path, filter: null });
+  // Drop the filter with the file, and once live edits leave no item with that status.
+  const filter = chosen.path === path && chosen.filter && query.counts[chosen.filter] > 0 ? chosen.filter : null;
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    claimFocus(scrollerRef.current);
+  }, []);
 
   return (
-    <aside
-      id="todo-panel"
-      className="flex size-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
-      aria-label="Todo"
-    >
-      <header
-        data-panel-header=""
-        className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-sidebar px-3"
-      >
-        <h2 className="truncate text-sm font-semibold">Todo</h2>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close Todo panel"
-            onClick={onClose}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
-      {paths.length > 1 ? (
-        <div className="flex shrink-0 overflow-x-auto px-4 pt-3">
-          <Tabs value={activePath ?? undefined} onValueChange={setSelectedPath}>
-            <TabsList aria-label="TODO files">
-              {paths.map((path) => (
-                <TabsTrigger key={path} value={path}>
-                  {path}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
-      ) : null}
-      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-        <div className="flex min-w-0 flex-col gap-3 px-4 py-3">
-          {activePath ? (
-            <TodoFileView key={activePath} path={activePath} workspaceKey={workspaceKey} />
+    <>
+      <PanelWell>
+        <div ref={scrollerRef} tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto outline-none">
+          {path ? (
+            <TodoPage key={path} path={path} query={query} filter={filter} onClearFilter={() => setChosen({ path, filter: null })} />
           ) : (
             <Empty>
               <EmptyHeader>
@@ -416,7 +413,15 @@ export function TodoPanel({
             </Empty>
           )}
         </div>
-      </div>
-    </aside>
+      </PanelWell>
+      <PanelStatus>
+        <TodoFilters counts={query.counts} filter={filter} onChange={(next) => setChosen({ path, filter: next })} />
+        {paths.length > 1 && path ? (
+          <Segmented aria-label="TODO files" value={path} onValueChange={setSelectedPath}>
+            {paths.map((item) => <SegmentedItem key={item} value={item}>{item}</SegmentedItem>)}
+          </Segmented>
+        ) : null}
+      </PanelStatus>
+    </>
   );
 }

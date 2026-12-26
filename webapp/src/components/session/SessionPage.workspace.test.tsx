@@ -1,5 +1,7 @@
 import {
   setupSessionPage,
+  composerFocusMock,
+  findWorkspacePanel,
   sessionTimelineMock,
   getReadout,
   getStatusLine,
@@ -13,6 +15,8 @@ import { useTerminalStore } from "../terminal/terminalStore";
 import {
   fetchSessionDetail,
   fetchSessions,
+  fetchWorkspaceFileChanges,
+  fetchWorkspaceFileDiff,
   fetchWorkspaceFilePreview,
   fetchWorkspaceFileTree,
   refreshWorkspaceFileTree,
@@ -22,6 +26,8 @@ import { createEmptySessionState, getSavedSessionKey, useSessionStore } from "..
 import type { SessionDetailPayload } from "../../types";
 
 describe("SessionPage", () => {
+  // The page loads these on demand, which can take a moment in a busy test run.
+  beforeAll(() => Promise.all([import("../workspace/FilesView"), import("../workspace/ChangesView")]));
   setupSessionPage();
 
   it("shows a Todo shortcut only when the workspace has a TODO.md and opens it", async () => {
@@ -57,25 +63,24 @@ describe("SessionPage", () => {
     await waitFor(() => expect(getReadout(toggle)).toHaveTextContent("1/2"));
     await user.click(toggle);
 
-    const panel = await screen.findByRole("complementary", { name: "Todo" });
+    const panel = await findWorkspacePanel();
     expect(await within(panel).findByText("Next item")).toBeInTheDocument();
     expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("TODO.md");
-    expect(within(statusLine).getByRole("button", { name: "Close Todo" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(within(panel).getByRole("tab", { name: "Todo" })).toHaveAttribute("aria-selected", "true");
+    // The panel has them as tabs now, so the buttons that open it step aside.
+    expect(toggle.closest("[data-slot=status-fold]")).toHaveAttribute("inert");
 
-    // Opening another side panel replaces the Todo panel, like the other tabs.
-    await user.click(within(statusLine).getByRole("button", { name: "Open terminal" }));
-    expect(screen.queryByRole("complementary", { name: "Todo" })).not.toBeInTheDocument();
+    // Another view comes to the front, and the first one stays as it was.
+    await user.click(within(panel).getByRole("tab", { name: "Terminal" }));
+    expect(await within(panel).findByText("Terminal panel")).toBeVisible();
+    expect(within(panel).getByText("Next item")).not.toBeVisible();
 
     await user.keyboard("{Alt>}{Shift>}T{/Shift}{/Alt}");
-    expect(await screen.findByRole("complementary", { name: "Todo" })).toBeInTheDocument();
+    expect(within(panel).getByText("Next item")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Close Todo panel" }));
-    await waitFor(() => {
-      expect(screen.queryByRole("complementary", { name: "Todo" })).not.toBeInTheDocument();
-    });
+    await user.click(within(panel).getByRole("button", { name: "Close panel" }));
+    await waitFor(() => expect(panel).not.toBeInTheDocument());
+    expect(toggle.closest("[data-slot=status-fold]")).not.toHaveAttribute("inert");
   });
 
   it("updates the read-only branch with workspace refreshes and hides it outside Git", async () => {
@@ -127,7 +132,7 @@ describe("SessionPage", () => {
     renderSessionRoute("/sessions/session-1");
 
     const statusLine = getStatusLine();
-    await within(statusLine).findByRole("button", { name: /workspace explorer/i });
+    await within(statusLine).findByRole("button", { name: "Open Files" });
     await waitFor(() => {
       expect(fetchWorkspaceFileTree).toHaveBeenCalled();
     });
@@ -187,13 +192,13 @@ describe("SessionPage", () => {
     vi.mocked(fetchSessionDetail).mockReturnValue(new Promise<SessionDetailPayload>(() => {}));
 
     const { unmount } = renderSessionRoute("/sessions/session-1");
-    await within(getStatusLine()).findByRole("button", { name: "Open terminal" });
+    await within(getStatusLine()).findByRole("button", { name: "Open Terminal" });
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
     expect(screen.queryByText("Untitled session")).not.toBeInTheDocument();
     unmount();
 
     renderSessionRoute("/sessions");
-    await within(getStatusLine()).findByRole("button", { name: "Open terminal" });
+    await within(getStatusLine()).findByRole("button", { name: "Open Terminal" });
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
@@ -217,50 +222,43 @@ describe("SessionPage", () => {
     expect(generated).toHaveAttribute("data-text-transition");
   });
 
-  it("keeps the workspace explorer closed by default and toggles the sidebar", async () => {
+  it("opens the workspace panel with its files, and is closed by default", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
 
-    const toggle = await screen.findByRole("button", { name: "Open workspace explorer" });
+    const toggle = await screen.findByRole("button", { name: "Open Files" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+E");
-    expect(screen.queryByRole("complementary", { name: "Workspace explorer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Workspace panel" })).not.toBeInTheDocument();
 
     await user.click(toggle);
 
-    const fileTreePanel = await screen.findByRole("complementary", { name: "Workspace explorer" }, { timeout: 5000 });
-    expect(fileTreePanel).toBeInTheDocument();
-    const fileTreeHeader = fileTreePanel.querySelector("[data-panel-header]");
-    expect(fileTreeHeader).not.toBeNull();
-    expect(within(fileTreeHeader as HTMLElement).getByRole("searchbox", { name: "Search files" })).toBeInTheDocument();
-    const srcFolder = await screen.findByRole("button", { name: "src" });
-    const readmeFile = await screen.findByRole("button", { name: "README.md" });
+    const panel = await findWorkspacePanel();
+    // Ready to type a file name.
+    await waitFor(() => expect(within(panel).getByRole("combobox", { name: "Search files" })).toHaveFocus());
+    const srcFolder = await within(panel).findByRole("button", { name: "src" });
+    const readmeFile = within(panel).getByRole("button", { name: "README.md" });
     expect(srcFolder.querySelector('img[data-icon-name="folder-src"]')).toBeInTheDocument();
     expect(readmeFile.querySelector('img[data-icon-name="readme"]')).toBeInTheDocument();
-    expect(
-      screen.queryByRole("separator", { name: "Resize file tree and preview" }),
-    ).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "File preview" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close workspace explorer" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    // Without git there are no changes to look at.
+    expect(within(panel).queryByRole("tab", { name: "Changes" })).not.toBeInTheDocument();
   });
 
   it.each([
-    ["workspace explorer", "/sessions"],
-    ["background tasks", "/sessions/session-1"],
-    ["terminal", "/sessions"],
-  ])("keeps the chat filling its panel when toggling %s", async (panel, route) => {
+    ["Files", "/sessions"],
+    ["Tasks", "/sessions/session-1"],
+    ["Terminal", "/sessions"],
+  ])("keeps the chat filling its panel when toggling %s", async (view, route) => {
     const user = userEvent.setup();
     renderSessionRoute(route);
 
-    await screen.findByRole("button", { name: `Open ${panel}` });
+    await screen.findByRole("button", { name: `Open ${view}` });
     // Toggling must not remount the chat: the composer would lose its draft.
     const composerNode = screen.getByText("Composer input enabled true");
 
     for (let cycle = 0; cycle < 2; cycle += 1) {
-      await user.click(await screen.findByRole("button", { name: `Open ${panel}` }));
+      await user.click(await screen.findByRole("button", { name: `Open ${view}` }));
       expect(screen.getByTestId("session-files")).toBeInTheDocument();
       expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
 
@@ -269,79 +267,116 @@ describe("SessionPage", () => {
       const chatPanel = screen.getByTestId("session-main").firstElementChild;
       expect(chatPanel).toHaveClass("flex", "min-h-0", "flex-col");
       expect(chatPanel?.firstElementChild).toHaveClass("flex-1", "min-h-0", "flex-col");
-      expect(screen.getByText("Composer input enabled true")).toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: `Close ${panel}` }));
-      expect(screen.queryByTestId("session-files")).not.toBeInTheDocument();
+      composerFocusMock.mockClear();
+      await user.click(screen.getByRole("button", { name: "Close panel" }));
+      await waitFor(() => expect(screen.queryByTestId("session-files")).not.toBeInTheDocument());
       expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
+      expect(composerFocusMock).toHaveBeenCalled();
     }
   });
 
-  it("handles repeated external terminal requests after switching panels", async () => {
+  it("handles repeated external terminal requests after switching views", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
-    await screen.findByRole("button", { name: "Open terminal" });
+    await screen.findByRole("button", { name: "Open Terminal" });
     for (let request = 0; request < 2; request++) {
       act(() => useTerminalStore.getState().setOpen(true));
-      expect(await screen.findByText("Terminal panel")).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Open background tasks" }));
-      expect(screen.queryByText("Terminal panel")).not.toBeInTheDocument();
+      expect(await screen.findByText("Terminal panel")).toBeVisible();
+      await user.click(screen.getByRole("tab", { name: "Tasks" }));
+      // Out of sight, but still connected.
+      expect(screen.getByText("Terminal panel")).not.toBeVisible();
       expect(useTerminalStore.getState().open).toBe(false);
     }
   });
 
-  it("keeps the right panel through exit and cancels cleanup on reopen", async () => {
+  it("keeps the panel through its exit and cancels the cleanup when it opens again", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
-    await user.click(await screen.findByRole("button", { name: "Open background tasks" }));
-    const panel = screen.getByTestId("session-files");
+    await user.click(await screen.findByRole("button", { name: "Open Tasks" }));
+    const column = screen.getByTestId("session-files");
     let finish!: () => void;
     const finished = new Promise<void>(resolve => { finish = resolve; });
-    Object.defineProperty(panel, "getAnimations", { value: () => [{ finished }] });
+    Object.defineProperty(column, "getAnimations", { value: () => [{ finished }] });
 
-    await user.click(screen.getByRole("button", { name: "Close background tasks" }));
-    expect(panel).toBeInTheDocument();
-    expect(panel).toHaveAttribute("inert");
-    expect(panel.parentElement).toHaveAttribute("data-session-split", "closed");
+    await user.click(screen.getByRole("button", { name: "Close panel" }));
+    expect(column).toBeInTheDocument();
+    expect(column).toHaveAttribute("inert");
+    expect(column.parentElement).toHaveAttribute("data-session-split", "closed");
 
-    await user.click(screen.getByRole("button", { name: "Open terminal" }));
+    await user.click(screen.getByRole("button", { name: "Open Terminal" }));
     await act(async () => {
       finish();
       await finished;
     });
-    expect(panel).toBeInTheDocument();
-    expect(panel).not.toHaveAttribute("inert");
-    expect(panel.parentElement).toHaveAttribute("data-session-split", "open");
+    expect(column).toBeInTheDocument();
+    expect(column).not.toHaveAttribute("inert");
+    expect(column.parentElement).toHaveAttribute("data-session-split", "open");
   });
 
-  it("expands and restores the background tasks panel without remounting the chat", async () => {
+  it("covers the window in full mode, and Escape goes back one step at a time", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
-
-    await user.click(await screen.findByRole("button", { name: "Open background tasks" }));
+    await user.click(await screen.findByRole("button", { name: "Open Tasks" }));
     const composerNode = screen.getByText("Composer input enabled true");
+    const panel = await findWorkspacePanel();
+    const chat = screen.getByTestId("session-main");
+    expect(panel).toHaveAttribute("data-workspace-panel", "beside");
 
-    const expand = await screen.findByRole("button", { name: "Expand background tasks panel" });
-    expect(expand).toHaveAttribute("aria-pressed", "false");
-    await user.click(expand);
-    const restore = await screen.findByRole("button", { name: "Restore background tasks panel size" });
-    expect(restore).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(panel).getByRole("button", { name: "Full mode" }));
+    expect(panel).toHaveAttribute("data-workspace-panel", "full");
+    expect(chat).toHaveAttribute("inert");
+    expect(within(panel).getByRole("button", { name: "Leave full mode" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.keyboard("{Escape}");
+    expect(panel).toHaveAttribute("data-workspace-panel", "beside");
+    expect(chat).not.toHaveAttribute("inert");
+    await user.keyboard("f");
+    expect(panel).toHaveAttribute("data-workspace-panel", "full");
+    // The button is gone afterwards, so the focus moves on.
+    await user.click(within(panel).getByRole("button", { name: "Leave full mode" }));
+    expect(panel).toHaveAttribute("data-workspace-panel", "beside");
+
+    await user.keyboard("f");
+    composerFocusMock.mockClear();
+    await user.click(within(panel).getByRole("button", { name: "Back to chat" }));
+    expect(panel).toHaveAttribute("data-workspace-panel", "beside");
+    expect(composerFocusMock).toHaveBeenCalledOnce();
+
+    act(() => panel.focus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(panel).not.toBeInTheDocument());
     expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
 
-    await user.click(restore);
-    expect(
-      await screen.findByRole("button", { name: "Expand background tasks panel" }),
-    ).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
+    // The next opening starts next to the chat again.
+    await user.click(screen.getByRole("button", { name: "Open Tasks" }));
+    expect(await findWorkspacePanel()).toHaveAttribute("data-workspace-panel", "beside");
+  });
 
-    // Closing drops the expansion: reopening starts at the default size.
-    await user.click(screen.getByRole("button", { name: "Expand background tasks panel" }));
-    await user.click(screen.getByRole("button", { name: "Close background tasks" }));
-    await user.click(screen.getByRole("button", { name: "Open background tasks" }));
-    expect(
-      await screen.findByRole("button", { name: "Expand background tasks panel" }),
-    ).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("Composer input enabled true")).toBe(composerNode);
+  it("opens in full mode with Alt+Shift+F, and leaves it with the same keys", async () => {
+    renderSessionRoute("/sessions/session-1");
+    await screen.findByRole("button", { name: "Open Files" });
+    const keys = { key: "f", code: "KeyF", altKey: true, shiftKey: true };
+    dispatchWindowKeydown(keys);
+    const panel = await findWorkspacePanel();
+    expect(panel).toHaveAttribute("data-workspace-panel", "full");
+    expect(within(panel).getByRole("tab", { name: "Files" })).toHaveAttribute("aria-selected", "true");
+    dispatchWindowKeydown(keys);
+    await waitFor(() => expect(panel).toHaveAttribute("data-workspace-panel", "beside"));
+  });
+
+  it("tells in full mode that the agent has a question", async () => {
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions/session-1");
+    await screen.findByRole("heading", { level: 1, name: "Planning session" });
+    act(() => useSessionStore.setState(({ sessionsByKey }) => ({
+      sessionsByKey: Object.fromEntries(Object.entries(sessionsByKey).map(([key, session]) => [
+        key, { ...session, pendingUserQuestions: { prompt_id: "prompt-1", questions: [] } },
+      ])),
+    })));
+    await user.click(await screen.findByRole("button", { name: "Open Tasks" }));
+    await user.click(await screen.findByRole("button", { name: "Full mode" }));
+    expect(screen.getByRole("button", { name: "Back to chat: the agent has a question" })).toBeInTheDocument();
   });
 
   it.each([
@@ -379,18 +414,18 @@ describe("SessionPage", () => {
       }));
       renderSessionRoute("/sessions/session-1");
 
-      const toggle = await screen.findByRole("button", { name: "Open background tasks" });
+      const toggle = await screen.findByRole("button", { name: "Open Tasks" });
       expect(getReadout(toggle)?.textContent ?? null).toBe(count);
     },
   );
 
-  it("polls the file tree slowly while the workspace explorer is closed", async () => {
+  it("polls the file tree slowly while no files are on screen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       renderSessionRoute("/sessions/session-1");
       // Flush the initial query notifications and hydration before measuring polling.
       await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-      await screen.findByRole("button", { name: "Open workspace explorer" });
+      await screen.findByRole("button", { name: "Open Files" });
       await waitFor(() => expect(fetchWorkspaceFileTree).toHaveBeenCalledTimes(1));
 
       await act(async () => {
@@ -407,14 +442,14 @@ describe("SessionPage", () => {
     }
   });
 
-  it("polls the file tree once per interval while the workspace explorer is open", async () => {
+  it("polls the file tree once per interval while files are on screen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       renderSessionRoute("/sessions/session-1");
       // Flush the initial query notifications and hydration before measuring polling.
       await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-      await user.click(await screen.findByRole("button", { name: "Open workspace explorer" }));
+      await user.click(await screen.findByRole("button", { name: "Open Files" }));
       await screen.findByRole("button", { name: "src" });
       const callsAfterOpen = vi.mocked(fetchWorkspaceFileTree).mock.calls.length;
       expect(callsAfterOpen).toBe(1);
@@ -432,7 +467,7 @@ describe("SessionPage", () => {
     }
   });
 
-  it("counts changed files in the status line and opens the diff of one", async () => {
+  it("counts changed files in the status line and opens them all", async () => {
     const user = userEvent.setup();
     vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
       items: [
@@ -449,79 +484,64 @@ describe("SessionPage", () => {
       error: null,
       git_repository: true,
     });
+    vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue([
+      { path: "src/app.ts", status: "M", version: "1", additions: 1, deletions: 1 },
+    ]);
+    vi.mocked(fetchWorkspaceFileDiff).mockResolvedValue({
+      path: "src/app.ts", complete: true, error: null,
+      diff: "diff --git a/src/app.ts b/src/app.ts\n@@ -1,1 +1,1 @@\n-const old = 1;\n+const fresh = 1;\n",
+    });
     renderSessionRoute("/sessions/session-1");
 
-    const changes = await screen.findByRole("button", { name: "Workspace changes (1)" });
+    const changes = await screen.findByRole("button", { name: "1 changed file" });
     expect(changes).toHaveTextContent("±1");
     await user.hover(changes);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("1 changed file");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Review 1 changed file");
 
     await user.click(changes);
-    await user.click(await screen.findByRole("button", { name: "Modified src/app.ts" }));
-    expect(await screen.findByRole("region", { name: "File preview" })).toBeInTheDocument();
-    expect(
-      await screen.findByRole("button", { name: "Show changed files only (1 changed)" }),
-    ).toBeInTheDocument();
+    const section = await screen.findByRole("region", { name: "src/app.ts" });
+    expect(await within(section).findByRole("group", { name: "Change at line 1: 1 added, 1 removed" })).toHaveTextContent("const fresh = 1;");
+    expect(changes).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(changes);
+    await waitFor(() => expect(section).not.toBeInTheDocument());
   });
 
   it("leaves the change count out without changed files", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
 
-    const toggle = await screen.findByRole("button", { name: "Open workspace explorer" });
+    const toggle = await screen.findByRole("button", { name: "Open Files" });
     await waitFor(() => {
       expect(fetchWorkspaceFileTree).toHaveBeenCalled();
     });
-    expect(screen.queryByRole("button", { name: /Workspace changes/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /changed file/ })).not.toBeInTheDocument();
 
     await user.hover(toggle);
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Workspace files");
   });
 
-  it("toggles the workspace explorer with Alt+Shift+E", async () => {
+  it("toggles the files with Alt+Shift+E", async () => {
     renderSessionRoute("/sessions/session-1");
+    await screen.findByRole("button", { name: "Open Files" });
+    const keys = { key: "e", code: "KeyE", altKey: true, shiftKey: true };
 
-    expect(await screen.findByRole("button", { name: "Open workspace explorer" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    const first = dispatchWindowKeydown(keys);
+    expect(first.event.defaultPrevented).toBe(true);
+    expect(first.dispatchResult).toBe(false);
+    const panel = await findWorkspacePanel();
 
-    const firstShortcut = dispatchWindowKeydown({
-      key: "e",
-      code: "KeyE",
-      altKey: true,
-      shiftKey: true,
-    });
-
-    expect(firstShortcut.event.defaultPrevented).toBe(true);
-    expect(firstShortcut.dispatchResult).toBe(false);
-    expect(await screen.findByRole("complementary", { name: "Workspace explorer" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close workspace explorer" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-
-    const secondShortcut = dispatchWindowKeydown({
-      key: "e",
-      code: "KeyE",
-      altKey: true,
-      shiftKey: true,
-    });
-
-    expect(secondShortcut.event.defaultPrevented).toBe(true);
-    expect(secondShortcut.dispatchResult).toBe(false);
-    expect(await screen.findByRole("button", { name: "Open workspace explorer" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    expect(screen.queryByRole("complementary", { name: "Workspace explorer" })).not.toBeInTheDocument();
+    const second = dispatchWindowKeydown(keys);
+    expect(second.event.defaultPrevented).toBe(true);
+    expect(second.dispatchResult).toBe(false);
+    await waitFor(() => expect(panel).not.toBeInTheDocument());
   });
 
   it("previews files from the auto-refreshing file tree", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
 
-    await user.click(await screen.findByRole("button", { name: "Open workspace explorer" }));
+    await user.click(await screen.findByRole("button", { name: "Open Files" }));
 
     expect(screen.queryByRole("button", { name: "Refresh file tree" })).not.toBeInTheDocument();
     const srcFolder = await screen.findByRole("button", { name: "src" });
@@ -537,7 +557,7 @@ describe("SessionPage", () => {
     await waitFor(() => {
       expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("src/app.ts");
     });
-    expect(await screen.findByText("src/app.ts")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Show src/app.ts in the file tree" })).toBeInTheDocument();
   });
 
   it("reveals workspace files from saved assistant links without navigating", async () => {
@@ -587,37 +607,36 @@ describe("SessionPage", () => {
     const webLink = screen.getByRole("link", { name: "https://markdown.new/" });
     expect(webLink).toHaveAttribute("target", "_blank");
     expect(fireEvent.click(webLink)).toBe(true);
-    expect(screen.queryByRole("complementary", { name: "Workspace explorer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Workspace panel" })).not.toBeInTheDocument();
     expect(fireEvent.click(link)).toBe(false);
-    const explorer = await screen.findByRole("complementary", { name: "Workspace explorer" }, { timeout: 5000 });
-    const preview = within(explorer).getByRole("region", { name: "File preview" });
+    const panel = await findWorkspacePanel();
+    const preview = await within(panel).findByRole("region", { name: "File preview" });
     expect(await within(preview).findByRole("heading", { name: "Pilot criteria overview" })).toBeInTheDocument();
     expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith(path);
-    const selectedRow = await within(explorer).findByRole("button", { name: "04_commercial_assessment.md" });
+    // The file gets all the room, and the keys of the page work right away.
+    expect(panel.querySelector("[data-slot=panel-split]")).toHaveAttribute("data-nav", "closed");
+    expect(panel.querySelector(`[data-document-path="${path}"]`)).toHaveFocus();
+
+    await user.keyboard("e");
+    expect(panel.querySelector("[data-slot=panel-split]")).toHaveAttribute("data-nav", "open");
+    const selectedRow = await within(panel).findByRole("button", { name: "04_commercial_assessment.md" });
     expect(selectedRow).toHaveAttribute("data-selected", "true");
 
-    await user.click(within(preview).getByRole("button", { name: "Close file preview" }));
-    const search = within(explorer).getByRole("searchbox", { name: "Search files" });
-    await user.type(search, "no-match");
+    await user.click(screen.getByRole("link", { name: "Screenshot" }));
+    const image = await within(panel).findByRole("img", { name: "images/my shot.PNG" });
+    expect(image).toHaveAttribute("src", "/api/files/media?path=images%2Fmy+shot.PNG");
+    await user.click(within(panel).getByRole("button", { name: "Actual size" }));
+    expect(within(panel).getByRole("button", { name: "Fit to panel" })).toBeInTheDocument();
+    expect(fetchWorkspaceFilePreview).not.toHaveBeenCalledWith("images/my shot.PNG");
+
     const absoluteLink = screen.getByRole("link", { name: "Full link" });
     act(() => absoluteLink.focus());
     await user.keyboard("{Enter}");
-    expect(search).toHaveValue("");
-    expect(within(explorer).getByRole("region", { name: "File preview" })).toHaveTextContent(path);
-    expect(within(explorer).getByRole("button", { name: "04_commercial_assessment.md" })).toHaveAttribute("data-selected", "true");
-
-    await user.click(screen.getByRole("link", { name: "Screenshot" }));
-    const image = await within(explorer).findByRole("img", { name: "images/my shot.PNG" });
-    expect(image).toHaveAttribute("src", "/api/files/media?path=images%2Fmy+shot.PNG");
-    await user.click(within(explorer).getByRole("button", { name: "Actual size" }));
-    expect(within(explorer).getByRole("button", { name: "Fit to panel" })).toBeInTheDocument();
-    expect(fetchWorkspaceFilePreview).not.toHaveBeenCalledWith("images/my shot.PNG");
+    expect(await within(panel).findByRole("heading", { name: "Pilot criteria overview" })).toBeInTheDocument();
   });
 
   it("jumps to the linked line and shows markdown source until a tree pick", async () => {
     const user = userEvent.setup();
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
     const { TimelineEntry } = await import("./TimelineEntry");
     sessionTimelineMock.mockImplementation(({ items }) =>
       items.map((item) => item.kind === "message" ? <TimelineEntry key={item.itemId} item={item} /> : null),
@@ -660,19 +679,18 @@ describe("SessionPage", () => {
     renderSessionRoute("/sessions/session-1");
 
     expect(fireEvent.click(await screen.findByRole("link", { name: "scope" }))).toBe(false);
-    const explorer = await screen.findByRole("complementary", { name: "Workspace explorer" }, { timeout: 5000 });
-    const preview = within(explorer).getByRole("region", { name: "File preview" });
-    await waitFor(() => expect(preview.querySelectorAll("[data-line-highlight]")).toHaveLength(2));
-    expect(preview).toHaveTextContent(`${path}:2-3`);
-    expect([...preview.querySelectorAll("[data-line-highlight]")].map((line) => line.textContent))
+    const panel = await findWorkspacePanel();
+    const preview = await within(panel).findByRole("region", { name: "File preview" });
+    await waitFor(() => expect(preview.querySelectorAll("[data-target]")).toHaveLength(2));
+    expect(preview).toHaveTextContent("plan.md:2-3");
+    expect([...preview.querySelectorAll("[data-target]")].map((line) => line.textContent))
       .toEqual(["Scope line", "More scope"]);
-    // The tree also scrolls its selected row, independently of the preview.
-    expect(scrollIntoView.mock.contexts).toContain(preview.querySelector("[data-line-highlight]"));
     expect(within(preview).queryByRole("heading", { name: "Plan" })).not.toBeInTheDocument();
 
-    await user.click(await within(explorer).findByRole("button", { name: "plan.md" }));
-    expect(await within(preview).findByRole("heading", { name: "Plan" })).toBeInTheDocument();
-    expect(preview.querySelector("[data-line-highlight]")).toBeNull();
+    await user.keyboard("e");
+    await user.click(await within(panel).findByRole("button", { name: "plan.md" }));
+    expect(await within(panel).findByRole("heading", { name: "Plan" })).toBeInTheDocument();
+    expect(panel.querySelector("[data-target]")).toBeNull();
   });
 
   it("renders markdown file previews as markdown", async () => {
@@ -686,7 +704,7 @@ describe("SessionPage", () => {
     });
     renderSessionRoute("/sessions/session-1");
 
-    await user.click(await screen.findByRole("button", { name: "Open workspace explorer" }));
+    await user.click(await screen.findByRole("button", { name: "Open Files" }));
     await user.click(await screen.findByRole("button", { name: "README.md" }));
 
     await waitFor(() => {
@@ -726,7 +744,7 @@ describe("SessionPage", () => {
       });
     renderSessionRoute("/sessions/session-1");
 
-    await user.click(await screen.findByRole("button", { name: "Open workspace explorer" }));
+    await user.click(await screen.findByRole("button", { name: "Open Files" }));
     expect(await screen.findByLabelText("Loading files")).toBeInTheDocument();
 
     await waitFor(() => {
@@ -739,7 +757,7 @@ describe("SessionPage", () => {
     const user = userEvent.setup();
     const { queryClient } = renderSessionRoute("/sessions/session-1");
 
-    await user.click(await screen.findByRole("button", { name: "Open workspace explorer" }));
+    await user.click(await screen.findByRole("button", { name: "Open Files" }));
     vi.mocked(refreshWorkspaceFileTree).mockClear();
 
     act(() => {

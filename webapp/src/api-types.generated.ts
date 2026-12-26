@@ -463,7 +463,11 @@ export type WelcomeSseEventModel = { seq: number; created_at: string; type: "wel
 
 export type WelcomeSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; interactive: boolean; model?: string | null; reasoning_effort?: string | null; single_turn_hint?: string | null };
 
-export type WorkspaceFileDiffResponse = { path: string; diff?: string | null; error?: "not_git_repository" | "not_found" | "binary" | "outside_workspace" | "git_failed" | null };
+export type WorkspaceFileChangeModel = { path: string; status: "M" | "A" | "D" | "R" | "U" | "?"; version: string; old_path?: string | null; additions?: number | null; deletions?: number | null };
+
+export type WorkspaceFileChangesResponse = { files: WorkspaceFileChangeModel[] };
+
+export type WorkspaceFileDiffResponse = { path: string; diff?: string | null; complete?: boolean; error?: "not_git_repository" | "not_found" | "binary" | "too_large" | "outside_workspace" | "git_failed" | null };
 
 export type WorkspaceFilePreviewResponse = { path: string; content?: string | null; size_bytes?: number | null; truncated?: boolean; error?: "not_found" | "binary" | "too_large" | "outside_workspace" | "read_failed" | null };
 
@@ -542,6 +546,7 @@ export type ApiOperationResponses = {
   "GET /api/dashboard/stats": DashboardStatsResponse;
   "GET /api/events/sessions/{session_id}": unknown;
   "GET /api/events/{stream_id}": unknown;
+  "GET /api/files/changes": WorkspaceFileChangesResponse;
   "GET /api/files/diff": WorkspaceFileDiffResponse;
   "GET /api/files/image": unknown;
   "GET /api/files/media": unknown;
@@ -705,7 +710,7 @@ export type ApiOperationQueryParams = {
   "GET /api/dashboard/stats": { start_date?: string | null; end_date?: string | null; status?: string | null; provider?: string | null; model?: string | null; scope?: string };
   "GET /api/events/sessions/{session_id}": { since?: number; live_session_id?: string | null };
   "GET /api/events/{stream_id}": { since?: number };
-  "GET /api/files/diff": { path: string };
+  "GET /api/files/diff": { path: string; whole_file?: boolean };
   "GET /api/files/image": { path: string };
   "GET /api/files/media": { path: string };
   "GET /api/files/preview": { path: string };

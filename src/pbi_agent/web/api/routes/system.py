@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
@@ -71,6 +72,8 @@ from pbi_agent.web.api.schemas.system import (
     SubmitQuestionResponseRequest,
     ToolCallInterruptRequest,
     UpdateSessionRequest,
+    WorkspaceFileChangeModel,
+    WorkspaceFileChangesResponse,
     WorkspaceFileDiffResponse,
     WorkspaceFilePreviewResponse,
     WorkspaceFileTreeItemModel,
@@ -81,7 +84,11 @@ from pbi_agent.web.api.schemas.system import (
     WorkspaceSwitchRequest,
     WorkspaceSwitchResponse,
 )
-from pbi_agent.web.git_files import workspace_git_diff, workspace_git_status
+from pbi_agent.web.git_files import (
+    workspace_git_changes,
+    workspace_git_diff,
+    workspace_git_status,
+)
 from pbi_agent.web.input_mentions import WorkspaceFileTreePayload, expand_input_mentions
 from pbi_agent.web.session_manager import (
     WebWorkspaceCoordinator,
@@ -834,13 +841,28 @@ def _workspace_file_tree_response(
     )
 
 
+@router.get("/files/changes", response_model=WorkspaceFileChangesResponse)
+def changed_workspace_files(
+    manager: SessionManagerDep,
+) -> WorkspaceFileChangesResponse:
+    return WorkspaceFileChangesResponse(
+        files=[
+            model_from_payload(WorkspaceFileChangeModel, asdict(change))
+            for change in workspace_git_changes(manager.workspace_root)
+        ]
+    )
+
+
 @router.get("/files/diff", response_model=WorkspaceFileDiffResponse)
 def diff_workspace_file(
     manager: SessionManagerDep,
     path: Annotated[str, Query(min_length=1, max_length=4096)],
+    whole_file: bool = False,
 ) -> WorkspaceFileDiffResponse:
-    diff = workspace_git_diff(manager.workspace_root, path)
-    return WorkspaceFileDiffResponse(path=diff.path, diff=diff.diff, error=diff.error)
+    diff = workspace_git_diff(manager.workspace_root, path, whole_file=whole_file)
+    return WorkspaceFileDiffResponse(
+        path=diff.path, diff=diff.diff, complete=diff.complete, error=diff.error
+    )
 
 
 _MEDIA_TYPES = {

@@ -14,6 +14,8 @@ import {
   fetchConfigBootstrap,
   fetchSessionDetail,
   fetchSessions,
+  fetchWorkspaceFileChanges,
+  fetchWorkspaceFileDiff,
   fetchWorkspaceFilePreview,
   fetchWorkspaceFileTree,
   interruptSession,
@@ -29,6 +31,7 @@ import {
 } from "../../api";
 import { useSidebarStore } from "../../hooks/useSidebar";
 import { useSessionStore } from "../../store";
+import { DEFAULT_PREFERENCES, usePanelPreferences } from "../workspace/panelPreferences";
 import type {
   BootstrapPayload,
   ConfigBootstrapPayload,
@@ -57,6 +60,11 @@ vi.mock("../../hooks/useLiveSessionEvents", () => ({
 vi.mock("../terminal/TerminalPanel", () => ({
   TerminalPanel: () => <div>Terminal panel</div>,
 }));
+
+/** The workspace next to the chat, once it is open. */
+export function findWorkspacePanel(): Promise<HTMLElement> {
+  return screen.findByRole("complementary", { name: "Workspace panel" });
+}
 
 vi.mock("./ConnectionBadge", () => ({
   ConnectionBadge: ({ connection }: { connection: string }) => <div>Connection {connection}</div>,
@@ -321,6 +329,8 @@ vi.mock("../../api", async (importOriginal) => {
     fetchSessionDetail: vi.fn(),
     fetchSessions: vi.fn(),
     switchWorkspace: vi.fn(),
+    fetchWorkspaceFileChanges: vi.fn(),
+    fetchWorkspaceFileDiff: vi.fn(),
     fetchWorkspaceFilePreview: vi.fn(),
     fetchWorkspaceFileTree: vi.fn(),
     interruptSession: vi.fn(),
@@ -639,12 +649,32 @@ export function dispatchWindowKeydown(init: KeyboardEventInit) {
 
 export { sessionTimelineMock, composerFocusMock };
 
+/**
+ * Without layout everything sits at the same point, so the resizing library
+ * would take every click for a drag of its divider. Move that out of the way.
+ */
+function moveDividersAside() {
+  const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return this.hasAttribute("data-separator") ? new DOMRect(-1000, -1000, 8, 8) : new DOMRect();
+  });
+  return () => spy.mockRestore();
+}
+
+function resetWorkspacePanel() {
+  usePanelPreferences.setState(DEFAULT_PREFERENCES);
+  vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue([]);
+  vi.mocked(fetchWorkspaceFileDiff).mockResolvedValue({ path: "", diff: null, error: "not_found" });
+}
+
 export function setupSessionPage() {
+  let restoreDividers = () => {};
   beforeEach(() => {
+    restoreDividers = moveDividersAside();
     sessionTimelineMock.mockReset();
     window.localStorage.clear();
     delete document.body.dataset.mockTranscript;
     useSidebarStore.setState({ isOpen: true });
+    resetWorkspacePanel();
     useSessionStore.setState({
       activeSessionKey: null,
       sessionsByKey: {},
@@ -739,6 +769,7 @@ export function setupSessionPage() {
   });
 
   afterEach(() => {
+    restoreDividers();
     vi.clearAllMocks();
     sessionTimelineMock.mockClear();
     composerFocusMock.mockClear();

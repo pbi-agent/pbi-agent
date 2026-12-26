@@ -143,7 +143,7 @@ def test_generated_api_types_include_operation_contracts() -> None:
         '"GET /api/mentions/search": { q?: string; limit?: number; refresh?: boolean }'
         in generated
     )
-    assert '"GET /api/files/diff": { path: string }' in generated
+    assert '"GET /api/files/diff": { path: string; whole_file?: boolean }' in generated
     assert '"GET /api/files/preview": { path: string }' in generated
     assert '"GET /api/files/diff": WorkspaceFileDiffResponse' in generated
     assert '"GET /api/files/tree": WorkspaceFileTreeResponse' in generated

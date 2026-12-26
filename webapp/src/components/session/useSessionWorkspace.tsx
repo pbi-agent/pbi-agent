@@ -14,7 +14,7 @@ import {
 } from "./workspaceFileTreeQueries";
 
 function useRefreshEndedWorkspace(
-  sessionState: SessionRoute["sessionState"], fileTreeOpen: boolean,
+  sessionState: SessionRoute["sessionState"], watching: boolean,
   workspaceFileTreeKey: ReturnType<typeof workspaceFileTreeQueryKey>,
 ) {
   const client = useQueryClient();
@@ -24,7 +24,7 @@ function useRefreshEndedWorkspace(
     if (!liveSessionId || !sessionState?.sessionEnded) return;
     if (refreshedEndedLiveSessionsRef.current.has(liveSessionId)) return;
     refreshedEndedLiveSessionsRef.current.add(liveSessionId);
-    if (fileTreeOpen) {
+    if (watching) {
       void refreshWorkspaceFileTree()
         .then((payload) => {
           client.setQueryData(workspaceFileTreeKey, payload);
@@ -37,7 +37,7 @@ function useRefreshEndedWorkspace(
     void client.invalidateQueries({ queryKey: workspaceFileTreeKey });
   }, [
     client,
-    fileTreeOpen,
+    watching,
     sessionState?.liveSessionId,
     sessionState?.sessionEnded,
     workspaceFileTreeKey,
@@ -63,10 +63,12 @@ function useWorkspaceChanges(items: WorkspaceFileTreePayload["items"] | undefine
 
 export function useSessionWorkspace(
   workspaceRoot: string | undefined, workspaceKey: string | undefined,
-  { fileTreeOpen, setSidePanel }: ReturnType<typeof useSessionPanels>,
+  { view, showFile }: ReturnType<typeof useSessionPanels>,
   sessionState: SessionRoute["sessionState"],
 ) {
   const client = useQueryClient();
+  // These views show what is on disk right now.
+  const watching = view === "files" || view === "changes";
   const workspaceQueryKey = workspaceKey ?? workspaceRoot ?? null;
   const workspaceFileTreeKey = useMemo(
     () => workspaceFileTreeQueryKey(workspaceQueryKey),
@@ -75,8 +77,8 @@ export function useSessionWorkspace(
   const workspaceFileTreeSummaryQuery = useQuery({
     queryKey: workspaceFileTreeKey,
     queryFn: fetchWorkspaceFileTree,
-    // Sole poller for this key; WorkspaceFileTreePanel observes without an interval.
-    refetchInterval: workspaceFileTreeRefetchInterval(fileTreeOpen),
+    // Sole poller for this key; the workspace panel observes without an interval.
+    refetchInterval: workspaceFileTreeRefetchInterval(watching),
     staleTime: WORKSPACE_FILE_TREE_STALE_TIME_MS,
   });
 
@@ -87,11 +89,13 @@ export function useSessionWorkspace(
     const knownFiles = new Set(tree?.items.map((item) => item.path));
     const target = workspaceFileTargetForLink(href, window.location.origin, knownFiles, workspaceRoot);
     if (target === null) return false;
-    setSidePanel({ ...target, mode, workspaceKey: workspaceQueryKey });
+    // An edited file opens among the other changes, unless it was committed since.
+    const changed = mode === "diff" && tree?.items.some((item) => item.path === target.path && item.git_status);
+    showFile({ ...target, mode, workspaceKey: workspaceQueryKey }, changed ? "changes" : "files");
     return true;
-  }, [client, setSidePanel, workspaceFileTreeKey, workspaceQueryKey, workspaceRoot]);
+  }, [client, showFile, workspaceFileTreeKey, workspaceQueryKey, workspaceRoot]);
 
-  useRefreshEndedWorkspace(sessionState, fileTreeOpen, workspaceFileTreeKey);
+  useRefreshEndedWorkspace(sessionState, watching, workspaceFileTreeKey);
   const changes = useWorkspaceChanges(workspaceFileTreeSummaryQuery.data?.items);
   const tree = workspaceFileTreeSummaryQuery.isError ? undefined : workspaceFileTreeSummaryQuery.data;
   const branchIndicator = tree?.git_repository && (tree.git_branch || tree.git_detached_head) ? (

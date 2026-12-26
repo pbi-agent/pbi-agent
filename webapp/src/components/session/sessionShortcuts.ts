@@ -10,3 +10,16 @@ export function altShiftShortcut(key: string): Shortcut {
   const keys = `Alt+Shift+${key}`;
   return { hint: APPLE_PLATFORM ? `⌥⇧${key}` : keys, keys };
 }
+
+/** True for Alt+Shift and a letter, wherever the layout puts special characters. */
+export function matchesAltShift(event: KeyboardEvent, key: string): boolean {
+  const letter = key.toLowerCase();
+  return (
+    (event.key.toLowerCase() === letter || event.code.toLowerCase() === `key${letter}`)
+    && event.altKey
+    && event.shiftKey
+    && !event.repeat
+    && !event.ctrlKey
+    && !event.metaKey
+  );
+}

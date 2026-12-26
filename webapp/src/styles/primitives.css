@@ -265,10 +265,10 @@
 
 
 /* The split library sizes siblings with complementary flex-grow percentages.
-   Match the app sidebar's Tailwind transition, except during manual resizing. */
+   Moves in step with the app sidebar, which closes when the panel opens, except during manual resizing. */
 @media (prefers-reduced-motion: no-preference) {
   [data-session-split]:not(:has(> [data-separator="active"])) > [data-panel] {
-    transition: flex-grow var(--default-transition-duration) var(--default-transition-timing-function);
+    transition: flex-grow 300ms var(--ease-out);
   }
 
   [data-session-split="closed"] > #session-main {
@@ -377,9 +377,24 @@
   opacity: 0;
 }
 
-/* Clip only while moving: focus rings and hover actions reach outside. */
-[data-slot="reveal"]:is([data-phase="opening"], [data-phase="closing"]) > div {
+/* Clip only while moving: focus rings and hover actions reach outside. On the way,
+   the grid row is shorter than the box around it, so the box has to do it. */
+[data-slot="reveal"]:is([data-phase="opening"], [data-phase="closing"]) {
   overflow: clip;
+}
+
+[data-slot="reveal"][data-from="end"]:is([data-phase="opening"], [data-phase="closing"]) {
+  align-content: end;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  > div > * {
+    flex: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
