@@ -329,6 +329,9 @@ vi.mock("../../api", async (importOriginal) => {
     fetchSessionDetail: vi.fn(),
     fetchSessions: vi.fn(),
     switchWorkspace: vi.fn(),
+    fetchGitHistory: vi.fn(() => Promise.resolve({
+      is_repository: true, has_server: false, commits: [], pending: null, undo: null, can_take_back: false, writes_messages: false,
+    })),
     fetchWorkspaceFileChanges: vi.fn(),
     fetchWorkspaceFileDiff: vi.fn(),
     fetchWorkspaceFilePreview: vi.fn(),
@@ -380,6 +383,8 @@ export function makeConfigBootstrap(
     active_profile_id: "analysis",
     stt_provider_id: null,
     prompt_enhancement_profile_id: null,
+    commit_message_profile_id: null,
+    write_commit_messages: true,
     maintenance: { retention_days: 30 },
     computer: { full_screen: true, blocked_apps: ["pbi-agent", "1Password"] },
     user_profile: {

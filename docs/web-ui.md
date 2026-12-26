@@ -73,7 +73,7 @@ The status line under the prompt box shows, from left to right:
 | Item | What it shows and opens |
 | --- | --- |
 | Dot, workspace, branch | The connection, the Git branch, and the workspace while the sidebar is closed. |
-| `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel. |
+| `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
 | Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total items of `TODO.md`. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
 | Model profile | The profile for the next turn, plus **Interactive mode** (`Shift+Tab`) and **Tool history** (`Alt+Shift+H`). |
@@ -86,7 +86,7 @@ tabs, and each keeps its place while you look at another one.
 | View | Opens with | What it shows |
 | --- | --- | --- |
 | Files | `Alt+Shift+E` | All files, and the one you open. |
-| Changes | `Alt+Shift+C` | Every file changed since the last commit, in one scroll. |
+| Changes | `Alt+Shift+C` | Every file changed since the last commit, in one scroll, and the latest commits. |
 | Todo | `Alt+Shift+T` | `TODO.md`, with one cell per item that leads to it. |
 | Tasks | `Alt+Shift+B` | What the agent [runs in the background](#tasks). |
 | Terminal | `Alt+Shift+S` | A shell in the workspace. It stays connected while another tab is in front. |
@@ -110,6 +110,9 @@ current view.
 | `W` | Wrap long lines, or not. |
 | `C` | Comment on the change you are reading. |
 | `V` | Mark the file as viewed and go on to the next one. |
+| `⌘Enter`, `Ctrl+Enter` | Open the commit message in Changes, then commit. |
+| `X` | Leave the file out of the commit, or take it back in. |
+| `Z` | Undo the last commit or discard. |
 | `E` | Show or hide the list of files. |
 | `/` | Type part of a file name to open it. |
 
@@ -138,6 +141,38 @@ only the changes in that folder are listed.
 **Viewed** folds a file and counts it as done. It opens again as soon as the
 file changes. While the agent is still working, new lines light up when they
 arrive, and a button tells which file was just written to.
+
+#### Commits
+
+The line below the changes prepares a commit in any git repository, with or
+without a server. `⌘Enter` (`Ctrl+Enter`) opens the message, and the same keys
+commit. All changed files are included. Press `X` to leave out the file you are
+reading. New files that look like secrets (`.env`, keys) or are larger than 10 MB
+stay out until you add them. What you staged in a terminal stays staged.
+
+A model writes the message when you open it. It gets the changes, your messages
+since the last commit, and how the project writes its messages: lines about
+commits in `AGENTS.md` and `CONTRIBUTING.md`, the commit template, and the latest
+commit titles. Contents of files that look like secrets are not sent. Text you
+type is never replaced. **Settings → Commit messages** selects another model
+profile, or turns this off.
+
+Git runs your hooks and signing as usual. When a hook refuses a commit, its
+output is shown, and **Ask the agent to fix it** puts it into the prompt box.
+After a `commit-msg` hook refused a written message, another one is written once,
+and you decide whether to use it.
+
+`Z` or **Undo** takes back the last commit, or brings back discarded changes, as
+long as nothing was committed on top and the files were not changed since. The
+**More** menu takes back the last commit wherever it was made, unless a server
+has it already, and discards all included files. The arrow in the title of a file
+discards only that file.
+
+The list (`E`) shows the latest commits. Pick one to see what it changed. **Only
+here** marks commits that no server has yet. `Esc` leads back to your changes.
+
+In a folder without a repository, **Start a history** creates one, with a
+`.gitignore` file for common package folders if there is none.
 
 #### Commenting on code
 

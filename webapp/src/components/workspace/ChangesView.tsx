@@ -1,30 +1,37 @@
 import {
-  ArrowDownIcon, ArrowUpIcon, CheckCheckIcon, Columns2Icon, FolderIcon as FolderGlyph, ListIcon, PencilLineIcon, Rows2Icon,
+  ArrowDownIcon, ArrowUpIcon, Columns2Icon, ListIcon, PencilLineIcon, Rows2Icon,
   WrapTextIcon,
 } from "lucide-react";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { SCROLLER_ATTRIBUTE } from "@/lib/nearViewport";
-import type { WorkspaceFileChange } from "../../types";
+import type { GitHistory, WorkspaceFileChange } from "../../types";
 import type { useSessionWorkspace } from "../session/useSessionWorkspace";
 import { OpenWorkspaceFileLinkContext, type WorkspaceFileReveal } from "../session/workspaceFileLinks";
 import { Button } from "../ui/button";
 import { CellMeter } from "../ui/cell-meter";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { StatusLineGroup } from "../ui/status-line";
 import { Tick, TickRail } from "../ui/tick-rail";
 import { ChangeList } from "./ChangeList";
-import { ChangeSection } from "./ChangeSection";
+import { ChangeSections, NoFiles } from "./ChangeSections";
+import { CommitDock } from "./CommitDock";
+import { CommitHeader } from "./CommitHeader";
+import { CommitList } from "./CommitList";
 import { LineCounts } from "./FileParts";
 import { KeysHelp } from "./KeysHelp";
 import { PanelAction, PanelStatus, PanelWell } from "./PanelParts";
 import { PanelSplit } from "./PanelSplit";
+import { StartHistory } from "./StartHistory";
 import { CROWDED_FOLDER, groupByFolder, opensByItself, totals, type ChangeGroup } from "./changeGroups";
 import { claimFocus } from "./claimFocus";
 import { splitPath } from "./fileTree";
 import { plural } from "./labels";
-import { usePanelKeys } from "./panelKeys";
+import { usePanelKeys, type PanelKeyMap } from "./panelKeys";
 import { usePanelPreferences } from "./panelPreferences";
+import { NO, useChangeSource } from "./useChangeSource";
 import { useChangedFiles } from "./useChangedFiles";
+import type { CommitDraft } from "./useCommitDraft";
+import { useCommitting } from "./useCommitting";
+import { useGitWork } from "./useGitWork";
 import { useLatestChange } from "./useLatestChange";
 import { useLineComments } from "./useLineComments";
 import { useNavigator } from "./useNavigator";
@@ -32,21 +39,9 @@ import { useSectionInView } from "./useSectionInView";
 import { useSplit } from "./useSplit";
 import { useStops } from "./useStops";
 
-const CHANGES_KEYS = ["change", "file", "comment", "viewed", "lens", "split", "wrap", "list", "full", "back"] as const;
+const CHANGES_KEYS = ["commit", "leaveOut", "undo", "change", "file", "comment", "viewed", "lens", "split", "wrap", "list", "full", "back"] as const;
 const MIN_TICKS = 2;
 const MAX_TICKS = 60;
-
-function NoChanges() {
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon"><CheckCheckIcon /></EmptyMedia>
-        <EmptyTitle>No changes</EmptyTitle>
-        <EmptyDescription>Files edited since the last commit show up here, also while the agent is still working.</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
-}
 
 /** Folders full of changed files stay closed, and a link into one opens it. */
 function useOpenFolders(groups: ChangeGroup[], revealed: string | null) {
@@ -97,7 +92,7 @@ function FileTicks({ files, current, isViewed, onPick }: {
 function LatestChange({ path, onShow }: { path: string | null; onShow: (path: string) => void }) {
   if (path === null) return null;
   return (
-    <div key={path} className="pointer-events-none absolute inset-x-0 bottom-3 z-3 flex animate-in justify-center fade-in slide-in-from-bottom-2 *:pointer-events-auto">
+    <div key={path} className="pointer-events-none absolute inset-x-0 bottom-full z-3 mb-3 flex animate-in justify-center fade-in slide-in-from-bottom-2 *:pointer-events-auto">
       <Button type="button" variant="secondary" size="pill" onClick={() => onShow(path)}>
         <PencilLineIcon aria-hidden="true" />
         {splitPath(path).name} just changed
@@ -128,6 +123,31 @@ function useStable<Args extends unknown[]>(run: (...args: Args) => void): (...ar
     latest.current = run;
   });
   return useCallback((...args) => latest.current(...args), []);
+}
+
+/** Escape leaves the picked commit or the message before it closes the panel. */
+function stepBackKey(leaveCommit: (() => void) | null, draft: CommitDraft): PanelKeyMap {
+  if (leaveCommit) return { escape: () => leaveCommit() };
+  return draft.open ? { escape: () => draft.setOpen(false) } : {};
+}
+
+/** Shows the whole file, or only its changes again. */
+function toggleLens(scroller: HTMLElement | null, index: number) {
+  const section = scroller?.querySelectorAll<HTMLElement>("[data-file-section]")[index];
+  section?.querySelector<HTMLElement>("[data-lens-toggle]")?.click();
+}
+
+/** What closes takes the focus with it, so the page gets it back. */
+function useFocusAfter(open: boolean, ref: RefObject<HTMLElement | null>) {
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) ref.current?.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [open, ref]);
+}
+
+function linkedChange(reveal: WorkspaceFileReveal | null, workspaceKey: string | null): WorkspaceFileReveal | null {
+  return reveal?.mode === "diff" && reveal.workspaceKey === workspaceKey ? reveal : null;
 }
 
 /** A link names one file: unfold it and go there, as soon as it is listed. */
@@ -163,7 +183,8 @@ function ViewOptions({ step, canSplit, split, toggleSplit, wrap, onToggleWrap }:
   );
 }
 
-function ReviewSummary({ files, isViewed, navOpen, onToggleNav }: Pick<ChangedFiles, "files" | "isViewed"> & {
+function ReviewSummary({ files, isViewed, committed, navOpen, onToggleNav }: Pick<ChangedFiles, "files" | "isViewed"> & {
+  committed: boolean;
   navOpen: boolean;
   onToggleNav: () => void;
 }) {
@@ -175,56 +196,79 @@ function ReviewSummary({ files, isViewed, navOpen, onToggleNav }: Pick<ChangedFi
         <span className="flex items-center gap-2 px-2 tabular-nums">
           <span>{plural(files.length, "file")}</span>
           <LineCounts {...totals(files)} />
-          <span className="ml-1 hidden items-center gap-1.5 @lg/panel:flex">
-            <CellMeter percent={(viewed / files.length) * 100} tone={viewed === files.length ? "success" : "default"} />
-            {viewed} viewed
-          </span>
+          {committed ? null : (
+            <span className="ml-1 hidden items-center gap-1.5 @lg/panel:flex">
+              <CellMeter percent={(viewed / files.length) * 100} tone={viewed === files.length ? "success" : "default"} />
+              {viewed} viewed
+            </span>
+          )}
         </span>
       ) : null}
     </StatusLineGroup>
   );
 }
 
-function CrowdedFolder({ group, open, onToggle }: { group: ChangeGroup; open: boolean; onToggle: (folder: string) => void }) {
+/** Commits, with the files of the picked one. Before the first commit, only files. */
+function ChangesNav({ history, changed, commit, onSelect, children }: {
+  history: GitHistory | undefined;
+  changed: number;
+  commit: string | null;
+  onSelect: (commitId: string | null) => void;
+  children: ReactNode;
+}) {
   return (
-    <button
-      type="button"
-      data-slot="change-note"
-      aria-expanded={open}
-      className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 border-b px-4 text-left text-xs text-muted-foreground outline-none hover:bg-hover/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
-      onClick={() => onToggle(group.folder)}
-    >
-      <FolderGlyph aria-hidden="true" className="size-4 shrink-0" />
-      <span className="truncate">{group.folder}</span>
-      <span className="ml-auto shrink-0">{open ? "Hide" : "Show"} {group.files.length} files</span>
-      <LineCounts {...totals(group.files)} />
-    </button>
+    <div className="size-full overflow-x-hidden overflow-y-auto">
+      {history?.commits.length ? (
+        <CommitList history={history} changed={changed} selected={commit} onSelect={onSelect}>{children}</CommitList>
+      ) : children}
+    </div>
   );
 }
 
-/** Every changed file in one scroll. */
-export function ChangesView({ workspace, reveal }: {
+type ChangesProps = {
   workspace: ReturnType<typeof useSessionWorkspace>;
   reveal: WorkspaceFileReveal | null;
+  sessionId: string | null;
+  sessionTitle: string | null;
+  /** Files may still change under the hands of the agent. */
+  agentActive: boolean;
+  onAskAgent: (text: string) => void;
+};
+
+/** Changed files and commits, or a way to start with them. */
+export function ChangesView(props: ChangesProps) {
+  const git = useGitWork(props.workspace);
+  if (props.workspace.tree?.git_repository === false) return <StartHistory {...git} />;
+  return <Changes {...props} git={git} />;
+}
+
+/** Every changed file in one scroll. */
+function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAskAgent, git }: ChangesProps & {
+  git: ReturnType<typeof useGitWork>;
 }) {
   const { workspaceQueryKey } = workspace;
+  const { history } = git;
   const changes = useChangedFiles(workspace);
-  const { files, version, isViewed, markViewed } = changes;
+  const { version, markViewed } = changes;
+  const source = useChangeSource(changes, history, workspaceQueryKey, reveal);
+  const { commit, commitId, files, isViewed } = source;
+  const { draft, actions } = useCommitting({ git, files: changes.files, workspaceKey: workspaceQueryKey, sessionId, sessionTitle, agentActive });
+  const isOut = commit ? NO : draft.isOut;
   const openLink = useContext(OpenWorkspaceFileLinkContext);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const splitting = useSplit(scrollerRef, files.length > 0);
   const wrap = usePanelPreferences((state) => state.wrap);
   const setPreferences = usePanelPreferences((state) => state.set);
 
-  const target = reveal?.mode === "diff" && reveal.workspaceKey === workspaceQueryKey ? reveal : null;
+  const target = commit ? null : linkedChange(reveal, workspaceQueryKey);
   const groups = useMemo(() => groupByFolder(files), [files]);
   const { openFolders, toggleFolder, shown } = useOpenFolders(groups, target?.path ?? null);
-  const { isOpen, setOpen } = useFolds(changes);
+  const { isOpen, setOpen } = useFolds({ ...changes, isViewed });
   const { current, pass, scrollTo } = useSectionInView(scrollerRef, shown.length);
   const { step, currentElement } = useStops(scrollerRef);
   const comment = useLineComments(scrollerRef);
   const nav = useNavigator({ start: "roomy", empty: false });
-  const news = useLatestChange(files);
+  const news = useLatestChange(changes.files);
   if (news.latest !== null && news.latest === current) news.dismiss();
   const index = Math.max(0, shown.findIndex((file) => file.path === current));
 
@@ -236,6 +280,9 @@ export function ChangesView({ workspace, reveal }: {
     scrollTo(file.path);
     claimFocus(scrollerRef.current);
   });
+  useFocusAfter(draft.open, scrollerRef);
+  useFocusAfter(commit !== null, scrollerRef);
+  useFocusAfter(nav.covering && nav.open, scrollerRef);
 
   const setViewed = useStable((file: WorkspaceFileChange, viewed: boolean) => {
     if (viewed) {
@@ -248,14 +295,27 @@ export function ChangesView({ workspace, reveal }: {
   const showFile = useStable((path: string) => {
     openLink?.(path.split("/").map(encodeURIComponent).join("/"));
   });
+  const leaveOut = useStable(draft.leaveOut);
+  const discard = useStable((file: WorkspaceFileChange) => void actions.discard([file]));
   const stepFile = (direction: 1 | -1) => {
     // Before the first file was reached, the next one is the first.
     const next = shown[current === null ? 0 : index + direction];
     if (next) scrollTo(next.path);
   };
   const toggleWrap = () => setPreferences({ wrap: !wrap });
-
+  const pick = (commitId: string | null) => {
+    nav.picked();
+    source.showCommit(commitId);
+    if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
+  };
+  const leaveCommit = useStable(() => pick(null));
+  const openFile = commit ? undefined : shown[index];
   usePanelKeys({
+    ...stepBackKey(commit ? leaveCommit : null, draft),
+    ...(openFile ? {
+      v: () => setViewed(openFile, !isViewed(openFile)),
+      x: () => draft.leaveOut(openFile, !isOut(openFile)),
+    } : {}),
     j: () => step(1),
     k: () => step(-1),
     c: () => comment(currentElement()),
@@ -264,14 +324,8 @@ export function ChangesView({ workspace, reveal }: {
     e: nav.toggle,
     s: splitting.toggleSplit,
     w: toggleWrap,
-    v: () => {
-      const file = shown[index];
-      if (file) setViewed(file, !isViewed(file));
-    },
-    d: () => {
-      const section = scrollerRef.current?.querySelectorAll<HTMLElement>("[data-file-section]")[index];
-      section?.querySelector<HTMLElement>("[data-lens-toggle]")?.click();
-    },
+    z: () => void actions.undo(),
+    d: () => toggleLens(scrollerRef.current, index),
   });
 
   return (
@@ -280,20 +334,25 @@ export function ChangesView({ workspace, reveal }: {
       open={nav.open}
       covering={nav.covering}
       nav={(
-        <ChangeList
-          groups={groups}
-          current={current}
-          isViewed={isViewed}
-          openFolders={openFolders}
-          onToggleFolder={toggleFolder}
-          onPick={(path) => {
-            nav.picked();
-            scrollTo(path);
-          }}
-        />
+        <ChangesNav history={history} changed={changes.files.length} commit={commitId} onSelect={pick}>
+          <ChangeList
+            groups={groups}
+            current={current}
+            isViewed={isViewed}
+            isOut={isOut}
+            openFolders={openFolders}
+            onToggleFolder={toggleFolder}
+            onPick={(path) => {
+              nav.picked();
+              scrollTo(path);
+            }}
+            onOutChange={commit ? undefined : draft.leaveOut}
+          />
+        </ChangesNav>
       )}
     >
       <PanelWell>
+        {commit ? <CommitHeader commit={commit} hasServer={history?.has_server ?? false} onBack={leaveCommit} /> : null}
         <div
           ref={scrollerRef}
           {...{ [SCROLLER_ATTRIBUTE]: "" }}
@@ -304,45 +363,55 @@ export function ChangesView({ workspace, reveal }: {
           className="min-h-0 flex-1 overflow-auto outline-none"
         >
           <div className="flex min-h-full flex-col">
-            {files.length === 0 ? <NoChanges /> : groups.map((group) => {
-              const crowded = group.files.length > CROWDED_FOLDER;
-              const open = !crowded || openFolders.has(group.folder);
-              return (
-                <div key={group.folder} role="group" aria-label={group.folder || "Workspace folder"}>
-                  {crowded ? <CrowdedFolder group={group} open={open} onToggle={toggleFolder} /> : null}
-                  {open ? group.files.map((file) => (
-                    <ChangeSection
-                      key={file.path}
-                      file={file}
-                      workspaceKey={workspaceQueryKey}
-                      // Only a file that changed is read again.
-                      version={file.version || version}
-                      open={isOpen(file)}
-                      viewed={isViewed(file)}
-                      split={splitting.split}
-                      current={file.path === current}
-                      scrollerRef={scrollerRef}
-                      onOpenChange={setOpen}
-                      onViewedChange={setViewed}
-                      onShowFile={showFile}
-                    />
-                  )) : null}
-                </div>
-              );
-            })}
+            {files.length === 0 ? <NoFiles commit={commit !== null} loading={source.loading} error={source.error} /> : (
+              <ChangeSections
+                groups={groups}
+                openFolders={openFolders}
+                onToggleFolder={toggleFolder}
+                workspaceKey={workspaceQueryKey}
+                version={version}
+                commit={commitId}
+                split={splitting.split}
+                current={current}
+                scrollerRef={scrollerRef}
+                isOut={isOut}
+                isOpen={isOpen}
+                isViewed={isViewed}
+                onOpenChange={setOpen}
+                onViewedChange={setViewed}
+                onShowFile={showFile}
+                onOutChange={leaveOut}
+                onDiscard={discard}
+              />
+            )}
           </div>
         </div>
         <FileTicks files={shown} current={current} isViewed={isViewed} onPick={scrollTo} />
-        <LatestChange
-          path={news.latest}
-          onShow={(path) => {
-            news.dismiss();
-            scrollTo(path);
-          }}
-        />
+        {commit ? null : (
+          <div className="relative shrink-0">
+            <LatestChange
+              path={news.latest}
+              onShow={(path) => {
+                news.dismiss();
+                scrollTo(path);
+              }}
+            />
+            <CommitDock
+              draft={draft}
+              actions={actions}
+              history={history}
+              total={changes.files.length}
+              paused={agentActive}
+              onShowCommits={() => {
+                if (!nav.open) nav.toggle();
+              }}
+              onAskAgent={onAskAgent}
+            />
+          </div>
+        )}
       </PanelWell>
       <PanelStatus>
-        <ReviewSummary files={files} isViewed={isViewed} navOpen={nav.open} onToggleNav={nav.toggle} />
+        <ReviewSummary files={files} isViewed={isViewed} committed={commit !== null} navOpen={nav.open} onToggleNav={nav.toggle} />
         {files.length ? (
           <ViewOptions step={step} {...splitting} wrap={wrap} onToggleWrap={toggleWrap} />
         ) : null}

@@ -25,6 +25,7 @@ from pbi_agent.web.api import (
     channels_router,
     config_router,
     events_router,
+    git_router,
     hooks_router,
     provider_auth_router,
     stt_router,
@@ -135,6 +136,7 @@ def create_app(
         return FileResponse(LOGO_PATH, media_type="image/jpeg")
 
     app.include_router(system_router)
+    app.include_router(git_router)
     app.include_router(config_router)
     app.include_router(channels_router)
     app.include_router(provider_auth_router)

@@ -17,3 +17,28 @@
 - [x] First opening shows its content at once instead of a 0.3 s placeholder; measured in the built app.
 - [x] Read the whole change once more and rerun the checks. Fixed: changes in a subfolder workspace, lost quick jumps, inexact long jumps, reloading every diff on each write, side by side on narrow panels.
 - [x] Verify the built app in a scratch server before the commit, with one live agent turn. Fixed: unwrapped lines scrolled sideways, color of linked lines in the diff, letters lost right after `/`.
+
+## Git workflow design
+
+- [x] Map the existing git support and how git is used in this repository; numbers in the design.
+- [x] Try the needed git operations in a throwaway repository; time a restore point on a clone.
+- [x] Design the git workflow: the line, the dock, branches, conflicts, server and phases.
+- [x] Clickable prototype; every path driven in headless Chrome at 1440, 663 and 390 px, dark, light, Prism and reduced motion.
+- [x] Make the design generic: steps follow from the repository, project commands take over steps, two settings.
+- [x] Prototype with eight kinds of repository; every setup driven in headless Chrome.
+- [x] Approve the design, then build step 1 (commit and undo).
+
+## Git step 1: commit and undo
+
+- [x] Read the server, panel, settings and one-shot model code it plugs into.
+- [x] Server: history, commit of chosen files, take back, discard, undo, start a repository; tests pass.
+- [x] Server: same-origin check for routes that write; tests pass.
+- [x] Server: commit message from changes, chat and project style; tests pass.
+- [x] Setting: model for commit messages, or none; tests pass.
+- [x] Changes tab: commit box with message, leave files out, undo; tests pass.
+- [x] Changes tab: latest commits and their changes; tests pass.
+- [x] Changes tab in a folder without git; tests pass.
+- [x] Docs, design status and memory updated; docs build passes.
+- [x] All web and Python checks, quality gates and the bundle build pass.
+- [x] Live check in a scratch workspace with real messages. Fixed: `Esc` did nothing after picking a commit in a narrow panel.
+- [x] Verify before the commit: refusing hook, handover to the agent, take back. Fixed: `⌘Enter` was ignored until the history had loaded.

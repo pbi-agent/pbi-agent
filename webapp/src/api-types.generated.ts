@@ -83,13 +83,17 @@ export type CommandListResponse = { commands: CommandViewModel[]; config_revisio
 
 export type CommandViewModel = { id: string; name: string; slash_alias: string; description: string; instructions: string; path: string; model_profile_id: string | null; allowed_tools: string[] | null; skills: string[] | null; sub_agents: string[] | null };
 
+export type CommitMessageConfigRequest = { write_commit_messages?: boolean; commit_message_profile_id?: string | null };
+
+export type CommitMessageConfigResponse = { write_commit_messages: boolean; commit_message_profile_id: string | null; config_revision: string };
+
 export type ComputerConfigModel = { full_screen: boolean; blocked_apps: string[] };
 
 export type ComputerConfigResponse = { computer: ComputerConfigModel; config_revision: string };
 
 export type ComputerStatusModel = { supported: boolean; missing_permissions?: string[]; host_app?: string };
 
-export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
+export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; commit_message_profile_id: string | null; write_commit_messages: boolean; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
@@ -122,6 +126,24 @@ export type ForkSessionRequest = { message_id: string };
 export type FormField = { presentation?: "auto" | "table" | "cards" | null; before_label?: string | null; after_label?: string | null; items?: ChangeItem[] | null; steps?: StepItem[] | null; id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "changes" | "preview" | "steps" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; descriptions?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; good_trend?: "up" | "down" | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
 
 export type FormResponse = { status: "submitted" | "cancelled"; values?: Record<string, string | boolean | number | string[]> };
+
+export type GitActionResponse = { error?: GitErrorModel | null; message?: string | null };
+
+export type GitCommitModel = { id: string; title: string; author: string; date: string; local: boolean };
+
+export type GitCommitRequest = { paths: string[]; message: string };
+
+export type GitDiscardRequest = { paths: string[] };
+
+export type GitErrorModel = { message: string; output?: string; hook?: string | null };
+
+export type GitHistoryResponse = { is_repository: boolean; has_server: boolean; commits: GitCommitModel[]; pending: string | null; undo: GitUndoModel | null; can_take_back: boolean; writes_messages: boolean };
+
+export type GitMessageRequest = { paths: string[]; session_id?: string | null; feedback?: string };
+
+export type GitMessageResponse = { text: string; session?: SessionRecordModel | null };
+
+export type GitUndoModel = { kind: "commit" | "take_back" | "discard"; title: string; message: string };
 
 export type HTTPValidationError = { detail?: ValidationError[] };
 
@@ -463,7 +485,7 @@ export type WelcomeSseEventModel = { seq: number; created_at: string; type: "wel
 
 export type WelcomeSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; interactive: boolean; model?: string | null; reasoning_effort?: string | null; single_turn_hint?: string | null };
 
-export type WorkspaceFileChangeModel = { path: string; status: "M" | "A" | "D" | "R" | "U" | "?"; version: string; old_path?: string | null; additions?: number | null; deletions?: number | null };
+export type WorkspaceFileChangeModel = { path: string; status: "M" | "A" | "D" | "R" | "U" | "?"; version: string; old_path?: string | null; additions?: number | null; deletions?: number | null; caution?: "secret" | "large" | null };
 
 export type WorkspaceFileChangesResponse = { files: WorkspaceFileChangeModel[] };
 
@@ -517,6 +539,7 @@ export type ApiOperationResponses = {
   "GET /api/config/commands": CommandListResponse;
   "POST /api/config/commands/candidates": CommandCandidatesResponse;
   "POST /api/config/commands/install": CommandInstallResponse;
+  "PUT /api/config/commit-messages": CommitMessageConfigResponse;
   "PUT /api/config/computer": ComputerConfigResponse;
   "POST /api/config/computer/permissions": ComputerStatusModel;
   "GET /api/config/computer/status": ComputerStatusModel;
@@ -554,6 +577,15 @@ export type ApiOperationResponses = {
   "GET /api/files/search": FileMentionSearchResponse;
   "GET /api/files/tree": WorkspaceFileTreeResponse;
   "POST /api/files/tree/refresh": WorkspaceFileTreeResponse;
+  "POST /api/git/commit": GitActionResponse;
+  "GET /api/git/commits/{commit_id}/changes": WorkspaceFileChangesResponse;
+  "GET /api/git/commits/{commit_id}/diff": WorkspaceFileDiffResponse;
+  "POST /api/git/discard": GitActionResponse;
+  "GET /api/git/history": GitHistoryResponse;
+  "POST /api/git/init": GitActionResponse;
+  "POST /api/git/message": GitMessageResponse;
+  "POST /api/git/take-back": GitActionResponse;
+  "POST /api/git/undo": GitActionResponse;
   "GET /api/hooks": HookListResponse;
   "POST /api/hooks/disable": HookActionResponse;
   "POST /api/hooks/enable": HookActionResponse;
@@ -620,6 +652,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/agents/{agent_name}/enabled": SkillEnabledRequest;
   "POST /api/config/commands/candidates": CommandCandidateRequest;
   "POST /api/config/commands/install": CommandInstallRequest;
+  "PUT /api/config/commit-messages": CommitMessageConfigRequest;
   "PUT /api/config/computer": ComputerConfigModel;
   "POST /api/config/kits/install": KitInstallRequest;
   "PUT /api/config/maintenance": MaintenanceConfigModel;
@@ -635,6 +668,9 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/skills/install": SkillInstallRequest;
   "POST /api/config/skills/{skill_name}/enabled": SkillEnabledRequest;
   "PUT /api/config/stt-provider": SttProviderRequest;
+  "POST /api/git/commit": GitCommitRequest;
+  "POST /api/git/discard": GitDiscardRequest;
+  "POST /api/git/message": GitMessageRequest;
   "POST /api/hooks/disable": HookActionRequest;
   "POST /api/hooks/enable": HookActionRequest;
   "POST /api/hooks/trust": HookActionRequest;
@@ -669,6 +705,8 @@ export type ApiOperationPathParams = {
   "POST /api/config/skills/{skill_name}/enabled": { skill_name: string };
   "GET /api/events/sessions/{session_id}": { session_id: string };
   "GET /api/events/{stream_id}": { stream_id: string };
+  "GET /api/git/commits/{commit_id}/changes": { commit_id: string };
+  "GET /api/git/commits/{commit_id}/diff": { commit_id: string };
   "DELETE /api/provider-auth/{provider_id}": { provider_id: string };
   "GET /api/provider-auth/{provider_id}": { provider_id: string };
   "POST /api/provider-auth/{provider_id}/flows": { provider_id: string };
@@ -715,6 +753,7 @@ export type ApiOperationQueryParams = {
   "GET /api/files/media": { path: string };
   "GET /api/files/preview": { path: string };
   "GET /api/files/search": { q?: string; limit?: number; refresh?: boolean; exact?: boolean };
+  "GET /api/git/commits/{commit_id}/diff": { path: string };
   "GET /api/mentions/search": { q?: string; limit?: number; refresh?: boolean };
   "GET /api/runs": { limit?: number; offset?: number; status?: string | null; provider?: string | null; model?: string | null; start_date?: string | null; end_date?: string | null; sort_by?: string; sort_dir?: string; scope?: string };
   "GET /api/runs/{run_session_id}": { scope?: string };

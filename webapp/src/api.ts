@@ -17,6 +17,7 @@ import { apiRequest, jsonBody, pathFor, queryString, requestJson } from "./apiTr
 
 export { ApiError } from "./apiTransport";
 export * from "./apiConfig";
+export * from "./apiGit";
 export * from "./apiSessions";
 
 type BoardStagesResponsePayload = { board_stages: BoardStage[] };

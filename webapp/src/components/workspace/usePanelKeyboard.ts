@@ -58,7 +58,9 @@ export function usePanelKeyboard({ full, onBack, onFull, keys }: {
       if (keepsEscape(event.target) || document.querySelector(OPEN_LAYER)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) latest.current.onBack();
+      if (event.repeat) return;
+      const [closeInside] = [...registry].flatMap((view) => view.current.escape ?? []);
+      (closeInside ?? latest.current.onBack)();
     }
     function onKey(event: KeyboardEvent) {
       if (!reaches(event)) return;

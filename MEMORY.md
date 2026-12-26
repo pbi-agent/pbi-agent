@@ -9,6 +9,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Personal memory is separate: global SQLite, injected per main turn, session-scoped `memory` tool (add/update/delete). Profile controls injection and learning. No event table. [verified 2026-12-21]
 
 ## Top Rules
+- Product features are for any project, team and host: never build in this repository's own workflow (user decision). [verified 2026-12-26]
 - No migrations or backward-compat shims unless asked.
 - Report skipped, hung, or broken checks instead of claiming green.
 - `web:build` must run `bun --bun vite build`; Node-run Vite changes chunk hashes → CI static-asset drift. See `tooling.md`.
@@ -54,3 +55,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 ### 2026-12-26
 
 - Workspace panel redesign: Files, Changes, Todo, Tasks and Terminal share one card with animated tabs and a full mode (`F`, `Esc` steps back). Diff and full file are one page that unfolds around the line being read; Changes shows all changed files in one scroll with viewed marks; comments on lines go into the message. New `GET /api/files/changes`, `whole_file` on `/api/files/diff`. 1,471 web tests, 3,717 Python tests (20 skipped), lint, types, web and docs builds and both critical quality gates passed. Built app driven in Chrome in dark, light, Prism, 390px and reduced motion, and with one live agent turn. Details in `web.md`. [verified 2026-12-26]
+- Git workflow design (step 1 built, rest proposed): `.agents/design/git-workflow.md` with a clickable prototype next to it. pbi-agent serves many projects and users: features must adapt to the repository and never copy the habits of this one (user decision). Steps follow from the repository, a team adds project commands. Restore points through a temporary index (31 ms on this repository) carry undo; `git merge-tree` finds conflicts without touching files. [verified 2026-12-26]
+- Git step 1: commit from the Changes tab with a written message, leave files out, undo, take back, discard, latest commits, start a repository; setting **Commit messages**. 1,495 web tests, all Python tests, quality gates and builds passed; driven live with real messages (about 3 s each) in dark, light and 390 px. Details in `web.md`. [verified 2026-12-26]

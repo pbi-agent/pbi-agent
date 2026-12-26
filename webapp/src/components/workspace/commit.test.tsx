@@ -1,0 +1,242 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  commitFiles, discardFiles, fetchCommitChanges, fetchCommitDiff, fetchGitHistory, fetchWorkspaceFileChanges, fetchWorkspaceFileDiff,
+  refreshWorkspaceFileTree, startGitRepository, takeBackCommit, undoGitAction, writeCommitMessage,
+} from "../../api";
+import type { GitCommit, GitHistory, WorkspaceFileChange } from "../../types";
+import { ChangesView } from "./ChangesView";
+import { diffPayload, gitHistory, pressInPanel, renderInPanel, shownLines, treePayload } from "./panel.setup";
+
+vi.mock("../../api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../api")>(),
+  commitFiles: vi.fn(),
+  discardFiles: vi.fn(),
+  fetchCommitChanges: vi.fn(),
+  fetchCommitDiff: vi.fn(),
+  fetchGitHistory: vi.fn(),
+  fetchWorkspaceFileChanges: vi.fn(),
+  fetchWorkspaceFileDiff: vi.fn(),
+  refreshWorkspaceFileTree: vi.fn(),
+  startGitRepository: vi.fn(),
+  takeBackCommit: vi.fn(),
+  undoGitAction: vi.fn(),
+  writeCommitMessage: vi.fn(),
+}));
+
+const change = (path: string, extra: Partial<WorkspaceFileChange> = {}): WorkspaceFileChange => (
+  { path, status: "M", version: "1", additions: 1, deletions: 1, ...extra }
+);
+const commitOf = (id: string, extra: Partial<GitCommit> = {}): GitCommit => (
+  { id, title: `Commit ${id}`, author: "Kim", date: new Date().toISOString(), local: true, ...extra }
+);
+
+const onAskAgent = vi.fn();
+
+function show(files: WorkspaceFileChange[], { history = {}, agentActive = false, git = true }: {
+  history?: Partial<GitHistory>; agentActive?: boolean; git?: boolean;
+} = {}) {
+  vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue(files);
+  vi.mocked(fetchGitHistory).mockResolvedValue(gitHistory(history));
+  const tree = treePayload(files.map(({ path, status }) => ({ path, kind: "file", git_status: status })), { git_repository: git });
+  vi.mocked(refreshWorkspaceFileTree).mockResolvedValue(tree);
+  return renderInPanel(
+    <ChangesView
+      workspace={{
+        workspaceQueryKey: "workspace", tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, branchIndicator: null,
+        indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
+      }}
+      reveal={null}
+      sessionId="s1"
+      sessionTitle="Export invoices"
+      agentActive={agentActive}
+      onAskAgent={onAskAgent}
+    />,
+  );
+}
+
+const field = () => screen.getByRole("textbox", { name: "Commit message" });
+const commitButton = () => screen.findByRole("button", { name: /^Commit( \d+ files?)?$/ });
+const press = () => pressInPanel("Enter", { ctrlKey: true });
+
+async function openBox() {
+  await waitFor(async () => expect(await commitButton()).toBeEnabled());
+  press();
+  return screen.findByRole("textbox", { name: "Commit message" });
+}
+
+describe("Committing", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(fetchWorkspaceFileDiff).mockImplementation((path) => Promise.resolve(diffPayload(path, `@@ -1,1 +1,1 @@\n-old ${path}\n+new ${path}\n`)));
+    vi.mocked(writeCommitMessage).mockResolvedValue("feat: export invoices");
+    for (const action of [commitFiles, discardFiles, takeBackCommit, undoGitAction, startGitRepository]) {
+      vi.mocked(action).mockResolvedValue({ error: null, message: null });
+    }
+  });
+
+  it("opens the message first, and commits with the second press", async () => {
+    show([change("a.ts"), change("b.ts")]);
+    expect(writeCommitMessage).not.toHaveBeenCalled();
+    await openBox();
+    expect(field()).toHaveFocus();
+    expect(commitFiles).not.toHaveBeenCalled();
+    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+    expect(writeCommitMessage).toHaveBeenCalledExactlyOnceWith({ paths: ["a.ts", "b.ts"], session_id: "s1", feedback: "" });
+    fireEvent.keyDown(field(), { key: "Enter", metaKey: true });
+    await waitFor(() => expect(commitFiles).toHaveBeenCalledExactlyOnceWith(["a.ts", "b.ts"], "feat: export invoices"));
+    expect(await screen.findByText("Committed 2 files")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Commit message" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Changes" })).toHaveFocus();
+  });
+
+  it("opens at once, also before the history arrived", async () => {
+    show([change("a.ts")]);
+    press();
+    expect(field()).toHaveValue("Export invoices");
+    press();
+    expect(commitFiles).not.toHaveBeenCalled();
+    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+  });
+
+  it("starts with the title of the chat and never replaces what the user typed", async () => {
+    let answer: (text: string) => void = () => undefined;
+    vi.mocked(writeCommitMessage).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    show([change("a.ts")]);
+    await openBox();
+    expect(field()).toHaveValue("Export invoices");
+    expect(await screen.findByText("Writing a message")).toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: "Mine" } });
+    await act(async () => {
+      answer("feat: theirs");
+      await Promise.resolve();
+    });
+    expect(field()).toHaveValue("Mine");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Write it for me" }));
+    await waitFor(() => expect(field()).toHaveValue("feat: theirs"));
+  });
+
+  it("asks no model when messages are turned off or the agent still works", async () => {
+    const { unmount } = show([change("a.ts")], { history: { writes_messages: false } });
+    await openBox();
+    expect(screen.queryByRole("button", { name: "Write another" })).not.toBeInTheDocument();
+    unmount();
+    show([change("a.ts")], { agentActive: true });
+    await openBox();
+    expect(field()).toHaveValue("Export invoices");
+    expect(writeCommitMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps the simple message when none could be written", async () => {
+    vi.mocked(writeCommitMessage).mockRejectedValue(new Error("offline"));
+    show([change("a.ts")]);
+    await openBox();
+    expect(await screen.findByText("No message could be written")).toHaveAttribute("title", "offline");
+    expect(field()).toHaveValue("Export invoices");
+  });
+
+  it("leaves files out with X, and risky ones by itself", async () => {
+    show([change("a.ts"), change("b.ts"), change("c/.env", { status: "?", caution: "secret" })]);
+    expect(await screen.findByText("2 files, 1 left out")).toBeInTheDocument();
+    pressInPanel("x");
+    expect(screen.getByText("1 file, 2 left out")).toBeInTheDocument();
+    const secret = within(screen.getByRole("region", { name: "c/.env" }));
+    await userEvent.setup().click(secret.getByRole("button", { name: "Commit .env too" }));
+    await openBox();
+    press();
+    await waitFor(() => expect(commitFiles).toHaveBeenCalledWith(["b.ts", "c/.env"], expect.any(String)));
+  });
+
+  it("closes the box with Escape before anything else", async () => {
+    show([change("a.ts")]);
+    await openBox();
+    fireEvent.keyDown(field(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Commit message" })).not.toBeInTheDocument());
+  });
+
+  it("writes another message once when a hook refuses the first", async () => {
+    show([change("a.ts")]);
+    await openBox();
+    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+    vi.mocked(commitFiles).mockResolvedValue({ error: { message: "The commit-msg hook refused the commit.", output: "ticket missing", hook: "commit-msg" } });
+    vi.mocked(writeCommitMessage).mockResolvedValue("feat: export invoices, ABC-1");
+    press();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Here is another message.");
+    await waitFor(() => expect(field()).toHaveValue("feat: export invoices, ABC-1"));
+    expect(writeCommitMessage).toHaveBeenLastCalledWith(expect.objectContaining({ feedback: "feat: export invoices\n\nticket missing" }));
+    expect(commitFiles).toHaveBeenCalledTimes(1);
+    press();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Ask the agent to fix it" }));
+    expect(onAskAgent).toHaveBeenCalledWith(expect.stringContaining("ticket missing"));
+    expect(writeCommitMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("undoes the last action and keeps its message for the next commit", async () => {
+    show([change("a.ts")], { history: { undo: { kind: "commit", title: "Mine", message: "Mine" }, commits: [commitOf("c1")] } });
+    vi.mocked(undoGitAction).mockResolvedValue({ error: null, message: "Mine" });
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+    pressInPanel("z");
+    expect(await screen.findByText("Commit undone")).toBeInTheDocument();
+    await openBox();
+    expect(field()).toHaveValue("Mine");
+    expect(writeCommitMessage).not.toHaveBeenCalled();
+  });
+
+  it("discards one file or all chosen ones, but not while the agent works", async () => {
+    const user = userEvent.setup();
+    const { unmount } = show([change("a.ts"), change("b.ts")]);
+    await user.click(await screen.findByRole("button", { name: "Discard the changes in a.ts" }));
+    await waitFor(() => expect(discardFiles).toHaveBeenCalledWith(["a.ts"]));
+    expect(await screen.findByText("Discarded a.ts")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More git actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Discard 2 files" }));
+    await waitFor(() => expect(discardFiles).toHaveBeenLastCalledWith(["a.ts", "b.ts"]));
+    unmount();
+    vi.mocked(discardFiles).mockClear();
+    show([change("a.ts")], { agentActive: true });
+    await user.click(await screen.findByRole("button", { name: "Discard the changes in a.ts" }));
+    expect(discardFiles).not.toHaveBeenCalled();
+  });
+
+  it("says why nothing happened", async () => {
+    show([change("a.ts")], { history: { can_take_back: true, commits: [commitOf("c1")] } });
+    vi.mocked(takeBackCommit).mockRejectedValue(new Error("No connection"));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "More git actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Take back the last commit" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No connection");
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("waits for a merge to be finished", async () => {
+    show([change("a.ts")], { history: { pending: "merge" } });
+    expect(await screen.findByText("A merge is not finished")).toBeInTheDocument();
+    expect(await commitButton()).toBeDisabled();
+  });
+
+  it("shows what an earlier commit changed, and leads back", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchCommitChanges).mockResolvedValue([change("old.ts", { version: "c1" })]);
+    vi.mocked(fetchCommitDiff).mockResolvedValue(diffPayload("old.ts", "@@ -1,1 +1,1 @@\n-before\n+after\n"));
+    show([change("a.ts")], { history: { has_server: true, commits: [commitOf("c2"), commitOf("c1", { local: false })] } });
+    const commits = within(await screen.findByRole("region", { name: "Commits", hidden: true }));
+    expect(commits.getByText("just now, only here")).toBeInTheDocument();
+    await user.click(commits.getByRole("button", { name: /Commit c1/, hidden: true }));
+    await waitFor(() => expect(shownLines()).toEqual(["before", "after"]));
+    expect(fetchCommitDiff).toHaveBeenCalledWith("c1", "old.ts");
+    expect(screen.getByRole("heading", { name: "Commit c1" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Commit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /as viewed/ })).not.toBeInTheDocument();
+    pressInPanel("Escape");
+    await waitFor(() => expect(shownLines()).toEqual(["old a.ts", "new a.ts"]));
+  });
+
+  it("starts a history in a folder without one", async () => {
+    show([], { git: false });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Start a history" }));
+    await waitFor(() => expect(startGitRepository).toHaveBeenCalledOnce());
+    expect(fetchGitHistory).not.toHaveBeenCalled();
+  });
+});

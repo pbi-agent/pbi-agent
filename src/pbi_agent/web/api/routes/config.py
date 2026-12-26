@@ -30,6 +30,8 @@ from pbi_agent.web.api.schemas.config import (
     CommandInstallResponse,
     CommandListResponse,
     CommandViewModel,
+    CommitMessageConfigRequest,
+    CommitMessageConfigResponse,
     ComputerConfigModel,
     ComputerConfigResponse,
     ComputerStatusModel,
@@ -467,6 +469,23 @@ def set_prompt_enhancement_profile(
         prompt_enhancement_profile_id=payload["prompt_enhancement_profile_id"],
         config_revision=str(payload["config_revision"]),
     )
+
+
+@router.put("/commit-messages", response_model=CommitMessageConfigResponse)
+def set_commit_messages(
+    request: CommitMessageConfigRequest,
+    manager: SessionManagerDep,
+    expected_revision: ConfigRevisionHeader,
+) -> CommitMessageConfigResponse:
+    try:
+        payload = manager.set_commit_messages(
+            enabled=request.write_commit_messages,
+            profile_id=request.commit_message_profile_id,
+            expected_revision=expected_revision,
+        )
+    except Exception as exc:
+        raise config_http_error(exc) from exc
+    return model_from_payload(CommitMessageConfigResponse, payload)
 
 
 @router.get("/commands", response_model=CommandListResponse)

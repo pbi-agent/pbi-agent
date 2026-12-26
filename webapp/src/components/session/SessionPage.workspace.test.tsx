@@ -241,8 +241,8 @@ describe("SessionPage", () => {
     expect(srcFolder.querySelector('img[data-icon-name="folder-src"]')).toBeInTheDocument();
     expect(readmeFile.querySelector('img[data-icon-name="readme"]')).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "File preview" })).not.toBeInTheDocument();
-    // Without git there are no changes to look at.
-    expect(within(panel).queryByRole("tab", { name: "Changes" })).not.toBeInTheDocument();
+    // Also without git, because that is where a history starts.
+    expect(within(panel).getByRole("tab", { name: "Changes" })).toBeInTheDocument();
   });
 
   it.each([

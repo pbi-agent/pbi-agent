@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WorkspaceFileChange } from "../../types";
 import { Reveal } from "../ui/reveal";
@@ -7,17 +7,20 @@ import { CROWDED_FOLDER, type ChangeGroup } from "./changeGroups";
 import { splitPath } from "./fileTree";
 
 /** All changed files by folder, as the table of contents of the changes. */
-export function ChangeList({ groups, current, isViewed, openFolders, onToggleFolder, onPick }: {
+export function ChangeList({ groups, current, isViewed, isOut, openFolders, onToggleFolder, onPick, onOutChange }: {
   groups: ChangeGroup[];
   current: string | null;
   isViewed: (file: WorkspaceFileChange) => boolean;
+  isOut: (file: WorkspaceFileChange) => boolean;
   /** Crowded folders that were opened. */
   openFolders: ReadonlySet<string>;
   onToggleFolder: (folder: string) => void;
   onPick: (path: string) => void;
+  /** Missing for changes that are committed already. */
+  onOutChange?: (file: WorkspaceFileChange, out: boolean) => void;
 }) {
   return (
-    <nav aria-label="Changed files" className="size-full overflow-x-hidden overflow-y-auto px-1 py-1.5">
+    <nav aria-label="Changed files" className="px-1 py-1.5">
       {groups.map(({ folder, files }) => {
         const crowded = files.length > CROWDED_FOLDER;
         const open = !crowded || openFolders.has(folder);
@@ -40,8 +43,10 @@ export function ChangeList({ groups, current, isViewed, openFolders, onToggleFol
               <ul>
                 {files.map((file) => {
                   const viewed = isViewed(file);
+                  const out = isOut(file);
+                  const { name } = splitPath(file.path);
                   return (
-                    <li key={file.path}>
+                    <li key={file.path} className="group/file relative" data-left-out={out || undefined}>
                       <button
                         type="button"
                         title={file.path}
@@ -51,10 +56,21 @@ export function ChangeList({ groups, current, isViewed, openFolders, onToggleFol
                         onClick={() => onPick(file.path)}
                       >
                         <FileIcon path={file.path} />
-                        <span className={cn("min-w-0 flex-1 truncate", viewed && "text-muted-foreground")}>{splitPath(file.path).name}</span>
+                        <span className={cn("min-w-0 flex-1 truncate", (viewed || out) && "text-muted-foreground", out && "line-through")}>{name}</span>
                         <LineCounts added={file.additions} removed={file.deletions} />
                         {viewed ? <CheckIcon role="img" aria-label="Viewed" className="size-3.5 shrink-0 text-(--color-success)" /> : <GitStatus status={file.status} />}
                       </button>
+                      {onOutChange ? (
+                        <button
+                          type="button"
+                          aria-label={out ? `Commit ${name} too` : `Leave ${name} out of the commit`}
+                          title={out ? "Commit it too" : "Leave out of the commit"}
+                          className="absolute inset-y-0.5 right-1 grid w-5 cursor-pointer place-items-center rounded-sm bg-hover text-foreground opacity-0 outline-none group-hover/file:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60"
+                          onClick={() => onOutChange(file, !out)}
+                        >
+                          {out ? <PlusIcon aria-hidden="true" className="size-3.5" /> : <MinusIcon aria-hidden="true" className="size-3.5" />}
+                        </button>
+                      ) : null}
                     </li>
                   );
                 })}

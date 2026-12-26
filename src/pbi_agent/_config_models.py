@@ -419,6 +419,9 @@ class WebConfig:
     active_profile_id: str | None = None
     stt_provider_id: str | None = None
     prompt_enhancement_profile_id: str | None = None
+    # Without a profile, the model of the chat writes them.
+    commit_message_profile_id: str | None = None
+    write_commit_messages: bool = True
 
 
 @dataclass(slots=True)

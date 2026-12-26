@@ -11,6 +11,7 @@ import {
   logoutProviderAuth,
   refreshProviderAuth,
   setActiveModelProfile,
+  setCommitMessages,
   setPromptEnhancementProfile,
   setSttProvider,
   updateComputerConfig,
@@ -212,6 +213,15 @@ export function useSettingsConfig() {
     }
   }
 
+  async function handleSetCommitMessages(enabled: boolean, profileId: string | null): Promise<void> {
+    try {
+      await setCommitMessages(enabled, profileId, getRevision());
+      await invalidateBoth();
+    } catch (err) {
+      wrapStale(err);
+    }
+  }
+
   async function handleSaveMaintenance(retentionDays: number): Promise<void> {
     try {
       await updateMaintenanceConfig(retentionDays, getRevision());
@@ -275,6 +285,7 @@ export function useSettingsConfig() {
     handleSetActiveProfile,
     handleSetSttProvider,
     handleSetPromptEnhancementProfile,
+    handleSetCommitMessages,
     handleSaveMaintenance,
     handleSaveComputer,
     handleSaveUserProfile,

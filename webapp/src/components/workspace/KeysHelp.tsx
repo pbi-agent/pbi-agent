@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Kbd } from "../ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { StatusLineItem } from "../ui/status-line";
+import { COMMIT_KEY } from "./commitKeys";
 import { usePanelKeys } from "./panelKeys";
 
 const KEYS = {
@@ -12,6 +13,9 @@ const KEYS = {
   preview: [["P"], "Rendered page"],
   comment: [["C"], "Comment on the change"],
   viewed: [["V"], "Mark the file as viewed"],
+  commit: [[COMMIT_KEY.hint], "Write the message, then commit"],
+  leaveOut: [["X"], "Leave the file out of the commit"],
+  undo: [["Z"], "Undo the last git action"],
   split: [["S"], "Side by side"],
   wrap: [["W"], "Wrap long lines"],
   list: [["E"], "Show or hide the list"],

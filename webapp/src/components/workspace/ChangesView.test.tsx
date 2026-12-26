@@ -1,15 +1,16 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchWorkspaceFileChanges, fetchWorkspaceFileDiff, fetchWorkspaceFilePreview } from "../../api";
+import { fetchGitHistory, fetchWorkspaceFileChanges, fetchWorkspaceFileDiff, fetchWorkspaceFilePreview } from "../../api";
 import type { WorkspaceFileChange } from "../../types";
 import type { useSessionWorkspace } from "../session/useSessionWorkspace";
 import type { WorkspaceFileReveal } from "../session/workspaceFileLinks";
 import { ChangesView } from "./ChangesView";
-import { diffPayload, pressInPanel, renderInPanel, shownLines, treePayload } from "./panel.setup";
+import { diffPayload, gitHistory, pressInPanel, renderInPanel, shownLines, treePayload } from "./panel.setup";
 
 vi.mock("../../api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../api")>(),
+  fetchGitHistory: vi.fn(),
   fetchWorkspaceFileChanges: vi.fn(),
   fetchWorkspaceFileDiff: vi.fn(),
   fetchWorkspaceFilePreview: vi.fn(),
@@ -29,14 +30,19 @@ function workspaceWith(files: WorkspaceFileChange[]) {
 
 const section = (path: string) => screen.getByRole("region", { name: path });
 
+function view(workspace: ReturnType<typeof useSessionWorkspace>, reveal: WorkspaceFileReveal | null = null) {
+  return <ChangesView workspace={workspace} reveal={reveal} sessionId={null} sessionTitle={null} agentActive={false} onAskAgent={vi.fn()} />;
+}
+
 function show(files: WorkspaceFileChange[], reveal: WorkspaceFileReveal | null = null) {
   vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue(files);
-  return renderInPanel(<ChangesView workspace={workspaceWith(files)} reveal={reveal} />);
+  return renderInPanel(view(workspaceWith(files), reveal));
 }
 
 describe("ChangesView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(fetchGitHistory).mockResolvedValue(gitHistory());
     vi.mocked(fetchWorkspaceFileDiff).mockImplementation((path) => (
       Promise.resolve(diffPayload(path, `@@ -1,1 +1,1 @@\n-old ${path}\n+new ${path}\n`))
     ));
@@ -74,7 +80,7 @@ describe("ChangesView", () => {
     vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue(edited);
     const workspace = workspaceWith(edited);
     workspace.tree = { ...workspace.tree, git_status_version: "v2" };
-    update(<ChangesView workspace={workspace} reveal={null} />);
+    update(view(workspace));
     await waitFor(() => expect(screen.getByRole("button", { name: "Mark a.ts as viewed" })).toBeInTheDocument());
     await waitFor(() => expect(shownLines(section("a.ts"))).toHaveLength(2));
   });
@@ -91,7 +97,7 @@ describe("ChangesView", () => {
     vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue(edited);
     const workspace = workspaceWith(edited);
     workspace.tree = { ...workspace.tree, git_status_version: "v2" };
-    update(<ChangesView workspace={workspace} reveal={null} />);
+    update(view(workspace));
     await waitFor(() => expect(shownLines(section("a.ts"))).toEqual(["old a.ts", "new a.ts", "more"]));
     expect(vi.mocked(fetchWorkspaceFileDiff).mock.calls).toEqual([["a.ts"]]);
     expect(shownLines(section("b.ts"))).toHaveLength(2);
@@ -148,7 +154,7 @@ describe("ChangesView", () => {
     vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue(written);
     const workspace = workspaceWith(written);
     workspace.tree = { ...workspace.tree, git_status_version: "v2" };
-    update(<ChangesView workspace={workspace} reveal={null} />);
+    update(view(workspace));
     const news = await screen.findByRole("button", { name: "z.ts just changed" });
     await userEvent.setup().click(news);
     expect(news).not.toBeInTheDocument();

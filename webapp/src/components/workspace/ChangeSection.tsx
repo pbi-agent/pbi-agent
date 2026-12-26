@@ -1,7 +1,7 @@
 import {
-  ChevronRightIcon, FoldVerticalIcon, SquareArrowOutUpRightIcon, SquareCheckIcon, SquareIcon, UnfoldVerticalIcon,
+  ChevronRightIcon, FoldVerticalIcon, SquareArrowOutUpRightIcon, SquareCheckIcon, SquareIcon, Undo2Icon, UnfoldVerticalIcon,
 } from "lucide-react";
-import { memo, useState, type CSSProperties, type RefObject } from "react";
+import { memo, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { languageForPath } from "@/lib/code-language";
 import { useNearViewport } from "@/lib/nearViewport";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,10 @@ type SectionProps = {
   file: WorkspaceFileChange;
   workspaceKey: string | null;
   version: string | null;
+  /** The commit these changes belong to, or null while they are not committed. */
+  commit: string | null;
+  /** Not part of the next commit. */
+  out: boolean;
   open: boolean;
   viewed: boolean;
   split: boolean;
@@ -34,16 +38,23 @@ type SectionProps = {
   onOpenChange: (file: WorkspaceFileChange, open: boolean) => void;
   onViewedChange: (file: WorkspaceFileChange, viewed: boolean) => void;
   onShowFile: (path: string) => void;
+  onOutChange: (file: WorkspaceFileChange, out: boolean) => void;
+  onDiscard: (file: WorkspaceFileChange) => void;
 };
 
-function SectionBody({ file, workspaceKey, version, split, lens }: Pick<SectionProps, "file" | "workspaceKey" | "version" | "split"> & { lens: CodeLens }) {
+function Note({ children }: { children: ReactNode }) {
+  return <p data-slot="change-note" className="px-4 py-3 text-xs text-muted-foreground">{children}</p>;
+}
+
+function SectionBody({ file, workspaceKey, version, commit, split, lens }: Pick<SectionProps, "file" | "workspaceKey" | "version" | "commit" | "split"> & { lens: CodeLens }) {
   const [ref, near] = useNearViewport();
   const media = workspaceMediaKind(file.path);
   const content = useWorkspaceFile({
-    workspaceKey, path: file.path, status: file.status, version, enabled: near, changesOnly: true,
+    workspaceKey, path: file.path, status: file.status, version, commit, enabled: near, changesOnly: true,
   });
   const lines = Math.min(MAX_GUESS, changeSize(file) ? changeSize(file) + 6 : GUESSED_LINES);
   if (media && !content.diff) {
+    if (commit !== null) return <Note>Images are only shown as they are now.</Note>;
     return <div data-slot="change-note" className="flex h-72 flex-col p-3"><WorkspaceMediaPreview path={file.path} kind={media} /></div>;
   }
   if (!near || content.pending) {
@@ -61,19 +72,60 @@ function SectionBody({ file, workspaceKey, version, split, lens }: Pick<SectionP
   }
   if (!content.diff || !content.changed) {
     const note = file.status === "R" ? "Renamed without changes." : content.error ?? "No lines changed.";
-    return <p data-slot="change-note" className="px-4 py-3 text-xs text-muted-foreground">{note}</p>;
+    return <Note>{note}</Note>;
   }
   return (
     <CodeView path={file.path} diff={content.diff} lens={content.complete ? lens : "diff"} split={split} language={languageForPath(file.path)} />
   );
 }
 
-type TitleProps = Pick<SectionProps, "file" | "open" | "viewed" | "current" | "onOpenChange" | "onViewedChange" | "onShowFile"> & {
+type TitleProps = Pick<
+  SectionProps,
+  "file" | "commit" | "out" | "open" | "viewed" | "current" | "onOpenChange" | "onViewedChange" | "onShowFile" | "onOutChange" | "onDiscard"
+> & {
   lens: CodeLens;
   onToggleLens: () => void;
 };
 
-function SectionTitle({ file, open, viewed, current, lens, onToggleLens, onOpenChange, onViewedChange, onShowFile }: TitleProps) {
+/** What can be done with one file, next to its name. */
+function FileActions({ file, commit, onShowFile, onDiscard }: Pick<TitleProps, "file" | "commit" | "onShowFile" | "onDiscard">) {
+  const { name } = splitPath(file.path);
+  return (
+    <span className="mr-auto flex shrink-0 items-center opacity-0 transition-opacity group-hover/title:opacity-100 focus-within:opacity-100">
+      <CopyShortcut text={file.path} ariaLabel={`Copy path of ${name}`} size="icon-xs" variant="ghost" />
+      {file.status === "D" ? null : (
+        <PanelAction icon={SquareArrowOutUpRightIcon} label={`Open ${name} in Files`} hint="Open in Files" side="bottom" onClick={() => onShowFile(file.path)} />
+      )}
+      {commit === null ? (
+        <PanelAction icon={Undo2Icon} label={`Discard the changes in ${name}`} hint="Discard. Z brings it back." side="bottom" onClick={() => onDiscard(file)} />
+      ) : null}
+    </span>
+  );
+}
+
+const CAUTION = {
+  secret: "This file may hold passwords or keys.",
+  large: "This file is very large.",
+} as const;
+
+/** Says that a file stays out of the commit, and takes it back in. */
+function LeftOut({ file, onOutChange }: Pick<TitleProps, "file" | "onOutChange">) {
+  return (
+    <PanelAction
+      label={`Commit ${splitPath(file.path).name} too`}
+      hint={`${file.caution ? `${CAUTION[file.caution]} ` : ""}Click to commit it too.`}
+      shortcut="X"
+      side="bottom"
+      onClick={() => onOutChange(file, false)}
+    >
+      <span className="text-(--color-warning)">Left out</span>
+    </PanelAction>
+  );
+}
+
+function SectionTitle({
+  file, commit, out, open, viewed, current, lens, onToggleLens, onOpenChange, onViewedChange, onShowFile, onOutChange, onDiscard,
+}: TitleProps) {
   const { folder, name } = splitPath(file.path);
   const text = file.status !== "D" && workspaceMediaKind(file.path) === null;
   const whole = lens === "full";
@@ -101,12 +153,8 @@ function SectionTitle({ file, open, viewed, current, lens, onToggleLens, onOpenC
         <span className={cn("shrink-0 font-medium", viewed && "text-muted-foreground")}>{name}</span>
         <FolderPath path={file.old_path ? `${folder} \u2190 ${file.old_path}` : folder} className="text-muted-foreground" />
       </button>
-      <span className="mr-auto flex shrink-0 items-center opacity-0 transition-opacity group-hover/title:opacity-100 focus-within:opacity-100">
-        <CopyShortcut text={file.path} ariaLabel={`Copy path of ${name}`} size="icon-xs" variant="ghost" />
-        {file.status === "D" ? null : (
-          <PanelAction icon={SquareArrowOutUpRightIcon} label={`Open ${name} in Files`} hint="Open in Files" side="bottom" onClick={() => onShowFile(file.path)} />
-        )}
-      </span>
+      <FileActions file={file} commit={commit} onShowFile={onShowFile} onDiscard={onDiscard} />
+      {out ? <LeftOut file={file} onOutChange={onOutChange} /> : null}
       <LineCounts added={file.additions} removed={file.deletions} />
       <GitStatus status={file.status} className="px-1" />
       {open && text ? (
@@ -121,31 +169,34 @@ function SectionTitle({ file, open, viewed, current, lens, onToggleLens, onOpenC
           onClick={onToggleLens}
         />
       ) : null}
-      <PanelAction
-        icon={viewed ? SquareCheckIcon : SquareIcon}
-        label={viewed ? `Mark ${name} as not viewed` : `Mark ${name} as viewed`}
-        hint={viewed ? "Viewed. Opens again once the file changes." : "Mark as viewed"}
-        shortcut="V"
-        side="bottom"
-        aria-pressed={viewed}
-        disabled={file.version === ""}
-        onClick={() => onViewedChange(file, !viewed)}
-      >
-        <span className="hidden @lg/panel:inline">Viewed</span>
-      </PanelAction>
+      {commit === null ? (
+        <PanelAction
+          icon={viewed ? SquareCheckIcon : SquareIcon}
+          label={viewed ? `Mark ${name} as not viewed` : `Mark ${name} as viewed`}
+          hint={viewed ? "Viewed. Opens again once the file changes." : "Mark as viewed"}
+          shortcut="V"
+          side="bottom"
+          aria-pressed={viewed}
+          disabled={file.version === ""}
+          onClick={() => onViewedChange(file, !viewed)}
+        >
+          <span className="hidden @lg/panel:inline">Viewed</span>
+        </PanelAction>
+      ) : null}
     </header>
   );
 }
 
 /** One changed file. Its title stays in view for as long as its changes do. */
 export const ChangeSection = memo(function ChangeSection({
-  file, workspaceKey, version, open, split, scrollerRef, ...title
+  file, workspaceKey, version, commit, open, split, scrollerRef, ...title
 }: SectionProps) {
   const [lens, setLens] = useState<CodeLens>("diff");
   return (
     <section data-file-section={file.path} aria-label={file.path} className="border-b">
       <SectionTitle
         file={file}
+        commit={commit}
         open={open}
         lens={lens}
         onToggleLens={() => {
@@ -155,7 +206,7 @@ export const ChangeSection = memo(function ChangeSection({
         {...title}
       />
       <Reveal open={open}>
-        <SectionBody file={file} workspaceKey={workspaceKey} version={version} split={split} lens={lens} />
+        <SectionBody file={file} workspaceKey={workspaceKey} version={version} commit={commit} split={split} lens={lens} />
       </Reveal>
     </section>
   );

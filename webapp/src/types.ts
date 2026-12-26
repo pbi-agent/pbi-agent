@@ -31,6 +31,10 @@ import type {
   TokenUsagePayloadModel,
   ComputerConfigModel,
   UserProfileConfigModel,
+  GitActionResponse,
+  GitCommitModel,
+  GitErrorModel,
+  GitHistoryResponse,
   WorkspaceFileChangeModel,
 } from "./api-types.generated";
 
@@ -268,6 +272,15 @@ export type WorkspaceFilePreviewPayload = {
 
 /** One changed file with its line counts, which are missing for binary files. */
 export type WorkspaceFileChange = WorkspaceFileChangeModel;
+
+export type GitCommit = GitCommitModel;
+
+export type GitHistory = GitHistoryResponse;
+
+/** What a git action did, or why it did nothing. */
+export type GitActionResult = GitActionResponse;
+
+export type GitError = GitErrorModel;
 
 export type WorkspaceFileDiffPayload = {
   path: string;
@@ -687,6 +700,8 @@ export type ConfigBootstrapPayload = {
   active_profile_id: string | null;
   stt_provider_id: string | null;
   prompt_enhancement_profile_id: string | null;
+  commit_message_profile_id: string | null;
+  write_commit_messages: boolean;
   maintenance: MaintenanceConfig;
   computer: ComputerConfig;
   config_revision: string;

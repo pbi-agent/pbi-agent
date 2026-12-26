@@ -126,6 +126,7 @@ export function SessionSplitLayout({ route, panels, views, workspace, killBackgr
               mobile={mobile}
               workspace={workspace}
               sessionId={routeSessionId ?? sessionState?.sessionId ?? null}
+              sessionTitle={route.loadedSessionRecord?.title ?? null}
               tasks={sessionState?.backgroundTasks ?? []}
               chat={chat}
               onKillTask={async (taskId) => {

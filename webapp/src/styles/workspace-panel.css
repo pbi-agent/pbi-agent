@@ -209,6 +209,60 @@
   height: calc(var(--lines) * 1.25rem);
 }
 
+/* The way from the open changes back through the commits, as one line. */
+[data-slot="history-stop"] {
+  --stop: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+  position: relative;
+}
+
+[data-slot="history-stop"]::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0.8125rem;
+  width: 2px;
+  background: var(--stop);
+  content: "";
+}
+
+[data-slot="history-stop"][data-look="open"]::before {
+  background: repeating-linear-gradient(var(--stop) 0 3px, transparent 3px 7px);
+}
+
+[data-slot="history-stop"]:first-child::before {
+  top: 0.75rem;
+}
+
+[data-slot="history-stop"]:last-child::before {
+  bottom: auto;
+  height: 0.75rem;
+}
+
+[data-slot="history-stop"] > button::before {
+  position: absolute;
+  z-index: 1;
+  top: 0.4375rem;
+  left: 0.5rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--muted-foreground);
+  border-radius: 999px;
+  background: var(--sidebar);
+  content: "";
+}
+
+[data-slot="history-stop"][data-look="open"] > button::before {
+  border-color: var(--usage-amber);
+}
+
+[data-slot="history-stop"][data-look="done"] > button::before {
+  background: var(--muted-foreground);
+}
+
+[data-slot="history-files"] {
+  padding-left: 1.25rem;
+}
+
 /* The file being read has its title set apart from the code that scrolls below it. */
 [data-slot="change-title"][data-current] {
   box-shadow: 0 1px 0 var(--border);

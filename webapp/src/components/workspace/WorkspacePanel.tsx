@@ -1,5 +1,5 @@
 import { ArrowLeftIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
-import { Activity, Suspense, useRef, useState, type ReactNode } from "react";
+import { Activity, Suspense, useContext, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
 import { morph } from "@/lib/morph";
@@ -8,6 +8,7 @@ import { preloadable } from "@/lib/preloadable";
 import type { BackgroundTask } from "../../types";
 import { BackgroundTasksPanel } from "../session/BackgroundTasksPanel";
 import { TodoPanel } from "../session/TodoPanel";
+import { SessionActionsContext } from "../session/sessionActions";
 import { altShiftShortcut } from "../session/sessionShortcuts";
 import type { PanelView, useSessionPanels } from "../session/useSessionPanels";
 import type { useSessionWorkspace } from "../session/useSessionWorkspace";
@@ -120,7 +121,7 @@ function PanelViews({ view, views, children }: { view: PanelView; views: PanelVi
  * The workspace next to the chat: files, changes, todo, tasks and terminal in
  * one frame. It can cover the whole window; Escape goes one step back.
  */
-export function WorkspacePanel({ panels, view, views, mobile, workspace, sessionId, tasks, chat, onKillTask, onFocusChat }: {
+export function WorkspacePanel({ panels, view, views, mobile, workspace, sessionId, sessionTitle, tasks, chat, onKillTask, onFocusChat }: {
   panels: SessionPanels;
   /** The view in front. It stays while the panel slides away. */
   view: PanelView;
@@ -129,6 +130,7 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
   mobile: boolean;
   workspace: SessionWorkspace;
   sessionId: string | null;
+  sessionTitle: string | null;
   tasks: BackgroundTask[];
   chat: ChatState;
   onKillTask: (taskId: string) => Promise<void>;
@@ -139,6 +141,7 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
   const full = panels.full || mobile;
   const width = useElementWidth(ref);
   const { workspaceQueryKey, todoFilePaths } = workspace;
+  const suggest = useContext(SessionActionsContext)?.suggest;
 
   const changeFull = (next: boolean, focus?: () => void) => {
     const page = ref.current?.querySelector<HTMLElement>(`[${SCROLLER_ATTRIBUTE}]`) ?? null;
@@ -159,7 +162,21 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
 
   const content: Record<PanelView, () => ReactNode> = {
     files: () => <FilesView workspaceKey={workspaceQueryKey} reveal={reveal} onReview={() => show("changes")} />,
-    changes: () => <ChangesView workspace={workspace} reveal={reveal} />,
+    changes: () => (
+      <ChangesView
+        workspace={workspace}
+        reveal={reveal}
+        sessionId={sessionId}
+        sessionTitle={sessionTitle}
+        agentActive={chat.active}
+        onAskAgent={(text) => {
+          suggest?.(text);
+          if (mobile) close();
+          else if (panels.full) changeFull(false, onFocusChat);
+          else onFocusChat();
+        }}
+      />
+    ),
     todo: () => <TodoPanel paths={todoFilePaths} workspaceKey={workspaceQueryKey} />,
     tasks: () => <BackgroundTasksPanel sessionId={sessionId} tasks={tasks} onKill={onKillTask} />,
     terminal: () => <TerminalPanel active={view === "terminal"} />,

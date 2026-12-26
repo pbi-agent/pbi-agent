@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { vi } from "vitest";
 import { renderWithProviders } from "../../test/render";
-import type { WorkspaceFileDiffPayload, WorkspaceFileTreeItem, WorkspaceFileTreePayload } from "../../types";
+import type { GitHistory, WorkspaceFileDiffPayload, WorkspaceFileTreeItem, WorkspaceFileTreePayload } from "../../types";
 import { PanelKeys } from "./panelKeys";
 import { DEFAULT_PREFERENCES, usePanelPreferences } from "./panelPreferences";
 import { usePanelKeyboard } from "./usePanelKeyboard";
@@ -41,6 +41,12 @@ export function treePayload(items: WorkspaceFileTreeItem[], extra: Partial<Works
     git_status_version: "v1",
     git_status_error: null,
     ...extra,
+  };
+}
+
+export function gitHistory(extra: Partial<GitHistory> = {}): GitHistory {
+  return {
+    is_repository: true, has_server: false, commits: [], pending: null, undo: null, can_take_back: false, writes_messages: true, ...extra,
   };
 }
 

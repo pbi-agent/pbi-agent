@@ -23,3 +23,8 @@ export function matchesAltShift(event: KeyboardEvent, key: string): boolean {
     && !event.metaKey
   );
 }
+
+/** Command on Apple keyboards, Control elsewhere. */
+export function modifierShortcut(key: string, sign = key): Shortcut {
+  return APPLE_PLATFORM ? { hint: `⌘${sign}`, keys: `Meta+${key}` } : { hint: `Ctrl+${sign}`, keys: `Control+${key}` };
+}

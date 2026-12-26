@@ -7,6 +7,7 @@ export type SettingsTabId =
   | "notifications"
   | "providers"
   | "prompt-enhancement"
+  | "commit-messages"
   | "speech"
   | "model-profiles"
   | "kits"

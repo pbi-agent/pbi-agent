@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { fetchWorkspaceFileDiff, fetchWorkspaceFilePreview } from "../../api";
+import { fetchCommitDiff, fetchWorkspaceFileDiff, fetchWorkspaceFilePreview } from "../../api";
 import type { GitFileStatus, WorkspaceFileDiffPayload, WorkspaceFilePreviewPayload } from "../../types";
 import { workspaceMediaKind } from "../session/WorkspaceMediaPreview";
 import { workspaceFileDiffQueryKey, workspaceFilePreviewQueryKey } from "../session/workspaceFileTreeQueries";
@@ -72,10 +72,10 @@ function useParsedDiff(path: string, source: string | null): FileDiff | null {
 
 type FileRequest = { workspaceKey: string | null; path: string; enabled: boolean };
 
-function useChanges({ workspaceKey, path, enabled, version }: FileRequest & { version: string | null }) {
+function useChanges({ workspaceKey, path, enabled, version, commit }: FileRequest & { version: string | null; commit: string | null }) {
   const { data, error, isPending, isSuccess } = useQuery({
-    queryKey: workspaceFileDiffQueryKey(workspaceKey, path, version),
-    queryFn: () => fetchWorkspaceFileDiff(path),
+    queryKey: commit === null ? workspaceFileDiffQueryKey(workspaceKey, path, version) : ["git-commit-diff", workspaceKey, path, commit],
+    queryFn: () => (commit === null ? fetchWorkspaceFileDiff(path) : fetchCommitDiff(commit, path)),
     enabled,
     placeholderData: sameFile<WorkspaceFileDiffPayload>(path),
   });
@@ -109,18 +109,20 @@ function useContent({ workspaceKey, path, enabled }: FileRequest) {
 }
 
 /** Reads one file together with its git changes, and keeps it up to date. */
-export function useWorkspaceFile({ workspaceKey, path, status, version, enabled = true, changesOnly = false }: {
+export function useWorkspaceFile({ workspaceKey, path, status, version, commit = null, enabled = true, changesOnly = false }: {
   workspaceKey: string | null;
   path: string;
   status: GitFileStatus | null;
   /** Changes whenever a file in the workspace does. */
   version: string | null;
+  /** Reads what this commit changed, instead of what changed since the last one. */
+  commit?: string | null;
   enabled?: boolean;
   /** Leave out the text of files without changed lines. */
   changesOnly?: boolean;
 }): WorkspaceFile {
   const readable = enabled && isTextPath(path);
-  const changes = useChanges({ workspaceKey, path, version, enabled: readable && status !== null });
+  const changes = useChanges({ workspaceKey, path, version, commit, enabled: readable && status !== null });
   const plain = !changesOnly && status !== "D" && (status === null || changes.unchanged);
   const content = useContent({ workspaceKey, path, enabled: readable && plain });
 

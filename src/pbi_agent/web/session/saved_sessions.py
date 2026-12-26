@@ -13,7 +13,8 @@ from pbi_agent.session_store import (
     SessionRecord,
     SessionStore,
 )
-from pbi_agent.web.session.prompt_enhancement import PromptEnhancementService
+from pbi_agent.web.session.commit_message import write_commit_message
+from pbi_agent.web.session.prompt_enhancement import enhance_prompt
 from pbi_agent.web.session.serializers import (
     _RUN_RECORD_STATUSES,
     _combined_timeline_snapshot,
@@ -29,6 +30,7 @@ from pbi_agent.web.session.serializers import (
     _session_status_from_run,
     _web_event_from_record,
 )
+from pbi_agent.web.session.text_requests import TextRequestService, TextResult
 from pbi_agent.web.uploads import delete_uploaded_images
 
 _PERSISTED_MESSAGE_ID_PATTERN = re.compile(r"^msg-(\d+)$")
@@ -184,6 +186,7 @@ class SavedSessionsMixin:
             [str], LiveSessionState | None
         ]
         _publish_task_updated: Callable[[KanbanTaskRecord], None]
+        _resolve_commit_message_runtime: Callable[[], ResolvedRuntime | None]
         _resolve_prompt_enhancement_runtime: Callable[[], ResolvedRuntime | None]
         _resolve_runtime: Callable[[str | None], ResolvedRuntime]
         _resolve_saved_session_runtime: _ResolveSavedSessionRuntime
@@ -349,27 +352,51 @@ class SavedSessionsMixin:
         text: str,
         session_id: str | None = None,
     ) -> dict[str, Any]:
-        result = PromptEnhancementService(
+        service = self._text_requests(self._resolve_prompt_enhancement_runtime)
+        return self._text_payload(
+            enhance_prompt(service, text=text, session_id=session_id)
+        )
+
+    def write_commit_message(
+        self,
+        *,
+        paths: list[str],
+        session_id: str | None = None,
+        feedback: str = "",
+    ) -> dict[str, Any]:
+        service = self._text_requests(self._resolve_commit_message_runtime)
+        return self._text_payload(
+            write_commit_message(
+                service,
+                self._workspace_root,
+                paths,
+                session_id=session_id,
+                feedback=feedback,
+            )
+        )
+
+    def _text_requests(
+        self, resolve_configured_runtime: Callable[[], ResolvedRuntime | None]
+    ) -> TextRequestService:
+        return TextRequestService(
             directory_key=self._directory_key,
             workspace_root=self._workspace_root,
             default_runtime=self._default_runtime,
             resolve_runtime=self._resolve_runtime,
-            resolve_configured_runtime=self._resolve_prompt_enhancement_runtime,
+            resolve_configured_runtime=resolve_configured_runtime,
             resolve_saved_session_runtime=self._resolve_saved_session_runtime,
             find_live_session=self._find_live_session_for_saved_session,
-        ).enhance_prompt(
-            text=text,
-            session_id=session_id,
         )
 
-        session_payload = (
-            self._publish_prompt_enhancement_session(result.session)
-            if result.session is not None
-            else None
+    def _text_payload(self, result: TextResult) -> dict[str, Any]:
+        session = (
+            None
+            if result.session is None
+            else self._publish_session_usage(result.session)
         )
-        return {"text": result.text, "session": session_payload}
+        return {"text": result.text, "session": session}
 
-    def _publish_prompt_enhancement_session(
+    def _publish_session_usage(
         self,
         record: SessionRecord,
     ) -> dict[str, Any]:

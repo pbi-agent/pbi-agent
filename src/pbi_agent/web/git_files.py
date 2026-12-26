@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import re
-import subprocess
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal
 
+from pbi_agent.web.git_command import run_git
 from pbi_agent.web.git_ignore import filter_gitignored_paths
 
 GitFileStatus = Literal["M", "A", "D", "R", "U", "?"]
+# Why a new file is better not committed without a second look.
+GitCaution = Literal["secret", "large"]
 GitDiffError = Literal[
     "not_git_repository",
     "not_found",
@@ -22,10 +24,17 @@ GitDiffError = Literal[
 ]
 
 # Larger files show only the lines around their changes.
-_WHOLE_FILE_MAX_BYTES = 256 * 1024
+WHOLE_FILE_MAX_BYTES = 256 * 1024
 _DIFF_MAX_BYTES = 1024 * 1024
 _WHOLE_FILE_CONTEXT = 1_000_000
 _MAX_COUNTED_UNTRACKED = 500
+_LARGE_FILE_BYTES = 10 * 1024 * 1024
+_SECRET_FILE = re.compile(
+    r"\.env(\..+)?|.+\.(pem|key|p12|pfx|jks|keystore)|id_(rsa|dsa|ecdsa|ed25519)"
+    r"|credentials(\.json)?|\.netrc|\.npmrc|\.pypirc",
+    re.IGNORECASE,
+)
+_SAMPLE_FILE = re.compile(r".+\.(example|sample|template|dist)", re.IGNORECASE)
 
 _STATUS_PRIORITY: dict[GitFileStatus, int] = {
     "U": 60,
@@ -70,13 +79,14 @@ class GitChange:
     # None for binary and very large files.
     additions: int | None = None
     deletions: int | None = None
+    caution: GitCaution | None = None
 
 
 def workspace_git_status(root: Path) -> GitStatusSnapshot:
     """Return combined staged/unstaged display status for paths in ``root``."""
 
     try:
-        completed = _run_git(
+        completed = run_git(
             root,
             "status",
             "--porcelain=v2",
@@ -105,7 +115,7 @@ def workspace_git_status(root: Path) -> GitStatusSnapshot:
             error=stderr or "git status failed",
         )
 
-    snapshot = _parse_porcelain_z(completed.stdout, _path_prefix(root))
+    snapshot = _parse_porcelain_z(completed.stdout, path_prefix(root))
     ignored_filtered_paths = filter_gitignored_paths(root, snapshot.statuses)
     filtered_statuses: dict[str, GitFileStatus] = {
         path: snapshot.statuses[path] for path in ignored_filtered_paths
@@ -122,7 +132,7 @@ def workspace_git_changes(root: Path) -> list[GitChange]:
     status = workspace_git_status(root)
     if not status.statuses:
         return []
-    counts = _line_counts(root)
+    counts = line_counts(root, "HEAD")
     untracked = [path for path, state in status.statuses.items() if state == "?"]
     for path in untracked[:_MAX_COUNTED_UNTRACKED]:
         counts[path] = (_count_lines(root, path), 0)
@@ -134,6 +144,7 @@ def workspace_git_changes(root: Path) -> list[GitChange]:
             old_path=status.renames.get(path),
             additions=counts.get(path, (None, None))[0],
             deletions=counts.get(path, (None, None))[1],
+            caution=_caution(root, path) if state in {"?", "A"} else None,
         )
         for path, state in status.statuses.items()
     ]
@@ -156,13 +167,28 @@ def workspace_git_diff(
     if file_status is None:
         return GitDiffSnapshot(path=clean_path, error="not_found")
     if file_status == "?":
-        return _untracked_diff(root, clean_path)
+        return untracked_diff(root, clean_path)
 
-    complete = whole_file and _file_size(root, clean_path) <= _WHOLE_FILE_MAX_BYTES
+    complete = whole_file and _file_size(root, clean_path) <= WHOLE_FILE_MAX_BYTES
+    return compare_file(
+        root,
+        clean_path,
+        "HEAD",
+        old_path=status.renames.get(clean_path),
+        complete=complete,
+    )
+
+
+def compare_file(
+    root: Path,
+    clean_path: str,
+    *revisions: str,
+    old_path: str | None = None,
+    complete: bool = False,
+) -> GitDiffSnapshot:
+    """Compare one file with one revision, or between two of them."""
     try:
-        raw = _tracked_diff(
-            root, clean_path, status.renames.get(clean_path), complete=complete
-        )
+        raw = _tracked_diff(root, clean_path, old_path, revisions, complete=complete)
     except OSError:
         raw = None
     if raw is None:
@@ -176,11 +202,16 @@ def workspace_git_diff(
 
 
 def _tracked_diff(
-    root: Path, path: str, old_path: str | None, *, complete: bool
+    root: Path,
+    path: str,
+    old_path: str | None,
+    revisions: tuple[str, ...],
+    *,
+    complete: bool,
 ) -> bytes | None:
     args = [
         "diff",
-        "HEAD",
+        *revisions,
         "--no-ext-diff",
         "--no-color",
         "--find-renames",
@@ -190,10 +221,10 @@ def _tracked_diff(
         args.append(f"--unified={_WHOLE_FILE_CONTEXT}")
     # Both paths are needed to compare a renamed file with its old version.
     paths = [path] if old_path is None else [old_path, path]
-    completed = _run_git(root, *args, "--", *paths)
+    completed = run_git(root, *args, "--", *paths)
     if old_path is not None and b"\nrename to " not in completed.stdout:
         # Rewritten since it was renamed, so git sees two unrelated files.
-        completed = _run_git(root, *args, "--", path)
+        completed = run_git(root, *args, "--", path)
     return completed.stdout if completed.returncode == 0 else None
 
 
@@ -203,13 +234,15 @@ def _is_binary_diff(diff: str) -> bool:
     return "\nBinary files " in header or "\nGIT binary patch" in header
 
 
-def _line_counts(root: Path) -> dict[str, tuple[int | None, int | None]]:
-    """Return added and removed lines per tracked file changed since the last commit."""
+def line_counts(
+    root: Path, *revisions: str
+) -> dict[str, tuple[int | None, int | None]]:
+    """Return added and removed lines per tracked file that differs."""
     try:
-        completed = _run_git(
+        completed = run_git(
             root,
             "diff",
-            "HEAD",
+            *revisions,
             "--no-ext-diff",
             "--find-renames",
             "--relative",
@@ -256,6 +289,17 @@ def _file_size(root: Path, path: str) -> int:
         return 0
 
 
+def is_secret_path(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return bool(_SECRET_FILE.fullmatch(name)) and not _SAMPLE_FILE.fullmatch(name)
+
+
+def _caution(root: Path, path: str) -> GitCaution | None:
+    if is_secret_path(path):
+        return "secret"
+    return "large" if _file_size(root, path) > _LARGE_FILE_BYTES else None
+
+
 def _file_version(root: Path, path: str, committed: str) -> str:
     try:
         stat_result = _resolve_workspace_path(root, path).stat()
@@ -264,11 +308,11 @@ def _file_version(root: Path, path: str, committed: str) -> str:
     return f"{stat_result.st_mtime_ns:x}-{stat_result.st_size:x}-{committed[:12]}"
 
 
-def _path_prefix(root: Path) -> str:
+def path_prefix(root: Path) -> str:
     """Return where the workspace sits inside its repository, such as ``apps/web/``."""
     if (root / ".git").exists():
         return ""
-    completed = _run_git(root, "rev-parse", "--show-prefix")
+    completed = run_git(root, "rev-parse", "--show-prefix")
     return completed.stdout.decode(errors="surrogateescape").removesuffix("\n")
 
 
@@ -360,7 +404,7 @@ def _status_version(root: Path, statuses: dict[str, GitFileStatus]) -> str:
     return digest.hexdigest()
 
 
-def _untracked_diff(root: Path, path: str) -> GitDiffSnapshot:
+def untracked_diff(root: Path, path: str) -> GitDiffSnapshot:
     target = _resolve_workspace_path(root, path)
     if not target.exists() or not target.is_file():
         return GitDiffSnapshot(path=path, error="not_found")
@@ -396,12 +440,3 @@ def _resolve_workspace_path(root: Path, path: str) -> Path:
     target = (root / relative).resolve()
     target.relative_to(root.resolve())
     return target
-
-
-def _run_git(root: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(
-        ["git", *args],
-        cwd=root,
-        capture_output=True,
-        check=False,
-    )

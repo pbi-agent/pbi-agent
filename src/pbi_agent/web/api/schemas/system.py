@@ -132,6 +132,8 @@ class WorkspaceFileChangeModel(BaseModel):
     old_path: str | None = None
     additions: int | None = None
     deletions: int | None = None
+    # Why a new file is better left out of a commit.
+    caution: Literal["secret", "large"] | None = None
 
 
 class WorkspaceFileChangesResponse(BaseModel):

@@ -12,7 +12,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from pbi_agent.web.api.routes.terminals import origin_allowed, router
+from pbi_agent.web.api.origin import origin_allowed
+from pbi_agent.web.api.routes.terminals import router
 from pbi_agent.web.terminal import TerminalManager, resolve_terminal_shell
 
 posix_only = pytest.mark.skipif(os.name == "nt", reason="POSIX shell syntax")

@@ -86,6 +86,9 @@ from pbi_agent._config_updates import (
     select_prompt_enhancement_profile as select_prompt_enhancement_profile,
 )
 from pbi_agent._config_updates import select_stt_provider as select_stt_provider
+from pbi_agent._config_updates import (
+    update_commit_message_config as update_commit_message_config,
+)
 from pbi_agent._config_updates import update_computer_config as update_computer_config
 from pbi_agent._config_updates import (
     update_maintenance_config as update_maintenance_config,

@@ -202,12 +202,11 @@ function SessionInput({
 /** Views of the workspace panel that make sense here. */
 function usePanelViews(
   { view }: ReturnType<typeof useSessionPanels>,
-  { tree, todoFilePaths }: ReturnType<typeof useSessionWorkspace>,
+  { todoFilePaths }: ReturnType<typeof useSessionWorkspace>,
   subAgent: boolean,
 ) {
-  const git = tree?.git_repository === true;
   const todo = todoFilePaths.length > 0;
-  return useMemo(() => availableViews({ subAgent, git, todo, view }), [git, subAgent, todo, view]);
+  return useMemo(() => availableViews({ subAgent, todo, view }), [subAgent, todo, view]);
 }
 
 function chatState({ sessionState }: SessionRoute, { displayedProcessing }: ConversationProps["display"]) {
