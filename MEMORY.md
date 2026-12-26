@@ -27,6 +27,8 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer: dark shell-mode border (`chart-4`, 2.57:1) is fainter than the raised idle border after gh-473. (`web.md`)
 - Tests write to real `~/.pbi-agent/auth.json` (and a `sessions.db`): `tests/conftest.py` lacks `PBI_AGENT_AUTH_STORE_PATH` isolation. Until fixed run pytest with `HOME=<scratch>`. [verified 2026-11-28]
 
+- Delete `_session_record` in `src/pbi_agent/storage/sessions.py` (use `SessionRecord(**dict(row))` again) once `feat/scheduled-tasks` is merged: only the shared local database needs it, real users never do (user decision). [verified 2026-12-26]
+
 ## Topic Pages
 - `.agents/memory/tooling.md`: Ruff exceptions, tool pins, test hygiene, releases, upgrade, security.
 - `.agents/memory/providers.md`: provider internals, Copilot, xAI, models/pricing, reasoning, OpenAI/ChatGPT, Google.
@@ -63,3 +65,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Deleting an idle session works without a restart: its chat is closed first. A working one is still refused. Tests in `tests/web/test_delete_sessions.py`. [verified 2026-12-26]
 - Worktrees start without a branch (compared with Codex and opencode, both use `git worktree add --detach`; clone in `~/workspace/opencode`). The first commit starts a branch with a name suggested by the model; one menu for project folder, new and existing worktrees; `from <branch>` replaces the branch button for a new worktree. No setup command for new worktrees: the agent installs what it needs by itself (user decision). Still open from that comparison: moving a running session into a worktree, a page to manage worktrees. Driven live with real messages, in light and at 390 px. [verified 2026-12-26]
 - Footer under the chat stays in one row at any width and gives up details in steps; in windows below 640 px an open sidebar covers the page instead of squeezing it (user requests). Checked live at 160 widths between 250 and 890 px. Details in `web.md`. [verified 2026-12-26]
+- Footer names the workspace at all times; its menu (`WorkspacePicker`) lists recent ones and opens any folder, next to a small menu with a **Worktree** switch and existing worktrees, one `WorktreeIcon` everywhere (user request, after Codex and Claude). Connection dot removed: notices above the chat already tell about problems. Fixed: a chosen worktree survived a workspace switch; `fitRow` rounded names down. 1,570 web tests, lint, types, quality gate, web and docs builds passed; driven live in dark, light and 390 px. [verified 2026-12-26]
+- Branches share `~/.pbi-agent/sessions.db`: columns from `feat/scheduled-tasks` crashed every session list here. TEMPORARY fix for local development only: `_session_record` in `storage/sessions.py`; use `PBI_AGENT_SESSION_DB_PATH` when a branch changes the schema. Checked with a copy of the real database. [verified 2026-12-26]

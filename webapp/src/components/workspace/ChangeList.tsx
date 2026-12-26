@@ -58,7 +58,10 @@ export function ChangeList({ groups, current, isViewed, isOut, openFolders, onTo
                         <FileIcon path={file.path} />
                         <span className={cn("min-w-0 flex-1 truncate", (viewed || out) && "text-muted-foreground", out && "line-through")}>{name}</span>
                         <LineCounts added={file.additions} removed={file.deletions} />
-                        {viewed ? <CheckIcon role="img" aria-label="Viewed" className="size-3.5 shrink-0 text-(--color-success)" /> : <GitStatus status={file.status} />}
+                        {/* As wide as the button that covers it, so the line counts stay readable. */}
+                        <span className="grid w-4 shrink-0 place-items-center">
+                          {viewed ? <CheckIcon role="img" aria-label="Viewed" className="size-3.5 text-(--color-success)" /> : <GitStatus status={file.status} />}
+                        </span>
                       </button>
                       {onOutChange ? (
                         <button

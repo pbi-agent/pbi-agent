@@ -120,6 +120,33 @@ function DropdownMenuCheckboxItem({
   )
 }
 
+/** Turns something on or off, and stays open to show it. */
+function DropdownMenuSwitchItem({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+  return (
+    <DropdownMenuPrimitive.CheckboxItem
+      data-slot="dropdown-menu-switch-item"
+      className={cn(
+        "group/switch-item flex min-h-9 cursor-default items-center gap-1.5 rounded-lg px-3 py-2 text-sm leading-normal outline-hidden select-none focus:bg-hover focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className
+      )}
+      onSelect={(event) => event.preventDefault()}
+      {...props}
+    >
+      {children}
+      <span
+        aria-hidden="true"
+        className="ml-auto inline-flex h-[18px] w-8 shrink-0 items-center rounded-full bg-input p-px transition-colors group-data-[state=checked]/switch-item:bg-primary"
+      >
+        <span className="size-4 rounded-full bg-background transition-transform group-data-[state=checked]/switch-item:translate-x-3.5 dark:bg-foreground dark:group-data-[state=checked]/switch-item:bg-primary-foreground" />
+      </span>
+    </DropdownMenuPrimitive.CheckboxItem>
+  )
+}
+
 function DropdownMenuRadioGroup({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
@@ -268,6 +295,7 @@ export {
   DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuCheckboxItem,
+  DropdownMenuSwitchItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,

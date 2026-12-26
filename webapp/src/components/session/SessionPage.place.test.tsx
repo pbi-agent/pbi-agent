@@ -2,8 +2,8 @@ import { getStatusLine, makeConfigBootstrap, makeSessionRecord, renderSessionRou
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
-  createSession, expandSessionInput, fetchConfigBootstrap, fetchGitBranches, fetchGitHistory, fetchGitWorktrees, fetchSessionDetail,
-  fetchWorkspaceFileTree,
+  createSession, expandSessionInput, fetchBootstrap, fetchConfigBootstrap, fetchGitBranches, fetchGitHistory, fetchGitWorktrees,
+  fetchRecentWorkspaces, fetchSessionDetail, fetchWorkspaceFileTree, switchWorkspace,
 } from "../../api";
 import type { GitBranch, WorkspaceFileTreePayload } from "../../types";
 import { useBranchSwitcher } from "../workspace/switcherPlace";
@@ -51,9 +51,11 @@ describe("Where a session works", () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions");
     await user.click(await screen.findByRole("button", { name: "Works in: Project folder" }));
-    expect(screen.getByRole("menuitemradio", { name: /Project folder/ })).toHaveTextContent("feat \u00b7 1 changed file");
-    expect(screen.getByRole("menuitemradio", { name: /New worktree/ })).toHaveTextContent("1 changed file stays here.");
-    await user.click(screen.getByRole("menuitemradio", { name: /New worktree/ }));
+    const worktree = screen.getByRole("menuitemcheckbox", { name: "Worktree" });
+    expect(worktree).not.toBeChecked();
+    await user.click(worktree);
+    expect(worktree).toBeChecked();
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Works in: New worktree" })).toBeInTheDocument();
     // The branch and the changes of the project folder are not those of the session.
     expect(screen.queryByRole("button", { name: "Branch feat" })).not.toBeInTheDocument();
@@ -81,6 +83,46 @@ describe("Where a session works", () => {
     expect(await screen.findByRole("button", { name: "Branch fix" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
     await waitFor(() => expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ worktree: { path: TREE } }), expect.anything()));
+  });
+
+  it("goes back to the project folder from a worktree that exists", async () => {
+    await useGit();
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions");
+    await user.click(await screen.findByRole("button", { name: "Works in: Project folder" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /Slow login page/ }));
+    await user.click(await screen.findByRole("button", { name: "Works in: Slow login page" }));
+    const worktree = screen.getByRole("menuitemcheckbox", { name: "Worktree" });
+    expect(worktree).toBeChecked();
+    await user.click(worktree);
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: "Works in: Project folder" })).toBeInTheDocument();
+  });
+
+  it("goes to another workspace", async () => {
+    await useGit();
+    const entry = (name: string, is_current: boolean) => ({
+      directory_key: `/workspace/${name}`, root_path: `/workspace/${name}`, display_path: `/workspace/${name}`,
+      is_sandbox: false, last_opened_at: "2026-12-26T10:00:00Z", is_current,
+    });
+    vi.mocked(fetchRecentWorkspaces).mockResolvedValue({ picker_available: true, workspaces: [entry("demo", true), entry("other", false)] });
+    const other = {
+      ...await fetchBootstrap(), workspace_root: "/workspace/other", workspace_key: "/workspace/other", workspace_display_path: "/workspace/other",
+    };
+    vi.mocked(switchWorkspace).mockImplementation(() => {
+      vi.mocked(fetchBootstrap).mockResolvedValue(other);
+      return Promise.resolve({ bootstrap: other });
+    });
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions");
+    await user.click(await screen.findByRole("button", { name: "Workspace: demo" }));
+    expect(await screen.findByRole("menuitemradio", { name: /demo/ })).toBeChecked();
+    vi.mocked(switchWorkspace).mockRejectedValueOnce(new Error("That folder is gone."));
+    await user.click(screen.getByRole("menuitemradio", { name: /other/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That folder is gone.");
+    await user.click(screen.getByRole("menuitemradio", { name: /other/ }));
+    expect(await screen.findByRole("button", { name: "Workspace: other" })).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
   it("tells that the worktree is being made", async () => {

@@ -72,7 +72,7 @@ The status line under the prompt box shows, from left to right:
 
 | Item | What it shows and opens |
 | --- | --- |
-| Dot, workspace, branch | The connection, the workspace while the sidebar is closed, and the Git branch with commits to push (`↑`) and to get (`↓`). Click the branch, or press `Alt+Shift+G`, to [go to another one](#branches-and-servers). A new session also shows [where it will work](#working-in-a-git-worktree). |
+| Workspace, branch | The workspace, whose menu lists recent ones and opens any other folder, and the Git branch with commits to push (`↑`) and to get (`↓`). Click the branch, or press `Alt+Shift+G`, to [go to another one](#branches-and-servers). A new session also shows [where it will work](#working-in-a-git-worktree). |
 | `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
 | Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total items of `TODO.md`. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
@@ -188,15 +188,15 @@ A session normally works in the project folder. It can also have a git worktree:
 a copy of the project with files of its own. Several sessions can then work at
 the same time without touching the files of each other or yours.
 
-Choose before the first message, in the menu under the prompt box:
+Choose before the first message, in the menu next to the workspace under the prompt box:
 
 | Choice | Where the session works |
 | --- | --- |
-| **Project folder** | On your files, on the branch they are on. |
-| **New worktree** | In a clean copy. **from** next to it picks the branch that it starts from, `Alt+Shift+G` opens that list. Changes that are not committed stay in the project folder. |
-| A worktree in the list | Where another session worked before, with its branch and its changes. |
+| **Worktree** off | In the project folder: on your files, on the branch they are on. |
+| **Worktree** on | In a new worktree, a clean copy. **from** next to it picks the branch that it starts from, `Alt+Shift+G` opens that list. Changes that are not committed stay in the project folder. |
+| **Go on in a worktree** | Where another session worked before, with its branch and its changes. |
 
-`Alt+Shift+W` switches between the project folder and a new worktree. **Settings →
+`Alt+Shift+W` also turns **Worktree** on and off. **Settings →
 New sessions** sets what new sessions start with; the default is the project
 folder.
 
@@ -209,7 +209,7 @@ branch** is the next step, since pushing needs one.
 
 Everything of that session happens in its worktree: the agent and its
 sub-agents, shell commands, background tasks, the terminal, files, changes,
-branches, commits, and pull requests. A folder icon marks it in the sidebar and
+branches, commits, and pull requests. A fork icon marks it in the sidebar and
 under the prompt box. A session keeps the place it started with, and a fork
 shares the worktree of the original.
 

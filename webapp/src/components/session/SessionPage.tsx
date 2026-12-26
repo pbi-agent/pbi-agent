@@ -277,7 +277,7 @@ export function SessionPage({
     }
   }, [composerInputEnabled, sessionState?.sessionEnded]);
   useLiveSession(route);
-  const placeChoice = usePlaceChoice(!routeSessionId);
+  const placeChoice = usePlaceChoice(!routeSessionId, workspaceKey);
   const workspace = useSessionWorkspace(workspaceRoot, workspaceKey, panels, route, placeChoice.folder);
   const views = usePanelViews(panels, workspace, isSubAgentRoute);
   useSessionNavigationShortcuts(panels, views);
@@ -374,7 +374,6 @@ export function SessionPage({
                 preferences={preferences}
                 profile={profile}
                 display={display}
-                composerInputEnabled={composerInputEnabled}
                 focusComposer={focusComposer}
               />
             </div>

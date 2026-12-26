@@ -1,19 +1,17 @@
 import { PanelRightIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { useSidebarStore } from "../../hooks/useSidebar";
-import { WorkspaceBadge } from "../WorkspaceBadge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Kbd } from "../ui/kbd";
 import { StatusLine, StatusLineGroup, StatusLineItem } from "../ui/status-line";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { BasePicker } from "./BasePicker";
-import { ConnectionBadge } from "./ConnectionBadge";
 import { PlacePicker, WorktreeMark } from "./PlacePicker";
 import { fitRow } from "./fitRow";
 import { ProfileSelector } from "./ProfileSelector";
 import { RunHistory } from "./RunHistory";
 import { BranchSwitcher } from "../workspace/BranchSwitcher";
 import { PANEL_VIEWS, panelShortcut } from "../workspace/panelViews";
+import { WorkspacePicker } from "./WorkspacePicker";
 import type { NewSessionPlace } from "./useNewSessionPlace";
 import type { useSessionDisplay } from "./useSessionDisplay";
 import type { PanelView, useSessionPanels } from "./useSessionPanels";
@@ -34,7 +32,6 @@ type SessionStatusLineProps = {
   profile: ReturnType<typeof useSessionProfile>;
   workspace: ReturnType<typeof useSessionWorkspace>;
   display: ReturnType<typeof useSessionDisplay>;
-  composerInputEnabled: boolean;
   focusComposer: () => void;
 };
 
@@ -190,23 +187,13 @@ function WorkPlace({ place: work, workspace, panels, focusComposer }: Pick<Sessi
  * workspace, and how the next turn runs.
  */
 export function SessionStatusLine({
-  route, panels, views, place, preferences, profile, workspace, display, composerInputEnabled, focusComposer,
+  route, panels, views, place, preferences, profile, workspace, display, focusComposer,
 }: SessionStatusLineProps) {
   const { routeSessionId, isSubAgentRoute, sessionState } = route;
-  const isSidebarOpen = useSidebarStore((state) => state.isOpen);
-  const rawConnection = sessionState?.connection ?? "disconnected";
-  const connection = composerInputEnabled && (rawConnection === "disconnected" || rawConnection === "connecting")
-    ? "ready"
-    : rawConnection;
   return (
     <StatusLine ref={fitRow} data-session-status-line="" data-fit-row="" className="mt-1">
       <StatusLineGroup aria-label="Workspace">
-        <ConnectionBadge connection={connection} />
-        {!isSidebarOpen ? (
-          <div data-status-workspace="" data-drop="1" className="flex min-w-0 pl-2" aria-label="Current workspace">
-            <WorkspaceBadge variant="text" tooltipSide="top" className="max-w-48" />
-          </div>
-        ) : null}
+        <WorkspacePicker onDone={focusComposer} />
         <WorkPlace place={place} workspace={workspace} panels={panels} focusComposer={focusComposer} />
       </StatusLineGroup>
       <ViewToggles route={route} panels={panels} views={views} workspace={workspace} />

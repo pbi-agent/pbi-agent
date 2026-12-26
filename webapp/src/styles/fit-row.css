@@ -1,6 +1,7 @@
 /* A row that stays on one line. `fitRow.ts` adds the steps it needs to `data-squeeze`. */
 [data-fit-row] {
   --crop-branch: 20rem;
+  --crop-workspace: 12rem;
   --crop-place: 12rem;
   --crop-profile: 14rem;
   /* Measuring only lays out this row. */
@@ -28,11 +29,13 @@
 /* How short names may get at a step. They take what is left in the row on top of that. */
 [data-fit-row][data-squeeze~="2"] {
   --crop-branch: 10rem;
+  --crop-workspace: 9rem;
   --crop-place: 7rem;
   --crop-profile: 8rem;
 }
 
 [data-fit-row][data-squeeze~="6"] {
+  --crop-workspace: 5rem;
   --crop-branch: 7rem;
   --crop-profile: 5rem;
 }
@@ -43,8 +46,9 @@
 }
 
 [data-fit-row][data-squeeze~="8"] {
-  --crop-branch: 5rem;
-  --crop-profile: 4rem;
+  --crop-workspace: 2.5rem;
+  --crop-branch: 2.5rem;
+  --crop-profile: 2.5rem;
 }
 
 /* Too short for a beginning and an end, so the beginning is left. */
@@ -60,12 +64,17 @@
 
 [data-fit-row][data-uncropped] {
   --crop-branch: 20rem;
+  --crop-workspace: 12rem;
   --crop-place: 12rem;
   --crop-profile: 14rem;
 }
 
 [data-fit-row] [data-crop="branch"] {
   max-width: var(--crop-branch);
+}
+
+[data-fit-row] [data-crop="workspace"] {
+  max-width: var(--crop-workspace);
 }
 
 [data-fit-row] [data-crop="place"] {
@@ -84,6 +93,7 @@
 [data-fit-row][data-squeeze~="6"] [data-drop="6"],
 [data-fit-row][data-squeeze~="7"] [data-drop="7"],
 [data-fit-row][data-squeeze~="8"] [data-drop="8"],
+[data-fit-row][data-squeeze~="9"] [data-drop="9"],
 [data-fit-row]:not([data-squeeze~="1"]) [data-instead="1"],
 [data-fit-row]:not([data-squeeze~="2"]) [data-instead="2"],
 [data-fit-row]:not([data-squeeze~="3"]) [data-instead="3"],
