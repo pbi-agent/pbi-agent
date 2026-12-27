@@ -20,7 +20,9 @@ With this tool the agent can do anything you can do in that browser, in every si
    pbi-agent config profiles update analysis --allowed-tools shell,read_media,sub_agent,browser_use
    ```
 
-3. Ask for something in the browser, for example “Open our staging site and check that sign-up works.” Chrome asks whether to allow the connection. Click **Allow**.
+3. Ask for something in the browser, for example “Open our staging site and check that sign-up works.” pbi-agent asks before the first use in each chat. Allow or block access for the whole session, including sub-agents. Chrome separately asks whether to allow the connection. Click **Allow**.
+
+For one-shot runs, give advance consent with `--allow-browser-use`. For scheduled or Kanban tasks, opt in when creating or editing the task. This is off by default, including for existing tasks. A saved refusal cannot be overridden.
 
 Chrome asks again for each new connection. `pbi-agent web` keeps one connection for all chats and closes it after 30 minutes without use. Each `pbi-agent run` is its own connection. While connected, Chrome shows a banner in its windows.
 

@@ -65,3 +65,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - #548: persisted session pins, sorted before sidebar pagination without changing activity dates. Chrome verified pin, grouping switch and unpin. Python 3,991 passed (20 skipped), web 1,634 passed; static checks, quality gates and build passed.
 - #548 revision: sized only the session actions dropdown to its longest label. Chrome at 320px and 1280px showed every Pin/Unpin, Edit title and Delete row at 37px with no overflow.
 - #549: Settings floats above the visible inert workspace with a blurred backdrop. Chrome desktop/mobile, 1,634 web tests, lint, typecheck, build and changed-file quality gate passed.
+- #550: Per-session browser and desktop decisions, explicit run/task opt-ins, disabled Kanban reruns override saved approval. Chrome verified separate prompts. Python 3,999 passed (20 skipped), web 1,634 passed; builds, static checks and quality gates passed.
+- #550 revision: shadcn permission card with Deny/Approve and optional full Item text. Chrome desktop and 320px verified; 1,637 web and 643 focused Python tests, lint, types, build and both quality gates passed.

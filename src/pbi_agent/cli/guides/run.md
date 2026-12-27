@@ -7,10 +7,11 @@ Use `run` for scripted, non-interactive work: one prompt in, one answer out, sav
 
 ## Usage
 ```text
-pbi-agent [GLOBAL OPTIONS] run -p PROMPT [--image IMAGES] [--project-dir PROJECT_DIR] [--session-id SESSION_ID] [--include-tool-history] [--show-steps] [--allowed-tools ALLOWED_TOOLS]
+pbi-agent [GLOBAL OPTIONS] run -p PROMPT [--image IMAGES] [--project-dir PROJECT_DIR] [--session-id SESSION_ID] [--include-tool-history] [--allow-computer] [--allow-browser-use] [--show-steps] [--allowed-tools ALLOWED_TOOLS]
 ```
 
 ## Options and arguments
+- `--allow-browser-use` and `--allow-computer`: Pre-approve `browser_use` and `computer` independently for this session. A saved refusal still blocks access. Without approval the tool cannot run. Only grant access with explicit user consent. This does not enable hidden tools.
 - `-p, --prompt PROMPT` (required): the user prompt. A prompt starting with `/name` activates the matching project command (see `pbi-agent commands`).
 - `--image IMAGES`: attach a local image to the prompt; repeatable. Paths are resolved inside the project directory and must not escape it. Formats are detected from file content (PNG, JPEG, WEBP, HEIC, HEIF), max 20 MB each. Providers without image input (xAI, Generic) fail fast.
 - `--project-dir PROJECT_DIR`: directory (relative to the current directory) the agent runs in and scopes tools to; the process changes into it for the turn. Default: `.`.

@@ -27,6 +27,7 @@ _STILL_RUNNING_MESSAGE = "The run before it was still working."
 def _schedule_record(row: sqlite3.Row) -> ScheduleRecord:
     values = dict(row)
     values["enabled"] = bool(values["enabled"])
+    values["allow_browser_use"] = bool(values["allow_browser_use"])
     values["catch_up"] = bool(values["catch_up"])
     return ScheduleRecord(**values)
 
@@ -45,6 +46,7 @@ class SchedulesMixin(Database):
         model_profile_id: str | None,
         cron: str,
         enabled: bool,
+        allow_browser_use: bool = False,
         catch_up: bool,
         max_minutes: int,
         next_run_at: str | None,
@@ -58,6 +60,7 @@ class SchedulesMixin(Database):
             model_profile_id=model_profile_id,
             cron=cron,
             enabled=enabled,
+            allow_browser_use=allow_browser_use,
             catch_up=catch_up,
             max_minutes=max_minutes,
             next_run_at=next_run_at,
@@ -67,9 +70,9 @@ class SchedulesMixin(Database):
         with self._changes():
             self._conn.execute(
                 "INSERT INTO schedules (schedule_id, directory, name, prompt, "
-                "model_profile_id, cron, enabled, catch_up, max_minutes, "
+                "model_profile_id, cron, enabled, catch_up, allow_browser_use, max_minutes, "
                 "next_run_at, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     record.schedule_id,
                     record.directory,
@@ -79,6 +82,7 @@ class SchedulesMixin(Database):
                     cron,
                     enabled,
                     catch_up,
+                    allow_browser_use,
                     max_minutes,
                     next_run_at,
                     now,
@@ -105,7 +109,7 @@ class SchedulesMixin(Database):
             record = replace(change(_schedule_record(row)), updated_at=now_iso())
             self._conn.execute(
                 "UPDATE schedules SET name = ?, prompt = ?, model_profile_id = ?, "
-                "cron = ?, enabled = ?, catch_up = ?, max_minutes = ?, "
+                "cron = ?, enabled = ?, catch_up = ?, allow_browser_use = ?, max_minutes = ?, "
                 "next_run_at = ?, updated_at = ? WHERE schedule_id = ?",
                 (
                     record.name,
@@ -114,6 +118,7 @@ class SchedulesMixin(Database):
                     record.cron,
                     record.enabled,
                     record.catch_up,
+                    record.allow_browser_use,
                     record.max_minutes,
                     record.next_run_at,
                     record.updated_at,

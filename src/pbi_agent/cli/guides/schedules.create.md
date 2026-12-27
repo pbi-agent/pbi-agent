@@ -7,10 +7,11 @@ Saves the task and plans its first run. It does not run the task now. Agents: a 
 
 ## Usage
 ```text
-pbi-agent schedules create [--workspace PATH] --name NAME --prompt PROMPT --cron CRON [--profile-id PROFILE_ID] [--catch-up | --no-catch-up] [--max-minutes MAX_MINUTES] [--disabled] [--json]
+pbi-agent schedules create [--workspace PATH] --name NAME --prompt PROMPT --cron CRON [--profile-id PROFILE_ID] [--allow-browser-use | --no-allow-browser-use] [--catch-up | --no-catch-up] [--max-minutes MAX_MINUTES] [--disabled] [--json]
 ```
 
 ## Options and arguments
+- `--allow-browser-use` / `--no-allow-browser-use`: Pre-approve Chrome control for every run of this task. Off by default, including for existing tasks. Edit the task to change it. Only grant access with explicit user consent. This does not enable hidden tools.
 - `--workspace PATH`: absolute path to an existing workspace folder. Defaults to the current workspace.
 - `--name NAME` (required): short name, shown in the web UI and in the title of each run's session. At most 120 characters.
 - `--prompt PROMPT` (required): what the agent does on each run. Every run starts a new session and knows nothing about earlier ones, so say everything it needs. Slash commands of the project work.

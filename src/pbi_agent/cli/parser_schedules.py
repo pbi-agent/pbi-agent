@@ -86,6 +86,12 @@ def _add_values(parser: argparse.ArgumentParser, *, required: bool) -> None:
         help="Saved model profile. Empty for the one that is active at each run.",
     )
     parser.add_argument(
+        "--allow-browser-use",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Pre-approve browser_use only with explicit user consent.",
+    )
+    parser.add_argument(
         "--catch-up",
         action=argparse.BooleanOptionalAction,
         default=None,

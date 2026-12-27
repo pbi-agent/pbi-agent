@@ -83,6 +83,7 @@ export type SessionRecord = {
 };
 
 export type TaskRecord = {
+  allow_browser_use: boolean;
   task_id: string;
   directory: string;
   title: string;

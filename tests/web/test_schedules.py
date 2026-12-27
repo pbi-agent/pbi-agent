@@ -315,7 +315,8 @@ def test_other_sites_cannot_plan_prompts(client: TestClient) -> None:
 
 def test_a_due_task_runs_in_a_chat_of_its_own(client: TestClient, agent: Agent) -> None:
     add_profile("fast", "gpt-5.4-mini")
-    task = create(client, profile_id="fast")
+    task = create(client, profile_id="fast", allow_browser_use=True)
+    assert task["allow_browser_use"] is True
     check_at(client, due(task))
     (run,) = wait_for_end(client, task["schedule_id"])
 
@@ -323,6 +324,7 @@ def test_a_due_task_runs_in_a_chat_of_its_own(client: TestClient, agent: Agent) 
     assert agent.models == ["gpt-5.4-mini"]
     # Nobody watches: no tools that need someone at the computer.
     assert not agent.calls[0].get("attended")
+    assert agent.calls[0]["allow_browser_use"] is True
     assert (run["status"], run["reason"]) == ("completed", "schedule")
     assert run["summary"] == "All good."
     assert (run["profile_id"], run["model"]) == ("fast", "gpt-5.4-mini")

@@ -7,10 +7,11 @@ Use `sandbox run` for scripted one-shot work whose shell commands and file edits
 
 ## Usage
 ```text
-pbi-agent [GLOBAL OPTIONS] sandbox [SANDBOX OPTIONS] run -p PROMPT [--image IMAGES] [--project-dir PROJECT_DIR] [--session-id SESSION_ID] [--include-tool-history] [--show-steps]
+pbi-agent [GLOBAL OPTIONS] sandbox [SANDBOX OPTIONS] run -p PROMPT [--image IMAGES] [--project-dir PROJECT_DIR] [--session-id SESSION_ID] [--include-tool-history] [--allow-browser-use] [--show-steps]
 ```
 
 ## Options and arguments
+- `--allow-browser-use`: Pre-approve `browser_use` for this session. A saved refusal still blocks access. Without approval the tool cannot run. Only grant access with explicit user consent. This does not enable hidden tools.
 - `-p, --prompt PROMPT` (required): the user prompt.
 - `--image IMAGES`: attach a workspace image to the prompt; repeatable. Paths are resolved inside the project directory in the container. Not the same as `sandbox --image`.
 - `--project-dir PROJECT_DIR`: directory relative to the current directory to scope the run to. Default `.`. The whole current directory is still mounted; sessions are keyed by the host path of this directory.

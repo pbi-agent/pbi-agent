@@ -145,6 +145,8 @@ class WebDisplay(_EventDisplayBase):
         )
         self._checkpoint_follow_up_queue: queue.Queue[QueuedInput] = queue.Queue()
         self._input_event = threading.Event()
+        self._form_slot = threading.Lock()
+        self._interaction_slot = threading.Lock()
         self._prompt_lock = threading.Lock()
         self._question_response_event = threading.Event()
         self._pending_question_prompt: PendingInteraction | None = None
@@ -641,12 +643,45 @@ class WebDisplay(_EventDisplayBase):
         assert isinstance(response, FormResponse)
         return response.model_dump(exclude_unset=True)
 
+    def confirm_access(
+        self, form: InteractionForm, interrupted: Callable[[], bool]
+    ) -> FormResponse:
+        prompt = PendingInteraction(f"permission-{uuid.uuid4().hex}", [], form)
+        response = self._queue_interaction(prompt, interrupted)
+        assert isinstance(response, FormResponse)
+        return response
+
     def _request_interaction(
         self, prompt: PendingInteraction
     ) -> list[UserQuestionAnswer] | FormResponse:
+        # Ordinary questions still reject duplicates, even while queued for access.
+        if not self._form_slot.acquire(blocking=False):
+            raise RuntimeError("Another interaction is pending.")
+        try:
+            return self._queue_interaction(prompt, None)
+        finally:
+            self._form_slot.release()
+
+    def _queue_interaction(
+        self, prompt: PendingInteraction, interrupted: Callable[[], bool] | None
+    ) -> list[UserQuestionAnswer] | FormResponse:
+        # A background delegate can need permission during a parent questionnaire.
+        while not self._interaction_slot.acquire(timeout=0.1):
+            if (
+                self._shutdown.is_set()
+                or self._interrupt.is_set()
+                or (interrupted and interrupted())
+            ):
+                raise RuntimeError("Interrupted while waiting to ask the user.")
+        try:
+            return self._wait_for_answer(prompt, interrupted)
+        finally:
+            self._interaction_slot.release()
+
+    def _wait_for_answer(
+        self, prompt: PendingInteraction, interrupted: Callable[[], bool] | None
+    ) -> list[UserQuestionAnswer] | FormResponse:
         with self._prompt_lock:
-            if self._pending_question_prompt is not None:
-                raise RuntimeError("Another interaction is pending.")
             self._pending_question_prompt = prompt
         try:
             self._publish("user_questions_requested", prompt.to_payload())
@@ -655,7 +690,7 @@ class WebDisplay(_EventDisplayBase):
                     raise RuntimeError(
                         "Session shut down while waiting for user answers."
                     )
-                if self._interrupt.is_set():
+                if self._interrupt.is_set() or (interrupted and interrupted()):
                     raise RuntimeError(
                         "Assistant turn interrupted while waiting for user answers."
                     )

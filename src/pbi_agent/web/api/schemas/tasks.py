@@ -14,6 +14,7 @@ class CreateTaskRequest(BaseModel):
     title: NonEmptyString
     prompt: NonEmptyString
     stage: str | None = None
+    allow_browser_use: bool = False
     project_dir: str = "."
     session_id: str | None = None
     profile_id: str | None = None
@@ -25,6 +26,7 @@ class UpdateTaskRequest(BaseModel):
     prompt: NonEmptyString | None = None
     stage: str | None = None
     position: Annotated[int, Field(ge=0)] | None = None
+    allow_browser_use: bool | None = None
     project_dir: str | None = None
     session_id: str | None = None
     profile_id: str | None = None
@@ -63,6 +65,7 @@ class TaskRecordModel(BaseModel):
     prompt: str
     stage: str
     position: int
+    allow_browser_use: bool
     project_dir: str
     session_id: str | None
     profile_id: str | None

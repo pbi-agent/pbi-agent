@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS tool_consents (
+    session_id TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    allowed INTEGER NOT NULL,
+    PRIMARY KEY (session_id, tool)
+);
 -- The exact system prompt a session started with. Kept out of ``sessions`` so
 -- that listing sessions does not load it.
 CREATE TABLE IF NOT EXISTS session_prompts (
@@ -157,6 +163,7 @@ CREATE INDEX IF NOT EXISTS idx_observability_events_timestamp
     ON observability_events(timestamp);
 
 CREATE TABLE IF NOT EXISTS kanban_tasks (
+    allow_browser_use INTEGER NOT NULL DEFAULT 0,
     task_id               TEXT PRIMARY KEY,
     directory             TEXT NOT NULL,
     title                 TEXT NOT NULL,
@@ -252,6 +259,7 @@ CREATE TABLE IF NOT EXISTS schedules (
     model_profile_id TEXT,
     cron             TEXT NOT NULL,
     enabled          INTEGER NOT NULL DEFAULT 1,
+    allow_browser_use INTEGER NOT NULL DEFAULT 0,
     catch_up         INTEGER NOT NULL DEFAULT 1,
     max_minutes      INTEGER NOT NULL DEFAULT 60,
     next_run_at      TEXT,

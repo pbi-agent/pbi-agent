@@ -149,6 +149,7 @@ def _create(
             prompt=args.prompt,
             cron=args.cron,
             profile_id=args.profile_id,
+            allow_browser_use=args.allow_browser_use,
             catch_up=args.catch_up,
             max_minutes=args.max_minutes,
             enabled=not args.disabled,
@@ -174,6 +175,7 @@ def _update(
         prompt=args.prompt,
         cron=args.cron,
         profile_id=args.profile_id,
+        allow_browser_use=args.allow_browser_use,
         catch_up=args.catch_up,
         max_minutes=args.max_minutes,
         enabled=True if args.enable else False if args.disable else None,
@@ -279,6 +281,7 @@ def _run_prompt(
                 workspace_root=context.execution_root,
                 workspace_directory_key=context.directory_key,
                 resume_session_id=session_id,
+                allow_browser_use=record.allow_browser_use,
                 replay_history=False,
             )
         )
@@ -351,6 +354,7 @@ def _print_task(record: ScheduleRecord) -> None:
     print(f"Name: {record.name}")
     print(f"When: {record.cron} in {service.time_zone()}, {_next_text(record)}")
     print(f"Model profile: {record.model_profile_id or 'the active one'}")
+    print(f"Browser pre-approved: {record.allow_browser_use}")
     print(f"Missed times: {'run once later' if record.catch_up else 'skipped'}")
     print(f"Time limit: {record.max_minutes} min")
     print(f"Prompt: {record.prompt}")

@@ -12,6 +12,8 @@ def run_single_turn_in_directory(
     settings: Settings | ResolvedRuntime,
     display: DisplayProtocol,
     *,
+    # Tasks supply their switch on every run. Channels have no task policy.
+    allow_browser_use: bool | None = None,
     project_dir: str | Path = ".",
     workspace_root: Path | None = None,
     single_turn_hint: str | None = None,
@@ -51,6 +53,10 @@ def run_single_turn_in_directory(
         prompt,
         settings,
         display,
+        approved_tools=frozenset({"browser_use"}) if allow_browser_use else frozenset(),
+        blocked_tools=frozenset({"browser_use"})
+        if allow_browser_use is False
+        else frozenset(),
         single_turn_hint=resolved_hint,
         resume_session_id=resume_session_id,
         image_paths=image_paths,

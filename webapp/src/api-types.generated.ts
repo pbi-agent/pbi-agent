@@ -97,11 +97,11 @@ export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_pr
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
-export type CreateScheduleRequest = { workspace_key?: string | null; name: string; prompt: string; cron: string; profile_id?: string | null; enabled?: boolean; catch_up?: boolean; max_minutes?: number };
+export type CreateScheduleRequest = { workspace_key?: string | null; name: string; prompt: string; cron: string; profile_id?: string | null; enabled?: boolean; allow_browser_use?: boolean; catch_up?: boolean; max_minutes?: number };
 
 export type CreateSessionRequest = { title?: string; profile_id?: string | null; worktree?: SessionPlaceRequest | null };
 
-export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
+export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; allow_browser_use?: boolean; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
 
 export type DailyBucketModel = { models: DailyModelUsage[]; input_tokens: number; output_tokens: number; cached_tokens: number; date: string; runs: number; tokens: number; cost: number; errors: number };
 
@@ -363,7 +363,7 @@ export type RunSessionModel = { run_session_id: string; session_id: string | nul
 
 export type RuntimeSummaryModel = { provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; compact_threshold?: number | null };
 
-export type ScheduleModel = { workspace_key: string; workspace_path: string; schedule_id: string; name: string; prompt: string; profile_id: string | null; cron: string; enabled: boolean; catch_up: boolean; max_minutes: number; next_run_at: string | null; created_at: string; updated_at: string; problem: string | null; active_run: ScheduleRunModel | null; last_run: ScheduleRunModel | null };
+export type ScheduleModel = { workspace_key: string; workspace_path: string; schedule_id: string; name: string; prompt: string; profile_id: string | null; cron: string; enabled: boolean; allow_browser_use: boolean; catch_up: boolean; max_minutes: number; next_run_at: string | null; created_at: string; updated_at: string; problem: string | null; active_run: ScheduleRunModel | null; last_run: ScheduleRunModel | null };
 
 export type SchedulePreviewRequest = { cron: string };
 
@@ -479,7 +479,7 @@ export type TaskDeletedSseEventPayloadModel = { task_id: string };
 
 export type TaskImageUploadResponse = { uploads: ImageAttachmentModel[] };
 
-export type TaskRecordModel = { task_id: string; directory: string; title: string; prompt: string; stage: string; position: number; project_dir: string; session_id: string | null; profile_id: string | null; run_status: "idle" | "running" | "completed" | "failed"; last_result_summary: string; created_at: string; updated_at: string; last_run_started_at: string | null; last_run_finished_at: string | null; image_attachments?: ImageAttachmentModel[]; runtime_summary: RuntimeSummaryModel };
+export type TaskRecordModel = { task_id: string; directory: string; title: string; prompt: string; stage: string; position: number; allow_browser_use: boolean; project_dir: string; session_id: string | null; profile_id: string | null; run_status: "idle" | "running" | "completed" | "failed"; last_result_summary: string; created_at: string; updated_at: string; last_run_started_at: string | null; last_run_finished_at: string | null; image_attachments?: ImageAttachmentModel[]; runtime_summary: RuntimeSummaryModel };
 
 export type TaskResponse = { task: TaskRecordModel };
 
@@ -515,11 +515,11 @@ export type TurnActivitySseEventPayloadModel = { live_session_id: string; sessio
 
 export type UpdateBoardStagesRequest = { board_stages: BoardStageUpdateModel[] };
 
-export type UpdateScheduleRequest = { name?: string | null; prompt?: string | null; cron?: string | null; profile_id?: string | null; enabled?: boolean | null; catch_up?: boolean | null; max_minutes?: number | null };
+export type UpdateScheduleRequest = { name?: string | null; prompt?: string | null; cron?: string | null; profile_id?: string | null; enabled?: boolean | null; allow_browser_use?: boolean | null; catch_up?: boolean | null; max_minutes?: number | null };
 
 export type UpdateSessionRequest = { title?: string | null; pinned?: boolean | null };
 
-export type UpdateTaskRequest = { title?: string | null; prompt?: string | null; stage?: string | null; position?: number | null; project_dir?: string | null; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] | null };
+export type UpdateTaskRequest = { title?: string | null; prompt?: string | null; stage?: string | null; position?: number | null; allow_browser_use?: boolean | null; project_dir?: string | null; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] | null };
 
 export type UsageLimitBucketModel = { id: string; label: string; unlimited: boolean; overage_allowed: boolean; overage_count: number; status: "ok" | "warning" | "exhausted" | "unknown"; credits?: UsageLimitCreditsModel | null; windows: UsageLimitWindowModel[] };
 

@@ -346,6 +346,7 @@ class SchedulesMixin(UnattendedSessionsMixin):
                 workspace_root=self._workspace_root,
                 workspace_directory_key=self._directory_key,
                 resume_session_id=live_session.bound_session_id,
+                allow_browser_use=schedule.allow_browser_use,
                 replay_history=False,
             )
         finally:
@@ -420,6 +421,7 @@ def _serialize_schedule(
         "profile_id": record.model_profile_id,
         "cron": record.cron,
         "enabled": record.enabled,
+        "allow_browser_use": record.allow_browser_use,
         "catch_up": record.catch_up,
         "max_minutes": record.max_minutes,
         "next_run_at": record.next_run_at,

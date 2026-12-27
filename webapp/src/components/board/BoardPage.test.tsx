@@ -158,6 +158,7 @@ function makeTask(overrides: Partial<TaskRecord> = {}): TaskRecord {
     project_dir: ".",
     session_id: null,
     profile_id: null,
+    allow_browser_use: false,
     run_status: "idle",
     last_result_summary: "",
     created_at: "2026-04-16T10:00:00Z",

@@ -76,8 +76,9 @@ The history is kept as long as sessions are (**Settings → Maintenance**).
 
 ## Safety
 
-Nobody approves what a run does. The tools allowed in its [model profile](/model-profiles) are the real limit, so give scheduled tasks a profile with only the tools they need. The form shows which ones a profile allows.
+Nobody can answer questions during a run. Give scheduled tasks a [model profile](/model-profiles) with only the tools they need. The form shows which ones a profile allows.
 
+- Browser access requires advance consent on the task, even for existing tasks. Enable Chrome control in the task form or use `--allow-browser-use` on `schedules create` or `schedules update` only after user confirmation. `--no-allow-browser-use` turns it off.
 - Runs never get the `computer` tool or questions to the user.
 - A scheduled run cannot create, change, delete or start scheduled tasks.
 - Runs work in the workspace folder itself, where you may be working too.

@@ -1,5 +1,1 @@
-- [x] Trace Settings navigation and validate plan with advisor
-- [x] Display Settings over the blurred current screen
-- [x] Cover overlay behavior with tests
-- [x] Verify UI, checks and bundle
-- [x] Obtain independent review and resolve findings
+- [!] Browser smoke test blocked before opening a tab: Chrome control disabled for this session.

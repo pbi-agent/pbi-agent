@@ -752,6 +752,7 @@ def _serialize_task(  # pyright: ignore[reportUnusedFunction] - imported by sess
         "prompt": record.prompt,
         "stage": record.stage,
         "position": record.position,
+        "allow_browser_use": record.allow_browser_use,
         "project_dir": record.project_dir,
         "session_id": record.session_id,
         "profile_id": record.model_profile_id,

@@ -178,6 +178,7 @@ class KanbanTaskRecord:
     updated_at: str
     last_run_started_at: str | None
     last_run_finished_at: str | None
+    allow_browser_use: bool = False
     image_attachments: list[MessageImageAttachment] = field(default_factory=list)
 
 
@@ -237,6 +238,7 @@ class ScheduleRecord:
     next_run_at: str | None
     created_at: str
     updated_at: str
+    allow_browser_use: bool = False
 
 
 @dataclass(slots=True)

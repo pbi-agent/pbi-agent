@@ -7,6 +7,7 @@ from typing import Any
 
 from pbi_agent.agent.session import runtime as rt
 from pbi_agent.config import CommandConfig
+from pbi_agent.tools.consent import ToolConsent
 
 
 class SessionLoop:
@@ -33,6 +34,7 @@ class SessionLoop:
         self.current_runtime = rt._coerce_runtime(settings)
         self.workspace = (workspace_root or rt.Path.cwd()).resolve()
         self.saved_session_runtime = self.current_runtime
+        self.consent: ToolConsent | None = None
         self.store = rt._open_store(self.current_runtime.settings)
         self.session_id: str | None = self.resume_session_id
         self.title_set = bool(self.resume_session_id)
@@ -181,6 +183,7 @@ class SessionLoop:
                     clear_display=True,
                 )
                 self.had_tool_errors = False
+                self.consent = None
                 self.session_id = None
                 self.system_prompt = None
                 self.title_set = False
@@ -484,7 +487,17 @@ class _SessionTurn:
         self.reset_provider_settings = False
         try:
             rt._raise_if_interrupted(self.session.display)
+            if (
+                self.session.consent is None
+                or self.session.consent.session_id != self.session.session_id
+            ):
+                self.session.consent = ToolConsent(
+                    self.session.store,
+                    self.session.session_id,
+                    interactive_display=self.session.display,
+                )
             with (
+                self.session.consent.activate(),
                 rt.computer_session(self.session.display),
                 rt.ExitStack() as turn_provider_stack,
             ):

@@ -5,6 +5,8 @@ Plan prompts that run by themselves at set times in the current workspace, and l
 ## Purpose
 A scheduled task is a prompt with a time and a model profile. Each run starts a session of its own that you can open and continue. Tasks belong to the workspace they were created in and always run in its folder. The web UI shows the same tasks under **Scheduled**. A pbi-agent chat worktree resolves to its project even when named explicitly. Passing the current sandbox folder also keeps its host workspace identity.
 
+Approve browser access separately at setup only with explicit user consent. It defaults to off, including on existing tasks. See the `create` and `update` guides.
+
 ## Usage
 ```text
 pbi-agent schedules [--workspace PATH] <action> ...

@@ -12,7 +12,7 @@ pbi-agent kanban list [--stage STAGE] [--json]
 
 ## Options and arguments
 - `--stage, --lane, --state STAGE`: only show tasks in this existing stage, matched by ID, name, or slugified name, case-insensitively. Default (or empty value): all stages. An unknown stage exits 2 and lists the available stages as `Name (id)`.
-- `--json`: print a one-line JSON array of task objects (sorted keys: `task_id`, `directory`, `title`, `prompt`, `stage`, `stage_name`, `position`, `project_dir`, `session_id`, `model_profile_id`, `run_status`, `last_result_summary`, `created_at`, `updated_at`, `last_run_started_at`, `last_run_finished_at`, `image_attachments`). Each attachment has `upload_id`, `name`, `mime_type`, `byte_count`, `preview_url`. An empty board prints `[]`.
+- `--json`: print a one-line JSON array of task objects (sorted keys: `task_id`, `directory`, `title`, `prompt`, `stage`, `stage_name`, `position`, `allow_browser_use`, `project_dir`, `session_id`, `model_profile_id`, `run_status`, `last_result_summary`, `created_at`, `updated_at`, `last_run_started_at`, `last_run_finished_at`, `image_attachments`). Each attachment has `upload_id`, `name`, `mime_type`, `byte_count`, `preview_url`. An empty board prints `[]`.
 
 **Text output.** One block per task, separated by a blank line, with `Task ID`, `Title`, `Prompt` (not truncated), `Stage: <name> (<id>)`, `Position`, `Project dir`, `Session ID`, `Model profile ID`, `Run status`, `Last result summary`, timestamps, and `Image attachments: <count>`. Missing values print `-`. With no tasks it prints `No Kanban tasks found.` (or `No Kanban tasks found in <name> (<id>).` when filtered).
 

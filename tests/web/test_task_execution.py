@@ -26,7 +26,7 @@ def test_run_task_advances_to_next_configured_stage(monkeypatch, tmp_path) -> No
             text="Planned.",
             session_id="session-123",
         ),
-    ):
+    ) as run:
         with TestClient(app) as client:
             client.put(
                 "/api/board/stages",
@@ -40,7 +40,12 @@ def test_run_task_advances_to_next_configured_stage(monkeypatch, tmp_path) -> No
             )
             create_response = client.post(
                 "/api/tasks",
-                json={"title": "Task A", "prompt": "Investigate", "stage": "plan"},
+                json={
+                    "title": "Task A",
+                    "prompt": "Investigate",
+                    "stage": "plan",
+                    "allow_browser_use": True,
+                },
             )
             assert create_response.status_code == 200
             task_id = create_response.json()["task"]["task_id"]
@@ -61,6 +66,8 @@ def test_run_task_advances_to_next_configured_stage(monkeypatch, tmp_path) -> No
                     raise AssertionError("task run did not finish in time")
                 time.sleep(0.01)
 
+    assert task_payload["allow_browser_use"] is True
+    assert run.call_args.kwargs["allow_browser_use"] is True
     assert task_payload["stage"] == "review"
     assert task_payload["run_status"] == "completed"
     assert task_payload["session_id"] == "session-123"

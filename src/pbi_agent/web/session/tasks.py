@@ -178,6 +178,7 @@ class TasksMixin(UnattendedSessionsMixin):
         title: str,
         prompt: str,
         stage: str | None = None,
+        allow_browser_use: bool = False,
         project_dir: str = ".",
         session_id: str | None = None,
         profile_id: str | None = None,
@@ -202,6 +203,7 @@ class TasksMixin(UnattendedSessionsMixin):
                 title=normalized_title,
                 prompt=normalized_prompt,
                 stage=stage_id,
+                allow_browser_use=allow_browser_use,
                 project_dir=project_dir,
                 session_id=session_id,
                 model_profile_id=profile_id,
@@ -218,6 +220,7 @@ class TasksMixin(UnattendedSessionsMixin):
         prompt: str | None = None,
         stage: str | None = None,
         position: int | None = None,
+        allow_browser_use: bool | None = None,
         project_dir: str | None = None,
         session_id: str | None = None,
         session_id_present: bool = False,
@@ -246,12 +249,10 @@ class TasksMixin(UnattendedSessionsMixin):
                 if current is None or current.directory != self._directory_key:
                     raise KeyError(task_id)
                 previous_stage = current.stage
-                normalized_title = current.title if title is None else title
-                normalized_prompt = current.prompt if prompt is None else prompt
                 if title is not None or prompt is not None:
-                    normalized_title, normalized_prompt = self._normalize_task_content(
-                        title=normalized_title,
-                        prompt=normalized_prompt,
+                    title, prompt = self._normalize_task_content(
+                        title=current.title if title is None else title,
+                        prompt=current.prompt if prompt is None else prompt,
                     )
                 if stage is not None or position is not None:
                     current = store.move_kanban_task(
@@ -262,12 +263,9 @@ class TasksMixin(UnattendedSessionsMixin):
                     assert current is not None
                 updated = store.update_kanban_task(
                     task_id,
-                    title=normalized_title
-                    if title is not None or prompt is not None
-                    else title,
-                    prompt=normalized_prompt
-                    if title is not None or prompt is not None
-                    else prompt,
+                    title=title,
+                    prompt=prompt,
+                    allow_browser_use=allow_browser_use,
                     project_dir=project_dir,
                     session_id=session_id,
                     clear_session_id=session_id_present and session_id is None,

@@ -9,6 +9,7 @@ import {
 import { ImageIcon, XIcon } from "lucide-react";
 import type { BoardStage, ImageAttachment, ModelProfileView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/selectValues";
+import { BrowserConsentField } from "../shared/BrowserConsentField";
 import { FieldHint } from "../shared/FieldHint";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -41,6 +42,7 @@ export type EditableTask = {
   title: string;
   prompt: string;
   stage: string;
+  allowBrowserUse: boolean;
   projectDir: string;
   sessionId: string;
   profileId: string;
@@ -397,6 +399,7 @@ export function TaskModal({
                   </SelectContent>
                 </Select>
               </Field>
+              <BrowserConsentField checked={task.allowBrowserUse} onChange={(allowBrowserUse) => onChange({ allowBrowserUse })} />
             </FieldGroup>
     </FormDialog>
   );

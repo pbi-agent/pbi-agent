@@ -18,6 +18,7 @@ class CreateScheduleRequest(BaseModel):
     # ``None`` for the profile that is active when the task runs.
     profile_id: str | None = None
     enabled: bool = True
+    allow_browser_use: bool = False
     catch_up: bool = True
     max_minutes: int = 60
 
@@ -30,6 +31,7 @@ class UpdateScheduleRequest(BaseModel):
     cron: str | None = None
     profile_id: str | None = None
     enabled: bool | None = None
+    allow_browser_use: bool | None = None
     catch_up: bool | None = None
     max_minutes: int | None = None
 
@@ -60,6 +62,7 @@ class ScheduleModel(BaseModel):
     profile_id: str | None
     cron: str
     enabled: bool
+    allow_browser_use: bool
     catch_up: bool
     max_minutes: int
     next_run_at: str | None

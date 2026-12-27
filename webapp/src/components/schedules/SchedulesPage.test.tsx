@@ -53,6 +53,7 @@ function schedule(values: Partial<Schedule> = {}): Schedule {
     profile_id: "fast",
     cron: "0 9 * * 1-5",
     enabled: true,
+    allow_browser_use: false,
     catch_up: true,
     max_minutes: 60,
     next_run_at: "2026-01-05T08:00:00+00:00",
@@ -234,6 +235,9 @@ describe("form", () => {
     await userEvent.type(screen.getByLabelText("Prompt"), "Check the deps");
     expect(await screen.findByText(/Times are in CET \(UTC\+01:00\)/)).toBeInTheDocument();
     expect(await screen.findByText("Can use all tools, including the shell.")).toBeInTheDocument();
+    const browser = screen.getByRole("switch", { name: /control Chrome/ });
+    expect(browser).not.toBeChecked();
+    await userEvent.click(browser);
     await userEvent.click(save);
     expect(mocked.createSchedule).toHaveBeenCalledWith({
       workspace_key: "/project",
@@ -241,6 +245,7 @@ describe("form", () => {
       prompt: "Check the deps",
       cron: "0 9 * * 1-5",
       profile_id: null,
+      allow_browser_use: true,
       catch_up: true,
       max_minutes: 60,
     });

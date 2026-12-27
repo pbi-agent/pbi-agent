@@ -178,6 +178,18 @@ def test_a_name_that_fits_several_tasks_needs_an_id(capsys) -> None:
     assert cli.main(["schedules", "delete", "nothing"]) == 2
 
 
+def test_schedule_browser_approval_requires_opt_in(answer) -> None:
+    assert cli.main(CREATE) == 0
+    assert not tasks()[0].allow_browser_use
+    for flag, expected in [
+        ("--allow-browser-use", True),
+        ("--no-allow-browser-use", False),
+    ]:
+        assert cli.main(["schedules", "update", "Morning check", flag]) == 0
+        assert cli.main(["schedules", "run", "Morning check"]) == 0
+        assert answer[-1]["allow_browser_use"] is expected
+
+
 def test_run_saves_the_run_and_its_chat(capsys, answer) -> None:
     cli.main([*CREATE, "--profile-id", "fast", "--disabled"])
     capsys.readouterr()

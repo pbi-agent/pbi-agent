@@ -126,6 +126,23 @@ class SessionsMixin(Database):
             self._conn.commit()
         return session_id
 
+    def tool_consent(
+        self, session_id: str, tool: str, answer: bool | None = None
+    ) -> bool | None:
+        """The first explicit answer wins, even across concurrent writers."""
+        with self._lock, self._conn:
+            if answer is not None:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO tool_consents (session_id, tool, allowed) "
+                    "SELECT session_id, ?, ? FROM sessions WHERE session_id = ?",
+                    (tool, answer, session_id),
+                )
+            row = self._conn.execute(
+                "SELECT allowed FROM tool_consents WHERE session_id = ? AND tool = ?",
+                (session_id, tool),
+            ).fetchone()
+            return bool(row[0]) if row else None
+
     def session_prompt(self, session_id: str) -> str | None:
         with self._lock:
             row = self._conn.execute(
@@ -460,6 +477,9 @@ class SessionsMixin(Database):
             self._conn.execute(
                 "UPDATE schedule_runs SET session_id = NULL WHERE session_id = ?",
                 (session_id,),
+            )
+            self._conn.execute(
+                "DELETE FROM tool_consents WHERE session_id = ?", (session_id,)
             )
             self._conn.execute(
                 "DELETE FROM sessions WHERE session_id = ?",

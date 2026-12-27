@@ -35,6 +35,7 @@ class ScheduleChanges:
     profile_id: str | None = None
     cron: str | None = None
     enabled: bool | None = None
+    allow_browser_use: bool | None = None
     catch_up: bool | None = None
     max_minutes: int | None = None
 
@@ -56,6 +57,7 @@ def create_schedule(
         model_profile_id=_checked_profile(values.profile_id or ""),
         cron=_normalized(cron),
         enabled=enabled,
+        allow_browser_use=values.allow_browser_use is True,
         catch_up=values.catch_up is not False,
         max_minutes=_checked_minutes(
             DEFAULT_MAX_MINUTES if minutes is None else minutes
@@ -83,6 +85,8 @@ def change_schedule(
         values["cron"] = _normalized(changes.cron)
     if changes.enabled is not None:
         values["enabled"] = changes.enabled
+    if changes.allow_browser_use is not None:
+        values["allow_browser_use"] = changes.allow_browser_use
     if changes.catch_up is not None:
         values["catch_up"] = changes.catch_up
     if changes.max_minutes is not None:

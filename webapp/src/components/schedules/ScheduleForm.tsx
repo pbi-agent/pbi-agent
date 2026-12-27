@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSchedule, previewSchedule, updateSchedule } from "../../api";
 import { fromSelectValueNullable, toSelectValue, EMPTY_SELECT_VALUE } from "../../lib/selectValues";
 import type { ModelProfileView, Schedule } from "../../types";
+import { BrowserConsentField } from "../shared/BrowserConsentField";
 import { FieldHint } from "../shared/FieldHint";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui/field";
 import { FormDialog } from "../ui/form-dialog";
@@ -14,7 +15,7 @@ import {
   cronOf, dayAndTime, DEFAULT_TIMING, FREQUENCIES, timingOf, WEEKDAYS, type Frequency, type Timing,
 } from "./scheduleTimes";
 
-const NEW_SCHEDULE = { name: "", prompt: "", profile_id: null, cron: cronOf(DEFAULT_TIMING), catch_up: true, max_minutes: 60 };
+const NEW_SCHEDULE = { name: "", prompt: "", profile_id: null, cron: cronOf(DEFAULT_TIMING), allow_browser_use: false, catch_up: true, max_minutes: 60 };
 
 type Props = {
   /** The task to change, or none for a new one. */
@@ -35,13 +36,14 @@ export function ScheduleForm({ schedule, currentWorkspace, workspaces, profiles,
   const [prompt, setPrompt] = useState(initial.prompt);
   const [profileId, setProfileId] = useState(initial.profile_id);
   const [timing, setTiming] = useState(() => timingOf(initial.cron));
+  const [allowBrowserUse, setAllowBrowserUse] = useState(initial.allow_browser_use);
   const [catchUp, setCatchUp] = useState(initial.catch_up);
   const [maxMinutes, setMaxMinutes] = useState(String(initial.max_minutes));
   const cron = cronOf(timing);
 
   const save = useMutation({
     mutationFn: () => {
-      const payload = { name, prompt, cron, profile_id: profileId, catch_up: catchUp, max_minutes: Number(maxMinutes) };
+      const payload = { name, prompt, cron, profile_id: profileId, allow_browser_use: allowBrowserUse, catch_up: catchUp, max_minutes: Number(maxMinutes) };
       return schedule ? updateSchedule(schedule.schedule_id, payload) : createSchedule({ ...payload, workspace_key: workspace });
     },
     onSuccess: async (saved) => {
@@ -97,6 +99,7 @@ export function ScheduleForm({ schedule, currentWorkspace, workspaces, profiles,
       </Field>
       <TimingFields id={id} timing={timing} cron={cron} onChange={(changes) => setTiming({ ...timing, ...changes })} />
       <ProfileField id={id} profiles={profiles} value={profileId} onChange={setProfileId} />
+      <BrowserConsentField checked={allowBrowserUse} onChange={setAllowBrowserUse} />
       <Field orientation="horizontal">
         <FieldLabel htmlFor={`${id}-catch-up`} className="flex-1">Run once later when a time was missed</FieldLabel>
         <Switch id={`${id}-catch-up`} checked={catchUp} onCheckedChange={setCatchUp} />

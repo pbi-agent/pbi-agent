@@ -333,6 +333,7 @@ class WorkersMixin:
                         publish_event=lambda _event_type, _payload: None,
                         verbose=runtime.settings.verbose,
                     ),
+                    allow_browser_use=record.allow_browser_use,
                     project_dir=record.project_dir,
                     workspace_root=self._workspace_root,
                     workspace_directory_key=self._directory_key,
