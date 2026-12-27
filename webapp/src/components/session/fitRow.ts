@@ -8,16 +8,10 @@ const STEPS = 9;
 /** Room for a letter or two next to the dots. */
 const MIN_NAME = 40;
 
-/** Parts that fold away with an animation count as what they are going to be. */
-function widthOf(part: Element): number {
-  if (part.getAttribute("data-slot") !== "status-fold") return part.getBoundingClientRect().width;
-  return part.hasAttribute("data-shown") ? part.firstElementChild?.scrollWidth ?? 0 : 0;
-}
-
 function neededWidth(row: HTMLElement): number {
   const { columnGap, paddingLeft, paddingRight } = getComputedStyle(row);
   const [gap, left, right] = [columnGap, paddingLeft, paddingRight].map((value) => Number.parseFloat(value) || 0);
-  const parts = [...row.children].map(widthOf);
+  const parts = [...row.children].map((part) => part.getBoundingClientRect().width);
   return parts.reduce((sum, width) => sum + width, left + right + gap * Math.max(0, parts.length - 1));
 }
 
@@ -71,7 +65,7 @@ export function fitRow(row: HTMLElement | null) {
   const sizes = new ResizeObserver(update);
   sizes.observe(row);
   const content = new MutationObserver(update);
-  content.observe(row, { subtree: true, childList: true, characterData: true, attributeFilter: ["data-shown"] });
+  content.observe(row, { subtree: true, childList: true, characterData: true });
   update();
   return () => {
     sizes.disconnect();

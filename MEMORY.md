@@ -71,3 +71,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Added a 4px gap between each branch sync arrow and count. All 9 BranchSwitcher tests, lint, types, build and changed-file gate passed.
 - Corrected tool folding: wait for turn completion, not streamed text or finalizing (tool results). Regression reproduced; 1,641 web tests, lint, types, bundle and changed-file quality passed.
 - v0.81.0 released via #551 (882a97d8), including folding fix 57a867a4. All six checks passed; verified tag, exact release body and successful PyPI upload in run 52041014334.
+- Composer footer: compact StatusLine density and folding dividers; browser widths 360/600/896, 1,642 web tests, lint, types, build and quality passed.
+- Moved panel shortcuts to top-right WorkspaceToggle with hover tab picker and last-view restore. Desktop/mobile browser checks, 1,641 web tests, lint, types, build and quality passed.

@@ -34,7 +34,7 @@ export function SessionHeading({
     : undefined;
   return (
     <header data-session-heading="" className={`flex h-12 shrink-0 items-center ${SESSION_GUTTER_CLASS}`}>
-      <div className={`flex min-w-0 items-center gap-2 pl-10 text-sm ${SESSION_COLUMN_CLASS}`}>
+      <div className={`flex min-w-0 items-center gap-2 px-10 text-sm ${SESSION_COLUMN_CLASS}`}>
         {loadedSessionRecord.schedule_id ? <ScheduleLink scheduleId={loadedSessionRecord.schedule_id} /> : null}
         <h1 className="flex min-w-0 font-medium has-[+:not(:empty)]:max-w-3/5 has-[+:not(:empty)]:shrink-0">
           <TruncatedText data-session-title="" transitionKey={transitionKey}>{title}</TruncatedText>

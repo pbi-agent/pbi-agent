@@ -1,7 +1,5 @@
-import { PanelRightIcon } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Kbd } from "../ui/kbd";
+import { Separator } from "../ui/separator";
 import { StatusLine, StatusLineGroup, StatusLineItem } from "../ui/status-line";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { BasePicker } from "./BasePicker";
@@ -10,22 +8,19 @@ import { fitRow } from "./fitRow";
 import { ProfileSelector } from "./ProfileSelector";
 import { RunHistory } from "./RunHistory";
 import { BranchSwitcher } from "../workspace/BranchSwitcher";
-import { PANEL_VIEWS, panelShortcut } from "../workspace/panelViews";
+import { panelShortcut } from "../workspace/panelViews";
 import { WorkspacePicker } from "./WorkspacePicker";
 import type { NewSessionPlace } from "./useNewSessionPlace";
 import type { useSessionDisplay } from "./useSessionDisplay";
-import type { PanelView, useSessionPanels } from "./useSessionPanels";
+import type { useSessionPanels } from "./useSessionPanels";
 import type { useSessionPreferences } from "./useSessionPreferences";
 import type { useSessionProfile } from "./useSessionProfile";
 import type { SessionRoute } from "./useSessionRoute";
 import type { useSessionWorkspace } from "./useSessionWorkspace";
-import { useTodoProgress } from "./useTodoProgress";
 
 type SessionStatusLineProps = {
   route: SessionRoute;
   panels: ReturnType<typeof useSessionPanels>;
-  /** Views that this workspace has. */
-  views: readonly PanelView[];
   /** Where the next session works. */
   place: NewSessionPlace;
   preferences: ReturnType<typeof useSessionPreferences>;
@@ -34,109 +29,6 @@ type SessionStatusLineProps = {
   display: ReturnType<typeof useSessionDisplay>;
   focusComposer: () => void;
 };
-
-/** Opens one view of the workspace panel, and shows what is worth knowing about it while it is closed. */
-function ViewToggle({ view, hint = PANEL_VIEWS[view].hint, onOpen, children }: {
-  view: PanelView;
-  hint?: string;
-  onOpen: (view: PanelView) => void;
-  children?: ReactNode;
-}) {
-  const { label, icon: Icon } = PANEL_VIEWS[view];
-  const shortcut = panelShortcut(view);
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <StatusLineItem
-          data-status-control={view}
-          aria-label={`Open ${label}`}
-          aria-controls="workspace-panel"
-          aria-expanded={false}
-          aria-keyshortcuts={shortcut.keys}
-          onClick={() => onOpen(view)}
-        >
-          <Icon aria-hidden="true" data-instead="3" />
-          <span data-drop="3">{label}</span>
-          {children}
-        </StatusLineItem>
-      </TooltipTrigger>
-      <TooltipContent side="top">
-        <span>{hint}</span>
-        <Kbd>{shortcut.hint}</Kbd>
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-type ViewEntry = { view: PanelView; hint?: string; readout?: ReactNode };
-
-/** All views behind one button, for when there is no room for one each. */
-function ViewsMenu({ entries, onOpen }: { entries: ViewEntry[]; onOpen: (view: PanelView) => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <StatusLineItem data-instead="7" aria-label="Open a view" title="Open a view">
-          <PanelRightIcon aria-hidden="true" />
-          {entries.map(({ view, readout }) => (view === "tasks" ? <Fragment key={view}>{readout}</Fragment> : null))}
-        </StatusLineItem>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="end" className="w-56">
-        {entries.map(({ view, readout }) => {
-          const { label, icon: Icon } = PANEL_VIEWS[view];
-          return (
-            <DropdownMenuItem key={view} onSelect={() => onOpen(view)}>
-              <Icon aria-hidden="true" />
-              <span className="flex-1">{label}</span>
-              {readout}
-              <Kbd>{panelShortcut(view).hint}</Kbd>
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** Ways into the workspace panel. Once it is open they fold away, because the panel has them as tabs. */
-function ViewToggles({ route, panels, views, workspace }: Pick<SessionStatusLineProps, "route" | "panels" | "views" | "workspace">) {
-  const { todoFilePaths, workspaceQueryKey, treeUpdatedAt } = workspace;
-  const todo = useTodoProgress(todoFilePaths[0] ?? null, workspaceQueryKey, treeUpdatedAt);
-  const runningTasks = (route.sessionState?.backgroundTasks ?? [])
-    .filter((task) => task.status === "running").length;
-  const open = panels.view !== null;
-  const entries: ViewEntry[] = [
-    { view: "files" },
-    { view: "terminal" },
-    {
-      view: "tasks",
-      hint: runningTasks > 0 ? `Background tasks: ${runningTasks} running` : undefined,
-      readout: runningTasks > 0 ? (
-        <span data-readout="" className="inline-flex items-center gap-1 text-primary tabular-nums">
-          <span className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" />
-          {runningTasks}
-        </span>
-      ) : null,
-    },
-    {
-      view: "todo",
-      hint: todo ? `Todo: ${todo.done} of ${todo.total} done` : undefined,
-      readout: todo ? <span data-readout="" className="tabular-nums opacity-80">{todo.done}/{todo.total}</span> : null,
-    },
-  ];
-  const shown = entries.filter(({ view }) => views.includes(view));
-  return (
-    <div data-slot="status-fold" data-shown={open ? undefined : ""} inert={open}>
-      <StatusLineGroup aria-label="Workspace views">
-        <div data-drop="7" className="contents">
-          {shown.map(({ view, hint, readout }) => (
-            <ViewToggle key={view} view={view} hint={hint} onOpen={panels.show}>{readout}</ViewToggle>
-          ))}
-        </div>
-        <ViewsMenu entries={shown} onOpen={panels.show} />
-      </StatusLineGroup>
-    </div>
-  );
-}
 
 /** Number of changed files. Opens them all in one scroll. */
 function ChangesToggle({ count, panels }: { count: number; panels: SessionStatusLineProps["panels"] }) {
@@ -187,17 +79,17 @@ function WorkPlace({ place: work, workspace, panels, focusComposer }: Pick<Sessi
  * workspace, and how the next turn runs.
  */
 export function SessionStatusLine({
-  route, panels, views, place, preferences, profile, workspace, display, focusComposer,
+  route, panels, place, preferences, profile, workspace, display, focusComposer,
 }: SessionStatusLineProps) {
   const { routeSessionId, isSubAgentRoute, sessionState } = route;
   return (
-    <StatusLine ref={fitRow} data-session-status-line="" data-fit-row="" className="mt-1">
+    <StatusLine ref={fitRow} data-session-status-line="" data-fit-row="" density="compact" className="mt-1.5">
       <StatusLineGroup aria-label="Workspace">
         <WorkspacePicker onDone={focusComposer} />
         <WorkPlace place={place} workspace={workspace} panels={panels} focusComposer={focusComposer} />
       </StatusLineGroup>
-      <ViewToggles route={route} panels={panels} views={views} workspace={workspace} />
       <StatusLineGroup aria-label="Run settings" className="ml-auto">
+        <Separator orientation="vertical" className="mx-1 h-3.5 data-vertical:self-center" />
         <RunHistory
           key={isSubAgentRoute ? "sub-agent" : routeSessionId}
           sessionId={isSubAgentRoute ? null : routeSessionId ?? null}

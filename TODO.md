@@ -1,17 +1,7 @@
-- [x] Reconcile local and remote history against the last tag
-- [x] Prepare version, lockfile, release notes and PR draft
-- [x] Verify release checks and staged diff
-- [x] Push original release PR #551; merge resumed below
-- [-] Paused verification superseded by resumed checks below
-- [x] Identify when the timeline knows an answer is final
-- [x] Reproduce intermediate answer and later tool in tests
-- [x] Fold steps only for the final reply and verify focused tests
-- [x] Verify frontend suite, lint, types, quality and bundle
-- [x] Confirm PR head, master ancestry and repair scope
-- [x] Commit folding fix, tests, bundle and corrected notes
-- [x] Revalidate and push PR update
-- [x] Confirm latest PR checks and merge
-- [x] Verify release workflow, tag, body and PyPI upload
-- [x] Verify release ancestry and update master without losing bookkeeping
-- [x] Remove the merged local release branch
-- [x] Check and commit only the two bookkeeping files
+- [x] Trace composer spacing and control groups
+- [x] Center footer and separate related actions (reopened: lint requires primitive-owned spacing)
+- [x] Verify layout in browser and check behavior
+- [x] Run frontend checks, build and quality gate
+- [x] Identify sidebar chevron and workspace panel behavior
+- [x] Replace footer shortcuts with mirrored top-right toggle (reopened: layout complexity)
+- [x] Update interaction coverage and verify frontend gates

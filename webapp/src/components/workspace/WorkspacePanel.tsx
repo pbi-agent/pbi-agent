@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, Maximize2Icon, Minimize2Icon, PanelRightCloseIcon } from "lucide-react";
 import { Activity, Suspense, useContext, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -225,7 +225,7 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
                 onClick={() => changeFull(!panels.full)}
               />
             )}
-            <PanelAction icon={XIcon} label="Close panel" shortcut={panels.full ? undefined : "Esc"} side="bottom" onClick={close} />
+            <PanelAction icon={PanelRightCloseIcon} label="Close panel" shortcut={panels.full ? undefined : "Esc"} side="bottom" onClick={close} />
           </span>
         </header>
         <PanelWidth value={width}>

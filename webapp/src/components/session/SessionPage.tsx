@@ -377,7 +377,6 @@ export function SessionPage({
               <SessionStatusLine
                 route={route}
                 panels={panels}
-                views={views}
                 workspace={workspace}
                 place={place}
                 preferences={preferences}
