@@ -1,26 +1,29 @@
 import { cn } from "@/lib/utils";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Button } from "../ui/button";
 import { DotMatrix } from "../ui/dot-matrix";
 import { Kbd } from "../ui/kbd";
 import { HIGHLIGHT_COLORS } from "./promptHighlights";
 import { SessionActionsContext } from "./sessionActions";
-import { AT, BANG, CHECK, DIFF, DOLLAR, LOGO, MAGNIFIER, SLASH } from "./welcomeGlyphs";
+import { AT, BANG, CHECK, CHECK_START, DIFF, DIFF_START, DOLLAR, FOLDER, LOGO, OPEN_FOLDER, SLASH } from "./welcomeGlyphs";
 
-type Picture = { art: string[]; color?: string };
+type Picture = { art: string[]; start?: string[]; color?: string };
 
 const DRAFTS = [
   {
-    art: MAGNIFIER,
+    start: FOLDER,
+    art: OPEN_FOLDER,
     label: "Explore workspace",
     prompt: "Explain the structure of this workspace and its main entry points.",
   },
   {
+    start: DIFF_START,
     art: DIFF,
     label: "Review changes",
     prompt: "Review the current changes for bugs and missing tests.",
   },
   {
+    start: CHECK_START,
     art: CHECK,
     label: "Run tests",
     prompt: "Run the relevant tests and summarize any failures.",
@@ -39,7 +42,18 @@ export function SessionWelcome() {
   const actions = useContext(SessionActionsContext);
   const [hovered, setHovered] = useState<Picture | null>(null);
   const [focused, setFocused] = useState<Picture | null>(null);
-  const { art, color }: Picture = hovered ?? focused ?? { art: LOGO };
+  const { art, start, color }: Picture = hovered ?? focused ?? { art: LOGO };
+  const [finished, setFinished] = useState(false);
+  const animate = start && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    if (!animate) return;
+    const timer = window.setTimeout(() => setFinished(true), 420);
+    return () => {
+      window.clearTimeout(timer);
+      setFinished(false);
+    };
+  }, [animate, start]);
+
   const showOnDisplay = (picture: Picture) => ({
     onPointerEnter: () => setHovered(picture),
     onPointerLeave: () => setHovered(null),
@@ -56,13 +70,12 @@ export function SessionWelcome() {
           color,
         )}
       >
-        <DotMatrix art={art} />
+        <DotMatrix art={animate && !finished ? start : art} />
       </div>
-      <div role="status" aria-live="polite" className="flex shrink-0 flex-col items-center gap-2 text-center">
+      <div role="status" aria-live="polite" className="flex shrink-0 flex-col items-center text-center">
         <h1 className="font-mono text-lg font-medium">
           <span className="text-muted-foreground">{">_"}</span> work smart
         </h1>
-        <p className="text-sm text-muted-foreground">Type a prompt below, or start from a draft.</p>
       </div>
       {actions && (
         <ul aria-label="Drafts" className="max-w-full shrink-0">
@@ -88,9 +101,7 @@ export function SessionWelcome() {
         {KEYS.map((key) => {
           const hint = (
             <>
-              <span className={cn("inline-flex rounded-sm border-b-2 border-current", key.color)}>
-                <Kbd><span className="text-foreground">{key.kbd}</span></Kbd>
-              </span>
+              <Kbd variant="outline">{key.kbd}</Kbd>
               {key.label}
             </>
           );

@@ -538,7 +538,7 @@ describe("SessionTimeline", () => {
     );
 
     expect(screen.getByText(/work smart/i)).toBeInTheDocument();
-    expect(screen.getByText("Type a prompt below, or start from a draft.")).toBeInTheDocument();
+    expect(screen.queryByText("Type a prompt below, or start from a draft.")).not.toBeInTheDocument();
   });
 
   it("hides generic retry notice and error messages while preserving other timeline messages", () => {

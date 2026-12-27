@@ -1,7 +1,19 @@
-- [x] Trace composer spacing and control groups
-- [x] Center footer and separate related actions (reopened: lint requires primitive-owned spacing)
-- [x] Verify layout in browser and check behavior
-- [x] Run frontend checks, build and quality gate
-- [x] Identify sidebar chevron and workspace panel behavior
-- [x] Replace footer shortcuts with mirrored top-right toggle (reopened: layout complexity)
-- [x] Update interaction coverage and verify frontend gates
+- [x] Check current shortcut styling and recommend a neutral redesign.
+- [x] Inspect welcome shortcut styles and tests.
+- [x] Apply neutral outlined keycaps and hover states.
+- [x] Initial validation (resolved below): lint rejected keycap and button overrides; other checks passed.
+- [x] Remove welcome sentence and update coverage.
+- [x] Move shortcut styling into an opt-in keycap variant.
+- [x] Rerun frontend and quality checks.
+- [x] Inspect Explore workspace display and motion handling.
+- [x] Animate a workspace folder scan for Explore.
+- [x] Test motion, reset and reduced motion.
+- [x] Validate frontend and quality.
+- [x] Replace folder scan with a single navigation arrow and standard transition.
+- [x] Verify simplified glyph, frontend checks and quality.
+- [x] Check display constraints and previous designs.
+- [x] Draw a standalone open folder with a lifting flap.
+- [x] Verified frames and motion; corrected test lint and reran focused checks.
+- [x] Check draft motion and glyphs.
+- [x] Share one-shot motion across all three drafts.
+- [x] Test all drafts and verify frontend checks.

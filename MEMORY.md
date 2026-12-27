@@ -73,3 +73,8 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - v0.81.0 released via #551 (882a97d8), including folding fix 57a867a4. All six checks passed; verified tag, exact release body and successful PyPI upload in run 52041014334.
 - Composer footer: compact StatusLine density and folding dividers; browser widths 360/600/896, 1,642 web tests, lint, types, build and quality passed.
 - Moved panel shortcuts to top-right WorkspaceToggle with hover tab picker and last-view restore. Desktop/mobile browser checks, 1,641 web tests, lint, types, build and quality passed.
+- Removed empty-chat helper sentence and added outlined welcome keycaps. 1,641 web tests, lint, types, build and changed-file quality passed.
+- Explore folder scan: verified browser motion preference and frontend checks; superseded by simpler design below.
+- Simplified Explore to one navigation pointer using the standard pixel transition. 1,641 web tests, lint, types, build and quality passed.
+- Explore now opens one pixel folder on hover or focus. 1,642 web tests and build passed; after test lint fix, six focused tests, types, lint and quality passed.
+- Welcome drafts share two-frame timing and static final art for reduced motion. 1,644 web tests, lint, types, build and changed-file quality passed.
