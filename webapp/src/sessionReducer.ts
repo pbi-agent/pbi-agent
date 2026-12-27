@@ -159,6 +159,7 @@ function applyActivityEvent(
         break;
       }
       patch.processing = readProcessingState(event.payload);
+      if (event.payload.active) patch.nextPrompt = null;
       if (patch.processing === null && current.restoredInput) {
         patch.inputEnabled = true;
       }
@@ -353,6 +354,7 @@ function applySessionState(
     patch.processing = null;
     patch.fatalError = event.payload.fatal_error ?? null;
     patch.pendingUserQuestions = null;
+    patch.nextPrompt = null;
     patch.queuedFollowUps = [];
   } else {
     patch.sessionEnded = false;
@@ -378,6 +380,7 @@ function applyLifecycleEvent(
       patch.sessionEnded = false;
       patch.fatalError = null;
       patch.pendingUserQuestions = null;
+      patch.nextPrompt = null;
       patch.queuedFollowUps = [];
       break;
     case "session_identity":
@@ -410,6 +413,9 @@ function applyEventPayload(
     case "wait_state":
     case "processing_state":
       return applyActivityEvent(current, event, patch);
+    case "next_prompt_suggested":
+      patch.nextPrompt = event.payload.text;
+      break;
     case "user_questions_requested":
       patch.pendingUserQuestions = readPendingUserQuestions(event.payload);
       patch.inputEnabled = false;

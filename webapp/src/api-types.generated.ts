@@ -93,7 +93,7 @@ export type ComputerConfigResponse = { computer: ComputerConfigModel; config_rev
 
 export type ComputerStatusModel = { supported: boolean; missing_permissions?: string[]; host_app?: string };
 
-export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; commit_message_profile_id: string | null; write_commit_messages: boolean; new_sessions_in_worktree: boolean; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
+export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; commit_message_profile_id: string | null; write_commit_messages: boolean; new_sessions_in_worktree: boolean; suggest_next_prompt: boolean; next_prompt_profile_id: string | null; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
@@ -223,7 +223,7 @@ export type LiveSessionResponse = { session: LiveSessionModel };
 
 export type LiveSessionShellCommandRequest = { command?: string };
 
-export type LiveSessionSnapshotModel = { live_session_id: string; session_id: string | null; runtime: RuntimeSummaryModel | null; input_enabled: boolean; wait_message: string | null; processing: ProcessingStateModel | null; session_usage: Record<string, unknown> | null; turn_usage: Record<string, unknown> | null; session_ended: boolean; fatal_error: string | null; pending_user_questions: PendingUserQuestionsModel | null; queued_follow_ups?: QueuedFollowUpModel[]; background_tasks?: BackgroundTaskModel[]; items: Record<string, unknown>[]; sub_agents: Record<string, SubAgentSnapshotModel>; last_event_seq: number };
+export type LiveSessionSnapshotModel = { live_session_id: string; session_id: string | null; runtime: RuntimeSummaryModel | null; input_enabled: boolean; wait_message: string | null; processing: ProcessingStateModel | null; session_usage: Record<string, unknown> | null; turn_usage: Record<string, unknown> | null; session_ended: boolean; fatal_error: string | null; pending_user_questions: PendingUserQuestionsModel | null; next_prompt?: string | null; queued_follow_ups?: QueuedFollowUpModel[]; background_tasks?: BackgroundTaskModel[]; items: Record<string, unknown>[]; sub_agents: Record<string, SubAgentSnapshotModel>; last_event_seq: number };
 
 export type LiveSessionStartedSseEventModel = { seq: number; created_at: string; type: "live_session_started"; payload: LiveSessionLifecycleSseEventPayloadModel };
 
@@ -276,6 +276,14 @@ export type NewSessionConfigRequest = { new_sessions_in_worktree: boolean };
 export type NewSessionConfigResponse = { new_sessions_in_worktree: boolean; config_revision: string };
 
 export type NewSessionRequest = { profile_id?: string | null };
+
+export type NextPromptConfigRequest = { suggest_next_prompt: boolean; next_prompt_profile_id?: string | null };
+
+export type NextPromptConfigResponse = { suggest_next_prompt: boolean; next_prompt_profile_id: string | null; config_revision: string };
+
+export type NextPromptSuggestedSseEventModel = { seq: number; created_at: string; type: "next_prompt_suggested"; payload: NextPromptSuggestedSseEventPayloadModel };
+
+export type NextPromptSuggestedSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; text: string };
 
 export type ObservabilityEventModel = { run_session_id: string; session_id: string | null; step_index: number; event_type: string; timestamp: string; duration_ms: number | null; provider: string | null; model: string | null; url: string | null; tool_name: string | null; tool_call_id: string | null; tool_duration_ms: number | null; prompt_tokens: number | null; completion_tokens: number | null; total_tokens: number | null; cached_input_tokens: number | null; reasoning_tokens: number | null; status_code: number | null; success: boolean | null; error_message: string | null; has_payload: boolean; request_config: unknown | null; request_payload: unknown | null; response_payload: unknown | null; tool_input: unknown | null; tool_output: unknown | null; metadata: unknown | null };
 
@@ -581,11 +589,11 @@ export type WorkspaceSwitchedSseEventPayloadModel = { workspace_key: string };
 
 export type AppSseEventModel = SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | SchedulesUpdatedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
 
-export type SessionSseEventModel = SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel;
+export type SessionSseEventModel = SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | NextPromptSuggestedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel;
 
 export type SseControlEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel;
 
-export type SseEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel | SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel | SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | SchedulesUpdatedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
+export type SseEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel | SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | NextPromptSuggestedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel | SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | SchedulesUpdatedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
 
 export type ApiOperationResponses = {
   "GET /api/agents/search": AgentMentionSearchResponse;
@@ -621,6 +629,7 @@ export type ApiOperationResponses = {
   "DELETE /api/config/model-profiles/{profile_id}": void;
   "PATCH /api/config/model-profiles/{profile_id}": ModelProfileResponse;
   "PUT /api/config/new-sessions": NewSessionConfigResponse;
+  "PUT /api/config/next-prompt": NextPromptConfigResponse;
   "PUT /api/config/profile": UserProfileConfigResponse;
   "PUT /api/config/prompt-enhancement-profile": PromptEnhancementProfileResponse;
   "GET /api/config/providers": ProviderListResponse;
@@ -752,6 +761,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/model-profiles": ModelProfileMutationRequest;
   "PATCH /api/config/model-profiles/{profile_id}": ModelProfileUpdateRequest;
   "PUT /api/config/new-sessions": NewSessionConfigRequest;
+  "PUT /api/config/next-prompt": NextPromptConfigRequest;
   "PUT /api/config/profile": UserProfileConfigModel;
   "PUT /api/config/prompt-enhancement-profile": PromptEnhancementProfileRequest;
   "POST /api/config/providers": ProviderMutationRequest;

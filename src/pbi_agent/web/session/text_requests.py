@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
 
+from pbi_agent.agent.session.history import messages_for_provider_restore
 from pbi_agent.agent.session.runtime import open_runtime_provider
 from pbi_agent.config import ResolvedRuntime
 from pbi_agent.display.protocol import (
@@ -31,6 +32,7 @@ from pbi_agent.session_store import (
     SessionRecord,
     SessionStore,
 )
+from pbi_agent.tools.background_tasks import is_background_result_text
 from pbi_agent.tools.catalog import ToolCatalog
 
 _LEADING_THINK_TAG_RE = re.compile(
@@ -59,6 +61,9 @@ class TextRequest:
     kind: str
     # Names the request in error messages.
     label: str
+    # Runs without the user asking. The session's own totals leave it out: they are
+    # priced at the model of the chat, which rewrites them after each turn.
+    background: bool = False
 
 
 @dataclass(slots=True)
@@ -69,7 +74,7 @@ class TextResult:
     branch: str | None = None
 
 
-class _NoopDisplay:
+class NoopDisplay:
     verbose = False
 
     def bind_session(self, session_id: str | None) -> None:
@@ -342,8 +347,13 @@ class TextRequestService:
         *,
         build_input: Callable[[list[MessageRecord]], str],
         session_id: str | None = None,
+        with_history: bool = False,
+        display: DisplayProtocol | None = None,
     ) -> TextResult:
-        """Send one request. ``build_input`` gets the messages of the session."""
+        """Send one request. ``build_input`` gets the messages of the session.
+
+        ``with_history`` puts the texts of the whole chat before the input.
+        """
         runtime = self._runtime(session_id)
         if session_id is None:
             text, _turn_usage = self._request(
@@ -357,15 +367,26 @@ class TextRequestService:
 
         with SessionStore() as store:
             record = self._require_session(store, session_id)
-            text_input = build_input(store.list_messages(session_id))
-            tracer = self._start_tracer(store, session_id, runtime, request.kind)
-            text, turn_usage = self._request(
-                request,
-                runtime=runtime,
-                text=text_input,
-                session_id=session_id,
-                tracer=tracer,
-            )
+            messages = store.list_messages(session_id)
+            text_input = build_input(messages)
+            tracer = self._start_tracer(store, session_id, runtime, request)
+            try:
+                text, turn_usage = self._request(
+                    request,
+                    runtime=runtime,
+                    text=text_input,
+                    session_id=session_id,
+                    tracer=tracer,
+                    history=_chat_texts(messages) if with_history else [],
+                    display=display,
+                )
+            finally:
+                # The trace holds the chat, which must not outlive a session that
+                # was deleted in the meantime.
+                if request.background and tracer.run_session_id is not None:
+                    store.discard_run_of_deleted_session(tracer.run_session_id)
+            if request.background:
+                return TextResult(text=text)
             updated = self._record_usage(store, record, turn_usage)
             return TextResult(text=text, session=updated)
 
@@ -391,8 +412,10 @@ class TextRequestService:
         text: str,
         session_id: str | None,
         tracer: RunTracer | None,
+        history: list[MessageRecord] | None = None,
+        display: DisplayProtocol | None = None,
     ) -> tuple[str, TokenUsage]:
-        display: DisplayProtocol = _NoopDisplay()
+        display = display or NoopDisplay()
         session_usage = TokenUsage(
             model=runtime.settings.model,
             service_tier=runtime.settings.service_tier or "",
@@ -416,10 +439,18 @@ class TextRequestService:
                 workspace_root=self._workspace_root,
                 workspace_directory_key=self._directory_key,
             ) as provider:
+                if history:
+                    provider.restore_messages(history)
                 response = provider.request_turn(
                     user_input=UserTurnInput(text=text),
                     instructions=None,
-                    session_id=session_id,
+                    # Names the prompt cache. One per kind keeps a growing history
+                    # cached from turn to turn, apart from the chat itself.
+                    session_id=(
+                        f"{request.kind}-{session_id}"
+                        if request.background
+                        else session_id
+                    ),
                     display=display,
                     session_usage=session_usage,
                     turn_usage=turn_usage,
@@ -457,13 +488,14 @@ class TextRequestService:
         store: SessionStore,
         session_id: str,
         runtime: ResolvedRuntime,
-        kind: str,
+        request: TextRequest,
     ) -> RunTracer:
         return RunTracer.start(
             store=store,
             session_id=session_id,
-            agent_name="main",
-            agent_type=kind,
+            # The run history shows this name, where "main" means a turn.
+            agent_name=request.kind if request.background else "main",
+            agent_type=request.kind,
             provider=runtime.settings.provider,
             provider_id=runtime.provider_id,
             profile_id=runtime.profile_id,
@@ -498,6 +530,18 @@ class TextRequestService:
         if updated is None:
             raise KeyError(record.session_id)
         return updated
+
+
+def _chat_texts(messages: list[MessageRecord]) -> list[MessageRecord]:
+    """What the user and the assistant wrote, without tools, files or images."""
+    return messages_for_provider_restore(
+        [
+            replace(message, prompt_context="", image_attachments=[])
+            for message in messages
+            # Saved as a user message, but written by a tool.
+            if not is_background_result_text(message.content)
+        ]
+    )
 
 
 def _strip_reasoning(text: str) -> str:

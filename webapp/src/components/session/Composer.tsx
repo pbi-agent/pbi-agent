@@ -16,6 +16,7 @@ import { ImageLightbox } from "./ImageLightbox";
 import { HIGHLIGHT_COLORS } from "./promptHighlights";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerQueue } from "./ComposerQueue";
+import { ComposerSuggestion } from "./ComposerSuggestion";
 import { useComposerCompletionKeys } from "./useComposerCompletionKeys";
 import { DRAFT_CONFLICT, NO_SPEECH, useComposerEditor, type ComposerEditor } from "./useComposerEditor";
 import { FOLLOW_UP_OPTIONS, useComposerSubmission, type FollowUpTiming } from "./useComposerSubmission";
@@ -53,6 +54,8 @@ export interface ComposerProps {
   dictationUnavailableReason?: string | null;
   onTranscribeDictation?: (file: File) => Promise<string>;
   onEnhancePrompt?: (text: string) => Promise<string>;
+  /** A likely next message, offered but never sent by itself. */
+  nextPrompt?: string | null;
   restoredInput?: string | null;
   onRestoredInputConsumed?: () => void;
   onInterrupt?: () => void;
@@ -220,6 +223,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       />
 
       <ComposerQueue session={props} editor={editor} />
+      <ComposerSuggestion session={props} editor={editor} canSend={canSend} />
 
       {previewIndex !== null && (
         <ImageLightbox

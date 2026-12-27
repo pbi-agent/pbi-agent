@@ -221,6 +221,14 @@ def _subscriber_overflow_event(event: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+@dataclass(slots=True, eq=False)
+class NextPromptJob:
+    """One completed turn that may get a suggestion for the next message."""
+
+    started: bool = False
+    cancelled: threading.Event = field(default_factory=threading.Event)
+
+
 @dataclass(slots=True)
 class LiveSessionState:
     live_session_id: str
@@ -247,6 +255,8 @@ class LiveSessionState:
     background_tasks: Any = None
     background_auto_wakes: int = 0
     turn_in_progress: bool = False
+    # From the last completed turn. Dropped as soon as anything makes it stale.
+    next_prompt_job: NextPromptJob | None = None
     delivered_background_ids: set[str] = field(default_factory=set)
     event_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -263,6 +273,7 @@ class LiveSessionSnapshot:
     session_ended: bool = False
     fatal_error: str | None = None
     pending_user_questions: dict[str, Any] | None = None
+    next_prompt: str | None = None
     queued_follow_ups: list[dict[str, Any]] = None  # type: ignore[assignment]
     background_tasks: list[dict[str, Any]] = None  # type: ignore[assignment]
     items: list[dict[str, Any]] = None  # type: ignore[assignment]

@@ -198,6 +198,7 @@ function SessionInput({
       dictationUnavailableReason={dictationAvailability.reason}
       onTranscribeDictation={handleTranscribeDictation}
       onEnhancePrompt={handleEnhancePrompt}
+      nextPrompt={profile.suggestNextPrompt ? sessionState?.nextPrompt : null}
       restoredInput={sessionState?.restoredInput ?? null}
       onRestoredInputConsumed={() => {
         if (selectedRouteSessionKey) {

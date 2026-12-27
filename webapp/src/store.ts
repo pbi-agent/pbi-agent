@@ -54,6 +54,8 @@ export type SessionRuntimeState = {
   sessionEnded: boolean;
   fatalError: string | null;
   pendingUserQuestions: PendingUserQuestions | null;
+  /** What the user may want to send next. Only sent when they click it. */
+  nextPrompt?: string | null;
   queuedFollowUps: QueuedFollowUp[];
   backgroundTasks?: BackgroundTask[];
   items: TimelineItem[];
@@ -109,6 +111,7 @@ export function createEmptySessionState(sessionId: string | null = null): Sessio
     sessionEnded: false,
     fatalError: null,
     pendingUserQuestions: null,
+    nextPrompt: null,
     queuedFollowUps: [],
     backgroundTasks: [],
     items: [],
@@ -266,6 +269,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
             waitMessage: null,
             processing: null,
             pendingUserQuestions: null,
+            nextPrompt: null,
             queuedFollowUps: [],
             restoredInput: null,
             sessionEnded: false,
@@ -313,6 +317,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
             inputEnabled: hasAppliedCurrentOrNewerStreamEvents ? current.inputEnabled : false,
             waitMessage: hasAppliedCurrentOrNewerStreamEvents ? current.waitMessage : null,
             processing: hasAppliedCurrentOrNewerStreamEvents ? current.processing : null,
+            nextPrompt: hasAppliedCurrentOrNewerStreamEvents ? current.nextPrompt : null,
             restoredInput: options.preserveItems ? current.restoredInput : null,
             sessionUsage: options.preserveItems ? current.sessionUsage : null,
             turnUsage: options.preserveItems ? current.turnUsage : null,
@@ -394,6 +399,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
             sessionEnded: savedEndedSnapshot ? false : snapshot.session_ended,
             fatalError: snapshot.fatal_error,
             pendingUserQuestions: snapshot.pending_user_questions ?? null,
+            nextPrompt: snapshot.next_prompt ?? null,
             queuedFollowUps: snapshot.queued_follow_ups ?? [],
             backgroundTasks: snapshot.background_tasks ?? [],
             items,

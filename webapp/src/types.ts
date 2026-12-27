@@ -735,6 +735,8 @@ export type ConfigBootstrapPayload = {
   commit_message_profile_id: string | null;
   write_commit_messages: boolean;
   new_sessions_in_worktree: boolean;
+  suggest_next_prompt: boolean;
+  next_prompt_profile_id: string | null;
   maintenance: MaintenanceConfig;
   computer: ComputerConfig;
   config_revision: string;

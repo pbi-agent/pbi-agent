@@ -977,6 +977,7 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
             "session_ended": live_session.snapshot.session_ended,
             "fatal_error": live_session.snapshot.fatal_error,
             "pending_user_questions": live_session.snapshot.pending_user_questions,
+            "next_prompt": live_session.snapshot.next_prompt,
             "queued_follow_ups": list(live_session.snapshot.queued_follow_ups),
             "background_tasks": (
                 live_session.background_tasks.list_all()

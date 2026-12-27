@@ -14,6 +14,7 @@ import {
   setActiveModelProfile,
   setCommitMessages,
   setNewSessions,
+  setNextPromptSuggestions,
   setPromptEnhancementProfile,
   setSttProvider,
   updateComputerConfig,
@@ -223,6 +224,15 @@ export function useSettingsConfig() {
     }
   }
 
+  async function handleSetNextPromptSuggestions(enabled: boolean, profileId: string | null): Promise<void> {
+    try {
+      await setNextPromptSuggestions(enabled, profileId, getRevision());
+      await invalidateBoth();
+    } catch (err) {
+      wrapStale(err);
+    }
+  }
+
   async function handleSetNewSessions(inWorktree: boolean): Promise<void> {
     try {
       await setNewSessions(inWorktree, getRevision());
@@ -297,6 +307,7 @@ export function useSettingsConfig() {
     handleSetPromptEnhancementProfile,
     handleSetCommitMessages,
     handleSetNewSessions,
+    handleSetNextPromptSuggestions,
     handleSaveMaintenance,
     handleSaveComputer,
     handleSaveUserProfile,

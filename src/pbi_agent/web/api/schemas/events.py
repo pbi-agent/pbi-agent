@@ -118,6 +118,15 @@ class UserQuestionsResolvedSseEventModel(SseEventBaseModel):
     payload: UserQuestionsResolvedSseEventPayloadModel
 
 
+class NextPromptSuggestedSseEventPayloadModel(EventIdentityPayloadModel):
+    text: str
+
+
+class NextPromptSuggestedSseEventModel(SseEventBaseModel):
+    type: Literal["next_prompt_suggested"]
+    payload: NextPromptSuggestedSseEventPayloadModel
+
+
 class QueuedFollowUpsUpdatedSseEventPayloadModel(EventIdentityPayloadModel):
     queued_follow_ups: list[QueuedFollowUpModel] = Field(default_factory=list)
 
@@ -447,6 +456,7 @@ SESSION_SSE_EVENT_MODELS = [
     ProcessingStateSseEventModel,
     UserQuestionsRequestedSseEventModel,
     UserQuestionsResolvedSseEventModel,
+    NextPromptSuggestedSseEventModel,
     QueuedFollowUpsUpdatedSseEventModel,
     BackgroundTasksUpdatedSseEventModel,
     UsageUpdatedSseEventModel,

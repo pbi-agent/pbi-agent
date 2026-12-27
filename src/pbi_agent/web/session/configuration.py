@@ -154,6 +154,8 @@ class ConfigurationMixin(CatalogViewsMixin):
             "commit_message_profile_id": config.web.commit_message_profile_id,
             "write_commit_messages": config.web.write_commit_messages,
             "new_sessions_in_worktree": config.web.new_sessions_in_worktree,
+            "suggest_next_prompt": config.web.suggest_next_prompt,
+            "next_prompt_profile_id": config.web.next_prompt_profile_id,
             "maintenance": self._maintenance_view(config.maintenance),
             "computer": self._computer_view(config.computer),
             "config_revision": revision,
@@ -597,9 +599,7 @@ class ConfigurationMixin(CatalogViewsMixin):
 
     def _resolve_prompt_enhancement_runtime(self) -> ResolvedRuntime | None:
         profile_id = load_internal_config().web.prompt_enhancement_profile_id
-        if profile_id is None:
-            return None
-        return self._resolve_runtime(profile_id)
+        return None if profile_id is None else self._resolve_runtime(profile_id)
 
     def set_commit_messages(
         self,

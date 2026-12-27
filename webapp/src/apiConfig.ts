@@ -652,6 +652,21 @@ export async function setCommitMessages(
   });
 }
 
+export async function setNextPromptSuggestions(
+  enabled: boolean,
+  profileId: string | null,
+  configRevision: string,
+): Promise<ApiResponse<"PUT /api/config/next-prompt">> {
+  return apiRequest("PUT /api/config/next-prompt", "/api/config/next-prompt", {
+    method: "PUT",
+    headers: { "If-Match": configRevision },
+    body: jsonBody("PUT /api/config/next-prompt", {
+      suggest_next_prompt: enabled,
+      next_prompt_profile_id: profileId,
+    }),
+  });
+}
+
 export async function setNewSessions(
   inWorktree: boolean,
   configRevision: string,

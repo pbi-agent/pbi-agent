@@ -35,6 +35,7 @@ from pbi_agent.web.session.configuration import ConfigurationMixin
 from pbi_agent.web.session.events import EventsMixin
 from pbi_agent.web.session.folders import FoldersMixin
 from pbi_agent.web.session.live_sessions import LiveSessionsMixin
+from pbi_agent.web.session.next_prompts import NextPromptsMixin
 from pbi_agent.web.session.provider_auth import ProviderAuthMixin
 from pbi_agent.web.session.saved_sessions import SavedSessionsMixin
 from pbi_agent.web.session.schedules import ScheduleQueue, SchedulesMixin
@@ -374,6 +375,7 @@ class WebSessionManager(
     FoldersMixin,
     SavedSessionsMixin,
     LiveSessionsMixin,
+    NextPromptsMixin,
     EventsMixin,
     TasksMixin,
     SchedulesMixin,

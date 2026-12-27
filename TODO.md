@@ -1,43 +1,39 @@
-- [x] Check localization scope and assumptions against frontend code.
-- [x] Assess proposed approach, effort and scope gaps. String count remains an estimate; recommend a timed pilot.
+# Release v0.82.0
 
-## Phase 1 — Foundation
-- [x] Map settings and navigation surfaces and provider wiring.
-- [x] Add typed catalogs, detection, persistence and live switching.
-- [x] Localize appearance preferences and primary navigation.
-- [x] Test detection, preference and live UI behavior.
-- [x] Verify frontend, build and quality gates. 1,655 tests, lint, types, build and quality passed. Chrome confirmed French persisted after reload. Build warned about large chunks.
+- [x] Inspect release set. 11 local commits since v0.81.0, `origin/master` has no others, no open PRs.
+- [x] Bump version, lock and changelog; verify version and links match commits.
+- [x] Run all release validation. 4,000 Python tests (20 skipped), 1,688 web tests, static checks, builds, docs and quality gates passed; live UI check passed.
+- [x] Commit release-scoped paths, push and open PR. c11faaf5, #552; 11 local commits plus release commit.
+- [x] Merge after PR checks pass. All six passed; merged as a8e54791.
+- [x] Verify Release run, tag, release body and PyPI upload. Run 52065804624 passed.
+- [x] Record release in `MEMORY.md`.
 
-## Phase 2 — Migration
-- [x] Inventory static UI, dynamic messages and locale helpers.
-- [x] Translate remaining settings panels and dialogs.
-- [x] Translate session and workspace UI without changing agent prompts or user content.
-- [x] Translate board, dashboard and schedules.
-- [x] Use the selected locale for plurals, dates and numbers.
-- [x] Verify French UI and bundle: Chrome mock profile, provider dialog, board and schedules. All 1,570 keys and placeholders match. Python checks passed (4,000 passed, 20 skipped). Fixed 3 host locale test expectations; 66 targeted checks passed.
-- [x] Obtain advisor review. Full web rerun passed (1,660); advisor requested changes for live updates and French labels.
-- [x] Fix stale timeline, workspace, profile, Markdown and Git link labels.
-- [x] Correct stage names, plural forms and untranslated fallbacks.
-- [x] Exercise mounted language changes and request advisor re-review. Advisor approved after all seven findings resolved; 99 targeted tests passed.
-- [x] Confirm full frontend rerun and final gates after review. 1,664 tests, lint, types, production build and both quality gates passed. Non-blocking CSS ::highlight and chunk size warnings.
-- [x] Commit approved Phase 2 locally.
+# Evaluate LFM3-1.7B instruct (Q4_K_M) for local helper tasks
 
-## Phase 3 — Quality
-- [x] Inspect CI coverage and untranslated UI exceptions.
-- [x] Enforce catalog completeness and guard against new hardcoded UI strings in CI.
-- [x] Verify language switching and English fallback across all screens. 58 targeted tests passed after using stable dashboard metric keys.
-- [x] Review French text and layouts on narrow and desktop viewports. Checked 320, 375 and 1280px on fixtures; fixed wrong labels, breakable punctuation and clipped board and schedule headers.
-- [x] Verify frontend and quality gates, then obtain advisor approval. Advisor requested changes, then approved the code on re-review.
-- [x] Resolve review findings and revalidate. Lint guard covers getters, functions and toasts; hook statuses and labels fixed. Web tests, lint, types, build and both quality gates passed.
-- [x] Remove the temporary preview server and commit approved Phase 3 locally.
+- [x] Download pinned GGUF to scratch; SHA-256 matches Hugging Face.
+- [x] Build cases from this repo and its sessions: 15 titles, 14 commits, 15 drafts, 20 next prompts.
+- [x] Run production, short, thinking and few-shot prompts on `llama-server` b12320; first few-shot run discarded (missing start token), rerun valid.
+- [x] Judge outputs. Instruct is enough only for light draft cleanup; not for commits or next prompt, and worse than oot-oneliner on titles.
+- [x] Repeat with the QAD Q4_0 build (SHA-256 verified), same cases and prompts; commits with thinking skipped. Cleaner drafts and titles, commits and next prompt still fail.
+- [x] Query Artificial Analysis (free tier): no scores, size or licence for small models, so it cannot rank them.
+- [x] Benchmark cached Nanbeige4.3-3B Q4_K_M, thinking off, same cases: commits 8/14, titles 13/15, drafts 14/15, next prompt 4/20 exact.
+- [-] Compare smaller Apache-2.0 candidates (MiniCPM5-2B, Qwen3.5-2B, Granite 4.2 3B). Dropped at user request.
 
-## Phase 4 — Optional backend (deferred)
-- [ ] Replace English error matching with stable error codes.
-- [ ] Localize user-facing server messages and command descriptions.
+# Next prompt suggestion after each turn
 
-## Phase 1 — Advisor review
-- [x] Obtain independent review of the Phase 1 implementation.
-- [x] Resolve relevant findings and verify regression coverage. French search now ignores accents; 4 targeted tests passed.
-- [x] Confirm advisor acceptance. Approved after re-review; cross-tab sync outside scope.
-- [x] Verify full frontend suite, lint, types, build and quality after search change. Passed (1,656 tests); build warned about large chunks.
-- [x] Commit approved Phase 1 locally.
+- [x] Agree on scope with user.
+- [x] Trace turn end, provider history, events, settings and composer; write plan.
+- [x] Get advisor (Fable 5.2) agreement on the plan. Agreed in round 2 after four changes.
+- [x] Backend: generate suggestion from session's own request shape, cached prefix reused; provider tests prove identical prefix.
+- [x] Backend: setting, on by default, saved through config API; tests.
+- [x] Web session: publish and clear suggestion, never block or alter the session; tests.
+- [x] Frontend: suggestion UI, sent only on click; Settings switch; tests.
+- [x] Run all checks, bundle build and live browser check. 4,030 Python (20 skipped), 1,697 web tests; live on Claude, ChatGPT, Gemini. Browser check found and fixed a dropped live event. One web test failed once under parallel load, passed on both reruns.
+- [x] Independent review, fix findings, rerun checks. Two P2 and one P3 fixed; second review passed. 4,032 Python tests passed (20 skipped).
+- [x] Compare with a dedicated request on 73 past turns: same accuracy (27% vs 29%), 4 to 8 times cheaper with a small model. User chose to replace.
+- [x] Get advisor agreement on the replacement plan.
+- [x] Replace session-shaped request with dedicated text request (all user and assistant messages, no tools); remove old mechanism; tests.
+- [x] Add model selection to config API and Settings; tests and docs.
+- [x] Run all checks, live check and independent review. 4,026 Python (20 skipped), 1,698 web tests; live with ChatGPT; review passed after two fixes. Copilot not tried live.
+- [ ] Ship after user approval.
+- [x] Record change in `MEMORY.md`.
