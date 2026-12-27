@@ -177,11 +177,11 @@ function turnItems(turn: TimelineTurn) {
   ];
 }
 
-function useFold(settled: boolean, hasAnswer: boolean) {
+function useFold(settled: boolean, live: boolean) {
   const [state, setState] = useState({ settled, folded: settled });
-  // Once the answer starts, phase and scroll changes must not reopen the list.
-  // New work after an interim note clears hasAnswer and resumes the live window.
-  const done = settled || (state.settled && hasAnswer);
+  // A streamed reply may precede more tools. Fold only at turn completion,
+  // then preserve the reader’s choice across scroll changes.
+  const done = settled || (state.settled && !live);
   if (state.settled !== done) setState({ settled: done, folded: done });
   return [state.folded, () => setState({ settled: done, folded: !state.folded })] as const;
 }
@@ -192,8 +192,7 @@ export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, se
   const stepsId = useId();
   const live = phase !== null;
   const answer = answerIndex(turn);
-  const answering = answer >= 0 && (phase === "model_wait" || phase === "finalizing");
-  const [folded, toggleFold] = useFold(settled || answering, answer >= 0);
+  const [folded, toggleFold] = useFold(settled, live);
   const steps = turn.units.flatMap((_, index) => isStep(turn, index, answer) ? [index] : []);
   const summary = useMemo(() => summarizeTurn(turn, showSubAgentCards, reported), [turn, showSubAgentCards, reported]);
   const evidence = useMemo(() => evidenceByAnswer(turnItems(turn)), [turn]);
@@ -226,7 +225,7 @@ export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, se
                   <StepGroup
                     unit={unit}
                     // Keep the running look while the turn folds, so nothing opens on the way out.
-                    live={lastStep && (folded || (live && !answering))}
+                    live={lastStep && (folded || live)}
                     last={lastStep}
                     solo={steps.length === 1}
                     seconds={stepsDurationSeconds(turn, index)}
