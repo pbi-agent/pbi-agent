@@ -228,20 +228,79 @@ def test_preview_shows_times_or_the_mistake(client: TestClient) -> None:
     assert "hour must be" in bad["error"]
 
 
-def test_tasks_belong_to_one_workspace(client: TestClient, tmp_path: Path) -> None:
-    task_id = create(client)["schedule_id"]
-    other = tmp_path / "other"
+def test_global_management_keeps_runs_in_the_selected_workspace(
+    client: TestClient, tmp_path: Path, agent: Agent
+) -> None:
+    original = Path.cwd()
+    other = tmp_path / "Other"
     other.mkdir()
-    client.app.state.manager.switch_to_folder(other)  # type: ignore[attr-defined]
-    assert client.get("/api/schedules").json()["schedules"] == []
+    manager = client.app.state.manager  # type: ignore[attr-defined]
+    manager.switch_to_folder(other)
+    task = create(client)
+    assert task["workspace_path"] == str(other)
+    key = str(original).lower()
+    task_id = create(client, workspace_key=key)["schedule_id"]
+    listed = client.get("/api/schedules").json()
+    assert listed["current_workspace"] == str(other).lower()
+    assert listed["workspaces"][key] == str(original)
+    assert len(listed["schedules"]) == 2
     url = f"/api/schedules/{task_id}"
-    assert client.patch(url, json={"name": "x"}).status_code == 404
-    assert client.post(f"{url}/run").status_code == 404
-    assert client.post(f"{url}/stop").status_code == 404
-    assert client.get(f"{url}/runs").status_code == 404
-    assert client.delete(url).status_code == 404
+    assert (
+        client.patch(url, json={"name": "x"}).json()["schedule"]["workspace_key"] == key
+    )
+    agent.hold = True
+    assert client.post(f"{url}/run").status_code == 200
+    wait_for(lambda: bool(agent.calls))
+    assert agent.calls[0]["workspace_root"] == original
+    assert client.post(f"{url}/stop").status_code == 200
+    assert wait_for_end(client, task_id)[0]["status"] == "interrupted"
+    assert client.delete(url).status_code == 204
+    assert manager.workspace_root == other
+    assert (
+        client.post(
+            "/api/schedules", json={**TASK, "workspace_key": "unknown"}
+        ).status_code
+        == 400
+    )
+
+
+def test_due_task_discovers_unopened_workspace(
+    client: TestClient, tmp_path: Path, agent: Agent
+) -> None:
+    folder = tmp_path / "Mixed Case"
+    folder.mkdir()
     with SessionStore() as store:
-        assert store.get_schedule(task_id) is not None
+        store.record_recent_workspace(
+            directory_key=str(folder),
+            root_path=str(folder),
+            display_path=str(folder),
+            is_sandbox=False,
+        )
+    task = create(client, workspace_key=str(folder).lower())
+    with SessionStore() as store:
+        store.update_schedule(
+            task["schedule_id"],
+            lambda record: replace(
+                record,
+                next_run_at=service.utc_text(datetime.now(UTC) - timedelta(minutes=1)),
+            ),
+        )
+    manager = client.app.state.manager  # type: ignore[attr-defined]
+    stream = manager.get_event_stream("app")
+    before = len(stream.snapshot())
+    manager._discover_due_workspaces(datetime.now(UTC))
+    assert wait_for_end(client, task["schedule_id"])[0]["status"] == "completed"
+    wait_for(
+        lambda: (
+            sum(
+                event["type"] == "schedules_updated"
+                for event in stream.snapshot()[before:]
+            )
+            >= 3
+        )
+    )
+    assert agent.calls[0]["workspace_root"] == folder
+    assert manager.workspace_root == Path.cwd()
 
 
 def test_other_sites_cannot_plan_prompts(client: TestClient) -> None:
@@ -256,7 +315,8 @@ def test_other_sites_cannot_plan_prompts(client: TestClient) -> None:
 
 def test_a_due_task_runs_in_a_chat_of_its_own(client: TestClient, agent: Agent) -> None:
     add_profile("fast", "gpt-5.4-mini")
-    task = create(client, profile_id="fast")
+    task = create(client, profile_id="fast", allow_browser_use=True)
+    assert task["allow_browser_use"] is True
     check_at(client, due(task))
     (run,) = wait_for_end(client, task["schedule_id"])
 
@@ -264,6 +324,7 @@ def test_a_due_task_runs_in_a_chat_of_its_own(client: TestClient, agent: Agent) 
     assert agent.models == ["gpt-5.4-mini"]
     # Nobody watches: no tools that need someone at the computer.
     assert not agent.calls[0].get("attended")
+    assert agent.calls[0]["allow_browser_use"] is True
     assert (run["status"], run["reason"]) == ("completed", "schedule")
     assert run["summary"] == "All good."
     assert (run["profile_id"], run["model"]) == ("fast", "gpt-5.4-mini")
@@ -468,6 +529,11 @@ def test_chat_list_shows_a_scheduled_chat_once_it_goes_on(
     assert client.get("/api/bootstrap").json()["sessions"] == []
     assert listed(q="Check the deps") == [session_id]
     assert listed(scheduled="true") == [session_id]
+    client.patch(f"/api/sessions/{session_id}", json={"pinned": True})
+    assert listed(pins_first="true") == [session_id]
+    assert listed() == []
+    client.patch(f"/api/sessions/{session_id}", json={"pinned": False})
+    assert listed(pins_first="true") == []
     assert listed(scope="global", scheduled="true") == [session_id]
 
     monkeypatch.setattr(
@@ -564,3 +630,109 @@ def test_the_next_start_ends_lost_runs_and_catches_up(
         # The check at the start finds it, without waiting for five minutes.
         (run,) = wait_for_end(second, missed)
         assert (run["status"], run["reason"]) == ("completed", "catch_up")
+
+
+def unopened_task(client: TestClient, folder: Path) -> str:
+    folder.mkdir()
+    with SessionStore() as store:
+        store.record_recent_workspace(
+            directory_key=str(folder),
+            root_path=str(folder),
+            display_path=str(folder),
+            is_sandbox=False,
+        )
+    return create(client, workspace_key=str(folder).lower())["schedule_id"]
+
+
+def test_background_owner_releases_lease_for_second_server(
+    client: TestClient, tmp_path: Path, agent: Agent, monkeypatch
+) -> None:
+    folder = tmp_path / "Second"
+    task_id = unopened_task(client, folder)
+    ids = [
+        task_id,
+        *(
+            create(client, name=f"Other {n}", workspace_key=str(folder).lower())[
+                "schedule_id"
+            ]
+            for n in range(2)
+        ),
+    ]
+    agent.hold = True
+    for item in ids:
+        assert client.post(f"/api/schedules/{item}/run").status_code == 200
+    wait_for(lambda: len(agent.calls) == 2)
+    assert get(client, ids[-1])["active_run"]["status"] == "queued"
+    with SessionStore() as store:
+        assert store.has_active_web_manager_lease(str(folder), stale_after_seconds=30)
+        agent.released.set()
+        for item in ids:
+            assert wait_for_end(client, item)[0]["status"] == "completed"
+        wait_for(
+            lambda: (
+                not store.has_active_web_manager_lease(
+                    str(folder), stale_after_seconds=30
+                )
+            )
+        )
+    monkeypatch.chdir(folder)
+    with TestClient(create_app(_settings()), base_url="http://localhost") as second:
+        assert get(second, task_id)["last_run"]["status"] == "completed"
+
+
+def test_opening_background_workspace_keeps_its_lease(
+    client: TestClient, tmp_path: Path, agent: Agent
+) -> None:
+    folder = tmp_path / "Opened"
+    task_id = unopened_task(client, folder)
+    agent.hold = True
+    assert client.post(f"/api/schedules/{task_id}/run").status_code == 200
+    wait_for(lambda: bool(agent.calls))
+    manager = client.app.state.manager  # type: ignore[attr-defined]
+    manager.switch_to_folder(folder)
+    agent.released.set()
+    wait_for_end(client, task_id)
+    assert manager.workspace_root == folder
+    with SessionStore() as store:
+        assert store.has_active_web_manager_lease(str(folder), stale_after_seconds=30)
+
+
+def test_stop_abandoned_run_without_folder_but_not_live_owner(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = tmp_path / "Missing"
+    task_id = unopened_task(client, folder)
+    folder.rmdir()
+    url = f"/api/schedules/{task_id}"
+    with SessionStore() as store:
+        task = store.get_schedule(task_id)
+        assert task is not None
+        assert store.acquire_web_manager_lease(
+            task.directory, owner_id="other", stale_after_seconds=30
+        )
+        assert store.add_schedule_run(task, owner="other")
+        assert client.post(f"{url}/stop").status_code == 409
+        assert store.release_web_manager_lease(task.directory, owner_id="other")
+    assert client.post(f"{url}/stop").status_code == 200
+    assert history(client, task_id)[0]["status"] == "interrupted"
+    assert client.delete(url).status_code == 204
+
+
+def test_late_discovery_cannot_start_owner_after_shutdown(
+    client: TestClient, tmp_path: Path, monkeypatch
+) -> None:
+    folder = tmp_path / "Late"
+    unopened_task(client, folder)
+    manager = client.app.state.manager  # type: ignore[attr-defined]
+
+    def late_result(*_args):
+        manager.shutdown()
+        return [str(folder).lower()]
+
+    monkeypatch.setattr(SessionStore, "due_schedule_directories", late_result)
+    monkeypatch.setattr(
+        manager,
+        "_schedule_owner_locked",
+        lambda *_: pytest.fail("started after shutdown"),
+    )
+    manager._discover_due_workspaces(datetime.now(UTC))

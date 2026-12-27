@@ -46,11 +46,14 @@ function run(values: Partial<ScheduleRun> = {}): ScheduleRun {
 function schedule(values: Partial<Schedule> = {}): Schedule {
   return {
     schedule_id: "check",
+    workspace_key: "/project",
+    workspace_path: "/Project",
     name: "Morning check",
     prompt: "Check the deps",
     profile_id: "fast",
     cron: "0 9 * * 1-5",
     enabled: true,
+    allow_browser_use: false,
     catch_up: true,
     max_minutes: 60,
     next_run_at: "2026-01-05T08:00:00+00:00",
@@ -72,7 +75,7 @@ function profile(id: string, allowedTools: string[] | null, active = false): Mod
   } as ModelProfileView;
 }
 
-const show = (...schedules: Schedule[]) => mocked.fetchSchedules.mockResolvedValue({ schedules, time_zone: "CET (UTC+01:00)" });
+const show = (...schedules: Schedule[]) => mocked.fetchSchedules.mockResolvedValue({ schedules, current_workspace: "/project", workspaces: { "/other": "/Other", "/project": "/Project" }, time_zone: "CET (UTC+01:00)" });
 
 function CurrentPath() {
   return <div data-testid="path">{useLocation().pathname}</div>;
@@ -232,17 +235,36 @@ describe("form", () => {
     await userEvent.type(screen.getByLabelText("Prompt"), "Check the deps");
     expect(await screen.findByText(/Times are in CET \(UTC\+01:00\)/)).toBeInTheDocument();
     expect(await screen.findByText("Can use all tools, including the shell.")).toBeInTheDocument();
+    const browser = screen.getByRole("switch", { name: /control Chrome/ });
+    expect(browser).not.toBeChecked();
+    await userEvent.click(browser);
     await userEvent.click(save);
     expect(mocked.createSchedule).toHaveBeenCalledWith({
+      workspace_key: "/project",
       name: "Morning check",
       prompt: "Check the deps",
       cron: "0 9 * * 1-5",
       profile_id: null,
+      allow_browser_use: true,
       catch_up: true,
       max_minutes: 60,
     });
     await waitFor(() => expect(path()).toBe("/schedules/new"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("selects a different workspace without switching the app", async () => {
+    mocked.createSchedule.mockResolvedValue(schedule({ workspace_key: "/other", workspace_path: "/Other" }));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "New task" }));
+    const selector = screen.getByRole("combobox", { name: "Workspace" });
+    expect(selector).toHaveTextContent("/Project (current)");
+    await userEvent.click(selector);
+    await userEvent.click(await screen.findByRole("option", { name: "/Other" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Other task");
+    await userEvent.type(screen.getByRole("textbox", { name: "Prompt" }), "Check");
+    await userEvent.click(screen.getByRole("button", { name: "Create task" }));
+    await waitFor(() => expect(mocked.createSchedule).toHaveBeenCalledWith(expect.objectContaining({ workspace_key: "/other" })));
   });
 
   it("changes a task with a cron expression and explains mistakes", async () => {

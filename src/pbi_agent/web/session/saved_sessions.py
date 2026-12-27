@@ -206,6 +206,7 @@ class SavedSessionsMixin:
         global_scope: bool = False,
         offset: int = 0,
         scheduled: bool = False,
+        pins_first: bool = False,
         live_lookup: Callable[[SessionRecord], LiveSessionState | None] | None = None,
     ) -> list[dict[str, Any]]:
         with SessionStore() as store:
@@ -214,6 +215,7 @@ class SavedSessionsMixin:
                 limit=limit,
                 offset=offset,
                 search=search,
+                pins_first=pins_first,
                 hide_scheduled=not (search or scheduled),
             )
             ids = [session.session_id for session in sessions]
@@ -322,12 +324,17 @@ class SavedSessionsMixin:
             "active_run": serialized_active_run,
         }
 
-    def update_session_title(self, session_id: str, title: str) -> dict[str, Any]:
+    def update_session_metadata(
+        self, session_id: str, *, title: str | None = None, pinned: bool | None = None
+    ) -> dict[str, Any]:
         with SessionStore() as store:
             record = store.get_session(session_id)
             if record is None or record.directory != self._directory_key:
                 raise KeyError(session_id)
-            store.update_session(session_id, title=title)
+            if pinned is not None:
+                store.set_session_pinned(session_id, pinned)
+            elif title is not None:
+                store.update_session(session_id, title=title)
             updated = store.get_session(session_id)
         if updated is None:
             raise KeyError(session_id)

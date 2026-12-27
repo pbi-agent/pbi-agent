@@ -122,6 +122,7 @@ def _kanban_task_record(row: sqlite3.Row) -> KanbanTaskRecord:
         prompt=str(data["prompt"]),
         stage=str(data["stage"]),
         position=int(data["position"]),
+        allow_browser_use=bool(data["allow_browser_use"]),
         project_dir=str(data["project_dir"]),
         session_id=data.get("session_id"),
         model_profile_id=data.get("model_profile_id"),
@@ -287,6 +288,7 @@ class KanbanMixin(Database):
         title: str,
         prompt: str,
         stage: str = KANBAN_STAGE_BACKLOG,
+        allow_browser_use: bool = False,
         project_dir: str = ".",
         session_id: str | None = None,
         model_profile_id: str | None = None,
@@ -301,10 +303,10 @@ class KanbanMixin(Database):
             position = self._next_kanban_position_locked(normalized_directory, stage)
             self._conn.execute(
                 "INSERT INTO kanban_tasks "
-                "(task_id, directory, title, prompt, stage, position, project_dir, "
+                "(task_id, directory, title, prompt, stage, position, allow_browser_use, project_dir, "
                 "session_id, model_profile_id, run_status, last_result_summary, created_at, updated_at, "
                 "last_run_started_at, last_run_finished_at, image_attachments_json) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
                 (
                     task_id,
                     normalized_directory,
@@ -312,6 +314,7 @@ class KanbanMixin(Database):
                     prompt,
                     stage,
                     position,
+                    allow_browser_use,
                     project_dir_value,
                     session_id,
                     model_profile_id,
@@ -371,6 +374,7 @@ class KanbanMixin(Database):
         title: str | None = None,
         prompt: str | None = None,
         stage: str | None = None,
+        allow_browser_use: bool | None = None,
         project_dir: str | None = None,
         session_id: str | None = None,
         clear_session_id: bool = False,
@@ -405,6 +409,9 @@ class KanbanMixin(Database):
             self._require_kanban_stage_locked(current_directory, stage)
             clauses.append("stage = ?")
             params.append(stage)
+        if allow_browser_use is not None:
+            clauses.append("allow_browser_use = ?")
+            params.append(allow_browser_use)
         if project_dir is not None:
             clauses.append("project_dir = ?")
             params.append(project_dir.strip() or ".")

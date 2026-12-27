@@ -111,6 +111,7 @@ class MaintenanceMixin(Database):
             self._conn.execute(
                 "DELETE FROM schedule_runs WHERE finished_at < ?", (cutoff_iso,)
             )
+            self._delete_where_in("tool_consents", "session_id", old_session_ids)
             deleted_sessions = self._delete_where_in(
                 "sessions", "session_id", old_session_ids
             )

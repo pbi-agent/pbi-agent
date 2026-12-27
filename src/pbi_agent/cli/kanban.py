@@ -59,6 +59,7 @@ def _handle_kanban_create_command(args: argparse.Namespace) -> int:
             title=title,
             prompt=prompt,
             stage=stage.stage_id,
+            allow_browser_use=args.allow_browser_use,
             project_dir=project_dir,
             session_id=args.session_id,
         )
@@ -181,6 +182,7 @@ def _kanban_task_payload(
         "stage": record.stage,
         "stage_name": stage_name,
         "position": record.position,
+        "allow_browser_use": record.allow_browser_use,
         "project_dir": record.project_dir,
         "session_id": record.session_id,
         "model_profile_id": record.model_profile_id,
@@ -209,6 +211,7 @@ def _print_kanban_task_detail(record: KanbanTaskRecord, *, stage_name: str) -> N
     print(f"Prompt: {record.prompt}")
     print(f"Stage: {stage_name} ({record.stage})")
     print(f"Position: {record.position}")
+    print(f"Browser pre-approved: {record.allow_browser_use}")
     print(f"Project dir: {record.project_dir}")
     print(f"Session ID: {record.session_id or '-'}")
     print(f"Model profile ID: {record.model_profile_id or '-'}")

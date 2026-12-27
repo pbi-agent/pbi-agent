@@ -33,6 +33,8 @@ pbi-agent --verbose web
 ```
 
 ## Workflows
+Chat asks before the first use of `browser_use` and `computer` separately. Choose Approve or Deny. The decision lasts for the whole session, including after resuming it. A new chat or fork asks again.
+
 1. First start: `pbi-agent web`; if no web profile is active the server still starts and the UI sends you to Settings to create a provider and model profile.
 2. Configure from the terminal instead: `pbi-agent config providers create ...`, `pbi-agent config profiles create ...`, `pbi-agent config profiles select <profile-id>`, then `pbi-agent web`.
 3. Hand off to scripts: work interactively in `web`, then continue a session with `pbi-agent run --session-id <id> -p "..."` (IDs from `pbi-agent sessions`).

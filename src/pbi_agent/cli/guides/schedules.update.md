@@ -7,10 +7,12 @@ Changes only what you name. A new time, or switching the task on, plans the next
 
 ## Usage
 ```text
-pbi-agent schedules update [--name NAME] [--prompt PROMPT] [--cron CRON] [--profile-id PROFILE_ID] [--catch-up | --no-catch-up] [--max-minutes MAX_MINUTES] [--enable | --disable] [--json] TASK
+pbi-agent schedules update [--workspace PATH] [--name NAME] [--prompt PROMPT] [--cron CRON] [--profile-id PROFILE_ID] [--allow-browser-use | --no-allow-browser-use] [--catch-up | --no-catch-up] [--max-minutes MAX_MINUTES] [--enable | --disable] [--json] TASK
 ```
 
 ## Options and arguments
+- `--allow-browser-use` / `--no-allow-browser-use`: Pre-approve Chrome control for every run of this task. Off by default, including for existing tasks. Edit the task to change it. Only grant access with explicit user consent. This does not enable hidden tools.
+- `--workspace PATH`: absolute path to an existing workspace folder. Defaults to the current workspace.
 - `TASK` (required): the task ID, its first characters (at least 4), or its exact name in any case. No match, or several, exits 2.
 - `--name NAME`: short name, shown in the web UI and in the title of each run's session. At most 120 characters.
 - `--prompt PROMPT`: what the agent does on each run. Every run starts a new session and knows nothing about earlier ones, so say everything it needs. Slash commands of the project work.

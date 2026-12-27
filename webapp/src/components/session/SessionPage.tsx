@@ -15,6 +15,7 @@ import { SessionStatusDialog } from "./SessionStatusDialog";
 import { SessionStatusLine } from "./SessionStatusLine";
 import { SessionTimeline } from "./SessionTimeline";
 import { PromptSlot } from "./TimelineNavigation";
+import { isToolConfirmation, ToolConfirmation } from "./ToolConfirmation";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
 import { SessionActionsContext, type ReplyOptions } from "./sessionActions";
 import { useNewSessionPlace, usePlaceChoice } from "./useNewSessionPlace";
@@ -85,24 +86,32 @@ function SessionConversation({ route, mutations, display, composerInputEnabled }
 function SessionQuestions({ route, mutations }: ConversationProps) {
   const { isSubAgentRoute, sessionState } = route;
   const { questionResponseMutation } = mutations;
-  return !isSubAgentRoute && sessionState?.pendingUserQuestions?.form ? (
-    <InteractionFormPanel
-      key={sessionState.pendingUserQuestions.prompt_id}
-      form={sessionState.pendingUserQuestions.form}
-      isSubmitting={questionResponseMutation.isPending}
-      errorMessage={questionResponseMutation.error?.message}
-      onRespond={(response) => questionResponseMutation.mutate(response)}
-    />
-  ) : !isSubAgentRoute && sessionState?.pendingUserQuestions ? (
+  const prompt = sessionState?.pendingUserQuestions;
+  if (isSubAgentRoute || !prompt) return null;
+  const isSubmitting = questionResponseMutation.isPending;
+  const errorMessage = questionResponseMutation.error?.message;
+  if (prompt.form) {
+    const Panel = isToolConfirmation(prompt.prompt_id, prompt.form) ? ToolConfirmation : InteractionFormPanel;
+    return (
+      <Panel
+        key={prompt.prompt_id}
+        form={prompt.form}
+        isSubmitting={isSubmitting}
+        errorMessage={errorMessage}
+        onRespond={(response) => questionResponseMutation.mutate(response)}
+      />
+    );
+  }
+  return (
     <UserQuestionsPanel
-      prompt={sessionState.pendingUserQuestions}
-      isSubmitting={questionResponseMutation.isPending}
-      errorMessage={questionResponseMutation.error?.message ?? null}
+      prompt={prompt}
+      isSubmitting={isSubmitting}
+      errorMessage={errorMessage ?? null}
       onSubmit={async (answers) => {
         await questionResponseMutation.mutateAsync(answers);
       }}
     />
-  ) : null;
+  );
 }
 
 function composerActivity(route: SessionRoute, display: ConversationProps["display"], directSubmitPending: boolean) {

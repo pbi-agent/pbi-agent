@@ -120,12 +120,21 @@ function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
+const itemTextVariants = cva("", {
+  variants: { wrap: { true: "line-clamp-none" } },
+})
+
+function ItemTitle({
+  className,
+  wrap,
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof itemTextVariants>) {
   return (
     <div
       data-slot="item-title"
       className={cn(
         "line-clamp-1 flex w-fit items-center gap-2 text-sm leading-snug font-medium underline-offset-4",
+        itemTextVariants({ wrap }),
         className
       )}
       {...props}
@@ -133,12 +142,17 @@ function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
+function ItemDescription({
+  className,
+  wrap,
+  ...props
+}: React.ComponentProps<"p"> & VariantProps<typeof itemTextVariants>) {
   return (
     <p
       data-slot="item-description"
       className={cn(
         "line-clamp-2 text-left text-sm leading-normal font-normal text-muted-foreground group-data-[size=xs]/item:text-xs [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
+        itemTextVariants({ wrap }),
         className
       )}
       {...props}

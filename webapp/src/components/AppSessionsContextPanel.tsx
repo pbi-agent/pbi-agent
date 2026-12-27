@@ -15,7 +15,7 @@ function useSidebarSessions(query: string, pageCount: number) {
   const pages = useQueries({
     queries: Array.from({ length: pageCount }, (_, index) => {
       // One extra record distinguishes a full last page from a page with more results.
-      const options = { query, scope: "global", limit: PAGE_SIZE + 1, offset: index * PAGE_SIZE } as const;
+      const options = { query, scope: "global", pinsFirst: true, limit: PAGE_SIZE + 1, offset: index * PAGE_SIZE } as const;
       return {
         queryKey: ["sessions", options],
         queryFn: () => fetchSessions(options),
@@ -60,6 +60,16 @@ export function AppSessionsContextPanel() {
 
   const deleteSessionMutation = useMutation({
     mutationFn: ({ id, discardFiles }: { id: string; discardFiles: boolean }) => deleteSession(id, { scope: "global", discardFiles }),
+  });
+
+  const pinSessionMutation = useMutation({
+    mutationFn: (session: SessionRecord) =>
+      updateSession(session.session_id, { pinned: !session.pinned }, "global"),
+    onSuccess: (updated) => {
+      void client.invalidateQueries({ queryKey: ["session", updated.session_id] });
+      void client.invalidateQueries({ queryKey: ["bootstrap"] });
+      return client.invalidateQueries({ queryKey: ["sessions"] });
+    },
   });
 
   const updateSessionMutation = useMutation({
@@ -124,6 +134,9 @@ export function AppSessionsContextPanel() {
       {resumeMutation.error && (
         <p role="alert" className="px-3 pt-3 text-sm text-destructive">{resumeMutation.error.message}</p>
       )}
+      {pinSessionMutation.error && (
+        <p role="alert" className="px-3 pt-3 text-sm text-destructive">{pinSessionMutation.error.message}</p>
+      )}
       <SessionSidebar
         sessions={history.sessions}
         isLoading={history.isLoading}
@@ -134,6 +147,7 @@ export function AppSessionsContextPanel() {
         onNewSession={handleNewSession}
         onResumeSession={handleResumeSession}
         onUpdateSession={handleUpdateSessionTitle}
+        onTogglePin={pinSessionMutation.mutate}
         onDeleteSession={(session) => {
           deleteSessionMutation.reset();
           setPendingDeleteSession(session);

@@ -174,8 +174,9 @@ class WorkersMixin:
         for session in sessions:
             session.display.request_shutdown()
         for session in sessions:
-            if session.worker is not None:
-                session.worker.join(timeout=1.5)
+            worker = session.worker
+            if worker is not None:
+                worker.join(timeout=1.5)
         task_workers = list(self._task_workers.values())
         for worker in task_workers:
             worker.join(timeout=1.5)
@@ -332,6 +333,7 @@ class WorkersMixin:
                         publish_event=lambda _event_type, _payload: None,
                         verbose=runtime.settings.verbose,
                     ),
+                    allow_browser_use=record.allow_browser_use,
                     project_dir=record.project_dir,
                     workspace_root=self._workspace_root,
                     workspace_directory_key=self._directory_key,

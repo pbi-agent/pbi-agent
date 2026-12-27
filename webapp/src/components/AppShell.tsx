@@ -146,7 +146,7 @@ export function AppShell() {
 
       <SessionAttentionContext value={unread}>
         <WorkspaceHidden value={settings}>
-          <div className={settings ? "hidden" : "contents"} inert={settings}>
+          <div className="contents" inert={settings}>
             <Routes location={workspace}>
               <Route path="/" element={<Navigate to="/sessions" replace />} />
               {/* One sidebar for every page, so its animation survives navigation. */}
@@ -201,9 +201,11 @@ export function AppShell() {
       </SessionAttentionContext>
 
       {settings && (
-        <Suspense fallback={<LoadingSpinner />}>
-          <SettingsPage onClose={closeSettings} />
-        </Suspense>
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/10 backdrop-blur-xs">
+          <Suspense fallback={<div className="m-auto"><LoadingSpinner /></div>}>
+            <SettingsPage onClose={closeSettings} />
+          </Suspense>
+        </div>
       )}
     </div>
   );

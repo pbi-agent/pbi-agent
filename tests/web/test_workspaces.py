@@ -378,6 +378,45 @@ def test_global_session_history(monkeypatch, tmp_path: Path) -> None:
         assert not client.get(url + "&q=New").json()["sessions"]
 
 
+def test_sidebar_pins_across_workspaces_before_pagination(
+    monkeypatch, tmp_path: Path
+) -> None:
+    other = tmp_path / "OtherProject"
+    other.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    with TestClient(create_app(_settings())) as client:
+        with SessionStore() as store:
+            foreign = store.create_session(
+                str(other), "openai", "model", "Other session", root_path=str(other)
+            )
+            for i in range(51):
+                store.create_session(str(tmp_path), "openai", "model", f"Local {i}")
+            store._conn.execute(
+                "UPDATE sessions SET updated_at = '2020-01-01' WHERE session_id = ?",
+                (foreign,),
+            )
+            store._conn.commit()
+        url = "/api/sessions?scope=global"
+        sidebar = url + "&pins_first=true"
+        original = client.get(url).json()["sessions"]
+        assert original[-1]["session_id"] == foreign
+        detail = f"/api/sessions/{foreign}"
+        assert client.patch(detail, json={"pinned": True}).status_code == 404
+        detail += "?scope=global"
+        for invalid in ({}, {"pinned": None}, {"pinned": True, "title": "New"}):
+            assert client.patch(detail, json=invalid).status_code == 422
+        pinned = client.patch(detail, json={"pinned": True}).json()["session"]
+        assert pinned == {**original[-1], "pinned": True}
+        assert client.get(url).json()["sessions"][-1] == pinned
+        first = client.get(sidebar + "&limit=50").json()["sessions"]
+        second = client.get(sidebar + "&limit=50&offset=50").json()["sessions"]
+        assert first + second == [pinned, *original[:-1]]
+        assert client.get(sidebar + "&q=Local").json()["sessions"] == original[:-1]
+        assert client.patch(detail, json={"pinned": False}).status_code == 200
+        assert client.get(sidebar).json()["sessions"] == original
+
+
 def test_global_history_uses_live_status_after_workspace_switch(
     monkeypatch, tmp_path: Path
 ) -> None:

@@ -27,6 +27,7 @@ _STILL_RUNNING_MESSAGE = "The run before it was still working."
 def _schedule_record(row: sqlite3.Row) -> ScheduleRecord:
     values = dict(row)
     values["enabled"] = bool(values["enabled"])
+    values["allow_browser_use"] = bool(values["allow_browser_use"])
     values["catch_up"] = bool(values["catch_up"])
     return ScheduleRecord(**values)
 
@@ -45,6 +46,7 @@ class SchedulesMixin(Database):
         model_profile_id: str | None,
         cron: str,
         enabled: bool,
+        allow_browser_use: bool = False,
         catch_up: bool,
         max_minutes: int,
         next_run_at: str | None,
@@ -58,6 +60,7 @@ class SchedulesMixin(Database):
             model_profile_id=model_profile_id,
             cron=cron,
             enabled=enabled,
+            allow_browser_use=allow_browser_use,
             catch_up=catch_up,
             max_minutes=max_minutes,
             next_run_at=next_run_at,
@@ -67,9 +70,9 @@ class SchedulesMixin(Database):
         with self._changes():
             self._conn.execute(
                 "INSERT INTO schedules (schedule_id, directory, name, prompt, "
-                "model_profile_id, cron, enabled, catch_up, max_minutes, "
+                "model_profile_id, cron, enabled, catch_up, allow_browser_use, max_minutes, "
                 "next_run_at, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     record.schedule_id,
                     record.directory,
@@ -79,6 +82,7 @@ class SchedulesMixin(Database):
                     cron,
                     enabled,
                     catch_up,
+                    allow_browser_use,
                     max_minutes,
                     next_run_at,
                     now,
@@ -105,7 +109,7 @@ class SchedulesMixin(Database):
             record = replace(change(_schedule_record(row)), updated_at=now_iso())
             self._conn.execute(
                 "UPDATE schedules SET name = ?, prompt = ?, model_profile_id = ?, "
-                "cron = ?, enabled = ?, catch_up = ?, max_minutes = ?, "
+                "cron = ?, enabled = ?, catch_up = ?, allow_browser_use = ?, max_minutes = ?, "
                 "next_run_at = ?, updated_at = ? WHERE schedule_id = ?",
                 (
                     record.name,
@@ -114,6 +118,7 @@ class SchedulesMixin(Database):
                     record.cron,
                     record.enabled,
                     record.catch_up,
+                    record.allow_browser_use,
                     record.max_minutes,
                     record.next_run_at,
                     record.updated_at,
@@ -140,14 +145,25 @@ class SchedulesMixin(Database):
             ).fetchone()
         return None if row is None else _schedule_record(row)
 
-    def list_schedules(self, directory: str) -> list[ScheduleRecord]:
+    def list_schedules(self, directory: str | None = None) -> list[ScheduleRecord]:
         with self._lock:
             rows = self._conn.execute(
-                "SELECT * FROM schedules WHERE directory = ? "
+                "SELECT * FROM schedules WHERE (? IS NULL OR directory = ?) "
                 "ORDER BY name COLLATE NOCASE, created_at",
-                (normalize_directory_key(directory),),
+                (
+                    directory,
+                    normalize_directory_key(directory) if directory else directory,
+                ),
             ).fetchall()
         return [_schedule_record(row) for row in rows]
+
+    def due_schedule_directories(self, now: str) -> list[str]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT DISTINCT directory FROM schedules WHERE enabled = 1 AND next_run_at <= ?",
+                (now,),
+            ).fetchall()
+        return [row["directory"] for row in rows]
 
     def due_schedules(self, directory: str, now: str) -> list[ScheduleRecord]:
         with self._lock:
@@ -278,7 +294,7 @@ class SchedulesMixin(Database):
         return [_run_record(row) for row in rows]
 
     def latest_schedule_runs(
-        self, directory: str, *, active: bool
+        self, directory: str | None = None, *, active: bool
     ) -> dict[str, ScheduleRunRecord]:
         """Return the run of each task that works, or the one that ended last."""
         wanted = "IN" if active else "NOT IN"
@@ -287,10 +303,13 @@ class SchedulesMixin(Database):
                 f"SELECT {_RUN_COLUMNS} FROM (SELECT *, ROW_NUMBER() OVER ("
                 "PARTITION BY schedule_id ORDER BY finished_at DESC, id DESC"
                 f") AS place FROM schedule_runs WHERE status {wanted} {_ACTIVE} "
-                "AND schedule_id IN "
-                "(SELECT schedule_id FROM schedules WHERE directory = ?)) "
+                "AND (? IS NULL OR schedule_id IN "
+                "(SELECT schedule_id FROM schedules WHERE directory = ?))) "
                 "WHERE place = 1",
-                (normalize_directory_key(directory),),
+                (
+                    directory,
+                    normalize_directory_key(directory) if directory else directory,
+                ),
             ).fetchall()
         return {row["schedule_id"]: _run_record(row) for row in rows}
 

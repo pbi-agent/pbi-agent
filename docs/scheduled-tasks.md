@@ -7,11 +7,17 @@ description: 'Run prompts by themselves at set times, and follow what each run d
 
 A scheduled task is a prompt with a time and a model profile, such as a dependency check every weekday at 9:00. Each run starts a session of its own that you can open and continue.
 
-Open **Scheduled** in the sidebar. The list shows every task of the current workspace, and next to it the settings and history of the selected one.
+Open **Scheduled** in the sidebar. The list shows tasks across all workspaces, and next to it the settings and history of the selected one.
+
+Choose a workspace when creating a task. The default is the current workspace. In the CLI, use `pbi-agent schedules create --workspace /absolute/path` with the usual task options. All schedule commands accept this option.
+
+A task created from a pbi-agent chat worktree belongs to the project folder, even when you pass the worktree path explicitly. In a sandbox, the mounted workspace keeps its host identity.
 
 ::: warning Runs need the app
-Tasks run while `pbi-agent web` is running and has had their workspace open since it started. Switching to another workspace does not stop them. For work that must happen in any case, see [Without the web app](#without-the-web-app).
+Tasks run while `pbi-agent web` is running and their folder is available. If the folder is registered as a sandbox, open that workspace in the sandbox web app. Switching to another workspace does not stop them. For work that must happen in any case, see [Without the web app](#without-the-web-app).
 :::
+
+The app releases a workspace it opened only for scheduled runs once its queue is empty and all runs have ended. If you open the workspace yourself, the app keeps it open.
 
 ## Create a task
 
@@ -70,8 +76,9 @@ The history is kept as long as sessions are (**Settings → Maintenance**).
 
 ## Safety
 
-Nobody approves what a run does. The tools allowed in its [model profile](/model-profiles) are the real limit, so give scheduled tasks a profile with only the tools they need. The form shows which ones a profile allows.
+Nobody can answer questions during a run. Give scheduled tasks a [model profile](/model-profiles) with only the tools they need. The form shows which ones a profile allows.
 
+- Browser access requires advance consent on the task, even for existing tasks. Enable Chrome control in the task form or use `--allow-browser-use` on `schedules create` or `schedules update` only after user confirmation. `--no-allow-browser-use` turns it off.
 - Runs never get the `computer` tool or questions to the user.
 - A scheduled run cannot create, change, delete or start scheduled tasks.
 - Runs work in the workspace folder itself, where you may be working too.

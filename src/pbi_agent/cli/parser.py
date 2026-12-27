@@ -340,6 +340,16 @@ def _add_run_parser(add_command_parser: CommandParserFactory) -> None:
         help="Include prior tool calls and results when resuming a session.",
     )
     run_parser.add_argument(
+        "--allow-computer",
+        action="store_true",
+        help="Pre-approve computer only with explicit user consent.",
+    )
+    run_parser.add_argument(
+        "--allow-browser-use",
+        action="store_true",
+        help="Pre-approve browser_use only with explicit user consent.",
+    )
+    run_parser.add_argument(
         "--show-steps",
         action="store_true",
         help=(
@@ -525,6 +535,11 @@ def _add_sandbox_run_parser(
         "--include-tool-history",
         action="store_true",
         help="Include prior tool calls and results when resuming a session.",
+    )
+    sandbox_run_parser.add_argument(
+        "--allow-browser-use",
+        action="store_true",
+        help="Pre-approve browser_use only with explicit user consent.",
     )
     sandbox_run_parser.add_argument(
         "--show-steps",

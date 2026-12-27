@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 from pbi_agent.models.forms import FormResponse, InteractionForm
 from pbi_agent.web.api.deps import NonEmptyString
@@ -177,6 +177,7 @@ class ExpandInputResponse(BaseModel):
 
 
 class SessionRecordModel(BaseModel):
+    pinned: bool = False
     session_id: str
     directory: str
     worktree_path: str | None = None
@@ -427,7 +428,16 @@ class SessionWorktreeResponse(BaseModel):
 
 
 class UpdateSessionRequest(BaseModel):
-    title: NonEmptyString
+    title: NonEmptyString | None = None
+    pinned: StrictBool | None = None
+
+    @model_validator(mode="after")
+    def validate_change(self) -> Self:
+        if len(self.model_fields_set) != 1 or (
+            self.title is None and self.pinned is None
+        ):
+            raise ValueError("Provide either a title or a pinned flag.")
+        return self
 
 
 class ForkSessionRequest(BaseModel):

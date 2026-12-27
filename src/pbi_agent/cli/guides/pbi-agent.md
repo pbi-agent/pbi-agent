@@ -102,7 +102,7 @@ Workspace setup:
 Workspace data:
 - `pbi-agent kanban`: manage Kanban board tasks.
   - `pbi-agent kanban create`, `pbi-agent kanban list`.
-- `pbi-agent schedules`: run prompts at set times.
+- `pbi-agent schedules`: run prompts at set times. Each action accepts `--workspace PATH` (absolute; defaults to the current workspace).
   - `pbi-agent schedules list`, `pbi-agent schedules show`, `pbi-agent schedules create`, `pbi-agent schedules update`, `pbi-agent schedules delete`, `pbi-agent schedules run`.
 - `pbi-agent channels`: show and configure chat channels.
   - `pbi-agent channels show`: show all channel settings.

@@ -194,8 +194,18 @@ describe("AppShell", () => {
     expect(screen.queryByRole("banner")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
-    expect(await screen.findByText("Settings Page")).toBeVisible();
-    expect(screen.getByText("Board Page").parentElement?.closest("[inert]")).toBeTruthy();
+    const settings = await screen.findByText("Settings Page");
+    expect(settings).toBeVisible();
+    const overlay = settings.closest(".fixed");
+    expect(overlay).toHaveClass("inset-0", "backdrop-blur-xs");
+    const board = screen.getByText("Board Page");
+    expect(board.closest("[inert]")).toHaveClass("contents");
+    expect(board.closest(".hidden")).toBeNull();
+
+    await user.click(settings);
+    expect(overlay).not.toBeInTheDocument();
+    expect(screen.getByText("Board Page")).toBe(board);
+    expect(board.closest("[inert]")).toBeNull();
   });
 
   it("keeps the session mounted across a memory request and returns to it", async () => {

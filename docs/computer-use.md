@@ -8,7 +8,7 @@ description: 'Let the agent see and control desktop apps on macOS and Windows.'
 With the `computer` tool, the agent can look at your screen and use the mouse and keyboard in any desktop app. It works on macOS and Windows and is off by default.
 
 ::: danger
-Once the tool is on, the agent acts without asking. Text on your screen, such as a web page or an email, can try to give the agent orders. pbi-agent tells the model to treat it as data, but a model can still be misled. Block the apps it must not touch, and watch it work.
+Before first use, chat asks for permission separately from browser access. Allow or block applies to the whole session. For `pbi-agent run`, only pass `--allow-computer` with explicit consent. After approval the agent acts without asking again. Text on your screen, such as a web page or an email, can try to give the agent orders. pbi-agent tells the model to treat it as data, but a model can still be misled. Block the apps it must not touch, and watch it work.
 :::
 
 ## Turn it on

@@ -31,6 +31,31 @@ import type { LiveSession, SessionDetailPayload } from "../../types";
 describe("SessionPage", () => {
   setupSessionPage();
 
+  it.each(["Model profile: Analysis", "Workspace: demo"])("keeps %s mounted and open across tool results", async (name) => {
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions/session-1");
+    const trigger = await screen.findByRole("button", { name });
+    const key = getSavedSessionKey("session-1");
+    const result = (version: number) => act(() => {
+      useSessionStore.setState(({ sessionsByKey }) => ({
+        sessionsByKey: {
+          ...sessionsByKey,
+          [key]: {
+            ...sessionsByKey[key], itemsVersion: version,
+            items: [{ kind: "tool_group", itemId: `tool-${version}`, label: "Shell", status: "completed", items: [] }],
+          },
+        },
+      }));
+    });
+    result(1);
+    expect(screen.getByRole("button", { name })).toBe(trigger);
+    await user.click(trigger);
+    const menu = await screen.findByRole("menu");
+    result(2);
+    expect(screen.getByRole("menu")).toBe(menu);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("opens a responsive profile menu for long model names", async () => {
     const user = userEvent.setup();
     const baseConfig = makeConfigBootstrap();
@@ -430,7 +455,7 @@ describe("SessionPage", () => {
     });
   });
 
-  it.each(["questions", "form"])("submits hydrated pending %s through the saved-session endpoint", async (kind) => {
+  it.each(["questions", "form", "Approve", "Deny"])("submits hydrated pending %s through the saved-session endpoint", async (kind) => {
     const user = userEvent.setup();
 
     vi.mocked(fetchSessionDetail).mockResolvedValue({
@@ -452,7 +477,14 @@ describe("SessionPage", () => {
         turn_usage: null,
         session_ended: false,
         fatal_error: null,
-        pending_user_questions: kind === "form" ? {
+        pending_user_questions: kind === "Approve" || kind === "Deny" ? {
+          prompt_id: "permission-1",
+          questions: [],
+          form: {
+            title: "Allow browser_use for this session?",
+            fields: [{ id: "access", kind: "single", label: "Control signed-in pages?", options: ["Block", "Allow"] }],
+          },
+        } : kind === "form" ? {
           prompt_id: "form-1",
           questions: [],
           form: { title: "Configure", fields: [{ id: "docs", kind: "toggle", label: "Include docs" }] },
@@ -475,6 +507,26 @@ describe("SessionPage", () => {
 
     renderSessionRoute("/sessions/session-1");
 
+    if (kind === "Approve" || kind === "Deny") {
+      const card = within(await screen.findByRole("group", { name: "Allow browser_use for this session?" }));
+      expect(card.getByText("Control signed-in pages?")).toBeInTheDocument();
+      expect(screen.queryByRole("form", { name: "Assistant form" })).not.toBeInTheDocument();
+      const button = card.getByRole("button", { name: kind });
+      let fail!: (reason: Error) => void;
+      vi.mocked(submitSessionQuestionResponse).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+      await user.click(button);
+      expect(card.getByRole("button", { name: "Approve" })).toBeDisabled();
+      expect(card.getByRole("button", { name: "Deny" })).toBeDisabled();
+      fail(new Error("Try again"));
+      expect(await card.findByRole("alert")).toHaveTextContent("Try again");
+      await user.click(button);
+      await waitFor(() => expect(submitSessionQuestionResponse).toHaveBeenCalledTimes(2));
+      expect(submitSessionQuestionResponse).toHaveBeenLastCalledWith("session-1", {
+        prompt_id: "permission-1", answers: [],
+        form_response: { status: "submitted", values: { access: kind === "Approve" ? "Allow" : "Block" } },
+      });
+      return;
+    }
     if (kind === "form") {
       await user.click(await screen.findByRole("switch", { name: "Include docs" }));
       await user.click(screen.getByRole("button", { name: "Continue" }));

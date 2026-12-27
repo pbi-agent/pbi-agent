@@ -109,6 +109,11 @@ class Database:
                 "ADD COLUMN schedule_continued INTEGER NOT NULL DEFAULT 0"
             )
 
+        if "pinned" not in session_columns:
+            self._conn.execute(
+                "ALTER TABLE sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0"
+            )
+
         message_columns = {
             row["name"]
             for row in self._conn.execute("PRAGMA table_info(messages)").fetchall()
@@ -175,6 +180,18 @@ class Database:
             self._conn.execute(
                 "ALTER TABLE kanban_tasks "
                 "ADD COLUMN image_attachments_json TEXT NOT NULL DEFAULT '[]'"
+            )
+
+        if "allow_browser_use" not in kanban_task_columns:
+            self._conn.execute(
+                "ALTER TABLE kanban_tasks ADD COLUMN allow_browser_use INTEGER NOT NULL DEFAULT 0"
+            )
+        if not any(
+            row["name"] == "allow_browser_use"
+            for row in self._conn.execute("PRAGMA table_info(schedules)")
+        ):
+            self._conn.execute(
+                "ALTER TABLE schedules ADD COLUMN allow_browser_use INTEGER NOT NULL DEFAULT 0"
             )
 
         schedule_run_columns = {

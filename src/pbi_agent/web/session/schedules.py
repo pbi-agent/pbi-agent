@@ -1,9 +1,10 @@
-"""Scheduled tasks of the open workspace: when they are due, and their runs."""
+"""Global task management and workspace-local execution."""
 
 from __future__ import annotations
 
 import threading
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -22,7 +23,7 @@ from pbi_agent.session_store import (
 )
 from pbi_agent.task_runner import run_single_turn_in_directory
 from pbi_agent.web.display import WebDisplay
-from pbi_agent.web.session.state import LiveSessionState
+from pbi_agent.web.session.state import EventStream, LiveSessionState
 from pbi_agent.web.session.unattended import UnattendedSessionsMixin
 from pbi_agent.workspace_context import WorkspaceContext
 
@@ -67,6 +68,7 @@ class ScheduleQueue:
         self.waiting: deque[tuple[str, str]] = deque()
         self.working: dict[str, ScheduledRun] = {}
         self.closed = False
+        self.on_finished: Callable[[], None] | None = None
 
 
 class SchedulesMixin(UnattendedSessionsMixin):
@@ -74,6 +76,7 @@ class SchedulesMixin(UnattendedSessionsMixin):
     _manager_owner_id: str
     _schedule_clock: ScheduleClock | None
     _schedule_queue: ScheduleQueue
+    _schedule_stream: EventStream
     _shutdown_requested: bool
     _workspace_context: WorkspaceContext
     _workspace_root: Path
@@ -86,13 +89,20 @@ class SchedulesMixin(UnattendedSessionsMixin):
 
     def list_schedules(self) -> dict[str, Any]:
         with SessionStore() as store:
-            records = store.list_schedules(self._directory_key)
-            active = store.latest_schedule_runs(self._directory_key, active=True)
-            ended = store.latest_schedule_runs(self._directory_key, active=False)
+            records = store.list_schedules()
+            active = store.latest_schedule_runs(active=True)
+            ended = store.latest_schedule_runs(active=False)
+            paths = {
+                w.directory_key: w.display_path
+                for w in store.list_recent_workspaces(limit=-1)
+            }
         return {
+            "current_workspace": self._directory_key,
+            "workspaces": paths,
             "schedules": [
                 _serialize_schedule(
                     record,
+                    workspace_path=paths.get(record.directory, record.directory),
                     active_run=active.get(record.schedule_id),
                     last_run=ended.get(record.schedule_id),
                 )
@@ -101,9 +111,17 @@ class SchedulesMixin(UnattendedSessionsMixin):
             "time_zone": service.time_zone(),
         }
 
-    def create_schedule(self, values: service.ScheduleChanges) -> dict[str, Any]:
+    def create_schedule(
+        self, values: service.ScheduleChanges, *, workspace_key: str | None = None
+    ) -> dict[str, Any]:
+        directory = self._directory_key
         with SessionStore() as store:
-            record = service.create_schedule(store, self._directory_key, values)
+            if workspace_key is not None and workspace_key != directory:
+                workspace = store.get_recent_workspace(workspace_key)
+                if workspace is None or not Path(workspace.root_path).is_dir():
+                    raise service.ScheduleError("Workspace is unavailable.")
+                directory = workspace.directory_key
+            record = service.create_schedule(store, directory, values)
         return self._publish_schedule(record.schedule_id)
 
     def update_schedule(
@@ -116,8 +134,8 @@ class SchedulesMixin(UnattendedSessionsMixin):
 
     def delete_schedule(self, schedule_id: str) -> None:
         with SessionStore() as store:
-            self._require_schedule(store, schedule_id)
-            active = store.latest_schedule_runs(self._directory_key, active=True)
+            record = self._require_schedule(store, schedule_id)
+            active = store.latest_schedule_runs(record.directory, active=True)
             if schedule_id in active:
                 raise RuntimeError("This task is still working. Stop it first.")
             store.delete_schedule(schedule_id)
@@ -126,7 +144,7 @@ class SchedulesMixin(UnattendedSessionsMixin):
     def run_schedule(self, schedule_id: str) -> dict[str, Any]:
         """Run a task now, whether or not it is switched on."""
         with SessionStore() as store:
-            record = self._require_schedule(store, schedule_id)
+            record = self._require_schedule(store, schedule_id, local=True)
             run = store.add_schedule_run(record, owner=self._manager_owner_id)
         if run is None:
             raise RuntimeError("This task is already working.")
@@ -137,7 +155,7 @@ class SchedulesMixin(UnattendedSessionsMixin):
 
     def stop_schedule(self, schedule_id: str) -> dict[str, Any]:
         with SessionStore() as store:
-            self._require_schedule(store, schedule_id)
+            self._require_schedule(store, schedule_id, local=True)
             active = store.latest_schedule_runs(self._directory_key, active=True)
             run = active.get(schedule_id)
             if run is None:
@@ -166,9 +184,7 @@ class SchedulesMixin(UnattendedSessionsMixin):
 
     # When tasks are due
 
-    def _start_schedules(self) -> None:
-        with SessionStore() as store:
-            store.close_schedule_runs(self._directory_key)
+    def _start_schedule_clock(self) -> None:
         self._schedule_clock = ScheduleClock(self._check_schedules)
         self._schedule_clock.start()
 
@@ -256,11 +272,16 @@ class SchedulesMixin(UnattendedSessionsMixin):
             if live_session is not None:
                 with self._lock:
                     self._finalize_live_session_locked(live_session)
+                    # Idle background owners can shut down on this very thread.
+                    live_session.worker = None
             with self._schedule_queue.lock:
                 self._schedule_queue.working.pop(run_id, None)
             self._announce_schedule(schedule_id)
             self._start_waiting_runs()
             self._finalize_shutdown_if_idle()
+            finished = self._schedule_queue.on_finished
+            if finished is not None:
+                finished()
 
     def _open_scheduled_session(
         self, schedule: ScheduleRecord, run_id: str
@@ -325,6 +346,7 @@ class SchedulesMixin(UnattendedSessionsMixin):
                 workspace_root=self._workspace_root,
                 workspace_directory_key=self._directory_key,
                 resume_session_id=live_session.bound_session_id,
+                allow_browser_use=schedule.allow_browser_use,
                 replay_history=False,
             )
         finally:
@@ -358,10 +380,10 @@ class SchedulesMixin(UnattendedSessionsMixin):
     # What others hear about it
 
     def _require_schedule(
-        self, store: SessionStore, schedule_id: str
+        self, store: SessionStore, schedule_id: str, *, local: bool = False
     ) -> ScheduleRecord:
         record = store.get_schedule(schedule_id)
-        if record is None or record.directory != self._directory_key:
+        if record is None or (local and record.directory != self._directory_key):
             raise KeyError(schedule_id)
         return record
 
@@ -369,31 +391,37 @@ class SchedulesMixin(UnattendedSessionsMixin):
         self._announce_schedule(schedule_id)
         with SessionStore() as store:
             record = self._require_schedule(store, schedule_id)
-            active = store.latest_schedule_runs(self._directory_key, active=True)
-            ended = store.latest_schedule_runs(self._directory_key, active=False)
+            workspace = store.get_recent_workspace(record.directory)
+            active = store.latest_schedule_runs(record.directory, active=True)
+            ended = store.latest_schedule_runs(record.directory, active=False)
         return _serialize_schedule(
             record,
+            workspace_path=workspace.display_path if workspace else record.directory,
             active_run=active.get(schedule_id),
             last_run=ended.get(schedule_id),
         )
 
     def _announce_schedule(self, schedule_id: str) -> None:
-        self._app_stream.publish("schedules_updated", {"schedule_id": schedule_id})
+        self._schedule_stream.publish("schedules_updated", {"schedule_id": schedule_id})
 
 
 def _serialize_schedule(
     record: ScheduleRecord,
     *,
+    workspace_path: str,
     active_run: ScheduleRunRecord | None,
     last_run: ScheduleRunRecord | None,
 ) -> dict[str, Any]:
     return {
+        "workspace_key": record.directory,
+        "workspace_path": workspace_path,
         "schedule_id": record.schedule_id,
         "name": record.name,
         "prompt": record.prompt,
         "profile_id": record.model_profile_id,
         "cron": record.cron,
         "enabled": record.enabled,
+        "allow_browser_use": record.allow_browser_use,
         "catch_up": record.catch_up,
         "max_minutes": record.max_minutes,
         "next_run_at": record.next_run_at,

@@ -19,6 +19,7 @@ const task: EditableTask = {
   title: "Draft implementation plan",
   prompt: "Write a careful implementation plan.",
   stage: "backlog",
+  allowBrowserUse: false,
   projectDir: "/workspace/project",
   sessionId: "",
   profileId: "",
@@ -117,18 +118,23 @@ const profiles: ModelProfileView[] = [
 
 describe("TaskModal", () => {
   it("renders the new task form in the DESIGN-aligned dialog shell", () => {
+    const onChange = vi.fn();
     renderWithProviders(
       <TaskModal
         task={task}
         boardStages={stages}
         profiles={profiles}
         isSaving={false}
-        onChange={vi.fn()}
+        onChange={onChange}
         onSave={vi.fn()}
         onClose={vi.fn()}
       />,
     );
 
+    const browser = screen.getByRole("switch", { name: /control Chrome/ });
+    expect(browser).not.toBeChecked();
+    fireEvent.click(browser);
+    expect(onChange).toHaveBeenCalledWith({ allowBrowserUse: true });
     const dialog = screen.getByRole("dialog", { name: "Add Task" });
     expect(dialog.querySelector('[data-slot="dialog-title"]')).toHaveTextContent("Add Task");
     expect(screen.getByRole("heading", { name: "Add Task" })).toBeInTheDocument();

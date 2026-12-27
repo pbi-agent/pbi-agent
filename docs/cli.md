@@ -488,6 +488,7 @@ pbi-agent run --prompt "Read the text in this image." --image ./general_ocr_002.
 | `--session-id ID` | none | Resume a previous saved session by ID. |
 | `--include-tool-history` | `false` | With `--session-id`, also include prior tool calls, tool arguments, tool results, and useful tool errors in the resumed model context. |
 | `--show-steps` | `false` | Display all intermediate steps (welcome panel, thinking, tool calls, sub-agents, usage). Without it, only the final assistant response is printed, followed by `session_id=...`. |
+| `--allow-browser-use` / `--allow-computer` | off | Pre-approve each tool separately for this session only with explicit user consent. Does not change visibility or override a refusal. |
 | `--allowed-tools NAMES` | profile/default | Comma-separated built-in tool names for this run: `shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `browser_use`, `computer`. Replaces the selected profile's tool visibility for the run. |
 
 By default, resumed CLI runs include prior user and assistant messages only. Use

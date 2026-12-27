@@ -64,6 +64,7 @@ function makeTaskRecord(overrides: Partial<TaskRecord> = {}): TaskRecord {
     project_dir: "/workspace",
     session_id: "session-1",
     profile_id: null,
+    allow_browser_use: false,
     run_status: "completed",
     last_result_summary: "",
     created_at: "2026-05-02T12:00:00.000Z",

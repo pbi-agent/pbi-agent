@@ -18,6 +18,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/colla
 import { PulseGrid } from "../ui/pulse-grid";
 import { StatusLineGroup } from "../ui/status-line";
 import { PanelStatus, PanelWell } from "../workspace/PanelParts";
+import { useTaskMotion } from "./useTaskMotion";
 import { claimFocus } from "../workspace/claimFocus";
 
 type Props = {
@@ -31,8 +32,6 @@ export const FINISHED_PAGE_SIZE = 10;
 
 const PRE_CLASS_NAME =
   "m-0 max-h-80 overflow-auto rounded-sm border border-border bg-muted px-3 py-2 font-mono text-xs leading-normal break-words whitespace-pre-wrap text-foreground";
-
-const ENTER_CLASS_NAME = "motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200";
 
 const ROW_CLASS_NAME = "group/task flex min-h-8 min-w-0 items-center gap-2 rounded-md px-2 transition-colors hover:bg-hover/60";
 
@@ -103,7 +102,7 @@ function OutcomeBadge({ task }: { task: BackgroundTask }) {
       ? ` (exit ${task.exit_code})`
       : "";
   return (
-    <span className={cn("flex", ENTER_CLASS_NAME)}>
+    <span className="flex">
       <Badge variant={OUTCOME_VARIANT[task.status]} size="meta" data-task-outcome={task.status}>
         {OUTCOME_LABEL[task.status]}
         {exit}
@@ -232,6 +231,7 @@ function TaskGroup({
           <button
             type="button"
             className="flex w-fit cursor-pointer items-center gap-1 rounded-sm px-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            data-task-heading={label === "Finished" ? "finished" : "active"}
             aria-label={`${label} (${count})`}
           >
             <ChevronRightIcon
@@ -245,7 +245,7 @@ function TaskGroup({
             </span>
           </button>
         </CollapsibleTrigger>
-        <CollapsibleContent animated>
+        <CollapsibleContent animated className="data-[state=open]:overflow-visible">
           <div className="flex min-w-0 flex-col">{children}</div>
         </CollapsibleContent>
       </section>
@@ -261,6 +261,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
   const [liveOrder, setLiveOrder] = useState<Map<string, number>>(() => new Map());
   const [showAllFinished, setShowAllFinished] = useState(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  useTaskMotion(scrollerRef, tasks);
   useEffect(() => {
     claimFocus(scrollerRef.current);
   }, []);
@@ -321,7 +322,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
     const agentId = task.kind === "sub_agent" ? task.sub_agent_id : null;
     const summary = (
       <>
-        <TaskGlyph task={task} />
+        <span data-task-glyph="" className="flex shrink-0"><TaskGlyph task={task} /></span>
         {task.intent || agentId ? (
           <span className="min-w-0 truncate text-sm" title={task.command}>
             {title}
@@ -340,7 +341,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
           <ModeBadge task={task} />
           <OutcomeBadge task={task} />
           {isPinned(task) && task.status === "completed" ? (
-            <span className={cn("flex", ENTER_CLASS_NAME)}>
+            <span className="flex">
               <span className="text-xs text-muted-foreground">Completed</span>
             </span>
           ) : null}
@@ -349,57 +350,57 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
       </>
     );
     return (
-      <div key={task.task_id} className={ENTER_CLASS_NAME}>
-        <div
-          className="min-w-0"
-          data-task-row={task.task_id}
-          data-task-mode={isBackgroundMode(task) ? "background" : "foreground"}
-        >
-          <Collapsible open={isOpen} onOpenChange={(next) => toggleRow(task, next)}>
-            <div className={ROW_CLASS_NAME}>
-              {agentId ? (
+      <div
+        key={task.task_id}
+        className="min-w-0 rounded-md"
+        data-task-status={task.status}
+        data-task-row={task.task_id}
+        data-task-mode={isBackgroundMode(task) ? "background" : "foreground"}
+      >
+        <Collapsible open={isOpen} onOpenChange={(next) => toggleRow(task, next)}>
+          <div data-task-summary="" className={ROW_CLASS_NAME}>
+            {agentId ? (
+              <button
+                type="button"
+                className={ROW_BUTTON_CLASS_NAME}
+                aria-label={`Open ${title} agent session`}
+                disabled={!sessionId}
+                data-background-sub-agent
+                onClick={() => {
+                  if (sessionId) {
+                    void navigate(
+                      `/sessions/${encodeURIComponent(sessionId)}/sub-agents/${encodeURIComponent(agentId)}`,
+                    );
+                  }
+                }}
+              >
+                {summary}
+              </button>
+            ) : (
+              <CollapsibleTrigger asChild>
                 <button
                   type="button"
                   className={ROW_BUTTON_CLASS_NAME}
-                  aria-label={`Open ${title} agent session`}
-                  disabled={!sessionId}
-                  data-background-sub-agent
-                  onClick={() => {
-                    if (sessionId) {
-                      void navigate(
-                        `/sessions/${encodeURIComponent(sessionId)}/sub-agents/${encodeURIComponent(agentId)}`,
-                      );
-                    }
-                  }}
+                  aria-label={`Toggle output for ${title}`}
                 >
                   {summary}
                 </button>
-              ) : (
-                <CollapsibleTrigger asChild>
-                  <button
-                    type="button"
-                    className={ROW_BUTTON_CLASS_NAME}
-                    aria-label={`Toggle output for ${title}`}
-                  >
-                    {summary}
-                  </button>
-                </CollapsibleTrigger>
-              )}
-              {renderStop(task)}
+              </CollapsibleTrigger>
+            )}
+            {renderStop(task)}
+          </div>
+          <CollapsibleContent animated>
+            <div className="mt-1 mb-3 ml-3.75 flex min-w-0 flex-col gap-2 border-l pl-4">
+              <span className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
+                <span className="font-mono">{task.task_id}</span>
+                {typeof task.exit_code === "number" && task.status !== "running" && (
+                  <span>Exit code {task.exit_code}</span>
+                )}
+              </span>
+              <TaskOutput key={sessionId} sessionId={sessionId} task={task} />
             </div>
-            <CollapsibleContent animated>
-              <div className="mt-1 mb-3 ml-3.75 flex min-w-0 flex-col gap-2 border-l pl-4">
-                <span className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
-                  <span className="font-mono">{task.task_id}</span>
-                  {typeof task.exit_code === "number" && task.status !== "running" && (
-                    <span>Exit code {task.exit_code}</span>
-                  )}
-                </span>
-                <TaskOutput key={sessionId} sessionId={sessionId} task={task} />
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        </div>
+          </CollapsibleContent>
+        </Collapsible>
       </div>
     );
   };
@@ -412,7 +413,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
   return (
     <>
       <PanelWell>
-        <div ref={scrollerRef} tabIndex={0} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto p-3 outline-none">
+        <div ref={scrollerRef} tabIndex={0} className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto p-3 outline-none">
           {tasks.length === 0 ? (
             <Empty>
               <EmptyHeader>

@@ -7,10 +7,11 @@ Prints the settings of a task and its history with the status, the session and t
 
 ## Usage
 ```text
-pbi-agent schedules show [--limit LIMIT] [--json] TASK
+pbi-agent schedules show [--workspace PATH] [--limit LIMIT] [--json] TASK
 ```
 
 ## Options and arguments
+- `--workspace PATH`: absolute path to an existing workspace folder. Defaults to the current workspace.
 - `TASK` (required): the task ID, its first characters (at least 4), or its exact name in any case. No match, or several, exits 2.
 - `--limit LIMIT`: how many runs to show, latest first. Default `10`.
 - `--json`: print one line of JSON with `schedule_id`, `directory`, `name`, `prompt`, `model_profile_id`, `cron`, `enabled`, `catch_up`, `max_minutes`, `next_run_at`, `created_at`, `updated_at` and `runs`. Each run has `status`, `reason`, `session_id`, `summary`, `error` and its times in UTC.

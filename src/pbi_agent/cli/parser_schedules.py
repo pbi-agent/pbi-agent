@@ -15,6 +15,8 @@ def add_schedules_parser(
     parser = add_command_parser(
         "schedules", "Run prompts at set times in the current workspace."
     )
+    workspace_help = "Absolute workspace folder (default: current workspace)."
+    parser.add_argument("--workspace", metavar="PATH", help=workspace_help)
     actions = parser.add_subparsers(
         dest="schedules_action", required=True, metavar="<action>"
     )
@@ -26,6 +28,12 @@ def add_schedules_parser(
             description=description,
             help=description,
             formatter_class=formatter_class,
+        )
+        command.add_argument(
+            "--workspace",
+            metavar="PATH",
+            help=workspace_help,
+            default=argparse.SUPPRESS,
         )
         if name not in {"list", "create"}:
             command.add_argument("task", metavar="TASK", help=_TASK_HELP)
@@ -76,6 +84,12 @@ def _add_values(parser: argparse.ArgumentParser, *, required: bool) -> None:
         "--profile-id",
         default=None,
         help="Saved model profile. Empty for the one that is active at each run.",
+    )
+    parser.add_argument(
+        "--allow-browser-use",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Pre-approve browser_use only with explicit user consent.",
     )
     parser.add_argument(
         "--catch-up",

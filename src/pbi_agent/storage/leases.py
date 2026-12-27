@@ -91,15 +91,17 @@ class WebManagerLeasesMixin(Database):
 
     def has_active_web_manager_lease(
         self,
-        directory: str,
+        directory: str | None,
         *,
         stale_after_seconds: float,
     ) -> bool:
-        normalized_directory = normalize_directory_key(directory)
+        normalized_directory = (
+            normalize_directory_key(directory) if directory is not None else None
+        )
         with self._lock:
             row = self._conn.execute(
-                "SELECT heartbeat_at FROM web_manager_leases WHERE directory = ?",
-                (normalized_directory,),
+                "SELECT heartbeat_at FROM web_manager_leases WHERE ? IS NULL OR directory = ? ORDER BY heartbeat_at DESC LIMIT 1",
+                (normalized_directory, normalized_directory),
             ).fetchone()
         if row is None:
             return False

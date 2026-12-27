@@ -177,20 +177,22 @@ function turnItems(turn: TimelineTurn) {
   ];
 }
 
-function useFold(settled: boolean) {
+function useFold(settled: boolean, live: boolean) {
   const [state, setState] = useState({ settled, folded: settled });
-  // Steps fold once when the turn ends. After that, only the reader opens or closes them.
-  if (state.settled !== settled) setState({ settled, folded: settled });
-  return [state.folded, () => setState({ settled, folded: !state.folded })] as const;
+  // A streamed reply may precede more tools. Fold only at turn completion,
+  // then preserve the reader’s choice across scroll changes.
+  const done = settled || (state.settled && !live);
+  if (state.settled !== done) setState({ settled: done, folded: done });
+  return [state.folded, () => setState({ settled: done, folded: !state.folded })] as const;
 }
 
 /** A prompt, the steps the agent took, and its answer. */
 export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, settled, reported }: TimelineTurnProps) {
   const { subAgents, showSubAgentCards, onForkMessage } = useContext(TimelineSession);
-  const [folded, toggleFold] = useFold(settled);
   const stepsId = useId();
   const live = phase !== null;
   const answer = answerIndex(turn);
+  const [folded, toggleFold] = useFold(settled, live);
   const steps = turn.units.flatMap((_, index) => isStep(turn, index, answer) ? [index] : []);
   const summary = useMemo(() => summarizeTurn(turn, showSubAgentCards, reported), [turn, showSubAgentCards, reported]);
   const evidence = useMemo(() => evidenceByAnswer(turnItems(turn)), [turn]);
@@ -216,14 +218,15 @@ export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, se
           const key = renderUnitKey(unit);
           const last = index === turn.units.length - 1;
           if (unit.kind === "work_run") {
+            const lastStep = index === steps.at(-1);
             return (
               <Fragment key={key}>
                 <Reveal open={!folded} appear={live}>
                   <StepGroup
                     unit={unit}
                     // Keep the running look while the turn folds, so nothing opens on the way out.
-                    live={last && (live || folded)}
-                    last={index === steps.at(-1)}
+                    live={lastStep && (folded || live)}
+                    last={lastStep}
                     solo={steps.length === 1}
                     seconds={stepsDurationSeconds(turn, index)}
                     appear={live}

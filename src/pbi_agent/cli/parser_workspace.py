@@ -165,6 +165,11 @@ def _add_kanban_parser(
         help="Existing board stage by ID, name, or slugified name (default: first stage).",
     )
     kanban_create_parser.add_argument(
+        "--allow-browser-use",
+        action="store_true",
+        help="Pre-approve browser_use only with explicit user consent.",
+    )
+    kanban_create_parser.add_argument(
         "--project-dir",
         default=".",
         help="Workspace-relative project directory for future task runs (default: current directory).",

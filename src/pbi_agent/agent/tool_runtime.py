@@ -14,6 +14,7 @@ from pbi_agent.hooks.schemas import HookEventName
 from pbi_agent.media import data_url_for_image
 from pbi_agent.models.messages import ImageAttachment, ToolCall
 from pbi_agent.tools.catalog import ToolCatalog
+from pbi_agent.tools.consent import require_consent
 from pbi_agent.tools.model_output import render_error, render_tool_output
 from pbi_agent.tools.registry import get_tool_handler, get_tool_spec
 from pbi_agent.tools.types import ToolContext, ToolOutput, ToolResult
@@ -323,6 +324,7 @@ def _execute_one_tool_call(
 
     try:
         tool_context = _tool_context_for_call(context, call_id=call.call_id)
+        require_consent(call.name, tool_context)
         output = handler(arguments, tool_context)
         attachments = []
         trace_metadata: dict[str, Any] = {}

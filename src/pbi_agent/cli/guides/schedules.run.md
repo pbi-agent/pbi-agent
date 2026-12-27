@@ -7,10 +7,11 @@ Runs the prompt once with the model profile, tools and time limit of the task, p
 
 ## Usage
 ```text
-pbi-agent schedules run TASK
+pbi-agent schedules run [--workspace PATH] TASK
 ```
 
 ## Options and arguments
+- `--workspace PATH`: absolute path to an existing workspace folder. Defaults to the current workspace.
 - `TASK` (required): the task ID, its first characters (at least 4), or its exact name in any case. No match, or several, exits 2.
 
 ## Examples

@@ -5,6 +5,8 @@ import {
   ListFilterIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  PinIcon,
+  PinOffIcon,
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -73,6 +75,38 @@ function isProcessingSession(status: SessionRecord["status"]): boolean {
   return status === "starting" || status === "running";
 }
 
+function groupSessions(sessions: SessionRecord[], groupBy: "workspace" | "date") {
+  // Reserve the first group for pins, distinct from any workspace name.
+  const pinned: SessionRecord[] = [];
+  const groups = new Map<string | null, SessionRecord[]>([[null, pinned]]);
+  for (const session of sessions) {
+    if (session.pinned) {
+      pinned.push(session);
+      continue;
+    }
+    const label = groupBy === "workspace"
+      ? session.directory
+      : new Date(session.updated_at).toLocaleDateString();
+    const group = groups.get(label);
+    if (group) group.push(session);
+    else groups.set(label, [session]);
+  }
+  if (!pinned.length) groups.delete(null);
+  return groups;
+}
+
+function PinMenuItem({ session, onTogglePin }: {
+  session: SessionRecord;
+  onTogglePin: (session: SessionRecord) => void;
+}) {
+  return (
+    <DropdownMenuItem onSelect={() => onTogglePin(session)}>
+      {session.pinned ? <PinOffIcon /> : <PinIcon />}
+      {session.pinned ? "Unpin session" : "Pin session"}
+    </DropdownMenuItem>
+  );
+}
+
 export type SessionSidebarProps = {
   sessions: SessionRecord[];
   isLoading: boolean;
@@ -83,6 +117,7 @@ export type SessionSidebarProps = {
   onNewSession: () => void;
   onResumeSession: (sessionId: string) => void;
   onUpdateSession: (session: SessionRecord, title: string) => Promise<void>;
+  onTogglePin: (session: SessionRecord) => void;
   onDeleteSession: (session: SessionRecord) => void;
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
@@ -104,23 +139,16 @@ export function SessionSidebar({
   onNewSession,
   onResumeSession,
   onUpdateSession,
+  onTogglePin,
   onDeleteSession,
   searchQuery = "",
   onSearchQueryChange,
 }: SessionSidebarProps) {
-  const [groupBy, setGroupBy] = useState(() =>
+  const [groupBy, setGroupBy] = useState<"workspace" | "date">(() =>
     localStorage.getItem("session-grouping") === "workspace" ? "workspace" : "date",
   );
   const dateAliases = useDateAliases();
-  const groups = new Map<string, SessionRecord[]>();
-  for (const session of sessions) {
-    const label = groupBy === "workspace"
-      ? session.directory
-      : new Date(session.updated_at).toLocaleDateString();
-    const group = groups.get(label);
-    if (group) group.push(session);
-    else groups.set(label, [session]);
-  }
+  const groups = groupSessions(sessions, groupBy);
   const unread = useContext(SessionAttentionContext);
   const [openMenuSessionId, setOpenMenuSessionId] = useState<string | null>(null);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -268,8 +296,9 @@ export function SessionSidebar({
                   <MoreHorizontalIcon />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="w-max whitespace-nowrap">
                 <DropdownMenuGroup>
+                  <PinMenuItem session={session} onTogglePin={onTogglePin} />
                   <DropdownMenuItem
                     onClick={() => beginEdit(session)}
                   >
@@ -313,6 +342,7 @@ export function SessionSidebar({
           </Tooltip>
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup value={groupBy} onValueChange={(value) => {
+              if (value !== "workspace" && value !== "date") return;
               setGroupBy(value);
               localStorage.setItem("session-grouping", value);
             }}>
@@ -367,10 +397,10 @@ export function SessionSidebar({
           />
         ) : (
           Array.from(groups, ([label, items]) => (
-            <Collapsible key={`${groupBy}:${label}`} defaultOpen className="shrink-0">
+            <Collapsible key={label === null ? "pinned" : `${groupBy}:${label}`} defaultOpen className="shrink-0">
               <h3>
                 <CollapsibleTrigger asChild>
-                  {groupBy === "workspace" ? (
+                  {label !== null && groupBy === "workspace" ? (
                     <button
                       type="button"
                       title={label}
@@ -383,7 +413,7 @@ export function SessionSidebar({
                     <Button variant="ghost" size="xs" className="w-full justify-start">
                       <ChevronRightIcon className="group-aria-expanded/button:rotate-90" />
                       <TruncatedText tooltipSide="right" className="min-w-0 text-left">
-                        {dateAliases.get(label) ?? label}
+                        {label === null ? "Pinned" : dateAliases.get(label) ?? label}
                       </TruncatedText>
                     </Button>
                   )}

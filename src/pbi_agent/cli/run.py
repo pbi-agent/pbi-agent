@@ -41,6 +41,11 @@ def _handle_run_command(  # pyright: ignore[reportUnusedFunction] - imported by 
             image_paths=list(args.images or []),
             resume_session_id=args.session_id,
             include_tool_history=bool(args.include_tool_history),
+            approved_tools=frozenset(
+                name
+                for name in ("browser_use", "computer")
+                if getattr(args, f"allow_{name}", False)
+            ),
             show_steps=bool(getattr(args, "show_steps", False)),
         )
     finally:
@@ -55,6 +60,7 @@ def _run_single_turn_command(
     image_paths: list[str] | None = None,
     resume_session_id: str | None = None,
     include_tool_history: bool = False,
+    approved_tools: frozenset[str] = frozenset(),
     show_steps: bool = False,
 ) -> int:
     from pbi_agent.agent.error_formatting import format_user_facing_error
@@ -89,6 +95,7 @@ def _run_single_turn_command(
                 image_paths=image_paths,
                 resume_session_id=resume_session_id,
                 include_tool_history=include_tool_history,
+                approved_tools=approved_tools,
                 attended=True,
             )
         )

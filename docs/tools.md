@@ -278,7 +278,7 @@ Work in your running Chrome: tabs, navigation, clicks, typing, screenshots, the 
 
 ## `computer`
 
-See and control desktop apps on macOS and Windows. It acts without asking, so read [Computer Use](/computer-use) before you turn it on.
+See and control desktop apps on macOS and Windows. After session approval it acts without asking again, so read [Computer Use](/computer-use) before you turn it on.
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

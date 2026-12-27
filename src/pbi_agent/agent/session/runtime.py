@@ -124,6 +124,7 @@ from pbi_agent.session_store import SessionStore
 from pbi_agent.storage.sub_agents import ChildConversation
 from pbi_agent.tools import memory
 from pbi_agent.tools.catalog import ToolCatalog, ToolCatalogEntry
+from pbi_agent.tools.consent import ToolConsent
 from pbi_agent.tools.types import ParentContextSnapshot
 
 # Keep the session facade's patch points here. Interactive and delegated
@@ -213,6 +214,8 @@ def run_single_turn(
     workspace_root: Path | None = None,
     workspace_directory_key: str | None = None,
     attended: bool = False,
+    approved_tools: frozenset[str] = frozenset(),
+    blocked_tools: frozenset[str] = frozenset(),
 ) -> AgentOutcome:
     """Run one prompt. ``attended`` runs have someone who can watch and stop them."""
     runtime = _coerce_runtime(settings)
@@ -319,6 +322,9 @@ def run_single_turn(
                 explicit_agent_names=explicit_agent_names,
                 visible_sub_agent_names=active_command_sub_agent_names,
             ) as provider,
+            ToolConsent(
+                store, session_id, approved=approved_tools, blocked=blocked_tools
+            ).activate(),
             run_background_tasks(display) as background,
             computer_session(display),
         ):

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import logging
 import os
 import shutil
 import subprocess
@@ -9,6 +10,7 @@ import sys
 import threading
 import time
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -18,7 +20,10 @@ from pbi_agent.channels.setup import (
     channels_payload,
 )
 from pbi_agent.config import ResolvedRuntime, Settings
+from pbi_agent.schedules import service as schedule_service
+from pbi_agent.schedules.clock import ScheduleClock
 from pbi_agent.session_store import (
+    SCHEDULE_OWNER_CLI,
     RecentWorkspaceRecord,
     SessionRecord,
     SessionStore,
@@ -47,6 +52,7 @@ from pbi_agent.workspace_context import (
     workspace_context_from_root,
 )
 
+_log = logging.getLogger(__name__)
 _WEB_MANAGER_LEASE_STALE_SECS = 30.0
 _WEB_MANAGER_LEASE_BUSY_RETRY_SECS = 2.0
 _WEB_MANAGER_LEASE_BUSY_RETRY_DELAY_SECS = 0.1
@@ -393,6 +399,7 @@ class WebSessionManager(
         self._file_indexes: dict[Path, WorkspaceFileIndex] = {}
         self._directory_key = self._workspace_context.directory_key
         self._app_stream = EventStream()
+        self._schedule_stream = self._app_stream
         self._live_sessions: dict[str, LiveSessionState] = {}
         self._provider_auth_flows: dict[str, PendingProviderAuthFlow] = {}
         self._task_workers: dict[str, threading.Thread] = {}
@@ -450,7 +457,7 @@ class WebSessionManager(
         self._channel_manager.restart()
         return self.get_channels_payload()
 
-    def start(self) -> None:
+    def start(self, *, background: bool = False) -> None:
         with self._lock:
             if self._started:
                 return
@@ -490,8 +497,11 @@ class WebSessionManager(
             self._lease_thread.start()
             self._started = True
             self._schedule_queue = ScheduleQueue()
-        self._channel_manager.start_enabled()
-        self._start_schedules()
+        with SessionStore() as store:
+            store.close_schedule_runs(self._directory_key)
+        if not background:
+            self._channel_manager.start_enabled()
+            self._start_schedule_clock()
 
 
 class WebWorkspaceCoordinator:
@@ -499,6 +509,7 @@ class WebWorkspaceCoordinator:
         "_settings",
         "_runtime_args",
         "_managers",
+        "_discovery_clock",
         "_active_directory_key",
         "_lock",
     }
@@ -520,6 +531,7 @@ class WebWorkspaceCoordinator:
         self._managers: dict[str, WebSessionManager] = {
             initial_context.directory_key: initial_manager,
         }
+        self._discovery_clock: ScheduleClock | None = None
         self._active_directory_key = initial_context.directory_key
         self._lock = threading.Lock()
 
@@ -575,10 +587,130 @@ class WebWorkspaceCoordinator:
         manager = self.active_manager
         manager.start()
         self._record_recent_workspace(manager)
+        if self._discovery_clock is None:
+            self._discovery_clock = ScheduleClock(self._discover_due_workspaces)
+            self._discovery_clock.start()
+
+    def _discover_due_workspaces(self, now: datetime) -> None:
+        # Only user-opened workspaces have a persistent manager and clock.
+        clock = self._discovery_clock
+        with SessionStore() as store:
+            directories = store.due_schedule_directories(schedule_service.utc_text(now))
+        for directory in directories:
+            with self._lock:
+                # A slow check may outlive stop(), even across a server restart.
+                if clock is None or clock is not self._discovery_clock:
+                    return
+                try:
+                    owner = self._schedule_owner_locked(directory)
+                except WebManagerAlreadyRunningError:
+                    continue  # The other server checks its own tasks.
+                except (WebManagerStartupError, schedule_service.ScheduleError) as exc:
+                    _log.warning(
+                        "Cannot check scheduled tasks in %s: %s", directory, exc
+                    )
+                    continue
+                if owner._schedule_queue.on_finished is not None:
+                    try:
+                        owner._check_schedules(now)
+                    finally:
+                        self._release_idle_locked(owner)
+
+    def _schedule_owner_locked(self, directory: str) -> WebSessionManager:
+        owner = self._managers.get(directory)
+        if owner is not None:
+            return owner
+        with SessionStore() as store:
+            workspace = store.get_recent_workspace(directory)
+        root = Path(workspace.root_path if workspace else directory)
+        if (
+            not root.is_absolute()
+            or not root.is_dir()
+            or (workspace and workspace.is_sandbox)
+            or str(root.resolve()).lower() != directory
+        ):
+            raise schedule_service.ScheduleError(
+                "Open this workspace before running its tasks."
+            )
+        owner = WebSessionManager(
+            self._settings,
+            runtime_args=self._runtime_args,
+            workspace_context=workspace_context_from_root(root),
+        )
+        owner._schedule_stream = self._managers[self._active_directory_key]._app_stream
+        owner.start(background=True)
+        owner._schedule_queue.on_finished = lambda: self._background_finished(owner)
+        self._managers[directory] = owner
+        return owner
+
+    def _background_finished(self, owner: WebSessionManager) -> None:
+        with self._lock:
+            self._release_idle_locked(owner)
+
+    def _release_idle_locked(self, owner: WebSessionManager) -> None:
+        # Serialize retirement with new submissions and promotion to an open workspace.
+        queue = owner._schedule_queue
+        with queue.lock:
+            if queue.on_finished is None or queue.working or queue.waiting:
+                return
+            queue.on_finished = None
+        del self._managers[owner._directory_key]
+        owner.shutdown()
+
+    def run_schedule(self, schedule_id: str) -> dict[str, Any]:
+        with SessionStore() as store:
+            schedule = store.get_schedule(schedule_id)
+        if schedule is None:
+            raise KeyError(schedule_id)
+        with self._lock:
+            if self._discovery_clock is None:
+                raise RuntimeError("Manager shutdown is in progress.")
+            owner = self._schedule_owner_locked(schedule.directory)
+            try:
+                return owner.run_schedule(schedule_id)
+            finally:
+                self._release_idle_locked(owner)
+
+    def stop_schedule(self, schedule_id: str) -> dict[str, Any]:
+        with self._lock, SessionStore() as store:
+            schedule = store.get_schedule(schedule_id)
+            if schedule is None:
+                raise KeyError(schedule_id)
+            owner = self._managers.get(schedule.directory)
+            if owner is not None:
+                return owner.stop_schedule(schedule_id)
+            # Never open a folder to stop a run. Only interrupt the specific lost
+            # web run, never a terminal command or a run owned by another server.
+            run = store.latest_schedule_runs(schedule.directory, active=True).get(
+                schedule_id
+            )
+            if run is None:
+                raise RuntimeError("This task is not working.")
+            if run.owner == SCHEDULE_OWNER_CLI:
+                raise RuntimeError("This run was started in a terminal. Stop it there.")
+            if store.has_active_web_manager_lease(
+                schedule.directory, stale_after_seconds=_WEB_MANAGER_LEASE_STALE_SECS
+            ):
+                raise RuntimeError(
+                    "Another web app is managing this workspace. Stop it there."
+                )
+            store.finish_schedule_run(
+                run.run_id, status="interrupted", error="The previous web app stopped."
+            )
+            return self._managers[self._active_directory_key]._publish_schedule(
+                schedule_id
+            )
 
     def shutdown(self) -> None:
         with self._lock:
+            clock, self._discovery_clock = self._discovery_clock, None
             managers = list(self._managers.values())
+            for manager in managers:
+                if manager._schedule_queue.on_finished is not None:
+                    manager._schedule_queue.on_finished = None
+                    del self._managers[manager._directory_key]
+        if clock is not None:
+            clock.stop()
         for manager in managers:
             manager.shutdown()
 
@@ -604,10 +736,11 @@ class WebWorkspaceCoordinator:
         global_scope: bool = False,
         offset: int = 0,
         scheduled: bool = False,
+        pins_first: bool = False,
     ) -> list[dict[str, Any]]:
         if not global_scope:
             return self.active_manager.list_sessions(
-                limit, search, offset=offset, scheduled=scheduled
+                limit, search, offset=offset, scheduled=scheduled, pins_first=pins_first
             )
 
         # Snapshot owners before taking any individual manager's lock.
@@ -627,6 +760,7 @@ class WebWorkspaceCoordinator:
             global_scope=True,
             offset=offset,
             scheduled=scheduled,
+            pins_first=pins_first,
             live_lookup=live_lookup,
         )
 
@@ -699,6 +833,10 @@ class WebWorkspaceCoordinator:
             previous_manager = self._managers[self._active_directory_key]
             existing = self._managers.get(context.directory_key)
             if existing is not None:
+                if existing._schedule_queue.on_finished is not None:
+                    existing._schedule_queue.on_finished = None
+                    existing._channel_manager.start_enabled()
+                    existing._start_schedule_clock()
                 self._active_directory_key = context.directory_key
                 manager = existing
             else:
@@ -710,6 +848,9 @@ class WebWorkspaceCoordinator:
                 manager.start()
                 self._managers[context.directory_key] = manager
                 self._active_directory_key = context.directory_key
+            # The global Scheduled page listens to the active app stream.
+            for owner in self._managers.values():
+                owner._schedule_stream = manager._app_stream
         self._record_recent_workspace(manager)
         bootstrap = manager.bootstrap()
         if previous_manager is not manager:

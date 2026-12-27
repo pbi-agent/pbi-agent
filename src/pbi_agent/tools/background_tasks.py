@@ -12,6 +12,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from contextvars import copy_context
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -384,8 +385,8 @@ class BackgroundTaskManager:
             )
             self._tasks[task.task_id] = task
         threading.Thread(
-            target=self._watch_sub_agent,
-            args=(task, run),
+            target=copy_context().run,
+            args=(self._watch_sub_agent, task, run),
             daemon=True,
             name=f"pbi-agent-bg-{task.task_id}",
         ).start()

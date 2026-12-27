@@ -7,6 +7,7 @@ import sys
 import threading
 from dataclasses import asdict
 from datetime import datetime
+from pathlib import Path
 from typing import Any, cast
 
 from pbi_agent.config import (
@@ -54,15 +55,26 @@ def handle_schedules_command(args: argparse.Namespace) -> int:
         with SessionStore() as store:
             if args.schedules_action not in {"list", "show"}:
                 _refuse_scheduled_runs(store)
-            return handlers[args.schedules_action](args, store)
+            return handlers[args.schedules_action](
+                args, store, _workspace(args.workspace)
+            )
     except (_CommandError, service.ScheduleError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 
 
-def _workspace() -> WorkspaceContext:
+def _workspace(path: str | None) -> WorkspaceContext:
     """Return the project, also from the worktree of one of its chats."""
     context = current_workspace_context()
+    if path is not None:
+        root = Path(path)
+        if not root.is_absolute() or not root.is_dir():
+            raise _CommandError(
+                "--workspace must be an absolute path to an existing directory."
+            )
+        # In a sandbox the current folder's identity is its host path.
+        if root.resolve() != context.execution_root:
+            context = workspace_context_from_root(root)
     if not is_own_worktree(context.execution_root):
         return context
     return workspace_context_from_root(project_folder(context.execution_root))
@@ -78,8 +90,10 @@ def _refuse_scheduled_runs(store: SessionStore) -> None:
         )
 
 
-def _list(args: argparse.Namespace, store: SessionStore) -> int:
-    directory = _workspace().directory_key
+def _list(
+    args: argparse.Namespace, store: SessionStore, context: WorkspaceContext
+) -> int:
+    directory = context.directory_key
     records = store.list_schedules(directory)
     active = store.latest_schedule_runs(directory, active=True)
     ended = store.latest_schedule_runs(directory, active=False)
@@ -106,8 +120,10 @@ def _list(args: argparse.Namespace, store: SessionStore) -> int:
     return 0
 
 
-def _show(args: argparse.Namespace, store: SessionStore) -> int:
-    record = _find(store, args.task)
+def _show(
+    args: argparse.Namespace, store: SessionStore, context: WorkspaceContext
+) -> int:
+    record = _find(store, args.task, context)
     runs = store.list_schedule_runs(record.schedule_id, limit=args.limit)
     if args.json_output:
         payload = {**asdict(record), "runs": [asdict(run) for run in runs]}
@@ -122,8 +138,9 @@ def _show(args: argparse.Namespace, store: SessionStore) -> int:
     return 0
 
 
-def _create(args: argparse.Namespace, store: SessionStore) -> int:
-    context = _workspace()
+def _create(
+    args: argparse.Namespace, store: SessionStore, context: WorkspaceContext
+) -> int:
     record = service.create_schedule(
         store,
         context.directory_key,
@@ -132,32 +149,47 @@ def _create(args: argparse.Namespace, store: SessionStore) -> int:
             prompt=args.prompt,
             cron=args.cron,
             profile_id=args.profile_id,
+            allow_browser_use=args.allow_browser_use,
             catch_up=args.catch_up,
             max_minutes=args.max_minutes,
             enabled=not args.disabled,
         ),
     )
+    # The task key is case-folded; keep the actual path for background runs.
+    workspace = store.get_recent_workspace(context.directory_key)
+    if workspace is None or (workspace.is_sandbox and not context.is_sandbox):
+        store.record_recent_workspace(
+            directory_key=context.directory_key,
+            root_path=str(context.execution_root),
+            display_path=context.display_path,
+            is_sandbox=context.is_sandbox,
+        )
     return _report(args, store, record, "Created")
 
 
-def _update(args: argparse.Namespace, store: SessionStore) -> int:
+def _update(
+    args: argparse.Namespace, store: SessionStore, context: WorkspaceContext
+) -> int:
     changes = service.ScheduleChanges(
         name=args.name,
         prompt=args.prompt,
         cron=args.cron,
         profile_id=args.profile_id,
+        allow_browser_use=args.allow_browser_use,
         catch_up=args.catch_up,
         max_minutes=args.max_minutes,
         enabled=True if args.enable else False if args.disable else None,
     )
     if changes == service.ScheduleChanges():
         raise _CommandError("Say what to change, for example --cron or --disable.")
-    record = service.change_schedule(store, _find(store, args.task), changes)
+    record = service.change_schedule(store, _find(store, args.task, context), changes)
     return _report(args, store, record, "Updated")
 
 
-def _delete(args: argparse.Namespace, store: SessionStore) -> int:
-    record = _find(store, args.task)
+def _delete(
+    args: argparse.Namespace, store: SessionStore, context: WorkspaceContext
+) -> int:
+    record = _find(store, args.task, context)
     active = store.latest_schedule_runs(record.directory, active=True)
     if record.schedule_id in active:
         raise _CommandError("This task is still working. Stop it first.")
@@ -166,18 +198,20 @@ def _delete(args: argparse.Namespace, store: SessionStore) -> int:
     return 0
 
 
-def _run(args: argparse.Namespace, store: SessionStore) -> int:
+def _run(
+    args: argparse.Namespace, store: SessionStore, context: WorkspaceContext
+) -> int:
     from pbi_agent.agent.error_formatting import format_user_facing_error
     from pbi_agent.agent.session import SessionTurnInterrupted
 
-    record = _find(store, args.task)
+    record = _find(store, args.task, context)
     run = store.add_schedule_run(record, owner=SCHEDULE_OWNER_CLI)
     if run is None:
         raise _CommandError("This task is already working.")
     timed_out = threading.Event()
     status, error, summary = "completed", None, ""
     try:
-        outcome = _run_prompt(store, record, run, timed_out)
+        outcome = _run_prompt(store, record, run, timed_out, context)
         summary = service.summary_of(outcome.text or "")
     except (KeyboardInterrupt, SessionTurnInterrupted):
         status, error = "interrupted", "Stopped."
@@ -206,13 +240,13 @@ def _run_prompt(
     record: ScheduleRecord,
     run: ScheduleRunRecord,
     timed_out: threading.Event,
+    context: WorkspaceContext,
 ) -> Any:
     from pbi_agent.display.console_display import ConsoleDisplay
     from pbi_agent.display.protocol import DisplayProtocol
     from pbi_agent.task_runner import run_single_turn_in_directory
     from pbi_agent.web.session.headless import HeadlessSessionChannel
 
-    context = _workspace()
     runtime = _runtime(record)
     session_id = service.open_run_session(store, record, runtime, root_path=context.key)
     store.start_schedule_run(
@@ -247,6 +281,7 @@ def _run_prompt(
                 workspace_root=context.execution_root,
                 workspace_directory_key=context.directory_key,
                 resume_session_id=session_id,
+                allow_browser_use=record.allow_browser_use,
                 replay_history=False,
             )
         )
@@ -266,8 +301,10 @@ def _runtime(record: ScheduleRecord) -> ResolvedRuntime:
     return resolve_runtime_for_profile_id(record.model_profile_id)
 
 
-def _find(store: SessionStore, wanted: str) -> ScheduleRecord:
-    records = store.list_schedules(_workspace().directory_key)
+def _find(
+    store: SessionStore, wanted: str, context: WorkspaceContext
+) -> ScheduleRecord:
+    records = store.list_schedules(context.directory_key)
     text = wanted.strip().casefold()
     found = [record for record in records if record.name.casefold() == text]
     if not found and len(text) >= 4:
@@ -288,12 +325,25 @@ def _report(
     else:
         print(f"{verb} scheduled task {record.name}.")
         _print_task(record)
-    if record.enabled and not store.has_active_web_manager_lease(
-        record.directory, stale_after_seconds=_LEASE_STALE_SECONDS
+    if not record.enabled:
+        return 0
+    workspace = store.get_recent_workspace(record.directory)
+    if (
+        workspace
+        and workspace.is_sandbox
+        and not store.has_active_web_manager_lease(
+            record.directory, stale_after_seconds=_LEASE_STALE_SECONDS
+        )
     ):
         print(
-            "Note: scheduled tasks run while `pbi-agent web` is open in this "
-            "workspace, and it is not open now.",
+            "Note: open this sandbox workspace in `pbi-agent web` to run its tasks.",
+            file=sys.stderr,
+        )
+    elif not store.has_active_web_manager_lease(
+        None, stale_after_seconds=_LEASE_STALE_SECONDS
+    ):
+        print(
+            "Note: scheduled tasks run while `pbi-agent web` is open, and it is not open now.",
             file=sys.stderr,
         )
     return 0
@@ -304,6 +354,7 @@ def _print_task(record: ScheduleRecord) -> None:
     print(f"Name: {record.name}")
     print(f"When: {record.cron} in {service.time_zone()}, {_next_text(record)}")
     print(f"Model profile: {record.model_profile_id or 'the active one'}")
+    print(f"Browser pre-approved: {record.allow_browser_use}")
     print(f"Missed times: {'run once later' if record.catch_up else 'skipped'}")
     print(f"Time limit: {record.max_minutes} min")
     print(f"Prompt: {record.prompt}")

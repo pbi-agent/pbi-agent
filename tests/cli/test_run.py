@@ -152,6 +152,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                 "resume_session_id": None,
                 "include_tool_history": False,
                 "attended": True,
+                "approved_tools": frozenset(),
             },
         )
 
@@ -167,6 +168,8 @@ class DefaultWebCommandTests(unittest.TestCase):
                     "run",
                     "--prompt",
                     "Inspect the report",
+                    "--allow-browser-use",
+                    "--allow-computer",
                     "--project-dir",
                     str(project_dir),
                 ]
@@ -184,7 +187,9 @@ class DefaultWebCommandTests(unittest.TestCase):
                 resume_session_id: str | None = None,
                 include_tool_history: bool = False,
                 attended: bool = False,
+                approved_tools: frozenset[str] = frozenset(),
             ) -> object:
+                self.assertEqual(approved_tools, {"browser_use", "computer"})
                 del (
                     prompt,
                     runtime_settings,

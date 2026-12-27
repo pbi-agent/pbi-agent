@@ -81,6 +81,7 @@ export function ScheduleDetails({ schedule, profiles, timeZone, onEdit }: {
         ) : null}
       </div>
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="break-all sm:col-span-2"><Fact label="Workspace">{schedule.workspace_path}</Fact></div>
         <Fact label="When"><span title={`${schedule.cron}, ${timeZone}`}>{describeCron(schedule.cron)}</span></Fact>
         <Fact label="Next run">{schedule.next_run_at ? dayAndTime(schedule.next_run_at) : "Switched off"}</Fact>
         <Fact label="Model profile">{profileName(schedule, profiles)}</Fact>

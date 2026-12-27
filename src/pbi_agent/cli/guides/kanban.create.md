@@ -7,16 +7,17 @@ Adds a card (title plus prompt) to an existing board stage so it can later be ru
 
 ## Usage
 ```text
-pbi-agent kanban create --title TITLE --desc DESC [--lane LANE] [--project-dir PROJECT_DIR] [--session-id SESSION_ID] [--json]
+pbi-agent kanban create --title TITLE --desc DESC [--lane LANE] [--allow-browser-use] [--project-dir PROJECT_DIR] [--session-id SESSION_ID] [--json]
 ```
 
 ## Options and arguments
+- `--allow-browser-use`: Pre-approve Chrome control for every run of this task. Off by default, including for existing tasks. Edit the task to change it. Only grant access with explicit user consent. This does not enable hidden tools.
 - `--title TITLE` (required): title shown on the card. Leading/trailing whitespace is stripped; an empty result exits 2.
 - `--desc, --description, --prompt DESC` (required): the prompt stored on the card and sent when the task runs. Stripped; an empty result exits 2.
 - `--lane, --stage, --state LANE`: existing stage, matched by ID, name, or slugified name, case-insensitively. Default (or empty value): the first stage, normally `Backlog`. Unknown values exit 2 and list the available stages.
 - `--project-dir PROJECT_DIR`: workspace-relative directory used for future runs of this task. Default `.`. It must exist, be a directory, and resolve inside the workspace, otherwise exit 2.
 - `--session-id SESSION_ID`: optional session ID to associate with the task. Stored as given; it is not validated.
-- `--json`: print the created task as one line of JSON (sorted keys: `task_id`, `directory`, `title`, `prompt`, `stage`, `stage_name`, `position`, `project_dir`, `session_id`, `model_profile_id`, `run_status`, `last_result_summary`, `created_at`, `updated_at`, `last_run_started_at`, `last_run_finished_at`, `image_attachments`).
+- `--json`: print the created task as one line of JSON (sorted keys: `task_id`, `directory`, `title`, `prompt`, `stage`, `stage_name`, `position`, `allow_browser_use`, `project_dir`, `session_id`, `model_profile_id`, `run_status`, `last_result_summary`, `created_at`, `updated_at`, `last_run_started_at`, `last_run_finished_at`, `image_attachments`).
 
 Without `--json` it prints `Created Kanban task <task_id> in <stage name>: <title>`.
 

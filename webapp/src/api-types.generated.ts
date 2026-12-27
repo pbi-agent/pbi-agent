@@ -97,11 +97,11 @@ export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_pr
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
-export type CreateScheduleRequest = { name: string; prompt: string; cron: string; profile_id?: string | null; enabled?: boolean; catch_up?: boolean; max_minutes?: number };
+export type CreateScheduleRequest = { workspace_key?: string | null; name: string; prompt: string; cron: string; profile_id?: string | null; enabled?: boolean; allow_browser_use?: boolean; catch_up?: boolean; max_minutes?: number };
 
 export type CreateSessionRequest = { title?: string; profile_id?: string | null; worktree?: SessionPlaceRequest | null };
 
-export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
+export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; allow_browser_use?: boolean; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
 
 export type DailyBucketModel = { models: DailyModelUsage[]; input_tokens: number; output_tokens: number; cached_tokens: number; date: string; runs: number; tokens: number; cost: number; errors: number };
 
@@ -363,7 +363,7 @@ export type RunSessionModel = { run_session_id: string; session_id: string | nul
 
 export type RuntimeSummaryModel = { provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; compact_threshold?: number | null };
 
-export type ScheduleModel = { schedule_id: string; name: string; prompt: string; profile_id: string | null; cron: string; enabled: boolean; catch_up: boolean; max_minutes: number; next_run_at: string | null; created_at: string; updated_at: string; problem: string | null; active_run: ScheduleRunModel | null; last_run: ScheduleRunModel | null };
+export type ScheduleModel = { workspace_key: string; workspace_path: string; schedule_id: string; name: string; prompt: string; profile_id: string | null; cron: string; enabled: boolean; allow_browser_use: boolean; catch_up: boolean; max_minutes: number; next_run_at: string | null; created_at: string; updated_at: string; problem: string | null; active_run: ScheduleRunModel | null; last_run: ScheduleRunModel | null };
 
 export type SchedulePreviewRequest = { cron: string };
 
@@ -375,7 +375,7 @@ export type ScheduleRunModel = { run_id: string; schedule_id: string; reason: "s
 
 export type ScheduleRunsResponse = { runs: ScheduleRunModel[] };
 
-export type SchedulesResponse = { schedules: ScheduleModel[]; time_zone: string };
+export type SchedulesResponse = { current_workspace: string; workspaces: Record<string, string>; schedules: ScheduleModel[]; time_zone: string };
 
 export type SchedulesUpdatedSseEventModel = { seq: number; created_at: string; type: "schedules_updated"; payload: SchedulesUpdatedSseEventPayloadModel };
 
@@ -405,7 +405,7 @@ export type SessionImageUploadResponse = { uploads: ImageAttachmentModel[] };
 
 export type SessionPlaceRequest = { path?: string | null; base?: string };
 
-export type SessionRecordModel = { session_id: string; directory: string; worktree_path?: string | null; schedule_id?: string | null; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
+export type SessionRecordModel = { pinned?: boolean; session_id: string; directory: string; worktree_path?: string | null; schedule_id?: string | null; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
 
 export type SessionResetSseEventModel = { seq: number; created_at: string; type: "session_reset"; payload: EmptyPayloadModel };
 
@@ -479,7 +479,7 @@ export type TaskDeletedSseEventPayloadModel = { task_id: string };
 
 export type TaskImageUploadResponse = { uploads: ImageAttachmentModel[] };
 
-export type TaskRecordModel = { task_id: string; directory: string; title: string; prompt: string; stage: string; position: number; project_dir: string; session_id: string | null; profile_id: string | null; run_status: "idle" | "running" | "completed" | "failed"; last_result_summary: string; created_at: string; updated_at: string; last_run_started_at: string | null; last_run_finished_at: string | null; image_attachments?: ImageAttachmentModel[]; runtime_summary: RuntimeSummaryModel };
+export type TaskRecordModel = { task_id: string; directory: string; title: string; prompt: string; stage: string; position: number; allow_browser_use: boolean; project_dir: string; session_id: string | null; profile_id: string | null; run_status: "idle" | "running" | "completed" | "failed"; last_result_summary: string; created_at: string; updated_at: string; last_run_started_at: string | null; last_run_finished_at: string | null; image_attachments?: ImageAttachmentModel[]; runtime_summary: RuntimeSummaryModel };
 
 export type TaskResponse = { task: TaskRecordModel };
 
@@ -515,11 +515,11 @@ export type TurnActivitySseEventPayloadModel = { live_session_id: string; sessio
 
 export type UpdateBoardStagesRequest = { board_stages: BoardStageUpdateModel[] };
 
-export type UpdateScheduleRequest = { name?: string | null; prompt?: string | null; cron?: string | null; profile_id?: string | null; enabled?: boolean | null; catch_up?: boolean | null; max_minutes?: number | null };
+export type UpdateScheduleRequest = { name?: string | null; prompt?: string | null; cron?: string | null; profile_id?: string | null; enabled?: boolean | null; allow_browser_use?: boolean | null; catch_up?: boolean | null; max_minutes?: number | null };
 
-export type UpdateSessionRequest = { title: string };
+export type UpdateSessionRequest = { title?: string | null; pinned?: boolean | null };
 
-export type UpdateTaskRequest = { title?: string | null; prompt?: string | null; stage?: string | null; position?: number | null; project_dir?: string | null; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] | null };
+export type UpdateTaskRequest = { title?: string | null; prompt?: string | null; stage?: string | null; position?: number | null; allow_browser_use?: boolean | null; project_dir?: string | null; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] | null };
 
 export type UsageLimitBucketModel = { id: string; label: string; unlimited: boolean; overage_allowed: boolean; overage_count: number; status: "ok" | "warning" | "exhausted" | "unknown"; credits?: UsageLimitCreditsModel | null; windows: UsageLimitWindowModel[] };
 
@@ -894,7 +894,7 @@ export type ApiOperationQueryParams = {
   "GET /api/runs/{run_session_id}": { scope?: string };
   "GET /api/runs/{run_session_id}/events/{step_index}": { scope?: string };
   "GET /api/schedules/{schedule_id}/runs": { status?: "queued" | "running" | "completed" | "failed" | "skipped" | "interrupted" | null; limit?: number; offset?: number };
-  "GET /api/sessions": { scope?: string; limit?: number | null; offset?: number; q?: string | null; scheduled?: boolean };
+  "GET /api/sessions": { scope?: string; limit?: number | null; offset?: number; q?: string | null; pins_first?: boolean; scheduled?: boolean };
   "POST /api/sessions/expand-input": { folder?: string | null };
   "DELETE /api/sessions/{session_id}": { scope?: string; discard_worktree_files?: boolean };
   "PATCH /api/sessions/{session_id}": { scope?: string };
