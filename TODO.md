@@ -1,6 +1,10 @@
-- [x] Trace live tool expansion and identify automatic close triggers.
-- [x] Remove automatic closure while preserving manual toggles.
-- [x] Cover scrolling and reopening in regression tests.
-- [x] Verify frontend checks, bundle and quality gate.
-
-- [x] Run a timed read-only workspace check for live card testing.
+- [x] Trace session grouping and persistence
+- [x] Validate plan with advisor
+- [x] Persist pins and order sidebar pages through API
+- [x] Add pin controls and exclusive grouping
+- [x] Test pinning and restoration
+- [x] Verify full and quality gates
+- [x] Obtain independent review and resolve findings
+- [x] Fit each session action on one line
+- [x] Check both menu states in desktop and narrow Chrome
+- [x] Verify revision gates and review

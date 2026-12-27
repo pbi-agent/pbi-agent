@@ -527,6 +527,11 @@ def test_chat_list_shows_a_scheduled_chat_once_it_goes_on(
     assert client.get("/api/bootstrap").json()["sessions"] == []
     assert listed(q="Check the deps") == [session_id]
     assert listed(scheduled="true") == [session_id]
+    client.patch(f"/api/sessions/{session_id}", json={"pinned": True})
+    assert listed(pins_first="true") == [session_id]
+    assert listed() == []
+    client.patch(f"/api/sessions/{session_id}", json={"pinned": False})
+    assert listed(pins_first="true") == []
     assert listed(scope="global", scheduled="true") == [session_id]
 
     monkeypatch.setattr(

@@ -109,6 +109,11 @@ class Database:
                 "ADD COLUMN schedule_continued INTEGER NOT NULL DEFAULT 0"
             )
 
+        if "pinned" not in session_columns:
+            self._conn.execute(
+                "ALTER TABLE sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0"
+            )
+
         message_columns = {
             row["name"]
             for row in self._conn.execute("PRAGMA table_info(messages)").fetchall()

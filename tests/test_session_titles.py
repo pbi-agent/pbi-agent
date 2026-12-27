@@ -232,7 +232,7 @@ def _submit_first_message(
         ):
             manager.submit_saved_session_input(session_id, text=text)
             if rename:
-                manager.update_session_title(session_id, "My own name")
+                manager.update_session_metadata(session_id, title="My own name")
             release.set()
             for thread in threading.enumerate():
                 if thread.name == "pbi-agent-web-session-title":

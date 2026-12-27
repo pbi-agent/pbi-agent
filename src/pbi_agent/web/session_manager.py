@@ -736,10 +736,11 @@ class WebWorkspaceCoordinator:
         global_scope: bool = False,
         offset: int = 0,
         scheduled: bool = False,
+        pins_first: bool = False,
     ) -> list[dict[str, Any]]:
         if not global_scope:
             return self.active_manager.list_sessions(
-                limit, search, offset=offset, scheduled=scheduled
+                limit, search, offset=offset, scheduled=scheduled, pins_first=pins_first
             )
 
         # Snapshot owners before taking any individual manager's lock.
@@ -759,6 +760,7 @@ class WebWorkspaceCoordinator:
             global_scope=True,
             offset=offset,
             scheduled=scheduled,
+            pins_first=pins_first,
             live_lookup=live_lookup,
         )
 

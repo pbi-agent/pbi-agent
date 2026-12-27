@@ -239,9 +239,47 @@ describe("AppSessionsContextPanel", () => {
     await user.type(await screen.findByRole("searchbox", { name: "Search sessions" }), "roadmap");
 
     await waitFor(() => {
-      expect(mocks.fetchSessions).toHaveBeenCalledWith({ query: "roadmap", scope: "global", limit: 51, offset: 0 });
+      expect(mocks.fetchSessions).toHaveBeenCalledWith({ query: "roadmap", scope: "global", pinsFirst: true, limit: 51, offset: 0 });
     });
     expect(await screen.findByText("No matching sessions")).toBeInTheDocument();
+  });
+
+  it.each(["date", "workspace"])("moves a session exclusively between Pinned and its %s group", async (mode) => {
+    localStorage.setItem("session-grouping", mode);
+    const user = userEvent.setup();
+    let session = makeSession({ updated_at: new Date().toISOString() });
+    mocks.fetchSessions.mockImplementation(() => Promise.resolve([session]));
+    mocks.updateSession.mockImplementation((_id: string, change: { pinned: boolean }) => {
+      session = { ...session, ...change };
+      return Promise.resolve(session);
+    });
+    renderPanel();
+    const group = mode === "date" ? "Today" : "workspace";
+    const actions = () => screen.getByRole("button", { name: "Open actions for Planning session" });
+    expect(await screen.findByText(group)).toBeInTheDocument();
+    expect(screen.queryByText("Pinned")).toBeNull();
+    await user.click(actions());
+    await user.click(screen.getByRole("menuitem", { name: "Pin session" }));
+    expect(await screen.findByText("Pinned")).toBeInTheDocument();
+    expect(screen.queryByText(group)).toBeNull();
+    expect(screen.getAllByText(session.title)).toHaveLength(1);
+    expect(mocks.updateSession).toHaveBeenCalledWith(session.session_id, { pinned: true }, "global");
+    await user.click(actions());
+    await user.click(screen.getByRole("menuitem", { name: "Unpin session" }));
+    expect(await screen.findByText(group)).toBeInTheDocument();
+    expect(screen.queryByText("Pinned")).toBeNull();
+    expect(screen.getAllByText(session.title)).toHaveLength(1);
+  });
+
+  it("keeps the original group if pinning fails", async () => {
+    const user = userEvent.setup();
+    mocks.updateSession.mockRejectedValueOnce(new Error("Pin failed"));
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Open actions for Planning session" }));
+    await user.click(screen.getByRole("menuitem", { name: "Pin session" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Pin failed");
+    expect(screen.getByText("Planning session")).toBeInTheDocument();
+    expect(screen.queryByText("Pinned")).toBeNull();
   });
 
   it("renames a session through the inline edit form", async () => {

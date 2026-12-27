@@ -306,6 +306,15 @@ class SessionsMixin(Database):
             self._conn.execute(sql, params)
             self._conn.commit()
 
+    def set_session_pinned(self, session_id: str, pinned: bool) -> None:
+        """Change sidebar placement without changing the session's activity date."""
+        with self._lock:
+            self._conn.execute(
+                "UPDATE sessions SET pinned = ? WHERE session_id = ?",
+                (pinned, session_id),
+            )
+            self._conn.commit()
+
     def set_session_worktree(self, session_id: str, worktree_path: str) -> None:
         with self._lock:
             self._conn.execute(
@@ -366,8 +375,9 @@ class SessionsMixin(Database):
         *,
         offset: int = 0,
         hide_scheduled: bool = False,
+        pins_first: bool = False,
     ) -> list[SessionRecord]:
-        """Return sessions, latest first.
+        """Return sessions, latest first within each requested group.
 
         ``hide_scheduled`` leaves out what scheduled tasks did by themselves,
         until someone goes on with the chat.
@@ -381,7 +391,10 @@ class SessionsMixin(Database):
             clauses.append("s.provider = ?")
             params.append(provider)
         if hide_scheduled:
-            clauses.append("(s.schedule_id IS NULL OR s.schedule_continued = 1)")
+            visible = "s.schedule_id IS NULL OR s.schedule_continued = 1"
+            if pins_first:
+                visible += " OR s.pinned = 1"
+            clauses.append(f"({visible})")
         normalized_search = search.strip() if search else ""
         if normalized_search:
             clauses.append(
@@ -400,7 +413,10 @@ class SessionsMixin(Database):
             params.extend([pattern, pattern])
         params.extend((limit, offset))
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        sql = f"SELECT s.* FROM sessions s{where} ORDER BY s.updated_at DESC, s.session_id DESC LIMIT ? OFFSET ?"
+        order = "s.updated_at DESC, s.session_id DESC"
+        if pins_first:
+            order = "s.pinned DESC, " + order
+        sql = f"SELECT s.* FROM sessions s{where} ORDER BY {order} LIMIT ? OFFSET ?"
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
         return [_session_record(r) for r in rows]

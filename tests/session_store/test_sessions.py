@@ -84,11 +84,17 @@ def test_existing_session_table_adds_fork_columns(tmp_path) -> None:
 
     assert len(sessions) == 1
     assert session is not None
+    assert session.pinned == 0
     assert session.is_fork == 0
     assert session.forked_from_session_id is None
     assert session.forked_from_message_id is None
     assert session.fork_created_at is None
     assert session.root_path is None
+
+    with SessionStore(db_path=db) as store:
+        store.set_session_pinned("session-1", True)
+    with SessionStore(db_path=db) as store:
+        assert store.list_sessions("/w", pins_first=True)[0].pinned == 1
 
 
 def test_nonexistent_session_returns_none(tmp_path) -> None:

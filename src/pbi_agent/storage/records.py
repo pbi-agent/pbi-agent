@@ -33,6 +33,7 @@ class SessionRecord:
     # with it since. Until then the chat list leaves it out.
     schedule_id: str | None = None
     schedule_continued: int = 0
+    pinned: int = 0
 
     @property
     def project_dir(self) -> str:

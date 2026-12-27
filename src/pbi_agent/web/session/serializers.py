@@ -148,6 +148,7 @@ def _serialize_session(  # pyright: ignore[reportUnusedFunction] - imported by s
         "directory": record.directory,
         "worktree_path": record.worktree_path,
         "schedule_id": record.schedule_id,
+        "pinned": bool(record.pinned),
         "provider": record.provider,
         "provider_id": record.provider_id,
         "model": record.model,

@@ -53,6 +53,7 @@ export type SessionStatus = SessionLifecycleStatus;
 export type RunSessionStatus = RunSessionModel["status"];
 
 export type SessionRecord = {
+  pinned?: boolean;
   session_id: string;
   directory: string;
   /** Folder of its own that the session works in, instead of the workspace. */

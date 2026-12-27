@@ -405,7 +405,7 @@ export type SessionImageUploadResponse = { uploads: ImageAttachmentModel[] };
 
 export type SessionPlaceRequest = { path?: string | null; base?: string };
 
-export type SessionRecordModel = { session_id: string; directory: string; worktree_path?: string | null; schedule_id?: string | null; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
+export type SessionRecordModel = { pinned?: boolean; session_id: string; directory: string; worktree_path?: string | null; schedule_id?: string | null; provider: string; provider_id: string | null; model: string; profile_id: string | null; previous_id: string | null; title: string; total_tokens: number; input_tokens: number; output_tokens: number; cost_usd: number; is_fork?: boolean; forked_from_session_id?: string | null; forked_from_message_id?: string | null; fork_created_at?: string | null; created_at: string; updated_at: string; status?: "idle" | "starting" | "running" | "waiting_for_input" | "ended" | "failed" | "stale"; active_run_id?: string | null; active_live_session_id?: string | null; task_id?: string | null };
 
 export type SessionResetSseEventModel = { seq: number; created_at: string; type: "session_reset"; payload: EmptyPayloadModel };
 
@@ -517,7 +517,7 @@ export type UpdateBoardStagesRequest = { board_stages: BoardStageUpdateModel[] }
 
 export type UpdateScheduleRequest = { name?: string | null; prompt?: string | null; cron?: string | null; profile_id?: string | null; enabled?: boolean | null; catch_up?: boolean | null; max_minutes?: number | null };
 
-export type UpdateSessionRequest = { title: string };
+export type UpdateSessionRequest = { title?: string | null; pinned?: boolean | null };
 
 export type UpdateTaskRequest = { title?: string | null; prompt?: string | null; stage?: string | null; position?: number | null; project_dir?: string | null; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] | null };
 
@@ -894,7 +894,7 @@ export type ApiOperationQueryParams = {
   "GET /api/runs/{run_session_id}": { scope?: string };
   "GET /api/runs/{run_session_id}/events/{step_index}": { scope?: string };
   "GET /api/schedules/{schedule_id}/runs": { status?: "queued" | "running" | "completed" | "failed" | "skipped" | "interrupted" | null; limit?: number; offset?: number };
-  "GET /api/sessions": { scope?: string; limit?: number | null; offset?: number; q?: string | null; scheduled?: boolean };
+  "GET /api/sessions": { scope?: string; limit?: number | null; offset?: number; q?: string | null; pins_first?: boolean; scheduled?: boolean };
   "POST /api/sessions/expand-input": { folder?: string | null };
   "DELETE /api/sessions/{session_id}": { scope?: string; discard_worktree_files?: boolean };
   "PATCH /api/sessions/{session_id}": { scope?: string };

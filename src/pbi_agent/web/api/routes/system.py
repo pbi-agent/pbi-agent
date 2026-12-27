@@ -173,6 +173,7 @@ def list_sessions(
     limit: Annotated[int | None, Query(ge=1, le=200)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     q: Annotated[str | None, Query(max_length=200)] = None,
+    pins_first: bool = False,
     scheduled: Annotated[
         bool, Query(description="Also list what scheduled tasks did by themselves.")
     ] = False,
@@ -187,6 +188,7 @@ def list_sessions(
                 offset=offset,
                 global_scope=scope == "global",
                 scheduled=scheduled,
+                pins_first=pins_first,
             )
         ]
     )
@@ -274,7 +276,9 @@ def update_session(
     try:
         if scope == "global" and isinstance(manager, WebWorkspaceCoordinator):
             manager = manager.manager_for_saved_session(session_id)
-        session = manager.update_session_title(session_id, payload.title)
+        session = manager.update_session_metadata(
+            session_id, title=payload.title, pinned=payload.pinned
+        )
     except KeyError as exc:
         raise not_found("Session not found.") from exc
     return SessionResponse(session=model_from_payload(SessionRecordModel, session))

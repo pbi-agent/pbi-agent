@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     root_path     TEXT,
     worktree_path TEXT,
     schedule_id   TEXT,
+    pinned INTEGER NOT NULL DEFAULT 0,
     schedule_continued INTEGER NOT NULL DEFAULT 0,
     provider      TEXT NOT NULL,
     provider_id   TEXT,
