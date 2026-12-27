@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import {
   useCallback,
   useEffect,
@@ -38,7 +39,7 @@ export function useComposerEditor({
   isProcessing = false,
   canInterrupt: showStopButton = false,
   dictationAvailable = false,
-  dictationUnavailableReason = "Choose a speech-to-text provider in Settings to use dictation.",
+  dictationUnavailableReason = msg("session.chooseASpeechToTextProviderIn"),
   onTranscribeDictation,
   onEnhancePrompt,
   restoredInput = null,
@@ -291,7 +292,7 @@ export function useComposerEditor({
       }
       event.preventDefault();
       if (isShellMode) {
-        setAttachmentMessage("Images cannot be attached to shell commands.");
+        setAttachmentMessage(msg("session.imagesCannotBeAttachedToShellCommands"));
         return;
       }
       attachFiles(clipboardImages, "clipboard");

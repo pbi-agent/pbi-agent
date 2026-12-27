@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { PersonalMemoryPanel } from "./PersonalMemoryPanel";
 import { useState } from "react";
 import { AlertTriangleIcon, InfoIcon } from "lucide-react";
@@ -33,6 +34,7 @@ export function ProfileSettingsSection({
   onDraftChange: (profile: UserProfile) => void;
   onSave: (profile: UserProfile) => Promise<void>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -64,18 +66,16 @@ export function ProfileSettingsSection({
       <Alert>
         <InfoIcon />
         <AlertDescription>
-          Saved globally for every project. Profile content is included in agent
-          instructions and sent to the model provider when a new or reloaded
-          session runs.
+          {msg("settings.savedGloballyForEveryProjectProfileContent")}
         </AlertDescription>
       </Alert>
 
-      <SettingsPanel title="Profile">
+      <SettingsPanel title={msg("common.profile")}>
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="profile-preferred-name">
-                  Preferred name
+                  {msg("settings.preferredName")}
                 </FieldLabel>
                 <Input
                   id="profile-preferred-name"
@@ -90,20 +90,20 @@ export function ProfileSettingsSection({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="profile-role">Role or occupation</FieldLabel>
+                <FieldLabel htmlFor="profile-role">{msg("settings.roleOrOccupation")}</FieldLabel>
                 <Input
                   id="profile-role"
                   value={draft.role}
                   maxLength={500}
                   disabled={saving}
                   onChange={(event) => updateField("role", event.target.value)}
-                  placeholder="Staff software engineer"
+                  placeholder={msg("settings.staffSoftwareEngineer")}
                 />
               </Field>
             </div>
 
             <Field>
-              <FieldLabel htmlFor="profile-about">About you</FieldLabel>
+              <FieldLabel htmlFor="profile-about">{msg("settings.aboutYou")}</FieldLabel>
               <Textarea
                 id="profile-about"
                 className="min-h-24"
@@ -111,7 +111,7 @@ export function ProfileSettingsSection({
                 maxLength={4_000}
                 disabled={saving}
                 onChange={(event) => updateField("about", event.target.value)}
-                placeholder="I build developer tools and maintain Python and TypeScript projects."
+                placeholder={msg("settings.iBuildDeveloperToolsAndMaintainPython")}
               />
             </Field>
           </FieldGroup>
@@ -120,7 +120,7 @@ export function ProfileSettingsSection({
 
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="profile-preferences">Preferences</FieldLabel>
+              <FieldLabel htmlFor="profile-preferences">{msg("settings.preferences")}</FieldLabel>
               <Textarea
                 id="profile-preferences"
                 className="min-h-24"
@@ -130,7 +130,7 @@ export function ProfileSettingsSection({
                 onChange={(event) =>
                   updateField("preferences", event.target.value)
                 }
-                placeholder="Keep explanations concise, lead with the outcome, and include validation results."
+                placeholder={msg("settings.keepExplanationsConciseLeadWithTheOutcome")}
               />
             </Field>
           </FieldGroup>
@@ -140,7 +140,7 @@ export function ProfileSettingsSection({
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="profile-global-instructions">
-                Global instructions
+                {msg("settings.globalInstructions")}
               </FieldLabel>
               <Textarea
                 id="profile-global-instructions"
@@ -151,7 +151,7 @@ export function ProfileSettingsSection({
                 onChange={(event) =>
                   updateField("instructions", event.target.value)
                 }
-                placeholder="Always preserve existing conventions. Ask before making destructive changes."
+                placeholder={msg("settings.alwaysPreserveExistingConventionsAskBeforeMaking")}
               />
             </Field>
           </FieldGroup>
@@ -172,7 +172,7 @@ export function ProfileSettingsSection({
               onClick={() => onDraftChange(EMPTY_PROFILE)}
               disabled={saving || Object.values(draft).every((value) => !value)}
             >
-              Clear
+              {msg("common.clear")}
             </Button>
             <Button
               type="button"
@@ -182,7 +182,7 @@ export function ProfileSettingsSection({
               onClick={() => void handleSave()}
               disabled={saving || !dirty}
             >
-              {saving ? "Saving…" : "Save Changes"}
+              {saving ? msg("common.saving") : msg("settings.saveChanges")}
             </Button>
           </div>
       </SettingsPanel>

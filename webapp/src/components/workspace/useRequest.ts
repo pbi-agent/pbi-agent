@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { fetchGitRequest, finishDraft, getCommits, mergeRequest, openRequest, switchBranch, writeRequestText } from "../../api";
@@ -55,7 +56,7 @@ type RequestSource = {
   actions: CommitActions;
 };
 
-const requestPage = (link: string | null | undefined): ResultPage | null => (link ? { link, label: "View pull request" } : null);
+const requestPage = (link: string | null | undefined): ResultPage | null => (link ? { link, kind: "request" } : null);
 
 /** What the pull request is about to become, each as one git action. */
 function requestActions({ folder, history, actions }: RequestSource, form: ReturnType<typeof useRequestForm>, request: GitRequest | null) {
@@ -66,21 +67,21 @@ function requestActions({ folder, history, actions }: RequestSource, form: Retur
       const { title, body, draft } = form;
       return act(() => openRequest(folder, { title, body, draft }), ({ link }) => {
         form.reset();
-        say(draft ? "Opened a draft" : "Opened the pull request", requestPage(link));
-      }, "Opening the pull request");
+        say(draft ? msg("workspace.openedADraft") : msg("workspace.openedThePullRequest"), requestPage(link));
+      }, msg("workspace.openingThePullRequest"));
     },
     merge: (method: MergeMethod, done: () => void) => {
       if (!request) return;
       const { number, head, link } = request;
       return act(() => mergeRequest(folder, { number, method, head }), () => {
         done();
-        say(`Merged into ${request.base}`, requestPage(link));
-      }, "Merging");
+        say(msg("workspace.mergedInto", { value0: request.base }), requestPage(link));
+      }, msg("workspace.merging"));
     },
     ready: () => {
       if (!request) return;
       const { number, link } = request;
-      return act(() => finishDraft(folder, number), () => say("Ready for review", requestPage(link)), "Asking for a review");
+      return act(() => finishDraft(folder, number), () => say(msg("workspace.readyForReview"), requestPage(link)), msg("workspace.askingForAReview"));
     },
     /** After the merge: the main branch, with what was merged into it. */
     leave: () => {
@@ -89,7 +90,7 @@ function requestActions({ folder, history, actions }: RequestSource, form: Retur
       return act(async () => {
         const switched = await switchBranch(folder, main);
         return switched.error ? switched : getCommits(folder, "server");
-      }, () => say(`On ${main}, with the latest commits`), `Going to ${main}`);
+      }, () => say(msg("workspace.onWithTheLatestCommits", { value0: main })), msg("workspace.goingTo", { value0: main }));
     },
   };
 }

@@ -1,30 +1,29 @@
-import { CircleAlertIcon, ClockIcon, LayersIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
+import { msg } from "@/i18n";
+import { CircleAlertIcon, ClockIcon } from "lucide-react";
 import type { QueuedFollowUp } from "../../types";
 import { Button } from "../ui/button";
 import type { ComposerProps } from "./Composer";
 import type { ComposerEditor } from "./useComposerEditor";
 
 function queueLabel(item: QueuedFollowUp) {
-  if (item.failed) return "Queued follow-up failed";
-  if (item.kind === "background_result") {
-    return item.auto_wake === false
-      ? `Background result ${item.task_id ?? ""} is ready. Send it to continue.`
-      : `Background result ${item.task_id ?? ""} will wake the session.`;
-  }
+  if (item.failed) return msg("session.queuedFollowUpFailed");
   return item.delivery === "checkpoint"
-    ? "Follow-up sends after next checkpoint"
-    : "Follow-up sends after assistant finishes";
+    ? msg("session.followUpSendsAfterNextCheckpoint")
+    : msg("session.followUpSendsAfterAssistantFinishes");
 }
 
 function QueueIcon({ item }: { item: QueuedFollowUp }) {
   if (item.failed) return <CircleAlertIcon className="size-3.5 text-destructive" />;
-  return item.kind === "background_result" ? <LayersIcon className="size-3.5" /> : <ClockIcon className="size-3.5" />;
+  return <ClockIcon className="size-3.5" />;
 }
 
 export function ComposerQueue({ session, editor }: {
   session: ComposerProps;
   editor: ComposerEditor;
 }) {
+  const { t: msg } = useTranslation("ui");
   const {
     liveSessionId, sessionEnded, isSubmitting, inputEnabled, canQueueFollowUp,
     queuedFollowUps, queuedFollowUp, onCancelQueuedFollowUp, onSendQueuedFollowUp,
@@ -32,21 +31,22 @@ export function ComposerQueue({ session, editor }: {
   } = session;
   const { setInput, setCursorIndex, setAttachmentMessage, textareaRef, autoResize } = editor;
   const { promptEnhancementPending } = editor.composerActions;
-  const displayedQueuedFollowUps = queuedFollowUps ?? (queuedFollowUp ? [queuedFollowUp] : []);
+  const displayedQueuedFollowUps = (queuedFollowUps ?? (queuedFollowUp ? [queuedFollowUp] : []))
+    .filter((item) => item.kind !== "background_result");
   const canSendQueuedFollowUpNow = (item: QueuedFollowUp) =>
     Boolean(liveSessionId)
     && !sessionEnded
     && !isSubmitting
     && inputEnabled
     && Boolean(onSendQueuedFollowUp)
-    && (item.delivery === "after_finish" || item.kind === "background_result");
+    && item.delivery === "after_finish";
   if (!displayedQueuedFollowUps.length) return null;
 
   return (
     <div
       data-follow-up-dock=""
       className="flex max-h-60 flex-col divide-y divide-border/60 overflow-y-auto pb-1"
-      aria-label={displayedQueuedFollowUps.length === 1 ? "Queued follow-up" : "Queued follow-ups"}
+      aria-label={displayedQueuedFollowUps.length === 1 ? msg("session.queuedFollowUp") : msg("session.queuedFollowUps")}
     >
       {displayedQueuedFollowUps.map((item) => {
         const imageCount = item.image_count ?? 0;
@@ -56,8 +56,7 @@ export function ComposerQueue({ session, editor }: {
           && !isSubmitting
           && (inputEnabled || canQueueFollowUp)
           && Boolean(onCancelQueuedFollowUp)
-          && !promptEnhancementPending
-          && item.kind !== "background_result";
+          && !promptEnhancementPending;
         return (
           <div key={item.id} className="flex w-full animate-in flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 pr-1 fade-in slide-in-from-bottom-1">
             {/* Lines up with the prompt below: it is next in line. */}
@@ -67,11 +66,9 @@ export function ComposerQueue({ session, editor }: {
                 {queueLabel(item)}
               </span>
               <span className="truncate text-foreground">
-                {item.kind === "background_result"
-                  ? (item.text.split("\n").find((line) => line.startsWith("command: ")) ?? "")
-                  : item.text}
+                {item.text}
                 {imageCount > 0
-                  ? ` (${imageCount} image${imageCount === 1 ? "" : "s"})`
+                  ? ` (${countLabel(imageCount, "image")})`
                   : ""}
               </span>
               {item.error ? (
@@ -96,7 +93,7 @@ export function ComposerQueue({ session, editor }: {
                     setInput(item.text);
                     setCursorIndex(item.text.length);
                     if (imageCount > 0) {
-                      setAttachmentMessage("Queued image attachments were removed; attach them again before sending.");
+                      setAttachmentMessage(msg("session.queuedImageAttachmentsWereRemovedAttachThem"));
                     }
                     window.requestAnimationFrame(() => {
                       textareaRef.current?.focus();
@@ -105,7 +102,7 @@ export function ComposerQueue({ session, editor }: {
                   })();
                 }}
               >
-                Edit
+                {msg("common.editAction")}
               </Button>
               <Button
                 type="button"
@@ -116,7 +113,7 @@ export function ComposerQueue({ session, editor }: {
                   void onCancelQueuedFollowUp?.(item.id);
                 }}
               >
-                Cancel
+                {msg("common.cancel")}
               </Button>
               <Button
                 type="button"
@@ -127,7 +124,7 @@ export function ComposerQueue({ session, editor }: {
                   void onSendQueuedFollowUp?.(item.id);
                 }}
               >
-                {isSendingQueuedFollowUp ? "Sending…" : "Send now"}
+                {isSendingQueuedFollowUp ? msg("session.sending") : msg("session.sendNow")}
               </Button>
             </div>
           </div>

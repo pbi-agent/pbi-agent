@@ -1,3 +1,5 @@
+import { statusText } from "../shared/StatusPill";
+import { useTranslation } from "react-i18next";
 import {
   EMPTY_SELECT_VALUE,
   fromSelectValue,
@@ -77,6 +79,7 @@ function useDashboardView() {
 }
 
 export function DashboardPage() {
+  const { t: msg } = useTranslation("ui");
   const { view, update } = useDashboardView();
   const { start, end, scope, byType, mode, filters } = view;
   const valid = isDate(start) && isDate(end) && start <= end;
@@ -97,19 +100,19 @@ export function DashboardPage() {
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <PageHeader title="Token usage">
+      <PageHeader title={msg("dashboard.dashboard")}>
         <ToggleGroup
           type="single"
           variant="outline"
           size="sm"
-          aria-label="Scope"
+          aria-label={msg("dashboard.scope")}
           value={scope}
           onValueChange={(value) => {
             if (value) update({ scope: value === "global" ? value : null });
           }}
         >
-          <ToggleGroupItem value="workspace">Workspace</ToggleGroupItem>
-          <ToggleGroupItem value="global">Global</ToggleGroupItem>
+          <ToggleGroupItem value="workspace" title={msg("common.workspace")}>{msg("dashboard.workspaceScope")}</ToggleGroupItem>
+          <ToggleGroupItem value="global">{msg("dashboard.global")}</ToggleGroupItem>
         </ToggleGroup>
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 scrollbar-stable sm:px-6 sm:pb-6">
@@ -119,14 +122,14 @@ export function DashboardPage() {
           className="@container mx-auto w-full max-w-6xl"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-            <TabsList variant="line" aria-label="Dashboard view">
+            <TabsList variant="line" aria-label={msg("dashboard.dashboardView")}>
               <TabsTrigger value="trends">
                 <ChartColumnIcon />
-                Trends
+                {msg("dashboard.trends")}
               </TabsTrigger>
               <TabsTrigger value="data">
                 <TableIcon />
-                Data
+                {msg("dashboard.data")}
               </TabsTrigger>
             </TabsList>
             <div className="flex w-full flex-wrap items-center gap-2 text-xs text-muted-foreground @xl:w-auto">
@@ -142,7 +145,7 @@ export function DashboardPage() {
                       aria-pressed={active}
                       onClick={() => update(days === DEFAULT_DAYS ? { start: null, end: null } : preset)}
                     >
-                      {days}D
+                      {msg("dashboard.dayPreset", { days })}
                     </Button>
                   );
                 })}
@@ -152,15 +155,15 @@ export function DashboardPage() {
                 <Input
                   className="flex-1 @xl:w-auto"
                   type="date"
-                  aria-label="Start date"
+                  aria-label={msg("dashboard.startDate")}
                   value={start}
                   onChange={(e) => update({ start: e.target.value, end })}
                 />
-                <span>to</span>
+                <span>{msg("dashboard.to")}</span>
                 <Input
                   className="flex-1 @xl:w-auto"
                   type="date"
-                  aria-label="End date"
+                  aria-label={msg("dashboard.endDate")}
                   value={end}
                   onChange={(e) => update({ start, end: e.target.value })}
                 />
@@ -170,20 +173,20 @@ export function DashboardPage() {
           </div>
           {!valid ? (
             <p role="alert">
-              Choose a valid date range with the start on or before the end.
+              {msg("dashboard.chooseAValidDateRangeWithThe")}
             </p>
           ) : (
             <>
               <div
                 className="mb-3 flex flex-wrap items-center gap-2"
                 role="group"
-                aria-label="Dashboard filters"
+                aria-label={msg("dashboard.dashboardFilters")}
               >
                 {(
                   [
-                    ["provider", "Provider", "providers"],
-                    ["model", "Model", "models"],
-                    ["status", "Status", "statuses"],
+                    ["provider", msg("common.provider"), "providers"],
+                    ["model", msg("common.model"), "models"],
+                    ["status", msg("dashboard.status"), "statuses"],
                   ] as const
                 ).map(([key, title, list]) => {
                   const selected = filters[key];
@@ -198,17 +201,17 @@ export function DashboardPage() {
                       <SelectTrigger
                         size="sm"
                         className="max-w-full"
-                        aria-label={`${title} filter`}
+                        aria-label={msg("dashboard.filter", { value0: title })}
                       >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value={EMPTY_SELECT_VALUE}>
-                          All {list}
+                          {msg(`dashboard.${list}`)}
                         </SelectItem>
                         {Array.from(values).map((value) => (
                           <SelectItem key={value} value={value}>
-                            {value}
+                            {key === "status" ? statusText(value) : value}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -221,23 +224,23 @@ export function DashboardPage() {
                     variant="ghost"
                     onClick={() => update({ provider: null, model: null, status: null })}
                   >
-                    Clear filters
+                    {msg("dashboard.clearFilters")}
                   </Button>
                 )}
                 {options.isError && (
-                  <span role="alert">Could not load filter options.</span>
+                  <span role="alert">{msg("dashboard.couldNotLoadFilterOptions")}</span>
                 )}
               </div>
               {stats.isError && (
                 <Alert variant="destructive">
                   <AlertTriangleIcon />
                   <AlertDescription>
-                    Failed to load dashboard data. Please try again.
+                    {msg("dashboard.failedToLoadDashboardDataPleaseTry")}
                   </AlertDescription>
                 </Alert>
               )}
               <TabsContent value="trends">
-                {stats.isLoading && <Skeleton role="status" aria-label="Loading trends" className="h-80 w-full" />}
+                {stats.isLoading && <Skeleton role="status" aria-label={msg("dashboard.loadingTrends")} className="h-80 w-full" />}
                 {stats.data && (
                   <TokenTrends
                     mode={mode}
@@ -253,7 +256,7 @@ export function DashboardPage() {
               </TabsContent>
               <TabsContent value="data" className="min-w-0">
                 <div className="flex flex-col gap-5">
-                  {stats.isLoading && <Skeleton role="status" aria-label="Loading breakdown" className="h-64 w-full" />}
+                  {stats.isLoading && <Skeleton role="status" aria-label={msg("dashboard.loadingBreakdown")} className="h-64 w-full" />}
                   {stats.data && <BreakdownTable breakdown={stats.data.breakdown} />}
                   <RunsTable
                     {...filters}

@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { WorkspaceHidden } from "../../hooks/workspaceHidden";
 import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import { createWavRecorder, type WavRecorder } from "../../lib/audioRecorder";
@@ -6,10 +7,10 @@ import type { ComposerDictationState } from "./ComposerActions";
 function dictationErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof DOMException) {
     if (error.name === "NotAllowedError" || error.name === "SecurityError") {
-      return "Microphone permission was denied.";
+      return msg("session.microphonePermissionWasDenied");
     }
     if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
-      return "No microphone was found.";
+      return msg("session.noMicrophoneWasFound");
     }
   }
   return error instanceof Error ? error.message : fallback;
@@ -32,7 +33,7 @@ export function useComposerDictation({
     if (!dictationAvailable || !onTranscribeDictation) {
       setAttachmentMessage(
         dictationUnavailableReason ??
-          "Choose a speech-to-text provider in Settings to use dictation.",
+          msg("session.chooseASpeechToTextProviderIn"),
       );
       return;
     }
@@ -46,7 +47,7 @@ export function useComposerDictation({
       dictationRecorderRef.current = null;
       setDictationState("idle");
       setAttachmentMessage(
-        dictationErrorMessage(error, "Unable to start dictation recording."),
+        dictationErrorMessage(error, msg("session.unableToStartDictationRecording")),
       );
     }
   }, [dictationAvailable, dictationUnavailableReason, onTranscribeDictation, setAttachmentMessage]);
@@ -66,7 +67,7 @@ export function useComposerDictation({
       insertDictationTranscript(transcript ?? "");
     } catch (error) {
       setAttachmentMessage(
-        dictationErrorMessage(error, "Unable to transcribe dictation."),
+        dictationErrorMessage(error, msg("session.unableToTranscribeDictation")),
       );
     } finally {
       setDictationState("idle");

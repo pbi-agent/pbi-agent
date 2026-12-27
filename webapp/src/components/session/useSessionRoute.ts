@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
@@ -65,7 +66,7 @@ export function useSessionRoute() {
   const sessionNotFound = missing && recovery.notFound;
   const sessionDetailLoadError = missing
     ? recovery.error
-    : sessionDetailError ? "Unable to load this session right now." : null;
+    : sessionDetailError ? msg("session.unableToLoadThisSessionRightNow") : null;
   return {
     routeSessionId, routeSubAgentId, isSubAgentRoute, selectedRouteSessionKey, sessionState,
     loadedSessionRecord, sessionDetailError, sessionNotFound, sessionDetailLoadError,

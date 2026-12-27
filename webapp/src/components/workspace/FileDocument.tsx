@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import { ArrowDownIcon, ArrowUpIcon, Columns2Icon, PanelLeftIcon, Rows2Icon, WrapTextIcon } from "lucide-react";
 import { useCallback, useContext, useEffect, useState, type RefObject } from "react";
 import { languageForPath } from "@/lib/code-language";
@@ -19,7 +21,7 @@ import { LoadingLines, PanelAction, PanelStatus, PanelWell } from "./PanelParts"
 import { lensOptions, pickLens, type DocumentLens, type LensOption } from "./documentLens";
 import { splitPath } from "./fileTree";
 import { holdInPlace, readingPlace } from "./holdInPlace";
-import { languageLabel, plural } from "./labels";
+import { languageLabel } from "./labels";
 import { usePanelKeys } from "./panelKeys";
 import { usePanelPreferences } from "./panelPreferences";
 import { QUOTE_ATTRIBUTE } from "./quoteLines";
@@ -85,18 +87,19 @@ function DocumentBody({ document: { path, lines, revision }, file, lens, split }
   lens: DocumentLens;
   split: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const media = workspaceMediaKind(path);
   if (media && lens === "preview") return <WorkspaceMediaPreview key={`${path}:${revision}`} path={path} kind={media} />;
-  if (file.pending) return <LoadingLines label="Loading file" />;
+  if (file.pending) return <LoadingLines label={msg("workspace.loadingFile")} />;
   if (!file.diff) {
     return (
       <div className="p-3">
-        <Alert><AlertDescription>{file.error ?? "This file could not be read."}</AlertDescription></Alert>
+        <Alert><AlertDescription>{file.error ?? msg("common.thisFileCouldNotBeRead")}</AlertDescription></Alert>
       </div>
     );
   }
   if (lens === "preview") return <DocumentPreview path={path} text={file.text ?? ""} />;
-  if (!file.diff.blocks.length) return <p className="px-6 py-4 text-xs text-muted-foreground">This file is empty.</p>;
+  if (!file.diff.blocks.length) return <p className="px-6 py-4 text-xs text-muted-foreground">{msg("workspace.thisFileIsEmpty")}</p>;
   return <CodeView path={path} diff={file.diff} lens={lens} split={split} language={languageForPath(path)} target={lines} />;
 }
 
@@ -105,9 +108,10 @@ function LensPicker({ options, lens, onChange }: {
   lens: DocumentLens;
   onChange: (lens: DocumentLens) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (options.length < 2) return null;
   return (
-    <Segmented aria-label="How to show the file" value={lens} onValueChange={onChange}>
+    <Segmented aria-label={msg("workspace.howToShowTheFile")} value={lens} onValueChange={onChange}>
       {options.map((option) => <SegmentedItem key={option.lens} value={option.lens}>{option.label}</SegmentedItem>)}
     </Segmented>
   );
@@ -125,14 +129,15 @@ function DocumentHeader({ document: { path, lines }, status, file, picker, onRev
   picker: React.ReactNode;
   onReveal: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { folder, name } = splitPath(path);
   return (
     <header className="group/document flex h-9 shrink-0 items-center gap-2 border-b pr-1.5 pl-3 text-xs">
       <FileIcon path={path} />
       <button
         type="button"
-        title={`${path}: show in the file tree`}
-        aria-label={`Show ${path} in the file tree`}
+        title={msg("workspace.showInTheFileTree", { value0: path })}
+        aria-label={msg("workspace.revealFile", { value0: path })}
         className="flex min-w-0 cursor-pointer items-baseline rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onReveal}
       >
@@ -143,7 +148,7 @@ function DocumentHeader({ document: { path, lines }, status, file, picker, onRev
       {status ? <GitStatus status={status} /> : null}
       {file.changed ? <LineCounts added={file.diff?.added} removed={file.diff?.removed} /> : null}
       <span className="flex opacity-0 transition-opacity group-hover/document:opacity-100 focus-within:opacity-100">
-        <CopyShortcut text={path} ariaLabel="Copy path" size="icon-xs" variant="ghost" />
+        <CopyShortcut text={path} ariaLabel={msg("workspace.copyPath")} size="icon-xs" variant="ghost" />
       </span>
       <span className="ml-auto flex shrink-0 items-center">{picker}</span>
     </header>
@@ -213,38 +218,39 @@ function DocumentStatus({ path, file, view, stops, navOpen, onToggleNav }: {
   navOpen: boolean;
   onToggleNav: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { count, current, step } = stops;
   const language = languageLabel(path);
   const lines = file.diff && file.complete ? file.diff.newLines.length : 0;
   return (
     <PanelStatus>
-      <StatusLineGroup aria-label="File">
-        <PanelAction icon={PanelLeftIcon} label={navOpen ? "Hide files" : "Show files"} shortcut="E" aria-pressed={navOpen} onClick={onToggleNav} />
+      <StatusLineGroup aria-label={msg("common.file")}>
+        <PanelAction icon={PanelLeftIcon} label={navOpen ? msg("workspace.hideFiles") : msg("workspace.showFiles")} shortcut="E" aria-pressed={navOpen} onClick={onToggleNav} />
         <span className="flex min-w-0 gap-3 px-2">
           {language ? <span className="hidden truncate @md/panel:inline">{language}</span> : null}
-          {lines ? <span className="shrink-0 tabular-nums">{plural(lines, "line")}</span> : null}
+          {lines ? <span className="shrink-0 tabular-nums">{countLabel(lines, "line")}</span> : null}
         </span>
       </StatusLineGroup>
-      <StatusLineGroup aria-label="View options">
+      <StatusLineGroup aria-label={msg("workspace.viewOptions")}>
         {count > 0 && view.lens !== "preview" ? (
           <>
             <span className="px-1 whitespace-nowrap tabular-nums" aria-live="polite">
-              {current < 0 ? plural(count, "change") : `Change ${current + 1} of ${count}`}
+              {current < 0 ? countLabel(count, "change") : msg("workspace.changeOf", { value0: current + 1, value1: count })}
             </span>
-            <PanelAction icon={ArrowUpIcon} label="Previous change" shortcut="K" onClick={() => step(-1)} />
-            <PanelAction icon={ArrowDownIcon} label="Next change" shortcut="J" onClick={() => step(1)} />
+            <PanelAction icon={ArrowUpIcon} label={msg("workspace.previousChange")} shortcut="K" onClick={() => step(-1)} />
+            <PanelAction icon={ArrowDownIcon} label={msg("workspace.nextChange")} shortcut="J" onClick={() => step(1)} />
           </>
         ) : null}
         {view.canSplit ? (
           <PanelAction
             icon={view.split ? Rows2Icon : Columns2Icon}
-            label={view.split ? "Show in one column" : "Show side by side"}
+            label={view.split ? msg("workspace.showInOneColumn") : msg("workspace.showSideBySide")}
             shortcut="S"
             onClick={view.toggleSplit}
           />
         ) : null}
         {view.lens === "preview" ? null : (
-          <PanelAction icon={WrapTextIcon} label="Wrap long lines" shortcut="W" aria-pressed={view.wrap} onClick={view.toggleWrap} />
+          <PanelAction icon={WrapTextIcon} label={msg("workspace.wrapLongLines")} shortcut="W" aria-pressed={view.wrap} onClick={view.toggleWrap} />
         )}
         <KeysHelp topics={file.changed ? CHANGED_FILE_KEYS : FILE_KEYS} />
       </StatusLineGroup>
@@ -261,6 +267,7 @@ export function FileDocument({ document, workspaceKey, status, version, navOpen,
   onToggleNav: () => void;
   scrollerRef: RefObject<HTMLDivElement | null>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { path, lines, revision } = document;
   const file = useWorkspaceFile({ workspaceKey, path, status, version });
   const view = useDocumentView({ document, status, file, scrollerRef });
@@ -280,7 +287,7 @@ export function FileDocument({ document, workspaceKey, status, version, navOpen,
   return (
     <>
       <PanelWell>
-        <section aria-label="File preview" className="flex min-h-0 flex-1 flex-col">
+        <section aria-label={msg("workspace.filePreview")} className="flex min-h-0 flex-1 flex-col">
           <DocumentHeader
             document={document}
             status={status}

@@ -1,3 +1,4 @@
+import noUiLiterals from "./webapp/lint/no-ui-literals.mjs";
 import js from "@eslint/js";
 import { plugin as shadcn } from "@shadcn/lint";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -54,6 +55,12 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
     },
+  },
+  {
+    files: ["webapp/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.*", "**/*.setup.*", "**/*.fixtures.*", "**/test/**", "**/*.generated.ts"],
+    plugins: { i18n: { rules: { "no-ui-literals": noUiLiterals } } },
+    rules: { "i18n/no-ui-literals": "error" },
   },
   {
     // shadcn design-system policy. Refactored areas are listed in

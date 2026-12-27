@@ -1,7 +1,9 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useIsMobile } from "../../hooks/use-mobile";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../ui/resizable";
 import { DIVIDER_ATTRIBUTE, isInWorkspacePanel } from "../workspace/claimFocus";
+import { WorkspaceToggle } from "../workspace/WorkspaceToggle";
 import { usePanelPreferences } from "../workspace/panelPreferences";
 import { WorkspacePanel, preloadPanelViews, type ChatState } from "../workspace/WorkspacePanel";
 import type { useSessionMutations } from "./useSessionMutations";
@@ -25,6 +27,7 @@ function PanelColumn({ slide, open, fixed, children }: {
   fixed: boolean;
   children: ReactNode;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [width] = useState(() => clampPanel(usePanelPreferences.getState().width));
   const { elementRef, prepare } = slide;
   useLayoutEffect(() => prepare(elementRef.current, width), [elementRef, prepare, width]);
@@ -33,7 +36,7 @@ function PanelColumn({ slide, open, fixed, children }: {
       <ResizableHandle
         variant="gap"
         disabled={!open || fixed}
-        aria-label="Resize workspace panel"
+        aria-label={msg("session.resizeWorkspacePanel")}
         {...{ [DIVIDER_ATTRIBUTE]: "" }}
       />
       <ResizablePanel
@@ -87,13 +90,14 @@ export function SessionSplitLayout({ route, panels, views, workspace, killBackgr
   return (
     <section
       data-session-panel-wrapper=""
-      className="flex h-full min-h-0 flex-col overflow-hidden"
+      className="relative flex h-full min-h-0 flex-col overflow-hidden"
       data-debug-session-key={selectedRouteSessionKey ?? undefined}
       data-debug-session-id={sessionState?.sessionId ?? undefined}
       data-debug-live-session-id={sessionState?.liveSessionId ?? undefined}
       data-debug-event-cursor={sessionState?.lastEventSeq ?? undefined}
       data-debug-connection={sessionState?.connection ?? undefined}
     >
+      <WorkspaceToggle views={views} view={view} show={panels.show} />
       {/* The chat always lives in the same panel so opening or closing a
           side panel never remounts it (which would drop composer state). */}
       <ResizablePanelGroup

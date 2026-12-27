@@ -16,7 +16,3 @@ export function languageLabel(path: string): string | null {
   if (!language) return null;
   return LABELS[language] ?? language[0].toUpperCase() + language.slice(1);
 }
-
-export function plural(count: number, noun: string): string {
-  return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
-}

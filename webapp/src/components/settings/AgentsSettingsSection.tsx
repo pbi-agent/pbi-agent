@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -50,10 +51,11 @@ function ConfigListSummary({
   label: string;
   items: string[] | null;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (!items?.length) return null;
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      {label}: {items.join(", ")}
+      {msg("common.labelled", { label, value: items.join(", ") })}
     </span>
   );
 }
@@ -69,11 +71,12 @@ function AgentCard({
   onToggle: (enabled: boolean) => void;
   toggling: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <SettingsRow
       data-settings-item-card
       title={agent.name}
-      openLabel={`Preview ${agent.name}`}
+      openLabel={msg("common.preview", { value0: agent.name })}
       onOpen={onPreview}
       actions={
         <Switch
@@ -81,7 +84,7 @@ function AgentCard({
           checked={agent.enabled !== false}
           disabled={toggling}
           onCheckedChange={onToggle}
-          aria-label={`${agent.enabled !== false ? "Disable" : "Enable"} ${agent.name}`}
+          aria-label={`${agent.enabled !== false ? msg("settings.disable") : msg("settings.enable")} ${agent.name}`}
         />
       }
     >
@@ -93,6 +96,7 @@ function AgentCard({
 }
 
 function AgentPreviewDetails({ agent }: { agent: AgentView }) {
+  const { t: msg } = useTranslation("ui");
   const hasDetails =
     agent.enabled === false ||
     Boolean(agent.model_profile_id) ||
@@ -107,22 +111,22 @@ function AgentPreviewDetails({ agent }: { agent: AgentView }) {
     <div
       className="flex flex-wrap gap-1"
       role="group"
-      aria-label="Agent metadata"
+      aria-label={msg("settings.agentMetadata")}
     >
       {agent.enabled === false ? (
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-          disabled
+          {msg("settings.disabled")}
         </span>
       ) : null}
       {agent.model_profile_id ? (
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-          Profile: {agent.model_profile_id}
+          {msg("settings.profile")} {agent.model_profile_id}
         </span>
       ) : null}
-      <ConfigListSummary label="Tools" items={agent.allowed_tools} />
-      <ConfigListSummary label="Skills" items={agent.skills} />
-      <ConfigListSummary label="Commands" items={agent.commands} />
-      <ConfigListSummary label="Sub-agents" items={agent.sub_agents} />
+      <ConfigListSummary label={msg("common.tools")} items={agent.allowed_tools} />
+      <ConfigListSummary label={msg("settings.skills")} items={agent.skills} />
+      <ConfigListSummary label={msg("settings.commands")} items={agent.commands} />
+      <ConfigListSummary label={msg("common.subAgents")} items={agent.sub_agents} />
     </div>
   );
 }
@@ -155,6 +159,7 @@ function CandidateCard({
   onInstall: () => void;
   onReplace: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div
       className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-border p-3 sm:flex-row"
@@ -165,12 +170,12 @@ function CandidateCard({
           {candidate.agent_name}
         </div>
         <p className="text-sm text-muted-foreground">
-          {candidate.description || "No description provided."}
+          {candidate.description || msg("settings.noDescriptionProvided")}
         </p>
         <div className="flex flex-wrap gap-1">
           {candidate.model_profile_id ? (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              Profile: {candidate.model_profile_id}
+              {msg("settings.profile")} {candidate.model_profile_id}
             </span>
           ) : null}
           {candidate.subpath ? (
@@ -200,6 +205,7 @@ function candidateInstallSource(
 }
 
 export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
+  const { t: msg } = useTranslation("ui");
   const queryClient = useQueryClient();
   const [previewAgent, setPreviewAgent] = useState<AgentView | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -356,27 +362,27 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
   }
 
   const candidates = listing?.candidates ?? [];
-  const sourceLabel = listing?.source ?? "Official catalog";
+  const sourceLabel = listing?.source ?? msg("settings.officialCatalog");
   const isBusy = loadingCandidates || installingAgent !== null;
 
   const addButton = (
     <SettingsAddButton empty={agents.length === 0} onClick={openAddDialog}>
-      Add Agent
+      {msg("settings.addAgent")}
     </SettingsAddButton>
   );
 
   return (
     <SettingsSection>
       <SettingsPanel
-        title="Project Agents"
-        description="Installed sub-agents from .agents/agents"
+        title={msg("settings.projectAgents")}
+        description={msg("settings.installedSubAgentsFromAgentsAgents")}
         actions={
           <>
             {agents.length > 0 ? (
               <div
                 className="flex items-center gap-1"
                 role="group"
-                aria-label="Toggle all agents"
+                aria-label={msg("settings.toggleAllAgents")}
               >
                 <Button
                   type="button"
@@ -385,7 +391,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                   onClick={() => void handleToggleAll(true)}
                   disabled={togglingAll}
                 >
-                  Enable all
+                  {msg("settings.enableAll")}
                 </Button>
                 <Separator orientation="vertical" className="h-4" />
                 <Button
@@ -395,7 +401,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                   onClick={() => void handleToggleAll(false)}
                   disabled={togglingAll}
                 >
-                  Disable all
+                  {msg("settings.disableAll")}
                 </Button>
               </div>
             ) : null}
@@ -405,8 +411,8 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
       >
         {agents.length === 0 ? (
           <EmptyState
-            title="No project agents installed"
-            description="The main agent can hand tasks to these specialized agents."
+            title={msg("settings.noProjectAgentsInstalled")}
+            description={msg("settings.theMainAgentCanHandTasksTo")}
             action={addButton}
           />
         ) : (
@@ -432,10 +438,9 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
       >
         <DialogContent className="flex max-h-dvh flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader className="shrink-0">
-            <DialogTitle>Add Project Agent</DialogTitle>
+            <DialogTitle>{msg("settings.addProjectAgent")}</DialogTitle>
             <DialogDescription>
-              Browse the official catalog, or enter a GitHub repository, GitHub
-              URL or folder on the computer running pbi-agent.
+              {msg("settings.browseTheOfficialCatalogOrEnterA")}
             </DialogDescription>
           </DialogHeader>
 
@@ -447,7 +452,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="agent-source">
-                    Custom source
+                    {msg("settings.customSource")}
                   </FieldLabel>
                   <div className="flex gap-2">
                     <Input
@@ -457,7 +462,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                       onChange={(event) =>
                         setCustomSource(event.target.value)
                       }
-                      placeholder="owner/repo or /path/to/agents"
+                      placeholder={msg("settings.ownerRepoOrPathToAgents")}
                       disabled={isBusy}
                     />
                     <Button
@@ -470,7 +475,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                       ) : (
                         <SearchIcon data-icon="inline-start" />
                       )}
-                      Browse
+                      {msg("settings.browse")}
                     </Button>
                   </div>
                 </Field>
@@ -482,7 +487,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
             <section className="flex min-w-0 flex-col gap-3">
               <header className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <div className="text-sm font-medium">Available agents</div>
+                  <div className="text-sm font-medium">{msg("settings.availableAgents")}</div>
                   <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                     <FolderGit2Icon
                       className="size-3.5 shrink-0"
@@ -501,7 +506,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
               {candidatesError ? (
                 <Alert variant="destructive">
                   <AlertCircleIcon />
-                  <AlertTitle>Could not load agents</AlertTitle>
+                  <AlertTitle>{msg("settings.couldNotLoadAgents")}</AlertTitle>
                   <AlertDescription>{candidatesError}</AlertDescription>
                 </Alert>
               ) : null}
@@ -509,7 +514,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
               {installError ? (
                 <Alert variant="destructive">
                   <AlertCircleIcon />
-                  <AlertTitle>Could not install agent</AlertTitle>
+                  <AlertTitle>{msg("settings.couldNotInstallAgent")}</AlertTitle>
                   <AlertDescription>
                     <div className="flex flex-col items-start gap-2">
                       <span>{installError}</span>
@@ -533,7 +538,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                           }
                           disabled={installingAgent !== null}
                         >
-                          Replace existing
+                          {msg("settings.replaceExisting")}
                         </Button>
                       ) : null}
                     </div>
@@ -550,8 +555,8 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
                   </>
                 ) : candidates.length === 0 && !candidatesError ? (
                   <EmptyState
-                    title="No agents found"
-                    description="Try another source or browse the official catalog."
+                    title={msg("settings.noAgentsFound")}
+                    description={msg("settings.tryAnotherSourceOrBrowseTheOfficial")}
                   />
                 ) : (
                   candidates.map((candidate) => (

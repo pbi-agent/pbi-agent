@@ -1,4 +1,5 @@
 import { act, screen, waitFor } from "@testing-library/react";
+import { useSessionNotifications } from "../../hooks/useSessionNotifications";
 import { useLocation } from "react-router-dom";
 
 import { AskUserNotificationEffects } from "./AskUserNotificationEffects";
@@ -89,6 +90,11 @@ function setWindowAttentionState(hidden: boolean) {
   vi.spyOn(document, "hasFocus").mockReturnValue(!hidden);
 }
 
+function Effects(props: Omit<React.ComponentProps<typeof AskUserNotificationEffects>, "prompt">) {
+  const { prompt } = useSessionNotifications("workspace");
+  return <AskUserNotificationEffects {...props} prompt={prompt} />;
+}
+
 function LocationProbe() {
   const location = useLocation();
   return <div data-testid="location-path">{location.pathname}</div>;
@@ -97,7 +103,7 @@ function LocationProbe() {
 function renderEffects(route = "/board") {
   return renderWithProviders(
     <>
-      <AskUserNotificationEffects />
+      <Effects />
       <LocationProbe />
     </>,
     { route },
@@ -150,7 +156,7 @@ describe("AskUserNotificationEffects", () => {
 
     rerender(
       <>
-        <AskUserNotificationEffects />
+        <Effects />
         <LocationProbe />
       </>,
     );
@@ -162,9 +168,9 @@ describe("AskUserNotificationEffects", () => {
     setWindowAttentionState(false);
     seedPendingQuestion();
 
-    renderEffects();
+    renderEffects("/sessions/session-1");
 
-    await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/board"));
+    await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/sessions/session-1"));
     expect(NotificationMock.instances).toHaveLength(0);
   });
 
@@ -244,7 +250,7 @@ describe("AskUserNotificationEffects", () => {
 
     rerender(
       <>
-        <AskUserNotificationEffects />
+        <Effects />
         <LocationProbe />
       </>,
     );

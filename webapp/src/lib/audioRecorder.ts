@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 export type WavRecorder = {
   stop: () => Promise<File>;
   cancel: () => Promise<void>;
@@ -57,7 +58,7 @@ function getAudioContextConstructor(): typeof AudioContext {
   const AudioContextConstructor =
     window.AudioContext ?? (window as WebkitAudioWindow).webkitAudioContext;
   if (!AudioContextConstructor) {
-    throw new Error("Audio recording is not available in this browser.");
+    throw new Error(msg("other.audioRecordingIsNotAvailableInThis"));
   }
   return AudioContextConstructor;
 }
@@ -191,7 +192,7 @@ export async function createWavRecorder(
   options: CreateWavRecorderOptions = {},
 ): Promise<WavRecorder> {
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Microphone recording is not available in this browser.");
+    throw new Error(msg("other.microphoneRecordingIsNotAvailableInThis"));
   }
 
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -266,7 +267,7 @@ export async function createWavRecorder(
     },
     stop: async () => {
       if (closed) {
-        throw new Error("Dictation recording has already stopped.");
+        throw new Error(msg("other.dictationRecordingHasAlreadyStopped"));
       }
       closed = true;
       await cleanup();

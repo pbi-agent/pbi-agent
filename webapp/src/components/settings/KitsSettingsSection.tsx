@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EyeIcon, FolderGit2Icon, PlusIcon } from "lucide-react";
@@ -14,13 +16,13 @@ import { Switch } from "../ui/switch";
 import { SettingsPanel, SettingsSection } from "./settings-layout";
 
 const groups = {
-  skill: "Skills",
-  command: "Commands",
-  agent: "Sub-agents",
-  mcp: "MCP servers",
+  get skill() { return msg("settings.skills"); },
+  get command() { return msg("settings.commands"); },
+  get agent() { return msg("common.subAgents"); },
+  get mcp() { return msg("settings.mcpServers"); },
   instructions: "Instructions",
 };
-const outcomes = { install: "Added", replace: "Overwritten", skip: "Skipped", unsupported: "Skipped (unsupported)" };
+const outcomes = { get install() { return msg("common.added"); }, get replace() { return msg("settings.overwritten"); }, get skip() { return msg("settings.skippedItem"); }, get unsupported() { return msg("settings.skippedUnsupported"); } };
 
 function useKitInstallation(name: string) {
   const [force, setForce] = useState(false);
@@ -48,27 +50,28 @@ function useKitInstallation(name: string) {
 }
 
 function KitDialog({ name, close }: { name: string; close: () => void }) {
+  const { t: msg } = useTranslation("ui");
   const { force, setForce, preview, install, items, conflicts, stale, canApply, done } =
     useKitInstallation(name);
 
   function status(action: (typeof items)[number]["action"]) {
     if (done) return outcomes[action];
-    if (action === "unsupported") return "Unsupported, will skip";
-    if (action === "install") return "New";
-    return force ? "Conflict, will overwrite" : "Conflict, will skip";
+    if (action === "unsupported") return msg("settings.unsupportedWillSkip");
+    if (action === "install") return msg("settings.newItem");
+    return force ? msg("settings.conflictWillOverwrite") : msg("settings.conflictWillSkip");
   }
   return (
     <FormDialog
       open
       onOpenChange={(open) => { if (!open && !install.isPending) close(); }}
-      title={done ? `Installed ${name}` : `Preview ${name}`}
-      description={done ? "Installation summary for this workspace." : "Install into this workspace only. Existing items are kept by default."}
+      title={done ? msg("settings.kitInstalled", { value0: name }) : msg("common.preview", { value0: name })}
+      description={done ? msg("settings.installationSummaryForThisWorkspace") : msg("settings.installIntoThisWorkspaceOnlyExistingItems")}
       error={preview.error?.message ?? install.error?.message}
       isPending={install.isPending}
       showCloseButton={!install.isPending}
       onCancel={done ? undefined : close}
-      primaryAction={done ? { label: "Done", onClick: close } : preview.isError || stale ? {
-        label: stale ? "Refresh preview" : "Retry",
+      primaryAction={done ? { label: msg("common.done"), onClick: close } : preview.isError || stale ? {
+        label: stale ? msg("settings.refreshPreview") : msg("common.retry"),
         disabled: preview.isFetching,
         onClick: () => {
           setForce(false);
@@ -76,22 +79,22 @@ function KitDialog({ name, close }: { name: string; close: () => void }) {
           void preview.refetch();
         },
       } : {
-        label: "Install kit",
-        pendingLabel: "Installing…",
+        label: msg("settings.installKit"),
+        pendingLabel: msg("settings.installing"),
         disabled: !canApply || preview.isFetching,
         onClick: () => { if (preview.data) install.mutate(preview.data.revision); },
       }}
     >
-      {preview.isFetching && <div role="status">Loading preview…</div>}
+      {preview.isFetching && <div role="status">{msg("settings.loadingPreview")}</div>}
       {preview.isSuccess && !done && !canApply && (
         <p role="status">{conflicts
-          ? "All supported items already exist. Enable overwrite to replace them."
-          : "This kit contains no supported items to install."}</p>
+          ? msg("settings.allSupportedItemsAlreadyExistEnableOverwrite")
+          : msg("settings.thisKitContainsNoSupportedItemsTo")}</p>
       )}
       {!done && conflicts && (
         <Field orientation="horizontal">
           <Switch id="kit-force" checked={force} onCheckedChange={setForce} disabled={install.isPending || preview.isFetching || stale} />
-          <FieldLabel htmlFor="kit-force">Overwrite conflicting items</FieldLabel>
+          <FieldLabel htmlFor="kit-force">{msg("settings.overwriteConflictingItems")}</FieldLabel>
         </Field>
       )}
       {Object.entries(groups).map(([kind, title]) => {
@@ -116,11 +119,12 @@ function KitDialog({ name, close }: { name: string; close: () => void }) {
 }
 
 function KitCatalog({ onPreview }: { onPreview: (name: string) => void }) {
+  const { t: msg } = useTranslation("ui");
   const catalog = useQuery({ queryKey: ["kits"], queryFn: fetchKits, retry: false });
   return (
     <section className="flex min-h-0 flex-col gap-3 overflow-y-auto">
       <header className="flex flex-col gap-1">
-        <div className="text-sm font-medium">Available kits</div>
+        <div className="text-sm font-medium">{msg("settings.availableKits")}</div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <FolderGit2Icon className="size-3.5 shrink-0" aria-hidden="true" />
           pbi-agent/kits
@@ -128,17 +132,17 @@ function KitCatalog({ onPreview }: { onPreview: (name: string) => void }) {
       </header>
       <div className="flex min-w-0 flex-col gap-2" aria-live="polite">
         {catalog.isPending ? (
-          <div role="status" className="flex items-center gap-2"><LoadingSpinner /> Loading kits…</div>
+          <div role="status" className="flex items-center gap-2"><LoadingSpinner /> {msg("settings.loadingKits")}</div>
         ) : catalog.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>Could not load kits</AlertTitle>
+            <AlertTitle>{msg("settings.couldNotLoadKits")}</AlertTitle>
             <AlertDescription>
               {catalog.error.message}
-              <Button variant="outline" size="sm" onClick={() => void catalog.refetch()}>Retry</Button>
+              <Button variant="outline" size="sm" onClick={() => void catalog.refetch()}>{msg("common.retry")}</Button>
             </AlertDescription>
           </Alert>
         ) : catalog.data.kits.length === 0 ? (
-          <EmptyState title="No kits available" description="The official catalog is empty." />
+          <EmptyState title={msg("settings.noKitsAvailable")} description={msg("settings.theOfficialCatalogIsEmpty")} />
         ) : catalog.data.kits.map((kit) => (
           <div
             key={kit.name}
@@ -147,16 +151,16 @@ function KitCatalog({ onPreview }: { onPreview: (name: string) => void }) {
           >
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="text-sm font-medium break-words">{kit.name}</div>
-              <p className="text-sm text-muted-foreground">{kit.description || "No description provided."}</p>
+              <p className="text-sm text-muted-foreground">{kit.description || msg("settings.noDescriptionProvided")}</p>
             </div>
             <Button
               variant="outline"
               size="sm"
               className="shrink-0"
-              aria-label={`Preview ${kit.name}`}
+              aria-label={msg("common.preview", { value0: kit.name })}
               onClick={() => onPreview(kit.name)}
             >
-              <EyeIcon data-icon="inline-start" /> Preview
+              <EyeIcon data-icon="inline-start" /> {msg("common.previewAction")}
             </Button>
           </div>
         ))}
@@ -166,17 +170,18 @@ function KitCatalog({ onPreview }: { onPreview: (name: string) => void }) {
 }
 
 export function KitsSettingsSection() {
+  const { t: msg } = useTranslation("ui");
   const [selected, setSelected] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   return (
     <SettingsSection>
       <SettingsPanel
-        title="Project Kits"
-        description="Add a collection of skills, commands, sub-agents, MCP servers, and instructions to this workspace. Installed items appear in their own settings sections."
+        title={msg("settings.projectKits")}
+        description={msg("settings.addACollectionOfSkillsCommandsSub")}
         actions={
           <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(true)}>
             <PlusIcon data-icon="inline-start" />
-            Add Kit
+            {msg("settings.addKit")}
           </Button>
         }
       />
@@ -184,9 +189,9 @@ export function KitsSettingsSection() {
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="flex max-h-dvh flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader className="shrink-0">
-            <DialogTitle>Add Project Kit</DialogTitle>
+            <DialogTitle>{msg("settings.addProjectKit")}</DialogTitle>
             <DialogDescription>
-              Browse the official catalog and preview changes before installing a kit.
+              {msg("settings.browseTheOfficialCatalogAndPreviewChanges")}
             </DialogDescription>
           </DialogHeader>
           <KitCatalog onPreview={setSelected} />

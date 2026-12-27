@@ -69,3 +69,21 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - #550 revision: shadcn permission card with Deny/Approve and optional full Item text. Chrome desktop and 320px verified; 1,637 web and 643 focused Python tests, lint, types, build and both quality gates passed.
 - Session controls no longer replay measurement fades; tool lists fold on streamed answers, tasks animate by ID, and branch distance has extra space. Chrome fixture verified both menus and task polling. 1,641 web tests passed, then 158 focused tests passed after motion refinements.
 - Added a 4px gap between each branch sync arrow and count. All 9 BranchSwitcher tests, lint, types, build and changed-file gate passed.
+- Corrected tool folding: wait for turn completion, not streamed text or finalizing (tool results). Regression reproduced; 1,641 web tests, lint, types, bundle and changed-file quality passed.
+- v0.81.0 released via #551 (882a97d8), including folding fix 57a867a4. All six checks passed; verified tag, exact release body and successful PyPI upload in run 52041014334.
+- Composer footer: compact StatusLine density and folding dividers; browser widths 360/600/896, 1,642 web tests, lint, types, build and quality passed.
+- Moved panel shortcuts to top-right WorkspaceToggle with hover tab picker and last-view restore. Desktop/mobile browser checks, 1,641 web tests, lint, types, build and quality passed.
+- Removed empty-chat helper sentence and added outlined welcome keycaps. 1,641 web tests, lint, types, build and changed-file quality passed.
+- Explore folder scan: verified browser motion preference and frontend checks; superseded by simpler design below.
+- Simplified Explore to one navigation pointer using the standard pixel transition. 1,641 web tests, lint, types, build and quality passed.
+- Explore now opens one pixel folder on hover or focus. 1,642 web tests and build passed; after test lint fix, six focused tests, types, lint and quality passed.
+- Welcome drafts share two-frame timing and static final art for reduced motion. 1,644 web tests, lint, types, build and changed-file quality passed.
+- Composer queue hides background results, including manual-only ones. 1,646 web tests, lint, types, build and quality passed.
+- Fixed eight UI issues across chat, sidebar, dashboard, tasks and tooltip timing. Chrome spot checks, 1,651 web tests, lint, types, build and changed-file quality passed.
+- Chat hides the saved /compact reference when the streamed note matches. Verified once in Chrome against the original session and covered history-only fallback in timeline tests.
+- Workspace turn events now drive chat-aware approval, input and completion alerts with cross-tab deduplication and gesture-primed sound. Python and 1,651 web tests, lint, types, build and both quality gates passed; Chrome smoke used mock banners and muted audio.
+- Workspace toggle ignores first hover within 250 ms of closing. Chrome fixture confirmed close and re-entry; 1,652 web tests, lint, types, build and changed-file quality passed.
+- Phase 1 i18n: System, English and French in Appearance with live browser detection and translated navigation. Chrome fixture confirmed persistence; 1,655 web tests, lint, types, build and changed-file quality passed.
+- Advisor approved Phase 1 after accent-insensitive settings search and regression test. 1,656 web tests, lint, typecheck, build and changed-file quality passed.
+- Phase 2 migrated frontend labels and locale formatting; advisor approved after live-switch fixes. Chrome fixtures, 1,664 web tests, 4,000 Python tests (20 skipped), lint/types, build and both quality gates passed.
+- Phase 3 i18n: catalog tests and ESLint `i18n/no-ui-literals` guard new UI text; French labels, non-breaking punctuation and 320px headers fixed. Advisor approved; web tests, lint, types, build and both quality gates passed.

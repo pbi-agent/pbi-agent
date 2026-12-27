@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import type { TimelineItem, TimelineThinkingItem, TimelineToolGroupEntry, TimelineToolGroupItem } from "../../types";
 import { executionStatus } from "./ExecutionTrace";
 import { type ToolImage } from "./ToolImageGallery";
@@ -42,18 +43,18 @@ function toolNameFor(entry: TimelineToolGroupEntry, groupLabel: string) {
   );
 }
 
-function friendlyToolName(toolName: string) {
+function friendlyToolName(toolName: string, translate = msg) {
   const labels: Record<string, string> = {
-    computer: "Desktop",
-    interact: "Interact",
-    ask_form: "Ask form",
-    ask_user: "Ask user",
-    browser_use: "Browser",
-    read_media: "Read media",
-    read_web_url: "Read webpage",
-    shell: "Command",
-    sub_agent: "Ask agent",
-    web_search: "Search web",
+    computer: translate("session.desktop"),
+    interact: translate("session.interact"),
+    ask_form: translate("session.askForm"),
+    ask_user: translate("session.askUser"),
+    browser_use: translate("common.browser"),
+    read_media: translate("session.readMedia"),
+    read_web_url: translate("session.readWebpage"),
+    shell: translate("common.command"),
+    sub_agent: translate("session.askAgent"),
+    web_search: translate("session.searchWeb"),
   };
   const normalizedToolName = normalizeToolNameCandidate(toolName);
   return (normalizedToolName ? labels[normalizedToolName] : undefined) ?? labels[toolName] ?? (
@@ -78,16 +79,16 @@ function categorizeTool(toolName: string): ToolCategory {
   return "other";
 }
 
-function categoryCountItems(counts: Map<ToolCategory, number>): CountSummaryItem[] {
+function categoryCountItems(counts: Map<ToolCategory, number>, translate = msg): CountSummaryItem[] {
   const labels: Record<ToolCategory, { singular: string; plural: string }> = {
-    read: { singular: "read", plural: "reads" },
-    search: { singular: "search", plural: "searches" },
-    browser: { singular: "browser action", plural: "browser actions" },
+    read: { singular: translate("shared.read"), plural: translate("shared.reads") },
+    search: { singular: translate("shared.search"), plural: translate("shared.searches") },
+    browser: { singular: translate("session.browserAction"), plural: translate("session.browserActions") },
     shell: { singular: "shell", plural: "shells" },
-    desktop: { singular: "desktop step", plural: "desktop steps" },
+    desktop: { singular: translate("session.desktopStep"), plural: translate("session.desktopSteps") },
     "sub-agent": { singular: "agent", plural: "agents" },
     question: { singular: "question", plural: "questions" },
-    other: { singular: "other", plural: "others" },
+    other: { singular: translate("shared.other"), plural: translate("shared.others") },
   };
   return (["read", "search", "browser", "shell", "desktop", "sub-agent", "question", "other"] as ToolCategory[]).map((category) => ({
     key: category,
@@ -97,7 +98,7 @@ function categoryCountItems(counts: Map<ToolCategory, number>): CountSummaryItem
   }));
 }
 
-function toolEntriesForGroup(item: TimelineToolGroupItem): ToolListEntry[] {
+function toolEntriesForGroup(item: TimelineToolGroupItem, translate = msg): ToolListEntry[] {
   return item.items.map((entry, index) => {
     const label = toolNameFor(entry, item.label);
     const status = toolItemStatus(entry) ?? item.status ?? null;
@@ -107,7 +108,7 @@ function toolEntriesForGroup(item: TimelineToolGroupItem): ToolListEntry[] {
       itemId: item.itemId,
       source: item,
       label,
-      displayLabel: friendlyToolName(label),
+      displayLabel: friendlyToolName(label, translate),
       entry,
       category,
       status,
@@ -121,7 +122,7 @@ export function backgroundStatus(status: string) {
   return executionStatus(status);
 }
 
-export function workRunCountItems(items: WorkItem[], showSubAgentCards: boolean): CountSummaryItem[] {
+export function workRunCountItems(items: WorkItem[], showSubAgentCards: boolean, translate = msg): CountSummaryItem[] {
   let thinkingCount = 0;
   let backgroundCount = 0;
   let failureCount = 0;
@@ -144,7 +145,7 @@ export function workRunCountItems(items: WorkItem[], showSubAgentCards: boolean)
       continue;
     }
     if (item.kind !== "tool_group") continue;
-    for (const entry of toolEntriesForGroup(item)) {
+    for (const entry of toolEntriesForGroup(item, translate)) {
       if (entry.status === "failed") failureCount += 1;
       categoryCounts.set(entry.category, (categoryCounts.get(entry.category) ?? 0) + 1);
     }
@@ -155,14 +156,14 @@ export function workRunCountItems(items: WorkItem[], showSubAgentCards: boolean)
   }
 
   return [
-    { key: "failed", count: failureCount, singular: "failed", plural: "failed" },
-    { key: "thought", count: thinkingCount, singular: "thought", plural: "thoughts" },
-    ...categoryCountItems(categoryCounts),
+    { key: "failed", count: failureCount, singular: translate("shared.failed"), plural: translate("shared.failures") },
+    { key: "thought", count: thinkingCount, singular: translate("shared.thought"), plural: translate("shared.thoughts") },
+    ...categoryCountItems(categoryCounts, translate),
     {
       key: "background",
       count: backgroundCount,
-      singular: "background result",
-      plural: "background results",
+      singular: translate("session.backgroundResult"),
+      plural: translate("session.backgroundResults"),
     },
   ];
 }
@@ -185,7 +186,7 @@ export type WorkingGroup =
   | { kind: "background"; key: string; itemId: string; info: BackgroundResultInfo }
   | { kind: "sub_agent"; key: string; subAgentId: string; items: WorkItem[]; running: boolean };
 
-export function buildWorkingGroups(items: WorkItem[], showSubAgentCards: boolean): WorkingGroup[] {
+export function buildWorkingGroups(items: WorkItem[], showSubAgentCards: boolean, translate = msg): WorkingGroup[] {
   const groups: WorkingGroup[] = [];
   let thinkingBuffer: TimelineThinkingItem[] = [];
   let subAgentBufferId: string | null = null;
@@ -252,7 +253,7 @@ export function buildWorkingGroups(items: WorkItem[], showSubAgentCards: boolean
       continue;
     }
     flushThinking();
-    groups.push(...toolEntriesForGroup(item).map((entry) => ({
+    groups.push(...toolEntriesForGroup(item, translate).map((entry) => ({
       kind: "tool" as const,
       key: `tool-${entry.key}`,
       entry,
@@ -273,12 +274,12 @@ function interactStatus(entry: ToolListEntry): string | undefined {
   const metadata = entry.entry.metadata;
   if (normalizeToolNameCandidate(entry.label) !== "interact") return undefined;
   const args = toolArguments(metadata?.arguments);
-  if (args?.help) return "Reading component help";
+  if (args?.help) return msg("session.readingComponentHelp");
   const report = args?.mode === "display";
-  if (entry.status === "running") return report ? "Preparing report" : "Waiting for your answer";
-  if (entry.status === "failed") return report ? "Report failed" : "Question failed";
-  if (report) return "Report shown";
-  return objectValue(metadata?.result)?.status === "cancelled" ? "Question cancelled" : "Question answered";
+  if (entry.status === "running") return report ? msg("session.preparingReport") : msg("session.waitingForYourAnswer");
+  if (entry.status === "failed") return report ? msg("session.reportFailed") : msg("session.questionFailed");
+  if (report) return msg("session.reportShown");
+  return objectValue(metadata?.result)?.status === "cancelled" ? msg("session.questionCancelled") : msg("session.questionAnswered");
 }
 
 /** Why the agent made the call, when it said so. */
@@ -347,7 +348,7 @@ function computerImages(entry: ToolListEntry): ToolImage[] {
     const image = objectValue(value);
     const uploadId = stringValue(image?.tool_image_upload_id);
     if (!uploadId) return [];
-    const path = image?.kind === "zoom" ? `${intent} (zoom)` : intent;
+    const path = image?.kind === "zoom" ? msg("session.zoomIntent", { value0: intent }) : intent;
     return [{ key: `${entry.key}-${index}`, path, uploadId }];
   });
 }

@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -68,7 +69,7 @@ function barHeightPx(level: number): number {
 export function DictationTimeline({
   getFrequencyData,
   className,
-  label = "Recording audio",
+  label = msg("session.recordingAudio"),
 }: DictationTimelineProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const barRefs = useRef<(HTMLSpanElement | null)[]>([]);

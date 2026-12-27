@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { CheckIcon, ChevronRightIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -18,12 +19,13 @@ type RowProps = {
 
 /** Covers the status of a file while the pointer is on its row. */
 function OutButton({ name, out, onClick }: { name: string; out: boolean; onClick: () => void }) {
+  const { t: msg } = useTranslation("ui");
   const Icon = out ? PlusIcon : MinusIcon;
   return (
     <button
       type="button"
-      aria-label={out ? `Commit ${name} too` : `Leave ${name} out of the commit`}
-      title={out ? "Commit it too" : "Leave out of the commit"}
+      aria-label={out ? msg("workspace.commitToo", { value0: name }) : msg("workspace.leaveOutOfTheCommit", { value0: name })}
+      title={out ? msg("workspace.commitItToo") : msg("workspace.excludeAction")}
       className="absolute inset-y-0.5 right-1 grid w-5 cursor-pointer place-items-center rounded-sm bg-hover text-foreground opacity-0 outline-none group-hover/file:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60"
       onClick={onClick}
     >
@@ -37,6 +39,7 @@ function FileRow({ file, withFolder = false, current, isViewed, isOut, onPick, o
   /** Nothing else tells where the file is. */
   withFolder?: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const viewed = isViewed(file);
   const out = isOut(file);
   const { folder, name } = splitPath(file.path);
@@ -58,7 +61,7 @@ function FileRow({ file, withFolder = false, current, isViewed, isOut, onPick, o
         <LineCounts added={file.additions} removed={file.deletions} />
         {/* As wide as the button that covers it, so the line counts stay readable. */}
         <span className="grid w-4 shrink-0 place-items-center">
-          {viewed ? <CheckIcon role="img" aria-label="Viewed" className="size-3.5 text-(--color-success)" /> : <GitStatus status={file.status} />}
+          {viewed ? <CheckIcon role="img" aria-label={msg("workspace.viewed")} className="size-3.5 text-(--color-success)" /> : <GitStatus status={file.status} />}
         </span>
       </button>
       {onOutChange ? <OutButton name={name} out={out} onClick={() => onOutChange(file, !out)} /> : null}
@@ -120,6 +123,7 @@ export function ChangeList({ arrangement: { tree, groups }, openFolders, onToggl
   openFolders: ReadonlySet<string>;
   onToggleFolder: (folder: string) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const files = useMemo(() => new Map(groups.flatMap((group) => group.files).map((file) => [file.path, file])), [groups]);
   const crowded = useMemo(
     () => new Map(groups.flatMap((group) => (group.crowded ? [[group.folder, { open: openFolders.has(group.folder), count: group.files.length }] as const] : []))),
@@ -131,7 +135,7 @@ export function ChangeList({ arrangement: { tree, groups }, openFolders, onToggl
     return file ? <FileRow key={path} file={file} withFolder={tree === null} {...row} /> : null;
   };
   return (
-    <nav aria-label="Changed files" className="px-1 py-1.5">
+    <nav aria-label={msg("workspace.changedFiles")} className="px-1 py-1.5">
       <ul>
         {tree
           ? <Nodes nodes={tree} open={rootCrowd?.open ?? true} crowded={crowded} onToggleFolder={onToggleFolder} renderFile={renderFile} />

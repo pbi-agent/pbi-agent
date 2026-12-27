@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import type { GitFileStatus } from "../../types";
 import { isMarkdownPath, isSvgPath, isTextPath } from "./useWorkspaceFile";
 
@@ -16,9 +17,9 @@ export function lensOptions(path: string, { status, changed, complete }: {
   const options: LensOption[] = [];
   if (changed) options.push({ lens: "diff", label: "Diff" });
   if (status === "D") return options;
-  if (isTextPath(path) && complete) options.push({ lens: "full", label: rendered ? "Source" : "Full" });
+  if (isTextPath(path) && complete) options.push({ lens: "full", label: rendered ? "Source" : msg("workspace.full") });
   // Only the lines around the changes of a very long file are known, which is no page to render.
-  if (rendered && (complete || !isMarkdownPath(path))) options.push({ lens: "preview", label: "Preview" });
+  if (rendered && (complete || !isMarkdownPath(path))) options.push({ lens: "preview", label: msg("common.previewAction") });
   return options;
 }
 

@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchCommitChanges, fetchGitHistory, refreshWorkspaceFileTree } from "../../api";
 import type { GitActionResult, GitHistory } from "../../types";
@@ -29,7 +30,7 @@ export function useGitWork({ workspaceQueryKey, tree }: Pick<ReturnType<typeof u
       try {
         return await action();
       } catch (error) {
-        return { error: { message: error instanceof Error ? error.message : "The request failed." } };
+        return { error: { message: error instanceof Error ? error.message : msg("workspace.theRequestFailed") } };
       } finally {
         const treeKey = workspaceFileTreeQueryKey(workspaceQueryKey);
         await refreshWorkspaceFileTree(workspaceQueryKey)

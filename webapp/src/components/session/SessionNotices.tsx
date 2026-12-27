@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { AlertTriangleIcon } from "lucide-react";
 import { Alert, AlertDescription } from "../ui/alert";
 import { SESSION_COLUMN_CLASS, SESSION_GUTTER_CLASS } from "./SessionHeading";
@@ -18,15 +19,16 @@ export function SessionNotices({ route, mutations, inputWarnings }: {
   mutations: ReturnType<typeof useSessionMutations>;
   inputWarnings: string[];
 }) {
+  const { t: msg } = useTranslation("ui");
   const { sessionState, isSubAgentRoute, sessionDetailLoadError } = route;
   const rawConnection = sessionState?.connection ?? "disconnected";
   const recoveryNotice = rawConnection === "reconnecting"
-    ? "Connection lost. Reconnecting to the live stream..."
+    ? msg("session.connectionLostReconnectingToTheLiveStream")
     : rawConnection === "recovering"
-      ? "Recovering the session from the latest snapshot..."
+      ? msg("session.recoveringTheSessionFromTheLatestSnapshot")
       : null;
   const recoveryFailed = rawConnection === "recovery_failed"
-    ? "Unable to recover the live stream. Refresh the session to reload the latest snapshot."
+    ? msg("session.unableToRecoverTheLiveStreamRefresh")
     : null;
 
   return (

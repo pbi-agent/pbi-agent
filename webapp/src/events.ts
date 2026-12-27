@@ -319,7 +319,9 @@ const payloadValidators: Partial<Record<string, PayloadValidator>> = {
     && isString(payload.status),
   turn_activity: (payload) => isString(payload.live_session_id)
     && (payload.session_id === null || isString(payload.session_id))
-    && (payload.activity === "running" || payload.activity === "completed"),
+    && (payload.terminated === undefined || typeof payload.terminated === "boolean")
+    && (payload.activity === "running" || payload.activity === "completed"
+      || (payload.activity === "input" && isString(payload.prompt_id))),
   memory_changed: (payload) => isString(payload.content)
     && (payload.action === "add" || payload.action === "update" || payload.action === "delete"),
   session_state: (payload) => payload.state === "starting"

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PinIcon, Trash2Icon } from "lucide-react";
@@ -20,6 +21,7 @@ type DialogState = {
 const queryKey = ["personal-memory"];
 
 export function PersonalMemoryPanel() {
+  const { t: msg } = useTranslation("ui");
   const client = useQueryClient();
   const { data, error } = useQuery({
     queryKey,
@@ -52,12 +54,12 @@ export function PersonalMemoryPanel() {
   return (
     <SettingsPanel
       ref={panelRef}
-      title="Personal memory"
-      description="Automatically learn preferences and send saved memories to the model across projects. Turning this off keeps your entries."
+      title={msg("settings.personalMemory")}
+      description={msg("settings.automaticallyLearnPreferencesAndSendSavedMemories")}
       actions={
         data && (
           <Switch
-            aria-label="Personal memory"
+            aria-label={msg("settings.personalMemory")}
             checked={data.enabled}
             disabled={save.isPending}
             onCheckedChange={(enabled) => save.mutate({ action: "settings", enabled })}
@@ -73,14 +75,14 @@ export function PersonalMemoryPanel() {
       {data && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
-            Saved memories ({data.entries.length}/50)
+            {msg("settings.savedMemories")}{data.entries.length}/50)
             <Button
               size="sm"
               variant="ghost"
               disabled={save.isPending || data.entries.length >= 50}
               onClick={() => open({ action: "add" })}
             >
-              Add memory
+              {msg("settings.addMemory")}
             </Button>
           </div>
           {data.entries.map((entry) => (
@@ -106,7 +108,7 @@ export function PersonalMemoryPanel() {
                   }
                 >
                   {entry.pinned && <PinIcon data-icon="inline-start" />}
-                  {entry.pinned ? "Unpin" : "Pin"}
+                  {entry.pinned ? msg("settings.unpin") : msg("settings.pin")}
                 </Button>
                 <Button
                   size="sm"
@@ -114,7 +116,7 @@ export function PersonalMemoryPanel() {
                   disabled={save.isPending}
                   onClick={() => open({ action: "update", entry })}
                 >
-                  Edit
+                  {msg("common.editAction")}
                 </Button>
                 <Button
                   size="sm"
@@ -123,7 +125,7 @@ export function PersonalMemoryPanel() {
                   onClick={() => open({ action: "delete", entry })}
                 >
                   <Trash2Icon data-icon="inline-start" />
-                  Delete
+                  {msg("common.delete")}
                 </Button>
               </div>
             </div>
@@ -134,7 +136,7 @@ export function PersonalMemoryPanel() {
               disabled={save.isPending}
               onClick={() => open({ action: "clear" })}
             >
-              Clear all memories
+              {msg("settings.clearAllMemories")}
             </Button>
           )}
         </>
@@ -165,12 +167,13 @@ function MemoryDialog({
   pending: boolean;
   error?: string;
 }) {
+  const { t: msg } = useTranslation("ui");
   const deleting = action === "clear" || action === "delete";
   const title = {
-    add: "Add memory",
-    update: "Edit memory",
-    delete: "Delete memory",
-    clear: "Clear all memories",
+    add: msg("settings.addMemory"),
+    update: msg("settings.editMemory"),
+    delete: msg("settings.deleteMemory"),
+    clear: msg("settings.clearAllMemories"),
   }[action];
   return (
     <FormDialog
@@ -182,7 +185,7 @@ function MemoryDialog({
         if (!open && !pending) onClose();
       }}
       primaryAction={{
-        label: deleting ? title : "Save memory",
+        label: deleting ? title : msg("settings.saveMemory"),
         variant: deleting ? "destructive" : "default",
       }}
       onSubmit={(event) => {
@@ -201,23 +204,23 @@ function MemoryDialog({
     >
       {deleting ? (
         <p>
-          This cannot be undone. {entry?.content ?? "Includes pinned memories."}
+          {msg("settings.thisCannotBeUndone")} {entry?.content ?? msg("settings.includesPinnedMemories")}
         </p>
       ) : (
         <>
           <Field>
-            <FieldLabel htmlFor="memory-category">Category</FieldLabel>
+            <FieldLabel htmlFor="memory-category">{msg("settings.category")}</FieldLabel>
             <Input
               id="memory-category"
               name="category"
               required
               pattern="[a-z][a-z_]{0,29}"
-              title="Use lowercase letters and underscores"
+              title={msg("settings.useLowercaseLettersAndUnderscores")}
               defaultValue={entry?.category ?? "general"}
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor="memory-content">Memory</FieldLabel>
+            <FieldLabel htmlFor="memory-content">{msg("settings.memory")}</FieldLabel>
             <Textarea
               id="memory-content"
               name="content"

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import { CheckCheckIcon, FolderIcon as FolderGlyph } from "lucide-react";
 import type { ComponentProps } from "react";
 import type { WorkspaceFileChange } from "../../types";
@@ -9,15 +11,16 @@ import { totals, type ChangeGroup } from "./changeGroups";
 
 /** Stands in for the files while there are none. */
 export function NoFiles({ commit, loading, error }: { commit: boolean; loading: boolean; error: string | null }) {
-  if (loading) return <LoadingLines label="Loading the commit" />;
+  const { t: msg } = useTranslation("ui");
+  if (loading) return <LoadingLines label={msg("workspace.loadingTheCommit")} />;
   const text = commit
-    ? error ?? "This commit changed no files in this folder."
-    : "Files edited since the last commit show up here, also while the agent is still working.";
+    ? error ?? msg("workspace.thisCommitChangedNoFilesInThis")
+    : msg("workspace.filesEditedSinceTheLastCommitShow");
   return (
     <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon"><CheckCheckIcon /></EmptyMedia>
-        <EmptyTitle>No changes</EmptyTitle>
+        <EmptyTitle>{msg("workspace.noChanges")}</EmptyTitle>
         <EmptyDescription>{text}</EmptyDescription>
       </EmptyHeader>
     </Empty>
@@ -25,6 +28,7 @@ export function NoFiles({ commit, loading, error }: { commit: boolean; loading: 
 }
 
 function CrowdedFolder({ group, open, onToggle }: { group: ChangeGroup; open: boolean; onToggle: (folder: string) => void }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <button
       type="button"
@@ -34,8 +38,8 @@ function CrowdedFolder({ group, open, onToggle }: { group: ChangeGroup; open: bo
       onClick={() => onToggle(group.folder)}
     >
       <FolderGlyph aria-hidden="true" className="size-4 shrink-0" />
-      <span className="truncate">{group.folder || "Workspace folder"}</span>
-      <span className="ml-auto shrink-0">{open ? "Hide" : "Show"} {group.files.length} files</span>
+      <span className="truncate">{group.folder || msg("workspace.workspaceFolder")}</span>
+      <span className="ml-auto shrink-0">{open ? msg("workspace.hide") : msg("workspace.show")} {countLabel(group.files.length, "file")}</span>
       <LineCounts {...totals(group.files)} />
     </button>
   );
@@ -56,10 +60,11 @@ export function ChangeSections({ groups, openFolders, onToggleFolder, version, c
   isOpen: Check;
   isViewed: Check;
 } & Omit<SectionProps, "file" | "current" | "out" | "open" | "viewed">) {
+  const { t: msg } = useTranslation("ui");
   return groups.map((group) => {
     const open = !group.crowded || openFolders.has(group.folder);
     return (
-      <div key={group.folder} role="group" aria-label={group.folder || "Workspace folder"}>
+      <div key={group.folder} role="group" aria-label={group.folder || msg("workspace.workspaceFolder")}>
         {group.crowded ? <CrowdedFolder group={group} open={open} onToggle={onToggleFolder} /> : null}
         {open ? group.files.map((file) => (
           <ChangeSection

@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useSyncExternalStore } from "react";
 
 export type NotificationSoundId = "chime" | "bell" | "pop" | "pulse";
@@ -27,19 +28,19 @@ export const DEFAULT_NOTIFICATION_SOUND_ID: NotificationSoundId = "chime";
 export const NOTIFICATION_SOUND_OPTIONS: NotificationSoundOption[] = [
   {
     id: "chime",
-    label: "Chime",
+    get label() { return msg("other.chime"); },
   },
   {
     id: "bell",
-    label: "Bell",
+    get label() { return msg("other.bell"); },
   },
   {
     id: "pop",
-    label: "Pop",
+    get label() { return msg("other.pop"); },
   },
   {
     id: "pulse",
-    label: "Pulse",
+    get label() { return msg("other.pulse"); },
   },
 ];
 
@@ -140,6 +141,7 @@ export function setNotificationPreferences(
 }
 
 export function resetNotificationPreferencesForTests(): void {
+  primedAudio = undefined;
   cachedPreferences = null;
   if (isBrowser()) {
     try {
@@ -201,6 +203,7 @@ export function setDesktopNotificationsEnabled(enabled: boolean): NotificationPr
 }
 
 export function setSoundNotificationsEnabled(enabled: boolean): NotificationPreferences {
+  if (enabled) primeNotificationAudio();
   return setNotificationPreferences({ soundEnabled: enabled });
 }
 
@@ -277,17 +280,31 @@ function playTone(
   return { oscillator, endedAt: toneEndedAt };
 }
 
+let primedAudio: AudioContext | undefined;
+
+function createNotificationAudio() {
+  const Constructor = window.AudioContext ?? (window as WindowWithAudioContext).webkitAudioContext;
+  return Constructor ? new Constructor() : undefined;
+}
+
+export function primeNotificationAudio() {
+  if (!isBrowser()) return;
+  try {
+    if (!primedAudio || primedAudio.state === "closed") primedAudio = createNotificationAudio();
+    if (primedAudio?.state === "suspended") void primedAudio.resume().catch(() => {});
+  } catch {
+    // Retry on the next user gesture.
+  }
+}
+
 export async function playNotificationSound(
   soundId: NotificationSoundId = DEFAULT_NOTIFICATION_SOUND_ID,
 ): Promise<void> {
   if (!isBrowser()) return;
 
-  const AudioContextConstructor =
-    window.AudioContext ?? (window as WindowWithAudioContext).webkitAudioContext;
-  if (!AudioContextConstructor) return;
-
   try {
-    const audioContext = new AudioContextConstructor();
+    const audioContext = primedAudio ?? createNotificationAudio();
+    if (!audioContext) return;
     if (audioContext.state === "suspended") {
       await audioContext.resume();
     }
@@ -300,7 +317,7 @@ export async function playNotificationSound(
     );
 
     finalTone.oscillator.addEventListener("ended", () => {
-      void audioContext.close();
+      if (audioContext !== primedAudio) void audioContext.close();
     });
   } catch {
     // Browser audio can be blocked by autoplay policy; notification sound is best-effort.

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { type ComponentType, type ReactNode, type SVGProps, useRef } from "react";
 import {
   CalendarClockIcon,
@@ -65,28 +66,29 @@ function SidebarExpandIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
 
 type NavItem = {
   to: string;
-  label: string;
+  labelKey: "sessions" | "board" | "schedules" | "dashboard";
   icon: IconType;
   /** Shown at the end of the entry when something there needs a look. */
   marker?: ComponentType;
 };
 
 function UnseenFailures() {
+  const { t } = useTranslation();
   const count = useUnseenFailures();
   if (count === 0) return null;
   return (
     <Badge variant="failed" size="meta" className="ml-auto">
-      <span className="sr-only">Failed scheduled tasks: </span>
-      {count}
+      <span className="sr-only">{t("failed", { count })}</span>
+      <span aria-hidden="true">{count}</span>
     </Badge>
   );
 }
 
 const appNavItems: NavItem[] = [
-  { to: "/sessions", label: "Sessions", icon: SidebarSessionsIcon },
-  { to: "/board", label: "Kanban", icon: SidebarKanbanIcon },
-  { to: "/schedules", label: "Scheduled", icon: SidebarSchedulesIcon, marker: UnseenFailures },
-  { to: "/dashboard", label: "Dashboard", icon: SidebarDashboardIcon },
+  { to: "/sessions", labelKey: "sessions", icon: SidebarSessionsIcon },
+  { to: "/board", labelKey: "board", icon: SidebarKanbanIcon },
+  { to: "/schedules", labelKey: "schedules", icon: SidebarSchedulesIcon, marker: UnseenFailures },
+  { to: "/dashboard", labelKey: "dashboard", icon: SidebarDashboardIcon },
 ];
 
 const APPLE_PLATFORM =
@@ -136,6 +138,7 @@ const COLLAPSED_WIDTH = "w-12";
 const SIDEBAR_MOTION = "transition-all duration-300 ease-out motion-reduce:transition-none";
 
 function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
+  const { t } = useTranslation();
   const isOpen = useSidebarStore((state) => state.isOpen);
   const isPeeking = useSidebarStore((state) => state.isPeeking);
   const isExpanded = isOpen || isPeeking;
@@ -167,7 +170,7 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
             : cn(COLLAPSED_WIDTH, "pointer-events-none border-transparent"),
           isPeeking && "shadow-lg",
         )}
-        aria-label="Application sidebar"
+        aria-label={t("sidebar")}
       >
         {/* Already at its final width: the growing sidebar uncovers it without reflow. */}
         <div className={cn("flex h-full min-h-0 flex-col", EXPANDED_WIDTH)}>
@@ -190,14 +193,15 @@ function AppSidebar({ contextPanel }: { contextPanel?: ReactNode }) {
 }
 
 function AppSidebarHead() {
+  const { t } = useTranslation();
   const isOpen = useSidebarStore((state) => state.isOpen);
   const isPeeking = useSidebarStore((state) => state.isPeeking);
   const peek = useSidebarStore((state) => state.peek);
   const toggle = useSidebarStore((state) => state.toggle);
   const isExpanded = isOpen || isPeeking;
   const toggleLabel = isOpen
-    ? "Collapse sidebar"
-    : isPeeking ? "Keep sidebar open" : "Expand sidebar";
+    ? t("collapse")
+    : isPeeking ? t("pin") : t("expand");
   return (
     <div
       data-sidebar-part="head"
@@ -274,11 +278,12 @@ function AppSidebarHead() {
 }
 
 function AppSidebarNav() {
+  const { t } = useTranslation();
   const lastOpenedSessionPath = useLastOpenedSessionPath();
   return (
     <nav
       className="flex shrink-0 flex-col gap-px px-3 pt-3 pb-2"
-      aria-label="Primary navigation"
+      aria-label={t("primary")}
     >
       {appNavItems.map((item) => (
         <SidebarNavLink
@@ -292,6 +297,7 @@ function AppSidebarNav() {
 }
 
 function SidebarNavLink({ item, targetPath }: { item: NavItem; targetPath: string }) {
+  const { t } = useTranslation();
   const { icon: Icon, marker: Marker } = item;
   const { pathname } = useLocation();
   const isActive = isNavItemActive(pathname, item.to);
@@ -307,24 +313,25 @@ function SidebarNavLink({ item, targetPath }: { item: NavItem; targetPath: strin
       className={navItemClassName(isActive)}
     >
       <Icon aria-hidden="true" />
-      <span>{item.label}</span>
+      <span>{t(item.labelKey)}</span>
       {Marker ? <Marker /> : null}
     </NavLink>
   );
 }
 
 function SettingsButton() {
+  const { t } = useTranslation();
   const { openSettings } = useSettingsDialog();
   return (
     <button
       type="button"
       className={navItemClassName(false)}
       onClick={openSettings}
-      aria-label="Settings"
+      aria-label={t("settings")}
       aria-keyshortcuts="Control+, Meta+,"
     >
       <SidebarSettingsIcon aria-hidden="true" />
-      <span className="mr-auto">Settings</span>
+      <span className="mr-auto">{t("settings")}</span>
       <Kbd>{SETTINGS_SHORTCUT_HINT}</Kbd>
     </button>
   );

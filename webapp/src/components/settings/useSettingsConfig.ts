@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useSettingsDialog } from "../../hooks/useSettingsDialog";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,8 +43,7 @@ type ModalState =
   | { type: "edit-profile"; profile: ModelProfileView }
   | { type: "delete-profile"; profile: ModelProfileView };
 
-const STALE_MESSAGE =
-  "Settings were changed while you were editing. Please review and resubmit.";
+
 
 function shouldPromptProviderAuth(provider: ProviderView): boolean {
   return provider.auth_mode !== "api_key";
@@ -84,7 +84,7 @@ export function useSettingsConfig() {
     if (err instanceof ApiError && err.status === 409) {
       if (err.message.includes("Config has changed")) {
         handleStale();
-        throw new Error(STALE_MESSAGE);
+        throw new Error(msg("shared.stale"));
       }
       throw err;
     }
@@ -187,7 +187,7 @@ export function useSettingsConfig() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         handleStale();
-        setPageError(STALE_MESSAGE);
+        setPageError(msg("shared.stale"));
       } else {
         setPageError((err as Error).message);
       }
@@ -271,7 +271,7 @@ export function useSettingsConfig() {
         setUserProfileDraft((current) =>
           current ? { ...current, sourceRevision: latestRevision } : current,
         );
-        throw new Error(STALE_MESSAGE);
+        throw new Error(msg("shared.stale"));
       }
       wrapStale(err);
     }

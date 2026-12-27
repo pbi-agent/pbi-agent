@@ -445,3 +445,41 @@ def test_failed_auto_follow_up_announces_idle_once(monkeypatch, tmp_path) -> Non
             for event in manager.get_event_stream("app").snapshot()
             if event["type"] == "turn_activity"
         ] == ["running", "completed"]
+
+
+def test_workspace_announces_interactions_without_prompt_contents(
+    monkeypatch, tmp_path
+):
+    monkeypatch.chdir(tmp_path)
+    app = create_app(_settings())
+    with TestClient(app):
+        manager = app.state.manager
+        with patch("pbi_agent.web.session.live_sessions.threading.Thread"):
+            live_id = manager.create_live_session()["live_session_id"]
+        manager._publish_live_event(live_id, "processing_state", {"active": True})
+        prompts = ["permission-browser", "permission-computer", "form-1", "ask-1"]
+        for prompt_id in prompts:
+            manager._publish_live_event(
+                live_id,
+                "user_questions_requested",
+                {"prompt_id": prompt_id, "questions": [], "form": {"title": "private"}},
+            )
+            manager._publish_live_event(
+                live_id, "user_questions_resolved", {"prompt_id": prompt_id}
+            )
+        manager._publish_live_event(live_id, "session_state", {"state": "ended"})
+        activities = [
+            event["payload"]
+            for event in manager.get_event_stream("app").snapshot()
+            if event["type"] == "turn_activity"
+        ]
+        assert activities[1:-1] == [
+            {
+                "activity": "input",
+                "prompt_id": prompt_id,
+                "live_session_id": live_id,
+                "session_id": manager._live_sessions[live_id].bound_session_id,
+            }
+            for prompt_id in prompts
+        ]
+        assert activities[-1]["terminated"]

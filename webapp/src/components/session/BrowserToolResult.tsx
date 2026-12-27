@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { MousePointerClickIcon } from "lucide-react";
 import type { ToolCallMetadata } from "../../types";
 import { OutputBlock, ToolCard, ToolNotice, errorText } from "./ToolCard";
@@ -14,10 +15,11 @@ function requestSource(metadata?: ToolCallMetadata): string | undefined {
 }
 
 function Screenshot({ uploadId, page }: { uploadId: string; page: string }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <img
       src={`/api/uploads/${encodeURIComponent(uploadId)}`}
-      alt={`Screenshot of ${page}`}
+      alt={msg("session.screenshotOf", { value0: page })}
       loading="lazy"
       className="max-h-96 self-start rounded-md border object-contain"
     />
@@ -28,6 +30,7 @@ export function BrowserToolResult({ metadata, running }: {
   metadata?: ToolCallMetadata;
   running?: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const result = objectValue(metadata?.result) ?? {};
   const url = stringValue(result.url);
   const uploadId = stringValue(result.tool_image_upload_id);
@@ -40,11 +43,11 @@ export function BrowserToolResult({ metadata, running }: {
       title={browserSummary(metadata)}
       description={url}
     >
-      <ToolNotice tone="error" label="Error" value={errorText(metadata?.error ?? result.error)} />
-      <OutputBlock label="Input" value={requestSource(metadata)} />
-      {uploadId && <Screenshot uploadId={uploadId} page={stringValue(result.title) ?? url ?? "the page"} />}
+      <ToolNotice tone="error" label={msg("session.error")} value={errorText(metadata?.error ?? result.error)} />
+      <OutputBlock label={msg("session.input")} value={requestSource(metadata)} />
+      {uploadId && <Screenshot uploadId={uploadId} page={stringValue(result.title) ?? url ?? msg("session.thePage")} />}
       <OutputBlock label="Notes" value={notes} />
-      <OutputBlock label="Output" value={stringValue(result.output)} />
+      <OutputBlock label={msg("common.output")} value={stringValue(result.output)} />
     </ToolCard>
   );
 }

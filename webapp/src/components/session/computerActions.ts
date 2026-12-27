@@ -1,10 +1,11 @@
+import { msg } from "@/i18n";
 import { toolArguments, objectValue } from "./toolValues";
 
 const CLICKS: Record<string, string> = {
-  click: "Click",
-  double_click: "Double-click",
-  triple_click: "Triple-click",
-  right_click: "Right-click",
+  get click() { return msg("session.click"); },
+  get double_click() { return msg("session.doubleClick"); },
+  get triple_click() { return msg("session.tripleClick"); },
+  get right_click() { return msg("session.rightClick"); },
 };
 
 function word(value: unknown, fallback = "") {
@@ -19,23 +20,29 @@ function place(action: Record<string, unknown>, x = "x", y = "y") {
 
 const quoted = (action: Record<string, unknown>) => `“${word(action.text)}”`;
 
+function direction(value: unknown) {
+  const key = word(value, "down");
+  return key === "up" || key === "down" || key === "left" || key === "right"
+    ? msg(`session.scrollDirections.${key}`) : key;
+}
+
 const DESCRIPTIONS: Record<string, (action: Record<string, unknown>) => string> = {
-  screenshot: () => "Look at the screen",
-  zoom: (action) => `Zoom in at ${place(action)}`,
-  find: (action) => (action.text ? `Find ${quoted(action)}` : "List the controls"),
-  move: (action) => `Point at ${place(action)}`,
-  drag: (action) => `Drag ${place(action)} to ${place(action, "to_x", "to_y")}`,
-  scroll: (action) => `Scroll ${word(action.direction, "down")}`,
-  type: (action) => `Type ${quoted(action)}`,
-  set: (action) => `Set ${place(action)} to ${quoted(action)}`,
+  screenshot: () => msg("session.lookAtTheScreen"),
+  zoom: (action) => msg("session.zoomInAt", { value0: place(action) }),
+  find: (action) => (action.text ? msg("session.find", { value0: quoted(action) }) : msg("session.listTheControls")),
+  move: (action) => msg("session.pointAt", { value0: place(action) }),
+  drag: (action) => msg("session.dragTo", { value0: place(action), value1: place(action, "to_x", "to_y") }),
+  scroll: (action) => msg("session.scroll", { value0: direction(action.direction) }),
+  type: (action) => msg("session.type", { value0: quoted(action) }),
+  set: (action) => msg("session.setTo", { value0: place(action), value1: quoted(action) }),
   key: (action) =>
-    `Press ${word(action.keys)}${Number(action.repeat) > 1 ? ` ${word(action.repeat)} times` : ""}`,
+    msg("session.press", { value0: word(action.keys), value1: Number(action.repeat) > 1 ? ` ${msg("session.times", { value0: word(action.repeat) })}` : "" }),
   wait: (action) =>
     action.text
-      ? `Wait for ${quoted(action)}${action.gone ? " to go away" : ""}`
-      : `Wait ${word(action.seconds, "1")} s`,
-  open_app: (action) => `Open ${quoted(action)}`,
-  list_apps: () => "List running apps",
+      ? msg(action.gone ? "session.waitForGone" : "session.waitFor", { target: quoted(action) })
+      : msg("session.waitS", { value0: word(action.seconds, "1") }),
+  open_app: (action) => msg("session.openApplication", { value0: quoted(action) }),
+  list_apps: () => msg("session.listRunningApps"),
 };
 
 /** One short line per desktop action, in the words a person would use. */
@@ -52,8 +59,8 @@ export function computerCall(rawArguments: unknown) {
   const args = toolArguments(rawArguments);
   const actions = Array.isArray(args?.actions) ? args.actions : [];
   return {
-    intent: word(args?.intent) || "Desktop",
-    target: word(args?.app) || "Full screen",
+    intent: word(args?.intent) || msg("session.desktop"),
+    target: word(args?.app) || msg("session.fullScreen"),
     steps: actions.map((action) => describe(objectValue(action) ?? {})),
   };
 }

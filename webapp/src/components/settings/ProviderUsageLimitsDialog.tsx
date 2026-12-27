@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { locale } from "@/i18n/format";
+import { msg } from "@/i18n";
 import type { ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -32,10 +35,10 @@ interface Props {
 type StatusKey = UsageLimitBucket["status"];
 
 const STATUS_LABEL: Record<StatusKey, string> = {
-  ok: "Healthy",
-  warning: "Warning",
-  exhausted: "Exhausted",
-  unknown: "Unknown",
+  get ok() { return msg("settings.healthy"); },
+  get warning() { return msg("settings.warning"); },
+  get exhausted() { return msg("settings.exhausted"); },
+  get unknown() { return msg("settings.unknown"); },
 };
 
 const STATUS_BADGE_VARIANTS: Record<StatusKey, ComponentProps<typeof Badge>["variant"]> = {
@@ -87,10 +90,10 @@ function formatPercent(value: number | null): string | null {
 
 function formatUsageReset(window: UsageLimitWindow): string | null {
   if (window.reset_at_iso) {
-    return new Date(window.reset_at_iso).toLocaleString();
+    return new Date(window.reset_at_iso).toLocaleString(locale());
   }
   if (window.resets_at != null) {
-    return new Date(window.resets_at * 1000).toLocaleString();
+    return new Date(window.resets_at * 1000).toLocaleString(locale());
   }
   return null;
 }
@@ -101,27 +104,27 @@ function formatWindowLabel(window: UsageLimitWindow): string {
     if (lower === "primary" || lower === "secondary" || lower === "tertiary") {
       // Fall through to duration-based label.
     } else {
-      return `${window.name} limit`;
+      return msg("settings.limit", { value0: window.name });
     }
   }
   const minutes = window.window_minutes;
   if (minutes == null) {
-    return "Limit";
+    return msg("settings.limitHeading");
   }
   const day = 24 * 60;
   const week = 7 * day;
   const month = 30 * day;
   const bias = 3;
   if (minutes <= day + bias) {
-    return `${Math.max(1, Math.floor((minutes + bias) / 60))}h limit`;
+    return msg("settings.hLimit", { value0: Math.max(1, Math.floor((minutes + bias) / 60)) });
   }
   if (minutes <= week + bias) {
-    return "Weekly limit";
+    return msg("settings.weeklyLimit");
   }
   if (minutes <= month + bias) {
-    return "Monthly limit";
+    return msg("settings.monthlyLimit");
   }
-  return "Annual limit";
+  return msg("settings.annualLimit");
 }
 
 function formatFetchedAt(value: string | null | undefined): string | null {
@@ -132,7 +135,7 @@ function formatFetchedAt(value: string | null | undefined): string | null {
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  return date.toLocaleString();
+  return date.toLocaleString(locale());
 }
 
 function bucketTone(bucket: UsageLimitBucket): {
@@ -159,6 +162,7 @@ function bucketTone(bucket: UsageLimitBucket): {
 }
 
 export function ProviderUsageLimitsDialog({ provider, onClose }: Props) {
+  const { t: msg } = useTranslation("ui");
   const usageQuery = useQuery({
     queryKey: ["provider-usage-limits", provider.id],
     queryFn: () => fetchProviderUsageLimits(provider.id),
@@ -173,7 +177,7 @@ export function ProviderUsageLimitsDialog({ provider, onClose }: Props) {
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Usage & limits"
+      title={msg("settings.usageLimits")}
       description={
         <span className="truncate">
           <span className="font-medium text-foreground">{provider.name}</span>
@@ -228,6 +232,7 @@ function UsageDialogHeader({
   onRefresh: () => void;
   isFetching: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const planType = usage?.plan_type ?? provider.auth_status.plan_type ?? null;
   const fetchedAtText = formatFetchedAt(usage?.fetched_at);
 
@@ -238,7 +243,7 @@ function UsageDialogHeader({
           {fetchedAtText ? (
             <>
               <CalendarClockIcon className="size-3.5 shrink-0" />
-              <span className="truncate">Updated {fetchedAtText}</span>
+              <span className="truncate">{msg("settings.updated")} {fetchedAtText}</span>
             </>
           ) : (
             <span aria-hidden="true" />
@@ -256,13 +261,13 @@ function UsageDialogHeader({
           onClick={onRefresh}
           disabled={isFetching}
           className="shrink-0"
-          aria-label="Refresh usage limits"
+          aria-label={msg("settings.refreshUsageLimits")}
         >
           <RefreshCcwIcon
             data-icon="inline-start"
             className={cn(isFetching && "animate-spin")}
           />
-          Refresh
+          {msg("settings.refresh")}
         </Button>
       </div>
     </div>
@@ -270,13 +275,14 @@ function UsageDialogHeader({
 }
 
 function BucketCard({ bucket }: { bucket: UsageLimitBucket }) {
+  const { t: msg } = useTranslation("ui");
   const tone = bucketTone(bucket);
   const noteEntries = bucketNoteEntries(bucket);
   const hasWindows = bucket.windows.length > 0;
 
   return (
     <section
-      aria-label={`Usage limit: ${bucket.label}`}
+      aria-label={msg("settings.usageLimit", { value0: bucket.label })}
       className={cn(
         "rounded-xl border border-border bg-card shadow-xs transition-colors",
         bucket.status === "exhausted" && "border-destructive/30 bg-destructive/5",
@@ -324,7 +330,7 @@ function BucketCard({ bucket }: { bucket: UsageLimitBucket }) {
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            No window details returned.
+            {msg("settings.noWindowDetailsReturned")}
           </p>
         )}
 
@@ -347,28 +353,28 @@ function BucketCard({ bucket }: { bucket: UsageLimitBucket }) {
 }
 
 function UnlimitedBlock() {
+  const { t: msg } = useTranslation("ui");
   return (
     <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
       <InfinityIcon className="size-4 text-foreground" />
-      <span>No usage cap on this limit.</span>
+      <span>{msg("settings.noUsageCapOnThisLimit")}</span>
     </div>
   );
 }
 
 function UsageWindowRow({ window }: { window: UsageLimitWindow }) {
+  const { t: msg } = useTranslation("ui");
   const used = window.used_percent ?? null;
   const remaining = window.remaining_percent ?? null;
   const progressValue = used ?? (remaining == null ? null : 100 - remaining);
   const tone = getProgressTone(progressValue);
   const requestText =
     window.remaining_requests != null
-      ? `${window.remaining_requests}${
-          window.total_requests != null ? `/${window.total_requests}` : ""
-        } requests left`
+      ? msg("settings.requestsLeft", { value0: window.remaining_requests, value1: window.total_requests != null ? `/${window.total_requests}` : "" })
       : null;
   const usedRequestText =
     window.used_requests != null && window.total_requests != null
-      ? `${window.used_requests}/${window.total_requests} used`
+      ? msg("settings.used", { value0: window.used_requests, value1: window.total_requests })
       : null;
   const resetText = formatUsageReset(window);
 
@@ -382,7 +388,7 @@ function UsageWindowRow({ window }: { window: UsageLimitWindow }) {
         </span>
         {progressValue != null ? (
           <span className={cn("text-xs font-semibold", tone.text)}>
-            {formatPercent(progressValue)} used
+            {formatPercent(progressValue)} {msg("settings.usedSuffix")}
           </span>
         ) : null}
       </div>
@@ -404,7 +410,7 @@ function UsageWindowRow({ window }: { window: UsageLimitWindow }) {
       {resetText && (
         <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <CalendarClockIcon className="size-3.5" />
-          Resets {resetText}
+          {msg("settings.resets")} {resetText}
         </p>
       )}
     </div>
@@ -419,19 +425,19 @@ type NoteEntry = {
 function bucketNoteEntries(bucket: UsageLimitBucket): NoteEntry[] {
   const entries: NoteEntry[] = [];
   if (bucket.overage_allowed) {
-    entries.push({ label: "Overage allowed", icon: ShieldCheckIcon });
+    entries.push({ label: msg("settings.overageAllowed"), icon: ShieldCheckIcon });
   }
   if (bucket.overage_count) {
     entries.push({
-      label: `Overage used: ${bucket.overage_count}`,
+      label: msg("settings.overageUsed", { value0: bucket.overage_count }),
       icon: AlertTriangleIcon,
     });
   }
   if (bucket.credits?.unlimited) {
-    entries.push({ label: "Credits: unlimited", icon: CoinsIcon });
+    entries.push({ label: msg("settings.creditsUnlimited"), icon: CoinsIcon });
   } else if (bucket.credits?.balance) {
     entries.push({
-      label: `Credits: ${bucket.credits.balance}`,
+      label: msg("settings.credits", { value0: bucket.credits.balance }),
       icon: CoinsIcon,
     });
   }
@@ -448,14 +454,15 @@ function UsageLoadingState() {
 }
 
 function UsageEmptyState() {
+  const { t: msg } = useTranslation("ui");
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/30 px-6 py-12 text-center">
       <GaugeIcon className="size-7 text-muted-foreground" />
       <p className="text-sm font-medium text-foreground">
-        No usage limits returned
+        {msg("settings.noUsageLimitsReturned")}
       </p>
       <p className="text-xs text-muted-foreground">
-        This subscription doesn't expose any usage windows right now.
+        {msg("settings.thisSubscriptionDoesnTExposeAnyUsage")}
       </p>
     </div>
   );
@@ -468,18 +475,19 @@ function UsageErrorState({
   message: string;
   onRetry: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-6 py-10 text-center">
       <AlertTriangleIcon className="size-7 text-destructive" />
       <div>
         <p className="text-sm font-medium text-foreground">
-          Couldn't load usage limits
+          {msg("settings.couldnTLoadUsageLimits")}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">{message}</p>
       </div>
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         <RefreshCcwIcon data-icon="inline-start" />
-        Try again
+        {msg("common.tryAgain")}
       </Button>
     </div>
   );

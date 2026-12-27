@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import * as React from "react";
 import type { VariantProps } from "class-variance-authority";
 
@@ -63,7 +64,7 @@ export function FormDialog({
   isPending = false,
   error,
   primaryAction,
-  cancelLabel = "Cancel",
+  cancelLabel = msg("common.cancel"),
   onCancel,
   size = "md",
   contentClassName,

@@ -1,14 +1,9 @@
-import { useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-
-import {
-  shouldNotifyForWindowState,
-  triggerDesktopAndSoundNotification,
-} from "../../lib/notificationEffects";
-import { useNotificationPreferences } from "../../lib/notificationPreferences";
+import { msg } from "@/i18n";
+import { useEffect, useEffectEvent, useRef } from "react";
+import type { useSessionNotifications } from "../../hooks/useSessionNotifications";
 import type { LiveSession, LiveSessionLifecycleEvent, Schedule, TaskRecord } from "../../types";
 
-type SessionEndedNotificationEffectsProps = {
+type SessionEndedNotificationEffectsProps = Pick<ReturnType<typeof useSessionNotifications>, "notify"> & {
   liveSessionEvents?: LiveSessionLifecycleEvent[];
   liveSessions: LiveSession[];
   tasks: TaskRecord[];
@@ -28,29 +23,29 @@ function liveSessionDestination(liveSession: Pick<LiveSession, "live_session_id"
 
 function createSessionEndedNotificationRequest(liveSession: LiveSession, taskTitle?: string) {
   const endedWithError = Boolean(liveSession.fatal_error);
-  const work = liveSession.kind === "schedule" ? "scheduled task" : "session";
+  const work = liveSession.kind === "schedule" ? msg("other.scheduledTask") : "session";
   return {
-    title: `pbi-agent ${work} ${endedWithError ? "failed" : "finished"}`,
+    title: msg(endedWithError ? "other.failedNotification" : "other.completedNotification", { work }),
     body: endedWithError
       ? liveSession.kind === "schedule" && taskTitle
-        ? `“${taskTitle}” ended with an error.`
-        : "A session ended with an error."
+        ? msg("other.endedWithAnError", { value0: taskTitle })
+        : msg("other.aSessionEndedWithAnError")
       : taskTitle
-        ? `“${taskTitle}” finished while this tab was hidden or unfocused.`
-        : "A session finished while this tab was hidden or unfocused.",
+        ? msg("other.finished", { value0: taskTitle })
+        : msg("other.aSessionFinished"),
     destination: liveSessionDestination(liveSession),
     tag: `session-ended:${liveSession.live_session_id}`,
   };
 }
 
 export function SessionEndedNotificationEffects({
+  notify,
   liveSessionEvents = [],
   liveSessions,
   tasks,
   schedules,
 }: SessionEndedNotificationEffectsProps) {
-  const navigate = useNavigate();
-  const preferences = useNotificationPreferences();
+  const onEnded = useEffectEvent(notify);
   const observedActiveLiveSessionIdsRef = useRef<Set<string>>(new Set());
   const handledEndedLiveSessionIdsRef = useRef<Set<string>>(new Set());
   const handledLifecycleEventSeqsRef = useRef<Set<number>>(new Set());
@@ -77,20 +72,12 @@ export function SessionEndedNotificationEffects({
       if (!wasObservedActive) {
         return;
       }
-      if (!preferences.desktopEnabled && !preferences.soundEnabled) {
-        return;
-      }
-      if (!shouldNotifyForWindowState()) {
-        return;
-      }
-
-      triggerDesktopAndSoundNotification(
+      onEnded(
+        liveSession.session_id,
         createSessionEndedNotificationRequest(
           liveSession,
           liveSession.task_id ? taskTitlesById.get(liveSession.task_id) : undefined,
         ),
-        preferences,
-        navigate,
       );
     }
 
@@ -122,7 +109,7 @@ export function SessionEndedNotificationEffects({
       }
       handleEndedLiveSession(liveSession);
     }
-  }, [liveSessionEvents, liveSessions, navigate, preferences, schedules, tasks]);
+  }, [liveSessionEvents, liveSessions, schedules, tasks]);
 
   return null;
 }

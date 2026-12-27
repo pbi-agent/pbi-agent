@@ -1,3 +1,5 @@
+import { locale } from "@/i18n/format";
+import { msg } from "@/i18n";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -7,10 +9,10 @@ export function timeAgo(date: string, now = Date.now()): string {
   const time = new Date(date);
   const age = now - time.getTime();
   if (Number.isNaN(age)) return "";
-  if (age < MINUTE) return "just now";
-  if (age < HOUR) return `${Math.floor(age / MINUTE)} min ago`;
-  if (age < DAY) return `${Math.floor(age / HOUR)} h ago`;
-  if (age < 7 * DAY) return age < 2 * DAY ? "1 day ago" : `${Math.floor(age / DAY)} days ago`;
+  if (age < MINUTE) return msg("other.justNow");
+  if (age < HOUR) return msg("other.minAgo", { value0: Math.floor(age / MINUTE) });
+  if (age < DAY) return msg("other.hAgo", { value0: Math.floor(age / HOUR) });
+  if (age < 7 * DAY) return age < 2 * DAY ? msg("other.n1DayAgo") : msg("other.daysAgo", { value0: Math.floor(age / DAY) });
   const sameYear = time.getFullYear() === new Date(now).getFullYear();
-  return time.toLocaleDateString("en-US", { month: "short", day: "numeric", year: sameYear ? undefined : "numeric" });
+  return time.toLocaleDateString(locale(), { month: "short", day: "numeric", year: sameYear ? undefined : "numeric" });
 }

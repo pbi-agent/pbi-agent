@@ -1,4 +1,12 @@
+import { msg } from "@/i18n";
 import type { BoardStage, CommandView, ModelProfileView } from "../../types";
+
+/** Fixed stages are system labels; all other names belong to the user. */
+export function stageLabel({ id, name }: Pick<BoardStage, "id" | "name">) {
+  if (id === "backlog") return msg("board.backlog");
+  if (id === "done") return msg("common.done");
+  return name;
+}
 
 export type EditableBoardStage = {
   id: string;

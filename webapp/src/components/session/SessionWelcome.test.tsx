@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SessionActionsContext } from "./sessionActions";
@@ -21,13 +21,14 @@ describe("SessionWelcome", () => {
     render(<SessionWelcome />);
 
     expect(screen.getByRole("heading", { name: /work smart/i })).toBeInTheDocument();
-    expect(screen.getByText("Type a prompt below, or start from a draft.")).toBeInTheDocument();
+    expect(screen.queryByText("Type a prompt below, or start from a draft.")).not.toBeInTheDocument();
   });
 
   it("lists the composer keys without actions while the composer is unavailable", () => {
     render(<SessionWelcome />);
 
     const keys = within(screen.getByRole("list", { name: "Composer keys" })).getAllByRole("listitem");
+    for (const key of keys) expect(key.querySelector("kbd")).toHaveClass("border", "bg-transparent", "font-mono");
     expect(keys.map((key) => key.textContent)).toEqual(["$Skill", "/Command", "!Shell", "@File"]);
     expect(keys.map((key) => key.querySelector("kbd")?.textContent)).toEqual(["$", "/", "!", "@"]);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -71,6 +72,39 @@ describe("SessionWelcome", () => {
     await user.unhover(screen.getByRole("button", { name: /Shell/ }));
     expect(picture()).toBe(explore);
   });
+
+  it.each(["Explore workspace", "Review changes", "Run tests"])(
+    "%s animates once and shows the final frame immediately with reduced motion",
+    async (label) => {
+      vi.useFakeTimers();
+      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const match = vi.spyOn(window, "matchMedia");
+      try {
+        const { picture } = renderWithActions();
+        const draft = screen.getByRole("button", { name: new RegExp(label) });
+        const logo = picture();
+        fireEvent.pointerEnter(draft);
+        const initial = picture();
+        await act(() => vi.advanceTimersByTime(419));
+        expect(picture()).toBe(initial);
+        await act(() => vi.advanceTimersByTime(1));
+        const final = picture();
+        expect(final).not.toBe(initial);
+        await act(() => vi.advanceTimersByTime(1000));
+        expect(picture()).toBe(final);
+        fireEvent.pointerLeave(draft);
+        expect(picture()).toBe(logo);
+        match.mockReturnValue({ ...media, matches: true });
+        fireEvent.focus(draft);
+        expect(picture()).toBe(final);
+        await act(() => vi.advanceTimersByTime(500));
+        expect(picture()).toBe(final);
+      } finally {
+        match.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("uses a polite live region so assistive tech announces it", () => {
     render(<SessionWelcome />);

@@ -1,8 +1,9 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { GitHistory } from "../../types";
 import { commitDetail } from "./commitLabels";
-import { plural } from "./labels";
 
 const ROW = "relative flex w-full min-w-0 cursor-pointer flex-col rounded-md py-1 pr-2 pl-7 text-left text-xs outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/60 data-selected:bg-primary/12";
 
@@ -37,14 +38,15 @@ export function CommitList({ history, changed, selected, onSelect, children }: {
   /** Files of the selected stop. */
   children: ReactNode;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <section aria-label="Commits" className="px-1 py-2">
       <ol data-slot="history-line">
         <Stop
           look="open"
           selected={selected === null}
-          title="Not committed"
-          detail={changed ? plural(changed, "file") : "No changes"}
+          title={msg("workspace.notCommitted")}
+          detail={changed ? countLabel(changed, "file") : msg("workspace.noChanges")}
           onClick={() => onSelect(null)}
         >
           {children}
@@ -54,7 +56,7 @@ export function CommitList({ history, changed, selected, onSelect, children }: {
             key={commit.id}
             look={history.has_server && commit.local ? "local" : "done"}
             selected={selected === commit.id}
-            title={commit.title || "No message"}
+            title={commit.title || msg("workspace.noMessage")}
             detail={commitDetail(commit, history.has_server)}
             onClick={() => onSelect(commit.id)}
           >

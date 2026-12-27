@@ -29,16 +29,7 @@ it.each([
   expect(row).not.toHaveAttribute("data-measuring");
 });
 
-it("counts parts that fold away as what they are going to be", () => {
-  const row = rowWith(() => 560);
-  row.insertAdjacentHTML("beforeend", '<div data-slot="status-fold" data-shown=""><div></div></div>');
-  const fold = row.lastElementChild;
-  vi.spyOn(fold?.firstElementChild as Element, "scrollWidth", "get").mockReturnValue(100);
-  fitRow(row);
-  expect(row).toHaveAttribute("data-squeeze", "1");
-});
-
-it("looks again when the content or a fold changes, until it is gone", async () => {
+it("looks again when the content changes, until it is gone", async () => {
   let room = 500;
   const row = rowWith(() => room);
   const stop = fitRow(row);
@@ -46,7 +37,7 @@ it("looks again when the content or a fold changes, until it is gone", async () 
   row.firstElementChild?.append("a longer name");
   await vi.waitFor(() => expect(row).toHaveAttribute("data-squeeze", "1"));
   room = 420;
-  row.firstElementChild?.setAttribute("data-shown", "");
+  row.firstElementChild?.append("more text");
   await vi.waitFor(() => expect(row).toHaveAttribute("data-squeeze", "1 2"));
   stop?.();
   room = 900;

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useDeferredValue, useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSchedule, previewSchedule, updateSchedule } from "../../api";
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import {
-  cronOf, dayAndTime, DEFAULT_TIMING, FREQUENCIES, timingOf, WEEKDAYS, type Frequency, type Timing,
+  cronOf, dayAndTime, DEFAULT_TIMING, frequencies, timingOf, weekdays, type Frequency, type Timing,
 } from "./scheduleTimes";
 
 const NEW_SCHEDULE = { name: "", prompt: "", profile_id: null, cron: cronOf(DEFAULT_TIMING), allow_browser_use: false, catch_up: true, max_minutes: 60 };
@@ -28,6 +29,7 @@ type Props = {
 };
 
 export function ScheduleForm({ schedule, currentWorkspace, workspaces, profiles, onSaved, onClose }: Props) {
+  const { t: msg } = useTranslation("ui");
   const client = useQueryClient();
   const id = useId();
   const initial = schedule ?? NEW_SCHEDULE;
@@ -63,49 +65,49 @@ export function ScheduleForm({ schedule, currentWorkspace, workspaces, profiles,
       onOpenChange={(open) => {
         if (!open && !save.isPending) onClose();
       }}
-      title={schedule ? "Edit scheduled task" : "New scheduled task"}
-      description="Runs a prompt by itself while pbi-agent is open. Each run gets a session of its own."
+      title={schedule ? msg("schedules.editScheduledTask") : msg("schedules.newScheduledTask")}
+      description={msg("schedules.runsAPromptByItselfWhilePbi")}
       size="lg"
       onSubmit={handleSubmit}
       isPending={save.isPending}
       error={save.error?.message}
       primaryAction={{
-        label: schedule ? "Save changes" : "Create task",
-        pendingLabel: "Saving…",
+        label: schedule ? msg("common.saveChanges") : msg("common.createTask"),
+        pendingLabel: msg("common.saving"),
         disabled: !name.trim() || !prompt.trim() || !cron,
       }}
       onCancel={onClose}
     >
       <WorkspaceField id={`${id}-workspace`} schedule={schedule} current={currentWorkspace} workspaces={workspaces} value={workspace} onChange={setWorkspace} />
       <Field>
-        <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
+        <FieldLabel htmlFor={`${id}-name`}>{msg("common.name")}</FieldLabel>
         <Input id={`${id}-name`} value={name} maxLength={120} required autoFocus onChange={(event) => setName(event.target.value)} />
       </Field>
       <Field>
-        <FieldLabel htmlFor={`${id}-prompt`}>Prompt</FieldLabel>
+        <FieldLabel htmlFor={`${id}-prompt`}>{msg("common.prompt")}</FieldLabel>
         <Textarea
           id={`${id}-prompt`}
           value={prompt}
           required
           className="max-h-64 min-h-28"
-          placeholder="What should the agent do on each run?"
+          placeholder={msg("schedules.whatShouldTheAgentDoOnEach")}
           onChange={(event) => setPrompt(event.target.value)}
         />
         <FieldDescription>
           {prompt.trimStart().startsWith("/")
-            ? "If this command names a model profile of its own, that one is used."
-            : "Nobody can answer questions during a run, and a run does not know the ones before it."}
+            ? msg("schedules.ifThisCommandNamesAModelProfile")
+            : msg("schedules.nobodyCanAnswerQuestionsDuringARun")}
         </FieldDescription>
       </Field>
       <TimingFields id={id} timing={timing} cron={cron} onChange={(changes) => setTiming({ ...timing, ...changes })} />
       <ProfileField id={id} profiles={profiles} value={profileId} onChange={setProfileId} />
       <BrowserConsentField checked={allowBrowserUse} onChange={setAllowBrowserUse} />
       <Field orientation="horizontal">
-        <FieldLabel htmlFor={`${id}-catch-up`} className="flex-1">Run once later when a time was missed</FieldLabel>
+        <FieldLabel htmlFor={`${id}-catch-up`} className="flex-1">{msg("schedules.runOnceLaterWhenATimeWas")}</FieldLabel>
         <Switch id={`${id}-catch-up`} checked={catchUp} onCheckedChange={setCatchUp} />
       </Field>
       <Field orientation="horizontal">
-        <FieldLabel htmlFor={`${id}-limit`} className="flex-1">Stop a run after (minutes)</FieldLabel>
+        <FieldLabel htmlFor={`${id}-limit`} className="flex-1">{msg("schedules.stopARunAfterMinutes")}</FieldLabel>
         <Input
           id={`${id}-limit`}
           type="number"
@@ -129,10 +131,11 @@ function WorkspaceField({ id, schedule, current, workspaces, value, onChange }: 
   value: string;
   onChange: (value: string) => void;
 }) {
-  const label = (key: string) => `${workspaces[key]}${key === current ? " (current)" : ""}`;
+  const { t: msg } = useTranslation("ui");
+  const label = (key: string) => key === current ? msg("schedules.currentWorkspace", { name: workspaces[key] }) : workspaces[key];
   return (
     <Field>
-      <FieldLabel htmlFor={id}>Workspace</FieldLabel>
+      <FieldLabel htmlFor={id}>{msg("common.workspace")}</FieldLabel>
       {schedule ? (
         <Input id={id} value={schedule.workspace_path} readOnly />
       ) : (
@@ -157,11 +160,12 @@ function TimingFields({ id, timing, cron, onChange }: {
   cron: string;
   onChange: (changes: Partial<Timing>) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { frequency, hour, minute, weekday } = timing;
   const pad = (value: number) => String(value).padStart(2, "0");
   return (
     <Field>
-      <FieldLabel htmlFor={`${id}-frequency`}>When</FieldLabel>
+      <FieldLabel htmlFor={`${id}-frequency`}>{msg("schedules.when")}</FieldLabel>
       <div className="flex flex-wrap items-center gap-2">
         <Select
           value={frequency}
@@ -170,20 +174,20 @@ function TimingFields({ id, timing, cron, onChange }: {
         >
           <SelectTrigger id={`${id}-frequency`} className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
-            {FREQUENCIES.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            {frequencies().map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
           </SelectContent>
         </Select>
         {frequency === "weekly" ? (
           <Select value={String(weekday)} onValueChange={(value) => onChange({ weekday: Number(value) })}>
-            <SelectTrigger aria-label="Day of the week" className="w-36"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={msg("schedules.dayOfTheWeek")} className="w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {[1, 2, 3, 4, 5, 6, 0].map((day) => <SelectItem key={day} value={String(day)}>{WEEKDAYS[day]}</SelectItem>)}
+              {[1, 2, 3, 4, 5, 6, 0].map((day) => <SelectItem key={day} value={String(day)}>{weekdays()[day]}</SelectItem>)}
             </SelectContent>
           </Select>
         ) : null}
         {frequency === "custom" ? (
           <Input
-            aria-label="Cron expression"
+            aria-label={msg("schedules.cronExpression")}
             className="min-w-48 flex-1"
             value={timing.cron}
             placeholder="0 9 * * 1-5"
@@ -196,7 +200,7 @@ function TimingFields({ id, timing, cron, onChange }: {
             min={0}
             max={59}
             required
-            aria-label="Minute of the hour"
+            aria-label={msg("schedules.minuteOfTheHour")}
             className="w-24"
             value={minute}
             onChange={(event) => onChange({ minute: Math.min(59, Math.max(0, Math.trunc(Number(event.target.value)))) })}
@@ -205,7 +209,7 @@ function TimingFields({ id, timing, cron, onChange }: {
           <Input
             type="time"
             required
-            aria-label="Time"
+            aria-label={msg("common.time")}
             className="w-32"
             value={`${pad(hour)}:${pad(minute)}`}
             onChange={(event) => {
@@ -221,6 +225,7 @@ function TimingFields({ id, timing, cron, onChange }: {
 }
 
 function NextRuns({ cron }: { cron: string }) {
+  const { t: msg } = useTranslation("ui");
   const settled = useDeferredValue(cron);
   const { data } = useQuery({
     queryKey: ["schedule-preview", settled],
@@ -232,7 +237,7 @@ function NextRuns({ cron }: { cron: string }) {
   if (data.error) return <FieldError>{data.error}</FieldError>;
   return (
     <FieldDescription aria-live="polite">
-      Next: {data.next_runs.map((moment) => dayAndTime(moment)).join(" · ")}. Times are in {data.time_zone}, checked every 5 minutes.
+      {msg("schedules.next")} {data.next_runs.map((moment) => dayAndTime(moment)).join(" · ")}. {msg("shared.timezone")} {data.time_zone}{msg("schedules.checkedEvery5Minutes")}
     </FieldDescription>
   );
 }
@@ -243,28 +248,29 @@ function ProfileField({ id, profiles, value, onChange }: {
   value: string | null;
   onChange: (value: string | null) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const active = profiles.find((profile) => profile.is_active_default);
   const chosen = value === null ? active : profiles.find((profile) => profile.id === value);
   const tools = chosen?.resolved_runtime.allowed_tools;
   return (
     <Field>
       <div className="flex items-center gap-1">
-        <FieldLabel htmlFor={`${id}-profile`}>Model profile</FieldLabel>
-        <FieldHint label="Model profile">
-          Nobody approves what a run does. The tools allowed in the profile are its limit.
+        <FieldLabel htmlFor={`${id}-profile`}>{msg("common.modelProfile")}</FieldLabel>
+        <FieldHint label={msg("common.modelProfile")}>
+          {msg("schedules.nobodyApprovesWhatARunDoesThe")}
         </FieldHint>
       </div>
       <Select value={toSelectValue(value)} onValueChange={(next) => onChange(fromSelectValueNullable(next))}>
         <SelectTrigger id={`${id}-profile`} className="w-full"><SelectValue /></SelectTrigger>
         <SelectContent>
-          <SelectItem value={EMPTY_SELECT_VALUE}>{active ? `Active one at each run (now ${active.name})` : "Active one at each run"}</SelectItem>
+          <SelectItem value={EMPTY_SELECT_VALUE}>{active ? msg("schedules.activeOneAtEachRunNow", { value0: active.name }) : msg("schedules.activeOneAtEachRun")}</SelectItem>
           {profiles.map((profile) => <SelectItem key={profile.id} value={profile.id}>{profile.name}</SelectItem>)}
-          {value !== null && !chosen ? <SelectItem value={value} disabled>{`${value} (deleted)`}</SelectItem> : null}
+          {value !== null && !chosen ? <SelectItem value={value} disabled>{msg("schedules.deleted", { value0: value })}</SelectItem> : null}
         </SelectContent>
       </Select>
       {chosen ? (
         <FieldDescription>
-          {tools == null ? "Can use all tools, including the shell." : tools.length === 0 ? "Uses no tools." : `Can use: ${tools.join(", ")}.`}
+          {tools == null ? msg("schedules.canUseAllToolsIncludingTheShell") : tools.length === 0 ? msg("schedules.usesNoTools") : msg("schedules.canUse", { value0: tools.join(", ") })}
         </FieldDescription>
       ) : null}
     </Field>

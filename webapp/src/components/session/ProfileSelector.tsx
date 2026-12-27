@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { CheckIcon, ChevronDownIcon, HistoryIcon, LayoutDashboardIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { ModelProfileView } from "../../types";
@@ -26,9 +28,9 @@ export function resolveSavedProfileId(
 }
 
 function profileLabel(modelProfiles: ModelProfileView[], selectedProfileId: string, isLoading: boolean) {
-  if (modelProfiles.length === 0) return isLoading ? "Loading…" : "No profiles";
+  if (modelProfiles.length === 0) return isLoading ? msg("common.loading") : msg("session.noProfiles");
   const selected = modelProfiles.find((profile) => profile.id === selectedProfileId);
-  return selected?.name ?? (selectedProfileId ? "Unavailable" : "Select profile");
+  return selected?.name ?? (selectedProfileId ? msg("session.unavailable") : msg("session.selectProfile"));
 }
 
 function BehaviorItem({ icon: Icon, label, description, shortcut, checked, onCheckedChange }: {
@@ -79,6 +81,7 @@ export function ProfileSelector({
   /** Left out where nothing can be sent, such as sub-agent views. */
   behavior?: ReturnType<typeof useSessionPreferences>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [isOpen, setIsOpen] = useState(false);
   const label = profileLabel(modelProfiles, selectedProfileId, isLoading);
 
@@ -90,9 +93,9 @@ export function ProfileSelector({
           data-crop="profile"
           className="shrink"
           disabled={disabled && !behavior}
-          aria-label={`Model profile: ${label}`}
+          aria-label={msg("session.modelProfile", { value0: label })}
           aria-description={behavior
-            ? `Interactive mode ${behavior.interactiveMode ? "on" : "off"}. Tool history ${behavior.includeToolHistory ? "on" : "off"}.`
+            ? msg("session.interactiveModeToolHistory", { value0: behavior.interactiveMode ? msg("shared.enabled") : msg("shared.disabled"), value1: behavior.includeToolHistory ? msg("shared.enabled") : msg("shared.disabled") })
             : undefined}
         >
           <span className="min-w-0 truncate text-left" title={label}>{label}</span>
@@ -109,7 +112,7 @@ export function ProfileSelector({
         align="end"
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Model profile</DropdownMenuLabel>
+          <DropdownMenuLabel>{msg("common.modelProfile")}</DropdownMenuLabel>
           {modelProfiles.map((profile) => {
             const isSelected = profile.id === selectedProfileId;
             return (
@@ -135,7 +138,7 @@ export function ProfileSelector({
                       <span className="group-data-[selected=true]/profile:text-primary">{profile.model}</span>
                     ) : null}
                     {profile.reasoning_effort && profile.reasoning_effort !== "none" ? (
-                      <span>{profile.reasoning_effort} reasoning</span>
+                      <span>{msg("settings.reasoning", { value0: profile.reasoning_effort })}</span>
                     ) : null}
                   </span>
                 </span>
@@ -149,19 +152,19 @@ export function ProfileSelector({
         {behavior ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup aria-label="Agent behavior">
+            <DropdownMenuGroup aria-label={msg("session.agentBehavior")}>
               <BehaviorItem
                 icon={LayoutDashboardIcon}
-                label="Interactive mode"
-                description="Let the agent answer with forms, charts and tables."
+                label={msg("session.interactiveMode")}
+                description={msg("session.letTheAgentAnswerWithFormsCharts")}
                 shortcut={INTERACTIVE_SHORTCUT}
                 checked={behavior.interactiveMode}
                 onCheckedChange={behavior.setInteractiveMode}
               />
               <BehaviorItem
                 icon={HistoryIcon}
-                label="Tool history"
-                description="Include earlier tool calls and results when a session continues."
+                label={msg("session.toolHistory")}
+                description={msg("session.includeEarlierToolCallsAndResultsWhen")}
                 shortcut={altShiftShortcut("H")}
                 checked={behavior.includeToolHistory}
                 onCheckedChange={behavior.setIncludeToolHistory}

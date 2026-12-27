@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { PlayIcon } from "lucide-react";
 import {
   NOTIFICATION_SOUND_OPTIONS,
@@ -31,11 +33,12 @@ import { Switch } from "../ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 const PERMISSION_PROBLEMS: Partial<Record<BrowserNotificationPermission, string>> = {
-  unsupported: "This browser does not support notifications.",
-  denied: "Notifications are blocked in this browser.",
+  get unsupported() { return msg("settings.thisBrowserDoesNotSupportNotifications"); },
+  get denied() { return msg("settings.notificationsAreBlockedInThisBrowser"); },
 };
 
 export function NotificationsSettingsSection() {
+  const { t: msg } = useTranslation("ui");
   const preferences = useNotificationPreferences();
   const permission = getBrowserNotificationPermission();
   const permissionProblem = PERMISSION_PROBLEMS[permission];
@@ -55,13 +58,13 @@ export function NotificationsSettingsSection() {
     <SettingsSection>
       <SettingsPanel
         title="Notifications"
-        description="Alerts you when the agent asks a question or a session finishes while this tab is in the background."
+        description={msg("settings.getAlertsForApprovalsInputRequestsAnd")}
       >
           <FieldGroup>
             <Field orientation="horizontal">
               <FieldContent>
                 <FieldLabel htmlFor="desktop-notifications">
-                  Desktop notifications
+                  {msg("settings.desktopNotifications")}
                 </FieldLabel>
                 {permissionProblem && (
                   <FieldDescription>{permissionProblem}</FieldDescription>
@@ -81,13 +84,13 @@ export function NotificationsSettingsSection() {
             <Field orientation="horizontal">
               <FieldContent>
                 <FieldLabel htmlFor="sound-notifications">
-                  Sound notifications
+                  {msg("settings.soundNotifications")}
                 </FieldLabel>
                 {preferences.soundEnabled && (
                   <>
                     <div className="flex flex-wrap items-center gap-2">
                       <FieldLabel htmlFor="notification-sound">
-                        Notification sound
+                        {msg("settings.notificationSound")}
                       </FieldLabel>
                       <Select
                         value={preferences.soundId}
@@ -118,7 +121,7 @@ export function NotificationsSettingsSection() {
                             type="button"
                             variant="outline"
                             size="icon-sm"
-                            aria-label="Preview notification sound"
+                            aria-label={msg("settings.previewNotificationSound")}
                             onClick={() => {
                               void playNotificationSound(preferences.soundId);
                             }}
@@ -126,7 +129,7 @@ export function NotificationsSettingsSection() {
                             <PlayIcon data-icon="inline-start" aria-hidden="true" />
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent>Preview notification sound</TooltipContent>
+                        <TooltipContent>{msg("settings.previewNotificationSound")}</TooltipContent>
                       </Tooltip>
                     </div>
                   </>

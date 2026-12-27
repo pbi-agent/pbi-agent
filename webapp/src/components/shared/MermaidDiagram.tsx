@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { createContext, useContext, memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { CopyIcon, DownloadIcon, EllipsisIcon, ImageIcon, MaximizeIcon } from "lucide-react";
 import { ImageLightbox } from "../session/ImageLightbox";
@@ -24,7 +26,8 @@ function standaloneSvg(svg: SVGSVGElement): string {
 export const DiagramFinished = createContext<(() => void) | null | undefined>(undefined);
 
 export function DiagramSkeleton() {
-  return <Skeleton className="my-3 h-32" role="status" aria-label="Preparing diagram" />;
+  const { t: msg } = useTranslation("ui");
+  return <Skeleton className="my-3 h-32" role="status" aria-label={msg("other.preparingDiagram")} />;
 }
 
 /** Undefined while pending, null when the source must be shown instead. */
@@ -136,10 +139,10 @@ async function diagramPng(source: string): Promise<Blob> {
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas unavailable");
+  if (!context) throw new Error(msg("other.canvasUnavailable"));
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG encoding failed")), "image/png");
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error(msg("other.pngEncodingFailed"))), "image/png");
   });
 }
 
@@ -182,6 +185,7 @@ export const DiagramView = memo(function DiagramView({ svg, ref, expand = false 
 
 /** Download and fullscreen controls for the diagram rendered in `container`. */
 export function DiagramActions({ text, svg, container }: { text: string; svg: string; container: RefObject<HTMLDivElement | null> }) {
+  const { t: msg } = useTranslation("ui");
   const [expanded, setExpanded] = useState<string>();
   const [feedback, setFeedback] = useState("");
   useEffect(() => {
@@ -206,9 +210,9 @@ export function DiagramActions({ text, svg, container }: { text: string; svg: st
       } else {
         downloadBlob("diagram.png", await diagramPng(source()), "image/png");
       }
-      setFeedback(copying ? "Copied" : "");
+      setFeedback(copying ? msg("other.copied") : "");
     } catch {
-      setFeedback(copying ? "Copy failed" : "Download failed");
+      setFeedback(copying ? msg("common.copyFailed") : msg("other.downloadFailed"));
     }
   }
   return (
@@ -221,31 +225,31 @@ export function DiagramActions({ text, svg, container }: { text: string; svg: st
               type="button"
               variant="outline"
               size="icon-xs"
-              aria-label="View diagram fullscreen"
+              aria-label={msg("other.viewDiagramFullscreen")}
               onClick={() => setExpanded(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(source())}`)}
             >
               <MaximizeIcon aria-hidden="true" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Fullscreen</TooltipContent>
+          <TooltipContent>{msg("other.fullscreen")}</TooltipContent>
         </Tooltip>
       </TooltipProvider>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="outline" size="icon-xs" aria-label="Diagram actions">
+          <Button type="button" variant="outline" size="icon-xs" aria-label={msg("other.diagramActions")}>
             <EllipsisIcon aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-max">
-          <DropdownMenuItem onSelect={() => void perform("image")}><ImageIcon />Copy as image</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void perform("raw")}><CopyIcon />Copy raw content</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void perform("svg")}><DownloadIcon />Download as SVG</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void perform("png")}><DownloadIcon />Download as PNG</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void perform("image")}><ImageIcon />{msg("other.copyAsImage")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void perform("raw")}><CopyIcon />{msg("other.copyRawContent")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void perform("svg")}><DownloadIcon />{msg("other.downloadAsSVG")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void perform("png")}><DownloadIcon />{msg("other.downloadAsPNG")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {expanded ? (
         <ImageLightbox
-          images={[{ name: "Diagram", src: expanded }]}
+          images={[{ name: msg("other.diagram"), src: expanded }]}
           index={0}
           onIndexChange={() => {}}
           onClose={() => setExpanded(undefined)}

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import type { UIMessage } from "@/i18n";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { fetchProviderModels } from "../../api";
 import type {
@@ -164,26 +166,27 @@ function matchesKnownModel(
 function currentModelOption(
   value: string,
   providerModels: ProviderModelListPayload | null,
+  msg: UIMessage,
 ): { value: string; label: string } | null {
   const trimmed = value.trim();
   if (!trimmed) {
     return null;
   }
   if (!providerModels) {
-    return { value: trimmed, label: `${trimmed} (custom)` };
+    return { value: trimmed, label: msg("settings.custom", { value0: trimmed }) };
   }
   const matched = providerModels.models.find(
     (model) => model.id === trimmed || model.aliases.includes(trimmed),
   );
   if (!matched) {
-    return { value: trimmed, label: `${trimmed} (custom)` };
+    return { value: trimmed, label: msg("settings.custom", { value0: trimmed }) };
   }
   if (matched.id === trimmed) {
     return null;
   }
   return {
     value: trimmed,
-    label: `${trimmed} (alias for ${matched.id})`,
+    label: msg("settings.aliasFor", { value0: trimmed, value1: matched.id }),
   };
 }
 
@@ -275,6 +278,7 @@ function SelectOrCustomValueControl({
   selectAvailable = true,
   selectButtonLabel,
 }: SelectOrCustomValueControlProps) {
+  const { t: msg } = useTranslation("ui");
   if (selectAvailable && mode === "select") {
     return (
       <>
@@ -290,7 +294,7 @@ function SelectOrCustomValueControl({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={EMPTY_SELECT_VALUE}>
-              {defaultOptionLabel ?? "Provider default"}
+              {defaultOptionLabel ?? msg("settings.providerDefault")}
             </SelectItem>
             {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
@@ -305,7 +309,7 @@ function SelectOrCustomValueControl({
           size="sm"
           onClick={() => setMode("custom")}
         >
-          Custom value
+          {msg("settings.customValue")}
         </Button>
       </>
     );
@@ -335,17 +339,18 @@ function SelectOrCustomValueControl({
   );
 }
 
-function modelChoices(value: string, providerModels: ProviderModelListPayload | null) {
+function modelChoices(value: string, providerModels: ProviderModelListPayload | null, msg: UIMessage) {
   if (!providerModels) return [];
   const choices = providerModels.models.map((model) => ({
     value: model.id,
     label: formatModelLabel(model),
   }));
-  const current = currentModelOption(value, providerModels);
+  const current = currentModelOption(value, providerModels, msg);
   return current ? [current, ...choices] : choices;
 }
 
 function useModelDiscovery(form: FormState, options: ConfigOptions) {
+  const { t: msg } = useTranslation("ui");
   const [providerModels, setProviderModels] =
     useState<ProviderModelListPayload | null>(null);
   const [providerModelsPending, setProviderModelsPending] = useState(false);
@@ -372,12 +377,12 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
     providerModels.models.length > 0,
   );
   const modelOptions = useMemo(
-    () => modelChoices(form.model, providerModels),
-    [form.model, providerModels],
+    () => modelChoices(form.model, providerModels, msg),
+    [form.model, providerModels, msg],
   );
   const subAgentModelOptions = useMemo(
-    () => modelChoices(form.sub_agent_model, providerModels),
-    [form.sub_agent_model, providerModels],
+    () => modelChoices(form.sub_agent_model, providerModels, msg),
+    [form.sub_agent_model, providerModels, msg],
   );
   const reasoningEfforts = useMemo(
     () =>
@@ -399,7 +404,7 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
     const currentEffort = form.reasoning_effort.trim();
     const extraOptions =
       currentEffort && !reasoningEfforts.includes(currentEffort)
-        ? [{ value: currentEffort, label: `${currentEffort} (custom)` }]
+        ? [{ value: currentEffort, label: msg("settings.custom", { value0: currentEffort }) }]
         : [];
     return [
       ...extraOptions,
@@ -408,7 +413,7 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
         label: effort,
       })),
     ];
-  }, [form.reasoning_effort, reasoningEfforts]);
+  }, [form.reasoning_effort, reasoningEfforts, msg]);
   const reasoningModes = useMemo(
     () =>
       compatibleReasoningValuesForModels(
@@ -502,7 +507,7 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
     providerModelsError ??
     providerModels?.error?.message ??
     (providerModels?.manual_entry_required
-      ? "Manual model entry is required for this provider."
+      ? msg("settings.manualModelEntryIsRequiredForThis")
       : null);
 
   return {
@@ -544,6 +549,7 @@ export function ModelProfileModal({
   onSave,
   onClose,
 }: Props) {
+  const { t: msg } = useTranslation("ui");
   const isEdit = !!profile;
   const [form, setForm] = useState<FormState>(() =>
     initForm(profile, providers),
@@ -661,22 +667,22 @@ export function ModelProfileModal({
       onOpenChange={(open) => {
         if (!open && !isPending) onClose();
       }}
-      title={isEdit ? "Edit Profile" : "Add Profile"}
+      title={isEdit ? msg("settings.editProfile") : msg("settings.addProfile")}
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
       isPending={isPending}
       error={error}
       primaryAction={{
-        label: isEdit ? "Save Changes" : "Add Profile",
-        pendingLabel: "Saving…",
+        label: isEdit ? msg("settings.saveChanges") : msg("settings.addProfile"),
+        pendingLabel: msg("common.saving"),
         disabled: providers.length === 0,
       }}
       onCancel={onClose}
     >
             <FieldGroup>
               <Field>
-                <FieldLabel>Name</FieldLabel>
+                <FieldLabel>{msg("common.name")}</FieldLabel>
                 <Input
                   name="profile-name"
                   data-settings-input
@@ -684,25 +690,25 @@ export function ModelProfileModal({
                   onChange={(e) => set({ name: e.target.value })}
                   required
                   autoFocus
-                  placeholder="e.g. GPT-4o Production"
+                  placeholder={msg("settings.eGGPT4oProduction")}
                 />
               </Field>
 
               {!isEdit && (
                 <Field>
-                  <FieldLabel>ID (optional)</FieldLabel>
+                  <FieldLabel>{msg("settings.idOptional")}</FieldLabel>
                   <Input
                     name="profile-id"
                     data-settings-input
                     value={form.id}
                     onChange={(e) => set({ id: e.target.value })}
-                    placeholder="Auto-generated from name"
+                    placeholder={msg("settings.autoGeneratedFromName")}
                   />
                 </Field>
               )}
 
               <Field>
-                <FieldLabel>Provider</FieldLabel>
+                <FieldLabel>{msg("common.provider")}</FieldLabel>
                 <Select
                   value={toSelectValue(form.provider_id)}
                   onValueChange={(value) =>
@@ -710,7 +716,7 @@ export function ModelProfileModal({
                   }
                 >
                   <SelectTrigger
-                    aria-label="Provider"
+                    aria-label={msg("common.provider")}
                     data-settings-select
                   >
                     <SelectValue />
@@ -718,7 +724,7 @@ export function ModelProfileModal({
                   <SelectContent>
                   {providers.length === 0 && (
                     <SelectItem value={EMPTY_SELECT_VALUE} disabled>
-                      No model-capable providers configured
+                      {msg("settings.noModelCapableProvidersConfigured")}
                     </SelectItem>
                   )}
                   {providers.map((p) => (
@@ -733,35 +739,35 @@ export function ModelProfileModal({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field>
                   <SelectOrCustomValueControl
-                    label="Model"
+                    label={msg("common.model")}
                     name="model"
                     value={form.model}
                     placeholder={
                       selectedProvider?.kind === "azure"
-                        ? "Azure deployment name"
-                        : (kindMeta?.default_model ?? "Provider default")
+                        ? msg("settings.azureDeploymentName")
+                        : (kindMeta?.default_model ?? msg("settings.providerDefault"))
                     }
                     mode={modelMode}
                     setMode={setModelMode}
                     options={modelOptions}
                     onChange={(value) => set({ model: value })}
                     selectAvailable={discoveredModelsAvailable}
-                    selectButtonLabel="Choose from provider"
+                    selectButtonLabel={msg("settings.chooseFromProvider")}
                   />
                 </Field>
                 <Field>
                   <SelectOrCustomValueControl
-                    label="Sub-agent model"
+                    label={msg("settings.subAgentModel")}
                     name="sub-agent-model"
                     value={form.sub_agent_model}
-                    placeholder={form.model.trim() || "Same as model"}
-                    defaultOptionLabel="Profile main model"
+                    placeholder={form.model.trim() || msg("settings.sameAsModel")}
+                    defaultOptionLabel={msg("settings.profileMainModel")}
                     mode={subAgentModelMode}
                     setMode={setSubAgentModelMode}
                     options={subAgentModelOptions}
                     onChange={(value) => set({ sub_agent_model: value })}
                     selectAvailable={discoveredModelsAvailable}
-                    selectButtonLabel="Choose from provider"
+                    selectButtonLabel={msg("settings.chooseFromProvider")}
                   />
                 </Field>
               </div>
@@ -772,7 +778,7 @@ export function ModelProfileModal({
                 >
                   <AlertDescription>
                     {providerModelsPending
-                      ? "Loading available models…"
+                      ? msg("settings.loadingAvailableModels")
                       : discoveryMessage}
                   </AlertDescription>
                 </Alert>
@@ -781,19 +787,19 @@ export function ModelProfileModal({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field>
                   <SelectOrCustomValueControl
-                    label="Reasoning effort"
+                    label={msg("settings.reasoningEffort")}
                     name="reasoning-effort"
                     value={form.reasoning_effort}
-                    placeholder="Provider default"
+                    placeholder={msg("settings.providerDefault")}
                     mode={reasoningEffortMode}
                     setMode={setReasoningEffortMode}
                     options={reasoningEffortOptions}
                     onChange={(value) => set({ reasoning_effort: value })}
-                    selectButtonLabel="Choose suggested value"
+                    selectButtonLabel={msg("settings.chooseSuggestedValue")}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel>Max tokens</FieldLabel>
+                  <FieldLabel>{msg("settings.maxTokens")}</FieldLabel>
                   <Input
                     name="max-tokens"
                     data-settings-input
@@ -801,7 +807,7 @@ export function ModelProfileModal({
                     min="0"
                     value={form.max_tokens}
                     onChange={(e) => set({ max_tokens: e.target.value })}
-                    placeholder="Provider default"
+                    placeholder={msg("settings.providerDefault")}
                   />
                 </Field>
               </div>
@@ -809,9 +815,9 @@ export function ModelProfileModal({
               {reasoningModeAvailable && (
                 <Field>
                   <div className="flex items-center gap-1">
-                    <FieldLabel>Reasoning mode</FieldLabel>
-                    <FieldHint label="Reasoning mode">
-                      Pro can take longer and use more tokens.
+                    <FieldLabel>{msg("settings.reasoningMode")}</FieldLabel>
+                    <FieldHint label={msg("settings.reasoningMode")}>
+                      {msg("settings.proCanTakeLongerAndUseMore")}
                     </FieldHint>
                   </div>
                   <Select
@@ -821,14 +827,14 @@ export function ModelProfileModal({
                     }
                   >
                     <SelectTrigger
-                      aria-label="Reasoning mode"
+                      aria-label={msg("settings.reasoningMode")}
                       data-settings-select
                     >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={EMPTY_SELECT_VALUE}>
-                        Provider default
+                        {msg("settings.providerDefault")}
                       </SelectItem>
                       {reasoningModes.map((mode) => (
                         <SelectItem key={mode} value={mode}>
@@ -842,7 +848,7 @@ export function ModelProfileModal({
 
               {kindMeta?.supports_service_tier && (
                 <Field>
-                  <FieldLabel>Service tier</FieldLabel>
+                  <FieldLabel>{msg("settings.serviceTier")}</FieldLabel>
                   <Select
                     value={toSelectValue(form.service_tier)}
                     onValueChange={(value) =>
@@ -850,14 +856,14 @@ export function ModelProfileModal({
                     }
                   >
                     <SelectTrigger
-                      aria-label="Service tier"
+                      aria-label={msg("settings.serviceTier")}
                       data-settings-select
                     >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={EMPTY_SELECT_VALUE}>
-                        Provider default
+                        {msg("settings.providerDefault")}
                       </SelectItem>
                     {options.openai_service_tiers.map((t) => (
                       <SelectItem key={t} value={t}>
@@ -871,9 +877,9 @@ export function ModelProfileModal({
 
               <FieldSet>
                 <div className="flex items-center gap-1">
-                  <FieldLegend className="mb-0">Tool visibility</FieldLegend>
-                  <FieldHint label="Tool visibility">
-                    Built-in tools the agent can use. MCP tools are set up separately.
+                  <FieldLegend className="mb-0">{msg("settings.toolVisibility")}</FieldLegend>
+                  <FieldHint label={msg("settings.toolVisibility")}>
+                    {msg("settings.builtInToolsTheAgentCanUse")}
                   </FieldHint>
                 </div>
                 <FieldGroup>
@@ -899,7 +905,7 @@ export function ModelProfileModal({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel>Max tool workers</FieldLabel>
+                  <FieldLabel>{msg("settings.maxToolWorkers")}</FieldLabel>
                   <Input
                     name="max-tool-workers"
                     data-settings-input
@@ -907,11 +913,11 @@ export function ModelProfileModal({
                     min="0"
                     value={form.max_tool_workers}
                     onChange={(e) => set({ max_tool_workers: e.target.value })}
-                    placeholder="Default"
+                    placeholder={msg("settings.default")}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel>Max retries</FieldLabel>
+                  <FieldLabel>{msg("settings.maxRetries")}</FieldLabel>
                   <Input
                     name="max-retries"
                     data-settings-input
@@ -919,16 +925,16 @@ export function ModelProfileModal({
                     min="0"
                     value={form.max_retries}
                     onChange={(e) => set({ max_retries: e.target.value })}
-                    placeholder="Default"
+                    placeholder={msg("settings.default")}
                   />
                 </Field>
               </div>
 
               <Field>
                 <div className="flex items-center gap-1">
-                  <FieldLabel>Compact threshold</FieldLabel>
-                  <FieldHint label="Compact threshold">
-                    Token count at which older context is summarized.
+                  <FieldLabel>{msg("settings.compactThreshold")}</FieldLabel>
+                  <FieldHint label={msg("settings.compactThreshold")}>
+                    {msg("settings.tokenCountAtWhichOlderContextIs")}
                   </FieldHint>
                 </div>
                 <Input
@@ -938,7 +944,7 @@ export function ModelProfileModal({
                   min="0"
                   value={form.compact_threshold}
                   onChange={(e) => set({ compact_threshold: e.target.value })}
-                  placeholder="80% of the context window"
+                  placeholder={msg("settings.n80OfTheContextWindow")}
                 />
               </Field>
             </FieldGroup>

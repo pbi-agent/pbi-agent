@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useRef } from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -13,7 +14,7 @@ export function SidebarSearchField({
   onChange,
   placeholder,
   ariaLabel,
-  clearLabel = "Clear search",
+  clearLabel = msg("session.clearSearch"),
   className,
 }: {
   value: string;

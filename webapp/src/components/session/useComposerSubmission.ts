@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ComposerProps } from "./Composer";
 import type { ComposerEditor } from "./useComposerEditor";
@@ -20,16 +21,16 @@ export const FOLLOW_UP_OPTIONS: Array<{
 }> = [
   {
     timing: "checkpoint",
-    label: "After next safe checkpoint",
-    description: "Send to the live session as soon as pbi-agent can accept queued input.",
+    get label() { return msg("session.afterNextSafeCheckpoint"); },
+    get description() { return msg("session.sendToTheLiveSessionAsSoon"); },
     badge: "soon",
     badgeVariant: "outline",
     badgeKind: "project",
   },
   {
     timing: "after_finish",
-    label: "After assistant finishes",
-    description: "Queue on the backend and send automatically when the current turn is ready.",
+    get label() { return msg("session.afterAssistantFinishes"); },
+    get description() { return msg("session.queueOnTheBackendAndSendAutomatically"); },
     badge: "later",
     badgeVariant: "secondary",
     badgeKind: "built-in",
@@ -89,16 +90,16 @@ export function useComposerSubmission(
       const trimmed = textValue.trim();
       if (!trimmed && !hasSnippets) return;
       if (trimmed.startsWith("!") && replySnippets.length > 0) {
-        setAttachmentMessage("Shell commands cannot include reply snippets.");
+        setAttachmentMessage(msg("session.shellCommandsCannotIncludeReplySnippets"));
         return;
       }
       if (trimmed.startsWith("!") && pasteSnippets.length > 0) {
-        setAttachmentMessage("Shell commands cannot include pasted snippets.");
+        setAttachmentMessage(msg("session.shellCommandsCannotIncludePastedSnippets"));
         return;
       }
       if (trimmed.startsWith("!") && pendingImages.length > 0) {
         setAttachmentMessage(
-          "Shell commands cannot include attachments.",
+          msg("session.shellCommandsCannotIncludeAttachments"),
         );
         return;
       }
@@ -120,7 +121,7 @@ export function useComposerSubmission(
         clearComposerDraft();
       } catch (error) {
         setAttachmentMessage(
-          error instanceof Error ? error.message : "Unable to send the message.",
+          error instanceof Error ? error.message : msg("session.unableToSendTheMessage"),
         );
       }
     },
@@ -141,7 +142,7 @@ export function useComposerSubmission(
       const trimmed = textValue.trim();
       if (!trimmed && !hasSnippets) return;
       if (trimmed.startsWith("!")) {
-        setAttachmentMessage("Shell commands cannot be sent as follow-ups while the assistant is processing.");
+        setAttachmentMessage(msg("session.shellCommandsCannotBeSentAsFollow"));
         setFollowUpChoicesOpen(false);
         return;
       }
@@ -157,7 +158,7 @@ export function useComposerSubmission(
         setAttachmentMessage(
           error instanceof Error
             ? error.message
-            : "Unable to queue the follow-up.",
+            : msg("session.unableToQueueTheFollowUp"),
         );
       }
     },

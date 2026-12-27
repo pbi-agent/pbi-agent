@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
@@ -21,13 +22,12 @@ export function ComputerSettingsSection({
   computer: ComputerConfig;
   onSave: (computer: ComputerConfig) => Promise<void>;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <SettingsSection>
       <SettingsNote>
-        Lets the agent see and control desktop apps. Turn it on for a model profile with{" "}
-        <strong>computer</strong> under Tool visibility. The agent then acts without asking, and
-        text on screen can mislead it. Stop it from the chat, or with Esc while it uses the full
-        screen.
+        {msg("settings.letsTheAgentSeeAndControlDesktop")}{" "}
+        <strong>computer</strong> {msg("settings.underToolVisibilityTheAgentThenActs")}
       </SettingsNote>
       <DesktopAccessPanel />
       <LimitsPanel computer={computer} onSave={onSave} />
@@ -36,6 +36,7 @@ export function ComputerSettingsSection({
 }
 
 function DesktopAccessPanel() {
+  const { t: msg } = useTranslation("ui");
   const client = useQueryClient();
   const status = useQuery({ queryKey: statusKey, queryFn: fetchComputerStatus });
   const request = useMutation({
@@ -48,8 +49,8 @@ function DesktopAccessPanel() {
 
   return (
     <SettingsPanel
-      title="Desktop access"
-      description="What the computer running pbi-agent allows"
+      title={msg("settings.desktopAccess")}
+      description={msg("settings.whatTheComputerRunningPbiAgentAllows")}
       actions={
         <Button
           size="sm"
@@ -61,7 +62,7 @@ function DesktopAccessPanel() {
           }}
         >
           {checking && <Spinner data-icon="inline-start" />}
-          Check again
+          {msg("settings.checkAgain")}
         </Button>
       }
     >
@@ -70,15 +71,16 @@ function DesktopAccessPanel() {
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       ) : !status.data ? (
-        <p>Checking…</p>
+        <p>{msg("settings.checking")}</p>
       ) : !status.data.supported ? (
-        <p>Computer use needs macOS or Windows.</p>
+        <p>{msg("settings.computerUseNeedsMacOSOrWindows")}</p>
       ) : missing.length > 0 ? (
         <>
           <p>
-            macOS has not granted {missing.join(" and ")}. In System Settings, open Privacy &amp;
-            Security and turn on {status.data.host_app || "the app you start pbi-agent from"} there.
-            Everything else you run from that app gets the same access.
+            {msg("shared.permission", {
+              permissions: missing.join(msg("shared.and")),
+              host: status.data.host_app || msg("settings.theAppYouStartPbiAgentFrom"),
+            })}
           </p>
           <Button
             size="sm"
@@ -86,13 +88,13 @@ function DesktopAccessPanel() {
             disabled={checking}
             onClick={() => request.mutate()}
           >
-            Show macOS dialogs
+            {msg("settings.showMacOSDialogs")}
           </Button>
         </>
       ) : (
         <p className="flex items-center gap-2">
           <CheckIcon aria-hidden="true" className="size-4" />
-          Ready
+          {msg("settings.ready")}
         </p>
       )}
     </SettingsPanel>
@@ -106,6 +108,7 @@ function LimitsPanel({
   computer: ComputerConfig;
   onSave: (computer: ComputerConfig) => Promise<void>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const saved = computer.blocked_apps.join("\n");
   const [blocked, setBlocked] = useState(saved);
   const save = useMutation({ mutationFn: onSave });
@@ -115,15 +118,13 @@ function LimitsPanel({
   }, [saved]);
 
   return (
-    <SettingsPanel title="Limits" description="These apply to every profile and project">
+    <SettingsPanel title={msg("common.limits")} description={msg("settings.theseApplyToEveryProfileAndProject")}>
       <FieldGroup>
         <Field orientation="horizontal">
           <FieldContent>
-            <FieldLabel htmlFor="computer-full-screen">Full-screen control</FieldLabel>
+            <FieldLabel htmlFor="computer-full-screen">{msg("settings.fullScreenControl")}</FieldLabel>
             <FieldDescription>
-              Lets the agent use your real mouse and keyboard, and bring an app to the front for a
-              moment when a command needs that. When off, it only works on one app at a time in the
-              background.
+              {msg("settings.letsTheAgentUseYourRealMouse")}
             </FieldDescription>
           </FieldContent>
           <Switch
@@ -138,14 +139,13 @@ function LimitsPanel({
         <FieldSeparator />
         <Field>
           <div className="flex items-center gap-1">
-            <FieldLabel htmlFor="computer-blocked-apps">Blocked apps</FieldLabel>
-            <FieldHint label="Blocked apps">
-              The first two defaults are windows: this page, and Privacy &amp; Security in macOS
-              System Settings.
+            <FieldLabel htmlFor="computer-blocked-apps">{msg("settings.blockedApps")}</FieldLabel>
+            <FieldHint label={msg("settings.blockedApps")}>
+              {msg("settings.theFirstTwoDefaultsAreWindowsThis")}
             </FieldHint>
           </div>
           <FieldDescription>
-            One per line. The agent never sees or controls these.
+            {msg("settings.onePerLineTheAgentNeverSees")}
           </FieldDescription>
           <Textarea
             id="computer-blocked-apps"
@@ -174,7 +174,7 @@ function LimitsPanel({
             })
           }
         >
-          {save.isPending ? "Saving…" : "Save Changes"}
+          {save.isPending ? msg("common.saving") : msg("settings.saveChanges")}
         </Button>
       </div>
     </SettingsPanel>

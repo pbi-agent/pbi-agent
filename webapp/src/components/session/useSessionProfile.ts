@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { fetchConfigBootstrap, transcribeSttAudio } from "../../api";
@@ -11,13 +13,13 @@ import type { SessionRoute } from "./useSessionRoute";
 function localSttUnavailableReason(status: LocalSttStatus | undefined): string {
   switch (status?.state) {
     case undefined:
-      return "Checking the on-device speech model.";
+      return msg("session.checkingTheOnDeviceSpeechModel");
     case "downloading":
-      return `The on-device speech model is downloading (${localSttDownloadPercent(status)}%).`;
+      return msg("session.theOnDeviceSpeechModelIsDownloading", { value0: localSttDownloadPercent(status) });
     case "unsupported":
-      return "On-device speech-to-text is not available on this platform. Choose another provider in Settings.";
+      return msg("session.onDeviceSpeechToTextIsNot");
     default:
-      return "The on-device speech model is not installed. Open Speech-to-text in Settings to download it.";
+      return msg("session.theOnDeviceSpeechModelIsNot");
   }
 }
 
@@ -32,11 +34,12 @@ function useDictation(config: Awaited<ReturnType<typeof fetchConfigBootstrap>> |
   const localSttStatus = useLocalSttStatus(
     config?.stt_provider_id === LOCAL_STT_PROVIDER_ID,
   );
+  const { t: msg } = useTranslation("ui");
   const dictationAvailability = useMemo(() => {
     if (!config) {
       return {
         available: false,
-        reason: "Speech settings are still loading.",
+        reason: msg("session.speechSettingsAreStillLoading"),
       };
     }
 
@@ -44,7 +47,7 @@ function useDictation(config: Awaited<ReturnType<typeof fetchConfigBootstrap>> |
     if (!sttProviderId) {
       return {
         available: false,
-        reason: "Choose a speech-to-text provider in Settings to use dictation.",
+        reason: msg("session.chooseASpeechToTextProviderIn"),
       };
     }
 
@@ -62,21 +65,21 @@ function useDictation(config: Awaited<ReturnType<typeof fetchConfigBootstrap>> |
     if (!provider) {
       return {
         available: false,
-        reason: "The selected speech-to-text provider is unavailable. Choose a provider in Settings.",
+        reason: msg("session.theSelectedSpeechToTextProviderIs"),
       };
     }
 
     if (!provider.supports_stt) {
       return {
         available: false,
-        reason: `${provider.name} does not support speech-to-text. Choose another provider in Settings.`,
+        reason: msg("session.doesNotSupportSpeechToTextChoose", { value0: provider.name }),
       };
     }
 
     if (!providerHasCredentials(provider)) {
       return {
         available: false,
-        reason: `Add credentials for ${provider.name} in Settings to use dictation.`,
+        reason: msg("session.addCredentialsForInSettingsToUse", { value0: provider.name }),
       };
     }
 
@@ -84,7 +87,7 @@ function useDictation(config: Awaited<ReturnType<typeof fetchConfigBootstrap>> |
       available: true,
       reason: null,
     };
-  }, [config, localSttStatus]);
+  }, [config, localSttStatus, msg]);
   const handleTranscribeDictation = useCallback(async (file: File) => {
     const result = await transcribeSttAudio(file);
     return result.text;
@@ -159,7 +162,7 @@ export function useSessionProfile(
       }
       const nextConfigRevision = configQuery.data?.config_revision;
       if (!nextConfigRevision) {
-        throw new Error("Settings are not loaded yet.");
+        throw new Error(msg("session.settingsAreNotLoadedYet"));
       }
       await setActiveProfileMutation.mutateAsync({
         profileId: nextProfileId,

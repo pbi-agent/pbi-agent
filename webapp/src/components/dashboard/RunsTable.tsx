@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { decimal, locale, usd } from "@/i18n/format";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -34,25 +36,25 @@ const PAGE_SIZE = 25;
 function formatDuration(ms: number | null): string {
   if (ms == null) return "--";
   if (ms < 1_000) return `${Math.round(ms)}ms`;
-  return `${(ms / 1_000).toFixed(1)}s`;
+  return `${decimal((ms / 1_000), 1)}s`;
 }
 
-function formatCost(usd: number): string {
-  if (usd >= 100) return `$${usd.toFixed(0)}`;
-  if (usd >= 1) return `$${usd.toFixed(2)}`;
-  return `$${usd.toFixed(4)}`;
+function formatCost(value: number): string {
+  if (value >= 100) return usd(value, 0);
+  if (value >= 1) return usd(value, 2);
+  return usd(value, 4);
 }
 
 function formatNumber(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return n.toLocaleString();
+  if (n >= 1_000_000) return `${decimal((n / 1_000_000), 1)}M`;
+  if (n >= 1_000) return `${decimal((n / 1_000), 1)}K`;
+  return n.toLocaleString(locale());
 }
 
 function formatTimestamp(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString(locale(), {
       month: "short",
       day: "numeric",
       hour: "2-digit",
@@ -85,6 +87,7 @@ function RunSessionTitle({ title }: { title: string | null }) {
 }
 
 export function RunsTable({ startDate, endDate, scope, status, provider, model }: RunsTableProps) {
+  const { t: msg } = useTranslation("ui");
   const [page, setPage] = useState(0);
   const [sortBy, setSortBy] = useState<SortKey>("started_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -153,24 +156,24 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between">
-        <CardTitle>All Runs</CardTitle>
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{totalCount} total</span>
+        <CardTitle>{msg("dashboard.allRuns")}</CardTitle>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{totalCount} {msg("shared.total")}</span>
       </CardHeader>
 
       <CardContent>
         {runsQuery.isLoading ? (
-          <div role="status" aria-label="Loading runs" className="space-y-2">
+          <div role="status" aria-label={msg("dashboard.loadingRuns")} className="space-y-2">
             {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-8 w-full" />)}
           </div>
         ) : runsQuery.isError ? (
           <Alert variant="destructive">
             <AlertTriangleIcon />
-            <AlertDescription>Failed to load runs.</AlertDescription>
+            <AlertDescription>{msg("common.failedToLoadRuns")}</AlertDescription>
           </Alert>
         ) : runs.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyDescription>No runs match the current filters.</EmptyDescription>
+              <EmptyDescription>{msg("dashboard.noRunsMatchTheCurrentFilters")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -179,39 +182,39 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{msg("dashboard.status")}</TableHead>
                     <TableHead>Session</TableHead>
                     <TableHead className="hidden @5xl:table-cell">Agent</TableHead>
-                    <TableHead>Model</TableHead>
-                    <TableHead className="hidden @5xl:table-cell">Provider</TableHead>
+                    <TableHead>{msg("common.model")}</TableHead>
+                    <TableHead className="hidden @5xl:table-cell">{msg("common.provider")}</TableHead>
                     <TableHead>
                       <Button variant="ghost" size="sm" onClick={() => toggleSort("total_duration_ms")}>
-                      Duration {sortIndicator("total_duration_ms")}
+                      {msg("dashboard.duration")} {sortIndicator("total_duration_ms")}
                       </Button>
                     </TableHead>
                     <TableHead>
                       <Button variant="ghost" size="sm" onClick={() => toggleSort("input_tokens")}>
-                      In tokens {sortIndicator("input_tokens")}
+                      {msg("dashboard.inTokens")} {sortIndicator("input_tokens")}
                       </Button>
                     </TableHead>
                     <TableHead>
                       <Button variant="ghost" size="sm" onClick={() => toggleSort("output_tokens")}>
-                      Out tokens {sortIndicator("output_tokens")}
+                      {msg("dashboard.outTokens")} {sortIndicator("output_tokens")}
                       </Button>
                     </TableHead>
                     <TableHead>
                       <Button variant="ghost" size="sm" onClick={() => toggleSort("estimated_cost_usd")}>
-                      Cost {sortIndicator("estimated_cost_usd")}
+                      {msg("dashboard.cost")} {sortIndicator("estimated_cost_usd")}
                       </Button>
                     </TableHead>
                     <TableHead>
                       <Button variant="ghost" size="sm" onClick={() => toggleSort("error_count")}>
-                      Errors {sortIndicator("error_count")}
+                      {msg("common.errors")} {sortIndicator("error_count")}
                       </Button>
                     </TableHead>
                     <TableHead>
                       <Button variant="ghost" size="sm" onClick={() => toggleSort("started_at")}>
-                      Time {sortIndicator("started_at")}
+                      {msg("common.time")} {sortIndicator("started_at")}
                       </Button>
                     </TableHead>
                   </TableRow>
@@ -232,7 +235,7 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
-                          <button type="button" className="max-w-28 truncate text-left underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current" aria-label={`View run: ${run.session_title || run.run_session_id}`}>
+                          <button type="button" className="max-w-28 truncate text-left underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current" aria-label={msg("dashboard.viewRun", { value0: run.session_title || run.run_session_id })}>
                             <RunSessionTitle title={run.session_title} />
                           </button>
                           {run.can_open_session && run.session_id && (
@@ -241,14 +244,14 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
                                 <Button asChild variant="ghost" size="icon-xs">
                                   <Link
                                     to={`/sessions/${encodeURIComponent(run.session_id)}`}
-                                    aria-label={`Open session: ${run.session_title || run.session_id}`}
+                                    aria-label={msg("dashboard.openSession", { value0: run.session_title || run.session_id })}
                                     onClick={(event) => event.stopPropagation()}
                                   >
                                     <ArrowUpRightIcon aria-hidden="true" />
                                   </Link>
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>Open session</TooltipContent>
+                              <TooltipContent>{msg("common.openSession")}</TooltipContent>
                             </Tooltip>
                           )}
                         </div>
@@ -282,10 +285,10 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
                 disabled={page === 0}
                 onClick={() => setPage(page - 1)}
               >
-                Previous
+                {msg("common.previous")}
               </Button>
               <span className="text-sm text-muted-foreground">
-                Page {page + 1} of {totalPages}
+                {msg("dashboard.page")} {page + 1} {msg("common.of")} {totalPages}
               </span>
               <Button
                 variant="outline"
@@ -293,7 +296,7 @@ export function RunsTable({ startDate, endDate, scope, status, provider, model }
                 disabled={page >= totalPages - 1}
                 onClick={() => setPage(page + 1)}
               >
-                Next
+                {msg("common.next")}
               </Button>
             </div>
           </>

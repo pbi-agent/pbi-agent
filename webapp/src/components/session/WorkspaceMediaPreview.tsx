@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useContext, useState } from "react";
 import { workspaceMediaUrl } from "../../api";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -14,6 +15,7 @@ export function workspaceMediaKind(path: string): MediaKind | null {
 }
 
 export function WorkspaceMediaPreview({ path, kind }: { path: string; kind: MediaKind }) {
+  const { t: msg } = useTranslation("ui");
   const [failed, setFailed] = useState(false);
   const [actualSize, setActualSize] = useState(false);
   const src = workspaceMediaUrl(useContext(WorkspaceRootContext), path);
@@ -22,7 +24,7 @@ export function WorkspaceMediaPreview({ path, kind }: { path: string; kind: Medi
   if (failed) {
     return (
       <Alert>
-        <AlertDescription>Cannot preview this {kind}. The file may be unavailable or unsupported by your browser.</AlertDescription>
+        <AlertDescription>{msg("shared.mediaError", { kind: msg(`shared.${kind}`) })}</AlertDescription>
       </Alert>
     );
   }
@@ -39,7 +41,7 @@ export function WorkspaceMediaPreview({ path, kind }: { path: string; kind: Medi
           />
         </div>
         <Button size="sm" variant="outline" className="self-center" onClick={() => setActualSize(!actualSize)}>
-          {actualSize ? "Fit to panel" : "Actual size"}
+          {actualSize ? msg("session.fitToPanel") : msg("session.actualSize")}
         </Button>
       </div>
     );

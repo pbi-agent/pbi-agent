@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ChevronLeftIcon, ChevronRightIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { Button } from "../ui/button";
@@ -18,6 +19,7 @@ export function ImageLightbox({
   onIndexChange: (index: number) => void;
   onClose: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [zoom, updateZoom] = useState(1);
   const viewport = useRef<HTMLDivElement>(null);
   const imageButton = useRef<HTMLButtonElement>(null);
@@ -114,20 +116,20 @@ export function ImageLightbox({
           <span className="flex flex-wrap gap-x-4">
             {count > 1 && (
               <>
-                <span>Image {index + 1} of {count}</span>
-                <span>← → navigate</span>
+                <span>Image {index + 1} {msg("common.of")} {count}</span>
+                <span>{msg("session.navigate")}</span>
               </>
             )}
-            <span>+/− zoom</span>
-            <span>0 fit</span>
-            {zoom > 1 && <><span>Drag to move</span><span>Right-click to zoom out</span></>}
+            <span>{msg("session.zoom")}</span>
+            <span>{msg("session.n0Fit")}</span>
+            {zoom > 1 && <><span>{msg("session.dragToMove")}</span><span>{msg("session.rightClickToZoomOut")}</span></>}
           </span>
         </DialogDescription>
         <div ref={viewport} className="min-h-0 flex-1 overflow-auto overscroll-contain">
           <button
             ref={imageButton}
             type="button"
-            aria-label={zoom === 1 ? "Enlarge image" : "Fit image"}
+            aria-label={zoom === 1 ? msg("session.enlargeImage") : msg("session.fitImage")}
             className="block size-(--image-zoom) cursor-zoom-in data-[zoomed=true]:cursor-grab data-[zoomed=true]:active:cursor-grabbing"
             data-zoomed={zoom > 1}
             style={{ "--image-zoom": `${zoom * 100}%` } as CSSProperties}
@@ -142,21 +144,21 @@ export function ImageLightbox({
         </div>
         <div className="flex items-center justify-center gap-1">
           {count > 1 && (
-            <Button type="button" variant="secondary" size="icon" aria-label="Previous image" onClick={() => go(-1)}>
+            <Button type="button" variant="secondary" size="icon" aria-label={msg("session.previousImage")} onClick={() => go(-1)}>
               <ChevronLeftIcon />
             </Button>
           )}
-          <Button ref={zoomOut} type="button" variant="ghost" size="icon" aria-label="Zoom out" disabled={zoom === 1} onClick={() => changeZoom(-0.5)}>
+          <Button ref={zoomOut} type="button" variant="ghost" size="icon" aria-label={msg("session.zoomOut")} disabled={zoom === 1} onClick={() => changeZoom(-0.5)}>
             <ZoomOutIcon />
           </Button>
-          <Button type="button" variant="ghost" className="w-16" aria-label="Reset zoom" onClick={() => setZoom(1)}>
+          <Button type="button" variant="ghost" className="w-16" aria-label={msg("session.resetZoom")} onClick={() => setZoom(1)}>
             {zoom * 100}%
           </Button>
-          <Button ref={zoomIn} type="button" variant="ghost" size="icon" aria-label="Zoom in" disabled={zoom === MAX_ZOOM} onClick={() => changeZoom(0.5)}>
+          <Button ref={zoomIn} type="button" variant="ghost" size="icon" aria-label={msg("session.zoomIn")} disabled={zoom === MAX_ZOOM} onClick={() => changeZoom(0.5)}>
             <ZoomInIcon />
           </Button>
           {count > 1 && (
-            <Button type="button" variant="secondary" size="icon" aria-label="Next image" onClick={() => go(1)}>
+            <Button type="button" variant="secondary" size="icon" aria-label={msg("session.nextImage")} onClick={() => go(1)}>
               <ChevronRightIcon />
             </Button>
           )}

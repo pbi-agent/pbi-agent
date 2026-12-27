@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useWorkspaceNavigate } from "../../hooks/useWorkspaceNavigate";
@@ -57,7 +58,7 @@ export function useSessionMutations({
     mutationFn: (response: UserQuestionAnswer[] | FormResponse) => {
       const sessionId = routeSessionId ?? sessionState?.sessionId;
       if (!sessionId || !sessionState?.pendingUserQuestions) {
-        throw new Error("No pending assistant questions.");
+        throw new Error(msg("session.noPendingAssistantQuestions"));
       }
       const payload = {
         prompt_id: sessionState.pendingUserQuestions.prompt_id,
@@ -76,7 +77,7 @@ export function useSessionMutations({
   const interruptMutation = useMutation({
     mutationFn: () => {
       const sessionId = routeSessionId ?? sessionState?.sessionId;
-      if (!sessionId) throw new Error("No session available.");
+      if (!sessionId) throw new Error(msg("session.noSessionAvailable"));
       return interruptSession(sessionId);
     },
     onSuccess: (session) => {
@@ -89,7 +90,7 @@ export function useSessionMutations({
   const interruptShellToolMutation = useMutation({
     mutationFn: (callId: string) => {
       const sessionId = routeSessionId ?? sessionState?.sessionId;
-      if (!sessionId) throw new Error("No session available.");
+      if (!sessionId) throw new Error(msg("session.noSessionAvailable"));
       return interruptSessionToolCall(
         sessionId,
         callId,
@@ -109,7 +110,7 @@ export function useSessionMutations({
   const sendQueuedFollowUpMutation = useMutation({
     mutationFn: (followUpId: string) => {
       const sessionId = routeSessionId ?? sessionState?.sessionId;
-      if (!sessionId) throw new Error("No session available.");
+      if (!sessionId) throw new Error(msg("session.noSessionAvailable"));
       return sendQueuedFollowUp(sessionId, followUpId);
     },
     onSuccess: (session) => {
@@ -125,7 +126,7 @@ export function useSessionMutations({
   const cancelQueuedFollowUpMutation = useMutation({
     mutationFn: (followUpId: string) => {
       const sessionId = routeSessionId ?? sessionState?.sessionId;
-      if (!sessionId) throw new Error("No session available.");
+      if (!sessionId) throw new Error(msg("session.noSessionAvailable"));
       return cancelQueuedFollowUp(sessionId, followUpId);
     },
     onSuccess: (session) => {
@@ -140,7 +141,7 @@ export function useSessionMutations({
   const killBackgroundTaskMutation = useMutation({
     mutationFn: (taskId: string) => {
       const sessionId = routeSessionId ?? sessionState?.sessionId;
-      if (!sessionId) throw new Error("No session available.");
+      if (!sessionId) throw new Error(msg("session.noSessionAvailable"));
       return killBackgroundTask(sessionId, taskId);
     },
     onSuccess: (session) => {
@@ -159,7 +160,7 @@ export function useSessionMutations({
       profileId: string | null;
     }) => {
       if (sessionId) return setSessionProfile(sessionId, profileId);
-      throw new Error("No session available.");
+      throw new Error(msg("session.noSessionAvailable"));
     },
     onSuccess: (session) => {
       const targetKey = session.session_id

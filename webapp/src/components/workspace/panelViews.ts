@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import {
   FileDiffIcon, FolderTreeIcon, LayersIcon, ListChecksIcon, SquareTerminalIcon, type LucideIcon,
 } from "lucide-react";
@@ -8,10 +9,10 @@ type PanelViewInfo = { label: string; hint: string; icon: LucideIcon; key: strin
 
 /** Views of the workspace panel, in the order of their tabs. Each opens with Alt+Shift and its key. */
 export const PANEL_VIEWS: Record<PanelView, PanelViewInfo> = {
-  files: { label: "Files", hint: "Workspace files", icon: FolderTreeIcon, key: "E" },
-  changes: { label: "Changes", hint: "Changed files and commits", icon: FileDiffIcon, key: "C" },
-  todo: { label: "Todo", hint: "Todo", icon: ListChecksIcon, key: "T" },
-  tasks: { label: "Tasks", hint: "Background tasks", icon: LayersIcon, key: "B" },
+  files: { get label() { return msg("workspace.files"); }, get hint() { return msg("workspace.workspaceFiles"); }, icon: FolderTreeIcon, key: "E" },
+  changes: { get label() { return msg("workspace.changes"); }, get hint() { return msg("workspace.changedFilesAndCommits"); }, icon: FileDiffIcon, key: "C" },
+  todo: { get label() { return msg("workspace.todo"); }, get hint() { return msg("workspace.todo"); }, icon: ListChecksIcon, key: "T" },
+  tasks: { get label() { return msg("common.tasks"); }, get hint() { return msg("workspace.backgroundTasks"); }, icon: LayersIcon, key: "B" },
   terminal: { label: "Terminal", hint: "Terminal", icon: SquareTerminalIcon, key: "S" },
 };
 

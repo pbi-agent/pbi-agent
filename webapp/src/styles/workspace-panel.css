@@ -268,31 +268,6 @@
   box-shadow: 0 1px 0 var(--border);
 }
 
-/* Buttons that fold away sideways, leaving their room to their neighbors. */
-[data-slot="status-fold"] {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: 0fr;
-  opacity: 0;
-}
-
-[data-slot="status-fold"] > * {
-  overflow: hidden;
-}
-
-[data-slot="status-fold"][data-shown] {
-  grid-template-columns: 1fr;
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-slot="status-fold"] {
-    transition:
-      grid-template-columns 300ms cubic-bezier(0.3, 0, 0.1, 1),
-      opacity 200ms ease-out;
-  }
-}
-
 /* The keys of a page work while it has the focus, which its frame shows. */
 [data-slot="panel-well"]:has([data-long-scroller]:focus-visible) {
   border-color: color-mix(in oklab, var(--ring) 55%, var(--border));

@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { toast } from "sonner";
 import { useSettingsDialog } from "../../hooks/useSettingsDialog";
 import type { WebEventOf } from "../../types";
@@ -5,9 +6,9 @@ import type { WebEventOf } from "../../types";
 type MemoryChangedEvent = WebEventOf<"memory_changed">;
 
 const TITLES: Record<MemoryChangedEvent["payload"]["action"], string> = {
-  add: "Memory added",
-  update: "Memory updated",
-  delete: "Memory deleted",
+  get add() { return msg("other.memoryAdded"); },
+  get update() { return msg("other.memoryUpdated"); },
+  get delete() { return msg("other.memoryDeleted"); },
 };
 
 export function showMemoryToast({ payload }: MemoryChangedEvent): void {
@@ -15,7 +16,7 @@ export function showMemoryToast({ payload }: MemoryChangedEvent): void {
     duration: 8000,
     description: <span className="line-clamp-3 wrap-anywhere">{payload.content}</span>,
     action: {
-      label: "Open memory",
+      label: msg("other.openMemory"),
       onClick: () => useSettingsDialog.getState().openMemory(),
     },
   });

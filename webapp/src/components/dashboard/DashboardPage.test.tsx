@@ -1,3 +1,4 @@
+import { inFrench } from "../../test/language";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
@@ -77,6 +78,18 @@ describe("Token usage dashboard", () => {
           ],
         }),
     );
+  });
+
+  it("translates the mounted chart and keeps the selected filter in the URL", async () => {
+    renderWithProviders(<><DashboardPage /><Search /></>, { route: "/dashboard?model=alpha" });
+    const total = await screen.findByText("Total tokens");
+    await inFrench(() => {
+      expect(total).toHaveTextContent("Total des jetons");
+      expect(screen.getByRole("button", { name: "90 j" })).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Filtre\u00a0: Modèle" })).toHaveTextContent("alpha");
+      expect(screen.getByTestId("search")).toHaveTextContent("model=alpha");
+    });
+    expect(total).toHaveTextContent("Total tokens");
   });
 
   it("includes idle days in the cumulative chart without double-counting cached tokens", async () => {

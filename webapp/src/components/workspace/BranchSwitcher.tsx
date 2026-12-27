@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, CloudIcon, GitBranchIcon, GitCommitHorizontalIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
@@ -16,29 +18,30 @@ import { PickList, PickText } from "./PickList";
 import { branchChoices, branchName, nameFromTitle, type BranchChoice } from "./branchChoices";
 import { BRANCHES_KEY, useBranchSwitcher, type SwitcherPlace } from "./switcherPlace";
 import { splitPath } from "./fileTree";
-import { plural } from "./labels";
 import { BRANCHES, useGitWork } from "./useGitWork";
 
 type Workspace = Pick<ReturnType<typeof useSessionWorkspace>, "workspaceQueryKey" | "tree">;
 
 /** Commits on their way in either direction. */
 function Distance({ ahead, behind }: { ahead: number; behind: number }) {
+  const { t: msg } = useTranslation("ui");
   if (!ahead && !behind) return null;
   return (
     <span className="ml-1 flex shrink-0 gap-2 text-muted-foreground tabular-nums">
-      {ahead ? <span title={`${plural(ahead, "commit")} only here`}><span className="mr-1">{"\u2191"}</span>{ahead}</span> : null}
-      {behind ? <span title={plural(behind, "new commit")}><span className="mr-1">{"\u2193"}</span>{behind}</span> : null}
+      {ahead ? <span title={msg("workspace.onlyHere", { value0: countLabel(ahead, "commit") })}><span className="mr-1">{"\u2191"}</span>{ahead}</span> : null}
+      {behind ? <span title={countLabel(behind, "newCommit")}><span className="mr-1">{"\u2193"}</span>{behind}</span> : null}
     </span>
   );
 }
 
 function BranchText({ branch }: { branch: GitBranch }) {
-  const detail = branch.session_id ? "Open in another session" : branch.in_project ? "Open in the project folder" : branch.folder ? `Open in ${branch.folder}` : `${branch.title}, ${timeAgo(branch.date)}`;
+  const { t: msg } = useTranslation("ui");
+  const detail = branch.session_id ? msg("workspace.openInAnotherSession") : branch.in_project ? msg("workspace.openInTheProjectFolder") : branch.folder ? msg("workspace.openIn", { value0: branch.folder }) : `${branch.title}, ${timeAgo(branch.date)}`;
   return (
     <>
       <PickText title={branch.name} detail={detail} />
       <span className="flex shrink-0 items-center gap-2 text-xs">
-        {branch.waiting ? <span className="text-(--color-warning)">files waiting</span> : null}
+        {branch.waiting ? <span className="text-(--color-warning)">{msg("workspace.filesWaiting")}</span> : null}
         {branch.remote ? <span className="text-muted-foreground">{branch.remote}</span> : null}
         <Distance ahead={branch.ahead} behind={branch.behind} />
       </span>
@@ -47,13 +50,14 @@ function BranchText({ branch }: { branch: GitBranch }) {
 }
 
 function ChoiceText({ choice }: { choice: BranchChoice }) {
+  const { t: msg } = useTranslation("ui");
   const Icon = choice.kind !== "go" ? PlusIcon : choice.branch.current ? CheckIcon : choice.branch.remote ? CloudIcon : GitBranchIcon;
   return (
     <>
       <Icon aria-hidden="true" className={cn(choice.kind === "go" && !choice.branch.current && "text-muted-foreground")} />
       {choice.kind === "go"
         ? <BranchText branch={choice.branch} />
-        : <PickText title={`Create ${choice.name}`} detail={choice.kind === "move" ? "Takes your commits with it" : `From ${choice.from}`} />}
+        : <PickText title={msg("workspace.create", { value0: choice.name })} detail={choice.kind === "move" ? msg("workspace.takesYourCommitsWithIt") : msg("workspace.from", { value0: choice.from })} />}
     </>
   );
 }
@@ -67,18 +71,19 @@ function LeaveFiles({ files, branch, target, disabled, onLeave, onStay }: {
   onLeave: () => void;
   onStay: () => void;
 }) {
-  const what = files.length === 1 ? splitPath(files[0]).name : plural(files.length, "changed file");
+  const { t: msg } = useTranslation("ui");
+  const what = files.length === 1 ? splitPath(files[0]).name : countLabel(files.length, "changedFile");
   return (
     <div className="flex flex-col gap-2 p-1">
       <div>
-        <p className="font-medium">{what} {files.length === 1 ? "is" : "are"} different on {target}</p>
-        <p className="text-xs text-muted-foreground">Your changes cannot come along.</p>
+        <p className="font-medium">{what} {countLabel(files.length, "different")} {target}</p>
+        <p className="text-xs text-muted-foreground">{msg("workspace.yourChangesCannotComeAlong")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" autoFocus disabled={disabled} onClick={onLeave}>Leave my files here</Button>
-        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={onStay}>Stay</Button>
+        <Button type="button" size="sm" autoFocus disabled={disabled} onClick={onLeave}>{msg("workspace.leaveMyFilesHere")}</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={onStay}>{msg("workspace.stay")}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">All your changed files then wait on {branch ?? "this branch"} until you come back.</p>
+      <p className="text-xs text-muted-foreground">{msg("workspace.allYourChangedFilesThenWaitOn")} {branch ?? msg("workspace.thisBranch")} {msg("workspace.untilYouComeBack")}</p>
     </div>
   );
 }
@@ -96,6 +101,7 @@ function BranchList({ workspace, history, moving, onDone }: {
   moving: boolean;
   onDone: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { workspaceQueryKey, tree } = workspace;
   const current = tree?.git_branch ?? null;
   const { run, running } = useGitWork(workspace, false);
@@ -161,8 +167,8 @@ function BranchList({ workspace, history, moving, onDone }: {
   return (
     <>
       <PickList
-        label={moving ? "Name of the new branch" : "Find or create a branch"}
-        listLabel="Branches"
+        label={moving ? msg("workspace.nameOfTheNewBranch") : msg("workspace.findOrCreateABranch")}
+        listLabel={msg("common.branches")}
         query={query}
         onQuery={setQuery}
         items={choices}
@@ -180,8 +186,8 @@ function BranchList({ workspace, history, moving, onDone }: {
       ) : null}
       {merged && !query && !moving ? (
         <div className="-mx-2.5 flex items-center justify-between gap-2 border-t px-2.5 pt-2 text-xs text-muted-foreground">
-          <span>{merged === 1 ? "1 branch is" : `${merged} branches are`} already in {listed.main}</span>
-          <Button type="button" size="xs" variant="ghost" disabled={running} onClick={() => void act(() => deleteMergedBranches(workspaceQueryKey))}>Delete</Button>
+          <span>{countLabel(merged, "branch")} {msg("workspace.alreadyIn")} {listed.main}</span>
+          <Button type="button" size="xs" variant="ghost" disabled={running} onClick={() => void act(() => deleteMergedBranches(workspaceQueryKey))}>{msg("common.delete")}</Button>
         </div>
       ) : null}
     </>
@@ -190,22 +196,23 @@ function BranchList({ workspace, history, moving, onDone }: {
 
 /** Name of the branch. It opens the way to all others. */
 export function BranchSwitcher({ workspace, place }: { workspace: Workspace; place: SwitcherPlace }) {
+  const { t: msg } = useTranslation("ui");
   const { tree } = workspace;
   const { place: openPlace, moving, open, close } = useBranchSwitcher();
   const { history } = useGitWork(workspace, false);
   const branch = tree?.git_branch;
   if (!tree?.git_repository) return null;
   if (!branch && !tree.git_detached_head) return null;
-  const name = branch ?? "No branch";
-  const where = branch ?? `No branch, at ${tree.git_detached_head?.slice(0, 7)}`;
+  const name = branch ?? msg("workspace.noBranch");
+  const where = branch ?? msg("workspace.noBranchAt", { value0: tree.git_detached_head?.slice(0, 7) });
   const Icon = branch ? GitBranchIcon : GitCommitHorizontalIcon;
   return (
     <Popover open={openPlace === place} onOpenChange={(next) => (next ? open(place) : close())}>
       <PopoverTrigger asChild>
         <StatusLineItem
-          aria-label={branch ? `Branch ${name}` : name}
+          aria-label={branch ? msg("workspace.branch", { value0: name }) : name}
           aria-keyshortcuts={BRANCHES_KEY.keys}
-          title={`${where}\nBranches (${BRANCHES_KEY.hint})`}
+          title={msg("workspace.branches", { value0: where, value1: BRANCHES_KEY.hint })}
           className="max-w-full shrink"
         >
           <Icon aria-hidden="true" />
@@ -217,7 +224,7 @@ export function BranchSwitcher({ workspace, place }: { workspace: Workspace; pla
         side="top"
         align="start"
         collisionPadding={12}
-        aria-label="Branches"
+        aria-label={msg("common.branches")}
         className="w-104 max-w-(--radix-popover-content-available-width)"
       >
         <BranchList key={String(moving)} workspace={workspace} history={history} moving={moving} onDone={close} />

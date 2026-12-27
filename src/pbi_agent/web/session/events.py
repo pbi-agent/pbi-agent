@@ -329,12 +329,23 @@ class EventsMixin:
                 live_session.event_stream.discard(event)
                 raise
             live_session.event_stream.deliver(event)
+            if event_type == "user_questions_requested":
+                # Other tabs don't subscribe to this session. Keep form contents private.
+                self._app_stream.publish(
+                    "turn_activity",
+                    {
+                        "live_session_id": live_session.live_session_id,
+                        "session_id": live_session.bound_session_id,
+                        "activity": "input",
+                        "prompt_id": payload["prompt_id"],
+                    },
+                )
             if live_session.kind == "session" and not payload.get("sub_agent_id"):
                 if event_type == "processing_state" and payload.get("active"):
                     self._set_turn_in_progress(live_session, True)
                 elif event_type == "session_state" and payload.get("state") == "ended":
                     # Finalization closes background tasks before ending the worker.
-                    self._set_turn_in_progress(live_session, False)
+                    self._set_turn_in_progress(live_session, False, terminated=True)
                 elif event_type == "input_state" and not any(
                     item.auto_wake and not item.failed
                     for item in live_session.queued_follow_ups
@@ -366,7 +377,7 @@ class EventsMixin:
         self._set_turn_in_progress(live_session, False)
 
     def _set_turn_in_progress(
-        self, live_session: LiveSessionState, active: bool
+        self, live_session: LiveSessionState, active: bool, *, terminated: bool = False
     ) -> None:
         if live_session.turn_in_progress == active:
             return
@@ -377,6 +388,7 @@ class EventsMixin:
                 "live_session_id": live_session.live_session_id,
                 "session_id": live_session.bound_session_id,
                 "activity": "running" if active else "completed",
+                **({"terminated": True} if terminated else {}),
             },
         )
 

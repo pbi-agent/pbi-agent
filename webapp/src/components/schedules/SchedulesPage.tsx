@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { folderName } from "@/lib/folderName";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon, PlusIcon } from "lucide-react";
@@ -18,6 +20,7 @@ import { dayAndTime, describeCron } from "./scheduleTimes";
 import { useMarkFailuresSeen, useScheduleActions, useScheduleList, useSchedules } from "./useSchedules";
 
 function ScheduleRow({ schedule, selected, onToggle }: { schedule: Schedule; selected: boolean; onToggle: () => void }) {
+  const { t: msg } = useTranslation("ui");
   const run = schedule.active_run ?? schedule.last_run;
   return (
     <li
@@ -30,9 +33,9 @@ function ScheduleRow({ schedule, selected, onToggle }: { schedule: Schedule; sel
         className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
       >
         <span className={cn("truncate text-sm font-medium", !schedule.enabled && "text-muted-foreground")}>{schedule.name}</span>
-        <span dir="rtl" className="truncate text-left text-xs text-muted-foreground" title={schedule.workspace_path}><bdi dir="ltr">{schedule.workspace_path}</bdi></span>
+        <span dir="rtl" className="truncate text-left text-xs text-muted-foreground" title={schedule.workspace_path}><bdi dir="ltr">{folderName(schedule.workspace_path)}</bdi></span>
         <span className="truncate text-xs text-muted-foreground">
-          {schedule.enabled ? describeCron(schedule.cron) : "Switched off"}
+          {schedule.enabled ? describeCron(schedule.cron) : msg("schedules.switchedOff")}
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           {run ? (
@@ -40,20 +43,21 @@ function ScheduleRow({ schedule, selected, onToggle }: { schedule: Schedule; sel
               <RunStatusIcon status={run.status} className="size-3.5" />
               <span className="truncate">{`${statusLabel(run.status)} · ${dayAndTime(run.started_at ?? run.created_at)}`}</span>
             </>
-          ) : "No runs yet"}
+          ) : msg("schedules.noRunsYet")}
         </span>
       </Link>
-      <Switch size="sm" className="z-10" checked={schedule.enabled} onCheckedChange={onToggle} aria-label={`Run ${schedule.name} on schedule`} />
+      <Switch size="sm" className="z-10" checked={schedule.enabled} onCheckedChange={onToggle} aria-label={msg("schedules.runOnSchedule", { value0: schedule.name })} />
     </li>
   );
 }
 
 function ScheduleList({ schedules, selectedId }: { schedules: Schedule[]; selectedId?: string }) {
+  const { t: msg } = useTranslation("ui");
   const { toggle } = useScheduleActions();
   return (
     <>
       {toggle.error ? <Alert variant="destructive" className="mb-2"><AlertDescription>{toggle.error.message}</AlertDescription></Alert> : null}
-      <ul className="flex flex-col gap-px" aria-label="Scheduled tasks">
+      <ul className="flex flex-col gap-px" aria-label={msg("schedules.scheduledTasks")}>
         {schedules.map((schedule) => (
           <ScheduleRow
             key={schedule.schedule_id}
@@ -68,20 +72,22 @@ function ScheduleList({ schedules, selectedId }: { schedules: Schedule[]; select
 }
 
 function NoSchedules({ onCreate }: { onCreate: () => void }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div className="flex flex-1 items-center justify-center p-6">
       <EmptyState
-        title="No scheduled tasks yet"
-        description="Choose a workspace and schedule a prompt, such as a check every morning. Results appear here."
-        action={<Button type="button" onClick={onCreate}><PlusIcon data-icon="inline-start" />New task</Button>}
+        title={msg("schedules.noScheduledTasksYet")}
+        description={msg("schedules.chooseAWorkspaceAndScheduleAPrompt")}
+        action={<Button type="button" onClick={onCreate}><PlusIcon data-icon="inline-start" />{msg("common.newTask")}</Button>}
       />
     </div>
   );
 }
 
 function LoadingSchedules() {
+  const { t: msg } = useTranslation("ui");
   return (
-    <div role="status" aria-label="Loading scheduled tasks" className="flex flex-col gap-2 p-3">
+    <div role="status" aria-label={msg("schedules.loadingScheduledTasks")} className="flex flex-col gap-2 p-3">
       {[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full max-w-80" />)}
     </div>
   );
@@ -95,6 +101,7 @@ function ScheduleColumns({ schedules, scheduleId, timeZone, profiles, onEdit }: 
   profiles: ModelProfileView[];
   onEdit: (schedule: Schedule) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const selected = scheduleId ? schedules.find((item) => item.schedule_id === scheduleId) : schedules[0];
   return (
     <div className="flex min-h-0 flex-1">
@@ -113,8 +120,8 @@ function ScheduleColumns({ schedules, scheduleId, timeZone, profiles, onEdit }: 
         ) : (
           <div className="flex h-full items-center justify-center p-6">
             <EmptyState
-              title="This task does not exist any more"
-              action={<Button asChild variant="outline"><Link to="/schedules">All scheduled tasks</Link></Button>}
+              title={msg("schedules.thisTaskDoesNotExistAnyMore")}
+              action={<Button asChild variant="outline"><Link to="/schedules">{msg("schedules.allScheduledTasks")}</Link></Button>}
             />
           </div>
         )}
@@ -132,6 +139,7 @@ function useProfiles(): ModelProfileView[] {
 
 /** Prompts that run by themselves across workspaces, and everything they did. */
 export function SchedulesPage() {
+  const { t: msg } = useTranslation("ui");
   const navigate = useNavigate();
   const { scheduleId } = useParams<{ scheduleId?: string }>();
   const { data, error } = useSchedules();
@@ -152,11 +160,11 @@ export function SchedulesPage() {
 
   return (
     <section className="@container/schedules flex min-h-0 min-w-0 flex-1 flex-col">
-      <PageHeader title="Scheduled">
+      <PageHeader title={msg("schedules.scheduled")}>
         {schedules.length > 0 ? (
-          <Button type="button" variant="ghost" size="sm" onClick={createNew}>
+          <Button type="button" variant="ghost" size="sm" title={msg("common.newTask")} onClick={createNew}>
             <PlusIcon data-icon="inline-start" />
-            New task
+            <span className="max-sm:sr-only">{msg("common.newTask")}</span>
           </Button>
         ) : null}
       </PageHeader>

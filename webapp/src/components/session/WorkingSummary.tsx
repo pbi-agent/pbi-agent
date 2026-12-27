@@ -1,3 +1,4 @@
+import { usd } from "@/i18n/format";
 import { useState, type CSSProperties } from "react";
 
 export type CountSummaryItem = {
@@ -46,15 +47,15 @@ export function formatCostUsd(cost: number | null | undefined): string | null {
     return null;
   }
   if (cost < 0.01) {
-    return "<$0.01";
+    return `<${usd(0.01, 2)}`;
   }
   if (cost < 1) {
-    return `$${cost.toFixed(3)}`;
+    return usd(cost, 3);
   }
   if (cost < 100) {
-    return `$${cost.toFixed(2)}`;
+    return usd(cost, 2);
   }
-  return `$${Math.round(cost).toLocaleString("en-US")}`;
+  return usd(cost, 0);
 }
 
 export function workingSummaryText(

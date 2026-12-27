@@ -4,7 +4,6 @@ import { writeCommitMessage } from "../../api";
 import type { CommitText, WorkspaceFileChange } from "../../types";
 import { branchName, nameFromTitle } from "./branchChoices";
 import { splitPath } from "./fileTree";
-import { plural } from "./labels";
 
 /** Leaving out several files in a row asks for one message, not for one each. */
 const SETTLE_MS = 600;
@@ -23,7 +22,7 @@ function useSettled(value: string): boolean {
 function plainMessage(files: WorkspaceFileChange[], sessionTitle: string | null): string {
   const title = sessionTitle?.replace(/\s+/g, " ").trim();
   if (title) return title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1).trimEnd()}\u2026` : title;
-  return `Update ${files.length === 1 ? splitPath(files[0].path).name : plural(files.length, "file")}`;
+  return `Update ${files.length === 1 ? splitPath(files[0].path).name : `${files.length.toLocaleString("en-US")} files`}`;
 }
 
 type Attempt = {

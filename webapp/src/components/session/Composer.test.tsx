@@ -1726,6 +1726,33 @@ describe("Composer", () => {
     expect(screen.getByRole("button", { name: "Send now" })).toBeDisabled();
   });
 
+  const backgroundResult = {
+    id: "result-1",
+    kind: "background_result" as const,
+    delivery: "checkpoint" as const,
+    text: "command: build",
+    file_paths: [],
+    image_attachments: [],
+    image_count: 0,
+    created_at: "2026-06-29T00:00:00Z",
+    failed: false,
+  };
+
+  it("hides the queue when only background results are pending", () => {
+    renderComposer({ queuedFollowUps: [backgroundResult] });
+    expect(screen.queryByLabelText(/Queued follow-up/)).not.toBeInTheDocument();
+  });
+
+  it("counts and displays only user follow-ups in a mixed queue", () => {
+    renderComposer({ queuedFollowUps: [
+      backgroundResult,
+      { ...backgroundResult, id: "user-1", kind: "user", text: "my message" },
+    ] });
+    const queue = screen.getByLabelText("Queued follow-up");
+    expect(queue).toHaveTextContent("my message");
+    expect(queue).not.toHaveTextContent("command: build");
+  });
+
   it("renders multiple queued follow-ups and still accepts another draft", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
@@ -2203,6 +2230,24 @@ describe("Composer", () => {
     expect(screen.queryByRole("listbox", { name: "Skill suggestions" })).not.toBeInTheDocument();
     expect(searchSkillMentions).toHaveBeenCalledWith("", 200);
     expect(searchSkillMentions).toHaveBeenCalledTimes(1);
+  });
+
+  it("submits the only highlighted slash command after pointer and keyboard navigation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchSlashCommands).mockResolvedValue([
+      { name: "/plan", description: "Plan", kind: "local_command" },
+      { name: "/review", description: "Review", kind: "command" },
+    ]);
+    const { onSubmit } = renderComposer();
+    await user.type(screen.getByRole("textbox", { name: "Message" }), "/");
+    const [first, second] = await screen.findAllByRole("option");
+    await user.hover(second);
+    expect(screen.getByRole("option", { selected: true })).toBe(second);
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("option", { selected: true })).toBe(first);
+    fireEvent.mouseMove(second);
+    await user.keyboard("{Enter}");
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ text: "/review" }));
   });
 
   it("renders slash command descriptions inline in parentheses", async () => {

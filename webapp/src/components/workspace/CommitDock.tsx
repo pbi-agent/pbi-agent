@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
+import { msg } from "@/i18n";
 import { DownloadIcon, EllipsisIcon, ExternalLinkIcon, FolderInputIcon, GitBranchIcon, GitPullRequestIcon, HistoryIcon, SparklesIcon, SquareSlashIcon, Undo2Icon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -15,9 +18,8 @@ import { PanelAction } from "./PanelParts";
 import { RequestDock } from "./RequestDock";
 import { isInWorkspacePanel } from "./claimFocus";
 import { COMMIT_KEY, PUSH_KEY } from "./commitKeys";
-import { plural } from "./labels";
 import { commandLabel, nextStep, requestTask, type NextStep, type StepSource } from "./nextStep";
-import type { CommitProblem } from "./useCommitActions";
+import type { CommitProblem, ResultPage } from "./useCommitActions";
 import type { CommitDraft } from "./useCommitDraft";
 
 const LONG_TITLE = 72;
@@ -31,24 +33,26 @@ type DockProps = StepSource & {
 
 /** The first commit of work that is on no branch yet names the branch. */
 function BranchField({ draft, disabled }: { draft: CommitDraft; disabled: boolean }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <InputGroup>
       <InputGroupAddon><GitBranchIcon aria-hidden="true" /></InputGroupAddon>
       <InputGroupInput
-        aria-label="New branch"
-        placeholder="Stay without a branch"
+        aria-label={msg("workspace.newBranch")}
+        placeholder={msg("workspace.stayWithoutABranch")}
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
         value={draft.typedBranch ?? draft.branch}
         onChange={(event) => draft.typeBranch(event.target.value)}
       />
-      {draft.branch ? <InputGroupAddon align="inline-end"><span className="text-xs font-normal">new branch</span></InputGroupAddon> : null}
+      {draft.branch ? <InputGroupAddon align="inline-end"><span className="text-xs font-normal">{msg("workspace.newBranchInline")}</span></InputGroupAddon> : null}
     </InputGroup>
   );
 }
 
 function MessageField({ draft, disabled }: { draft: CommitDraft; disabled: boolean }) {
+  const { t: msg } = useTranslation("ui");
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const field = ref.current;
@@ -60,9 +64,9 @@ function MessageField({ draft, disabled }: { draft: CommitDraft; disabled: boole
     <InputGroup>
       <InputGroupTextarea
         ref={ref}
-        aria-label="Commit message"
+        aria-label={msg("workspace.commitMessage")}
         className="max-h-48 min-h-9"
-        placeholder="What does this commit do?"
+        placeholder={msg("workspace.whatDoesThisCommitDo")}
         spellCheck={false}
         disabled={disabled}
         value={draft.message}
@@ -70,16 +74,16 @@ function MessageField({ draft, disabled }: { draft: CommitDraft; disabled: boole
       />
       <InputGroupAddon align="block-end" className="min-h-8">
         {draft.writing ? (
-          <span role="status" className="flex items-center gap-2 text-xs font-normal"><PulseGrid />Writing a message</span>
+          <span role="status" className="flex items-center gap-2 text-xs font-normal"><PulseGrid />{msg("workspace.writingAMessage")}</span>
         ) : title.length > LONG_TITLE ? (
-          <span className="text-xs font-normal text-(--color-warning)">{title.length} characters in the first line</span>
+          <span className="text-xs font-normal text-(--color-warning)">{title.length} {msg("workspace.charactersInTheFirstLine")}</span>
         ) : draft.writeError ? (
-          <span className="truncate text-xs font-normal" title={draft.writeError}>No message could be written</span>
+          <span className="truncate text-xs font-normal" title={draft.writeError}>{msg("workspace.noMessageCouldBeWritten")}</span>
         ) : null}
         {draft.canWrite && !draft.writing ? (
           <InputGroupButton className="ml-auto" size="xs" disabled={disabled} onClick={() => draft.rewrite()}>
             <SparklesIcon aria-hidden="true" />
-            {draft.typed ? "Write it for me" : "Write another"}
+            {draft.typed ? msg("workspace.writeItForMe") : msg("workspace.writeAnother")}
           </InputGroupButton>
         ) : null}
       </InputGroupAddon>
@@ -94,35 +98,37 @@ function agentTask(problem: CommitProblem, history: GitHistory | undefined): { l
     const files = (problem.files ?? []).join(", ");
     if (problem.into) {
       return {
-        label: "Let the agent settle it",
+        label: msg("workspace.letTheAgentSettleIt"),
         text: `Merge the branch ${problem.into} into ${history?.sync.branch ?? "this branch"} here, in this worktree. Both sides changed ${files}. Keep the intent of both, and tell me what you decided. Do not touch the project folder, and do not push.`,
       };
     }
     return {
-      label: "Let the agent settle it",
+      label: msg("workspace.letTheAgentSettleIt"),
       text: `Bring the new commits into ${history?.sync.branch ?? "this branch"} the way this repository does it (merge or rebase). Both sides changed ${files}. Keep the intent of both, and tell me what you decided. Do not push.`,
     };
   }
   if (!problem.output) return null;
-  return { label: "Ask the agent to fix it", text: `${problem.message} Fix the cause, but do not commit.\n\n${problem.output}` };
+  return { label: msg("workspace.askTheAgentToFixIt"), text: `${problem.message} Fix the cause, but do not commit.\n\n${problem.output}` };
 }
 
 function WayOut({ problem, actions, onOpenTerminal, onMoveCommits }: { problem: CommitProblem } & Pick<DockProps, "actions" | "onOpenTerminal" | "onMoveCommits">) {
+  const { t: msg } = useTranslation("ui");
   if (problem.reason === "behind") {
-    return <Button type="button" size="xs" onClick={() => void actions.getCommits("server")}>Get new commits</Button>;
+    return <Button type="button" size="xs" onClick={() => void actions.getCommits("server")}>{msg("workspace.getNewCommits")}</Button>;
   }
-  if (problem.reason === "refused") return <Button type="button" size="xs" onClick={onMoveCommits}>Move to a branch</Button>;
-  if (problem.reason === "auth") return <Button type="button" size="xs" onClick={onOpenTerminal}>Open the terminal</Button>;
+  if (problem.reason === "refused") return <Button type="button" size="xs" onClick={onMoveCommits}>{msg("workspace.moveToABranch")}</Button>;
+  if (problem.reason === "auth") return <Button type="button" size="xs" onClick={onOpenTerminal}>{msg("workspace.openTheTerminal")}</Button>;
   return null;
 }
 
 function Problem({ problem, ...props }: { problem: CommitProblem } & DockProps) {
+  const { t: msg } = useTranslation("ui");
   const task = agentTask(problem, props.history);
   return (
     <div role="alert" className="flex flex-col gap-1.5 px-2 pt-1.5 text-xs">
       <p className="text-destructive">
         {problem.message}
-        {problem.retrying ? " Here is another message." : ""}
+        {problem.retrying ? ` ${msg("workspace.hereIsAnotherMessage")}` : ""}
       </p>
       {problem.files?.length ? <p className="truncate font-mono text-muted-foreground" title={problem.files.join("\n")}>{problem.files.join(", ")}</p> : null}
       {problem.output ? (
@@ -131,7 +137,7 @@ function Problem({ problem, ...props }: { problem: CommitProblem } & DockProps) 
       <div className="flex flex-wrap gap-1">
         <WayOut problem={problem} {...props} />
         {task ? <Button type="button" size="xs" variant="secondary" onClick={() => props.onAskAgent(task.text)}>{task.label}</Button> : null}
-        <Button type="button" size="xs" variant="ghost" onClick={props.actions.dismissProblem}>Dismiss</Button>
+        <Button type="button" size="xs" variant="ghost" onClick={props.actions.dismissProblem}>{msg("workspace.dismiss")}</Button>
       </div>
     </div>
   );
@@ -139,11 +145,12 @@ function Problem({ problem, ...props }: { problem: CommitProblem } & DockProps) 
 
 /** Pull requests, or what is missing to have them. */
 function RequestItems({ request, actions, onOpenTerminal }: Pick<DockProps, "request" | "actions" | "onOpenTerminal">) {
+  const { t: msg } = useTranslation("ui");
   const runCommand = useTerminalStore((state) => state.runCommand);
   if (request.canOpen) {
     return (
       <DropdownMenuItem disabled={actions.running} onSelect={() => request.form.setOpen(true)}>
-        <GitPullRequestIcon aria-hidden="true" />Open a pull request
+        <GitPullRequestIcon aria-hidden="true" />{msg("workspace.openAPullRequest")}
       </DropdownMenuItem>
     );
   }
@@ -155,7 +162,7 @@ function RequestItems({ request, actions, onOpenTerminal }: Pick<DockProps, "req
           runCommand("gh auth login");
         }}
       >
-        <GitPullRequestIcon aria-hidden="true" />Sign in for pull requests
+        <GitPullRequestIcon aria-hidden="true" />{msg("workspace.signInForPullRequests")}
       </DropdownMenuItem>
     );
   }
@@ -163,7 +170,7 @@ function RequestItems({ request, actions, onOpenTerminal }: Pick<DockProps, "req
   return (
     <DropdownMenuItem asChild>
       <a href="https://cli.github.com" target="_blank" rel="noreferrer">
-        <GitPullRequestIcon aria-hidden="true" />Install gh for pull requests
+        <GitPullRequestIcon aria-hidden="true" />{msg("workspace.installGhForPullRequests")}
       </a>
     </DropdownMenuItem>
   );
@@ -187,27 +194,28 @@ function ProjectItems({ history, onAskAgent }: Pick<DockProps, "history" | "onAs
 
 /** Actions that need a server. */
 function ServerItems({ history, actions, request, paused, onOpenTerminal }: DockProps) {
+  const { t: msg } = useTranslation("ui");
   const sync = history?.sync;
   if (!sync?.remote || !sync.branch) return null;
   const { main } = sync;
   return (
     <>
       <DropdownMenuItem disabled={paused || actions.running} onSelect={() => void actions.getCommits("server")}>
-        <DownloadIcon aria-hidden="true" />Get new commits
+        <DownloadIcon aria-hidden="true" />{msg("workspace.getNewCommits")}
       </DropdownMenuItem>
       {main !== null && main !== sync.branch ? (
         <DropdownMenuItem disabled={paused || actions.running} onSelect={() => void actions.getCommits("main")}>
-          <DownloadIcon aria-hidden="true" />Catch up with {main}
+          <DownloadIcon aria-hidden="true" />{msg("workspace.catchUpWith")} {main}
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuItem disabled={!sync.ahead || actions.running} onSelect={() => void actions.push()}>
-        <UploadIcon aria-hidden="true" />{sync.ahead ? `Push ${plural(sync.ahead, "commit")}` : "Push"}
+        <UploadIcon aria-hidden="true" />{sync.ahead ? msg("workspace.push", { value0: countLabel(sync.ahead, "commit") }) : msg("workspace.pushAction")}
       </DropdownMenuItem>
       <RequestItems request={request} actions={actions} onOpenTerminal={onOpenTerminal} />
       {sync.page ? (
         <DropdownMenuItem asChild>
           <a href={sync.page} target="_blank" rel="noreferrer">
-            <ExternalLinkIcon aria-hidden="true" /><span className="truncate">See the branch on {new URL(sync.page).hostname}</span>
+            <ExternalLinkIcon aria-hidden="true" /><span className="truncate">{msg("workspace.seeTheBranchOn")} {new URL(sync.page).hostname}</span>
           </a>
         </DropdownMenuItem>
       ) : null}
@@ -217,24 +225,25 @@ function ServerItems({ history, actions, request, paused, onOpenTerminal }: Dock
 }
 
 function MoreActions(props: DockProps) {
+  const { t: msg } = useTranslation("ui");
   const { draft, actions, history, paused, onShowCommits } = props;
   const { chosen } = draft;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="More git actions" title="More"><EllipsisIcon /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={msg("workspace.moreGitActions")} title={msg("workspace.more")}><EllipsisIcon /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="end" className="w-64">
         <ProjectItems {...props} />
         <ServerItems {...props} />
         {history?.sync.project_branch ? (
           <DropdownMenuItem disabled={!history.sync.project_missing || paused || actions.running} onSelect={() => void actions.bringIn()}>
-            <FolderInputIcon aria-hidden="true" />Add to {history.sync.project_branch} in the project folder
+            <FolderInputIcon aria-hidden="true" />{msg("workspace.addTo")} {history.sync.project_branch} {msg("workspace.inTheProjectFolder")}
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onSelect={onShowCommits}><HistoryIcon aria-hidden="true" />Show commits</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onShowCommits}><HistoryIcon aria-hidden="true" />{msg("workspace.showCommits")}</DropdownMenuItem>
         <DropdownMenuItem disabled={!history?.can_take_back || actions.running} onSelect={() => void actions.takeBack()}>
-          <Undo2Icon aria-hidden="true" />Take back the last commit
+          <Undo2Icon aria-hidden="true" />{msg("workspace.takeBackTheLastCommit")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -242,7 +251,7 @@ function MoreActions(props: DockProps) {
           disabled={!chosen.length || paused || actions.running}
           onSelect={() => void actions.discard(chosen)}
         >
-          Discard {plural(chosen.length, "file")}
+          {msg("workspace.discard")} {countLabel(chosen.length, "file")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -252,13 +261,13 @@ function MoreActions(props: DockProps) {
 function summary({ draft, actions, history, total }: DockProps): string {
   if (actions.doing) return actions.doing;
   if (actions.notice) return actions.notice;
-  if (history?.pending) return `A ${history.pending} is not finished`;
+  if (history?.pending) return msg("workspace.aIsNotFinished", { value0: history.pending });
   const out = total - draft.chosen.length;
   const loose = history?.sync.loose;
-  if (total) return out ? `${plural(draft.chosen.length, "file")}, ${out} left out` : plural(total, "file");
-  if (loose) return `${plural(loose, "commit")} on no branch yet`;
-  if (!history?.commits.length) return "Nothing to commit yet";
-  return history.sync.remote && history.sync.branch && !history.sync.ahead ? `Everything is on ${history.sync.remote}` : "Everything is committed";
+  if (total) return out ? msg("workspace.excludedSummary", { value0: countLabel(draft.chosen.length, "file"), value1: out }) : countLabel(total, "file");
+  if (loose) return msg("workspace.onNoBranchYet", { value0: countLabel(loose, "commit") });
+  if (!history?.commits.length) return msg("workspace.nothingToCommitYet");
+  return history.sync.remote && history.sync.branch && !history.sync.ahead ? msg("workspace.everythingIsOn", { value0: history.sync.remote }) : msg("workspace.everythingIsCommitted");
 }
 
 /** Runs the next step from any place in the panel, also while typing the message. */
@@ -279,14 +288,22 @@ function useStepKey(press: (all: boolean) => void) {
   }, []);
 }
 
+function resultLabel(result: ResultPage) {
+  if (result.kind === "request") return msg("workspace.viewPullRequest");
+  if (!result.count) return msg("workspace.viewBranch");
+  return result.count === 1 ? msg("workspace.viewCommit") : msg("workspace.view", { value0: countLabel(result.count, "commit") });
+}
+
 /**
  * Where to see what just happened. A server that offers to open a pull request
  * comes first, unless that can be done right here.
  */
 function PageLink({ actions: { page }, request }: Pick<DockProps, "actions" | "request">) {
+  const { t: msg } = useTranslation("ui");
   if (!page) return null;
   const offer = request.canOpen || request.request ? null : page.offer;
-  const target = offer ? { link: offer, label: `Go on at ${new URL(offer).hostname}` } : page.result;
+  const target = offer ? { link: offer, label: msg("workspace.goOnAt", { value0: new URL(offer).hostname }) }
+    : page.result && { link: page.result.link, label: resultLabel(page.result) };
   if (!target) return null;
   return (
     <Button asChild size="sm" variant="ghost">
@@ -299,23 +316,25 @@ function PageLink({ actions: { page }, request }: Pick<DockProps, "actions" | "r
 }
 
 function UndoAction({ actions }: Pick<DockProps, "actions">) {
+  const { t: msg } = useTranslation("ui");
   const { undoable, running, undo } = actions;
   if (!undoable) return null;
   return (
     <PanelAction
       icon={Undo2Icon}
-      label="Undo"
-      hint={undoable.title ? `Undo: ${undoable.title}` : "Undo the last action"}
+      label={msg("workspace.undo")}
+      hint={undoable.title ? msg("workspace.undoDescription", { value0: undoable.title }) : msg("workspace.undoTheLastAction")}
       shortcut="Z"
       disabled={running}
       onClick={() => void undo()}
     >
-      <span className="hidden @md/panel:inline">Undo</span>
+      <span className="hidden @md/panel:inline">{msg("workspace.undo")}</span>
     </PanelAction>
   );
 }
 
 function StepButton({ step, running, paused }: { step: NextStep; running: boolean; paused: boolean }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <Button
       type="button"
@@ -323,7 +342,7 @@ function StepButton({ step, running, paused }: { step: NextStep; running: boolea
       disabled={step.disabled}
       aria-label={step.label}
       aria-keyshortcuts={COMMIT_KEY.keys}
-      title={paused ? "The agent is still working" : undefined}
+      title={paused ? msg("workspace.theAgentIsStillWorking") : undefined}
       onClick={step.run}
     >
       {running ? <PulseGrid /> : null}
@@ -335,9 +354,10 @@ function StepButton({ step, running, paused }: { step: NextStep; running: boolea
 
 /** What stands next to the next step: undo, where to see the result, or the way back. */
 function SideActions({ actions, request, writing }: Pick<DockProps, "actions" | "request"> & { writing: boolean }) {
+  const { t: msg } = useTranslation("ui");
   const { form, merging } = request;
   if (form.open || merging.asking) {
-    return <Button type="button" size="sm" variant="ghost" onClick={() => (form.open ? form.setOpen(false) : merging.setAsking(false))}>Cancel</Button>;
+    return <Button type="button" size="sm" variant="ghost" onClick={() => (form.open ? form.setOpen(false) : merging.setAsking(false))}>{msg("common.cancel")}</Button>;
   }
   if (writing) return null;
   return (
@@ -353,6 +373,7 @@ function SideActions({ actions, request, writing }: Pick<DockProps, "actions" | 
  * the second one commits.
  */
 export function CommitDock(props: DockProps) {
+  const { t: msg } = useTranslation("ui");
   const { draft, actions, history, paused, request, branch } = props;
   const open = draft.open && draft.chosen.length > 0 && !request.form.open;
   const step = nextStep(props);
@@ -365,7 +386,7 @@ export function CommitDock(props: DockProps) {
     else if (step && !step.disabled) step.run();
   });
   return (
-    <section data-slot="commit-dock" aria-label="Commit" className="shrink-0 border-t bg-sidebar p-1.5">
+    <section data-slot="commit-dock" aria-label={msg("workspace.commit")} className="shrink-0 border-t bg-sidebar p-1.5">
       {actions.problem ? <Problem {...props} problem={actions.problem} /> : null}
       <RequestDock
         work={request}
@@ -384,7 +405,7 @@ export function CommitDock(props: DockProps) {
         <SideActions actions={actions} request={request} writing={open} />
         {canPush ? (
           <Button type="button" size="sm" variant="ghost" className="hidden @md/panel:inline-flex" disabled={step?.disabled} aria-keyshortcuts={PUSH_KEY.keys} title={PUSH_KEY.hint} onClick={() => void actions.commit(true)}>
-            Commit and push
+            {msg("workspace.commitAndPush")}
           </Button>
         ) : null}
         {step ? <StepButton step={step} running={actions.running} paused={paused} /> : null}

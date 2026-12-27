@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
@@ -38,57 +39,62 @@ import { SpeechSettingsSection } from "./SpeechSettingsSection";
 const NO_MESSAGES = "__no_commit_messages__";
 
 const SETTINGS_NAV_GROUPS: Array<{
-  label: string;
-  items: Array<{ id: SettingsTabId; label: string; icon: LucideIcon }>;
+  id: "general" | "models" | "project" | "desktop" | "data";
+  items: Array<{ id: SettingsTabId; icon: LucideIcon }>;
 }> = [
   {
-    label: "General",
+    id: "general",
     items: [
-      { id: "profile", label: "Profile", icon: UserRound },
-      { id: "new-sessions", label: "New sessions", icon: MessageSquarePlus },
+      { id: "profile", icon: UserRound },
+      { id: "new-sessions", icon: MessageSquarePlus },
     ],
   },
   {
-    label: "Models",
+    id: "models",
     items: [
-      { id: "providers", label: "Providers", icon: Plug },
-      { id: "model-profiles", label: "Model Profiles", icon: Layers },
-      { id: "speech", label: "Speech-to-text", icon: Mic },
-      { id: "prompt-enhancement", label: "Prompt enhancement", icon: WandSparkles },
-      { id: "commit-messages", label: "Commit messages", icon: GitCommitHorizontal },
+      { id: "providers", icon: Plug },
+      { id: "model-profiles", icon: Layers },
+      { id: "speech", icon: Mic },
+      { id: "prompt-enhancement", icon: WandSparkles },
+      { id: "commit-messages", icon: GitCommitHorizontal },
     ],
   },
   {
-    label: "Project",
+    id: "project",
     items: [
-      { id: "commands", label: "Commands", icon: Terminal },
-      { id: "skills", label: "Skills", icon: Sparkles },
-      { id: "agents", label: "Agents", icon: Bot },
-      { id: "kits", label: "Kits", icon: Boxes },
-      { id: "hooks", label: "Hooks", icon: Cable },
-      { id: "channels", label: "Channels", icon: MessagesSquare },
+      { id: "commands", icon: Terminal },
+      { id: "skills", icon: Sparkles },
+      { id: "agents", icon: Bot },
+      { id: "kits", icon: Boxes },
+      { id: "hooks", icon: Cable },
+      { id: "channels", icon: MessagesSquare },
     ],
   },
   {
-    label: "Desktop",
+    id: "desktop",
     items: [
-      { id: "appearance", label: "Appearance", icon: Palette },
-      { id: "notifications", label: "Notifications", icon: Bell },
-      { id: "computer", label: "Computer use", icon: Monitor },
+      { id: "appearance", icon: Palette },
+      { id: "notifications", icon: Bell },
+      { id: "computer", icon: Monitor },
     ],
   },
   {
-    label: "Data",
+    id: "data",
     items: [
-      { id: "maintenance", label: "Maintenance", icon: Database },
+      { id: "maintenance", icon: Database },
     ],
   },
 ];
+
+function normalizeSectionSearch(text: string) {
+  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
 
 function SettingsNavigation({ activeTab, onSelect }: {
   activeTab: SettingsTabId;
   onSelect: (tab: SettingsTabId) => void;
 }) {
+  const { t } = useTranslation("settings");
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -96,12 +102,17 @@ function SettingsNavigation({ activeTab, onSelect }: {
   useEffect(() => {
     if (!query) selected.current?.scrollIntoView?.({ block: "nearest" });
   }, [activeTab, expanded, query]);
-  const filter = query.trim().toLowerCase();
-  const groups = SETTINGS_NAV_GROUPS.map(({ label, items }) => ({
-    label,
-    items: items.filter((item) => `${label} ${item.label}`.toLowerCase().includes(filter)),
-  })).filter((group) => group.items.length);
-  const current = SETTINGS_NAV_GROUPS.flatMap((group) => group.items).find((item) => item.id === activeTab);
+  const filter = normalizeSectionSearch(query.trim());
+  const groups = SETTINGS_NAV_GROUPS.map(({ id, items }) => {
+    const label = t(`groups.${id}`);
+    return {
+      id,
+      label,
+      items: items.map((item) => ({ ...item, label: t(`tabs.${item.id}`) }))
+        .filter((item) => normalizeSectionSearch(`${label} ${item.label}`).includes(filter)),
+    };
+  }).filter((group) => group.items.length);
+  const current = t(`tabs.${activeTab}`);
 
   function select(tab: SettingsTabId) {
     onSelect(tab);
@@ -113,9 +124,9 @@ function SettingsNavigation({ activeTab, onSelect }: {
   }
 
   return (
-    <aside aria-label="Settings sections" className="flex max-h-3/5 min-h-0 shrink-0 flex-col border-b bg-muted/40 md:max-h-none md:w-60 md:border-r md:border-b-0">
-      <Button ref={toggle} aria-label={`Choose section: ${current?.label}`} variant="ghost" className="m-2 justify-between md:hidden" aria-expanded={expanded} aria-controls="settings-navigation" onClick={() => setExpanded(!expanded)}>
-        {current?.label}
+    <aside aria-label={t("sections")} className="flex max-h-3/5 min-h-0 shrink-0 flex-col border-b bg-muted/40 md:max-h-none md:w-60 md:border-r md:border-b-0">
+      <Button ref={toggle} aria-label={t("choose", { section: current })} variant="ghost" className="m-2 justify-between md:hidden" aria-expanded={expanded} aria-controls="settings-navigation" onClick={() => setExpanded(!expanded)}>
+        {current}
         <ChevronDown className={cn(expanded && "rotate-180")} />
       </Button>
       <div id="settings-navigation" className={cn("min-h-0 flex-col md:flex", expanded ? "flex" : "hidden")}>
@@ -124,17 +135,17 @@ function SettingsNavigation({ activeTab, onSelect }: {
             <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
             <InputGroupInput
               type="search"
-              aria-label="Filter sections"
-              placeholder="Filter sections"
+              aria-label={t("filter")}
+              placeholder={t("filter")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </InputGroup>
         </div>
         <nav className="min-h-0 divide-y overflow-y-auto overscroll-contain px-3 pb-2">
-          {groups.length === 0 && <p role="status" className="p-2 text-sm text-muted-foreground">No matching sections</p>}
+          {groups.length === 0 && <p role="status" className="p-2 text-sm text-muted-foreground">{t("empty")}</p>}
           {groups.map((group) => (
-            <div className="py-2 first:pt-1" data-settings-nav-group key={group.label}>
+            <div className="py-2 first:pt-1" data-settings-nav-group key={group.id}>
               <div className="mb-1 px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase" data-settings-nav-group-label>
                 {group.label}
               </div>
@@ -183,6 +194,7 @@ function SettingsModals({
   options: ConfigBootstrapPayload["options"];
   modelCapableProviders: ProviderView[];
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <>
       {modal.type === "create-provider" && (
@@ -202,11 +214,10 @@ function SettingsModals({
       )}
       {modal.type === "delete-provider" && (
         <DeleteConfirmModal
-          title="Delete Provider"
+          title={msg("settings.deleteProvider")}
           body={
             <>
-              Delete provider <strong>{modal.provider.name}</strong>? This cannot be
-              undone.
+              {msg("settings.deleteProviderQuestion")} <strong>{modal.provider.name}</strong>{msg("common.thisCannotBeUndone")}
             </>
           }
           onConfirm={() => deleteProviderById(modal.provider.id)}
@@ -246,11 +257,10 @@ function SettingsModals({
       )}
       {modal.type === "delete-profile" && (
         <DeleteConfirmModal
-          title="Delete Profile"
+          title={msg("settings.deleteProfile")}
           body={
             <>
-              Delete profile <strong>{modal.profile.name}</strong>? This cannot be
-              undone.
+              {msg("settings.deleteProfileQuestion")} <strong>{modal.profile.name}</strong>{msg("common.thisCannotBeUndone")}
             </>
           }
           onConfirm={() => deleteProfileById(modal.profile.id)}
@@ -265,6 +275,7 @@ function SettingsNotices({ needsSetup, pageError }: {
   needsSetup: boolean;
   pageError: string | null;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (!needsSetup && !pageError) return null;
 
   return (
@@ -272,7 +283,7 @@ function SettingsNotices({ needsSetup, pageError }: {
       {needsSetup && (
         <Alert>
           <AlertDescription>
-            Add a provider, sign in if prompted, then create a model profile.
+            {msg("settings.addAProviderSignInIfPrompted")}
           </AlertDescription>
         </Alert>
       )}
@@ -306,6 +317,7 @@ function useSettingsTab() {
 }
 
 export function SettingsPage({ onClose }: { onClose?: () => void }) {
+  const { t } = useTranslation(["settings", "navigation"]);
   const page = useRef<HTMLElement>(null);
   useEffect(() => { page.current?.focus(); }, []);
   useEffect(() => {
@@ -319,7 +331,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
   }, [onClose]);
 
   return (
-    <main ref={page} tabIndex={-1} aria-label="Settings" className="relative flex min-h-0 flex-1 flex-col p-2 outline-none md:p-5">
+    <main ref={page} tabIndex={-1} aria-label={t("navigation:settings")} className="relative flex min-h-0 flex-1 flex-col p-2 outline-none md:p-5">
       <button
         type="button"
         tabIndex={-1}
@@ -330,8 +342,8 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
       />
       <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-lg md:m-auto md:max-h-208 md:max-w-5xl">
         <header className="flex shrink-0 items-center justify-between border-b py-2 pr-3 pl-5">
-          <h1 className="text-sm font-semibold">Settings</h1>
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close" aria-keyshortcuts="Escape" title="Close (Esc)">
+          <h1 className="text-sm font-semibold">{t("navigation:settings")}</h1>
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t("close")} aria-keyshortcuts="Escape" title={t("closeShortcut")}>
             <XIcon />
           </Button>
         </header>
@@ -342,6 +354,8 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
 }
 
 function SettingsContent() {
+  const { t: msg } = useTranslation("ui");
+  const { t } = useTranslation("settings");
   const [activeTab, setActiveTab] = useSettingsTab();
   const {
     configQuery,
@@ -369,10 +383,10 @@ function SettingsContent() {
         {configQuery.isError ? (
           <Alert variant="destructive">
             <AlertTriangleIcon />
-            <AlertDescription>Failed to load settings: {configQuery.error.message}</AlertDescription>
+            <AlertDescription>{t("failed", { message: configQuery.error.message })}</AlertDescription>
           </Alert>
         ) : (
-          <div className="flex flex-1 gap-8" role="status" aria-label="Loading settings">
+          <div className="flex flex-1 gap-8" role="status" aria-label={t("loading")}>
             <div className="hidden w-52 flex-col gap-3 md:flex">
               {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-7 w-full" />)}
             </div>
@@ -460,8 +474,8 @@ function SettingsContent() {
             <TaskModelSection
               key="prompt-enhancement"
               id="prompt-enhancement-profile"
-              title="Prompt enhancement"
-              description="Choose the model profile used to improve composer drafts."
+              title={msg("settings.promptEnhancement")}
+              description={msg("settings.chooseTheModelProfileUsedToImprove")}
               profiles={model_profiles}
               profileId={prompt_enhancement_profile_id}
               onSave={handleSetPromptEnhancementProfile}
@@ -472,11 +486,11 @@ function SettingsContent() {
             <TaskModelSection
               key="commit-messages"
               id="commit-message-profile"
-              title="Commit messages"
-              description="Choose the model profile that writes commit messages. It reads the changes and the chat that led to them."
+              title={msg("settings.commitMessages")}
+              description={msg("settings.chooseTheModelProfileThatWritesCommit")}
               profiles={model_profiles}
               profileId={write_commit_messages ? commit_message_profile_id : NO_MESSAGES}
-              extraOption={{ value: NO_MESSAGES, label: "Do not write messages" }}
+              extraOption={{ value: NO_MESSAGES, label: msg("settings.doNotWriteMessages") }}
               onSave={(profileId) => (
                 profileId === NO_MESSAGES
                   ? handleSetCommitMessages(false, commit_message_profile_id)

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useState, type FormEvent } from "react";
 import type { ConfigOptions, ProviderView } from "../../types";
 import { FieldHint } from "../shared/FieldHint";
@@ -85,8 +87,8 @@ function defaultApiKeyEnv(providerKind: string): string {
 
 function responsesUrlLabel(providerKind: string): string {
   return providerKind === "azure"
-    ? "Azure endpoint URL"
-    : "Responses URL override";
+    ? msg("settings.azureEndpointURL")
+    : msg("settings.responsesURLOverride");
 }
 
 function responsesUrlPlaceholder(
@@ -160,18 +162,19 @@ function ProviderCredentials({ form, set, isEdit, accountAuthLabel }: {
   isEdit: boolean;
   accountAuthLabel?: string | null;
 }) {
+  const { t: msg } = useTranslation("ui");
   const isApiKeyAuth = form.auth_mode === "api_key";
   const secretModes: { value: SecretMode; label: string }[] = [
-    { value: "env_var", label: "Env var" },
-    { value: "plaintext", label: "API key" },
-    { value: "none", label: "None" },
+    { value: "env_var", label: msg("settings.envVar") },
+    { value: "plaintext", label: msg("settings.apiKey") },
+    { value: "none", label: msg("settings.none") },
   ];
 
   return (
     <>
       {isApiKeyAuth ? (
         <Field>
-          <FieldLabel>Credential source</FieldLabel>
+          <FieldLabel>{msg("settings.credentialSource")}</FieldLabel>
           <ToggleGroup
             type="single"
             value={form.secretMode}
@@ -179,6 +182,8 @@ function ProviderCredentials({ form, set, isEdit, accountAuthLabel }: {
               if (value) set({ secretMode: value as SecretMode });
             }}
             data-settings-secret-mode-tabs=""
+            aria-label={msg("settings.credentialSource")}
+            className="grid w-full grid-cols-1 sm:flex sm:w-fit"
             spacing={1}
             variant="outline"
           >
@@ -192,21 +197,20 @@ function ProviderCredentials({ form, set, isEdit, accountAuthLabel }: {
       ) : (
         <Alert>
           <AlertDescription>
-            Save this provider to continue directly into sign-in for
-            your {accountAuthLabel ?? "account"}.
+            {msg("settings.saveThisProviderToContinueDirectlyInto")} {accountAuthLabel ?? msg("shared.account")}.
           </AlertDescription>
         </Alert>
       )}
 
       {isApiKeyAuth && form.secretMode === "env_var" && (
         <Field>
-          <FieldLabel>Environment variable name</FieldLabel>
+          <FieldLabel>{msg("settings.environmentVariableName")}</FieldLabel>
           <Input
             name="api-key-env"
             data-settings-input=""
             value={form.api_key_env}
             onChange={(e) => set({ api_key_env: e.target.value })}
-            placeholder="e.g. OPENAI_API_KEY"
+            placeholder={msg("settings.eGOPENAIAPIKEY")}
           />
         </Field>
       )}
@@ -214,8 +218,8 @@ function ProviderCredentials({ form, set, isEdit, accountAuthLabel }: {
       {isApiKeyAuth && form.secretMode === "plaintext" && (
         <Field>
           <FieldLabel>
-            API key
-            {isEdit ? " (leave blank to keep current)" : ""}
+            {msg("settings.apiKey")}
+            {isEdit ? ` ${msg("settings.leaveBlankToKeepCurrent")}` : ""}
           </FieldLabel>
           <Input
             name="api-key"
@@ -223,7 +227,7 @@ function ProviderCredentials({ form, set, isEdit, accountAuthLabel }: {
             type="password"
             value={form.api_key}
             onChange={(e) => set({ api_key: e.target.value })}
-            placeholder={isEdit ? "Enter new key to update" : "sk-…"}
+            placeholder={isEdit ? msg("settings.enterNewKeyToUpdate") : "sk-…"}
             autoComplete="new-password"
           />
         </Field>
@@ -233,6 +237,7 @@ function ProviderCredentials({ form, set, isEdit, accountAuthLabel }: {
 }
 
 export function ProviderModal({ provider, options, onSave, onClose }: Props) {
+  const { t: msg } = useTranslation("ui");
   const isEdit = !!provider;
   const [form, setForm] = useState<FormState>(() =>
     initForm(provider, options),
@@ -336,21 +341,21 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
       onOpenChange={(open) => {
         if (!open && !isPending) onClose();
       }}
-      title={isEdit ? "Edit Provider" : "Add Provider"}
+      title={isEdit ? msg("settings.editProvider") : msg("settings.addProvider")}
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
       isPending={isPending}
       error={error}
       primaryAction={{
-        label: isEdit ? "Save Changes" : "Add Provider",
-        pendingLabel: "Saving…",
+        label: isEdit ? msg("settings.saveChanges") : msg("settings.addProvider"),
+        pendingLabel: msg("common.saving"),
       }}
       onCancel={onClose}
     >
             <FieldGroup>
               <Field>
-                <FieldLabel>Name</FieldLabel>
+                <FieldLabel>{msg("common.name")}</FieldLabel>
                 <Input
                   name="provider-name"
                   data-settings-input=""
@@ -358,28 +363,28 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                   onChange={(e) => set({ name: e.target.value })}
                   required
                   autoFocus
-                  placeholder="e.g. My OpenAI"
+                  placeholder={msg("settings.eGMyOpenAI")}
                 />
               </Field>
 
               {!isEdit && (
                 <Field>
-                  <FieldLabel>ID (optional)</FieldLabel>
+                  <FieldLabel>{msg("settings.idOptional")}</FieldLabel>
                   <Input
                     name="provider-id"
                     data-settings-input=""
                     value={form.id}
                     onChange={(e) => set({ id: e.target.value })}
-                    placeholder="Auto-generated from name"
+                    placeholder={msg("settings.autoGeneratedFromName")}
                   />
                 </Field>
               )}
 
               <Field>
                 <div className="flex items-center gap-1">
-                  <FieldLabel>Kind</FieldLabel>
+                  <FieldLabel>{msg("settings.kind")}</FieldLabel>
                   {kindMeta?.description && (
-                    <FieldHint label="Kind">{kindMeta.description}</FieldHint>
+                    <FieldHint label={msg("settings.kind")}>{kindMeta.description}</FieldHint>
                   )}
                 </div>
                 <Select
@@ -389,7 +394,7 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                   <SelectTrigger
                     data-settings-select=""
                     className="w-full"
-                    aria-label="Kind"
+                    aria-label={msg("settings.kind")}
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -408,7 +413,7 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
 
               {showAuthModePicker && (
                 <Field>
-                  <FieldLabel>Authentication</FieldLabel>
+                  <FieldLabel>{msg("settings.authentication")}</FieldLabel>
                   <ToggleGroup
                     type="single"
                     value={form.auth_mode}
@@ -416,6 +421,8 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                       if (value) set({ auth_mode: value });
                     }}
                     data-settings-auth-mode-tabs=""
+                    aria-label={msg("settings.authentication")}
+                    className="max-w-full flex-wrap"
                     spacing={1}
                     variant="outline"
                   >
@@ -441,8 +448,7 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                     <FieldLabel>{responsesUrlLabel(form.kind)}</FieldLabel>
                     {form.kind === "azure" && (
                       <FieldHint label={responsesUrlLabel(form.kind)}>
-                        Requests follow the URL path: /openai/v1/responses,
-                        /openai/v1 or /anthropic/v1/messages.
+                        {msg("settings.requestsFollowTheURLPathOpenaiV1")}
                       </FieldHint>
                     )}
                   </div>
@@ -463,7 +469,7 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
 
               {kindMeta?.supports_generic_api_url && (
                 <Field>
-                  <FieldLabel>API base URL</FieldLabel>
+                  <FieldLabel>{msg("settings.apiBaseURL")}</FieldLabel>
                   <Input
                     name="generic-api-url"
                     data-settings-input=""
@@ -482,10 +488,9 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                 <>
                   <Field>
                     <div className="flex items-center gap-1">
-                      <FieldLabel>Google Cloud project</FieldLabel>
-                      <FieldHint label="Google Cloud project">
-                        Required for Grok, Anthropic and DeepSeek on Vertex, and
-                        for Gemini with bearer or ADC credentials.
+                      <FieldLabel>{msg("settings.googleCloudProject")}</FieldLabel>
+                      <FieldHint label={msg("settings.googleCloudProject")}>
+                        {msg("settings.requiredForGrokAnthropicAndDeepSeekOn")}
                       </FieldHint>
                     </div>
                     <Input
@@ -502,10 +507,9 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
 
                   <Field>
                     <div className="flex items-center gap-1">
-                      <FieldLabel>Google Cloud location</FieldLabel>
-                      <FieldHint label="Google Cloud location">
-                        Set a region such as us-central1 only when your model
-                        endpoint requires it.
+                      <FieldLabel>{msg("settings.googleCloudLocation")}</FieldLabel>
+                      <FieldHint label={msg("settings.googleCloudLocation")}>
+                        {msg("settings.setARegionSuchAsUsCentral1")}
                       </FieldHint>
                     </div>
                     <Input

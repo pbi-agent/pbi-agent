@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCwIcon, SendIcon } from "lucide-react";
@@ -37,6 +38,7 @@ import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 
 export function ChannelsSettingsSection() {
+  const { t: msg } = useTranslation("ui");
   const queryClient = useQueryClient();
   const bootstrapQuery = useQuery({
     queryKey: ["bootstrap"],
@@ -69,19 +71,19 @@ export function ChannelsSettingsSection() {
   return (
     <SettingsSection>
       <SettingsPanel
-        title="Channels"
-        description="Connect messaging channels."
+        title={msg("settings.channels")}
+        description={msg("settings.connectMessagingChannels")}
       >
         {channelsQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingSpinner size="sm" />
-            <span>Loading channels…</span>
+            <span>{msg("settings.loadingChannels")}</span>
           </div>
         ) : channelsQuery.isError || !channelsQuery.data ? (
           <Alert variant="destructive">
             <AlertDescription>
-              Failed to load channels:{" "}
-              {(channelsQuery.error as Error)?.message ?? "Unknown error"}
+              {msg("settings.failedToLoadChannels")}{" "}
+              {(channelsQuery.error as Error)?.message ?? msg("settings.unknownError")}
             </AlertDescription>
           </Alert>
         ) : (
@@ -116,6 +118,7 @@ function TelegramChannelCard({
   onSave: (payload: TelegramChannelUpdatePayload) => void;
   onRestart: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const telegram = data.telegram;
   const [enabled, setEnabled] = useState(telegram.enabled);
   const [tokenSource, setTokenSource] = useState<"env" | "secret">(
@@ -142,7 +145,7 @@ function TelegramChannelCard({
   // The switch already says a channel is off; show the state only when it adds something.
   const showStatus = telegram.enabled || telegram.status.state !== "disabled";
   const tokenHint = telegram.has_token_secret
-    ? "(stored; leave blank to keep)"
+    ? msg("settings.storedLeaveBlankToKeep")
     : "";
 
   return (
@@ -164,7 +167,7 @@ function TelegramChannelCard({
         </CardTitle>
         <CardAction>
           <div className="flex items-center gap-2">
-            <FieldLabel htmlFor="telegram-channel-enabled">Enabled</FieldLabel>
+            <FieldLabel htmlFor="telegram-channel-enabled">{msg("settings.enabled")}</FieldLabel>
             <Switch
               id="telegram-channel-enabled"
               size="sm"
@@ -192,7 +195,7 @@ function TelegramChannelCard({
           <FieldGroup>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel>Token source</FieldLabel>
+                <FieldLabel>{msg("settings.tokenSource")}</FieldLabel>
                 <Select
                   value={tokenSource}
                   onValueChange={(value) =>
@@ -203,14 +206,14 @@ function TelegramChannelCard({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="env">Environment variable</SelectItem>
-                    <SelectItem value="secret">Stored token</SelectItem>
+                    <SelectItem value="env">{msg("settings.environmentVariable")}</SelectItem>
+                    <SelectItem value="secret">{msg("settings.storedToken")}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
               {tokenSource === "env" ? (
                 <Field>
-                  <FieldLabel>Environment variable</FieldLabel>
+                  <FieldLabel>{msg("settings.environmentVariable")}</FieldLabel>
                   <Input
                     value={tokenEnvVar}
                     onChange={(event) => setTokenEnvVar(event.target.value)}
@@ -219,13 +222,13 @@ function TelegramChannelCard({
                 </Field>
               ) : (
                 <Field>
-                  <FieldLabel>Bot token {tokenHint}</FieldLabel>
+                  <FieldLabel>{msg("settings.botToken")} {tokenHint}</FieldLabel>
                   <Input
                     value={tokenSecret}
                     onChange={(event) => setTokenSecret(event.target.value)}
                     placeholder={
                       telegram.has_token_secret
-                        ? "Stored token hidden"
+                        ? msg("settings.storedTokenHidden")
                         : "123:abc"
                     }
                     type="password"
@@ -236,19 +239,19 @@ function TelegramChannelCard({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel>Allowed user IDs</FieldLabel>
+                <FieldLabel>{msg("settings.allowedUserIDs")}</FieldLabel>
                 <Textarea
                   value={allowedUsers}
                   onChange={(event) => setAllowedUsers(event.target.value)}
-                  placeholder="One Telegram user ID per line"
+                  placeholder={msg("settings.oneTelegramUserIDPerLine")}
                 />
               </Field>
               <Field>
-                <FieldLabel>Allowed chat/channel IDs</FieldLabel>
+                <FieldLabel>{msg("settings.allowedChatChannelIDs")}</FieldLabel>
                 <Textarea
                   value={allowedChats}
                   onChange={(event) => setAllowedChats(event.target.value)}
-                  placeholder="One group, supergroup, or channel ID per line"
+                  placeholder={msg("settings.oneGroupSupergroupOrChannelIDPer")}
                 />
               </Field>
             </div>
@@ -259,7 +262,7 @@ function TelegramChannelCard({
           <div className="flex flex-wrap items-center justify-end gap-2">
             {telegram.last_update_id != null && (
               <span className="mr-auto text-xs text-muted-foreground">
-                Last update #{telegram.last_update_id}
+                {msg("settings.lastUpdate")}{telegram.last_update_id}
               </span>
             )}
             <Button
@@ -270,7 +273,7 @@ function TelegramChannelCard({
               disabled={busy}
             >
               <RefreshCwIcon data-icon="inline-start" />
-              Restart
+              {msg("settings.restart")}
             </Button>
             <Button
               type="button"
@@ -287,7 +290,7 @@ function TelegramChannelCard({
               }
               disabled={busy}
             >
-              Save Changes
+              {msg("settings.saveChanges")}
             </Button>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useContext, type JSX } from "react";
 import { MessageSquareQuoteIcon } from "lucide-react";
 import { formatLocation, parseCodeQuote, type CodeQuote } from "@/lib/codeQuote";
@@ -32,14 +33,15 @@ export function ReplySnippetCard({
   comment: string;
   onRemove?: () => void;
 }): JSX.Element {
+  const { t: msg } = useTranslation("ui");
   const code = parseCodeQuote(quote);
   return (
     <Attachment layout="stack" data-testid="reply-snippet-card">
       <div className="flex min-h-5 min-w-0 items-center gap-1 text-xs text-muted-foreground">
         <MessageSquareQuoteIcon aria-hidden="true" className="size-3.5 shrink-0" />
-        {code ? <QuoteLocation quote={code} /> : <span className="font-medium">Reply</span>}
+        {code ? <QuoteLocation quote={code} /> : <span className="font-medium">{msg("session.reply")}</span>}
         {onRemove ? (
-          <AttachmentRemove className="ml-auto" label="Remove reply snippet" onRemove={onRemove} />
+          <AttachmentRemove className="ml-auto" label={msg("session.removeReplySnippet")} onRemove={onRemove} />
         ) : null}
       </div>
       {code ? (

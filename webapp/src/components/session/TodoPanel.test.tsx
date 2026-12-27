@@ -1,3 +1,4 @@
+import { inFrench } from "../../test/language";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,6 +65,19 @@ describe("TodoPanel", () => {
         preview(path, path === "TODO.md" ? ROOT_TODO : "- [ ] Nested task\n"),
       ),
     );
+  });
+
+  it("translates active filters and leaves task text intact", async () => {
+    mockFetchPreview.mockResolvedValue(preview("TODO.md", `${ROOT_TODO}\n- [!] Another blocker`));
+    renderWithProviders(<TodoPanel paths={["TODO.md"]} workspaceKey="ws" />);
+    const filter = await screen.findByRole("button", { name: "2 blocked" });
+    await userEvent.click(filter);
+    await inFrench(() => {
+      expect(filter).toHaveAccessibleName("2 bloqués");
+      expect(filter).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("Another blocker")).toBeInTheDocument();
+    });
+    expect(filter).toHaveAccessibleName("2 blocked");
   });
 
   it("leads from the overview to an item, also while a filter hides it", async () => {

@@ -511,7 +511,7 @@ export type ToolGroupEntryModel = { text: string; classes?: string; metadata?: T
 
 export type TurnActivitySseEventModel = { seq: number; created_at: string; type: "turn_activity"; payload: TurnActivitySseEventPayloadModel };
 
-export type TurnActivitySseEventPayloadModel = { live_session_id: string; session_id: string | null; activity: "running" | "completed" };
+export type TurnActivitySseEventPayloadModel = { live_session_id: string; session_id: string | null; activity: "running" | "completed" | "input"; prompt_id?: string | null; terminated?: boolean };
 
 export type UpdateBoardStagesRequest = { board_stages: BoardStageUpdateModel[] };
 

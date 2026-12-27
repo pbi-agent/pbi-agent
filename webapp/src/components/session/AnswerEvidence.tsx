@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useContext, type ReactElement, type ReactNode } from "react";
 import { ChevronRightIcon, ExternalLinkIcon, FilesIcon, GlobeIcon } from "lucide-react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../ui/hover-card";
@@ -31,11 +32,12 @@ function Disclosure({ title, icon, children }: { title: string; icon: ReactNode;
 }
 
 export function AnswerEvidence({ evidence }: { evidence: TurnEvidence }) {
+  const { t: msg } = useTranslation("ui");
   const open = useContext(OpenWorkspaceFileLinkContext);
   return (
     <div className="mt-2 flex min-w-0 flex-col gap-1">
       {evidence.files.size > 0 && (
-        <Disclosure title={`Files edited (${evidence.files.size})`} icon={<FilesIcon className="size-4" />}>
+        <Disclosure title={msg("session.filesEdited", { value0: evidence.files.size })} icon={<FilesIcon className="size-4" />}>
           {[...evidence.files].map(path => (
             <li className="font-mono text-xs wrap-anywhere" key={path}>{open ? (
               <button type="button" className="cursor-pointer text-left hover:underline"
@@ -45,7 +47,7 @@ export function AnswerEvidence({ evidence }: { evidence: TurnEvidence }) {
         </Disclosure>
       )}
       {evidence.sources.size > 0 && (
-        <Disclosure title={`Sources (${evidence.sources.size})`} icon={<GlobeIcon className="size-4" />}>
+        <Disclosure title={msg("session.sources", { value0: evidence.sources.size })} icon={<GlobeIcon className="size-4" />}>
           {[...evidence.sources.values()].map(source => (
             <li key={source.url}>
               <SourcePreview source={source}>

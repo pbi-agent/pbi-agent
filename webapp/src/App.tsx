@@ -1,3 +1,4 @@
+import { LanguageProvider } from "./i18n/LanguageProvider";
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
@@ -23,9 +24,11 @@ export default function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <TooltipProvider>
-            <AppShell />
-          </TooltipProvider>
+          <LanguageProvider>
+            <TooltipProvider>
+              <AppShell />
+            </TooltipProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </ErrorBoundary>

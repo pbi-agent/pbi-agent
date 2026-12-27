@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { startLocalSttDownload } from "../../api";
@@ -46,10 +48,10 @@ function providerOptionLabel(
   return `${provider.name} (${providerKindLabel(provider.kind, options)})`;
 }
 
-const LOCAL_STT_LABEL = "On this device (Parakeet v3)";
+
 
 function formatMegabytes(bytes: number): string {
-  return `${Math.round(bytes / 1_000_000)} MB`;
+  return msg("settings.mb", { value0: Math.round(bytes / 1_000_000) });
 }
 
 function LocalSttStatusNotice({
@@ -59,13 +61,13 @@ function LocalSttStatusNotice({
   status: LocalSttStatus | undefined;
   onDownload: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (!status) return null;
   if (status.state === "ready") {
     return (
       <Alert>
         <AlertDescription>
-          The speech model is installed. Audio is transcribed on this machine
-          and never sent to a provider.
+          {msg("settings.theSpeechModelIsInstalledAudioIs")}
         </AlertDescription>
       </Alert>
     );
@@ -77,11 +79,10 @@ function LocalSttStatusNotice({
         <AlertDescription>
           <div className="flex flex-col gap-2">
             <span>
-              Downloading the speech model: {percent}% of{" "}
-              {formatMegabytes(status.total_bytes)}. Dictation becomes
-              available when it finishes.
+              {msg("settings.downloadingTheSpeechModel")} {percent}{msg("settings.of")}{" "}
+              {formatMegabytes(status.total_bytes)}. {msg("shared.dictation")}
             </span>
-            <Progress value={percent} aria-label="Speech model download" />
+            <Progress value={percent} aria-label={msg("settings.speechModelDownload")} />
           </div>
         </AlertDescription>
       </Alert>
@@ -91,8 +92,7 @@ function LocalSttStatusNotice({
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          On-device speech-to-text is not available on this platform. Choose
-          another provider.
+          {msg("settings.onDeviceSpeechToTextIsNot")}
         </AlertDescription>
       </Alert>
     );
@@ -103,11 +103,11 @@ function LocalSttStatusNotice({
         <div className="flex flex-wrap items-center gap-3">
           <span className="min-w-0 flex-1">
             {status.state === "failed"
-              ? `The speech model download failed: ${status.error ?? "unknown error"}.`
-              : `The speech model (${formatMegabytes(status.total_bytes)}) is not installed yet.`}
+              ? msg("settings.theSpeechModelDownloadFailed", { value0: status.error ?? msg("settings.unknownErrorInline") })
+              : msg("settings.theSpeechModelIsNotInstalledYet", { value0: formatMegabytes(status.total_bytes) })}
           </span>
           <Button type="button" variant="outline" size="sm" onClick={onDownload}>
-            {status.state === "failed" ? "Retry download" : "Download"}
+            {status.state === "failed" ? msg("settings.retryDownload") : msg("common.download")}
           </Button>
         </div>
       </AlertDescription>
@@ -126,6 +126,7 @@ export function SpeechSettingsSection({
   sttProviderId: string | null;
   onSave: (providerId: string | null) => Promise<void>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [selectedProviderId, setSelectedProviderId] = useState(
     sttProviderId ?? "",
   );
@@ -206,14 +207,14 @@ export function SpeechSettingsSection({
   return (
     <SettingsSection>
       <SettingsPanel
-        title="Speech-to-text"
-        description="Choose a saved provider or the on-device model for dictation and transcription."
+        title={msg("settings.speechToText")}
+        description={msg("settings.chooseASavedProviderOrTheOn")}
       >
           {showSelector ? (
             <>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-settings-active-control>
                 <span className="text-sm font-medium">
-                  Active default
+                  {msg("settings.activeDefault")}
                 </span>
                 <Select
                   value={toSelectValue(selectedProviderId)}
@@ -224,7 +225,7 @@ export function SpeechSettingsSection({
                 >
                   <SelectTrigger
                     id="stt-provider"
-                    aria-label="Speech-to-text provider"
+                    aria-label={msg("settings.speechToTextProvider")}
                     data-settings-active-select=""
                     className="w-full min-w-0 sm:w-64"
                   >
@@ -232,21 +233,21 @@ export function SpeechSettingsSection({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={EMPTY_SELECT_VALUE}>
-                      No speech provider
+                      {msg("settings.noSpeechProvider")}
                     </SelectItem>
                   {(localSelectable || localSelected) && (
                     <SelectItem
                       value={LOCAL_STT_PROVIDER_ID}
                       disabled={!localSelectable}
                     >
-                      {LOCAL_STT_LABEL}
+                      {msg("shared.onDevice")}
                     </SelectItem>
                   )}
                   {activeProviderUnavailable && sttProviderId && (
                     <SelectItem value={sttProviderId} disabled>
                       {activeProvider
-                        ? `${providerOptionLabel(activeProvider, options)} (credentials needed)`
-                        : `${sttProviderId} (unavailable)`}
+                        ? msg("settings.credentialsNeeded", { value0: providerOptionLabel(activeProvider, options) })
+                        : msg("settings.unavailable", { value0: sttProviderId })}
                     </SelectItem>
                   )}
                   {credentialedProviders.map((provider) => (
@@ -268,24 +269,22 @@ export function SpeechSettingsSection({
               {activeProviderUnavailable && (
                 <Alert>
                   <AlertDescription>
-                    The selected speech provider is not ready. Add credentials
-                    or clear the selection.
+                    {msg("settings.theSelectedSpeechProviderIsNotReady")}
                   </AlertDescription>
                 </Alert>
               )}
             </>
           ) : (
             <EmptyState
-              title="No speech-to-text provider ready"
-              description="Add OpenAI, xAI, Google, Deepgram, or ElevenLabs provider credentials first."
+              title={msg("settings.noSpeechToTextProviderReady")}
+              description={msg("settings.addOpenAIXAIGoogleDeepgramOrElevenLabs")}
             />
           )}
 
           {missingCredentialProviders.length > 0 && (
             <Alert>
               <AlertDescription>
-                These speech-capable providers need credentials before
-                selection:{" "}
+                {msg("settings.theseSpeechCapableProvidersNeedCredentialsBefore")}{" "}
                 {missingCredentialProviders
                   .map((provider) => providerOptionLabel(provider, options))
                   .join(", ")}

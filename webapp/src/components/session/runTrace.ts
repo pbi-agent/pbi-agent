@@ -1,3 +1,5 @@
+import { decimal, locale } from "@/i18n/format";
+import { msg } from "@/i18n";
 import type { ObservabilityEventSummary, RunDetail, RunSession } from "../../types";
 
 export type TraceSpanType = "agent" | "chat" | "tool" | "hook" | "error" | "event";
@@ -73,18 +75,18 @@ function toolCallSpanId(runSessionId: string, toolCallId: string): string {
   return `${runSessionId}:call:${toolCallId}`;
 }
 
-function eventSpan(event: ObservabilityEventSummary): TraceSpan | null {
+function eventSpan(event: ObservabilityEventSummary, translate: typeof msg): TraceSpan | null {
   if (MARKER_EVENT_TYPES.has(event.event_type)) return null;
   let type: TraceSpanType;
   let label: string;
   switch (event.event_type) {
     case "model_call":
       type = "chat";
-      label = event.model ?? event.provider ?? "model";
+      label = event.model ?? event.provider ?? translate("shared.model");
       break;
     case "tool_call":
       type = "tool";
-      label = event.tool_name ?? "tool";
+      label = event.tool_name ?? translate("shared.tool");
       break;
     case "hook_completed":
       type = "hook";
@@ -135,13 +137,13 @@ function runningSpan(
   };
 }
 
-function runSpan(run: RunSession, events: ObservabilityEventSummary[], nowMs: number): TraceSpan {
+function runSpan(run: RunSession, events: ObservabilityEventSummary[], nowMs: number, translate: typeof msg): TraceSpan {
   const children: TraceSpan[] = [];
   let pendingModelCall: ObservabilityEventSummary | null = null;
   for (const event of events) {
     if (event.event_type === "model_call_start") pendingModelCall = event;
     else if (event.event_type === "model_call") pendingModelCall = null;
-    const span = eventSpan(event);
+    const span = eventSpan(event, translate);
     if (span) children.push(span);
   }
   if (pendingModelCall && isRunActive(run)) {
@@ -149,7 +151,7 @@ function runSpan(run: RunSession, events: ObservabilityEventSummary[], nowMs: nu
       runningSpan(
         {
           id: eventSpanId(pendingModelCall),
-          label: pendingModelCall.model ?? pendingModelCall.provider ?? "model",
+          label: pendingModelCall.model ?? pendingModelCall.provider ?? translate("shared.model"),
           type: "chat",
           event: pendingModelCall,
         },
@@ -160,7 +162,7 @@ function runSpan(run: RunSession, events: ObservabilityEventSummary[], nowMs: nu
   }
   return {
     id: run.run_session_id,
-    label: run.agent_name ?? run.agent_type ?? "run",
+    label: run.agent_name ?? run.agent_type ?? translate("shared.run"),
     type: "agent",
     ...runTiming(run, events, nowMs),
     bar: null,
@@ -217,12 +219,12 @@ function assignBars(root: TraceSpan): void {
 }
 
 /** Builds the span tree for a run: run > model/tool calls, sub-agent runs under their tool call. */
-export function buildRunTrace(detail: RunDetail, nowMs: number = Date.now()): TraceSpan {
-  const root = runSpan(detail.run, detail.events, nowMs);
+export function buildRunTrace(detail: RunDetail, nowMs: number = Date.now(), translate = msg): TraceSpan {
+  const root = runSpan(detail.run, detail.events, nowMs, translate);
   const spansByRunId = new Map<string, TraceSpan>([[root.id, root]]);
   const children = detail.child_runs.map((child) => ({
     child,
-    span: runSpan(child.run, child.events, nowMs),
+    span: runSpan(child.run, child.events, nowMs, translate),
   }));
   for (const { span } of children) spansByRunId.set(span.id, span);
   for (const { child, span } of children) {
@@ -240,10 +242,10 @@ export function countSpans(span: TraceSpan): number {
 
 export function formatSpanDuration(ms: number): string {
   const seconds = ms / 1000;
-  if (seconds < 10) return `${Number(seconds.toFixed(3))} s`;
-  if (seconds < 59.95) return `${seconds.toFixed(1)} s`;
+  if (seconds < 10) return `${seconds.toLocaleString(locale(), { maximumFractionDigits: 3 })} s`;
+  if (seconds < 59.95) return `${decimal(seconds, 1)} s`;
   const whole = Math.round(seconds);
-  return `${Math.floor(whole / 60)}m ${whole % 60}s`;
+  return msg("session.mS", { value0: Math.floor(whole / 60), value1: whole % 60 });
 }
 
 export type SpanTokens = { input: number; output: number; cached: number; reasoning: number };

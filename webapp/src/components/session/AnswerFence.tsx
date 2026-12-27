@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { createContext, lazy, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
 import type { Components } from "react-markdown";
 import { codeFenceFromPreChildren, MarkdownCodeSnippet, MarkdownOffset, MarkdownSource } from "../shared/MarkdownContent";
@@ -64,7 +66,7 @@ export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) 
   if (language !== "visual") {
     return <MarkdownCodeSnippet language={language} text={text} streaming={streaming && !closed} />;
   }
-  const loading = <Skeleton className="my-3 h-24" role="status" aria-label="Preparing visual" />;
+  const loading = <Skeleton className="my-3 h-24" role="status" aria-label={msg("session.preparingVisual")} />;
   if (!closed && streaming) return loading;
   const fallback = <VisualSource text={text} />;
   if (!closed || text.length > 32768) return fallback;
@@ -78,10 +80,11 @@ export const AnswerFence: NonNullable<Components["pre"]> = ({ node, children }) 
 };
 
 export function VisualSource({ text }: { text: string }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <details className="mt-1 text-xs text-muted-foreground">
-      <summary className="cursor-pointer">Visual unavailable. View source</summary>
-      <CopyShortcut text={text} ariaLabel="Copy visual JSON" variant="ghost" />
+      <summary className="cursor-pointer">{msg("session.visualUnavailableViewSource")}</summary>
+      <CopyShortcut text={text} ariaLabel={msg("session.copyVisualJSON")} variant="ghost" />
       <pre className="max-h-64 overflow-auto">{text}</pre>
     </details>
   );

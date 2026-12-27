@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import type { DailyBucket } from "../../types";
 export const DAY = 86_400_000;
 const modelPalette = ["blue", "violet", "emerald"];
@@ -32,13 +33,13 @@ export function usageSeries(
     .sort((a, b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0));
   const catalog = Array.from(new Set([...models, ...keys])).sort();
   const modelSegments = keys.map((key) => ({
-    name: key ?? "Unknown model",
+    name: key ?? msg("dashboard.unknownModel"),
     color: modelColor(catalog.indexOf(key)),
     tokens: totals.get(key) ?? 0,
   }));
   const types = [
-    { name: "Uncached input", color: "var(--usage-amber)", tokens: 0 },
-    { name: "Output", color: "var(--usage-rose)", tokens: 0 },
+    { name: msg("dashboard.uncachedInput"), color: "var(--usage-amber)", tokens: 0 },
+    { name: msg("common.output"), color: "var(--usage-rose)", tokens: 0 },
     { name: "Cache", color: "var(--usage-cyan)", tokens: 0 },
   ];
   const segments = byType ? types : modelSegments;

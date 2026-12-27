@@ -50,6 +50,17 @@ function renderSidebar(overrides: Partial<Parameters<typeof SessionSidebar>[0]> 
 }
 
 describe("SessionSidebar", () => {
+  it("keeps pinned sessions collapsible without a filled section label", async () => {
+    const user = userEvent.setup();
+    renderSidebar({ sessions: [makeSession({ pinned: true })] });
+    const label = screen.getByRole("button", { name: "Pinned", expanded: true });
+    expect(label.className).not.toContain("bg-");
+    await user.click(label);
+    expect(screen.queryByText("Planning session")).toBeNull();
+    await user.click(label);
+    expect(screen.getByText("Planning session")).toBeVisible();
+  });
+
   it("updates local Today and Yesterday headings across midnight", () => {
     vi.useFakeTimers();
     try {
@@ -63,7 +74,7 @@ describe("SessionSidebar", () => {
       const yesterday = screen.getByRole("button", { name: "Yesterday" });
       act(() => { vi.advanceTimersByTime(1000); });
       expect(today).toHaveTextContent("Yesterday");
-      expect(yesterday).toHaveTextContent(previous.toLocaleDateString());
+      expect(yesterday).toHaveTextContent(previous.toLocaleDateString("en-US"));
     } finally {
       vi.useRealTimers();
     }

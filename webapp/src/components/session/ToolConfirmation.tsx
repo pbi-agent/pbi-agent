@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ShieldQuestionIcon } from "lucide-react";
 import { useId } from "react";
 import type { FormResponse, InteractionForm } from "../../api-types.generated";
@@ -19,6 +20,7 @@ export function ToolConfirmation({ form, isSubmitting, errorMessage, onRespond }
   errorMessage?: string;
   onRespond: (response: FormResponse) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const id = useId();
   const respond = (access: "Block" | "Allow") => onRespond({ status: "submitted", values: { access } });
   return (
@@ -32,8 +34,8 @@ export function ToolConfirmation({ form, isSubmitting, errorMessage, onRespond }
             {errorMessage && <FieldError role="alert">{errorMessage}</FieldError>}
           </ItemContent>
           <ItemActions className="basis-full justify-end @xl/chat:basis-auto">
-            <Button size="sm" variant="outline" disabled={isSubmitting} onClick={() => respond("Block")}>Deny</Button>
-            <Button size="sm" disabled={isSubmitting} onClick={() => respond("Allow")}>Approve</Button>
+            <Button size="sm" variant="outline" disabled={isSubmitting} onClick={() => respond("Block")}>{msg("session.deny")}</Button>
+            <Button size="sm" disabled={isSubmitting} onClick={() => respond("Allow")}>{msg("session.approve")}</Button>
           </ItemActions>
         </Item>
       </div>

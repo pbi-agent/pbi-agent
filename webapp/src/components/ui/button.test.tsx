@@ -2,6 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { Button } from "./button";
 
 describe("Button", () => {
+  it("styles completion options only by selection, not hover", () => {
+    render(<Button variant="option" role="option" aria-selected>Plan</Button>);
+    const option = screen.getByRole("option");
+    expect(option).toHaveClass("aria-selected:bg-secondary");
+    expect(option.className).not.toContain("hover:bg-");
+  });
+
   it("uses generous horizontal padding for default text actions", () => {
     render(<Button>Save</Button>);
 

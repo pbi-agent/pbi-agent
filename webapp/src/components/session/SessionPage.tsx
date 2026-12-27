@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -142,6 +143,7 @@ function SessionInput({
   submit: ReturnType<typeof useSessionSubmit>;
   interactiveMode: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { isSubAgentRoute, routeSessionId, sessionState, selectedRouteSessionKey } = route;
   const { workspaceQueryKey } = workspace;
   const { sendQueuedFollowUpMutation, cancelQueuedFollowUpMutation, interruptMutation } = mutations;
@@ -156,7 +158,7 @@ function SessionInput({
     <Button type="button" variant="ghost" className="w-full" asChild>
       <Link to={`/sessions/${encodeURIComponent(routeSessionId)}`}>
         <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-        Back to main session
+        {msg("session.backToMainSession")}
       </Link>
     </Button>
   ) : (
@@ -235,6 +237,7 @@ function SessionActions({ workspaceRoot, openFile, composerRef, canReply, quiet,
   enabled: boolean;
   children: ReactNode;
 }) {
+  const { t: msg } = useTranslation("ui");
   const replyRef = useRef<ReplyPopoverHandle>(null);
   const actions = useMemo(() => ({
     suggest: (text: string) => composerRef.current?.suggest(text),
@@ -249,7 +252,7 @@ function SessionActions({ workspaceRoot, openFile, composerRef, canReply, quiet,
               ref={replyRef}
               onAddReply={(quote, comment) => {
                 composerRef.current?.addReplySnippet(quote, comment);
-                if (quiet) toast("Added to your message", { description: "Go back to the chat to send it." });
+                if (quiet) toast(msg("session.addedToYourMessage"), { description: msg("session.goBackToTheChatToSend") });
               }}
             />
           ) : null}
@@ -269,6 +272,7 @@ export function SessionPage({
   workspaceKey?: string | undefined;
   supportsImageInputs: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const navigate = useNavigate();
   const route = useSessionRoute();
   const { sessionState, routeSessionId, isSubAgentRoute, routeSubAgentId, sessionNotFound, sessionDetailError } = route;
@@ -344,15 +348,15 @@ export function SessionPage({
           <SessionNotices route={route} mutations={mutations} inputWarnings={submit.inputWarnings} />
           {sessionNotFound ? (
             <EmptyState
-              title="Session not found"
+              title={msg("session.sessionNotFound")}
               description={
                 sessionDetailError instanceof Error
                   ? sessionDetailError.message
-                  : "This session does not exist in the current workspace."
+                  : msg("session.thisSessionDoesNotExistInThe")
               }
               action={
                 <Button type="button" onClick={handleNewSession}>
-                  Start new session
+                  {msg("session.startNewSession")}
                 </Button>
               }
             />
@@ -377,7 +381,6 @@ export function SessionPage({
               <SessionStatusLine
                 route={route}
                 panels={panels}
-                views={views}
                 workspace={workspace}
                 place={place}
                 preferences={preferences}

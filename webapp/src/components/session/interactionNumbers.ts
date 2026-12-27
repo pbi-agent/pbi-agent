@@ -1,7 +1,6 @@
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-
+import { compactNumber } from "@/i18n/format";
 export function compactValue(value: number, raw = String(value)) {
-  return Math.abs(value) >= 1000 ? compact.format(value) : raw;
+  return Math.abs(value) >= 1000 ? compactNumber(value) : raw;
 }
 
 export function compactKpi(raw: string) {

@@ -10,7 +10,7 @@ import { useTaskEvents } from "../hooks/useTaskEvents";
 import { AskUserNotificationEffects } from "./notifications/AskUserNotificationEffects";
 import { showMemoryToast } from "./notifications/memoryToast";
 import { SessionEndedNotificationEffects } from "./notifications/SessionEndedNotificationEffects";
-import { SessionFinishedNotificationEffects } from "./notifications/SessionFinishedNotificationEffects";
+import { useSessionNotifications } from "../hooks/useSessionNotifications";
 import { useScheduleList } from "./schedules/useSchedules";
 import { LoadingSpinner } from "./shared/LoadingSpinner";
 import { WorkspaceHidden } from "../hooks/workspaceHidden";
@@ -110,11 +110,15 @@ export function AppShell() {
   const handleWorkspaceSwitched = useCallback(() => {
     void navigate("/sessions");
   }, [navigate]);
+  const notifications = useSessionNotifications(bootstrap?.workspace_key);
   const { unread, onTurnActivity } = useSessionAttention(bootstrap?.workspace_key);
   const liveSessionEvents = useTaskEvents(
     bootstrap?.workspace_key,
     handleWorkspaceSwitched,
-    onTurnActivity,
+    (event) => {
+      notifications.activity(event);
+      if (event.payload.activity !== "input") onTurnActivity(event);
+    },
     showMemoryToast,
   );
 
@@ -127,9 +131,9 @@ export function AppShell() {
     <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       {/* Clear of the top bar controls and the composer. */}
       <Toaster closeButton position="top-right" offset={{ top: 60 }} mobileOffset={{ top: 60 }} />
-      <AskUserNotificationEffects />
-      <SessionFinishedNotificationEffects />
+      <AskUserNotificationEffects prompt={notifications.prompt} />
       <SessionEndedNotificationEffects
+        notify={notifications.notify}
         liveSessionEvents={liveSessionEvents}
         liveSessions={bootstrap?.live_sessions ?? []}
         tasks={bootstrap?.tasks ?? []}

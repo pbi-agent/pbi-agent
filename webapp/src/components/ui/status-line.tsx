@@ -1,16 +1,24 @@
+import { cva, type VariantProps } from "class-variance-authority"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+const statusLineVariants = cva("flex min-w-0 items-center text-xs text-muted-foreground", {
+  variants: {
+    density: {
+      default: "min-h-7 gap-x-3 px-2",
+      compact: "min-h-6 gap-x-0 px-1 [&_[data-slot=status-line-item]]:px-1.5",
+    },
+  },
+  defaultVariants: { density: "default" },
+})
+
 /** One quiet row of readouts, such as the line under the chat composer. */
-function StatusLine({ className, ...props }: React.ComponentProps<"div">) {
+function StatusLine({ className, density, ...props }: React.ComponentProps<"div"> & VariantProps<typeof statusLineVariants>) {
   return (
     <div
       data-slot="status-line"
-      className={cn(
-        "flex min-h-7 min-w-0 items-center gap-x-3 px-2 text-xs text-muted-foreground",
-        className
-      )}
+      className={cn(statusLineVariants({ density }), className)}
       {...props}
     />
   )

@@ -16,11 +16,6 @@
   flex: none;
 }
 
-/* Unless one of them is still folding away. It makes room at once. */
-[data-fit-row]:not([data-measuring]) > [data-slot="status-fold"] {
-  flex: 0 1 auto;
-}
-
 /* While measuring, every part takes the width that it would like to have. */
 [data-fit-row][data-measuring] > * {
   width: max-content;

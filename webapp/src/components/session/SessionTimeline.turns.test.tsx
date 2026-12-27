@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -177,7 +178,7 @@ describe("turn activity", () => {
     ]));
     expect(within(activity()).getByRole("button")).toHaveAccessibleName("Steps 3 shells, 1 note");
     toggleSteps();
-    expect(screen.getByRole("button", { name: "Steps 2 shells" })).toBeInTheDocument();
+    expect(stepTexts()).toEqual(["a", "b", "c"]);
   });
 
   it("does not mention the cost before the turn is over", () => {
@@ -426,15 +427,15 @@ describe("steps of a turn", () => {
     expect(screen.getAllByRole("button", { name: /^Steps/ })).toHaveLength(1);
   });
 
-  it("shows how long each group took", () => {
+  it("opens both groups around a note with one click", () => {
     render(timeline([
       prompt("Go", during(0)), shell("a", {}, during(1, 2)), shell("b", {}, during(2, 4)), reply("Continuing.", during(5)),
       // Without times of their own, the messages around them tell.
       shell("c"), shell("d"), reply("Done.", during(12)),
     ]));
     toggleSteps();
-    expect(screen.getByRole("button", { name: "Steps 2 shells · 0:03" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Steps 2 shells · 0:07" })).toBeInTheDocument();
+    expect(stepTexts()).toEqual(["a", "b", "c", "d"]);
+    expect(screen.getAllByRole("button", { name: /^Steps/ })).toHaveLength(1);
   });
 
   it("opens the details of one step at a time", () => {
@@ -481,6 +482,21 @@ describe("steps of a turn", () => {
       expect(last).toHaveAttribute("aria-expanded", "true");
       fireEvent.click(last);
       expect(last).toHaveAttribute("aria-expanded", "false");
+    }
+  });
+
+  it("relabels completed turn summaries and open steps when the language changes", async () => {
+    const failed = (command: string) => shell(command, { status: "completed", result: { exit_code: 1 } });
+    render(timeline([failed("first"), failed("second"), reply("Answer")]));
+    const summary = toggleSteps();
+    const step = stepTriggers()[0];
+    expect(summary).toHaveAccessibleName("Steps 2 failed, 2 shells");
+    try {
+      await act(async () => { await i18n.changeLanguage("fr"); });
+      expect(summary).toHaveAccessibleName("Étapes 2 échecs, 2 shells");
+      expect(step).toHaveAccessibleName("échec Commande first");
+    } finally {
+      await act(async () => { await i18n.changeLanguage("en"); });
     }
   });
 

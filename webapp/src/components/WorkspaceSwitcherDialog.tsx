@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { AlertTriangleIcon, CheckIcon, FolderOpenIcon } from "lucide-react";
 import { useWorkspaceSwitch } from "../hooks/useWorkspaceSwitch";
 import { cn } from "../lib/utils";
@@ -21,6 +22,7 @@ export function WorkspaceSwitcherDialog({
   open,
   onOpenChange,
 }: WorkspaceSwitcherDialogProps) {
+  const { t: msg } = useTranslation("ui");
   const { workspaces, isLoading, switchTo, pickFolder, isSwitching, isPicking, error, pickerMessage } = useWorkspaceSwitch({
     enabled: open,
     onSwitched: () => onOpenChange(false),
@@ -30,9 +32,9 @@ export function WorkspaceSwitcherDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-dvh flex-col sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Switch workspace</DialogTitle>
+          <DialogTitle>{msg("common.switchWorkspace")}</DialogTitle>
           <DialogDescription>
-            Choose a recent folder. Running work stays in its original workspace.
+            {msg("other.chooseARecentFolderRunningWorkStays")}
           </DialogDescription>
         </DialogHeader>
 
@@ -44,7 +46,7 @@ export function WorkspaceSwitcherDialog({
         <div className="flex max-h-80 min-h-0 flex-col gap-1 overflow-y-auto">
           {isLoading ? (
             <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-              Loading recent workspaces…
+              {msg("other.loadingRecentWorkspaces")}
             </div>
           ) : workspaces.length ? (
             workspaces.map((workspace) => (
@@ -69,7 +71,7 @@ export function WorkspaceSwitcherDialog({
                     {workspace.display_path}
                   </div>
                   <div className="truncate font-mono text-xs text-muted-foreground">
-                    {workspace.is_sandbox ? "Sandbox: " : ""}
+                    {workspace.is_sandbox ? `${msg("other.sandbox")} ` : ""}
                     {workspace.root_path}
                   </div>
                 </div>
@@ -80,7 +82,7 @@ export function WorkspaceSwitcherDialog({
             ))
           ) : (
             <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-              No recent workspaces yet.
+              {msg("other.noRecentWorkspacesYet")}
             </div>
           )}
         </div>
@@ -96,7 +98,7 @@ export function WorkspaceSwitcherDialog({
           disabled={isPicking}
         >
           <FolderOpenIcon data-icon="inline-start" />
-          Choose folder…
+          {msg("common.chooseFolder")}
         </Button>
         {pickerMessage ? (
           <Alert data-workspace-picker-warning="">

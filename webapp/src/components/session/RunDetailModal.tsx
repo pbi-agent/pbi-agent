@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { decimal, locale, usd } from "@/i18n/format";
+import { msg } from "@/i18n";
 import { createContext, useContext, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -44,6 +47,7 @@ export function RunDetailModal({
   onClose: () => void;
   scope?: "workspace" | "global";
 }) {
+  const { t: msg } = useTranslation("ui");
   const detailQuery = useQuery({
     queryKey: ["run-detail", runSessionId, scope],
     queryFn: () => fetchRunDetail(runSessionId, scope),
@@ -59,7 +63,7 @@ export function RunDetailModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Run Detail"
+      title={msg("session.runDetail")}
       size="wide"
     >
       <div className="flex min-w-0 flex-col gap-4">
@@ -68,7 +72,7 @@ export function RunDetailModal({
             <LoadingSpinner size="md" />
           </div>
         ) : detailQuery.isError ? (
-          <div className="p-5 text-center text-sm text-destructive">Failed to load run details.</div>
+          <div className="p-5 text-center text-sm text-destructive">{msg("session.failedToLoadRunDetails")}</div>
         ) : detailQuery.data ? (
           <>
             <RunSummary run={detailQuery.data.run} />
@@ -85,11 +89,12 @@ function isRunActive(status: string): boolean {
 }
 
 function RunSummary({ run }: { run: RunSession }) {
+  const { t: msg } = useTranslation("ui");
   const durationLabel = run.total_duration_ms != null
     ? formatSpanDuration(run.total_duration_ms)
     : "--";
   const costLabel = run.estimated_cost_usd > 0
-    ? `$${run.estimated_cost_usd.toFixed(4)}`
+    ? usd(run.estimated_cost_usd, 4)
     : "--";
   const agentLabel = run.agent_name ?? run.agent_type ?? "--";
   const providerLabel = run.provider ?? "--";
@@ -103,7 +108,7 @@ function RunSummary({ run }: { run: RunSession }) {
   return (
     <section
       className="flex flex-col overflow-hidden rounded-lg border border-border bg-muted/40"
-      aria-label="Run summary"
+      aria-label={msg("session.runSummary")}
     >
       {/* Top bar: identity + key metrics */}
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
@@ -119,7 +124,7 @@ function RunSummary({ run }: { run: RunSession }) {
         </span>
         {reasoningEffortLabel ? (
           <span className="text-xs whitespace-nowrap text-muted-foreground">
-            {reasoningEffortLabel} reasoning
+            {msg("settings.reasoning", { value0: reasoningEffortLabel })}
           </span>
         ) : null}
         <span className="flex-1" />
@@ -148,17 +153,17 @@ function RunSummary({ run }: { run: RunSession }) {
       {/* Stats grid — all metrics in one uniform row */}
       <div className="grid grid-cols-4 gap-px bg-border sm:grid-cols-7">
         <KpiCell icon={ServerIcon} value={fmt(run.total_api_calls)} label="API" />
-        <KpiCell icon={WrenchIcon} value={fmt(run.total_tool_calls)} label="Tools" />
+        <KpiCell icon={WrenchIcon} value={fmt(run.total_tool_calls)} label={msg("common.tools")} />
         <KpiCell
           icon={TriangleAlertIcon}
           value={fmt(run.error_count)}
-          label="Errors"
+          label={msg("common.errors")}
           tone={run.error_count > 0 ? "danger" : undefined}
         />
-        <KpiCell value={fmt(run.input_tokens)} label="Input" />
-        <KpiCell value={fmt(run.output_tokens)} label="Output" />
-        <KpiCell icon={BrainIcon} value={fmt(run.reasoning_tokens)} label="Reasoning" />
-        <KpiCell icon={DatabaseIcon} value={fmt(run.cached_input_tokens)} label="Cached" />
+        <KpiCell value={fmt(run.input_tokens)} label={msg("session.input")} />
+        <KpiCell value={fmt(run.output_tokens)} label={msg("common.output")} />
+        <KpiCell icon={BrainIcon} value={fmt(run.reasoning_tokens)} label={msg("session.reasoning")} />
+        <KpiCell icon={DatabaseIcon} value={fmt(run.cached_input_tokens)} label={msg("session.cached")} />
       </div>
 
       {/* Timeline footer */}
@@ -169,7 +174,7 @@ function RunSummary({ run }: { run: RunSession }) {
             {run.started_at ? (
               <span className="inline-flex items-center gap-1">
                 <ClockIcon className="size-3" />
-                <span className="font-medium">Started</span>
+                <span className="font-medium">{msg("session.started")}</span>
                 <span>{formatFullTimestamp(run.started_at)}</span>
               </span>
             ) : null}
@@ -178,7 +183,7 @@ function RunSummary({ run }: { run: RunSession }) {
             ) : null}
             {run.ended_at ? (
               <span className="inline-flex items-center gap-1">
-                <span className="font-medium">Ended</span>
+                <span className="font-medium">{msg("session.ended")}</span>
                 <span>{formatFullTimestamp(run.ended_at)}</span>
               </span>
             ) : null}
@@ -241,7 +246,8 @@ function toggled(ids: ReadonlySet<string>, id: string): Set<string> {
 }
 
 function TraceTimeline({ detail, scope }: { detail: RunDetail; scope: RunScope }) {
-  const root = useMemo(() => buildRunTrace(detail), [detail]);
+  const { t: msg } = useTranslation("ui");
+  const root = useMemo(() => buildRunTrace(detail, undefined, msg), [detail, msg]);
   // Row state lives here, keyed by span id, so it survives a parent row being
   // collapsed (which unmounts its children) and rows moving while a run is live.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -260,7 +266,7 @@ function TraceTimeline({ detail, scope }: { detail: RunDetail; scope: RunScope }
   if (root.children.length === 0 && root.status !== "running") {
     return (
       <div className="p-5 text-center text-sm text-muted-foreground">
-        No events recorded for this run.
+        {msg("session.noEventsRecordedForThisRun")}
       </div>
     );
   }
@@ -277,11 +283,11 @@ function TraceTimeline({ detail, scope }: { detail: RunDetail; scope: RunScope }
 
 const SPAN_TYPE_LABEL: Record<TraceSpanType, string> = {
   agent: "Agent",
-  chat: "Chat",
-  tool: "Tool",
-  hook: "Hook",
-  error: "Error",
-  event: "Event",
+  get chat() { return msg("common.chat"); },
+  get tool() { return msg("session.tool"); },
+  get hook() { return msg("session.hook"); },
+  get error() { return msg("session.error"); },
+  get event() { return msg("session.event"); },
 };
 
 const SPAN_TYPE_VARIANT = {
@@ -294,6 +300,7 @@ const SPAN_TYPE_VARIANT = {
 } as const satisfies Record<TraceSpanType, string>;
 
 function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean }) {
+  const { t: msg } = useTranslation("ui");
   const ui = useTraceUi();
   const childrenOpen = !ui.collapsed.has(span.id);
   const event = span.event;
@@ -316,7 +323,7 @@ function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean 
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`${childrenOpen ? "Collapse" : "Expand"} ${span.label}`}
+                aria-label={`${childrenOpen ? msg("session.collapse") : msg("session.expand")} ${span.label}`}
               >
                 <ChevronRightIcon
                   data-open={childrenOpen ? "true" : "false"}
@@ -339,9 +346,9 @@ function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean 
               {span.label}
             </TruncatedText>
             {span.status === "failed" ? (
-              <StatusPill status="failed" data-span-status="">fail</StatusPill>
+              <StatusPill status="failed" data-span-status="">{msg("shared.fail")}</StatusPill>
             ) : span.status === "running" && !isRoot ? (
-              <StatusPill status="running" data-span-status="">running</StatusPill>
+              <StatusPill status="running" data-span-status="">{msg("session.runningInline")}</StatusPill>
             ) : null}
             <span className="flex w-16 shrink-0 justify-center">
               <Badge variant={SPAN_TYPE_VARIANT[span.type]}>
@@ -388,13 +395,14 @@ function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean 
 }
 
 function SpanTokensCell({ span }: { span: TraceSpan }) {
+  const { t: msg } = useTranslation("ui");
   const tokens = spanTokens(span);
   const title = tokens
     ? [
-        `Input: ${tokens.input.toLocaleString()} tokens`,
-        `Cached: ${tokens.cached.toLocaleString()} tokens`,
-        `Output: ${tokens.output.toLocaleString()} tokens`,
-        `Reasoning: ${tokens.reasoning.toLocaleString()} tokens`,
+        msg("session.inputTokens", { value0: tokens.input.toLocaleString(locale()) }),
+        msg("session.cachedTokens", { value0: tokens.cached.toLocaleString(locale()) }),
+        msg("session.outputTokens", { value0: tokens.output.toLocaleString(locale()) }),
+        msg("session.reasoningTokens", { value0: tokens.reasoning.toLocaleString(locale()) }),
       ].join("\n")
     : undefined;
   return (
@@ -402,14 +410,15 @@ function SpanTokensCell({ span }: { span: TraceSpan }) {
       data-slot="trace-tokens"
       className="w-44 shrink-0 truncate pr-2 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums @max-md/trace:hidden"
       title={title}
-      aria-label={tokens ? `${fmt(tokens.input)} input, ${fmt(tokens.output)} output tokens` : undefined}
+      aria-label={tokens ? msg("session.inputOutputTokens", { value0: fmt(tokens.input), value1: fmt(tokens.output) }) : undefined}
     >
-      {tokens ? `${fmt(tokens.input)} in · ${fmt(tokens.output)} out` : ""}
+      {tokens ? msg("session.inOut", { value0: fmt(tokens.input), value1: fmt(tokens.output) }) : ""}
     </span>
   );
 }
 
 function SpanDetails({ event }: { event: ObservabilityEventSummary }) {
+  const { t: msg } = useTranslation("ui");
   const { scope } = useTraceUi();
   // Payloads can be large, so they are fetched per event when a row is opened.
   // A recorded event never changes, so it is fetched once.
@@ -424,37 +433,37 @@ function SpanDetails({ event }: { event: ObservabilityEventSummary }) {
   return (
     <div className="flex min-w-0 flex-col gap-3 border-t border-border p-3">
       {event.error_message ? (
-        <PayloadSection label="Error" value={event.error_message} variant="error" />
+        <PayloadSection label={msg("session.error")} value={event.error_message} variant="error" />
       ) : null}
       {payloadQuery.isLoading ? (
         <div className="flex items-center justify-center p-3">
           <LoadingSpinner size="sm" />
         </div>
       ) : payloadQuery.isError ? (
-        <div className="text-sm text-destructive">Failed to load event details.</div>
+        <div className="text-sm text-destructive">{msg("session.failedToLoadEventDetails")}</div>
       ) : null}
       {full ? (
         <>
-          {full.tool_input != null ? <PayloadSection label="Tool Input" value={full.tool_input} /> : null}
-          {full.tool_output != null ? <PayloadSection label="Tool Output" value={full.tool_output} /> : null}
-          {full.request_payload != null ? <PayloadSection label="Request" value={full.request_payload} /> : null}
-          {full.response_payload != null ? <PayloadSection label="Response" value={full.response_payload} /> : null}
-          {full.request_config != null ? <PayloadSection label="Config" value={full.request_config} /> : null}
-          {hasContent(full.metadata) ? <PayloadSection label="Metadata" value={full.metadata} /> : null}
+          {full.tool_input != null ? <PayloadSection label={msg("session.toolInput")} value={full.tool_input} /> : null}
+          {full.tool_output != null ? <PayloadSection label={msg("session.toolOutput")} value={full.tool_output} /> : null}
+          {full.request_payload != null ? <PayloadSection label={msg("session.request")} value={full.request_payload} /> : null}
+          {full.response_payload != null ? <PayloadSection label={msg("session.response")} value={full.response_payload} /> : null}
+          {full.request_config != null ? <PayloadSection label={msg("session.config")} value={full.request_config} /> : null}
+          {hasContent(full.metadata) ? <PayloadSection label={msg("session.metadata")} value={full.metadata} /> : null}
         </>
       ) : null}
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground">
-        <span>Step: #{event.step_index}</span>
-        {event.provider ? <span>Provider: {event.provider}</span> : null}
-        {event.url ? <span className="break-all">URL: {event.url}</span> : null}
-        {event.tool_call_id ? <span>Call ID: {event.tool_call_id}</span> : null}
-        {event.prompt_tokens != null ? <span>Prompt: {fmt(event.prompt_tokens)} tok</span> : null}
-        {event.completion_tokens != null ? <span>Completion: {fmt(event.completion_tokens)} tok</span> : null}
+        <span>{msg("session.step")}{event.step_index}</span>
+        {event.provider ? <span>{msg("session.provider")} {event.provider}</span> : null}
+        {event.url ? <span className="break-all">{msg("session.url")} {event.url}</span> : null}
+        {event.tool_call_id ? <span>{msg("session.callID")} {event.tool_call_id}</span> : null}
+        {event.prompt_tokens != null ? <span>{msg("session.prompt")} {fmt(event.prompt_tokens)} {msg("session.tok")}</span> : null}
+        {event.completion_tokens != null ? <span>{msg("session.completion")} {fmt(event.completion_tokens)} {msg("session.tok")}</span> : null}
         {event.total_tokens != null && event.total_tokens > 0 ? (
-          <span>Total: {fmt(event.total_tokens)} tok</span>
+          <span>{msg("session.total")} {fmt(event.total_tokens)} {msg("session.tok")}</span>
         ) : null}
-        <span>Time: {formatFullTimestamp(event.timestamp)}</span>
+        <span>{msg("session.time")} {formatFullTimestamp(event.timestamp)}</span>
       </div>
     </div>
   );
@@ -490,13 +499,14 @@ function PayloadSection({
   value: unknown;
   variant?: "error";
 }) {
+  const { t: msg } = useTranslation("ui");
   const { text, copyText, language } = useMemo(() => formatPayload(value), [value]);
 
   return (
     <div data-variant={variant} className="group/payload flex min-w-0 flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <CopyShortcut text={copyText} ariaLabel={`Copy ${label}`} />
+        <CopyShortcut text={copyText} ariaLabel={msg("session.copy", { value0: label })} />
       </div>
       <div className={`min-w-0 rounded-md border border-border ${language ? jsonStyles.panel : "bg-muted"} group-data-[variant=error]/payload:border-destructive/40 group-data-[variant=error]/payload:bg-destructive/10`}>
         {language ? <RunJson text={text} /> : <CodeBlock value={text} className="max-h-80" />}
@@ -506,15 +516,15 @@ function PayloadSection({
 }
 
 function fmt(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  if (n >= 1_000_000) return `${decimal((n / 1_000_000), 1)}M`;
+  if (n >= 1_000) return `${decimal((n / 1_000), 1)}k`;
   return String(n);
 }
 
 function formatFullTimestamp(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString(locale(), {
       month: "short",
       day: "numeric",
       hour: "2-digit",

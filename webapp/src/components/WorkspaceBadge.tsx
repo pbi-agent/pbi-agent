@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useWorkspaceName } from "../hooks/useWorkspaceName";
 import { MetaBadge } from "./MetaBadge";
@@ -9,6 +10,7 @@ type WorkspaceBadgeProps = {
 };
 
 export function WorkspaceBadge({ tooltipSide = "right" }: WorkspaceBadgeProps) {
+  const { t } = useTranslation();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const workspace = useWorkspaceName(2);
   if (!workspace) return null;
@@ -21,7 +23,7 @@ export function WorkspaceBadge({ tooltipSide = "right" }: WorkspaceBadgeProps) {
             type="button"
             className="min-w-0 rounded-full text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             onClick={() => setSwitcherOpen(true)}
-            aria-label="Switch workspace"
+            aria-label={t("workspace")}
           >
             <MetaBadge truncate>{workspace.name}</MetaBadge>
           </button>

@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "../ui/button";
 
@@ -20,13 +21,13 @@ export class ErrorBoundary extends Component<Props, State> {
       if (this.props.fallback !== undefined) return this.props.fallback;
       return (
         <div role="alert" className="flex flex-col items-start gap-3 p-6">
-          <h2 className="text-lg font-semibold">Something went wrong</h2>
+          <h2 className="text-lg font-semibold">{msg("other.somethingWentWrong")}</h2>
           <pre className="max-w-full overflow-auto rounded-md bg-muted p-3 font-mono text-sm text-muted-foreground">{this.state.error.message}</pre>
           <Button
             type="button"
             onClick={() => this.setState({ error: null })}
           >
-            Try again
+            {msg("common.tryAgain")}
           </Button>
         </div>
       );

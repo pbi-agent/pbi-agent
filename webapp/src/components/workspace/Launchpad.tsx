@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { GitFileStatus, WorkspaceFileTreeItem } from "../../types";
 import { Kbd } from "../ui/kbd";
 import { FileIcon, FolderPath, GitStatus } from "./FileParts";
@@ -54,22 +55,23 @@ export function Launchpad({ items, recent, statuses, onOpen, onReview }: {
   onOpen: OpenFile;
   onReview: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const changed = items.filter((item) => item.git_status);
   const known = recent.filter((path) => statuses.has(path));
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-6">
       <div className="my-auto flex w-full max-w-sm flex-col gap-5">
         <p className="px-2 text-sm text-muted-foreground">
-          Pick a file, or press <Kbd>/</Kbd> and type part of its name.
+          {msg("workspace.pickAFileOrPress")} <Kbd>/</Kbd> {msg("workspace.andTypePartOfItsName")}
         </p>
-        <FileList title="Recent" paths={known} statuses={statuses} onOpen={onOpen} />
-        <FileList title="Changed" paths={changed.slice(0, MAX_CHANGED).map((item) => item.path)} statuses={statuses} onOpen={onOpen}>
+        <FileList title={msg("workspace.recent")} paths={known} statuses={statuses} onOpen={onOpen} />
+        <FileList title={msg("workspace.changedHeading")} paths={changed.slice(0, MAX_CHANGED).map((item) => item.path)} statuses={statuses} onOpen={onOpen}>
           <button
             type="button"
             className="cursor-pointer rounded-sm font-normal text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             onClick={onReview}
           >
-            {changed.length > MAX_CHANGED ? `Review all ${changed.length}` : "Review"}
+            {changed.length > MAX_CHANGED ? msg("workspace.reviewAll", { value0: changed.length }) : msg("workspace.review")}
           </button>
         </FileList>
       </div>

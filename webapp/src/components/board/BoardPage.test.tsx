@@ -1,3 +1,4 @@
+import { inFrench } from "../../test/language";
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { screen, waitFor } from "@testing-library/react";
@@ -323,11 +324,23 @@ describe("BoardPage", () => {
     vi.clearAllMocks();
   });
 
+  it("relabels the mounted board actions without refetching tasks", async () => {
+    renderWithProviders(<BoardPage />);
+    const action = await screen.findByRole("button", { name: "New task" });
+    const calls = vi.mocked(fetchTasks).mock.calls.length;
+    await inFrench(() => {
+      expect(action).toHaveAccessibleName("Nouvelle tâche");
+      expect(screen.getByText("Aucune tâche")).toBeInTheDocument();
+    });
+    expect(action).toHaveAccessibleName("New task");
+    expect(fetchTasks).toHaveBeenCalledTimes(calls);
+  });
+
   it("renders the empty state when no tasks are returned", async () => {
     renderWithProviders(<BoardPage />);
 
     expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Add Task" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "New task" })).toHaveLength(1);
   });
 
   it("prompts for runnable stage creation before running backlog tasks", async () => {

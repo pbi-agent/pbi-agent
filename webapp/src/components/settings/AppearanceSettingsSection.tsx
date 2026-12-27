@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { useLanguage } from "../../i18n/LanguageProvider";
 import { useState } from "react";
 import { CheckIcon, MonitorIcon, MoonStarIcon, PaletteIcon, SunIcon } from "lucide-react";
 import { getPasteSnippetLimit, setPasteSnippetLimit } from "../../lib/pasteSnippets";
@@ -16,12 +18,31 @@ const themeIcons = {
 } satisfies Record<AppTheme, typeof PaletteIcon>;
 
 export function AppearanceSettingsSection() {
+  const { t } = useTranslation("settings");
+  const { preference, setPreference } = useLanguage();
   const { theme, setTheme } = useTheme();
   const [pasteSnippetLimit, setPasteSnippetLimitInput] = useState(() => String(getPasteSnippetLimit()));
 
   return (
     <SettingsSection>
-      <SettingsPanel title="Appearance">
+      <SettingsPanel title={t("language")} description={t("languageHint")}>
+        <ToggleGroup
+          type="single"
+          value={preference}
+          onValueChange={(value) => {
+            if (value === "system" || value === "en" || value === "fr") setPreference(value);
+          }}
+          variant="outline"
+          spacing={2}
+          className="grid w-full grid-cols-1 sm:grid-cols-3"
+          aria-label={t("language")}
+        >
+          <ToggleGroupItem value="system">{t("system")}</ToggleGroupItem>
+          <ToggleGroupItem value="en" lang="en">English</ToggleGroupItem>
+          <ToggleGroupItem value="fr" lang="fr">Français</ToggleGroupItem>
+        </ToggleGroup>
+      </SettingsPanel>
+      <SettingsPanel title={t("tabs.appearance")}>
         <ToggleGroup
           type="single"
           value={theme}
@@ -33,22 +54,22 @@ export function AppearanceSettingsSection() {
           variant="outline"
           spacing={2}
           className="grid w-full grid-cols-1 sm:grid-cols-2"
-          aria-label="Theme"
+          aria-label={t("theme")}
         >
           {themeOptions.map((option) => {
-            const Icon = themeIcons[option.value];
-            const selected = theme === option.value;
+            const Icon = themeIcons[option];
+            const selected = theme === option;
             return (
               <ToggleGroupItem
-                key={option.value}
-                value={option.value}
+                key={option}
+                value={option}
                 className="h-auto w-full"
-                data-theme-option={option.value}
-                aria-label={`${option.label} theme`}
+                data-theme-option={option}
+                aria-label={t("themeOption", { name: t(option) })}
               >
                 <span className="flex w-full items-center gap-2 py-2 text-left font-medium">
                   <Icon data-icon="inline-start" aria-hidden="true" />
-                  <span className="flex-1">{option.label}</span>
+                  <span className="flex-1">{t(option)}</span>
                   {selected && <CheckIcon aria-hidden="true" />}
                 </span>
               </ToggleGroupItem>
@@ -56,14 +77,13 @@ export function AppearanceSettingsSection() {
           })}
         </ToggleGroup>
       </SettingsPanel>
-      <SettingsPanel title="Chat input" description="Saved in this browser.">
+      <SettingsPanel title={t("chatInput")} description={t("saved")}>
         <FieldGroup>
           <Field orientation="responsive" className="justify-between">
             <div className="flex items-center gap-1">
-              <FieldLabel htmlFor="paste-snippet-limit">Paste snippet limit</FieldLabel>
-              <FieldHint label="Paste snippet limit">
-                Pasted text longer than this many characters becomes a snippet card. The default is 100; 0 turns
-                snippets off.
+              <FieldLabel htmlFor="paste-snippet-limit">{t("pasteLimit")}</FieldLabel>
+              <FieldHint label={t("pasteLimit")} accessibleName={t("pasteHelp")}>
+                {t("pasteHint")}
               </FieldHint>
             </div>
             <Input

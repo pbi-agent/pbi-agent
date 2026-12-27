@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import type { MaintenanceConfig } from "../../types";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -13,6 +14,7 @@ export function MaintenanceSettingsSection({
   maintenance: MaintenanceConfig;
   onSave: (retentionDays: number) => Promise<void>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [retentionDays, setRetentionDays] = useState(String(maintenance.retention_days));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -24,7 +26,7 @@ export function MaintenanceSettingsSection({
   async function handleSave() {
     const parsed = Number(retentionDays);
     if (!Number.isInteger(parsed) || parsed < 1) {
-      setError("Retention days must be a whole number of at least 1.");
+      setError(msg("settings.retentionDaysMustBeAWholeNumber"));
       return;
     }
     setError(null);
@@ -41,13 +43,12 @@ export function MaintenanceSettingsSection({
   return (
     <SettingsSection>
       <SettingsNote>
-        Sessions, logs, temporary web data and unused uploads older than the retention period are
-        deleted at the first startup of each UTC day.
+        {msg("settings.sessionsLogsTemporaryWebDataAndUnused")}
       </SettingsNote>
       <SettingsPanel title="Maintenance">
         <FieldGroup>
           <Field orientation="responsive" className="justify-between">
-            <FieldLabel htmlFor="maintenance-retention-days">Retention days</FieldLabel>
+            <FieldLabel htmlFor="maintenance-retention-days">{msg("settings.retentionDays")}</FieldLabel>
             <Input
               id="maintenance-retention-days"
               type="number"
@@ -72,7 +73,7 @@ export function MaintenanceSettingsSection({
             onClick={() => void handleSave()}
             disabled={saving}
           >
-            {saving ? "Saving…" : "Save Changes"}
+            {saving ? msg("common.saving") : msg("settings.saveChanges")}
           </Button>
         </div>
       </SettingsPanel>

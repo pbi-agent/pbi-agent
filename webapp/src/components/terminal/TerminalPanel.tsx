@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -15,10 +17,10 @@ import {
 type Status = "connecting" | "connected" | "disconnected" | "exited";
 
 const STATUS_LABEL: Record<Status, string> = {
-  connecting: "Connecting",
-  connected: "Connected",
-  disconnected: "Disconnected",
-  exited: "Exited",
+  get connecting() { return msg("other.connecting"); },
+  get connected() { return msg("common.connected"); },
+  get disconnected() { return msg("other.disconnected"); },
+  get exited() { return msg("other.exited"); },
 };
 
 const STATUS_CLASS: Record<Status, string> = {
@@ -43,6 +45,7 @@ function terminalTheme() {
 
 /** Stays connected while another view of the panel is in front. */
 export function TerminalPanel({ folder, active = true }: { folder: string | null; active?: boolean }) {
+  const { t } = useTranslation("ui");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -104,9 +107,9 @@ export function TerminalPanel({ folder, active = true }: { folder: string | null
         } else if (message.type === "exit") {
           setStatus("exited");
           useTerminalStore.getState().setTerminalId(folder, null);
-          term.write(`\r\n[process exited${message.code != null ? ` with code ${message.code}` : ""}]\r\n`);
+          term.write(`\r\n${msg("other.processExited", { value0: message.code != null ? ` ${msg("other.withCode", { value0: message.code })}` : "" })}\r\n`);
         } else if (message.type === "error") {
-          term.write(`\r\n[terminal error: ${message.message ?? "unknown"}]\r\n`);
+          term.write(`\r\n${msg("other.terminalError", { value0: message.message ?? msg("other.unknown") })}\r\n`);
         }
         return;
       }
@@ -186,7 +189,7 @@ export function TerminalPanel({ folder, active = true }: { folder: string | null
         </StatusLineGroup>
         <PanelAction
           icon={RotateCcwIcon}
-          label={status === "connected" ? "Restart terminal" : "Reconnect terminal"}
+          label={status === "connected" ? t("other.restartTerminal") : t("other.reconnectTerminal")}
           onClick={status === "disconnected" ? () => {
             setStatus("connecting");
             setGeneration((v) => v + 1);

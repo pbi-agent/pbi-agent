@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { createContext, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { EXPLORER_WIDTH, usePanelPreferences } from "./panelPreferences";
 
@@ -27,6 +28,7 @@ export function PanelSplit({ label, nav, open, covering, children }: {
   covering: boolean;
   children: ReactNode;
 }) {
+  const { t: msg } = useTranslation("ui");
   const width = usePanelPreferences((state) => state.explorerWidth);
   const setPreferences = usePanelPreferences((state) => state.set);
   const drag = useRef<{ x: number; width: number } | null>(null);
@@ -70,12 +72,12 @@ export function PanelSplit({ label, nav, open, covering, children }: {
           data-slot="panel-divider"
           role="separator"
           tabIndex={open ? 0 : -1}
-          aria-label={`Resize ${label.toLowerCase()}`}
+          aria-label={msg("workspace.resize", { value0: label.toLowerCase() })}
           aria-orientation="vertical"
           aria-valuemin={EXPLORER_WIDTH.min}
           aria-valuemax={EXPLORER_WIDTH.max}
           aria-valuenow={shown}
-          title="Drag to resize, double-click to reset"
+          title={msg("workspace.dragToResizeDoubleClickToReset")}
           onPointerDown={startDrag}
           onPointerMove={(event) => {
             if (drag.current) setDragged(clampWidth(drag.current.width + event.clientX - drag.current.x));

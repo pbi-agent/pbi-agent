@@ -12,7 +12,7 @@ import { SubAgentItems, TimelineSession, type TimelineSessionValue } from "./tim
 import { createTurnBuilder, type TimelineTurn } from "./timelineTurns";
 import {
   buildRenderUnits,
-  isGenericRetryMessageItem,
+  visibleTranscriptItems,
   orderSubAgentAnswers,
   parseBackgroundResult,
   timelineItemChangeKey,
@@ -171,7 +171,7 @@ function useTranscript(
 ) {
   const visibleItems = useMemo(
     () => {
-      const visible = items.filter((item) => !isGenericRetryMessageItem(item));
+      const visible = visibleTranscriptItems(items);
       return showSubAgentCards ? visible : orderSubAgentAnswers(visible, subAgents);
     },
     [items, showSubAgentCards, subAgents],

@@ -1,8 +1,10 @@
+import { useTranslation } from "react-i18next";
+import { usd } from "@/i18n/format";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchSessionRuns } from "../../api";
 import type { RunSession, UsagePayload } from "../../types";
-import { StatusPill } from "../shared/StatusPill";
+import { StatusPill, statusText } from "../shared/StatusPill";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +27,7 @@ export function RunHistory({
   compactThreshold: number | null;
   usage: UsagePayload | null;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [selectedRun, setSelectedRun] = useState<RunSession | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -65,12 +68,12 @@ export function RunHistory({
                 <LoadingSpinner size="sm" />
               </div>
             ) : runsQuery.isError ? (
-              <div className="flex items-center justify-center p-5 text-xs text-muted-foreground">Failed to load runs.</div>
+              <div className="flex items-center justify-center p-5 text-xs text-muted-foreground">{msg("common.failedToLoadRuns")}</div>
             ) : !hasRuns ? (
-              <div className="flex items-center justify-center p-5 text-xs text-muted-foreground">No runs recorded yet.</div>
+              <div className="flex items-center justify-center p-5 text-xs text-muted-foreground">{msg("session.noRunsRecordedYet")}</div>
             ) : (
               <>
-                <DropdownMenuLabel>Runs</DropdownMenuLabel>
+                <DropdownMenuLabel>{msg("common.runs")}</DropdownMenuLabel>
                 <div className="max-h-80 overflow-y-auto">
                   {runs.map((run) => (
                     <RunRow
@@ -103,6 +106,7 @@ function RunRow({
   run: RunSession;
   onSelect: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const agentLabel = run.agent_name ?? run.agent_type ?? "agent";
   const isActive = isRunActive(run.status);
   const isRoutine = run.status === "completed" || run.status === "ended";
@@ -112,7 +116,7 @@ function RunRow({
       <span className="min-w-0 flex-1 truncate font-medium" title={agentLabel}>{agentLabel}</span>
       {!isRoutine ? (
         <StatusPill status={run.status} size="meta">
-          {isActive ? (run.status === "waiting_for_input" ? "needs input" : "running") : run.status}
+          {isActive ? (run.status === "waiting_for_input" ? msg("session.needsInput") : statusText("running")) : statusText(run.status)}
         </StatusPill>
       ) : null}
       {!isActive ? (
@@ -147,6 +151,6 @@ function formatDuration(durationMs: number | null): string | null {
 
 function formatCost(cost: number): string {
   if (cost === 0) return "$0.00";
-  if (cost >= 0.01) return `$${cost.toFixed(2)}`;
-  return "<$0.01";
+  if (cost >= 0.01) return usd(cost, 2);
+  return `<${usd(0.01, 2)}`;
 }
