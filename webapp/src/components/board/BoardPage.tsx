@@ -96,14 +96,14 @@ function BoardHeader({ onEditStages, onAddTask, empty }: {
   const { t: msg } = useTranslation("ui");
   return (
     <PageHeader title="Kanban">
-      <Button type="button" variant="ghost" size="sm" onClick={onEditStages}>
+      <Button type="button" variant="ghost" size="sm" title={msg("board.editStages")} onClick={onEditStages}>
         <Settings2Icon data-icon="inline-start" />
-        {msg("board.editStages")}
+        <span className="max-sm:sr-only">{msg("board.editStages")}</span>
       </Button>
       {!empty && (
-        <Button type="button" variant="ghost" size="sm" onClick={onAddTask}>
+        <Button type="button" variant="ghost" size="sm" title={msg("common.newTask")} onClick={onAddTask}>
           <PlusIcon data-icon="inline-start" />
-          {msg("common.newTask")}
+          <span className="max-sm:sr-only">{msg("common.newTask")}</span>
         </Button>
       )}
     </PageHeader>

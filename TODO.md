@@ -20,12 +20,16 @@
 - [x] Correct stage names, plural forms and untranslated fallbacks.
 - [x] Exercise mounted language changes and request advisor re-review. Advisor approved after all seven findings resolved; 99 targeted tests passed.
 - [x] Confirm full frontend rerun and final gates after review. 1,664 tests, lint, types, production build and both quality gates passed. Non-blocking CSS ::highlight and chunk size warnings.
-- [>] Commit approved Phase 2 locally.
+- [x] Commit approved Phase 2 locally.
 
-## Phase 3 — Quality (deferred)
-- [ ] Enforce catalog completeness and guard against new hardcoded UI strings in CI.
-- [ ] Verify language switching and English fallback across all screens.
-- [ ] Review French text and layouts on narrow and desktop viewports.
+## Phase 3 — Quality
+- [x] Inspect CI coverage and untranslated UI exceptions.
+- [x] Enforce catalog completeness and guard against new hardcoded UI strings in CI.
+- [x] Verify language switching and English fallback across all screens. 58 targeted tests passed after using stable dashboard metric keys.
+- [x] Review French text and layouts on narrow and desktop viewports. Checked 320, 375 and 1280px on fixtures; fixed wrong labels, breakable punctuation and clipped board and schedule headers.
+- [x] Verify frontend and quality gates, then obtain advisor approval. Advisor requested changes, then approved the code on re-review.
+- [x] Resolve review findings and revalidate. Lint guard covers getters, functions and toasts; hook statuses and labels fixed. Web tests, lint, types, build and both quality gates passed.
+- [x] Remove the temporary preview server and commit approved Phase 3 locally.
 
 ## Phase 4 — Optional backend (deferred)
 - [ ] Replace English error matching with stable error codes.

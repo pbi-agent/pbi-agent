@@ -182,6 +182,8 @@ function ProviderCredentials({ form, set, isEdit, accountAuthLabel }: {
               if (value) set({ secretMode: value as SecretMode });
             }}
             data-settings-secret-mode-tabs=""
+            aria-label={msg("settings.credentialSource")}
+            className="grid w-full grid-cols-1 sm:flex sm:w-fit"
             spacing={1}
             variant="outline"
           >
@@ -419,6 +421,8 @@ export function ProviderModal({ provider, options, onSave, onClose }: Props) {
                       if (value) set({ auth_mode: value });
                     }}
                     data-settings-auth-mode-tabs=""
+                    aria-label={msg("settings.authentication")}
+                    className="max-w-full flex-wrap"
                     spacing={1}
                     variant="outline"
                   >

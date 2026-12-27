@@ -290,17 +290,17 @@ export function TokenTrends({
   );
   const total = o.total_input_tokens + o.total_output_tokens;
   const summaries = [
-    { name: msg("common.totalTokens"), value: compactNumber(total) },
-    { name: msg("common.estimatedCost"), value: money(o.total_cost) },
-    { name: msg("common.runs"), value: o.total_runs.toLocaleString(locale()) },
-    { name: msg("common.errors"), value: o.total_errors.toLocaleString(locale()), alert: o.total_errors > 0 },
+    { key: "common.totalTokens" as const, value: compactNumber(total) },
+    { key: "common.estimatedCost" as const, value: money(o.total_cost) },
+    { key: "common.runs" as const, value: o.total_runs.toLocaleString(locale()) },
+    { key: "common.errors" as const, value: o.total_errors.toLocaleString(locale()), alert: o.total_errors > 0 },
   ];
   return (
     <div className="flex flex-col gap-5 tabular-nums">
       <dl className="grid grid-cols-2 gap-4 @2xl:grid-cols-4">
-        {summaries.map(({ name, value, alert }) => (
-          <div key={name}>
-            <dt className="text-muted-foreground">{name}</dt>
+        {summaries.map(({ key, value, alert }) => (
+          <div key={key}>
+            <dt className="text-muted-foreground">{msg(key)}</dt>
             <dd className={cn("mt-1 text-xl font-semibold tracking-tight @3xl:text-2xl", alert && "text-destructive")}>
               {value}
             </dd>

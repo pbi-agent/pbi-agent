@@ -66,7 +66,7 @@ function SidebarExpandIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
 
 type NavItem = {
   to: string;
-  label: "sessions" | "board" | "schedules" | "dashboard";
+  labelKey: "sessions" | "board" | "schedules" | "dashboard";
   icon: IconType;
   /** Shown at the end of the entry when something there needs a look. */
   marker?: ComponentType;
@@ -85,10 +85,10 @@ function UnseenFailures() {
 }
 
 const appNavItems: NavItem[] = [
-  { to: "/sessions", label: "sessions", icon: SidebarSessionsIcon },
-  { to: "/board", label: "board", icon: SidebarKanbanIcon },
-  { to: "/schedules", label: "schedules", icon: SidebarSchedulesIcon, marker: UnseenFailures },
-  { to: "/dashboard", label: "dashboard", icon: SidebarDashboardIcon },
+  { to: "/sessions", labelKey: "sessions", icon: SidebarSessionsIcon },
+  { to: "/board", labelKey: "board", icon: SidebarKanbanIcon },
+  { to: "/schedules", labelKey: "schedules", icon: SidebarSchedulesIcon, marker: UnseenFailures },
+  { to: "/dashboard", labelKey: "dashboard", icon: SidebarDashboardIcon },
 ];
 
 const APPLE_PLATFORM =
@@ -313,7 +313,7 @@ function SidebarNavLink({ item, targetPath }: { item: NavItem; targetPath: strin
       className={navItemClassName(isActive)}
     >
       <Icon aria-hidden="true" />
-      <span>{t(item.label)}</span>
+      <span>{t(item.labelKey)}</span>
       {Marker ? <Marker /> : null}
     </NavLink>
   );

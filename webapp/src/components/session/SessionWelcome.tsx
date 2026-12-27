@@ -92,8 +92,8 @@ export function SessionWelcome() {
                 {...showOnDisplay(draft)}
               >
                 <span className="flex w-full min-w-0 flex-col items-start py-2 @xl/chat:flex-row @xl/chat:gap-4">
-                  <span className="w-36 shrink-0 text-left">{draft.label}</span>
-                  <span className="max-w-full truncate font-normal text-muted-foreground">{draft.prompt}</span>
+                  <span className="shrink-0 text-left whitespace-normal @xl/chat:w-52">{draft.label}</span>
+                  <span lang="en" className="min-w-0 max-w-full truncate font-normal text-muted-foreground">{draft.prompt}</span>
                 </span>
               </Button>
             </li>

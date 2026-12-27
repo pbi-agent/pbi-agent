@@ -68,7 +68,7 @@ function ReportTable({ field, value, onChange }: {
     <div ref={container} className="min-w-0 wrap-anywhere">
       <Field>
         <VisualHeader
-          label={<>{field.label}{selectable && field.required === false ? " (optional)" : ""}</>}
+          label={selectable && field.required === false ? msg("session.optional", { value0: field.label }) : field.label}
           note={selectable ? <span role="status">{selected.size} {msg("common.of")} {allRows.length} {msg("session.selected")}</span> : null}
         >
           <VisualAction icon={cards ? TableIcon : LayoutGridIcon} label={cards ? msg("session.tableView") : msg("session.cardView")}
@@ -135,7 +135,7 @@ function ComparisonCards({ field, value, onChange }: {
   const optional = selectable && field.required === false;
   return (
     <FieldSet className="@container min-w-0">
-      <FieldLegend variant="label">{field.label}{optional ? " (optional)" : ""}</FieldLegend>
+      <FieldLegend variant="label">{optional ? msg("session.optional", { value0: field.label }) : field.label}</FieldLegend>
       <div className="grid gap-3 @md:grid-cols-2">
         {field.rows?.map(([id, title, description]) => {
           const badge = id === field.recommended ? <Badge variant="secondary">{msg("session.recommended")}</Badge> : null;

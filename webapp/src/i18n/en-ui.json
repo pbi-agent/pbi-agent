@@ -36,6 +36,7 @@
     "useStageDefaultRuntime": "Use stage/default runtime"
   },
   "common": {
+    "labelled": "{{label}}: {{value}}",
     "newTask": "New task",
     "noTasksYet": "No tasks yet",
     "deleteTask": "Delete task",
@@ -120,6 +121,8 @@
     "dashboard": "Dashboard",
     "scope": "Scope",
     "global": "Global",
+    "workspaceScope": "Workspace",
+    "dayPreset": "{{days}}D",
     "dashboardView": "Dashboard view",
     "trends": "Trends",
     "data": "Data",
@@ -248,6 +251,7 @@
     "unknown": "unknown"
   },
   "schedules": {
+    "completedRun": "Done",
     "waitingToStart": "Waiting to start",
     "activeOne": "Active one ({{value0}})",
     "allScheduledTasks": "All scheduled tasks",
@@ -792,7 +796,6 @@
     "stepsSummary": "Steps {{value0}}",
     "stepsHeading": "Steps",
     "zoomIntent": "{{value0}} (zoom)",
-    "progressInline": "in progress",
     "exitCodeInline": "exit {{value0}}",
     "exitCodeLabel": "Exit {{value0}}",
     "stopProgress": "Stopping…",
@@ -808,9 +811,21 @@
       "right": "right"
     },
     "waitForGone": "Wait for {{target}} to go away",
-    "composerShortcut": "Ctrl+Shift+E or Ctrl+Shift+Space"
+    "composerShortcut": "Ctrl+Shift+E or Ctrl+Shift+Space",
+    "todoFilter": {
+      "progress": "in progress",
+      "pending": "pending",
+      "blocked_one": "blocked",
+      "blocked_other": "blocked",
+      "done_one": "done",
+      "done_other": "done",
+      "dropped_one": "dropped",
+      "dropped_other": "dropped"
+    }
   },
   "settings": {
+    "newItem": "New",
+    "skippedItem": "Skipped",
     "disable": "Disable",
     "enable": "Enable",
     "agentMetadata": "Agent metadata",
@@ -907,7 +922,10 @@
     "sourcePath": "Source path",
     "statusMessage": "Status message",
     "diagnostics": "Diagnostics",
-    "matches": "Matches",
+    "matches": "Matches {{matcher}}",
+    "trusted": "trusted",
+    "untrusted": "untrusted",
+    "modified": "modified",
     "trustCurrentHash": "Trust current hash",
     "mcpServers": "MCP servers",
     "overwritten": "Overwritten",
@@ -1150,7 +1168,9 @@
     "usedSuffix": "used",
     "deleteProviderQuestion": "Delete provider",
     "deleteProfileQuestion": "Delete profile",
-    "unknownErrorInline": "unknown error"
+    "unknownErrorInline": "unknown error",
+    "everything": "everything",
+    "managed": "managed"
   },
   "workspace": {
     "onlyHere": "{{value0}} only here",

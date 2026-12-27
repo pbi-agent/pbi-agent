@@ -1,3 +1,4 @@
+import { inFrench } from "../../test/language";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router-dom";
@@ -108,6 +109,18 @@ beforeEach(() => {
     model_profiles: [profile("main", null, true), profile("fast", ["read_media"])],
   } as ConfigBootstrapPayload);
   mocked.previewSchedule.mockResolvedValue({ next_runs: ["2026-01-05T08:00:00+00:00"], error: null, time_zone: "CET (UTC+01:00)" });
+});
+
+it("translates an open schedule without changing its prompt or route", async () => {
+  renderPage("/schedules/check");
+  const details = await screen.findByRole("article", { name: "Morning check" });
+  const action = await within(details).findByRole("button", { name: "Run now" });
+  await inFrench(() => {
+    expect(action).toHaveAccessibleName("Exécuter maintenant");
+    expect(within(details).getByText("Check the deps")).toBeInTheDocument();
+    expect(path()).toBe("/schedules/check");
+  });
+  expect(action).toHaveAccessibleName("Run now");
 });
 
 it("shows only the workspace folder in a task row", async () => {

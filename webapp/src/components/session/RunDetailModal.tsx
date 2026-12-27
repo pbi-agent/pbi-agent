@@ -124,7 +124,7 @@ function RunSummary({ run }: { run: RunSession }) {
         </span>
         {reasoningEffortLabel ? (
           <span className="text-xs whitespace-nowrap text-muted-foreground">
-            {reasoningEffortLabel} reasoning
+            {msg("settings.reasoning", { value0: reasoningEffortLabel })}
           </span>
         ) : null}
         <span className="flex-1" />

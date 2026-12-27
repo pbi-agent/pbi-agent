@@ -232,13 +232,7 @@ function previewErrorMessage(error: WorkspaceFilePreviewPayload["error"]): strin
   }
 }
 
-const FILTERS: { status: TodoStatus; label: string }[] = [
-  { status: "progress", get label() { return msg("session.progressInline"); } },
-  { status: "blocked", label: "blocked" },
-  { status: "pending", label: "pending" },
-  { status: "done", label: "done" },
-  { status: "dropped", label: "dropped" },
-];
+const FILTERS: TodoStatus[] = ["progress", "blocked", "pending", "done", "dropped"];
 
 /** Counts per status. Pressing one shows only those items. */
 function TodoFilters({ counts, filter, onChange }: {
@@ -249,7 +243,8 @@ function TodoFilters({ counts, filter, onChange }: {
   const { t: msg } = useTranslation("ui");
   return (
     <StatusLineGroup aria-label={msg("session.filterByStatus")} data-todo-counts="">
-      {FILTERS.filter(({ status }) => counts[status] > 0).map(({ status, label }) => {
+      {FILTERS.filter(status => counts[status] > 0).map(status => {
+        const label = msg(`session.todoFilter.${status}`, { count: counts[status] });
         const { icon: Icon, className } = STATUS_META[status];
         const active = filter === status;
         return (
@@ -289,7 +284,7 @@ function TodoMap({ items, onPick }: { items: TodoItem[]; onPick: (index: number)
             <button
               type="button"
               tabIndex={-1}
-              aria-label={`${STATUS_META[status].label}: ${text}`}
+              aria-label={msg("common.labelled", { label: STATUS_META[status].label, value: text })}
               className="group/cell flex h-4 max-w-8 min-w-0 flex-1 cursor-pointer items-center outline-none"
               onClick={() => onPick(index)}
             >

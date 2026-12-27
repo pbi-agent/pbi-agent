@@ -162,9 +162,9 @@ export function SchedulesPage() {
     <section className="@container/schedules flex min-h-0 min-w-0 flex-1 flex-col">
       <PageHeader title={msg("schedules.scheduled")}>
         {schedules.length > 0 ? (
-          <Button type="button" variant="ghost" size="sm" onClick={createNew}>
+          <Button type="button" variant="ghost" size="sm" title={msg("common.newTask")} onClick={createNew}>
             <PlusIcon data-icon="inline-start" />
-            {msg("common.newTask")}
+            <span className="max-sm:sr-only">{msg("common.newTask")}</span>
           </Button>
         ) : null}
       </PageHeader>

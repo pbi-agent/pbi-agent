@@ -6,7 +6,7 @@ import { Spinner } from "../ui/spinner";
 
 const LOOKS: Record<Exclude<ScheduleRun["status"], "running">, { icon: LucideIcon; label: string; tone: string }> = {
   queued: { icon: CirclePauseIcon, get label() { return msg("schedules.waitingToStart"); }, tone: "text-muted-foreground" },
-  completed: { icon: CircleCheckIcon, get label() { return msg("common.done"); }, tone: "text-(--color-success)" },
+  completed: { icon: CircleCheckIcon, get label() { return msg("schedules.completedRun"); }, tone: "text-(--color-success)" },
   failed: { icon: CircleXIcon, get label() { return msg("common.failed"); }, tone: "text-destructive" },
   skipped: { icon: CircleDashedIcon, get label() { return msg("common.skipped"); }, tone: "text-muted-foreground" },
   interrupted: { icon: CircleStopIcon, get label() { return msg("common.stopped"); }, tone: "text-muted-foreground" },

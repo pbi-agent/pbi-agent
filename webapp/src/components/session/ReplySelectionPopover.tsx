@@ -16,10 +16,10 @@ const VIEWPORT_GUTTER = 8;
 const ANCHOR_GAP = 9;
 const NOTCH_INSET = 14;
 const QUOTE_HIGHLIGHT = "reply-quote";
-const EXPLAIN = { text: "Explain", label: "shared.explain", hoverTone: "info" } as const;
+const EXPLAIN = { text: "Explain", labelKey: "shared.explain", hoverTone: "info" } as const;
 const QUICK_REPLIES = [
-  { text: "Go ahead", label: "shared.yes", hoverTone: "success" },
-  { text: "No go", label: "shared.no", hoverTone: "danger" },
+  { text: "Go ahead", labelKey: "shared.yes", hoverTone: "success" },
+  { text: "No go", labelKey: "shared.no", hoverTone: "danger" },
   EXPLAIN,
 ] as const;
 /** Code has nothing to agree with. */
@@ -127,9 +127,9 @@ function SelectionActions({ code, onCompose, onReply }: {
         </Button>
       </span>
       <Separator orientation="vertical" className="mx-0.5 my-1" />
-      {(code ? CODE_REPLIES : QUICK_REPLIES).map(({ text, label, hoverTone }) => (
+      {(code ? CODE_REPLIES : QUICK_REPLIES).map(({ text, labelKey, hoverTone }) => (
         <Button key={text} type="button" size="xs" variant="ghost" hoverTone={hoverTone} onClick={() => onReply(text)}>
-          {msg(label)}
+          {msg(labelKey)}
         </Button>
       ))}
     </div>

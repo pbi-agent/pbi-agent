@@ -111,7 +111,7 @@ export function DashboardPage() {
             if (value) update({ scope: value === "global" ? value : null });
           }}
         >
-          <ToggleGroupItem value="workspace">{msg("common.workspace")}</ToggleGroupItem>
+          <ToggleGroupItem value="workspace" title={msg("common.workspace")}>{msg("dashboard.workspaceScope")}</ToggleGroupItem>
           <ToggleGroupItem value="global">{msg("dashboard.global")}</ToggleGroupItem>
         </ToggleGroup>
       </PageHeader>
@@ -145,7 +145,7 @@ export function DashboardPage() {
                       aria-pressed={active}
                       onClick={() => update(days === DEFAULT_DAYS ? { start: null, end: null } : preset)}
                     >
-                      {days}D
+                      {msg("dashboard.dayPreset", { days })}
                     </Button>
                   );
                 })}

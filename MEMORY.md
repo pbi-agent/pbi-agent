@@ -86,3 +86,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Phase 1 i18n: System, English and French in Appearance with live browser detection and translated navigation. Chrome fixture confirmed persistence; 1,655 web tests, lint, types, build and changed-file quality passed.
 - Advisor approved Phase 1 after accent-insensitive settings search and regression test. 1,656 web tests, lint, typecheck, build and changed-file quality passed.
 - Phase 2 migrated frontend labels and locale formatting; advisor approved after live-switch fixes. Chrome fixtures, 1,664 web tests, 4,000 Python tests (20 skipped), lint/types, build and both quality gates passed.
+- Phase 3 i18n: catalog tests and ESLint `i18n/no-ui-literals` guard new UI text; French labels, non-breaking punctuation and 320px headers fixed. Advisor approved; web tests, lint, types, build and both quality gates passed.

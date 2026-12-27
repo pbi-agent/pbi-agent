@@ -22,7 +22,7 @@ const groups = {
   get mcp() { return msg("settings.mcpServers"); },
   instructions: "Instructions",
 };
-const outcomes = { get install() { return msg("common.added"); }, get replace() { return msg("settings.overwritten"); }, get skip() { return msg("common.skipped"); }, get unsupported() { return msg("settings.skippedUnsupported"); } };
+const outcomes = { get install() { return msg("common.added"); }, get replace() { return msg("settings.overwritten"); }, get skip() { return msg("settings.skippedItem"); }, get unsupported() { return msg("settings.skippedUnsupported"); } };
 
 function useKitInstallation(name: string) {
   const [force, setForce] = useState(false);
@@ -57,7 +57,7 @@ function KitDialog({ name, close }: { name: string; close: () => void }) {
   function status(action: (typeof items)[number]["action"]) {
     if (done) return outcomes[action];
     if (action === "unsupported") return msg("settings.unsupportedWillSkip");
-    if (action === "install") return msg("common.new");
+    if (action === "install") return msg("settings.newItem");
     return force ? msg("settings.conflictWillOverwrite") : msg("settings.conflictWillSkip");
   }
   return (

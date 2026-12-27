@@ -10,16 +10,16 @@
     "board": "Kanban",
     "schedules": "Tâches planifiées",
     "dashboard": "Tableau de bord",
-    "failed": "Tâches planifiées en échec : {{count}}",
+    "failed": "Tâches planifiées en échec : {{count}}",
     "settings": "Paramètres"
   },
   "settings": {
     "close": "Fermer",
     "closeShortcut": "Fermer (Échap)",
     "loading": "Chargement des paramètres",
-    "failed": "Impossible de charger les paramètres : {{message}}",
+    "failed": "Impossible de charger les paramètres : {{message}}",
     "sections": "Sections des paramètres",
-    "choose": "Choisir une section : {{section}}",
+    "choose": "Choisir une section : {{section}}",
     "filter": "Filtrer les sections",
     "empty": "Aucune section trouvée",
     "groups": {

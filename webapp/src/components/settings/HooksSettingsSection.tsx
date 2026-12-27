@@ -109,6 +109,12 @@ export function HooksSettingsSection() {
   );
 }
 
+const TRUST_STATUSES = ["trusted", "untrusted", "modified", "disabled", "managed"] as const;
+
+function isTrustStatus(value: string): value is (typeof TRUST_STATUSES)[number] {
+  return (TRUST_STATUSES as readonly string[]).includes(value);
+}
+
 function HookCard({
   hook,
   busy,
@@ -137,7 +143,7 @@ function HookCard({
         <CardTitle>{hook.event}</CardTitle>
         <CardDescription>
           <span className="flex flex-wrap gap-x-4">
-            <span>{msg("settings.matches")} {hook.matcher || "everything"}</span>
+            <span>{msg("settings.matches", { matcher: hook.matcher || msg("settings.everything") })}</span>
             <span>{hook.source}</span>
           </span>
         </CardDescription>
@@ -153,7 +159,7 @@ function HookCard({
                     : "secondary"
               }
             >
-              {hook.managed ? "managed" : hook.trust_status}
+              {hook.managed ? msg("settings.managed") : isTrustStatus(hook.trust_status) ? msg(`settings.${hook.trust_status}`) : hook.trust_status}
             </Badge>
             {hook.runnable ? (
               <ShieldCheckIcon className="size-4" aria-hidden="true" />

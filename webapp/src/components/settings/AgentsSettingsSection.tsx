@@ -51,10 +51,11 @@ function ConfigListSummary({
   label: string;
   items: string[] | null;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (!items?.length) return null;
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      {label}: {items.join(", ")}
+      {msg("common.labelled", { label, value: items.join(", ") })}
     </span>
   );
 }
