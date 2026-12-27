@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS messages (
     image_attachments_json TEXT NOT NULL DEFAULT '[]',
     is_local_command       INTEGER NOT NULL DEFAULT 0,
     prompt_context         TEXT NOT NULL DEFAULT '',
+    turn_run_id            TEXT,
     created_at             TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session_id ON messages(session_id, id);

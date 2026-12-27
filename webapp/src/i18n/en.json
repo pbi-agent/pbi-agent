@@ -9,7 +9,7 @@
     "sessions": "Sessions",
     "board": "Kanban",
     "schedules": "Scheduled",
-    "dashboard": "Dashboard",
+    "dashboard": "Observability",
     "failed": "Failed scheduled tasks: {{count}}",
     "settings": "Settings"
   },

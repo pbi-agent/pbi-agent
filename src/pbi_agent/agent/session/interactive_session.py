@@ -731,6 +731,7 @@ class _SessionTurn:
             self.turn_runtime,
             "assistant",
             response.text,
+            turn_run_id=self.turn_tracer.run_session_id,
         )
         rt._publish_persisted_message(
             self.session.display,

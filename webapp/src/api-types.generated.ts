@@ -59,6 +59,8 @@ export type Body_upload_task_images_api_tasks_images_post = { files: string[] };
 
 export type BootstrapResponse = { workspace_root: string; workspace_key: string; workspace_display_path: string; is_sandbox: boolean; provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; supports_image_inputs: boolean; sessions: SessionRecordModel[]; tasks: TaskRecordModel[]; live_sessions: LiveSessionModel[]; board_stages: BoardStageModel[]; hook_warnings?: string[] };
 
+export type CallStatsModel = { call_group: string; calls: number; known: number; failures: number; affected: number; last_failure: string | null; duration_ms: number | null; avg_ms: number | null; p95_ms: number | null };
+
 export type ChangeItem = { title: string; before?: string | null; after?: string | null; impact?: string | null; status?: "improvement" | "regression" | "attention" | "unchanged" | "neutral" | "added" | "removed" | null };
 
 export type ChannelListResponse = { telegram: TelegramChannelConfigView };
@@ -103,13 +105,13 @@ export type CreateSessionRequest = { title?: string; profile_id?: string | null;
 
 export type CreateTaskRequest = { title: string; prompt: string; stage?: string | null; allow_browser_use?: boolean; project_dir?: string; session_id?: string | null; profile_id?: string | null; image_upload_ids?: string[] };
 
-export type DailyBucketModel = { models: DailyModelUsage[]; input_tokens: number; output_tokens: number; cached_tokens: number; date: string; runs: number; tokens: number; cost: number; errors: number };
+export type DailyBucketModel = { p50_ms?: number | null; p95_ms?: number | null; failed_runs?: number; completed_runs?: number; tools?: number; api_calls?: number; models: DailyModelUsage[]; input_tokens: number; output_tokens: number; cached_tokens: number; date: string; runs: number; tokens: number; cost: number; errors: number };
 
 export type DailyModelUsage = { model: string | null; tokens: number };
 
-export type DashboardOverviewModel = { total_sessions: number; total_runs: number; total_input_tokens: number; total_cached_tokens: number; total_output_tokens: number; total_reasoning_tokens: number; total_cost: number; total_api_calls: number; total_tool_calls: number; total_errors: number; avg_duration_ms: number | null; completed_runs: number; failed_runs: number };
+export type DashboardOverviewModel = { p50_ms: number | null; p90_ms: number | null; p95_ms: number | null; p99_ms: number | null; total_sessions: number; total_runs: number; total_input_tokens: number; total_cached_tokens: number; total_output_tokens: number; total_reasoning_tokens: number; total_cost: number; total_api_calls: number; total_tool_calls: number; total_errors: number; avg_duration_ms: number | null; completed_runs: number; failed_runs: number };
 
-export type DashboardStatsResponse = { overview: DashboardOverviewModel; breakdown: ProviderBreakdownModel[]; daily: DailyBucketModel[] };
+export type DashboardStatsResponse = { calls: CallStatsModel[]; overview: DashboardOverviewModel; breakdown: ProviderBreakdownModel[]; daily: DailyBucketModel[] };
 
 export type DiffLineNumberModel = { old?: number | null; new?: number | null };
 
@@ -181,7 +183,7 @@ export type GitWorktreesResponse = { worktrees: GitWorktreeModel[] };
 
 export type HTTPValidationError = { detail?: ValidationError[] };
 
-export type HistoryItemModel = { item_id: string; message_id: string; part_ids: MessagePartIdsModel; role: string; content: string; file_paths?: string[]; file_attachments?: ImageAttachmentModel[]; image_attachments?: ImageAttachmentModel[]; markdown: boolean; historical: boolean; created_at: string };
+export type HistoryItemModel = { turn_run_id?: string | null; item_id: string; message_id: string; part_ids: MessagePartIdsModel; role: string; content: string; file_paths?: string[]; file_attachments?: ImageAttachmentModel[]; image_attachments?: ImageAttachmentModel[]; markdown: boolean; historical: boolean; created_at: string };
 
 export type HookActionRequest = { key: string };
 
@@ -247,7 +249,7 @@ export type MentionSuggestionSearchResponse = { items: (FileMentionItemModel | A
 
 export type MessageAddedSseEventModel = { seq: number; created_at: string; type: "message_added"; payload: MessageAddedSseEventPayloadModel };
 
-export type MessageAddedSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; item_id: string; role: "user" | "assistant" | "notice" | "error" | "debug"; content: string; markdown?: boolean; message_id?: string | null; part_ids?: MessagePartIdsModel | null; file_paths?: string[]; file_attachments?: ImageAttachmentModel[]; image_attachments?: ImageAttachmentModel[]; historical?: boolean | null; created_at?: string | null; sub_agent_id?: string | null };
+export type MessageAddedSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; turn_run_id?: string | null; item_id: string; role: "user" | "assistant" | "notice" | "error" | "debug"; content: string; markdown?: boolean; message_id?: string | null; part_ids?: MessagePartIdsModel | null; file_paths?: string[]; file_attachments?: ImageAttachmentModel[]; image_attachments?: ImageAttachmentModel[]; historical?: boolean | null; created_at?: string | null; sub_agent_id?: string | null };
 
 export type MessagePartIdsModel = { content: string; file_paths?: string[]; image_attachments?: string[] };
 
@@ -285,9 +287,9 @@ export type NextPromptSuggestedSseEventModel = { seq: number; created_at: string
 
 export type NextPromptSuggestedSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; text: string };
 
-export type ObservabilityEventModel = { run_session_id: string; session_id: string | null; step_index: number; event_type: string; timestamp: string; duration_ms: number | null; provider: string | null; model: string | null; url: string | null; tool_name: string | null; tool_call_id: string | null; tool_duration_ms: number | null; prompt_tokens: number | null; completion_tokens: number | null; total_tokens: number | null; cached_input_tokens: number | null; reasoning_tokens: number | null; status_code: number | null; success: boolean | null; error_message: string | null; has_payload: boolean; request_config: unknown | null; request_payload: unknown | null; response_payload: unknown | null; tool_input: unknown | null; tool_output: unknown | null; metadata: unknown | null };
+export type ObservabilityEventModel = { run_session_id: string; session_id: string | null; step_index: number; event_type: string; timestamp: string; duration_ms: number | null; provider: string | null; model: string | null; url: string | null; tool_name: string | null; tool_call_id: string | null; tool_duration_ms: number | null; prompt_tokens: number | null; completion_tokens: number | null; total_tokens: number | null; cached_input_tokens: number | null; reasoning_tokens: number | null; status_code: number | null; success: boolean | null; error_message: string | null; has_payload: boolean; estimated_cost_usd?: number | null; tool_intent?: string | null; tool_action?: string | null; tool_target?: string | null; repeat_of?: number | null; request_config: unknown | null; request_payload: unknown | null; response_payload: unknown | null; tool_input: unknown | null; tool_output: unknown | null; metadata: unknown | null };
 
-export type ObservabilityEventSummaryModel = { run_session_id: string; session_id: string | null; step_index: number; event_type: string; timestamp: string; duration_ms: number | null; provider: string | null; model: string | null; url: string | null; tool_name: string | null; tool_call_id: string | null; tool_duration_ms: number | null; prompt_tokens: number | null; completion_tokens: number | null; total_tokens: number | null; cached_input_tokens: number | null; reasoning_tokens: number | null; status_code: number | null; success: boolean | null; error_message: string | null; has_payload: boolean };
+export type ObservabilityEventSummaryModel = { run_session_id: string; session_id: string | null; step_index: number; event_type: string; timestamp: string; duration_ms: number | null; provider: string | null; model: string | null; url: string | null; tool_name: string | null; tool_call_id: string | null; tool_duration_ms: number | null; prompt_tokens: number | null; completion_tokens: number | null; total_tokens: number | null; cached_input_tokens: number | null; reasoning_tokens: number | null; status_code: number | null; success: boolean | null; error_message: string | null; has_payload: boolean; estimated_cost_usd?: number | null; tool_intent?: string | null; tool_action?: string | null; tool_target?: string | null; repeat_of?: number | null };
 
 export type PendingUserQuestionModel = { question_id: string; question: string; suggestions: string[]; recommended_suggestion_index?: 0 };
 
@@ -327,7 +329,7 @@ export type ProviderAuthSessionModel = { provider_id: string; backend: string; e
 
 export type ProviderAuthStatusModel = { auth_mode: string; backend: string | null; session_status: string; has_session: boolean; can_refresh: boolean; account_id: string | null; email: string | null; plan_type: string | null; expires_at: number | null };
 
-export type ProviderBreakdownModel = { provider: string | null; model: string | null; run_count: number; total_tokens: number; total_cost: number; avg_duration_ms: number | null; error_count: number; total_api_calls: number; total_tool_calls: number };
+export type ProviderBreakdownModel = { p95_ms: number | null; completed_runs: number; cached_tokens: number; input_tokens: number; provider: string | null; model: string | null; run_count: number; total_tokens: number; total_cost: number; avg_duration_ms: number | null; error_count: number; total_api_calls: number; total_tool_calls: number };
 
 export type ProviderKindMetadataModel = { label: string; description?: string | null; default_auth_mode: string; auth_modes: string[]; auth_mode_metadata: Record<string, ProviderAuthModeMetadataModel>; default_model: string; default_sub_agent_model: string | null; default_responses_url: string | null; default_generic_api_url: string | null; supports_responses_url: boolean; supports_generic_api_url: boolean; supports_service_tier: boolean; supports_image_inputs: boolean; supports_model_profiles: boolean; supports_stt: boolean };
 
@@ -365,7 +367,7 @@ export type ReviewRequestModel = { number: number; title: string; link: string; 
 
 export type RunFilterValuesResponse = { statuses: string[]; providers: string[]; models: string[] };
 
-export type RunSessionDetailResponse = { run: RunSessionModel; events: ObservabilityEventSummaryModel[]; child_runs: ChildRunDetailModel[] };
+export type RunSessionDetailResponse = { session_title?: string | null; can_open_session?: boolean; run: RunSessionModel; events: ObservabilityEventSummaryModel[]; child_runs: ChildRunDetailModel[] };
 
 export type RunSessionModel = { run_session_id: string; session_id: string | null; parent_run_session_id: string | null; agent_name: string | null; agent_type: string | null; provider: string | null; provider_id: string | null; profile_id: string | null; model: string | null; reasoning_effort: string | null; status: "started" | "completed" | "interrupted" | "failed" | "starting" | "running" | "waiting_for_input" | "ended" | "stale"; started_at: string; ended_at: string | null; total_duration_ms: number | null; input_tokens: number; cached_input_tokens: number; cache_write_tokens: number; cache_write_1h_tokens: number; output_tokens: number; reasoning_tokens: number; provider_total_tokens: number; estimated_cost_usd: number; total_tool_calls: number; total_api_calls: number; error_count: number; kind?: string; task_id?: string | null; project_dir?: string | null; last_event_seq?: number; snapshot?: unknown | null; exit_code?: number | null; fatal_error?: string | null; metadata: unknown | null };
 
@@ -866,7 +868,7 @@ export type ApiOperationPathParams = {
 export type ApiOperationQueryParams = {
   "GET /api/agents/search": { q?: string; limit?: number };
   "GET /api/dashboard/run-filter-values": { start_date?: string | null; end_date?: string | null; scope?: string };
-  "GET /api/dashboard/stats": { start_date?: string | null; end_date?: string | null; status?: string | null; provider?: string | null; model?: string | null; scope?: string };
+  "GET /api/dashboard/stats": { start_date?: string | null; end_date?: string | null; status?: string | null; provider?: string | null; model?: string | null; include_calls?: boolean; scope?: string };
   "GET /api/events/sessions/{session_id}": { since?: number; live_session_id?: string | null };
   "GET /api/events/{stream_id}": { since?: number };
   "GET /api/files/changes": { folder?: string | null };
@@ -900,7 +902,7 @@ export type ApiOperationQueryParams = {
   "POST /api/git/take-back": { folder?: string | null };
   "POST /api/git/undo": { folder?: string | null };
   "GET /api/mentions/search": { q?: string; limit?: number; refresh?: boolean; folder?: string | null };
-  "GET /api/runs": { limit?: number; offset?: number; status?: string | null; provider?: string | null; model?: string | null; start_date?: string | null; end_date?: string | null; sort_by?: string; sort_dir?: string; scope?: string };
+  "GET /api/runs": { limit?: number; offset?: number; status?: string | null; provider?: string | null; model?: string | null; call_group?: string | null; failures_only?: boolean; search?: string | null; start_date?: string | null; end_date?: string | null; sort_by?: string; sort_dir?: string; scope?: string };
   "GET /api/runs/{run_session_id}": { scope?: string };
   "GET /api/runs/{run_session_id}/events/{step_index}": { scope?: string };
   "GET /api/schedules/{schedule_id}/runs": { status?: "queued" | "running" | "completed" | "failed" | "skipped" | "interrupted" | null; limit?: number; offset?: number };

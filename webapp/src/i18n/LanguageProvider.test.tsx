@@ -41,7 +41,7 @@ describe("language preferences", () => {
     renderPreferences();
     expect(await screen.findByRole("radio", { name: "Système" })).toBeChecked();
     expect(document.documentElement.lang).toBe("fr");
-    expect(screen.getByRole("link", { name: "Tableau de bord" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "Observabilité" })).toHaveAttribute("href", "/dashboard");
     const field = screen.getByRole("spinbutton", { name: "Seuil de création d’un extrait" });
     const user = userEvent.setup();
     await user.clear(field);
@@ -53,7 +53,7 @@ describe("language preferences", () => {
     expect(document.documentElement.lang).toBe("en");
     expect(screen.getByRole("spinbutton", { name: "Paste snippet limit" })).toBe(field);
     expect(field).toHaveValue(null);
-    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Observability" })).toBeInTheDocument();
   });
 
   it("matches French groups and section names with or without accents", async () => {

@@ -508,6 +508,7 @@ describe("session store", () => {
         old_item_id: "message-1",
         item: {
           item_id: "msg-1",
+          ...(role === "assistant" ? { turn_run_id: "answer-run" } : {}),
           role,
           content: "draft",
           markdown: true,
@@ -526,6 +527,7 @@ describe("session store", () => {
     expect(rekeyed.state.items).toEqual([
       expect.objectContaining({ itemId: "msg-1", renderId: "message-1", content: "draft" }),
     ]);
+    if (role === "assistant") expect(rekeyed.state.items[0]).toMatchObject({ turnRunId: "answer-run" });
     expect(removed.state.items).toEqual([]);
     expect(removed.state.restoredInput).toBe("draft");
     expect(removed.state.itemsVersion).toBe(3);

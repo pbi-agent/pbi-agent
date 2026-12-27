@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useSessionStore } from "../../store";
 import { EmptyState } from "../shared/EmptyState";
@@ -43,6 +43,7 @@ type ConversationProps = {
 
 function SessionConversation({ route, mutations, display, composerInputEnabled }: ConversationProps) {
   const { routeSessionId, routeSubAgentId, sessionState, selectedRouteSessionKey, isSubAgentRoute } = route;
+  const [params] = useSearchParams();
   const { forkSessionMutation, interruptShellToolMutation, requestShellToolInterrupt } = mutations;
   const {
     displayedItems, displayedItemsVersion, subAgentItems, displayedSubAgents, displayedProcessing,
@@ -59,6 +60,7 @@ function SessionConversation({ route, mutations, display, composerInputEnabled }
   return (
     <SessionTimeline
       key={JSON.stringify([selectedRouteSessionKey, routeSubAgentId])}
+      targetRunId={isSubAgentRoute ? undefined : params.get("run") ?? undefined}
       newSession={!routeSessionId && composerInputEnabled}
       items={displayedItems}
       itemsVersion={displayedItemsVersion}

@@ -10,6 +10,7 @@ from pbi_agent.storage.records import (
     ObservabilityEventRecord,
     ObservabilityEventSummaryRecord,
 )
+from pbi_agent.storage.tool_activity import tool_activity
 
 _OBSERVABILITY_EVENT_PAYLOAD_COLUMNS = (
     "request_config_json",
@@ -192,19 +193,32 @@ class ObservabilityMixin(Database):
             placeholders = ", ".join("?" for _ in batch)
             with self._lock:
                 rows = self._conn.execute(
-                    f"SELECT {_OBSERVABILITY_EVENT_SUMMARY_COLUMNS} "
+                    f"SELECT {_OBSERVABILITY_EVENT_SUMMARY_COLUMNS}, "
+                    "CASE WHEN event_type='model_call' AND json_valid(metadata_json) "
+                    "THEN json_extract(metadata_json, '$.estimated_cost_usd') END AS estimated_cost_usd, "
+                    "CASE WHEN event_type='tool_call' AND length(tool_input_json) <= 65536 "
+                    "THEN tool_input_json END AS activity_input "
                     "FROM observability_events "
                     f"WHERE run_session_id IN ({placeholders}) "
                     "AND event_type != 'web_event' "
                     "ORDER BY step_index ASC, id ASC",
                     batch,
-                ).fetchall()
-            records.extend(
-                ObservabilityEventSummaryRecord(
-                    **{**dict(row), "has_payload": bool(row["has_payload"])}
                 )
-                for row in rows
-            )
+                seen: dict[str, dict[tuple[str, bytes], int]] = {}
+                for row in rows:
+                    fields = dict(row)
+                    raw = fields.pop("activity_input")
+                    fields["has_payload"] = bool(row["has_payload"])
+                    if raw and row["tool_name"]:
+                        fields.update(
+                            tool_activity(
+                                row["tool_name"],
+                                raw,
+                                row["step_index"],
+                                seen.setdefault(row["run_session_id"], {}),
+                            )
+                        )
+                    records.append(ObservabilityEventSummaryRecord(**fields))
         return records
 
     def get_observability_event(

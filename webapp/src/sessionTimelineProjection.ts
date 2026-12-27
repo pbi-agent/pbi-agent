@@ -73,6 +73,7 @@ function timelineItemSignature(
       item.createdAt ?? "",
       item.updatedAt ?? "",
       item.messageId ?? "",
+      item.turnRunId ?? "",
       item.role,
       item.content,
       item.markdown ? "1" : "0",

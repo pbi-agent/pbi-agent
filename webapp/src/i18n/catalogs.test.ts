@@ -38,7 +38,7 @@ it("falls back to English for missing French labels in every namespace", async (
   expect(isolated.t("ui:board.editStages")).toBe("Edit Stages");
   expect(isolated.t("ui:session.runTests")).toBe("Run tests");
   expect(isolated.t("ui:workspace.files")).toBe("Files");
-  expect(isolated.t("ui:dashboard.dashboard")).toBe("Dashboard");
+  expect(isolated.t("ui:dashboard.dashboard")).toBe("Observability");
   expect(isolated.t("ui:schedules.runNow")).toBe("Run now");
   expect(isolated.t("ui:counts.file", { count: 2, amount: 2 })).toBe("2 files");
 });

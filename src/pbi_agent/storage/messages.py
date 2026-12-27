@@ -46,6 +46,7 @@ def _message_record_from_row(row: sqlite3.Row) -> MessageRecord:
         ),
         is_local_command=bool(data["is_local_command"]),
         prompt_context=data["prompt_context"],
+        turn_run_id=data.get("turn_run_id"),
         created_at=data["created_at"],
     )
 
@@ -62,14 +63,15 @@ class MessagesMixin(Database):
         profile_id: str | None = None,
         image_attachments: list[MessageImageAttachment] | None = None,
         is_local_command: bool = False,
+        turn_run_id: str | None = None,
     ) -> int:
         now = now_iso()
         with self._lock:
             cursor = self._conn.execute(
                 "INSERT INTO messages "
                 "(session_id, role, content, provider_id, profile_id, file_paths_json, "
-                "image_attachments_json, is_local_command, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "image_attachments_json, is_local_command, created_at, turn_run_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     session_id,
                     role,
@@ -80,6 +82,7 @@ class MessagesMixin(Database):
                     serialize_image_attachments(image_attachments),
                     int(is_local_command),
                     now,
+                    turn_run_id,
                 ),
             )
             self._conn.commit()
@@ -117,6 +120,31 @@ class MessagesMixin(Database):
                 (session_id,),
             ).fetchall()
         return [_message_record_from_row(row) for row in rows]
+
+    def list_chat_messages(self, session_id: str) -> list[MessageRecord]:
+        """Resolve older answers only for one-to-one, same-session turn windows."""
+        messages = self.list_messages(session_id)
+        if not any(m.role == "assistant" and not m.turn_run_id for m in messages):
+            return messages
+        with self._lock:
+            rows = self._conn.execute(
+                """WITH matches AS (
+                    SELECT m.id, r.run_session_id,
+                           count(*) OVER (PARTITION BY m.id) AS runs,
+                           count(*) OVER (PARTITION BY r.run_session_id) AS answers
+                    FROM messages m JOIN run_sessions r ON m.session_id = r.session_id
+                    WHERE m.session_id = ? AND m.role = 'assistant' AND m.is_local_command = 0
+                      AND r.agent_type IN ('session_turn', 'single_turn')
+                      AND r.parent_run_session_id IS NULL AND r.status = 'completed'
+                      AND m.created_at BETWEEN r.started_at AND r.ended_at
+                ) SELECT id, run_session_id FROM matches WHERE runs = 1 AND answers = 1""",
+                (session_id,),
+            ).fetchall()
+        legacy = {row["id"]: row["run_session_id"] for row in rows}
+        for message in messages:
+            if not message.turn_run_id:
+                message.turn_run_id = legacy.get(message.id)
+        return messages
 
     def iter_conversation_messages(
         self,

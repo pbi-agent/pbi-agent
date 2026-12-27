@@ -181,7 +181,7 @@ describe("SessionSidebar", () => {
     renderSidebar();
 
     expect(screen.queryByRole("link", { name: "Kanban" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Dashboard" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Observability" })).toBeNull();
   });
 
   it("resumes the matching session when its card is clicked", async () => {

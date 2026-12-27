@@ -35,6 +35,10 @@ def test_run_session_loop_persists_per_turn_usage_in_run_sessions(
     with SessionStore(db_path=db_path) as store:
         session = store.list_all_sessions(limit=1)[0]
         runs = store.list_run_sessions(session.session_id)
+        answers = [
+            m for m in store.list_messages(session.session_id) if m.role == "assistant"
+        ]
+        assert [m.turn_run_id for m in answers] == [r.run_session_id for r in runs]
 
     assert exit_code == 0
     assert len(runs) == 2

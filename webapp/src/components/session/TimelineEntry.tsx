@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { isCompactionSummaryMessage } from "./timelineUnits";
 import { createContext, memo, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
-import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
+import { Link } from "react-router-dom";
+import { runPath } from "./runActivity";
+import { ChevronRightIcon, ReplyIcon, SearchIcon, SplitIcon } from "lucide-react";
 import type { ImageAttachment, TimelineMessageItem } from "../../types";
 import { Button } from "../ui/button";
 import { HIGHLIGHT_COLORS, parsePromptHighlights } from "./promptHighlights";
@@ -334,6 +336,18 @@ function TurnActions({ item, entryRole, onForkMessage }: {
         </Tooltip>
       ) : null}
       {forkAction}
+      {entryRole === "assistant" && item.turnRunId && !item.subAgentId && !isCompactionSummaryMessage(item) && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button asChild variant="ghost" size="icon-xs">
+              <Link to={runPath(item.turnRunId)} aria-label={msg("runAnalysis.open")}>
+                <SearchIcon aria-hidden="true" />
+              </Link>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{msg("runAnalysis.open")}</TooltipContent>
+        </Tooltip>
+      )}
     </div>
   ) : null;
 }
@@ -406,7 +420,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
 
   const entry = (
     <div
-      className="group/entry relative min-w-0"
+      className="group/entry relative min-w-0 data-run-target:rounded-md data-run-target:ring-2 data-run-target:ring-ring/60 data-run-target:ring-offset-4 data-run-target:ring-offset-background"
       data-timeline-entry={entryRole}
       data-timeline-item-id={item.itemId}
     >

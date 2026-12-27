@@ -4,6 +4,7 @@ import type { SubAgentSummary, WorkItem } from "./timelineUnits";
 /** What the rows deep inside a turn need to know about the session around them. */
 export type TimelineSessionValue = {
   parentSessionId?: string;
+  targetRunId?: string;
   subAgents: Record<string, SubAgentSummary>;
   showSubAgentCards: boolean;
   onForkMessage?: (messageId: string) => void;

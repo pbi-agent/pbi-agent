@@ -29,6 +29,7 @@ const SchedulesPage = lazy(() => loadSchedulesPage().then((m) => ({ default: m.S
 const SettingsPage = lazy(() =>
   import("./settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
+const RunAnalysisPage = lazy(() => import("./dashboard/RunAnalysisPage"));
 const DashboardPage = lazy(() => loadDashboardPage().then((m) => ({ default: m.DashboardPage })));
 
 const PAGE_PRELOAD_DELAY_MS = 1_500;
@@ -196,6 +197,7 @@ export function AppShell() {
                 <Route path="/board" element={<BoardPage />} />
                 <Route path="/schedules" element={<SchedulesPage />} />
                 <Route path="/schedules/:scheduleId" element={<SchedulesPage />} />
+                <Route path="/dashboard/runs/:runId" element={<RunAnalysisPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
               </Route>
               <Route path="/settings" element={null} />

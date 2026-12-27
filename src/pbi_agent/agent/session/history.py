@@ -217,6 +217,7 @@ def _add_message(
     *,
     file_paths: list[str] | None = None,
     image_attachments: list[MessageImageAttachment] | None = None,
+    turn_run_id: str | None = None,
 ) -> int | None:
     if store is None or session_id is None:
         return None
@@ -229,6 +230,7 @@ def _add_message(
             provider_id=runtime.provider_id or None,
             profile_id=runtime.profile_id or None,
             image_attachments=image_attachments,
+            turn_run_id=turn_run_id,
         )
     except Exception:
         _log.warning("Failed to add message to session store", exc_info=True)

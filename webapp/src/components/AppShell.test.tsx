@@ -187,11 +187,11 @@ describe("AppShell", () => {
     const sidebarNav = await screen.findByRole("navigation", { name: "Primary navigation" });
     expect(sidebarNav).toHaveTextContent("Sessions");
     expect(sidebarNav).toHaveTextContent("Kanban");
-    expect(sidebarNav).toHaveTextContent("Dashboard");
+    expect(sidebarNav).toHaveTextContent("Observability");
 
     expect(screen.getByRole("link", { name: "Sessions" })).toHaveAttribute("href", "/sessions");
     expect(screen.getByRole("link", { name: "Kanban" })).toHaveAttribute("href", "/board");
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "Observability" })).toHaveAttribute("href", "/dashboard");
 
     expect(screen.queryByRole("banner")).toBeNull();
 
@@ -309,7 +309,7 @@ describe("AppShell", () => {
   it.each(["Control", "Meta"])("opens Settings with %s+comma and returns focus on close", async (modifier) => {
     const user = userEvent.setup();
     renderWithProviders(<AppShell />, { route: "/board" });
-    const link = await screen.findByRole("link", { name: "Dashboard" });
+    const link = await screen.findByRole("link", { name: "Observability" });
     act(() => link.focus());
     await user.keyboard(`{${modifier}>},{/${modifier}}`);
     await user.click(await screen.findByText("Settings Page"));

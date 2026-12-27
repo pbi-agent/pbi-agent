@@ -59,9 +59,9 @@ describe("RunsTable", () => {
   it("uses the shared app status badge styling for run statuses", async () => {
     renderWithProviders(<RunsTable scope="workspace" />);
 
-    const status = (
-      await screen.findByText("started", { selector: "[data-slot='badge-label']" })
-    ).closest("[data-slot='badge']");
+    const status = (await screen.findByText("started", { selector: "[data-slot='badge-label']" })).closest(
+      "[data-slot='badge']",
+    );
 
     expect(status).toHaveAttribute("data-variant", "running");
     expect(status).toHaveAttribute("data-size", "meta");
@@ -98,7 +98,12 @@ describe("RunsTable", () => {
       total_count: 3,
     });
     renderWithProviders(<RunsTable scope="global" />);
-    expect(await screen.findByRole("link")).toHaveAccessibleName("Open session: session-1");
+    expect(await screen.findByRole("link", { name: "Open session: session-1" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Open session:/ })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Analyze run: run-1" })).toHaveAttribute(
+      "href",
+      "/dashboard/runs/run-1?scope=global",
+    );
   });
 
   it("sorts by token count and opens the scoped run detail", async () => {
@@ -114,5 +119,4 @@ describe("RunsTable", () => {
     expect(await screen.findByRole("dialog", { name: "Run Detail" })).toBeInTheDocument();
     expect(fetchRunDetail).toHaveBeenCalledWith("run-1", "global");
   });
-
 });

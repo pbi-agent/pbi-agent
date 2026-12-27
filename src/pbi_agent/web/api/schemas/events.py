@@ -183,6 +183,9 @@ MessageRole = Literal["user", "assistant", "notice", "error", "debug"]
 
 
 class MessageAddedSseEventPayloadModel(EventIdentityPayloadModel):
+    turn_run_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     item_id: str
     role: MessageRole
     content: str

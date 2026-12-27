@@ -516,6 +516,9 @@ class MessagePartIdsModel(BaseModel):
 
 
 class HistoryItemModel(BaseModel):
+    turn_run_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     item_id: str
     message_id: str
     part_ids: MessagePartIdsModel
@@ -597,6 +600,11 @@ class ObservabilityEventSummaryModel(BaseModel):
     success: bool | None
     error_message: str | None
     has_payload: bool
+    estimated_cost_usd: float | None = None
+    tool_intent: str | None = None
+    tool_action: str | None = None
+    tool_target: str | None = None
+    repeat_of: int | None = None
 
 
 class ObservabilityEventModel(ObservabilityEventSummaryModel):
@@ -619,6 +627,8 @@ class ChildRunDetailModel(BaseModel):
 
 
 class RunSessionDetailResponse(BaseModel):
+    session_title: str | None = None
+    can_open_session: bool = False
     run: RunSessionModel
     events: list[ObservabilityEventSummaryModel]
     child_runs: list[ChildRunDetailModel]
@@ -633,6 +643,12 @@ class DailyModelUsage(BaseModel):
 
 
 class DailyBucketModel(BaseModel):
+    p50_ms: int | None = None
+    p95_ms: int | None = None
+    failed_runs: int = 0
+    completed_runs: int = 0
+    tools: int = 0
+    api_calls: int = 0
     models: list[DailyModelUsage]
     input_tokens: int
     output_tokens: int
@@ -645,6 +661,10 @@ class DailyBucketModel(BaseModel):
 
 
 class ProviderBreakdownModel(BaseModel):
+    p95_ms: int | None
+    completed_runs: int
+    cached_tokens: int
+    input_tokens: int
     provider: str | None
     model: str | None
     run_count: int
@@ -657,6 +677,10 @@ class ProviderBreakdownModel(BaseModel):
 
 
 class DashboardOverviewModel(BaseModel):
+    p50_ms: int | None
+    p90_ms: int | None
+    p95_ms: int | None
+    p99_ms: int | None
     total_sessions: int
     total_runs: int
     total_input_tokens: int
@@ -672,7 +696,20 @@ class DashboardOverviewModel(BaseModel):
     failed_runs: int
 
 
+class CallStatsModel(BaseModel):
+    call_group: str
+    calls: int
+    known: int
+    failures: int
+    affected: int
+    last_failure: str | None
+    duration_ms: int | None
+    avg_ms: float | None
+    p95_ms: int | None
+
+
 class DashboardStatsResponse(BaseModel):
+    calls: list[CallStatsModel]
     overview: DashboardOverviewModel
     breakdown: list[ProviderBreakdownModel]
     daily: list[DailyBucketModel]

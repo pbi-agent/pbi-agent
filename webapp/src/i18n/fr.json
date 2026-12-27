@@ -9,7 +9,7 @@
     "sessions": "Sessions",
     "board": "Kanban",
     "schedules": "Tâches planifiées",
-    "dashboard": "Tableau de bord",
+    "dashboard": "Observabilité",
     "failed": "Tâches planifiées en échec : {{count}}",
     "settings": "Paramètres"
   },

@@ -413,6 +413,7 @@ def persisted_message_payload(
     return {
         "item_id": message_id,
         "message_id": message_id,
+        **({"turn_run_id": message.turn_run_id} if message.turn_run_id else {}),
         "part_ids": persisted_message_part_ids(message),
         "role": message.role,
         "content": history_message_content(message),

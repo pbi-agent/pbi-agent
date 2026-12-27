@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
+from pbi_agent.models.messages import TokenUsage
 from pbi_agent.session_store import SESSION_DB_PATH_ENV, SessionStore
 from pbi_agent.web.serve import create_app
 
@@ -405,6 +406,13 @@ def test_get_run_detail_returns_live_observability_summary_for_started_run(
     assert payload["run"]["cached_input_tokens"] == 9
     assert payload["run"]["output_tokens"] == 8
     assert payload["run"]["reasoning_tokens"] == 3
+    assert (
+        payload["events"][1]["estimated_cost_usd"]
+        == TokenUsage(
+            model="gpt-5.4", input_tokens=12, cached_input_tokens=9, output_tokens=8
+        ).estimated_cost_usd
+    )
+    assert payload["events"][2]["estimated_cost_usd"] is None
     assert payload["run"]["provider_total_tokens"] == 20
     assert payload["run"]["total_duration_ms"] >= 65_000
     assert [event["event_type"] for event in payload["events"]] == [
@@ -457,8 +465,80 @@ def test_dashboard_stats_returns_aggregated_overview(tmp_path, monkeypatch) -> N
             error_count=0,
         )
 
+        for step, success in enumerate((True, False, False)):
+            store.add_observability_event(
+                run_session_id=run_id,
+                session_id=session_id,
+                step_index=step,
+                event_type="tool_call",
+                tool_name="shell",
+                success=success,
+                duration_ms=10 + step,
+            )
+        store.add_observability_event(
+            run_session_id=run_id,
+            session_id=session_id,
+            step_index=3,
+            event_type="model_call",
+            status_code=429,
+            success=False,
+        )
+
+        for step, provider in enumerate(("openai", "github_copilot"), start=4):
+            store.add_observability_event(
+                run_session_id=run_id,
+                session_id=session_id,
+                step_index=step,
+                event_type="model_call",
+                provider=provider,
+                model="gpt-5.4",
+                status_code=200,
+                duration_ms=100,
+                success=True,
+            )
+
     with TestClient(app) as client:
         response = client.get("/api/dashboard/stats")
+        assert response.json()["calls"] == []
+        stats = client.get("/api/dashboard/stats?include_calls=true").json()
+        assert stats["overview"]["p95_ms"] == 1000
+        assert stats["breakdown"][0]["completed_runs"] == 1
+        tool, model, other = stats["calls"]
+        assert tool["call_group"] == "tool:shell"
+        assert tool["calls"] == 3 and tool["failures"] == 2
+        assert tool["p95_ms"] == 12 and tool["affected"] == 1
+        assert model["call_group"] == "api:openai/gpt-5.4"
+        assert model["calls"] == 2 and model["failures"] == 1 and model["avg_ms"] == 100
+        assert other["call_group"] == "api:github_copilot/gpt-5.4"
+        assert other["calls"] == 1 and other["failures"] == 0
+        assert (
+            client.get(
+                "/api/runs",
+                params={"call_group": other["call_group"], "failures_only": True},
+            ).json()["total_count"]
+            == 0
+        )
+        assert (
+            client.get("/api/dashboard/stats?include_calls=true&model=other").json()[
+                "calls"
+            ]
+            == []
+        )
+        for group in ("tool:shell", model["call_group"], "model:429"):
+            traces = client.get(
+                "/api/runs",
+                params={
+                    "call_group": group,
+                    "failures_only": True,
+                    "search": "dashboard",
+                },
+            ).json()
+            assert (
+                traces["total_count"] == 1
+                and traces["runs"][0]["run_session_id"] == run_id
+            )
+        assert client.get("/api/runs?call_group=tool:other").json()["total_count"] == 0
+        assert client.get("/api/runs?search=unmatched").json()["total_count"] == 0
         assert client.get("/api/dashboard/stats?model=other").json()["daily"] == []
         assert (
             client.get("/api/dashboard/stats?provider=other").json()["breakdown"] == []
@@ -586,3 +666,87 @@ def test_list_all_runs_returns_paginated_runs(tmp_path, monkeypatch) -> None:
         payload = response.json()
         assert payload["total_count"] == 2
         assert all(run["status"] == "failed" for run in payload["runs"])
+
+
+def test_turn_summary_describes_actions_without_returning_tool_payloads(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    app = create_app(_settings())
+    with SessionStore() as store:
+        session = store.create_session(str(tmp_path), "openai", "model", "Inspect run")
+        run = store.create_run_session(
+            session_id=session,
+            agent_type="session_turn",
+            agent_name="main",
+            provider="openai",
+            provider_id=None,
+            profile_id=None,
+            model="model",
+        )
+        for step, (name, args) in enumerate(
+            [
+                (
+                    "shell",
+                    {"intent": "  Review\n files  ", "command": "rg private-pattern"},
+                ),
+                ("shell", {"command": "rg private-pattern"}),
+                (
+                    "browser_use",
+                    {
+                        "action": "open",
+                        "url": "https://user:password@example.org/private-path?q=secret",
+                    },
+                ),
+                ("browser_use", {"action": "type", "text": "secret"}),
+                ("sub_agent", {"task": "Review private-prompt", "agent": "advisor"}),
+                ("read_media", {"path": "/private-path/preview.png"}),
+                ("interact", {"title": "Options", "fields": [{"text": "secret"}]}),
+                ("shell", {"command": "secret" * 20000}),
+                ("shell", {"command": "ls", "intent": "x" * 250}),
+                ("custom", {"action": "secret", "input": "secret"}),
+                ("shell", {"command": "uv run pytest secret"}),
+                ("web_search", {"query": "secret documentation"}),
+            ]
+        ):
+            store.add_observability_event(
+                run_session_id=run,
+                session_id=session,
+                step_index=step,
+                event_type="tool_call",
+                tool_name=name,
+                tool_input=args,
+                tool_output="secret",
+            )
+    with TestClient(app) as client:
+        response = client.get(f"/api/runs/{run}")
+        assert response.status_code == 200
+        detail = response.json()
+        assert detail["session_title"] == "Inspect run" and detail["can_open_session"]
+        events = detail["events"]
+        assert events[0]["tool_intent"] == "Review files"
+        assert events[1]["repeat_of"] == 0 and events[1]["tool_action"] == "rg"
+        assert (
+            events[2]["tool_target"] == "example.org"
+            and events[3]["tool_action"] == "type"
+        )
+        assert (
+            events[4]["tool_target"] == "advisor"
+            and events[4]["tool_action"] == "review"
+        )
+        assert events[5]["tool_target"] == "preview.png"
+        assert events[6]["tool_intent"] == "Options"
+        assert events[7]["tool_intent"] is None and events[7]["has_payload"]
+        assert len(events[8]["tool_intent"]) == 121
+        assert events[9]["tool_action"] is None
+        assert events[10]["tool_action"] == "pytest"
+        assert events[11]["tool_action"] == "docs"
+        assert all(
+            word not in response.text
+            for word in ("secret", "private-", "password", "tool_input", "tool_output")
+        )
+        assert (
+            client.get(f"/api/runs/{run}/events/1").json()["tool_input"]["command"]
+            == "rg private-pattern"
+        )

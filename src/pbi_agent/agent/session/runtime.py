@@ -512,6 +512,7 @@ def _execute_single_turn(
         runtime,
         "assistant",
         response.text,
+        turn_run_id=tracer.run_session_id,
     )
     _publish_persisted_message(display, store, assistant_message_id)
     _update_session_after_turn(

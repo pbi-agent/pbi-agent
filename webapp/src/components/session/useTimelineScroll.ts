@@ -1,5 +1,6 @@
 import { useMessageScroller, useMessageScrollerScrollable } from "@shadcn/react/message-scroller";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { TimelineItem } from "../../types";
 import { ActivityFollow } from "./activityFollow";
 
 function atBottom(element: HTMLElement) {
@@ -137,4 +138,39 @@ export function useTimelineScroll(sessionIsActive: boolean, imageId: string | nu
   }, [imageId, imageTurn, scrollToEnd]);
 
   return { containerRef, handleTranscriptScroll, paused, awayFromLatest: paused ? below : end, scrollToEnd };
+}
+
+/** Wait for restored history before overriding the normal latest-turn opening position. */
+export function useRunAnchor(
+  viewportRef: RefObject<HTMLElement | null>,
+  runId: string | undefined,
+  items: readonly TimelineItem[],
+) {
+  const { pause } = useContext(ActivityFollow);
+  const { scrollToMessage } = useMessageScroller();
+  const itemId = runId && items.find((item) => item.kind === "message"
+    && item.role === "assistant" && !item.subAgentId && item.turnRunId === runId)?.itemId;
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !itemId) return;
+    const target = viewport.querySelector<HTMLElement>(`[data-timeline-item-id="${CSS.escape(itemId)}"]`);
+    const turn = target?.closest<HTMLElement>("[data-message-id]");
+    if (!target || !turn?.dataset.messageId) return;
+    const key = turn.dataset.messageId;
+    pause();
+    const frame = requestAnimationFrame(() => {
+      // Use the scroller's jump mode so its initial last-anchor policy cannot undo the jump.
+      const offset = target.getBoundingClientRect().top - turn.getBoundingClientRect().top;
+      // Keep short prompts flush with the viewport so the sticky title tracks this turn.
+      const margin = offset <= 96 ? 0 : 48 - offset;
+      scrollToMessage(key, { align: "start", behavior: "instant", scrollMargin: margin });
+      target.setAttribute("data-run-target", "");
+    });
+    const timer = window.setTimeout(() => target.removeAttribute("data-run-target"), 3500);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      target.removeAttribute("data-run-target");
+    };
+  }, [viewportRef, itemId, pause, scrollToMessage]);
 }

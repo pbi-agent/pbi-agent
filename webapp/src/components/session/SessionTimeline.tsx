@@ -18,7 +18,7 @@ import {
   timelineItemChangeKey,
   type SubAgentSummary,
 } from "./timelineUnits";
-import { useTimelineScroll } from "./useTimelineScroll";
+import { useRunAnchor, useTimelineScroll } from "./useTimelineScroll";
 import type { WorkRunPhase } from "./useTimelineTiming";
 
 export { parseBackgroundResult, type BackgroundResultInfo } from "./timelineUnits";
@@ -27,6 +27,7 @@ const SCROLL_AREA_CLASSES = "relative min-h-0 flex-1 overflow-y-auto px-3 scroll
 
 type SessionTimelineProps = {
   newSession?: boolean;
+  targetRunId?: string;
   items: TimelineItem[];
   subAgents: Record<string, SubAgentSummary>;
   subAgentItems?: Record<string, TimelineItem[]>;
@@ -77,6 +78,7 @@ function areSessionTimelinePropsEqual(
 ): boolean {
   return previous.itemsVersion === next.itemsVersion
     && previous.newSession === next.newSession
+    && previous.targetRunId === next.targetRunId
     && previous.connection === next.connection
     && previous.waitMessage === next.waitMessage
     && processingStatesEqual(previous.processing, next.processing)
@@ -217,6 +219,7 @@ function TurnList({ turns, anchor, phase, reading, reported }: {
 
 function TimelineTranscript({
   newSession = false,
+  targetRunId,
   items,
   subAgents,
   subAgentItems = NO_SUB_AGENT_ITEMS,
@@ -240,9 +243,10 @@ function TimelineTranscript({
   );
 
   const anchor = useAnchor(turns, sessionIsActive, sentImages, scrollToEnd);
+  useRunAnchor(containerRef, targetRunId, visibleItems);
   const session = useMemo<TimelineSessionValue>(() => ({
-    parentSessionId, subAgents, showSubAgentCards, onForkMessage, interruptingShellCallId, onInterruptShellTool,
-  }), [parentSessionId, subAgents, showSubAgentCards, onForkMessage, interruptingShellCallId, onInterruptShellTool]);
+    targetRunId, parentSessionId, subAgents, showSubAgentCards, onForkMessage, interruptingShellCallId, onInterruptShellTool,
+  }), [targetRunId, parentSessionId, subAgents, showSubAgentCards, onForkMessage, interruptingShellCallId, onInterruptShellTool]);
   const reported = useMemo(
     () => ({ elapsedSeconds: turnElapsedSeconds, costUsd: turnCostUsd }),
     [turnElapsedSeconds, turnCostUsd],

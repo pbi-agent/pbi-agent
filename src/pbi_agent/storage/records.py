@@ -55,6 +55,7 @@ class MessageRecord:
     is_local_command: bool = False
     # Text sent to the model after the message, not shown in the chat.
     prompt_context: str = ""
+    turn_run_id: str | None = None
 
 
 @dataclass(slots=True)
@@ -159,6 +160,11 @@ class ObservabilityEventSummaryRecord:
     success: int | None
     error_message: str | None
     has_payload: bool
+    estimated_cost_usd: float | None = None
+    tool_intent: str | None = None
+    tool_action: str | None = None
+    tool_target: str | None = None
+    repeat_of: int | None = None
 
 
 @dataclass(slots=True)

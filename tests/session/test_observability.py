@@ -37,6 +37,10 @@ def test_run_single_turn_persists_observability_run_and_events(
 
     with SessionStore(db_path=db_path) as store:
         runs = store.list_run_sessions(outcome.session_id)
+        assert (
+            store.list_messages(outcome.session_id)[-1].turn_run_id
+            == runs[0].run_session_id
+        )
         events = store.list_observability_events(run_session_id=runs[0].run_session_id)
 
     assert len(runs) == 1
@@ -105,6 +109,7 @@ def test_trace_provider_call_persists_usage_detail_fields(tmp_path) -> None:
             response_payload={"output": "hi"},
             duration_ms=42,
             usage=TokenUsage(
+                service_tier="priority",
                 input_tokens=17,
                 cached_input_tokens=11,
                 output_tokens=5,
@@ -118,6 +123,20 @@ def test_trace_provider_call_persists_usage_detail_fields(tmp_path) -> None:
             run_session_id=tracer.run_session_id or ""
         )
 
+        summaries = store.list_observability_event_summaries(
+            [tracer.run_session_id or ""]
+        )
+    summary = next(event for event in summaries if event.event_type == "model_call")
+    assert (
+        summary.estimated_cost_usd
+        == TokenUsage(
+            model="gpt-5",
+            service_tier="priority",
+            input_tokens=17,
+            cached_input_tokens=11,
+            output_tokens=5,
+        ).estimated_cost_usd
+    )
     model_event = next(event for event in events if event.event_type == "model_call")
     assert model_event.prompt_tokens == 17
     assert model_event.cached_input_tokens == 11
