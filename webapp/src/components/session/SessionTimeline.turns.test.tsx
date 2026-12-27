@@ -434,7 +434,7 @@ describe("steps of a turn", () => {
     expect(beta).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("leaves an open step in place until the reader returns to the latest activity", async () => {
+  it("keeps an open step pinned when jumping to the latest activity", async () => {
     const user = userEvent.setup();
     const { rerender } = render(running(5));
     sizeViewport(200);
@@ -444,8 +444,24 @@ describe("steps of a turn", () => {
     expect(stepTriggers()[0]).toHaveAttribute("aria-expanded", "true");
 
     await user.click(await screen.findByRole("button", { name: "Latest activity" }));
+    expect(stepTriggers()[0]).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(stepTriggers()[0]);
     expect(stepTexts()).toEqual(["step 6", "step 7", "step 8"]);
-    stepTriggers().forEach((step) => expect(step).toHaveAttribute("aria-expanded", "false"));
+  });
+
+  it("keeps the last live tool open across repeated scrolls to the bottom", async () => {
+    render(timeline([prompt("Go"), ...steps(4), shell("step 5", { status: "running" })], WORKING));
+    const last = stepTriggers()[2];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      fireEvent.click(last);
+      sizeViewport(200);
+      await screen.findByRole("button", { name: "Latest activity" });
+      sizeViewport(600);
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Latest activity" })).toBeNull());
+      expect(last).toHaveAttribute("aria-expanded", "true");
+      fireEvent.click(last);
+      expect(last).toHaveAttribute("aria-expanded", "false");
+    }
   });
 
   it("points out a failed command and stays neutral about diagnostics of a good one", () => {

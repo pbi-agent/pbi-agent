@@ -61,3 +61,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 
 - Global Scheduled page, owner discovery and CLI workspace override. Verified the switched agent shell creates a task only in the selected folder; checked long paths in mobile Chrome. 3,983 Python and 1,630 web tests passed (20 Python skips); checks and builds passed.
 - Reproduced and fixed six scheduling review findings: temporary owners release idle leases, late discovery stops at shutdown, orphaned runs can be stopped without opening folders, and CLI workspace identity survives sandbox/worktree paths. 64 focused tests passed; five repeated lifecycle checks passed across five trials.
+- Decoupled tool card expansion from live scroll resumption. All 59 timeline turn tests passed, including repeated bottom scrolls and Latest activity jumps.

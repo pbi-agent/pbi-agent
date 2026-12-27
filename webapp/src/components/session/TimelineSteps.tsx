@@ -278,22 +278,18 @@ function Step({ group, live }: { group: WorkingGroup; live: boolean }) {
 }
 
 function useStepWindow(count: number, live: boolean, solo: boolean) {
-  const follow = useContext(ActivityFollow);
-  // Going back to the latest activity also drops what was opened along the way.
-  const [state, setState] = useState({ all: false, detail: "", pinned: 0, jump: follow.jump });
-  const current = state.jump === follow.jump;
-  const all = current && state.all;
-  const detail = current ? state.detail : "";
+  const { pause } = useContext(ActivityFollow);
+  const [{ all, detail, pinned }, setState] = useState({ all: false, detail: "", pinned: 0 });
   let first = live ? Math.max(0, count - LIVE_STEPS) : count > 1 && !solo ? count : 0;
   if (all) first = 0;
   // An open step stays where it is while newer ones arrive below it.
-  else if (detail) first = Math.min(first, state.pinned);
+  else if (detail) first = Math.min(first, pinned);
   return {
     all, detail, first,
-    toggleAll: () => setState({ all: !all, detail, pinned: first, jump: follow.jump }),
+    toggleAll: () => setState({ all: !all, detail, pinned: first }),
     openDetail: (value: string) => {
-      if (value) follow.pause();
-      setState({ all, detail: value, pinned: first, jump: follow.jump });
+      if (value) pause();
+      setState({ all, detail: value, pinned: first });
     },
   };
 }

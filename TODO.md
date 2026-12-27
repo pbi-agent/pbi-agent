@@ -1,23 +1,6 @@
-- [x] Trace workspace binding from form to execution.
-- [x] Verify workspace isolation against tests and history.
-- [x] Map global scheduling, workspace selection and shell cwd paths.
-- [x] Route global web management and execution to owning workspaces.
-- [x] Add absolute CLI workspace override and guides.
-- [x] Show all tasks and default the form selector to current workspace.
-- [x] Test cross-workspace management and switched shell CLI creation.
-- [x] Forward background run events to the global page and test delivery.
-- [x] Fix discovery clock restart failure in observability test.
-- [x] Keep long paths identifiable on mobile and check in Chrome.
-- [x] Validate Python, frontend, generated assets and quality gates (3,983 Python passed, 20 skipped; 1,630 web passed).
+- [x] Trace live tool expansion and identify automatic close triggers.
+- [x] Remove automatic closure while preserving manual toggles.
+- [x] Cover scrolling and reopening in regression tests.
+- [x] Verify frontend checks, bundle and quality gate.
 
-- [x] Check Claude CLI print, model and permission flags.
-- [x] Confirmed claude-opus-5-6 returned changes requested: one P1, two P2, three P3. Reviewer pytest attempts blocked by CLI permissions.
-- [x] Evaluate six review findings against workspace and lease behavior.
-- [x] Reproduced all six findings in regression tests before fixes.
-- [x] Normalize CLI worktree and sandbox identities and refresh stale paths.
-- [x] Release idle background owners, coordinate shutdown and recover abandoned runs.
-- [x] Validation: 3,990 Python passed, 20 skipped; 1,630 frontend passed; static checks and both quality gates passed.
-- [x] Confirmed sandbox-to-host CLI registration using the launcher's resolved host path. Initial smoke setup used macOS /var instead of its canonical /private/var alias; corrected and passed.
-- [x] Repeat five scheduling lifecycle checks across five trials (25 passed).
-- [x] Verify a separate process can open B after server A skips a missed B run.
-- [x] Document sandbox/worktree identity and background leases; 515 CLI guide tests and docs build passed.
+- [x] Run a timed read-only workspace check for live card testing.
