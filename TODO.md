@@ -1,8 +1,4 @@
-- [x] Locate causes of eight UI issues
-- [x] Align slash highlight with Enter and delay initial tooltips
-- [x] Remove section fill and flatten finished steps
-- [x] Restore card edges and tighten table spacing
-- [x] Shorten scheduled paths and align task and dashboard labels
-- [x] Add and run interaction regressions
-- [x] Check clipping, spacing and selection in Chrome
-- [x] Verify frontend suite, build, lint, types and quality gate
+- [x] Confirm duplicate in Chrome and trace rendering
+- [x] Keep compact transcript only in note
+- [x] Add and run regression coverage
+- [x] Verify frontend checks, bundle and quality

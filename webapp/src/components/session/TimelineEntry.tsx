@@ -1,3 +1,4 @@
+import { isCompactionSummaryMessage } from "./timelineUnits";
 import { createContext, memo, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
 import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
 import type { ImageAttachment, TimelineMessageItem } from "../../types";
@@ -265,11 +266,6 @@ function UserMessageContent({
 
 function subAgentHeaderName(title: string | undefined): string | undefined {
   return title?.split("·", 1)[0]?.trim() || title;
-}
-
-function isCompactionSummaryMessage(item: TimelineMessageItem): boolean {
-  return item.role === "assistant"
-    && item.content.trimStart().startsWith("[compacted context — reference only]");
 }
 
 function TurnActions({ item, entryRole, onForkMessage }: {

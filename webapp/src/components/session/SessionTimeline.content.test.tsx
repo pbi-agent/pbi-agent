@@ -7,6 +7,30 @@ import type { TimelineItem } from "../../types";
 describe("SessionTimeline", () => {
   setupSessionTimeline();
 
+  it("shows a compact summary once in notes, falling back to history without the note", () => {
+    const assistant = (itemId: string, content: string): TimelineItem => ({
+      kind: "message", role: "assistant", itemId, content, markdown: true,
+    });
+    const history = assistant("saved", "[compacted context — reference only] Background.\n\nTask summary");
+    const view = (items: TimelineItem[], itemsVersion: number) => (
+      <SessionTimeline items={items} itemsVersion={itemsVersion} processing={null}
+        subAgents={{}} connection="connected" waitMessage={null} />
+    );
+    const { rerender } = render(view([history], 1));
+    expect(screen.getByText("Task summary")).toBeVisible();
+    rerender(view([
+      history,
+      { kind: "message", role: "user", itemId: "prompt", content: "/compact", markdown: false },
+      assistant("start", "Compacting live session context..."),
+      assistant("note", "Task summary"),
+      assistant("done", "Context compacted (manual); future turns will use the summary."),
+    ], 2));
+    expect(screen.queryByText(/reference only/)).toBeNull();
+    toggleSteps();
+    expect(screen.getByText("Task summary")).toBeVisible();
+    expect(screen.getByText(/Context compacted/)).toBeVisible();
+  });
+
   it("keeps a single reveal across persistence and releases the latest text only after playback", async () => {
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const original = Object.getOwnPropertyDescriptor(Element.prototype, "animate");

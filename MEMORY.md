@@ -80,3 +80,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Welcome drafts share two-frame timing and static final art for reduced motion. 1,644 web tests, lint, types, build and changed-file quality passed.
 - Composer queue hides background results, including manual-only ones. 1,646 web tests, lint, types, build and quality passed.
 - Fixed eight UI issues across chat, sidebar, dashboard, tasks and tooltip timing. Chrome spot checks, 1,651 web tests, lint, types, build and changed-file quality passed.
+- Chat hides the saved /compact reference when the streamed note matches. Verified once in Chrome against the original session and covered history-only fallback in timeline tests.

@@ -31,7 +31,29 @@ export type TurnSummary = {
 
 const GENERIC_RETRY_MESSAGE_PATTERN = /^Retrying\.\.\. \(\d+\/\d+\)$/;
 
-export function isGenericRetryMessageItem(item: TimelineItem): boolean {
+export function isCompactionSummaryMessage(item: TimelineMessageItem): boolean {
+  return item.role === "assistant"
+    && item.content.trimStart().startsWith("[compacted context — reference only]");
+}
+
+// History includes a reference copy of the summary streamed into the compaction notes.
+export function visibleTranscriptItems(items: TimelineItem[]): TimelineItem[] {
+  const notes = new Set<string>();
+  for (const [index, item] of items.entries()) {
+    if (item.kind !== "message" || item.role !== "assistant"
+      || item.content !== "Compacting live session context...") continue;
+    const note = items[index + 1];
+    if (note?.kind === "message" && note.role === "assistant") notes.add(note.content.trim());
+  }
+  return items.filter((item) => {
+    if (isGenericRetryMessageItem(item)) return false;
+    if (!notes.size || item.kind !== "message" || !isCompactionSummaryMessage(item)) return true;
+    const separator = item.content.indexOf("\n\n");
+    return separator < 0 || !notes.has(item.content.slice(separator + 2).trim());
+  });
+}
+
+function isGenericRetryMessageItem(item: TimelineItem): boolean {
   return item.kind === "message"
     && (item.role === "notice" || item.role === "error")
     && GENERIC_RETRY_MESSAGE_PATTERN.test(item.content.trim());
