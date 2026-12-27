@@ -83,3 +83,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Chat hides the saved /compact reference when the streamed note matches. Verified once in Chrome against the original session and covered history-only fallback in timeline tests.
 - Workspace turn events now drive chat-aware approval, input and completion alerts with cross-tab deduplication and gesture-primed sound. Python and 1,651 web tests, lint, types, build and both quality gates passed; Chrome smoke used mock banners and muted audio.
 - Workspace toggle ignores first hover within 250 ms of closing. Chrome fixture confirmed close and re-entry; 1,652 web tests, lint, types, build and changed-file quality passed.
+- Phase 1 i18n: System, English and French in Appearance with live browser detection and translated navigation. Chrome fixture confirmed persistence; 1,655 web tests, lint, types, build and changed-file quality passed.
+- Advisor approved Phase 1 after accent-insensitive settings search and regression test. 1,656 web tests, lint, typecheck, build and changed-file quality passed.

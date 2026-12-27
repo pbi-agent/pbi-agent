@@ -4,7 +4,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 /** Help button shown beside a field label. Opens on hover, focus and tap. */
-export function FieldHint({ label, children }: { label: string; children: ReactNode }) {
+export function FieldHint({ label, accessibleName, children }: { label: string; accessibleName?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
@@ -13,7 +13,7 @@ export function FieldHint({ label, children }: { label: string; children: ReactN
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={`About ${label}`}
+          aria-label={accessibleName ?? `About ${label}`}
           onClick={(event) => {
             // Radix closes on click, which would leave touch users without the text.
             event.preventDefault();

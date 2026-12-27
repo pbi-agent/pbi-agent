@@ -14,7 +14,7 @@ type ResolvedTheme = Exclude<AppTheme, "system">;
 const STORAGE_KEY = "pbi-agent-theme";
 const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
 
-const THEMES: AppTheme[] = ["system", "prism", "light", "dark"];
+export const themeOptions: AppTheme[] = ["system", "prism", "light", "dark"];
 
 type ThemeContextValue = {
   theme: AppTheme;
@@ -31,7 +31,7 @@ function readStoredTheme(): AppTheme {
     return "system";
   }
   const stored = window.localStorage.getItem(STORAGE_KEY);
-  return THEMES.includes(stored as AppTheme) ? (stored as AppTheme) : "system";
+  return themeOptions.includes(stored as AppTheme) ? (stored as AppTheme) : "system";
 }
 
 function resolveSystemTheme(): Exclude<AppTheme, "system" | "prism"> {
@@ -93,10 +93,3 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 export function useTheme() {
   return useContext(ThemeContext);
 }
-
-export const themeOptions: Array<{ value: AppTheme; label: string }> = [
-  { value: "system", label: "System" },
-  { value: "prism", label: "Prism" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
