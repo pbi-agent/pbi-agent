@@ -64,3 +64,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Decoupled tool card expansion from live scroll resumption. All 59 timeline turn tests passed, including repeated bottom scrolls and Latest activity jumps.
 - #548: persisted session pins, sorted before sidebar pagination without changing activity dates. Chrome verified pin, grouping switch and unpin. Python 3,991 passed (20 skipped), web 1,634 passed; static checks, quality gates and build passed.
 - #548 revision: sized only the session actions dropdown to its longest label. Chrome at 320px and 1280px showed every Pin/Unpin, Edit title and Delete row at 37px with no overflow.
+- #549: Settings floats above the visible inert workspace with a blurred backdrop. Chrome desktop/mobile, 1,634 web tests, lint, typecheck, build and changed-file quality gate passed.

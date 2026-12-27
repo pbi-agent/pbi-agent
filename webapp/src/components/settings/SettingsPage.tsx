@@ -319,7 +319,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
   }, [onClose]);
 
   return (
-    <main ref={page} tabIndex={-1} aria-label="Settings" className="relative flex min-h-0 flex-1 flex-col outline-none md:p-5">
+    <main ref={page} tabIndex={-1} aria-label="Settings" className="relative flex min-h-0 flex-1 flex-col p-2 outline-none md:p-5">
       <button
         type="button"
         tabIndex={-1}
@@ -328,7 +328,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
         className="absolute inset-0 cursor-default"
         onClick={onClose}
       />
-      <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-card text-card-foreground md:m-auto md:max-h-208 md:max-w-5xl md:rounded-xl md:border md:shadow-lg">
+      <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-lg md:m-auto md:max-h-208 md:max-w-5xl">
         <header className="flex shrink-0 items-center justify-between border-b py-2 pr-3 pl-5">
           <h1 className="text-sm font-semibold">Settings</h1>
           <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close" aria-keyshortcuts="Escape" title="Close (Esc)">
