@@ -68,3 +68,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - #550: Per-session browser and desktop decisions, explicit run/task opt-ins, disabled Kanban reruns override saved approval. Chrome verified separate prompts. Python 3,999 passed (20 skipped), web 1,634 passed; builds, static checks and quality gates passed.
 - #550 revision: shadcn permission card with Deny/Approve and optional full Item text. Chrome desktop and 320px verified; 1,637 web and 643 focused Python tests, lint, types, build and both quality gates passed.
 - Session controls no longer replay measurement fades; tool lists fold on streamed answers, tasks animate by ID, and branch distance has extra space. Chrome fixture verified both menus and task polling. 1,641 web tests passed, then 158 focused tests passed after motion refinements.
+- Added a 4px gap between each branch sync arrow and count. All 9 BranchSwitcher tests, lint, types, build and changed-file gate passed.

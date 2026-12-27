@@ -9,3 +9,5 @@
 - [x] Run one 20-second task and confirm completion.
 
 - [x] Launch overlapping tasks and verify their completion.
+
+- [x] Separate sync arrows from counts and verify the rebuilt branch control.
