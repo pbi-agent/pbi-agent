@@ -97,7 +97,7 @@ export function DashboardPage() {
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <PageHeader title="Token usage">
+      <PageHeader title="Dashboard">
         <ToggleGroup
           type="single"
           variant="outline"

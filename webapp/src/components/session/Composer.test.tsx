@@ -2232,6 +2232,24 @@ describe("Composer", () => {
     expect(searchSkillMentions).toHaveBeenCalledTimes(1);
   });
 
+  it("submits the only highlighted slash command after pointer and keyboard navigation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchSlashCommands).mockResolvedValue([
+      { name: "/plan", description: "Plan", kind: "local_command" },
+      { name: "/review", description: "Review", kind: "command" },
+    ]);
+    const { onSubmit } = renderComposer();
+    await user.type(screen.getByRole("textbox", { name: "Message" }), "/");
+    const [first, second] = await screen.findAllByRole("option");
+    await user.hover(second);
+    expect(screen.getByRole("option", { selected: true })).toBe(second);
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("option", { selected: true })).toBe(first);
+    fireEvent.mouseMove(second);
+    await user.keyboard("{Enter}");
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ text: "/review" }));
+  });
+
   it("renders slash command descriptions inline in parentheses", async () => {
     const user = userEvent.setup();
     vi.mocked(searchSlashCommands).mockResolvedValue([

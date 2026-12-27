@@ -1,4 +1,8 @@
-- [x] Trace background result queue visibility.
-- [x] Hide internal results without changing delivery.
-- [x] Cover mixed queues with a regression test.
-- [x] Run affected checks and quality gate.
+- [x] Locate causes of eight UI issues
+- [x] Align slash highlight with Enter and delay initial tooltips
+- [x] Remove section fill and flatten finished steps
+- [x] Restore card edges and tighten table spacing
+- [x] Shorten scheduled paths and align task and dashboard labels
+- [x] Add and run interaction regressions
+- [x] Check clipping, spacing and selection in Chrome
+- [x] Verify frontend suite, build, lint, types and quality gate

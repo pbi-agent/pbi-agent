@@ -86,7 +86,7 @@ function isMissingRunnableStageError(error: unknown): error is ApiError {
     && error.message.includes("Backlog tasks require a runnable board stage");
 }
 
-/** An empty board shows its own Add Task button instead of the one here. */
+/** An empty board shows its own New task button instead of the one here. */
 function BoardHeader({ onEditStages, onAddTask, empty }: {
   onEditStages: () => void;
   onAddTask: () => void;
@@ -101,7 +101,7 @@ function BoardHeader({ onEditStages, onAddTask, empty }: {
       {!empty && (
         <Button type="button" variant="ghost" size="sm" onClick={onAddTask}>
           <PlusIcon data-icon="inline-start" />
-          Add Task
+          New task
         </Button>
       )}
     </PageHeader>
@@ -136,7 +136,7 @@ function EmptyBoard({ onAddTask }: { onAddTask: () => void }) {
         action={
           <Button type="button" onClick={onAddTask}>
             <PlusIcon data-icon="inline-start" />
-            Add Task
+            New task
           </Button>
         }
       />
@@ -535,7 +535,7 @@ export function BoardPage() {
 
       {taskToDelete ? (
         <DeleteConfirmModal
-          title="Delete Task"
+          title="Delete task"
           body={
             <>
               Delete task <strong>{taskToDelete.title}</strong>? This cannot be

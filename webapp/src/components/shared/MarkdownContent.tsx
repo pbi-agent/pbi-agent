@@ -465,17 +465,16 @@ const copyableMarkdownComponents: Components = {
     return (
       <CopyableSnippet kind="table" text={text} inlineCopy>
         <div>
-          {/* Above the table, so the controls never cover a column title. */}
-          <div className="mb-1 flex justify-end gap-1 transition-opacity group-focus-within/snippet:opacity-100 group-hover/snippet:opacity-100 pointer-fine:opacity-0">
+          <div className="max-w-full min-w-0 overflow-x-auto" data-markdown-table-scroll="">
+            <table className={tableClassName}>{children}</table>
+          </div>
+          <div className="mt-1 flex justify-end gap-1">
             <DownloadShortcut
               ariaLabel="Download table as CSV"
               size="icon-xs"
               file={() => ({ name: "table.csv", content: toCsv(rows), type: "text/csv" })}
             />
             <CopyShortcut text={text} ariaLabel="Copy snippet" size="icon-xs" />
-          </div>
-          <div className="max-w-full min-w-0 overflow-x-auto" data-markdown-table-scroll="">
-            <table className={tableClassName}>{children}</table>
           </div>
         </div>
       </CopyableSnippet>

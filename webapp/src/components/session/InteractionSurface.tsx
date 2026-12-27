@@ -248,7 +248,7 @@ export function DisplayFields({ form }: { form: InteractionForm }) {
 
 export function InteractionSurface({ form }: { form: InteractionForm }) {
   return (
-    <Card className="@container min-w-0 wrap-anywhere">
+    <Card className="@container m-px min-w-0 wrap-anywhere">
       <CardHeader>
         <CardTitle>{form.title}</CardTitle>
         {form.description && <CardDescription>{form.description}</CardDescription>}

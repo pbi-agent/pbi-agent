@@ -1,3 +1,4 @@
+import { folderName } from "@/lib/folderName";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon, PlusIcon } from "lucide-react";
@@ -30,7 +31,7 @@ function ScheduleRow({ schedule, selected, onToggle }: { schedule: Schedule; sel
         className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
       >
         <span className={cn("truncate text-sm font-medium", !schedule.enabled && "text-muted-foreground")}>{schedule.name}</span>
-        <span dir="rtl" className="truncate text-left text-xs text-muted-foreground" title={schedule.workspace_path}><bdi dir="ltr">{schedule.workspace_path}</bdi></span>
+        <span dir="rtl" className="truncate text-left text-xs text-muted-foreground" title={schedule.workspace_path}><bdi dir="ltr">{folderName(schedule.workspace_path)}</bdi></span>
         <span className="truncate text-xs text-muted-foreground">
           {schedule.enabled ? describeCron(schedule.cron) : "Switched off"}
         </span>

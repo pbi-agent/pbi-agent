@@ -227,7 +227,7 @@ export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, se
                     // Keep the running look while the turn folds, so nothing opens on the way out.
                     live={lastStep && (folded || live)}
                     last={lastStep}
-                    solo={steps.length === 1}
+                    expanded={!live}
                     seconds={stepsDurationSeconds(turn, index)}
                     appear={live}
                   />

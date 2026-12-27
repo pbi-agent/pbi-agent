@@ -94,9 +94,9 @@ describe("MarkdownContent tables", () => {
     const button = screen.getByRole("button", { name: "Copy snippet" });
     expect(snippet).toContainElement(button);
     expect(wrapper).not.toContainElement(button);
-    // Controls sit in their own row above the table, never over its cells.
-    expect(wrapper?.previousElementSibling).toContainElement(button);
-    expect(wrapper?.previousElementSibling).toContainElement(screen.getByRole("button", { name: "Download table as CSV" }));
+    // Controls sit in their own row below the table, never over its cells.
+    expect(wrapper?.nextElementSibling).toContainElement(button);
+    expect(wrapper?.nextElementSibling).toContainElement(screen.getByRole("button", { name: "Download table as CSV" }));
   });
 
   it("preserves full-width tables, one-line cells and vertical growth", () => {

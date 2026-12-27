@@ -1,3 +1,4 @@
+import { folderName } from "@/lib/folderName";
 import { type FormEvent, type MouseEvent, useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -400,23 +401,16 @@ export function SessionSidebar({
             <Collapsible key={label === null ? "pinned" : `${groupBy}:${label}`} defaultOpen className="shrink-0">
               <h3>
                 <CollapsibleTrigger asChild>
-                  {label !== null && groupBy === "workspace" ? (
-                    <button
-                      type="button"
-                      title={label}
-                      className="group flex w-full items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="truncate">{label.split(/[/\\]/).filter(Boolean).at(-1) ?? label}</span>
-                      <ChevronRightIcon className="size-3 shrink-0 group-aria-expanded:rotate-90" />
-                    </button>
-                  ) : (
-                    <Button variant="ghost" size="xs" className="w-full justify-start">
-                      <ChevronRightIcon className="group-aria-expanded/button:rotate-90" />
-                      <TruncatedText tooltipSide="right" className="min-w-0 text-left">
-                        {label === null ? "Pinned" : dateAliases.get(label) ?? label}
-                      </TruncatedText>
-                    </Button>
-                  )}
+                  <button
+                    type="button"
+                    title={label !== null && groupBy === "workspace" ? label : undefined}
+                    className="group flex w-full items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="truncate">
+                      {label === null ? "Pinned" : groupBy === "workspace" ? folderName(label) : dateAliases.get(label) ?? label}
+                    </span>
+                    <ChevronRightIcon className="size-3 shrink-0 group-aria-expanded:rotate-90" />
+                  </button>
                 </CollapsibleTrigger>
               </h3>
               <CollapsibleContent>

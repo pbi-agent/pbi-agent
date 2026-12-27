@@ -177,7 +177,7 @@ describe("turn activity", () => {
     ]));
     expect(within(activity()).getByRole("button")).toHaveAccessibleName("Steps 3 shells, 1 note");
     toggleSteps();
-    expect(screen.getByRole("button", { name: "Steps 2 shells" })).toBeInTheDocument();
+    expect(stepTexts()).toEqual(["a", "b", "c"]);
   });
 
   it("does not mention the cost before the turn is over", () => {
@@ -426,15 +426,15 @@ describe("steps of a turn", () => {
     expect(screen.getAllByRole("button", { name: /^Steps/ })).toHaveLength(1);
   });
 
-  it("shows how long each group took", () => {
+  it("opens both groups around a note with one click", () => {
     render(timeline([
       prompt("Go", during(0)), shell("a", {}, during(1, 2)), shell("b", {}, during(2, 4)), reply("Continuing.", during(5)),
       // Without times of their own, the messages around them tell.
       shell("c"), shell("d"), reply("Done.", during(12)),
     ]));
     toggleSteps();
-    expect(screen.getByRole("button", { name: "Steps 2 shells · 0:03" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Steps 2 shells · 0:07" })).toBeInTheDocument();
+    expect(stepTexts()).toEqual(["a", "b", "c", "d"]);
+    expect(screen.getAllByRole("button", { name: /^Steps/ })).toHaveLength(1);
   });
 
   it("opens the details of one step at a time", () => {

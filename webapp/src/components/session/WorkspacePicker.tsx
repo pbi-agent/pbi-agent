@@ -1,3 +1,4 @@
+import { folderName } from "@/lib/folderName";
 import { ChevronDownIcon, FolderIcon, FolderOpenIcon } from "lucide-react";
 import { useState } from "react";
 import { useWorkspaceName } from "../../hooks/useWorkspaceName";
@@ -7,11 +8,6 @@ import {
 } from "../ui/dropdown-menu";
 import { StatusLineItem } from "../ui/status-line";
 import { MenuChoice } from "./MenuChoice";
-
-/** The name of a folder, also for paths from Windows. */
-function folderName(path: string): string {
-  return path.split(/[/\\]/).filter(Boolean).at(-1) ?? path;
-}
 
 /** Stays open until the switch is done, so that it can tell when that fails. */
 function Workspaces({ onSwitched }: { onSwitched: () => void }) {

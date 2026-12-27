@@ -277,10 +277,10 @@ function Step({ group, live }: { group: WorkingGroup; live: boolean }) {
   }
 }
 
-function useStepWindow(count: number, live: boolean, solo: boolean) {
+function useStepWindow(count: number, live: boolean, expanded: boolean) {
   const { pause } = useContext(ActivityFollow);
   const [{ all, detail, pinned }, setState] = useState({ all: false, detail: "", pinned: 0 });
-  let first = live ? Math.max(0, count - LIVE_STEPS) : count > 1 && !solo ? count : 0;
+  let first = live ? Math.max(0, count - LIVE_STEPS) : count > 1 && !expanded ? count : 0;
   if (all) first = 0;
   // An open step stays where it is while newer ones arrive below it.
   else if (detail) first = Math.min(first, pinned);
@@ -298,13 +298,13 @@ function useStepWindow(count: number, live: boolean, solo: boolean) {
  * The work between two messages. While it runs, the newest steps stay in view
  * and older ones slide away. Once done it folds into one line of counts.
  */
-export function StepGroup({ unit, live, last, solo, seconds, appear }: {
+export function StepGroup({ unit, live, last, expanded, seconds, appear }: {
   unit: Extract<RenderUnit, { kind: "work_run" }>;
   live: boolean;
   /** Nothing follows on the trail, so it stops here. */
   last: boolean;
-  /** The only step of its turn, which already shows the same counts. */
-  solo: boolean;
+  /** The turn is finished, so its activity line is the only disclosure. */
+  expanded: boolean;
   seconds: number | null;
   appear: boolean;
 }) {
@@ -312,9 +312,9 @@ export function StepGroup({ unit, live, last, solo, seconds, appear }: {
   const durationSeconds = notableSeconds(seconds);
   const steps = useMemo(() => buildWorkingGroups(unit.items, showSubAgentCards), [showSubAgentCards, unit.items]);
   const counts = useMemo(() => workRunCountItems(unit.items, showSubAgentCards), [showSubAgentCards, unit.items]);
-  const { all, detail, first, toggleAll, openDetail } = useStepWindow(steps.length, live, solo);
+  const { all, detail, first, toggleAll, openDetail } = useStepWindow(steps.length, live, expanded);
   const summary = live ? `${first || steps.length - LIVE_STEPS} earlier steps` : workingSummaryText(counts, durationSeconds);
-  const showLine = live ? steps.length > LIVE_STEPS && (first > 0 || all) : steps.length > 1 && !solo;
+  const showLine = live ? steps.length > LIVE_STEPS && (first > 0 || all) : steps.length > 1 && !expanded;
   return (
     <Accordion.Root
       type="single"

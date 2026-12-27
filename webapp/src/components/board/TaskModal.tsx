@@ -219,10 +219,10 @@ export function TaskModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={task.taskId ? "Edit Task" : "Add Task"}
+      title={task.taskId ? "Edit task" : "New task"}
       onSubmit={onSave}
       isPending={isSaving}
-      primaryAction={{ label: task.taskId ? "Save Changes" : "Add Task", pendingLabel: "Saving…" }}
+      primaryAction={{ label: task.taskId ? "Save changes" : "Create task", pendingLabel: "Saving…" }}
       onCancel={onClose}
     >
       <input

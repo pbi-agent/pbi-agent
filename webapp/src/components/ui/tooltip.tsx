@@ -6,16 +6,24 @@ import { Tooltip as TooltipPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
+const InsideProvider = React.createContext(false)
+
 function TooltipProvider({
-  delayDuration = 0,
+  delayDuration = 350,
+  children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
+  // Standalone shortcuts also work outside App. Share the warm-up window inside it.
+  if (React.useContext(InsideProvider)) return children
   return (
     <TooltipPrimitive.Provider
       data-slot="tooltip-provider"
       delayDuration={delayDuration}
+      skipDelayDuration={300}
       {...props}
-    />
+    >
+      <InsideProvider.Provider value>{children}</InsideProvider.Provider>
+    </TooltipPrimitive.Provider>
   )
 }
 

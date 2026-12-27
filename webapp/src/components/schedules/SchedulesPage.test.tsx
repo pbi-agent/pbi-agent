@@ -110,6 +110,12 @@ beforeEach(() => {
   mocked.previewSchedule.mockResolvedValue({ next_runs: ["2026-01-05T08:00:00+00:00"], error: null, time_zone: "CET (UTC+01:00)" });
 });
 
+it("shows only the workspace folder in a task row", async () => {
+  show(schedule({ workspace_path: "/home/me/Project/" }));
+  renderPage();
+  expect(await screen.findByTitle("/home/me/Project/")).toHaveTextContent(/^Project$/);
+});
+
 describe("tasks and their history", () => {
   it("shows a task, its settings and what it did", async () => {
     renderPage();

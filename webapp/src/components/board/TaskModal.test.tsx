@@ -135,15 +135,15 @@ describe("TaskModal", () => {
     expect(browser).not.toBeChecked();
     fireEvent.click(browser);
     expect(onChange).toHaveBeenCalledWith({ allowBrowserUse: true });
-    const dialog = screen.getByRole("dialog", { name: "Add Task" });
-    expect(dialog.querySelector('[data-slot="dialog-title"]')).toHaveTextContent("Add Task");
-    expect(screen.getByRole("heading", { name: "Add Task" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "New task" });
+    expect(dialog.querySelector('[data-slot="dialog-title"]')).toHaveTextContent("New task");
+    expect(screen.getByRole("heading", { name: "New task" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("Draft implementation plan")).toHaveAttribute("data-slot", "input");
     expect(screen.getByDisplayValue("Write a careful implementation plan.")).toHaveAttribute("data-slot", "textarea");
     expect(screen.getByRole("combobox", { name: "Stage" })).toHaveAttribute("data-slot", "select-trigger");
     expect(screen.getByRole("combobox", { name: "Profile Override" })).toHaveAttribute("data-slot", "select-trigger");
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add Task" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create task" })).toBeInTheDocument();
   });
 
   it("reports selected image files through onChange", () => {

@@ -80,7 +80,8 @@ export function ComposerCompletionList({ completions, applyCompletion }: {
               completionItemRefs.current[index] = element;
             }}
             type="button"
-            variant={index === completionSelectedIndex ? "secondary" : "ghost"}
+            variant="option"
+            onMouseMove={() => completions.setCompletionSelectedIndex(index)}
             role="option"
             aria-selected={index === completionSelectedIndex}
             data-active={index === completionSelectedIndex ? "" : undefined}
