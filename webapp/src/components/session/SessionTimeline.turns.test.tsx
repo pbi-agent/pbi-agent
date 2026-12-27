@@ -372,6 +372,21 @@ describe("steps of a turn", () => {
   const steps = (count: number) => Array.from({ length: count }, (_, index) => shell(`step ${index + 1}`));
   const running = (count: number) => timeline([prompt("Go"), ...steps(count)], WORKING);
 
+  it("folds the live window on the first answer chunk and respects a manual reopen", () => {
+    const { rerender } = render(running(6));
+    const answering = { processing: { active: true, phase: "model_wait", message: null } } as const;
+    const answer = (content: string) => [prompt("Go"), ...steps(6), reply("answer", { content })];
+    rerender(timeline(answer("First"), answering));
+    expect(stepTexts()).toEqual([]);
+    expect(screen.getByText("First")).toBeVisible();
+    rerender(timeline(answer("First chunk"), answering));
+    expect(stepTexts()).toEqual([]);
+    toggleSteps();
+    expect(stepTexts()).toHaveLength(6);
+    rerender(timeline(answer("First chunk and last")));
+    expect(stepTexts()).toHaveLength(6);
+  });
+
   it("keeps the newest three in view while the agent works", () => {
     const { rerender } = render(running(3));
     expect(stepTexts()).toEqual(["step 1", "step 2", "step 3"]);

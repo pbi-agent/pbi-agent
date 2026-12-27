@@ -177,20 +177,23 @@ function turnItems(turn: TimelineTurn) {
   ];
 }
 
-function useFold(settled: boolean) {
+function useFold(settled: boolean, hasAnswer: boolean) {
   const [state, setState] = useState({ settled, folded: settled });
-  // Steps fold once when the turn ends. After that, only the reader opens or closes them.
-  if (state.settled !== settled) setState({ settled, folded: settled });
-  return [state.folded, () => setState({ settled, folded: !state.folded })] as const;
+  // Once the answer starts, phase and scroll changes must not reopen the list.
+  // New work after an interim note clears hasAnswer and resumes the live window.
+  const done = settled || (state.settled && hasAnswer);
+  if (state.settled !== done) setState({ settled: done, folded: done });
+  return [state.folded, () => setState({ settled: done, folded: !state.folded })] as const;
 }
 
 /** A prompt, the steps the agent took, and its answer. */
 export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, settled, reported }: TimelineTurnProps) {
   const { subAgents, showSubAgentCards, onForkMessage } = useContext(TimelineSession);
-  const [folded, toggleFold] = useFold(settled);
   const stepsId = useId();
   const live = phase !== null;
   const answer = answerIndex(turn);
+  const answering = answer >= 0 && (phase === "model_wait" || phase === "finalizing");
+  const [folded, toggleFold] = useFold(settled || answering, answer >= 0);
   const steps = turn.units.flatMap((_, index) => isStep(turn, index, answer) ? [index] : []);
   const summary = useMemo(() => summarizeTurn(turn, showSubAgentCards, reported), [turn, showSubAgentCards, reported]);
   const evidence = useMemo(() => evidenceByAnswer(turnItems(turn)), [turn]);
@@ -216,14 +219,15 @@ export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, se
           const key = renderUnitKey(unit);
           const last = index === turn.units.length - 1;
           if (unit.kind === "work_run") {
+            const lastStep = index === steps.at(-1);
             return (
               <Fragment key={key}>
                 <Reveal open={!folded} appear={live}>
                   <StepGroup
                     unit={unit}
                     // Keep the running look while the turn folds, so nothing opens on the way out.
-                    live={last && (live || folded)}
-                    last={index === steps.at(-1)}
+                    live={lastStep && (folded || (live && !answering))}
+                    last={lastStep}
                     solo={steps.length === 1}
                     seconds={stepsDurationSeconds(turn, index)}
                     appear={live}

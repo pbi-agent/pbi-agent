@@ -25,7 +25,7 @@ type Workspace = Pick<ReturnType<typeof useSessionWorkspace>, "workspaceQueryKey
 function Distance({ ahead, behind }: { ahead: number; behind: number }) {
   if (!ahead && !behind) return null;
   return (
-    <span className="flex shrink-0 gap-1 text-muted-foreground tabular-nums">
+    <span className="ml-1 flex shrink-0 gap-1 text-muted-foreground tabular-nums">
       {ahead ? <span title={`${plural(ahead, "commit")} only here`}>{"\u2191"}{ahead}</span> : null}
       {behind ? <span title={plural(behind, "new commit")}>{"\u2193"}{behind}</span> : null}
     </span>

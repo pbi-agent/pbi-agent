@@ -186,6 +186,35 @@ describe("BackgroundTasksPanel", () => {
     expect(renderedRowIds("running")).toEqual(["a", "b"]);
   });
 
+  it("animates activity and status changes, but leaves unchanged polls alone", () => {
+    const animate = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
+    Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });
+    const offset = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return [...document.querySelectorAll("[data-task-row]")].indexOf(this) * 32;
+    });
+    try {
+      const a = task({ task_id: "a" });
+      const b = task({ task_id: "b" });
+      const panel = (current: BackgroundTask) => <BackgroundTasksPanel sessionId="s" tasks={[a, current]} />;
+      const { rerender } = render(panel(b));
+      const row = rowOf("b");
+      rerender(routes(panel({ ...b, elapsed_seconds: 4 })));
+      expect(animate).not.toHaveBeenCalled();
+      rerender(routes(panel({ ...b, last_activity_at: NOW + 2 })));
+      expect(rowOf("b")).toBe(row);
+      expect(animate).toHaveBeenCalledWith([{ translate: "0 32px" }, { translate: "0 0" }], expect.anything());
+      animate.mockClear();
+      rerender(routes(<BackgroundTasksPanel sessionId="s" tasks={[finishedTask("b")]} />));
+      expect(renderedRowIds("finished")).toEqual(["b"]);
+      expect(animate.mock.contexts).toContain(rowOf("b"));
+    } finally {
+      offset.mockRestore();
+      if (original) Object.defineProperty(Element.prototype, "animate", original);
+      else Reflect.deleteProperty(Element.prototype, "animate");
+    }
+  });
+
   it("orders finished tasks with the most recently ended first", () => {
     render(
       <BackgroundTasksPanel

@@ -31,6 +31,31 @@ import type { LiveSession, SessionDetailPayload } from "../../types";
 describe("SessionPage", () => {
   setupSessionPage();
 
+  it.each(["Model profile: Analysis", "Workspace: demo"])("keeps %s mounted and open across tool results", async (name) => {
+    const user = userEvent.setup();
+    renderSessionRoute("/sessions/session-1");
+    const trigger = await screen.findByRole("button", { name });
+    const key = getSavedSessionKey("session-1");
+    const result = (version: number) => act(() => {
+      useSessionStore.setState(({ sessionsByKey }) => ({
+        sessionsByKey: {
+          ...sessionsByKey,
+          [key]: {
+            ...sessionsByKey[key], itemsVersion: version,
+            items: [{ kind: "tool_group", itemId: `tool-${version}`, label: "Shell", status: "completed", items: [] }],
+          },
+        },
+      }));
+    });
+    result(1);
+    expect(screen.getByRole("button", { name })).toBe(trigger);
+    await user.click(trigger);
+    const menu = await screen.findByRole("menu");
+    result(2);
+    expect(screen.getByRole("menu")).toBe(menu);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("opens a responsive profile menu for long model names", async () => {
     const user = userEvent.setup();
     const baseConfig = makeConfigBootstrap();
