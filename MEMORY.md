@@ -28,6 +28,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Tests write to real `~/.pbi-agent/auth.json` (and a `sessions.db`): `tests/conftest.py` lacks `PBI_AGENT_AUTH_STORE_PATH` isolation. Until fixed run pytest with `HOME=<scratch>`. [verified 2026-11-28]
 
 - Delete `_session_record` in `src/pbi_agent/storage/sessions.py` (use `SessionRecord(**dict(row))` again) once `feat/scheduled-tasks` is merged: only the shared local database needs it, real users never do (user decision). [verified 2026-12-26]
+- Web i18n phase 4 (optional, deferred): replace English error matching with stable error codes; localize user-facing server messages and command descriptions. [verified 2026-12-27]
 
 ## Topic Pages
 - `.agents/memory/tooling.md`: Ruff exceptions, tool pins, test hygiene, releases, upgrade, security.
@@ -87,3 +88,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Advisor approved Phase 1 after accent-insensitive settings search and regression test. 1,656 web tests, lint, typecheck, build and changed-file quality passed.
 - Phase 2 migrated frontend labels and locale formatting; advisor approved after live-switch fixes. Chrome fixtures, 1,664 web tests, 4,000 Python tests (20 skipped), lint/types, build and both quality gates passed.
 - Phase 3 i18n: catalog tests and ESLint `i18n/no-ui-literals` guard new UI text; French labels, non-breaking punctuation and 320px headers fixed. Advisor approved; web tests, lint, types, build and both quality gates passed.
+- v0.82.0 released via #552 (a8e54791): French UI, workspace toggle, alert fixes. 4,000 Python (20 skipped) and 1,688 web tests, live UI check and all six PR checks passed; verified tag, release body and successful PyPI upload in run 52065804624.
