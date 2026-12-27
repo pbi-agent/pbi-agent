@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from pbi_agent.config import ResolvedRuntime, load_internal_config
+from pbi_agent.models.messages import TokenUsage
 from pbi_agent.session_store import (
     KanbanTaskRecord,
     ObservabilityEventSummaryRecord,
@@ -89,11 +90,42 @@ def _session_activity(
     )
 
 
+def _model_call_cost(
+    event: ObservabilityEventSummaryRecord, fallback_model: str | None
+) -> float | None:
+    if event.event_type != "model_call":
+        return None
+    if isinstance(event.estimated_cost_usd, (int, float)):
+        return event.estimated_cost_usd
+    # Older traces only retained the input, cache hit and output counts.
+    if event.prompt_tokens is None and event.completion_tokens is None:
+        return None
+    return (
+        TokenUsage(
+            model=event.model or fallback_model or "",
+            input_tokens=event.prompt_tokens or 0,
+            cached_input_tokens=event.cached_input_tokens or 0,
+            output_tokens=event.completion_tokens or 0,
+        ).estimated_cost_usd
+        or None
+    )
+
+
 def _serialize_run_detail_events(
+    run: RunSessionRecord,
     events: list[ObservabilityEventSummaryRecord],
 ) -> list[dict[str, Any]]:
     return [
-        _serialize_observability_event_summary(event, has_payload=event.has_payload)
+        {
+            **_serialize_observability_event_summary(
+                event, has_payload=event.has_payload
+            ),
+            "estimated_cost_usd": _model_call_cost(event, run.model),
+            "tool_intent": event.tool_intent,
+            "tool_action": event.tool_action,
+            "tool_target": event.tool_target,
+            "repeat_of": event.repeat_of,
+        }
         for event in events
     ]
 
@@ -109,7 +141,7 @@ def _serialize_child_run_detail(
     )
     return {
         "run": serialized,
-        "events": _serialize_run_detail_events(events),
+        "events": _serialize_run_detail_events(run, events),
         "parent_tool_call_id": (
             tool_call_id if isinstance(tool_call_id, str) and tool_call_id else None
         ),
@@ -269,7 +301,7 @@ class SavedSessionsMixin:
             record = store.get_session(session_id)
             if record is None or record.directory != self._directory_key:
                 raise KeyError(session_id)
-            messages = store.list_messages(session_id)
+            messages = store.list_chat_messages(session_id)
             activity = _resolve_session_activity(store, session_id)
             web_runs = store.list_web_session_runs(session_id)
             web_events_by_run_session_id = {
@@ -472,6 +504,7 @@ class SavedSessionsMixin:
             run = self._require_scoped_run(
                 store, run_session_id, global_scope=global_scope
             )
+            session = store.get_session(run.session_id) if run.session_id else None
             child_runs = store.list_descendant_run_sessions(run_session_id)
             events_by_run: dict[str, list[ObservabilityEventSummaryRecord]] = {
                 record.run_session_id: [] for record in (run, *child_runs)
@@ -480,8 +513,11 @@ class SavedSessionsMixin:
                 events_by_run[event.run_session_id].append(event)
         events = events_by_run[run_session_id]
         return {
+            "session_title": session.title if session else None,
+            "can_open_session": session is not None
+            and session.directory == self._directory_key,
             "run": _serialize_run_detail_run(run, events),
-            "events": _serialize_run_detail_events(events),
+            "events": _serialize_run_detail_events(run, events),
             "child_runs": [
                 _serialize_child_run_detail(child, events_by_run[child.run_session_id])
                 for child in child_runs
@@ -508,6 +544,7 @@ class SavedSessionsMixin:
         status: str | None = None,
         provider: str | None = None,
         model: str | None = None,
+        include_calls: bool = False,
         global_scope: bool = False,
     ) -> dict[str, Any]:
         directory = None if global_scope else self._directory_key
@@ -518,6 +555,7 @@ class SavedSessionsMixin:
                 end_date=end_date,
                 status=status,
                 provider=provider,
+                include_calls=include_calls,
                 model=model,
             )
 
@@ -529,6 +567,9 @@ class SavedSessionsMixin:
         status: str | None = None,
         provider: str | None = None,
         model: str | None = None,
+        call_group: str | None = None,
+        failures_only: bool = False,
+        search: str | None = None,
         start_date: str | None = None,
         end_date: str | None = None,
         sort_by: str = "started_at",
@@ -543,6 +584,9 @@ class SavedSessionsMixin:
                 offset=offset,
                 status=status,
                 provider=provider,
+                call_group=call_group,
+                failures_only=failures_only,
+                search=search,
                 model=model,
                 start_date=start_date,
                 end_date=end_date,

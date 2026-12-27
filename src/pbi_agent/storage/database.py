@@ -118,25 +118,18 @@ class Database:
             row["name"]
             for row in self._conn.execute("PRAGMA table_info(messages)").fetchall()
         }
-        if "provider_id" not in message_columns:
-            self._conn.execute("ALTER TABLE messages ADD COLUMN provider_id TEXT")
-        if "profile_id" not in message_columns:
-            self._conn.execute("ALTER TABLE messages ADD COLUMN profile_id TEXT")
-        if "file_paths_json" not in message_columns:
-            self._conn.execute(
-                "ALTER TABLE messages "
-                "ADD COLUMN file_paths_json TEXT NOT NULL DEFAULT '[]'"
-            )
-        if "image_attachments_json" not in message_columns:
-            self._conn.execute(
-                "ALTER TABLE messages "
-                "ADD COLUMN image_attachments_json TEXT NOT NULL DEFAULT '[]'"
-            )
-        if "prompt_context" not in message_columns:
-            self._conn.execute(
-                "ALTER TABLE messages "
-                "ADD COLUMN prompt_context TEXT NOT NULL DEFAULT ''"
-            )
+        for column_name, column_sql in (
+            ("turn_run_id", "TEXT"),
+            ("provider_id", "TEXT"),
+            ("profile_id", "TEXT"),
+            ("file_paths_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("image_attachments_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("prompt_context", "TEXT NOT NULL DEFAULT ''"),
+        ):
+            if column_name not in message_columns:
+                self._conn.execute(
+                    f"ALTER TABLE messages ADD COLUMN {column_name} {column_sql}"
+                )
 
         run_session_columns = {
             row["name"]

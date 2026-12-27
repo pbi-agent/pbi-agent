@@ -641,3 +641,42 @@ def test_get_session_detail_combines_completed_web_run_timelines(
         "first-web-run:subagent-1": {"title": "Athena", "status": "completed"},
         "second-web-run:subagent-1": {"title": "Dionysus", "status": "completed"},
     }
+
+
+def test_history_links_exact_turns_and_skips_ambiguous_legacy_answers(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    app = create_app(_settings())
+    with SessionStore() as store:
+        session = store.create_session(str(tmp_path), "openai", "model", "Two answers")
+
+        def start():
+            return store.create_run_session(
+                session_id=session,
+                agent_type="session_turn",
+                agent_name="main",
+                provider="openai",
+                provider_id=None,
+                profile_id=None,
+                model="model",
+            )
+
+        first = start()
+        store.add_message(session, "assistant", "Done")
+        store.update_run_session(
+            first,
+            status="completed",
+            ended_at=store.list_messages(session)[-1].created_at,
+        )
+        second = start()
+        other = start()
+        store.add_message(session, "assistant", "Done", turn_run_id=second)
+        store.add_message(session, "assistant", "Done")
+        end = store.list_messages(session)[-1].created_at
+        for run in (second, other):
+            store.update_run_session(run, status="completed", ended_at=end)
+    with TestClient(app) as client:
+        items = client.get(f"/api/sessions/{session}").json()["history_items"]
+        assert [item.get("turn_run_id") for item in items] == [first, second, None]

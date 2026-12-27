@@ -71,6 +71,7 @@ export function timelineItemChangeKey(item: TimelineItem): string {
       item.filePaths?.join("\0") ?? "",
       JSON.stringify(item.fileAttachments),
       item.imageAttachments?.map((attachment) => attachment.upload_id).join("\0") ?? "",
+      item.turnRunId ?? "",
       JSON.stringify(item.turnUsage ?? null),
     ].join("\0");
   }

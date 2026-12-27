@@ -208,6 +208,7 @@ describe("SessionPage", () => {
         {
           item_id: "history-2",
           message_id: "msg-2",
+          turn_run_id: "run-for-answer",
           part_ids: { content: "msg-2:content", file_paths: [], image_attachments: [] },
           role: "assistant",
           content: "hello",
@@ -276,6 +277,7 @@ describe("SessionPage", () => {
       "thinking-1",
       "tool-group-1",
     ]);
+    expect(state?.items[1]).toMatchObject({ turnRunId: "run-for-answer" });
     expect(state?.liveSessionId).toBeNull();
   });
 

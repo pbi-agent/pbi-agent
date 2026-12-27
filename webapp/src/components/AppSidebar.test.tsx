@@ -73,7 +73,7 @@ describe("AppSidebar", () => {
     it("closes when it leads somewhere, also to the page below it", async () => {
       renderSidebar("/board");
       const user = userEvent.setup();
-      for (const page of ["Kanban", "Dashboard"]) {
+      for (const page of ["Kanban", "Observability"]) {
         act(() => useSidebarStore.getState().open());
         await user.click(screen.getByRole("link", { name: page }));
         expect(useSidebarStore.getState().isOpen).toBe(false);
@@ -176,7 +176,7 @@ describe("AppSidebar", () => {
       expect(sidebar()).toHaveAttribute("data-state", "open");
     });
 
-    it.each(["Sessions", "Kanban", "Dashboard"])("stays open after a click on %s", (name) => {
+    it.each(["Sessions", "Kanban", "Observability"])("stays open after a click on %s", (name) => {
       renderCollapsed();
       hoverExpandButton();
       fireEvent.click(screen.getByRole("link", { name }));
@@ -189,7 +189,7 @@ describe("AppSidebar", () => {
       hoverExpandButton();
       // jsdom cannot follow the link itself.
       document.addEventListener("click", (event) => event.preventDefault(), { once: true });
-      fireEvent.click(screen.getByRole("link", { name: "Dashboard" }), { metaKey: true });
+      fireEvent.click(screen.getByRole("link", { name: "Observability" }), { metaKey: true });
       movePointer(400);
       expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     });

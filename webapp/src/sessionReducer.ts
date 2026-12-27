@@ -233,6 +233,7 @@ function applyMessageEvent(
       createdAt: payload.created_at ?? event.created_at,
       updatedAt: event.created_at,
       messageId: payload.message_id ?? undefined,
+      turnRunId: payload.turn_run_id ?? undefined,
       partIds: readMessagePartIds(payload.part_ids),
       role: payload.role,
       content: payload.content,

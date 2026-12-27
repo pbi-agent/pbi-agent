@@ -1,6 +1,8 @@
 import type {
   InteractionForm,
   DailyBucketModel,
+  ObservabilityEventSummaryModel,
+  DashboardStatsResponse,
   AgentCandidateViewModel,
   AgentCandidatesResponse,
   AgentInstallResponse,
@@ -196,6 +198,7 @@ export type MessagePartIds = {
 };
 
 export type HistoryItem = {
+  turn_run_id?: string | null;
   item_id: string;
   message_id: string;
   part_ids: MessagePartIds;
@@ -752,6 +755,7 @@ export type ComputerConfig = ComputerConfigModel;
 export type UserProfile = UserProfileConfigModel;
 
 export type TimelineMessageItem = {
+  turnRunId?: string;
   /** Stable React identity across message_rekeyed; never sent to the server. */
   renderId?: string;
   transient?: boolean;
@@ -885,30 +889,7 @@ export type RunSession = {
 };
 
 /** A trace event as listed in run detail: everything except its JSON payloads. */
-export type ObservabilityEventSummary = {
-  run_session_id: string;
-  session_id: string | null;
-  step_index: number;
-  event_type: string;
-  timestamp: string;
-  duration_ms: number | null;
-  provider: string | null;
-  model: string | null;
-  url: string | null;
-  tool_name: string | null;
-  tool_call_id: string | null;
-  tool_duration_ms: number | null;
-  prompt_tokens: number | null;
-  completion_tokens: number | null;
-  total_tokens: number | null;
-  cached_input_tokens: number | null;
-  reasoning_tokens: number | null;
-  status_code: number | null;
-  success: boolean | null;
-  error_message: string | null;
-  /** Whether fetching the full event yields any payload to show. */
-  has_payload: boolean;
-};
+export type ObservabilityEventSummary = ObservabilityEventSummaryModel;
 
 export type ObservabilityEvent = ObservabilityEventSummary & {
   request_config: unknown;
@@ -926,6 +907,8 @@ export type ChildRunDetail = {
 };
 
 export type RunDetail = {
+  session_title?:string|null;
+  can_open_session?:boolean;
   run: RunSession;
   events: ObservabilityEventSummary[];
   child_runs: ChildRunDetail[];
@@ -935,39 +918,9 @@ export type RunDetail = {
 
 export type DailyBucket = DailyBucketModel;
 
-export type ProviderBreakdown = {
-  provider: string | null;
-  model: string | null;
-  run_count: number;
-  total_tokens: number;
-  total_cost: number;
-  avg_duration_ms: number | null;
-  error_count: number;
-  total_api_calls: number;
-  total_tool_calls: number;
-};
-
-export type DashboardOverview = {
-  total_sessions: number;
-  total_runs: number;
-  total_input_tokens: number;
-  total_cached_tokens: number;
-  total_output_tokens: number;
-  total_reasoning_tokens: number;
-  total_cost: number;
-  total_api_calls: number;
-  total_tool_calls: number;
-  total_errors: number;
-  avg_duration_ms: number | null;
-  completed_runs: number;
-  failed_runs: number;
-};
-
-export type DashboardStatsPayload = {
-  overview: DashboardOverview;
-  breakdown: ProviderBreakdown[];
-  daily: DailyBucket[];
-};
+export type DashboardStatsPayload = DashboardStatsResponse;
+export type ProviderBreakdown = DashboardStatsPayload["breakdown"][number];
+export type DashboardOverview = DashboardStatsPayload["overview"];
 
 export type AllRunsRun = RunSession & {
   can_open_session: boolean;

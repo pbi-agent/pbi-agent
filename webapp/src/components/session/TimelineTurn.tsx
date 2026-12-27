@@ -191,7 +191,7 @@ function useFold(settled: boolean, live: boolean) {
 
 /** A prompt, the steps the agent took, and its answer. */
 export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, settled, reported }: TimelineTurnProps) {
-  const { subAgents, showSubAgentCards, onForkMessage } = useContext(TimelineSession);
+  const { subAgents, showSubAgentCards, onForkMessage, targetRunId } = useContext(TimelineSession);
   const stepsId = useId();
   const live = phase !== null;
   const answer = answerIndex(turn);
@@ -242,8 +242,9 @@ export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, se
           }
           const { item } = unit;
           const step = steps.includes(index);
+          const targeted = targetRunId && item.role === "assistant" && !item.subAgentId && item.turnRunId === targetRunId;
           return (
-            <Reveal key={key} open={!step || !folded} appear={live && item.role !== "assistant"}>
+            <Reveal key={key} open={!step || !folded || Boolean(targeted)} appear={live && item.role !== "assistant"}>
               <div className={cn(GUTTER_ROW_CLASS, "pt-1.5 pb-6", step && cn(TRAIL_CLASS, "before:bottom-0"))} data-note={step ? "" : undefined}>
                 <TimelineEntry
                   item={item}

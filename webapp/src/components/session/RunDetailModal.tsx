@@ -1,3 +1,5 @@
+import { Link, useSearchParams } from "react-router-dom";
+import { runPath, traceLabel } from "./runActivity";
 import { useTranslation } from "react-i18next";
 import { decimal, locale, usd } from "@/i18n/format";
 import { msg } from "@/i18n";
@@ -48,14 +50,8 @@ export function RunDetailModal({
   scope?: "workspace" | "global";
 }) {
   const { t: msg } = useTranslation("ui");
-  const detailQuery = useQuery({
-    queryKey: ["run-detail", runSessionId, scope],
-    queryFn: () => fetchRunDetail(runSessionId, scope),
-    refetchInterval: (query) => {
-      const run = query.state.data?.run;
-      return run && isRunActive(run.status) ? 2_000 : false;
-    },
-  });
+  const [params] = useSearchParams();
+  const detailQuery = useRunDetail(runSessionId, scope);
 
   return (
     <FormDialog
@@ -75,6 +71,9 @@ export function RunDetailModal({
           <div className="p-5 text-center text-sm text-destructive">{msg("session.failedToLoadRunDetails")}</div>
         ) : detailQuery.data ? (
           <>
+            <Button asChild size="sm" variant="outline" className="self-end">
+              <Link to={runPath(runSessionId, scope, scope ? params : undefined)}>{msg("runAnalysis.open")} ↗</Link>
+            </Button>
             <RunSummary run={detailQuery.data.run} />
             <TraceTimeline detail={detailQuery.data} scope={scope} />
           </>
@@ -82,6 +81,17 @@ export function RunDetailModal({
       </div>
     </FormDialog>
   );
+}
+
+export function useRunDetail(runSessionId: string, scope: RunScope) {
+  return useQuery({
+    queryKey: ["run-detail", runSessionId, scope],
+    queryFn: () => fetchRunDetail(runSessionId, scope),
+    refetchInterval: (query) => {
+      const run = query.state.data?.run;
+      return run && isRunActive(run.status) ? 2_000 : false;
+    },
+  });
 }
 
 function isRunActive(status: string): boolean {
@@ -343,7 +353,7 @@ function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean 
             disabled={!hasDetails}
           >
             <TruncatedText className="min-w-0 flex-1 truncate text-sm font-medium text-foreground in-data-root:font-semibold">
-              {span.label}
+              {traceLabel(event, span.label)}
             </TruncatedText>
             {span.status === "failed" ? (
               <StatusPill status="failed" data-span-status="">{msg("shared.fail")}</StatusPill>
@@ -378,7 +388,7 @@ function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean 
           </button>
         </div>
 
-        {showDetails ? <SpanDetails event={event} /> : null}
+        {showDetails ? <SpanDetails event={event} scope={ui.scope} /> : null}
       </div>
 
       {hasChildren ? (
@@ -417,9 +427,8 @@ function SpanTokensCell({ span }: { span: TraceSpan }) {
   );
 }
 
-function SpanDetails({ event }: { event: ObservabilityEventSummary }) {
+export function SpanDetails({ event, scope, inAnalysis = false }: { event: ObservabilityEventSummary; scope: RunScope; inAnalysis?: boolean }) {
   const { t: msg } = useTranslation("ui");
-  const { scope } = useTraceUi();
   // Payloads can be large, so they are fetched per event when a row is opened.
   // A recorded event never changes, so it is fetched once.
   const payloadQuery = useQuery({
@@ -429,10 +438,34 @@ function SpanDetails({ event }: { event: ObservabilityEventSummary }) {
     staleTime: Infinity,
   });
   const full = payloadQuery.data;
+  const summary = (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground">
+      {!inAnalysis && <span>{msg("session.step")}{event.step_index}</span>}
+      {event.provider ? <span>{msg("session.provider")} {event.provider}</span> : null}
+      {event.url ? <span className="break-all">{msg("session.url")} {event.url}</span> : null}
+      {event.tool_call_id ? <span>{msg("session.callID")} {event.tool_call_id}</span> : null}
+      {!inAnalysis && (
+        <>
+          {event.prompt_tokens != null ? <span>{msg("session.prompt")} {fmt(event.prompt_tokens)} {msg("session.tok")}</span> : null}
+          {event.completion_tokens != null ? <span>{msg("session.completion")} {fmt(event.completion_tokens)} {msg("session.tok")}</span> : null}
+          {event.total_tokens != null && event.total_tokens > 0 ? (
+            <span>{msg("session.total")} {fmt(event.total_tokens)} {msg("session.tok")}</span>
+          ) : null}
+        </>
+      )}
+      <span>{msg("session.time")} {formatFullTimestamp(event.timestamp)}</span>
+    </div>
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-3 border-t border-border p-3">
-      {event.error_message ? (
+      {!inAnalysis && (
+        <Button asChild size="sm" variant="outline" className="self-start">
+          <Link to={runPath(event.run_session_id,scope,undefined,event.step_index)}>{msg("runAnalysis.analyzeStep")} ↗</Link>
+        </Button>
+      )}
+      {inAnalysis && summary}
+      {!inAnalysis && event.error_message ? (
         <PayloadSection label={msg("session.error")} value={event.error_message} variant="error" />
       ) : null}
       {payloadQuery.isLoading ? (
@@ -453,18 +486,7 @@ function SpanDetails({ event }: { event: ObservabilityEventSummary }) {
         </>
       ) : null}
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground">
-        <span>{msg("session.step")}{event.step_index}</span>
-        {event.provider ? <span>{msg("session.provider")} {event.provider}</span> : null}
-        {event.url ? <span className="break-all">{msg("session.url")} {event.url}</span> : null}
-        {event.tool_call_id ? <span>{msg("session.callID")} {event.tool_call_id}</span> : null}
-        {event.prompt_tokens != null ? <span>{msg("session.prompt")} {fmt(event.prompt_tokens)} {msg("session.tok")}</span> : null}
-        {event.completion_tokens != null ? <span>{msg("session.completion")} {fmt(event.completion_tokens)} {msg("session.tok")}</span> : null}
-        {event.total_tokens != null && event.total_tokens > 0 ? (
-          <span>{msg("session.total")} {fmt(event.total_tokens)} {msg("session.tok")}</span>
-        ) : null}
-        <span>{msg("session.time")} {formatFullTimestamp(event.timestamp)}</span>
-      </div>
+      {!inAnalysis && summary}
     </div>
   );
 }

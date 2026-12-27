@@ -17,6 +17,29 @@ import type { TimelineItem } from "../../types";
 describe("SessionTimeline", () => {
   setupSessionTimeline();
 
+  it("jumps to the matching answer after history loads, not the last identical answer", async () => {
+    const anchor = { targetRunId: "run-a" };
+    const { container, rerender } = render(timeline([], anchor));
+    const viewport = container.querySelector<HTMLElement>("[data-session-scroll-area]")!;
+    Object.defineProperties(viewport, {
+      clientHeight: { configurable: true, value: 400 },
+      scrollHeight: { configurable: true, value: 1600 },
+    });
+    const jump = vi.spyOn(viewport, "scrollTo");
+    const items = [
+      prompt("First"), reply("Done", { itemId: "msg-2", turnRunId: "run-a" }),
+      prompt("Second"), reply("Done", { itemId: "msg-4", turnRunId: "run-b" }),
+    ];
+    rerender(timeline(items, anchor));
+    const target = container.querySelector<HTMLElement>('[data-timeline-item-id="msg-2"]')!;
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 620, 300, 50));
+    await waitFor(() => expect(target).toHaveAttribute("data-run-target"));
+    expect(container.querySelectorAll("[data-run-target]")).toHaveLength(1);
+    expect(jump).toHaveBeenCalledWith(expect.objectContaining({ top: 572 }));
+    expect(target.querySelector("a")).toHaveAttribute("href", "/dashboard/runs/run-a");
+  });
+
+
   it("resumes following updates after returning from an inspected media result", async ({ onTestFinished }) => {
     onTestFinished(() => { vi.unstubAllGlobals(); });
     const resize = observeTranscriptResize();

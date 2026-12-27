@@ -20,6 +20,7 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
+import { renderWithProviders } from "../../test/render";
 import { createRef } from "react";
 import { SessionActionsContext } from "./sessionActions";
 import { OpenWorkspaceFileLinkContext } from "./workspaceFileLinks";
@@ -160,6 +161,20 @@ it("renders the closing separator after the compaction summary block", () => {
   );
   expect(container.querySelector('[data-timeline-entry="compaction-summary-end"]')).toBeInTheDocument();
   expect(container.querySelectorAll('[data-slot="separator"]')).toHaveLength(1);
+});
+
+it("links identical assistant answers to their own runs, not other messages", () => {
+  const answer: TimelineMessageItem = {
+    kind: "message", itemId: "msg-1", role: "assistant", content: "Done", markdown: true,
+  };
+  renderWithProviders(<>
+    <TimelineEntry item={{ ...answer, turnRunId: "run-a" }} />
+    <TimelineEntry item={{ ...answer, itemId: "msg-2", turnRunId: "run-b" }} />
+    <TimelineEntry item={{ ...answer, itemId: "msg-3" }} />
+    <TimelineEntry item={{ ...answer, itemId: "msg-4", role: "user", turnRunId: "wrong" }} />
+  </>);
+  expect(screen.getAllByRole("link", { name: "Analyze run" }).map((link) => link.getAttribute("href")))
+    .toEqual(["/dashboard/runs/run-a", "/dashboard/runs/run-b"]);
 });
 
 it("offers fork conversation for persisted assistant messages", async () => {

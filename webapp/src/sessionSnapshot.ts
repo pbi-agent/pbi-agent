@@ -272,6 +272,7 @@ export function mapSnapshotItem(raw: Record<string, unknown>): TimelineItem | nu
       itemId,
       ...itemTiming(raw),
       messageId: readOptionalString(raw.message_id),
+      turnRunId: readOptionalString(raw.turn_run_id),
       partIds: readMessagePartIds(raw.part_ids),
       role: readTimelineRole(raw.role),
       content: readString(raw.content),

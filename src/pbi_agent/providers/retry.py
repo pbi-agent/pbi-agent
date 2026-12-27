@@ -150,6 +150,11 @@ def trace_provider_call(
         total_tokens = usage_snapshot.total_tokens
         cached_input_tokens = usage_snapshot.cached_input_tokens
         reasoning_tokens = usage_snapshot.reasoning_tokens
+        # Preserve tier and cache-write pricing not captured in event token columns.
+        usage_snapshot.model = model or usage_snapshot.model
+        cost = usage_snapshot.estimated_cost_usd
+        if cost > 0:
+            metadata = {**(metadata or {}), "estimated_cost_usd": cost}
     tracer.log_model_call(
         provider=provider,
         model=model,

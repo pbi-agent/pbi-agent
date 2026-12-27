@@ -1,39 +1,79 @@
-# Release v0.82.0
+# Observability design only
+- [x] Map current dashboard and stored telemetry to available metrics.
+- [x] Draft layout, KPI definitions and investigation flow; check feasibility. Run and event fields support historical analysis; pricing coverage and streaming timings need validation.
 
-- [x] Inspect release set. 11 local commits since v0.81.0, `origin/master` has no others, no open PRs.
-- [x] Bump version, lock and changelog; verify version and links match commits.
-- [x] Run all release validation. 4,000 Python tests (20 skipped), 1,688 web tests, static checks, builds, docs and quality gates passed; live UI check passed.
-- [x] Commit release-scoped paths, push and open PR. c11faaf5, #552; 11 local commits plus release commit.
-- [x] Merge after PR checks pass. All six passed; merged as a8e54791.
-- [x] Verify Release run, tag, release body and PyPI upload. Run 52065804624 passed.
-- [x] Record release in `MEMORY.md`.
+# Observability implementation
+- [x] Inspect API, trace viewer, navigation and test contracts.
+- [x] Expose run percentiles, model, tool and error aggregates and trace filtering.
+- [x] Build seven connected analytics views and comparison controls.
+- [x] Add storage and frontend behavior tests and verify targeted suites.
+- [x] Check live layout and drill-downs, run full validation and reconcile gaps.
+  - Desktop and mobile Chrome: seven views, HTTP 429 → 15 matching traces, detail modal and URL. Isolated preview stopped and scratch telemetry removed.
+  - 4,026 Python tests passed (20 skipped), 1,700 web tests passed; 18 dashboard tests rerun after final layout and link refinements. Typecheck, lint, Ruff, basedpyright, production build and both quality gates passed after correcting initial complexity, typing and style findings. Advisory complexity and build chunk warnings remain.
+  - Deferred: finer-than-daily charts, agent filters, streaming-specific timings, forecasts, anomaly alerts and budgets. Estimated spend reflects stored pricing, not invoices.
 
-# Evaluate LFM3-1.7B instruct (Q4_K_M) for local helper tasks
+# Meaningful call groups
+- [x] Verify event identities, fallback data and trace filtering.
+- [x] Aggregate by provider/model or tool and align trace queries.
+- [x] Separate API and tool sections with localized descriptions and trace labels.
+- [x] Test grouped metrics, failures and drill-downs; verify build and quality.
+  - 11 targeted Python and 1,702 web tests passed. Fixed a test callback type error; typecheck and 34 targeted web tests passed on rerun. Ruff, basedpyright, lint, build and changed-file gate passed. Chrome verified same-model provider separation and one matching trace. Full Python suite not repeated for this focused change.
 
-- [x] Download pinned GGUF to scratch; SHA-256 matches Hugging Face.
-- [x] Build cases from this repo and its sessions: 15 titles, 14 commits, 15 drafts, 20 next prompts.
-- [x] Run production, short, thinking and few-shot prompts on `llama-server` b12320; first few-shot run discarded (missing start token), rerun valid.
-- [x] Judge outputs. Instruct is enough only for light draft cleanup; not for commits or next prompt, and worse than oot-oneliner on titles.
-- [x] Repeat with the QAD Q4_0 build (SHA-256 verified), same cases and prompts; commits with thinking skipped. Cleaner drafts and titles, commits and next prompt still fail.
-- [x] Query Artificial Analysis (free tier): no scores, size or licence for small models, so it cannot rank them.
-- [x] Benchmark cached Nanbeige4.3-3B Q4_K_M, thinking off, same cases: commits 8/14, titles 13/15, drafts 14/15, next prompt 4/20 exact.
-- [-] Compare smaller Apache-2.0 candidates (MiniCPM5-2B, Qwen3.5-2B, Granite 4.2 3B). Dropped at user request.
+# Single-turn observability
+- [x] Inspect run detail, tool intent storage, trace links and existing timeline.
+- [x] Expose bounded intent-first step summaries without fetching payloads in bulk.
+- [x] Build focused run page, step inspection, findings and token chart with links from traces and session views.
+- [x] Test intent fallbacks, navigation and investigation flows.
+- [x] Validate browser layout, full checks and production bundle.
+  - Desktop and mobile Chrome with isolated fixture: matched run link, step URL restore, failure filtering/navigation, repeated inputs, on-demand tool details and model token counts. Preview stopped and cleaned up.
+  - Full suites: 4,027 Python passed (20 skipped), 1,705 web passed; 80 frontend and 15 backend tests rerun after final refinements. Type checks, lint, Ruff (after formatting one helper), API regeneration, production build and both quality gates passed. Advisory complexity and chunk size warnings remain.
 
-# Next prompt suggestion after each turn
+# Chat turn analysis links
+- [x] Trace exact run identity through live and saved assistant turns.
+- [x] Link each identifiable assistant turn to its run analysis.
+- [x] Verify distinct turns, live updates and reload behavior, build and quality.
+  - Chrome: two identical saved replies (one legacy, one explicit ID) opened distinct matching traces. Live rekey and restored timeline tests passed. Scratch server stopped and cleaned up.
+  - 4,028 Python tests (20 skipped), 1,706 web tests, typecheck, lint, Ruff, basedpyright, API regeneration and production build passed. Both quality gates passed after consolidating the migration logic. Advisory complexity and chunk-size warnings remain.
 
-- [x] Agree on scope with user.
-- [x] Trace turn end, provider history, events, settings and composer; write plan.
-- [x] Get advisor (Fable 5.2) agreement on the plan. Agreed in round 2 after four changes.
-- [x] Backend: generate suggestion from session's own request shape, cached prefix reused; provider tests prove identical prefix.
-- [x] Backend: setting, on by default, saved through config API; tests.
-- [x] Web session: publish and clear suggestion, never block or alter the session; tests.
-- [x] Frontend: suggestion UI, sent only on click; Settings switch; tests.
-- [x] Run all checks, bundle build and live browser check. 4,030 Python (20 skipped), 1,697 web tests; live on Claude, ChatGPT, Gemini. Browser check found and fixed a dropped live event. One web test failed once under parallel load, passed on both reruns.
-- [x] Independent review, fix findings, rerun checks. Two P2 and one P3 fixed; second review passed. 4,032 Python tests passed (20 skipped).
-- [x] Compare with a dedicated request on 73 past turns: same accuracy (27% vs 29%), 4 to 8 times cheaper with a small model. User chose to replace.
-- [x] Get advisor agreement on the replacement plan.
-- [x] Replace session-shaped request with dedicated text request (all user and assistant messages, no tools); remove old mechanism; tests.
-- [x] Add model selection to config API and Settings; tests and docs.
-- [x] Run all checks, live check and independent review. 4,026 Python (20 skipped), 1,698 web tests; live with ChatGPT; review passed after two fixes. Copilot not tried live.
-- [ ] Ship after user approval.
-- [x] Record change in `MEMORY.md`.
+# Return from analysis to exact chat answer
+- [x] Inspect timeline navigation and reverse run identity.
+- [x] Return scoped message anchors and link to the exact rendered answer.
+- [x] Verify round trips, fallback and validation gates.
+  - Chrome desktop/mobile: identified answer 8 in a long chat with identical answers, highlighted and stayed in view; Analyze run returned to the same trace. Isolated previews stopped and cleaned up.
+  - Corrected initial default-scroll conflict, test lint error and three embedded BrowserToolResult tests by keeping URL parsing in SessionPage. Focused 28 tests, production build, typecheck, lint and quality gates passed. No backend changes; Python suite not repeated.
+
+# Run shortcut
+- [x] Match neighboring icon actions with a loop icon and accessible label.
+- [x] Verify link, frontend checks and build.
+- [x] Correct shortcut to magnifying glass and verify frontend.
+
+# Run details
+- [x] Identify overflow and cost source.
+- [x] Fit tool payloads and show model step estimates.
+- [x] Cover pricing and verify layout and frontend checks.
+  - Desktop (1920) and mobile (375) long JSON/text payloads fit with 29px right clearance. Replaced custom grid fractions with equivalent five-column spans after lint; rebuilt and rechecked 1,708 web tests, lint, typecheck, both quality gates. Ruff and basedpyright passed.
+  - Final Chrome retest at 1440 and 375: no overflow. Python: 4,028 passed, 20 skipped, 3 subtests passed.
+
+# Model performance
+- [x] Identify shared tab behavior and links.
+- [x] Keep performance model-only and preserve tool navigation.
+- [x] Verify tab coverage, build and frontend gates.
+
+# Unified Models
+- [x] Identify tab routing and cross-links.
+- [x] Combine model charts and tables; retain performance links.
+- [x] Test merged navigation and run frontend gates.
+
+# Trace shortcut
+- [x] Match Traces analysis icon to chat and verify link.
+- [x] Validate frontend and rebuilt bundle.
+
+# Consistent step details
+- [x] Check payload defaults and fetch behavior.
+- [x] Align initial disclosure and verify both step types.
+- [x] Rebuild and run frontend checks.
+
+# Run inspector footer
+- [x] Compare footer and header details.
+- [x] Remove redundant summary while preserving unique diagnostics.
+- [x] Verify inspector and frontend checks.

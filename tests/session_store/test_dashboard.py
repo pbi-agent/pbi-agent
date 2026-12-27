@@ -60,6 +60,12 @@ def test_get_dashboard_stats_returns_aggregated_data(tmp_path) -> None:
         assert day["input_tokens"] + day["output_tokens"] == day["tokens"] == 300
 
     overview = stats["overview"]
+    assert overview["p50_ms"] == 100
+    assert overview["p95_ms"] == 500
+    assert overview["p99_ms"] == 500
+    assert day["p50_ms"] == 500
+    assert day["completed_runs"] == 1
+    assert day["failed_runs"] == 0
     assert overview["total_sessions"] == 1
     assert overview["total_runs"] == 2
     assert overview["total_input_tokens"] == 250

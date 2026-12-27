@@ -33,6 +33,7 @@ from pbi_agent.web.api.schemas.system import (
     BackgroundTaskOutputModel,
     BackgroundTaskOutputResponse,
     BootstrapResponse,
+    CallStatsModel,
     ChildRunDetailModel,
     CreateSessionRequest,
     DailyBucketModel,
@@ -625,6 +626,8 @@ def get_run_detail(
     except KeyError as exc:
         raise not_found("Run not found.") from exc
     return RunSessionDetailResponse(
+        session_title=payload.get("session_title"),
+        can_open_session=payload.get("can_open_session", False),
         run=model_from_payload(RunSessionModel, payload["run"]),
         events=[
             model_from_payload(ObservabilityEventSummaryModel, item)
@@ -671,6 +674,7 @@ def get_dashboard_stats(
     status: Annotated[str | None, Query()] = None,
     provider: Annotated[str | None, Query()] = None,
     model: Annotated[str | None, Query()] = None,
+    include_calls: Annotated[bool, Query()] = False,
     scope: ScopeQuery = "workspace",
 ) -> DashboardStatsResponse:
     payload = manager.get_dashboard_stats(
@@ -678,10 +682,12 @@ def get_dashboard_stats(
         end_date=end_date,
         status=status,
         provider=provider,
+        include_calls=include_calls,
         model=model,
         global_scope=scope == "global",
     )
     return DashboardStatsResponse(
+        calls=[model_from_payload(CallStatsModel, item) for item in payload["calls"]],
         overview=model_from_payload(DashboardOverviewModel, payload["overview"]),
         breakdown=[
             model_from_payload(ProviderBreakdownModel, item)
@@ -699,6 +705,9 @@ def list_all_runs(
     status: Annotated[str | None, Query()] = None,
     provider: Annotated[str | None, Query()] = None,
     model: Annotated[str | None, Query()] = None,
+    call_group: Annotated[str | None, Query()] = None,
+    failures_only: Annotated[bool, Query()] = False,
+    search: Annotated[str | None, Query()] = None,
     start_date: Annotated[str | None, Query()] = None,
     end_date: Annotated[str | None, Query()] = None,
     sort_by: Annotated[str, Query()] = "started_at",
@@ -710,6 +719,9 @@ def list_all_runs(
         offset=offset,
         status=status,
         provider=provider,
+        call_group=call_group,
+        failures_only=failures_only,
+        search=search,
         model=model,
         start_date=start_date,
         end_date=end_date,
