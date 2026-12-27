@@ -78,3 +78,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Simplified Explore to one navigation pointer using the standard pixel transition. 1,641 web tests, lint, types, build and quality passed.
 - Explore now opens one pixel folder on hover or focus. 1,642 web tests and build passed; after test lint fix, six focused tests, types, lint and quality passed.
 - Welcome drafts share two-frame timing and static final art for reduced motion. 1,644 web tests, lint, types, build and changed-file quality passed.
+- Composer queue hides background results, including manual-only ones. 1,646 web tests, lint, types, build and quality passed.

@@ -1,4 +1,4 @@
-import { CircleAlertIcon, ClockIcon, LayersIcon } from "lucide-react";
+import { CircleAlertIcon, ClockIcon } from "lucide-react";
 import type { QueuedFollowUp } from "../../types";
 import { Button } from "../ui/button";
 import type { ComposerProps } from "./Composer";
@@ -6,11 +6,6 @@ import type { ComposerEditor } from "./useComposerEditor";
 
 function queueLabel(item: QueuedFollowUp) {
   if (item.failed) return "Queued follow-up failed";
-  if (item.kind === "background_result") {
-    return item.auto_wake === false
-      ? `Background result ${item.task_id ?? ""} is ready. Send it to continue.`
-      : `Background result ${item.task_id ?? ""} will wake the session.`;
-  }
   return item.delivery === "checkpoint"
     ? "Follow-up sends after next checkpoint"
     : "Follow-up sends after assistant finishes";
@@ -18,7 +13,7 @@ function queueLabel(item: QueuedFollowUp) {
 
 function QueueIcon({ item }: { item: QueuedFollowUp }) {
   if (item.failed) return <CircleAlertIcon className="size-3.5 text-destructive" />;
-  return item.kind === "background_result" ? <LayersIcon className="size-3.5" /> : <ClockIcon className="size-3.5" />;
+  return <ClockIcon className="size-3.5" />;
 }
 
 export function ComposerQueue({ session, editor }: {
@@ -32,14 +27,15 @@ export function ComposerQueue({ session, editor }: {
   } = session;
   const { setInput, setCursorIndex, setAttachmentMessage, textareaRef, autoResize } = editor;
   const { promptEnhancementPending } = editor.composerActions;
-  const displayedQueuedFollowUps = queuedFollowUps ?? (queuedFollowUp ? [queuedFollowUp] : []);
+  const displayedQueuedFollowUps = (queuedFollowUps ?? (queuedFollowUp ? [queuedFollowUp] : []))
+    .filter((item) => item.kind !== "background_result");
   const canSendQueuedFollowUpNow = (item: QueuedFollowUp) =>
     Boolean(liveSessionId)
     && !sessionEnded
     && !isSubmitting
     && inputEnabled
     && Boolean(onSendQueuedFollowUp)
-    && (item.delivery === "after_finish" || item.kind === "background_result");
+    && item.delivery === "after_finish";
   if (!displayedQueuedFollowUps.length) return null;
 
   return (
@@ -56,8 +52,7 @@ export function ComposerQueue({ session, editor }: {
           && !isSubmitting
           && (inputEnabled || canQueueFollowUp)
           && Boolean(onCancelQueuedFollowUp)
-          && !promptEnhancementPending
-          && item.kind !== "background_result";
+          && !promptEnhancementPending;
         return (
           <div key={item.id} className="flex w-full animate-in flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 pr-1 fade-in slide-in-from-bottom-1">
             {/* Lines up with the prompt below: it is next in line. */}
@@ -67,9 +62,7 @@ export function ComposerQueue({ session, editor }: {
                 {queueLabel(item)}
               </span>
               <span className="truncate text-foreground">
-                {item.kind === "background_result"
-                  ? (item.text.split("\n").find((line) => line.startsWith("command: ")) ?? "")
-                  : item.text}
+                {item.text}
                 {imageCount > 0
                   ? ` (${imageCount} image${imageCount === 1 ? "" : "s"})`
                   : ""}

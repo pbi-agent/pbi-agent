@@ -1726,6 +1726,33 @@ describe("Composer", () => {
     expect(screen.getByRole("button", { name: "Send now" })).toBeDisabled();
   });
 
+  const backgroundResult = {
+    id: "result-1",
+    kind: "background_result" as const,
+    delivery: "checkpoint" as const,
+    text: "command: build",
+    file_paths: [],
+    image_attachments: [],
+    image_count: 0,
+    created_at: "2026-06-29T00:00:00Z",
+    failed: false,
+  };
+
+  it("hides the queue when only background results are pending", () => {
+    renderComposer({ queuedFollowUps: [backgroundResult] });
+    expect(screen.queryByLabelText(/Queued follow-up/)).not.toBeInTheDocument();
+  });
+
+  it("counts and displays only user follow-ups in a mixed queue", () => {
+    renderComposer({ queuedFollowUps: [
+      backgroundResult,
+      { ...backgroundResult, id: "user-1", kind: "user", text: "my message" },
+    ] });
+    const queue = screen.getByLabelText("Queued follow-up");
+    expect(queue).toHaveTextContent("my message");
+    expect(queue).not.toHaveTextContent("command: build");
+  });
+
   it("renders multiple queued follow-ups and still accepts another draft", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);

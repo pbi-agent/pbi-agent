@@ -1,19 +1,4 @@
-- [x] Check current shortcut styling and recommend a neutral redesign.
-- [x] Inspect welcome shortcut styles and tests.
-- [x] Apply neutral outlined keycaps and hover states.
-- [x] Initial validation (resolved below): lint rejected keycap and button overrides; other checks passed.
-- [x] Remove welcome sentence and update coverage.
-- [x] Move shortcut styling into an opt-in keycap variant.
-- [x] Rerun frontend and quality checks.
-- [x] Inspect Explore workspace display and motion handling.
-- [x] Animate a workspace folder scan for Explore.
-- [x] Test motion, reset and reduced motion.
-- [x] Validate frontend and quality.
-- [x] Replace folder scan with a single navigation arrow and standard transition.
-- [x] Verify simplified glyph, frontend checks and quality.
-- [x] Check display constraints and previous designs.
-- [x] Draw a standalone open folder with a lifting flap.
-- [x] Verified frames and motion; corrected test lint and reran focused checks.
-- [x] Check draft motion and glyphs.
-- [x] Share one-shot motion across all three drafts.
-- [x] Test all drafts and verify frontend checks.
+- [x] Trace background result queue visibility.
+- [x] Hide internal results without changing delivery.
+- [x] Cover mixed queues with a regression test.
+- [x] Run affected checks and quality gate.
