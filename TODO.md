@@ -1,13 +1,17 @@
-- [x] Trace selector, task and tool list updates and branch spacing.
-- [x] Stabilize selectors, tool folding and branch spacing.
-- [x] Animate task reordering and status changes without poll flicker.
-- [x] Add regression coverage for session and task updates.
-- [x] Run frontend checks, build and quality gate.
-
-- [x] Run five consecutive five-second tasks and verify each completes.
-
-- [x] Run one 20-second task and confirm completion.
-
-- [x] Launch overlapping tasks and verify their completion.
-
-- [x] Separate sync arrows from counts and verify the rebuilt branch control.
+- [x] Reconcile local and remote history against the last tag
+- [x] Prepare version, lockfile, release notes and PR draft
+- [x] Verify release checks and staged diff
+- [x] Push original release PR #551; merge resumed below
+- [-] Paused verification superseded by resumed checks below
+- [x] Identify when the timeline knows an answer is final
+- [x] Reproduce intermediate answer and later tool in tests
+- [x] Fold steps only for the final reply and verify focused tests
+- [x] Verify frontend suite, lint, types, quality and bundle
+- [x] Confirm PR head, master ancestry and repair scope
+- [x] Commit folding fix, tests, bundle and corrected notes
+- [x] Revalidate and push PR update
+- [x] Confirm latest PR checks and merge
+- [x] Verify release workflow, tag, body and PyPI upload
+- [x] Verify release ancestry and update master without losing bookkeeping
+- [x] Remove the merged local release branch
+- [x] Check and commit only the two bookkeeping files
