@@ -22,6 +22,7 @@ import {
   setActiveModelProfile,
   setCommitMessages,
   setNewSessions,
+  setNextPromptSuggestions,
   setPromptEnhancementProfile,
   setSttProvider,
   startLocalSttDownload,
@@ -197,6 +198,36 @@ describe("SettingsPage", () => {
     vi.mocked(setNewSessions).mockRejectedValueOnce(new Error("Disk is full."));
     await user.click(screen.getByRole("radio", { name: "Git worktree" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Disk is full.");
+  });
+
+  it("sets up suggestions for the next message", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Prompt suggestions");
+    const toggle = await screen.findByRole("switch", { name: "Suggest the next message" });
+    const model = screen.getByRole("combobox", { name: "Model profile" });
+    expect(toggle).toBeChecked();
+    expect(model).toHaveTextContent("Model of the session");
+    await selectRadixOption(user, model, "Analysis (OpenAI Main)");
+    await waitFor(() => expect(setNextPromptSuggestions).toHaveBeenCalledWith(true, "analysis", "rev-1"));
+    vi.mocked(setNextPromptSuggestions).mockRejectedValueOnce(new Error("Disk is full."));
+    await user.click(toggle);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Disk is full.");
+    expect(toggle).toBeChecked();
+  });
+
+  it("keeps the model of suggestions while they are off", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(
+      makeConfigBootstrap({ suggest_next_prompt: false, next_prompt_profile_id: "analysis" }),
+    );
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Prompt suggestions");
+    const model = await screen.findByRole("combobox", { name: "Model profile" });
+    expect(model).toBeDisabled();
+    expect(model).toHaveTextContent("Analysis (OpenAI Main)");
+    await user.click(screen.getByRole("switch", { name: "Suggest the next message" }));
+    await waitFor(() => expect(setNextPromptSuggestions).toHaveBeenCalledWith(true, "analysis", "rev-1"));
   });
 
   it("clears the prompt enhancement profile back to the current model", async () => {

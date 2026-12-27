@@ -431,6 +431,9 @@ class WebConfig:
     write_commit_messages: bool = True
     # What a new chat starts with. Each chat can choose otherwise.
     new_sessions_in_worktree: bool = False
+    # Suggest the next message when a turn ends.
+    suggest_next_prompt: bool = True
+    next_prompt_profile_id: str | None = None
 
 
 @dataclass(slots=True)

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangleIcon, Bell, Bot, Boxes, Cable, ChevronDown, Database, GitCommitHorizontal, Layers,
+  AlertTriangleIcon, Bell, Bot, Boxes, Cable, ChevronDown, Database, GitCommitHorizontal, Layers, CornerDownRight,
   MessageSquarePlus, MessagesSquare, Mic, Monitor, Palette, Plug, Search, Sparkles, Terminal,
   UserRound, WandSparkles, XIcon, type LucideIcon,
 } from "lucide-react";
@@ -30,6 +30,7 @@ import { ProviderUsageLimitsDialog } from "./ProviderUsageLimitsDialog";
 import { ProvidersSettingsSection } from "./ProvidersSettingsSection";
 import { ProfileSettingsSection } from "./ProfileSettingsSection";
 import { NewSessionsSection } from "./NewSessionsSection";
+import { PromptSuggestionsSection } from "./PromptSuggestionsSection";
 import { TaskModelSection } from "./TaskModelSection";
 import { ProviderModal } from "./ProviderModal";
 import { KitsSettingsSection } from "./KitsSettingsSection";
@@ -56,6 +57,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       { id: "model-profiles", icon: Layers },
       { id: "speech", icon: Mic },
       { id: "prompt-enhancement", icon: WandSparkles },
+      { id: "prompt-suggestions", icon: CornerDownRight },
       { id: "commit-messages", icon: GitCommitHorizontal },
     ],
   },
@@ -370,6 +372,7 @@ function SettingsContent() {
     handleSetPromptEnhancementProfile,
     handleSetCommitMessages,
     handleSetNewSessions,
+    handleSetNextPromptSuggestions,
     handleSaveMaintenance,
     handleSaveComputer,
     handleSaveUserProfile,
@@ -414,6 +417,8 @@ function SettingsContent() {
     commit_message_profile_id,
     write_commit_messages,
     new_sessions_in_worktree,
+    suggest_next_prompt,
+    next_prompt_profile_id,
     maintenance,
     computer,
     options,
@@ -496,6 +501,15 @@ function SettingsContent() {
                   ? handleSetCommitMessages(false, commit_message_profile_id)
                   : handleSetCommitMessages(true, profileId)
               )}
+            />
+          )}
+
+          {activeTab === "prompt-suggestions" && (
+            <PromptSuggestionsSection
+              enabled={suggest_next_prompt}
+              profiles={model_profiles}
+              profileId={next_prompt_profile_id}
+              onSave={handleSetNextPromptSuggestions}
             />
           )}
 

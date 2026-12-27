@@ -278,6 +278,23 @@ class RunsMixin(Database):
             )
             self._conn.commit()
 
+    def discard_run_of_deleted_session(self, run_session_id: str) -> None:
+        """Remove a run that outlived its session.
+
+        Call it after the run's last write: a session deleted later takes the run
+        with it.
+        """
+        gone = (
+            "run_session_id = ? AND session_id IS NOT NULL "
+            "AND session_id NOT IN (SELECT session_id FROM sessions)"
+        )
+        with self._lock:
+            for table in ("observability_events", "run_sessions"):
+                self._conn.execute(
+                    f"DELETE FROM {table} WHERE {gone}", (run_session_id,)
+                )
+            self._conn.commit()
+
     def get_run_session(self, run_session_id: str) -> RunSessionRecord | None:
         with self._lock:
             row = self._conn.execute(
@@ -371,7 +388,7 @@ class RunsMixin(Database):
                 )
             return runs
 
-        regular = "agent_type NOT IN ('web_session', 'prompt_enhancement', 'commit_message', 'request_text')"
+        regular = "agent_type NOT IN ('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt')"
         return (
             latest(f"{regular} AND status IN ({_ACTIVE_RUN_SESSION_STATUSES_SQL})"),
             latest(regular),
@@ -388,7 +405,7 @@ class RunsMixin(Database):
         params: list[object] = [session_id]
         if not include_ended:
             where += f" AND status IN ({_ACTIVE_RUN_SESSION_STATUSES_SQL})"
-        where += " AND agent_type NOT IN ('web_session', 'prompt_enhancement', 'commit_message', 'request_text')"
+        where += " AND agent_type NOT IN ('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt')"
         with self._lock:
             row = self._conn.execute(
                 f"SELECT * FROM run_sessions WHERE {where} "
@@ -546,7 +563,7 @@ class RunsMixin(Database):
                 "JOIN run_sessions AS web ON web.session_id = child.session_id "
                 "WHERE s.directory = ? "
                 "AND (child.agent_type IS NULL OR child.agent_type NOT IN "
-                "('web_session', 'prompt_enhancement', 'commit_message', 'request_text')) "
+                "('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt')) "
                 "AND child.status IN "
                 f"({_ACTIVE_RUN_SESSION_STATUSES_SQL}) "
                 "AND web.agent_type = 'web_session' "

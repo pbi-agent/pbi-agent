@@ -176,6 +176,7 @@ export function useSessionProfile(
   return {
     ...profile, ...dictation, profileSelectorDisabled, handleEnhancePrompt, handleProfileChange,
     isLoading: configQuery.isPending,
+    suggestNextPrompt: configQuery.data?.suggest_next_prompt ?? true,
     worktreeByDefault: configQuery.data?.new_sessions_in_worktree ?? false,
   };
 }

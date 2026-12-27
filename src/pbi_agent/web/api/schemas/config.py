@@ -369,6 +369,17 @@ class CommitMessageConfigResponse(BaseModel):
     config_revision: str
 
 
+class NextPromptConfigRequest(BaseModel):
+    suggest_next_prompt: bool
+    next_prompt_profile_id: str | None = None
+
+
+class NextPromptConfigResponse(BaseModel):
+    suggest_next_prompt: bool
+    next_prompt_profile_id: str | None
+    config_revision: str
+
+
 class NewSessionConfigRequest(BaseModel):
     new_sessions_in_worktree: bool
 
@@ -628,6 +639,8 @@ class ConfigBootstrapResponse(BaseModel):
     commit_message_profile_id: str | None
     write_commit_messages: bool
     new_sessions_in_worktree: bool
+    suggest_next_prompt: bool
+    next_prompt_profile_id: str | None
     maintenance: MaintenanceConfigModel
     computer: ComputerConfigModel
     config_revision: str

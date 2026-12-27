@@ -12,6 +12,7 @@ const EVENT_TYPES = new Set([
   "processing_state",
   "user_questions_requested",
   "user_questions_resolved",
+  "next_prompt_suggested",
   "queued_follow_ups_updated",
   "background_tasks_updated",
   "usage_updated",
@@ -298,6 +299,7 @@ const payloadValidators: Partial<Record<string, PayloadValidator>> = {
   processing_state: (payload) => typeof payload.active === "boolean",
   user_questions_requested: isValidUserQuestionsRequestedPayload,
   user_questions_resolved: (payload) => isString(payload.prompt_id),
+  next_prompt_suggested: (payload) => isString(payload.text),
   queued_follow_ups_updated: isValidQueuedFollowUpsPayload,
   background_tasks_updated: (payload) => Array.isArray(payload.background_tasks)
     && payload.background_tasks.every(

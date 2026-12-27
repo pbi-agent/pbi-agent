@@ -50,6 +50,8 @@ from pbi_agent.web.api.schemas.config import (
     ModelProfileViewModel,
     NewSessionConfigRequest,
     NewSessionConfigResponse,
+    NextPromptConfigRequest,
+    NextPromptConfigResponse,
     PromptEnhancementProfileRequest,
     PromptEnhancementProfileResponse,
     ProviderListResponse,
@@ -488,6 +490,23 @@ def set_commit_messages(
     except Exception as exc:
         raise config_http_error(exc) from exc
     return model_from_payload(CommitMessageConfigResponse, payload)
+
+
+@router.put("/next-prompt", response_model=NextPromptConfigResponse)
+def set_next_prompt(
+    request: NextPromptConfigRequest,
+    manager: SessionManagerDep,
+    expected_revision: ConfigRevisionHeader,
+) -> NextPromptConfigResponse:
+    try:
+        payload = manager.set_next_prompt(
+            enabled=request.suggest_next_prompt,
+            profile_id=request.next_prompt_profile_id,
+            expected_revision=expected_revision,
+        )
+    except Exception as exc:
+        raise config_http_error(exc) from exc
+    return model_from_payload(NextPromptConfigResponse, payload)
 
 
 @router.put("/new-sessions", response_model=NewSessionConfigResponse)

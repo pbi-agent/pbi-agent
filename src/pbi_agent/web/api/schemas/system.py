@@ -390,6 +390,7 @@ class LiveSessionSnapshotModel(BaseModel):
     session_ended: bool
     fatal_error: str | None
     pending_user_questions: PendingUserQuestionsModel | None
+    next_prompt: str | None = None
     queued_follow_ups: list[QueuedFollowUpModel] = Field(default_factory=list)
     background_tasks: list[BackgroundTaskModel] = Field(default_factory=list)
     items: list[dict[str, Any]]

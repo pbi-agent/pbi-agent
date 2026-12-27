@@ -1473,6 +1473,26 @@ describe("session store", () => {
     }));
   });
 
+  it("keeps a suggested message until the next turn starts", () => {
+    const sessionKey = getSavedSessionKey("session-1");
+    const nextPrompt = () => useSessionStore.getState().sessionsByKey[sessionKey]?.nextPrompt;
+    const apply = (seq: number, type: string, payload: object) => {
+      // Through the parser, which drops event types it does not know.
+      const event = parseSseEvent(JSON.stringify({
+        seq, type, created_at: "2026-04-16T12:00:00Z", payload: { live_session_id: "live-1", ...payload },
+      }));
+      if (!event) throw new Error(`${type} was dropped`);
+      useSessionStore.getState().applyEvent(sessionKey, event);
+    };
+    useSessionStore.getState().attachLiveSession(sessionKey, makeLiveSession({ last_event_seq: 0 }));
+    apply(1, "next_prompt_suggested", { text: "Run the tests." });
+    apply(2, "processing_state", { active: false });
+    apply(3, "processing_state", { active: true, sub_agent_id: "subagent-1" });
+    expect(nextPrompt()).toBe("Run the tests.");
+    apply(4, "processing_state", { active: true, phase: "starting" });
+    expect(nextPrompt()).toBeNull();
+  });
+
   it("hydrates sub-agent usage from live snapshots", () => {
     const sessionKey = getSavedSessionKey("session-1");
     useSessionStore.getState().hydrateLiveSnapshot(

@@ -17,10 +17,28 @@ from pbi_agent.web.session.state import (
     EventStream,
     LiveSessionSnapshot,
     LiveSessionState,
+    NextPromptJob,
 )
 
 LIVE_ONLY_WEB_EVENT_KEY = "__pbi_live_only"
 TRANSIENT_WEB_EVENT_KEY = "__pbi_transient"
+
+
+def _outdates_next_prompt(event_type: str, payload: dict[str, Any]) -> bool:
+    if event_type == "processing_state":
+        return bool(payload.get("active")) and not payload.get("sub_agent_id")
+    if event_type == "session_state":
+        return payload.get("state") == "ended"
+    return event_type == "session_reset"
+
+
+def _completes_turn(event_type: str, payload: dict[str, Any]) -> bool:
+    """Only a turn that was neither stopped nor failed reports its usage."""
+    return (
+        event_type == "usage_updated"
+        and payload.get("scope") == "turn"
+        and not payload.get("sub_agent_id")
+    )
 
 
 class _EventsManagerSurface(Protocol):
@@ -46,6 +64,7 @@ class EventsMixin:
     _directory_key: str
     _live_sessions: dict[str, LiveSessionState]
     _maybe_submit_deferred_follow_up: Any
+    _start_next_prompt: Any
 
     def get_event_stream(self, stream_id: str) -> EventStream:
         if stream_id == APP_EVENT_STREAM_ID:
@@ -290,6 +309,7 @@ class EventsMixin:
         payload: dict[str, Any],
         *,
         allow_after_end: bool = False,
+        next_prompt_job: NextPromptJob | None = None,
     ) -> dict[str, Any] | None:
         if event_type == "memory_changed":
             # Personal memory is global, so every page hears about it, not only
@@ -299,6 +319,11 @@ class EventsMixin:
         event: dict[str, Any] | None = None
         with live_session.event_lock:
             if live_session.ended_at is not None and not allow_after_end:
+                return None
+            if (
+                next_prompt_job is not None
+                and live_session.next_prompt_job is not next_prompt_job
+            ):
                 return None
             enriched_payload = dict(payload)
             transient = bool(enriched_payload.pop(TRANSIENT_WEB_EVENT_KEY, False))
@@ -329,6 +354,12 @@ class EventsMixin:
                 live_session.event_stream.discard(event)
                 raise
             live_session.event_stream.deliver(event)
+            if _outdates_next_prompt(event_type, payload):
+                self._drop_next_prompt_job(live_session)
+            elif live_session.kind == "session" and _completes_turn(
+                event_type, payload
+            ):
+                live_session.next_prompt_job = NextPromptJob()
             if event_type == "user_questions_requested":
                 # Other tabs don't subscribe to this session. Keep form contents private.
                 self._app_stream.publish(
@@ -355,6 +386,11 @@ class EventsMixin:
             self._maybe_submit_deferred_follow_up(live_session_id)
         return event
 
+    def _drop_next_prompt_job(self, live_session: LiveSessionState) -> None:
+        if live_session.next_prompt_job is not None:
+            live_session.next_prompt_job.cancelled.set()
+            live_session.next_prompt_job = None
+
     def _maybe_publish_turn_ready(self, live_session: LiveSessionState) -> None:
         # Interactive workers stay alive between turns. Only announce readiness
         # after actual work, never on initial input enable or a tool checkpoint.
@@ -375,6 +411,7 @@ class EventsMixin:
         ):
             return
         self._set_turn_in_progress(live_session, False)
+        self._start_next_prompt(live_session)
 
     def _set_turn_in_progress(
         self, live_session: LiveSessionState, active: bool, *, terminated: bool = False
@@ -415,6 +452,10 @@ class EventsMixin:
             snapshot.session_ended = False
             snapshot.fatal_error = None
             snapshot.pending_user_questions = None
+            snapshot.next_prompt = None
+            return
+        if event_type == "next_prompt_suggested":
+            snapshot.next_prompt = str(payload["text"])
             return
         if event_type == "session_identity":
             snapshot.session_id = (
@@ -517,6 +558,7 @@ class EventsMixin:
                     else None
                 )
                 snapshot.pending_user_questions = None
+                snapshot.next_prompt = None
                 snapshot.queued_follow_ups = []
                 live_session.queued_follow_ups.clear()
             else:
@@ -584,6 +626,8 @@ class EventsMixin:
             ) and not self._has_active_sub_agent_processing(snapshot):
                 snapshot.processing = None
             return
+        if payload.get("active"):
+            snapshot.next_prompt = None
         snapshot.processing = (
             dict(payload)
             if payload.get("active")

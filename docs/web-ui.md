@@ -86,6 +86,20 @@ Hover over a shortened name to read all of it.
 In a window too narrow for both, an open sidebar covers the whole page. It closes
 when you choose a session or another page, or with `Ctrl+B` (`Cmd+B` on macOS).
 
+### Suggested next message
+
+When the assistant finishes, a line above the message box can suggest what you
+might send next. Click it to send it. Otherwise nothing happens: it makes way as
+soon as you type, and is gone with the next turn. There is no suggestion when no
+next step is clear.
+
+A model writes the suggestion in a request of its own. It gets the messages of the
+chat, yours and the assistant's answers, without tool calls, files or images. The
+request does not become part of the chat. Its cost is on the dashboard and in the
+run history, but not in the total of the session. **Settings → Prompt suggestions**
+selects the model, or turns this off. Without a choice, the model of the session is
+used. A small model is cheaper and guesses about as well.
+
 ### Workspace panel
 
 The panel next to the chat shows the workspace the agent works in. Its views are
@@ -400,6 +414,7 @@ The Settings page manages persistent local configuration under `~/.pbi-agent/`:
   sub-agents receive this context when a new or reloaded session starts.
 - Providers hold connection settings such as provider kind, API key, auth mode, endpoint URLs, and Google Cloud project/location values.
 - Model profiles hold runnable model/runtime settings tied to one saved provider.
+- Prompt suggestions sets whether the assistant [suggests your next message](#suggested-next-message). It is on by default.
 - New sessions sets whether they start in the project folder or in a [git worktree](#working-in-a-git-worktree) of their own.
 - The active default profile is used when a session or run does not specify another profile.
 - Computer use shows whether the desktop is ready and sets the limits of the `computer` tool. See [Computer Use](/computer-use).

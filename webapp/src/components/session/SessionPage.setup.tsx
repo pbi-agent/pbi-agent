@@ -386,6 +386,8 @@ export function makeConfigBootstrap(
     commit_message_profile_id: null,
     write_commit_messages: true,
     new_sessions_in_worktree: false,
+    suggest_next_prompt: true,
+    next_prompt_profile_id: null,
     maintenance: { retention_days: 30 },
     computer: { full_screen: true, blocked_apps: ["pbi-agent", "1Password"] },
     user_profile: {
