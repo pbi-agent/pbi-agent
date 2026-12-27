@@ -8,11 +8,19 @@
 - [x] Test detection, preference and live UI behavior.
 - [x] Verify frontend, build and quality gates. 1,655 tests, lint, types, build and quality passed. Chrome confirmed French persisted after reload. Build warned about large chunks.
 
-## Phase 2 — Migration (deferred)
-- [ ] Translate remaining settings panels and dialogs.
-- [ ] Translate session and workspace UI without changing agent prompts or user content.
-- [ ] Translate board, dashboard and schedules.
-- [ ] Use the selected locale for plurals, dates and numbers.
+## Phase 2 — Migration
+- [x] Inventory static UI, dynamic messages and locale helpers.
+- [x] Translate remaining settings panels and dialogs.
+- [x] Translate session and workspace UI without changing agent prompts or user content.
+- [x] Translate board, dashboard and schedules.
+- [x] Use the selected locale for plurals, dates and numbers.
+- [x] Verify French UI and bundle: Chrome mock profile, provider dialog, board and schedules. All 1,570 keys and placeholders match. Python checks passed (4,000 passed, 20 skipped). Fixed 3 host locale test expectations; 66 targeted checks passed.
+- [x] Obtain advisor review. Full web rerun passed (1,660); advisor requested changes for live updates and French labels.
+- [x] Fix stale timeline, workspace, profile, Markdown and Git link labels.
+- [x] Correct stage names, plural forms and untranslated fallbacks.
+- [x] Exercise mounted language changes and request advisor re-review. Advisor approved after all seven findings resolved; 99 targeted tests passed.
+- [x] Confirm full frontend rerun and final gates after review. 1,664 tests, lint, types, production build and both quality gates passed. Non-blocking CSS ::highlight and chunk size warnings.
+- [>] Commit approved Phase 2 locally.
 
 ## Phase 3 — Quality (deferred)
 - [ ] Enforce catalog completeness and guard against new hardcoded UI strings in CI.

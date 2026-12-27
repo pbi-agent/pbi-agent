@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { compactNumber, countLabel, locale, usd } from "@/i18n/format";
 import { type CSSProperties, useState } from "react";
 import type { DashboardStatsPayload } from "../../types";
 import { cn } from "@/lib/utils";
@@ -8,19 +10,15 @@ import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { DAY, usageSeries } from "./usageSeries";
 const percent = (value: number, total: number) =>
   total
-    ? `${((100 * value) / total).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`
+    ? `${((100 * value) / total).toLocaleString(locale(), { maximumFractionDigits: 1 })}%`
     : "0%";
-const compact = new Intl.NumberFormat(undefined, {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-const date = new Intl.DateTimeFormat(undefined, {
+const chartDate = () => new Intl.DateTimeFormat(locale(), {
   month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
 const money = (value: number) =>
-  `$${value.toFixed(value > 0 && value < 1 ? 4 : 2)}`;
+  usd(value, value > 0 && value < 1 ? 4 : 2);
 
 type ChartControls = {
   mode: "tokens" | "cumulative";
@@ -38,6 +36,8 @@ function UsageChart({
   setByType,
   reasoningTokens,
 }: ReturnType<typeof usageSeries> & ChartControls & { reasoningTokens: number }) {
+  const { t: msg } = useTranslation("ui");
+  const date = chartDate();
   const [selected, setSelected] = useState<number | null>(null);
   const peak = Math.max(...bars.map((bar) => bar[mode]));
   const unit = Math.max(1, 10 ** Math.floor(Math.log10(peak / 4)));
@@ -50,7 +50,7 @@ function UsageChart({
   const total = segments.reduce((sum, seg) => sum + seg.tokens, 0);
   const formatter =
     bars[bars.length - 1].to - bars[0].from >= 365 * DAY
-      ? new Intl.DateTimeFormat(undefined, {
+      ? new Intl.DateTimeFormat(locale(), {
           month: "short",
           day: "numeric",
           year: "numeric",
@@ -61,38 +61,38 @@ function UsageChart({
     bar.from === bar.to
       ? formatter.format(bar.from)
       : formatter.formatRange(bar.from, bar.to);
-  const interval = step === 1 ? "Daily" : `${step}-day totals`;
+  const interval = step === 1 ? msg("dashboard.daily") : msg("dashboard.dayTotals", { value0: step });
 
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between">
-        <CardTitle>Tokens over time</CardTitle>
+        <CardTitle>{msg("dashboard.tokensOverTime")}</CardTitle>
         <div className="flex flex-wrap gap-2">
           <ToggleGroup
             type="single"
             size="sm"
             variant="outline"
             value={byType ? "type" : "model"}
-            aria-label="Stack by"
+            aria-label={msg("dashboard.stackBy")}
             onValueChange={(value) => {
               if (value) setByType(value === "type");
             }}
           >
-            <ToggleGroupItem value="model">Model</ToggleGroupItem>
-            <ToggleGroupItem value="type">Token type</ToggleGroupItem>
+            <ToggleGroupItem value="model">{msg("common.model")}</ToggleGroupItem>
+            <ToggleGroupItem value="type">{msg("dashboard.tokenType")}</ToggleGroupItem>
           </ToggleGroup>
           <ToggleGroup
             type="single"
             size="sm"
             variant="outline"
             value={mode}
-            aria-label="Chart mode"
+            aria-label={msg("dashboard.chartMode")}
             onValueChange={(value) => {
               if (value === "tokens" || value === "cumulative") setMode(value);
             }}
           >
             <ToggleGroupItem value="tokens">{interval}</ToggleGroupItem>
-            <ToggleGroupItem value="cumulative">Cumulative</ToggleGroupItem>
+            <ToggleGroupItem value="cumulative">{msg("dashboard.cumulative")}</ToggleGroupItem>
           </ToggleGroup>
         </div>
       </CardHeader>
@@ -105,7 +105,7 @@ function UsageChart({
               style={{ "--tick": `${tick * 25}%` } as CSSProperties}
             >
               <span className="absolute right-full -translate-y-1/2 pr-2 text-xs text-muted-foreground">
-                {compact.format((ceiling * tick) / 4)}
+                {compactNumber((ceiling * tick) / 4)}
               </span>
             </div>
           ))}
@@ -119,7 +119,7 @@ function UsageChart({
                   <button
                     type="button"
                     className="flex min-w-0 flex-1 items-end justify-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    aria-label={`${label(bar)}: ${bar[mode].toLocaleString()} tokens, ${bar.runs} runs, ${money(bar.cost)}; ${segments.map((seg, j) => `${seg.name}: ${bar.parts[j].toLocaleString()} (${percent(bar.parts[j], bar[mode])})`).join(", ")}`}
+                    aria-label={msg("dashboard.tokensRuns", { value0: label(bar), value1: bar[mode].toLocaleString(locale()), value2: bar.runs, value3: money(bar.cost), value4: segments.map((seg, j) => `${seg.name}: ${bar.parts[j].toLocaleString(locale())} (${percent(bar.parts[j], bar[mode])})`).join(", ") })}
                     tabIndex={i === active ? 0 : -1}
                     onKeyDown={(event) => {
                       if (event.key === "ArrowLeft")
@@ -168,8 +168,8 @@ function UsageChart({
                     <div className="flex flex-wrap justify-between gap-x-4">
                       <span>{label(bar)} UTC</span>
                       <strong>
-                        {bar[mode].toLocaleString()}{" "}
-                        {mode === "cumulative" ? "cumulative tokens" : "tokens"}
+                        {bar[mode].toLocaleString(locale())}{" "}
+                        {mode === "cumulative" ? msg("dashboard.cumulativeTokens") : msg("shared.tokens")}
                       </strong>
                     </div>
                     {bar[mode] > 0 && (
@@ -187,7 +187,7 @@ function UsageChart({
                                 <span className="mr-auto wrap-anywhere">
                                   {seg.name}
                                 </span>
-                                <span>{bar.parts[j].toLocaleString()}</span>
+                                <span>{bar.parts[j].toLocaleString(locale())}</span>
                                 <span className="w-12 shrink-0 text-right text-muted-foreground">
                                   {percent(bar.parts[j], bar[mode])}
                                 </span>
@@ -198,10 +198,10 @@ function UsageChart({
                     )}
                     <div className="flex flex-wrap justify-between gap-x-4 border-t pt-1 text-muted-foreground">
                       {mode === "cumulative" && (
-                        <span>This period: {bar.tokens.toLocaleString()} tokens</span>
+                        <span>{msg("dashboard.thisPeriod")} {bar.tokens.toLocaleString(locale())} {msg("shared.tokens")}</span>
                       )}
                       <span>
-                        {bar.runs.toLocaleString()} {bar.runs === 1 ? "run" : "runs"}
+                        {countLabel(bar.runs, "run")}
                       </span>
                       <span>{money(bar.cost)}</span>
                     </div>
@@ -233,7 +233,7 @@ function UsageChart({
         </div>
         <ul
           className="flex flex-wrap gap-x-6 gap-y-2 text-sm"
-          aria-label={byType ? "Tokens by type" : "Tokens by model"}
+          aria-label={byType ? msg("dashboard.tokensByType") : msg("dashboard.tokensByModel")}
         >
           {segments.map((seg) => (
             <li key={seg.name} className="flex min-w-0 items-center gap-2">
@@ -245,7 +245,7 @@ function UsageChart({
               <span className="truncate" title={seg.name}>
                 {seg.name}
               </span>
-              <span>{compact.format(seg.tokens)}</span>
+              <span>{compactNumber(seg.tokens)}</span>
               <span className="text-muted-foreground">
                 {percent(seg.tokens, total)}
               </span>
@@ -254,7 +254,7 @@ function UsageChart({
         </ul>
         {byType && reasoningTokens > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
-            Output includes {reasoningTokens.toLocaleString()} reasoning tokens.
+            {msg("dashboard.outputIncludes")} {reasoningTokens.toLocaleString(locale())} {msg("dashboard.reasoningTokens")}
           </p>
         )}
       </CardContent>
@@ -279,6 +279,7 @@ export function TokenTrends({
   start,
   end,
 }: Props) {
+  const { t: msg } = useTranslation("ui");
   const data = usageSeries(
     daily,
     models,
@@ -289,10 +290,10 @@ export function TokenTrends({
   );
   const total = o.total_input_tokens + o.total_output_tokens;
   const summaries = [
-    { name: "Total tokens", value: compact.format(total) },
-    { name: "Estimated cost", value: money(o.total_cost) },
-    { name: "Runs", value: o.total_runs.toLocaleString() },
-    { name: "Errors", value: o.total_errors.toLocaleString(), alert: o.total_errors > 0 },
+    { name: msg("common.totalTokens"), value: compactNumber(total) },
+    { name: msg("common.estimatedCost"), value: money(o.total_cost) },
+    { name: msg("common.runs"), value: o.total_runs.toLocaleString(locale()) },
+    { name: msg("common.errors"), value: o.total_errors.toLocaleString(locale()), alert: o.total_errors > 0 },
   ];
   return (
     <div className="flex flex-col gap-5 tabular-nums">
@@ -317,8 +318,7 @@ export function TokenTrends({
         <Card>
           <CardContent>
             <p className="py-12 text-center text-muted-foreground">
-              No token usage matches these filters. Try another date range or
-              scope.
+              {msg("dashboard.noTokenUsageMatchesTheseFiltersTry")}
             </p>
           </CardContent>
         </Card>

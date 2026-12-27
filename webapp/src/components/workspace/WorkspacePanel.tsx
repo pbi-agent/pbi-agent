@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ArrowLeftIcon, Maximize2Icon, Minimize2Icon, PanelRightCloseIcon } from "lucide-react";
 import { Activity, Suspense, useContext, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -90,9 +91,10 @@ function ViewTab({ view, ...readout }: { view: PanelView; workspace: SessionWork
 
 /** In full mode the chat is out of sight, so this tells what it is doing. */
 function BackToChat({ chat, onClick }: { chat: ChatState; onClick: () => void }) {
+  const { t: msg } = useTranslation("ui");
   return (
-    <PanelAction className="h-6.5" icon={ArrowLeftIcon} label={chat.asking ? "Back to chat: the agent has a question" : "Back to chat"} shortcut="Esc" side="bottom" onClick={onClick}>
-      <span>Chat</span>
+    <PanelAction className="h-6.5" icon={ArrowLeftIcon} label={chat.asking ? msg("workspace.backToChatTheAgentHasA") : msg("workspace.backToChat")} shortcut="Esc" side="bottom" onClick={onClick}>
+      <span>{msg("common.chat")}</span>
       {chat.asking ? <span className="size-1.5 rounded-full bg-usage-amber" /> : chat.active ? <span className="text-primary"><PulseGrid /></span> : null}
     </PanelAction>
   );
@@ -100,11 +102,12 @@ function BackToChat({ chat, onClick }: { chat: ChatState; onClick: () => void })
 
 /** Views that were opened stay in place, with their scroll position and open file. */
 function PanelViews({ view, views, children }: { view: PanelView; views: PanelView[]; children: (view: PanelView) => ReactNode }) {
+  const { t: msg } = useTranslation("ui");
   const [visited, setVisited] = useState<ReadonlySet<PanelView>>(() => new Set([view]));
   if (!visited.has(view)) setVisited(new Set([...visited, view]));
   return views.filter((id) => visited.has(id)).map((id) => {
     const content = (
-      <Suspense fallback={<><PanelWell><LoadingLines label={`Loading ${PANEL_VIEWS[id].label}`} /></PanelWell><PanelStatus /></>}>
+      <Suspense fallback={<><PanelWell><LoadingLines label={msg("workspace.loading", { value0: PANEL_VIEWS[id].label })} /></PanelWell><PanelStatus /></>}>
         {children(id)}
       </Suspense>
     );
@@ -136,6 +139,7 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
   onKillTask: (taskId: string) => Promise<void>;
   onFocusChat: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const ref = useRef<HTMLElement>(null);
   const { reveal, show, close, setFull } = panels;
   const full = panels.full || mobile;
@@ -188,7 +192,7 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
     <aside
       ref={ref}
       id="workspace-panel"
-      aria-label="Workspace panel"
+      aria-label={msg("workspace.workspacePanel")}
       {...{ [PANEL_ATTRIBUTE]: full ? "full" : "beside" }}
       tabIndex={-1}
       className={cn(
@@ -211,21 +215,21 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
           }}
         >
           {full ? <BackToChat chat={chat} onClick={() => (mobile ? close() : changeFull(false, onFocusChat))} /> : null}
-          <PanelTabsList aria-label="Workspace panel">
+          <PanelTabsList aria-label={msg("workspace.workspacePanel")}>
             {views.map((id) => <ViewTab key={id} view={id} workspace={workspace} tasks={tasks} />)}
           </PanelTabsList>
           <span className="ml-auto flex items-center gap-0.5">
             {mobile ? null : (
               <PanelAction
                 icon={panels.full ? Minimize2Icon : Maximize2Icon}
-                label={panels.full ? "Leave full mode" : "Full mode"}
+                label={panels.full ? msg("workspace.leaveFullMode") : msg("workspace.fullMode")}
                 shortcut={view === "terminal" ? altShiftShortcut(FULL_MODE_KEY).hint : FULL_MODE_KEY}
                 side="bottom"
                 aria-pressed={panels.full}
                 onClick={() => changeFull(!panels.full)}
               />
             )}
-            <PanelAction icon={PanelRightCloseIcon} label="Close panel" shortcut={panels.full ? undefined : "Esc"} side="bottom" onClick={close} />
+            <PanelAction icon={PanelRightCloseIcon} label={msg("workspace.closePanel")} shortcut={panels.full ? undefined : "Esc"} side="bottom" onClick={close} />
           </span>
         </header>
         <PanelWidth value={width}>

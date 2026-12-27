@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useContext, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { workspaceImageUrl } from "../../api";
@@ -11,6 +12,7 @@ function imageUrl(folder: string | null, { path, uploadId }: ToolImage) {
 }
 
 export function ToolImageGallery({ images, className }: { images: ToolImage[]; className?: string }) {
+  const { t: msg } = useTranslation("ui");
   const folder = useContext(WorkspaceRootContext);
   const [active, setActive] = useState(0);
   const [fullscreen, setFullscreen] = useState<number | null>(null);
@@ -42,7 +44,7 @@ export function ToolImageGallery({ images, className }: { images: ToolImage[]; c
     <div className={cn("flex min-w-0 flex-col gap-1", className)} data-tool-image-gallery>
       <div
         role="listbox"
-        aria-label={`Inspected images (${count})`}
+        aria-label={msg("session.inspectedImages", { value0: count })}
         aria-orientation="horizontal"
         className="-mx-1 flex snap-x overflow-x-auto pb-1"
         onKeyDown={handleKeyDown}

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useContext, useEffect, useState } from "react";
 import { Button } from "../ui/button";
@@ -13,32 +15,33 @@ const DRAFTS = [
   {
     start: FOLDER,
     art: OPEN_FOLDER,
-    label: "Explore workspace",
+    get label() { return msg("session.exploreWorkspace"); },
     prompt: "Explain the structure of this workspace and its main entry points.",
   },
   {
     start: DIFF_START,
     art: DIFF,
-    label: "Review changes",
+    get label() { return msg("session.reviewChanges"); },
     prompt: "Review the current changes for bugs and missing tests.",
   },
   {
     start: CHECK_START,
     art: CHECK,
-    label: "Run tests",
+    get label() { return msg("session.runTests"); },
     prompt: "Run the relevant tests and summarize any failures.",
   },
 ];
 
 // Same colors as the tokens these keys start in the composer.
 const KEYS = [
-  { art: DOLLAR, color: HIGHLIGHT_COLORS.skill, kbd: "$", label: "Skill" },
-  { art: SLASH, color: HIGHLIGHT_COLORS.command, kbd: "/", label: "Command" },
-  { art: BANG, color: HIGHLIGHT_COLORS.shell, kbd: "!", label: "Shell" },
-  { art: AT, color: HIGHLIGHT_COLORS.mention, kbd: "@", label: "File" },
+  { art: DOLLAR, color: HIGHLIGHT_COLORS.skill, kbd: "$", get label() { return msg("session.skill"); } },
+  { art: SLASH, color: HIGHLIGHT_COLORS.command, kbd: "/", get label() { return msg("common.command"); } },
+  { art: BANG, color: HIGHLIGHT_COLORS.shell, kbd: "!", get label() { return msg("common.shell"); } },
+  { art: AT, color: HIGHLIGHT_COLORS.mention, kbd: "@", get label() { return msg("common.file"); } },
 ];
 
 export function SessionWelcome() {
+  const { t: msg } = useTranslation("ui");
   const actions = useContext(SessionActionsContext);
   const [hovered, setHovered] = useState<Picture | null>(null);
   const [focused, setFocused] = useState<Picture | null>(null);
@@ -74,13 +77,13 @@ export function SessionWelcome() {
       </div>
       <div role="status" aria-live="polite" className="flex shrink-0 flex-col items-center text-center">
         <h1 className="font-mono text-lg font-medium">
-          <span className="text-muted-foreground">{">_"}</span> work smart
+          <span className="text-muted-foreground">{">_"}</span> {msg("shared.welcome")}
         </h1>
       </div>
       {actions && (
-        <ul aria-label="Drafts" className="max-w-full shrink-0">
+        <ul aria-label={msg("session.drafts")} className="max-w-full shrink-0">
           {DRAFTS.map((draft) => (
-            <li key={draft.label}>
+            <li key={draft.prompt}>
               <Button
                 type="button"
                 variant="ghost"
@@ -97,7 +100,7 @@ export function SessionWelcome() {
           ))}
         </ul>
       )}
-      <ul aria-label="Composer keys" className="mt-auto grid w-full shrink-0 grid-cols-2 @md/chat:flex @md/chat:justify-center">
+      <ul aria-label={msg("session.composerKeys")} className="mt-auto grid w-full shrink-0 grid-cols-2 @md/chat:flex @md/chat:justify-center">
         {KEYS.map((key) => {
           const hint = (
             <>

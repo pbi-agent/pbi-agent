@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -12,10 +14,11 @@ interface Props {
 export function DeleteConfirmModal({
   title,
   body,
-  confirmLabel = "Delete",
+  confirmLabel = msg("common.delete"),
   onConfirm,
   onClose,
 }: Props) {
+  const { t: msg } = useTranslation("ui");
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +42,7 @@ export function DeleteConfirmModal({
       title={title}
       description={body}
       confirmLabel={confirmLabel}
-      pendingLabel="Deleting…"
+      pendingLabel={msg("settings.deleting")}
       onConfirm={handleConfirm}
       isPending={isPending}
       error={error}

@@ -1,25 +1,26 @@
+import { countLabel } from "@/i18n/format";
+import { msg } from "@/i18n";
 import { useEffect, useState } from "react";
 import { bringIntoProject, commitFiles, discardFiles, getCommits, pushCommits, takeBackCommit, undoGitAction } from "../../api";
 import type { GitActionResult, GitError, GitHistory, WorkspaceFileChange } from "../../types";
 import { splitPath } from "./fileTree";
-import { plural } from "./labels";
 import type { CommitDraft } from "./useCommitDraft";
 import type { useGitWork } from "./useGitWork";
 
 const NOTICE_MS = 6_000;
 
-const UNDONE = { commit: "Commit undone", take_back: "Commit is back", discard: "Changes are back", update: "New commits are gone again" } as const;
+const UNDONE = { get commit() { return msg("workspace.commitUndone"); }, get take_back() { return msg("workspace.commitIsBack"); }, get discard() { return msg("workspace.changesAreBack"); }, get update() { return msg("workspace.newCommitsAreGoneAgain"); } } as const;
 
 function describe(files: WorkspaceFileChange[]): string {
-  return files.length === 1 ? splitPath(files[0].path).name : plural(files.length, "file");
+  return files.length === 1 ? splitPath(files[0].path).name : countLabel(files.length, "file");
 }
 
 /** Where to see what an action did, for as long as nothing else happens. */
-export type ResultPage = { link: string; label: string };
+export type ResultPage = { link: string; kind: "request" } | { link: string; kind: "push"; count: number };
 
 function pushedPage({ page, count }: GitActionResult): ResultPage | null {
   if (!page) return null;
-  return { link: page, label: count === 1 ? "View commit" : count ? `View ${plural(count, "commit")}` : "View branch" };
+  return { link: page, kind: "push", count: count ?? 0 };
 }
 
 /** Says what just happened, for a moment. */
@@ -68,9 +69,9 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
   /** A commit may have started another branch just before. */
   function push(on = branch) {
     return act(() => pushCommits(folder), (result) => {
-      setNotice("Pushed");
+      setNotice(msg("workspace.pushed"));
       setPage({ branch: on, result: pushedPage(result), offer: result.link ?? null });
-    }, `Pushing to ${sync?.remote ?? "the server"}`, on);
+    }, msg("workspace.pushingTo", { value0: sync?.remote ?? msg("workspace.theServer") }), on);
   }
 
   async function commit(andPush = false) {
@@ -85,7 +86,7 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
     if (!error) {
       draft.reset();
       draft.setOpen(false);
-      setNotice(`Committed ${describe(chosen)}${started ? ` to ${started}` : ""}`);
+      setNotice(msg("workspace.committed", { value0: describe(chosen), value1: started ? ` ${msg("workspace.to", { value0: started })}` : "" }));
       if (andPush) await push(started || branch);
       return;
     }
@@ -113,8 +114,8 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
     /** Where to see the result of the last action, and what the server offers next. */
     page: page && page.branch === branch && !sync?.ahead ? page : null,
     getCommits: (source: "server" | "main") => act(() => getCommits(folder, source), ({ count }) => {
-      setNotice(count ? `Got ${plural(count, "new commit")}` : "No new commits");
-    }, "Asking for new commits"),
+      setNotice(count ? msg("workspace.got", { value0: countLabel(count, "newCommit") }) : msg("workspace.noNewCommits"));
+    }, msg("workspace.askingForNewCommits")),
     /** For a session in a worktree: adds its commits to what is open in the project folder. */
     bringIn: async () => {
       const into = sync?.project_branch;
@@ -122,7 +123,7 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
       setProblem(null);
       const { error, count } = await run(() => bringIntoProject(folder, into));
       if (error) setProblem({ ...error, into });
-      else setNotice(`${plural(count ?? 0, "commit")} added to ${into}`);
+      else setNotice(msg("workspace.addedTo", { value0: countLabel(count ?? 0, "commit"), value1: into }));
     },
     undo: () => {
       if (!undoable) return;
@@ -134,11 +135,11 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
     },
     discard: (files: WorkspaceFileChange[]) => {
       if (paused || !files.length) return;
-      return act(() => discardFiles(folder, files.map((file) => file.path)), () => setNotice(`Discarded ${describe(files)}`));
+      return act(() => discardFiles(folder, files.map((file) => file.path)), () => setNotice(msg("workspace.discarded", { value0: describe(files) })));
     },
     takeBack: () => act(() => takeBackCommit(folder), ({ message }) => {
       draft.reset(message || null);
-      setNotice("Took back the last commit");
+      setNotice(msg("workspace.tookBackTheLastCommit"));
     }),
   };
 }

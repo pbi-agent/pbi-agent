@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { DownloadIcon } from "lucide-react";
 import { downloadBlob } from "@/lib/download";
 import { Button } from "../ui/button";
@@ -9,6 +10,7 @@ export function DownloadShortcut({ file, ariaLabel, size = "icon-sm" }: {
   ariaLabel: string;
   size?: "icon-xs" | "icon-sm";
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <TooltipProvider>
       <Tooltip>
@@ -27,7 +29,7 @@ export function DownloadShortcut({ file, ariaLabel, size = "icon-sm" }: {
             <DownloadIcon aria-hidden="true" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Download</TooltipContent>
+        <TooltipContent>{msg("common.download")}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

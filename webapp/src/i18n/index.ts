@@ -1,12 +1,14 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import englishUI from "./en-ui.json";
+import frenchUI from "./fr-ui.json";
 import en from "./en.json";
 import fr from "./fr.json";
 
 declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: "navigation";
-    resources: typeof en;
+    resources: typeof en & { ui: typeof englishUI };
   }
 }
 
@@ -21,9 +23,12 @@ export function browserLanguage(languages: readonly string[]): "en" | "fr" {
 }
 
 void i18n.use(initReactI18next).init({
-  resources: { en, fr: fr satisfies typeof en },
+  resources: {
+    en: { ...en, ui: englishUI },
+    fr: { ...fr satisfies typeof en, ui: frenchUI satisfies typeof englishUI },
+  },
   defaultNS: "navigation",
-  ns: ["navigation", "settings"],
+  ns: ["navigation", "settings", "ui"],
   lng: "en",
   fallbackLng: "en",
   initAsync: false,
@@ -31,3 +36,6 @@ void i18n.use(initReactI18next).init({
 });
 
 export { i18n };
+
+export const msg = i18n.getFixedT(null, "ui");
+export type UIMessage = typeof msg;

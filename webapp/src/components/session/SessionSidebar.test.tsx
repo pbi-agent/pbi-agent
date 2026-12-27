@@ -74,7 +74,7 @@ describe("SessionSidebar", () => {
       const yesterday = screen.getByRole("button", { name: "Yesterday" });
       act(() => { vi.advanceTimersByTime(1000); });
       expect(today).toHaveTextContent("Yesterday");
-      expect(yesterday).toHaveTextContent(previous.toLocaleDateString());
+      expect(yesterday).toHaveTextContent(previous.toLocaleDateString("en-US"));
     } finally {
       vi.useRealTimers();
     }

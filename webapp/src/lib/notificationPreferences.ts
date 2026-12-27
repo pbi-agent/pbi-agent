@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useSyncExternalStore } from "react";
 
 export type NotificationSoundId = "chime" | "bell" | "pop" | "pulse";
@@ -27,19 +28,19 @@ export const DEFAULT_NOTIFICATION_SOUND_ID: NotificationSoundId = "chime";
 export const NOTIFICATION_SOUND_OPTIONS: NotificationSoundOption[] = [
   {
     id: "chime",
-    label: "Chime",
+    get label() { return msg("other.chime"); },
   },
   {
     id: "bell",
-    label: "Bell",
+    get label() { return msg("other.bell"); },
   },
   {
     id: "pop",
-    label: "Pop",
+    get label() { return msg("other.pop"); },
   },
   {
     id: "pulse",
-    label: "Pulse",
+    get label() { return msg("other.pulse"); },
   },
 ];
 

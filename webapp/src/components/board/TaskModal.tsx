@@ -1,3 +1,6 @@
+import { stageLabel } from "./stageConfig";
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import {
   type ChangeEvent,
   type ClipboardEvent,
@@ -84,7 +87,7 @@ function isSupportedImageFile(file: File): boolean {
 }
 
 function formatBytes(byteCount: number): string {
-  return `${Math.max(1, Math.round(byteCount / 1024))} KB`;
+  return msg("common.kb", { value0: Math.max(1, Math.round(byteCount / 1024)) });
 }
 
 export function TaskModal({
@@ -104,6 +107,7 @@ export function TaskModal({
   onSave: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const titleId = "task-form-title";
   const promptId = "task-form-prompt";
   const stageId = "task-form-stage";
@@ -134,7 +138,7 @@ export function TaskModal({
       const supportedFiles = files.filter(isSupportedImageFile);
       if (supportedFiles.length === 0) {
         onChange({
-          imageError: "Only PNG, JPEG, WEBP, HEIC, and HEIF images are supported.",
+          imageError: msg("common.onlyPNGJPEGWEBPHEICAndHEIF"),
         });
         return;
       }
@@ -165,7 +169,7 @@ export function TaskModal({
         imageError: null,
       });
     },
-    [onChange, task.imageAttachments, task.imageFiles],
+    [msg, onChange, task.imageAttachments, task.imageFiles],
   );
 
   const handleImageInput = (event: ChangeEvent<HTMLInputElement>) => {
@@ -219,10 +223,10 @@ export function TaskModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={task.taskId ? "Edit task" : "New task"}
+      title={task.taskId ? msg("board.editTask") : msg("common.newTask")}
       onSubmit={onSave}
       isPending={isSaving}
-      primaryAction={{ label: task.taskId ? "Save changes" : "Create task", pendingLabel: "Saving…" }}
+      primaryAction={{ label: task.taskId ? msg("common.saveChanges") : msg("common.createTask"), pendingLabel: msg("common.saving") }}
       onCancel={onClose}
     >
       <input
@@ -236,7 +240,7 @@ export function TaskModal({
           />
           <FieldGroup>
               <Field>
-                <FieldLabel htmlFor={titleId}>Title</FieldLabel>
+                <FieldLabel htmlFor={titleId}>{msg("common.title")}</FieldLabel>
                 <Input
                   id={titleId}
                  
@@ -248,7 +252,7 @@ export function TaskModal({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor={promptId}>Prompt</FieldLabel>
+                <FieldLabel htmlFor={promptId}>{msg("common.prompt")}</FieldLabel>
                 <Textarea
                   id={promptId}
                  
@@ -261,10 +265,9 @@ export function TaskModal({
 
               <Field>
                 <div className="flex items-center gap-1">
-                  <FieldLabel>Image attachments</FieldLabel>
-                  <FieldHint label="Image attachments">
-                    PNG, JPEG, WEBP, HEIC or HEIF. You can also paste screenshots into the
-                    prompt. Images are sent on the first run.
+                  <FieldLabel>{msg("board.imageAttachments")}</FieldLabel>
+                  <FieldHint label={msg("board.imageAttachments")}>
+                    {msg("board.pngJPEGWEBPHEICOrHEIFYou")}
                   </FieldHint>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -276,11 +279,11 @@ export function TaskModal({
                     disabled={isSaving}
                   >
                     <ImageIcon data-icon="inline-start" />
-                    Add images
+                    {msg("board.addImages")}
                   </Button>
                 </div>
                 {hasImages ? (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="list" aria-label="Task image attachments">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="list" aria-label={msg("board.taskImageAttachments")}>
                     {task.imageAttachments.map((attachment) => (
                       <div key={attachment.upload_id} role="listitem" className="flex min-w-0 items-center gap-3 rounded-lg border border-border p-2">
                         <img
@@ -306,7 +309,7 @@ export function TaskModal({
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => removeExistingImage(attachment.upload_id)}
-                          aria-label={`Remove ${attachment.name}`}
+                          aria-label={msg("common.remove", { value0: attachment.name })}
                           disabled={isSaving}
                         >
                           <XIcon aria-hidden="true" />
@@ -330,7 +333,7 @@ export function TaskModal({
                             <TooltipContent>{image.file.name}</TooltipContent>
                           </Tooltip>
                           <span className="text-xs text-muted-foreground">
-                            {formatBytes(image.file.size)} pending
+                            {formatBytes(image.file.size)} {msg("shared.pending")}
                           </span>
                         </div>
                         <Button
@@ -338,7 +341,7 @@ export function TaskModal({
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => removePendingImage(image.id)}
-                          aria-label={`Remove ${image.file.name}`}
+                          aria-label={msg("common.remove", { value0: image.file.name })}
                           disabled={isSaving}
                         >
                           <XIcon aria-hidden="true" />
@@ -353,14 +356,14 @@ export function TaskModal({
                 {selectedProfileDoesNotSupportImages && hasImages ? (
                   <Alert variant="destructive">
                     <AlertDescription>
-                      The selected profile runtime does not support image inputs. Remove the images or choose a different profile before running this task.
+                      {msg("board.theSelectedProfileRuntimeDoesNotSupport")}
                     </AlertDescription>
                   </Alert>
                 ) : null}
               </Field>
 
               <Field>
-                <FieldLabel htmlFor={stageId}>Stage</FieldLabel>
+                <FieldLabel htmlFor={stageId}>{msg("board.stage")}</FieldLabel>
                 <Select
                   value={task.stage}
                   onValueChange={(value) => onChange({ stage: value })}
@@ -371,7 +374,7 @@ export function TaskModal({
                   <SelectContent>
                   {boardStages.map((stage) => (
                     <SelectItem key={stage.id} value={stage.id}>
-                      {stage.name}
+                      {stageLabel(stage)}
                     </SelectItem>
                   ))}
                   </SelectContent>
@@ -379,7 +382,7 @@ export function TaskModal({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor={profileId}>Profile Override</FieldLabel>
+                <FieldLabel htmlFor={profileId}>{msg("board.profileOverride")}</FieldLabel>
                 <Select
                   value={toSelectValue(task.profileId)}
                   onValueChange={(value) =>
@@ -390,7 +393,7 @@ export function TaskModal({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                  <SelectItem value={EMPTY_SELECT_VALUE}>Use stage/default runtime</SelectItem>
+                  <SelectItem value={EMPTY_SELECT_VALUE}>{msg("board.useStageDefaultRuntime")}</SelectItem>
                   {profiles.map((profile) => (
                     <SelectItem key={profile.id} value={profile.id}>
                       {profile.name}

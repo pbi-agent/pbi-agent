@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import {
   CheckCircle2Icon,
   EditIcon,
@@ -26,15 +28,15 @@ function providerKindLabel(providerKind: string, options: ConfigOptions): string
 
 function authStatusLabel(status: ProviderAuthStatus): string {
   if (status.auth_mode === "api_key") {
-    return "API key";
+    return msg("settings.apiKey");
   }
   switch (status.session_status) {
     case "connected":
-      return "Connected";
+      return msg("common.connected");
     case "expired":
-      return "Sign-in expired";
+      return msg("settings.signInExpired");
     default:
-      return "Not connected";
+      return msg("settings.notConnected");
   }
 }
 
@@ -66,6 +68,7 @@ function ProviderCard({
   onDisconnect: () => void;
   onShowUsage: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const authStatus = provider.auth_status;
   const showAuthActions = provider.auth_mode !== "api_key";
   const showUsageAction = supportsUsageLimits(provider);
@@ -75,16 +78,16 @@ function ProviderCard({
     authStatus.email || authStatusLabel(authStatus),
   ];
   if (options.provider_metadata[provider.kind]?.supports_model_profiles === false) {
-    details.push("Speech-to-text only");
+    details.push(msg("settings.speechToTextOnly"));
   } else if (provider.supports_stt) {
-    details.push("Speech-to-text");
+    details.push(msg("settings.speechToText"));
   }
 
   return (
     <SettingsRow
       data-settings-provider-card=""
       title={provider.name}
-      openLabel={`Edit ${provider.name}`}
+      openLabel={msg("common.edit", { value0: provider.name })}
       onOpen={onEdit}
       disabled={isBusy}
       actions={
@@ -94,7 +97,7 @@ function ProviderCard({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label={`Open actions for ${provider.name} provider`}
+              aria-label={msg("settings.openActionsForProvider", { value0: provider.name })}
             >
               <MoreHorizontalIcon />
             </Button>
@@ -105,19 +108,19 @@ function ProviderCard({
                 <>
                   <DropdownMenuItem onClick={onConnect} disabled={isBusy}>
                     <PlugZapIcon />
-                    {authStatus.has_session ? "Reconnect" : "Connect"}
+                    {authStatus.has_session ? msg("settings.reconnect") : msg("settings.connectAction")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={onRefresh}
                     disabled={isBusy || !authStatus.can_refresh}
                   >
                     <CheckCircle2Icon />
-                    Refresh
+                    {msg("settings.refresh")}
                   </DropdownMenuItem>
                   {showUsageAction ? (
                     <DropdownMenuItem onClick={onShowUsage}>
                       <GaugeIcon />
-                      Usage
+                      {msg("settings.usage")}
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem
@@ -125,14 +128,14 @@ function ProviderCard({
                     disabled={isBusy || !authStatus.has_session}
                   >
                     <UnplugIcon />
-                    Disconnect
+                    {msg("settings.disconnect")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>
               ) : null}
               <DropdownMenuItem onClick={onEdit}>
                 <EditIcon />
-                Edit
+                {msg("common.editAction")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 variant="destructive"
@@ -140,7 +143,7 @@ function ProviderCard({
                 disabled={isBusy}
               >
                 <Trash2Icon />
-                Delete
+                {msg("common.delete")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
@@ -175,21 +178,22 @@ export function ProvidersSettingsSection({
   onDisconnect: (providerId: string) => void;
   onShowUsage: (provider: ProviderView) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <SettingsSection>
       <SettingsPanel
-        title="Providers"
+        title={msg("settings.providers")}
         actions={
           providers.length > 0 && (
-            <SettingsAddButton empty={false} onClick={onCreate}>Add Provider</SettingsAddButton>
+            <SettingsAddButton empty={false} onClick={onCreate}>{msg("settings.addProvider")}</SettingsAddButton>
           )
         }
       >
         {providers.length === 0 ? (
           <EmptyState
-            title="No providers configured"
-            description="Connect an account or API key so the agent can use its models."
-            action={<SettingsAddButton empty onClick={onCreate}>Add Provider</SettingsAddButton>}
+            title={msg("settings.noProvidersConfigured")}
+            description={msg("settings.connectAnAccountOrAPIKeySo")}
+            action={<SettingsAddButton empty onClick={onCreate}>{msg("settings.addProvider")}</SettingsAddButton>}
           />
         ) : (
           <SettingsList>

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -45,16 +47,16 @@ const OUTCOME_VARIANT = {
 } as const;
 
 const OUTCOME_LABEL: Record<keyof typeof OUTCOME_VARIANT, string> = {
-  failed: "Failed",
-  killed: "Killed",
-  timed_out: "Timed out",
+  get failed() { return msg("common.failed"); },
+  get killed() { return msg("session.killed"); },
+  get timed_out() { return msg("session.timedOut"); },
 };
 
 export function formatElapsed(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
   const minutes = Math.floor(total / 60);
   const rest = total % 60;
-  return minutes > 0 ? `${minutes}m ${rest}s` : `${rest}s`;
+  return minutes > 0 ? msg("session.mS", { value0: minutes, value1: rest }) : `${rest}s`;
 }
 
 function compareByActivity(a: BackgroundTask, b: BackgroundTask): number {
@@ -94,12 +96,13 @@ function useNow(active: boolean): number {
 }
 
 function OutcomeBadge({ task }: { task: BackgroundTask }) {
+  const { t: msg } = useTranslation("ui");
   if (task.status !== "failed" && task.status !== "killed" && task.status !== "timed_out") {
     return null;
   }
   const exit =
     task.status === "failed" && typeof task.exit_code === "number"
-      ? ` (exit ${task.exit_code})`
+      ? ` ${msg("session.exit", { value0: task.exit_code })}`
       : "";
   return (
     <span className="flex">
@@ -125,10 +128,11 @@ function TaskGlyph({ task }: { task: BackgroundTask }) {
 }
 
 function ModeBadge({ task }: { task: BackgroundTask }) {
+  const { t: msg } = useTranslation("ui");
   if (!isBackgroundMode(task)) return null;
   return (
     <span className="text-xs text-muted-foreground" data-task-mode-badge="">
-      Background
+      {msg("session.background")}
     </span>
   );
 }
@@ -136,6 +140,7 @@ function ModeBadge({ task }: { task: BackgroundTask }) {
 const FINAL_RETRY_DELAYS_MS = [1000, 2000, 4000];
 
 function TaskOutput({ sessionId, task }: { sessionId: string | null; task: BackgroundTask }) {
+  const { t: msg } = useTranslation("ui");
   const [output, setOutput] = useState<BackgroundTaskOutput>();
   const [error, setError] = useState<{ message: string; exhausted: boolean }>();
   const [retry, setRetry] = useState(0);
@@ -173,14 +178,14 @@ function TaskOutput({ sessionId, task }: { sessionId: string | null; task: Backg
 
   return (
     <>
-      <span className="text-xs font-medium text-muted-foreground">Input</span>
+      <span className="text-xs font-medium text-muted-foreground">{msg("session.input")}</span>
       <pre className={cn(PRE_CLASS_NAME, "max-h-40")} data-stream="input">
         {task.command}
       </pre>
-      <span className="text-xs font-medium text-muted-foreground">Output</span>
+      <span className="text-xs font-medium text-muted-foreground">{msg("common.output")}</span>
       {output ? (
         <>
-          <pre className={PRE_CLASS_NAME} data-stream="stdout">{output.stdout || "(no stdout)"}</pre>
+          <pre className={PRE_CLASS_NAME} data-stream="stdout">{output.stdout || msg("session.noStdout")}</pre>
           {output.stderr ? (
             <pre className={cn(PRE_CLASS_NAME, "text-destructive")} data-stream="stderr">
               {output.stderr}
@@ -188,7 +193,7 @@ function TaskOutput({ sessionId, task }: { sessionId: string | null; task: Backg
           ) : null}
         </>
       ) : !error ? (
-        <span className="text-xs text-muted-foreground">Loading output…</span>
+        <span className="text-xs text-muted-foreground">{msg("session.loadingOutput")}</span>
       ) : null}
       {error ? (
         <div className="flex items-center gap-2">
@@ -203,7 +208,7 @@ function TaskOutput({ sessionId, task }: { sessionId: string | null; task: Backg
                 setRetry((value) => value + 1);
               }}
             >
-              Retry output
+              {msg("session.retryOutput")}
             </Button>
           ) : null}
         </div>
@@ -213,25 +218,28 @@ function TaskOutput({ sessionId, task }: { sessionId: string | null; task: Backg
 }
 
 function TaskGroup({
+  finished = false,
   label,
   count,
   defaultOpen,
   children,
 }: {
+  finished?: boolean;
   label: string;
   count: number;
   defaultOpen: boolean;
   children: ReactNode;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen} data-task-group={label.toLowerCase()}>
-      <section className="flex min-w-0 flex-col gap-1" aria-label={`${label} tasks`}>
+      <section className="flex min-w-0 flex-col gap-1" aria-label={msg("session.tasks", { value0: label })}>
         <CollapsibleTrigger asChild>
           <button
             type="button"
             className="flex w-fit cursor-pointer items-center gap-1 rounded-sm px-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            data-task-heading={label === "Finished" ? "finished" : "active"}
+            data-task-heading={finished ? "finished" : "active"}
             aria-label={`${label} (${count})`}
           >
             <ChevronRightIcon
@@ -254,6 +262,7 @@ function TaskGroup({
 }
 
 export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
+  const { t: msg } = useTranslation("ui");
   const navigate = useNavigate();
   const { running, finished } = groupTasks(tasks);
   const now = useNow(running.length > 0);
@@ -276,7 +285,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
     const position = (task: BackgroundTask) => liveOrder.get(task.task_id) ?? liveOrder.size;
     active.sort((a, b) => position(a) - position(b));
   }
-  const activeLabel = pinned.length === 0 ? "Running" : running.length ? "Running & open" : "Open";
+  const activeLabel = pinned.length === 0 ? msg("session.running") : running.length ? msg("session.runningOpen") : msg("session.open");
 
   const elapsedFor = (task: BackgroundTask) =>
     task.status === "running"
@@ -302,11 +311,11 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
         variant="destructive"
         size="xs"
         disabled={!onKill}
-        aria-label={`Stop ${taskTitle(task)}`}
+        aria-label={msg("common.stop", { value0: taskTitle(task) })}
         onClick={() => void onKill?.(task.task_id)}
       >
         <SquareIcon data-icon="inline-start" aria-hidden="true" className="fill-current" />
-        Stop
+        {msg("common.stopAction")}
       </Button>
     ) : null;
 
@@ -342,7 +351,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
           <OutcomeBadge task={task} />
           {isPinned(task) && task.status === "completed" ? (
             <span className="flex">
-              <span className="text-xs text-muted-foreground">Completed</span>
+              <span className="text-xs text-muted-foreground">{msg("session.completed")}</span>
             </span>
           ) : null}
         </span>
@@ -363,7 +372,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
               <button
                 type="button"
                 className={ROW_BUTTON_CLASS_NAME}
-                aria-label={`Open ${title} agent session`}
+                aria-label={msg("session.openAgentSession", { value0: title })}
                 disabled={!sessionId}
                 data-background-sub-agent
                 onClick={() => {
@@ -381,7 +390,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
                 <button
                   type="button"
                   className={ROW_BUTTON_CLASS_NAME}
-                  aria-label={`Toggle output for ${title}`}
+                  aria-label={msg("session.toggleOutputFor", { value0: title })}
                 >
                   {summary}
                 </button>
@@ -394,7 +403,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
               <span className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
                 <span className="font-mono">{task.task_id}</span>
                 {typeof task.exit_code === "number" && task.status !== "running" && (
-                  <span>Exit code {task.exit_code}</span>
+                  <span>{msg("session.exitCode")} {task.exit_code}</span>
                 )}
               </span>
               <TaskOutput key={sessionId} sessionId={sessionId} task={task} />
@@ -418,9 +427,9 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon"><LayersIcon /></EmptyMedia>
-                <EmptyTitle>No tasks yet</EmptyTitle>
+                <EmptyTitle>{msg("common.noTasksYet")}</EmptyTitle>
                 <EmptyDescription>
-                  Shell commands the agent runs and background sub-agents appear here.
+                  {msg("session.shellCommandsTheAgentRunsAndBackground")}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -432,7 +441,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
           ) : null}
           {history.length > 0 ? (
             // Nothing else to see, so there is no reason to hide what is done.
-            <TaskGroup label="Finished" count={history.length} defaultOpen={active.length === 0}>
+            <TaskGroup finished label={msg("session.finished")} count={history.length} defaultOpen={active.length === 0}>
               {visibleFinished.map(renderRow)}
               {hiddenFinishedCount > 0 ? (
                 <Button
@@ -442,7 +451,7 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
                   className="w-fit"
                   onClick={() => setShowAllFinished(true)}
                 >
-                  Show more
+                  {msg("session.showMore")}
                 </Button>
               ) : null}
             </TaskGroup>
@@ -450,10 +459,10 @@ export function BackgroundTasksPanel({ sessionId, tasks, onKill }: Props) {
         </div>
       </PanelWell>
       <PanelStatus>
-        <StatusLineGroup aria-label="Tasks">
+        <StatusLineGroup aria-label={msg("common.tasks")}>
           <span className="flex gap-3 px-2 tabular-nums">
-            {running.length ? <span className="text-primary">{running.length} running</span> : <span>Nothing running</span>}
-            {finished.length ? <span>{finished.length} finished</span> : null}
+            {running.length ? <span className="text-primary">{running.length} {msg("session.runningInline")}</span> : <span>{msg("session.nothingRunning")}</span>}
+            {finished.length ? <span>{finished.length} {msg("session.finishedInline")}</span> : null}
           </span>
         </StatusLineGroup>
       </PanelStatus>

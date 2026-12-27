@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   DndContext,
@@ -45,7 +46,7 @@ import { EmptyState } from "../shared/EmptyState";
 import { DeleteConfirmModal } from "../settings/DeleteConfirmModal";
 import { BoardStageEditorModal } from "./BoardStageEditorModal";
 import { StageColumn } from "./StageColumn";
-import { sanitizeEditableBoardStages, toEditableBoardStages } from "./stageConfig";
+import { stageLabel, sanitizeEditableBoardStages, toEditableBoardStages } from "./stageConfig";
 import { TaskModal, type EditableTask } from "./TaskModal";
 import { TaskCardContent } from "./TaskCard";
 
@@ -92,16 +93,17 @@ function BoardHeader({ onEditStages, onAddTask, empty }: {
   onAddTask: () => void;
   empty: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <PageHeader title="Kanban">
       <Button type="button" variant="ghost" size="sm" onClick={onEditStages}>
         <Settings2Icon data-icon="inline-start" />
-        Edit Stages
+        {msg("board.editStages")}
       </Button>
       {!empty && (
         <Button type="button" variant="ghost" size="sm" onClick={onAddTask}>
           <PlusIcon data-icon="inline-start" />
-          New task
+          {msg("common.newTask")}
         </Button>
       )}
     </PageHeader>
@@ -110,8 +112,9 @@ function BoardHeader({ onEditStages, onAddTask, empty }: {
 
 /** Columns and cards in the shape of the loaded board. */
 function BoardSkeleton() {
+  const { t: msg } = useTranslation("ui");
   return (
-    <div role="status" aria-label="Loading board" className="flex min-h-0 flex-1 items-start gap-4 overflow-hidden px-4 py-5">
+    <div role="status" aria-label={msg("board.loadingBoard")} className="flex min-h-0 flex-1 items-start gap-4 overflow-hidden px-4 py-5">
       {[2, 1].map((cards, column) => (
         <Card key={column} className="min-w-80 flex-1 basis-80">
           <CardHeader><Skeleton className="h-7 w-28" /></CardHeader>
@@ -128,15 +131,16 @@ function BoardSkeleton() {
 }
 
 function EmptyBoard({ onAddTask }: { onAddTask: () => void }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div className="flex flex-1 items-center justify-center p-6">
       <EmptyState
-        title="No tasks yet"
-        description="Write a prompt as a task, then run it and follow it through each stage."
+        title={msg("common.noTasksYet")}
+        description={msg("board.writeAPromptAsATaskThen")}
         action={
           <Button type="button" onClick={onAddTask}>
             <PlusIcon data-icon="inline-start" />
-            New task
+            {msg("common.newTask")}
           </Button>
         }
       />
@@ -145,6 +149,7 @@ function EmptyBoard({ onAddTask }: { onAddTask: () => void }) {
 }
 
 export function BoardPage() {
+  const { t: msg } = useTranslation("ui");
   const client = useQueryClient();
   const tasksQuery = useQuery({ queryKey: ["tasks"], queryFn: fetchTasks });
   const stagesQuery = useQuery({ queryKey: ["board-stages"], queryFn: fetchBoardStages });
@@ -189,7 +194,7 @@ export function BoardPage() {
       ]);
     },
     onError: (error) => {
-      setRunError(error instanceof Error ? error.message : "Failed to interrupt task session.");
+      setRunError(error instanceof Error ? error.message : msg("board.failedToInterruptTaskSession"));
     },
   });
   const updateBoardStagesMutation = useMutation({
@@ -356,7 +361,7 @@ export function BoardPage() {
       setEditingTask(null);
     } catch (error) {
       setEditingTask((current) => current
-        ? { ...current, imageError: error instanceof Error ? error.message : "Failed to save task images." }
+        ? { ...current, imageError: error instanceof Error ? error.message : msg("board.failedToSaveTaskImages") }
         : current);
     }
   };
@@ -429,7 +434,7 @@ export function BoardPage() {
         <Alert variant="destructive" className="m-4 w-auto">
           <AlertTriangleIcon />
           <AlertDescription>
-            Failed to load board data.
+            {msg("board.failedToLoadBoardData")}
           </AlertDescription>
         </Alert>
       </section>
@@ -503,7 +508,7 @@ export function BoardPage() {
                   <CardHeader>
                     <div className="flex min-w-0 items-center gap-2">
                       <div className="min-w-0 flex-1 truncate">
-                        <CardTitle>{activeDragStage.name}</CardTitle>
+                        <CardTitle>{stageLabel(activeDragStage)}</CardTitle>
                       </div>
                       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         {(tasksByStage[activeDragStage.id] ?? []).length}
@@ -535,11 +540,10 @@ export function BoardPage() {
 
       {taskToDelete ? (
         <DeleteConfirmModal
-          title="Delete task"
+          title={msg("common.deleteTask")}
           body={
             <>
-              Delete task <strong>{taskToDelete.title}</strong>? This cannot be
-              undone.
+              {msg("common.deleteTask")} <strong>{taskToDelete.title}</strong>{msg("common.thisCannotBeUndone")}
             </>
           }
           onConfirm={async () => {
@@ -568,10 +572,10 @@ export function BoardPage() {
           <DialogContent>
             <DialogHeader>
               <Columns3Icon aria-hidden="true" className="text-muted-foreground" />
-              <DialogTitle>Add a stage</DialogTitle>
+              <DialogTitle>{msg("board.addAStage")}</DialogTitle>
               <DialogDescription>
-                This board only has <strong>Backlog</strong> and <strong>Done</strong>.
-                Add a stage between them before starting backlog tasks.
+                {msg("board.thisBoardOnlyHas")} <strong>{msg("board.backlog")}</strong> {msg("board.and")} <strong>{msg("common.done")}</strong>.
+                {msg("shared.stageHint")}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -580,7 +584,7 @@ export function BoardPage() {
                 variant="outline"
                 onClick={() => setIsCreateStagePromptOpen(false)}
               >
-                Cancel
+                {msg("common.cancel")}
               </Button>
               <Button
                 type="button"
@@ -589,7 +593,7 @@ export function BoardPage() {
                   openBoardEditor(true);
                 }}
               >
-                Create Stage
+                {msg("board.createStage")}
               </Button>
             </DialogFooter>
           </DialogContent>

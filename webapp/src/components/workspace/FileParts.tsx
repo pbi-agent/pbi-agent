@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { getWorkspaceFileIcon, getWorkspaceFolderIcon } from "../../lib/workspaceFileIcons";
 import type { GitFileStatus } from "../../types";
@@ -25,6 +26,7 @@ export function FolderIcon({ path, open }: { path: string; open: boolean }) {
 }
 
 export function GitStatus({ status, className }: { status: GitFileStatus; className?: string }) {
+  useTranslation("ui");
   const { label, className: tone } = STATUS_INFO[status];
   return (
     <span
@@ -53,11 +55,12 @@ export function LineCounts({ added, removed, className }: {
   removed: number | null | undefined;
   className?: string;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (!added && !removed) return null;
   return (
     <span className={cn("inline-flex shrink-0 gap-1.5 text-xs tabular-nums", className)}>
-      {added ? <span className="text-(--diff-added)"><span className="sr-only">Added </span>+{added}</span> : null}
-      {removed ? <span className="text-(--diff-removed)"><span className="sr-only">Removed </span>−{removed}</span> : null}
+      {added ? <span className="text-(--diff-added)"><span className="sr-only">{msg("common.added")} </span>+{added}</span> : null}
+      {removed ? <span className="text-(--diff-removed)"><span className="sr-only">{msg("common.removed")} </span>−{removed}</span> : null}
     </span>
   );
 }

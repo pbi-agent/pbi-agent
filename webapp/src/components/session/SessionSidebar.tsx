@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { locale } from "@/i18n/format";
+import { msg } from "@/i18n";
 import { folderName } from "@/lib/folderName";
 import { type FormEvent, type MouseEvent, useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -48,8 +51,8 @@ function useDateAliases() {
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   return new Map([
-    [today.toLocaleDateString(), "Today"],
-    [yesterday.toLocaleDateString(), "Yesterday"],
+    [today.toLocaleDateString(locale()), msg("common.today")],
+    [yesterday.toLocaleDateString(locale()), msg("common.yesterday")],
   ]);
 }
 
@@ -87,7 +90,7 @@ function groupSessions(sessions: SessionRecord[], groupBy: "workspace" | "date")
     }
     const label = groupBy === "workspace"
       ? session.directory
-      : new Date(session.updated_at).toLocaleDateString();
+      : new Date(session.updated_at).toLocaleDateString(locale());
     const group = groups.get(label);
     if (group) group.push(session);
     else groups.set(label, [session]);
@@ -100,10 +103,11 @@ function PinMenuItem({ session, onTogglePin }: {
   session: SessionRecord;
   onTogglePin: (session: SessionRecord) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <DropdownMenuItem onSelect={() => onTogglePin(session)}>
       {session.pinned ? <PinOffIcon /> : <PinIcon />}
-      {session.pinned ? "Unpin session" : "Pin session"}
+      {session.pinned ? msg("session.unpinSession") : msg("session.pinSession")}
     </DropdownMenuItem>
   );
 }
@@ -145,6 +149,7 @@ export function SessionSidebar({
   searchQuery = "",
   onSearchQueryChange,
 }: SessionSidebarProps) {
+  const { t: msg } = useTranslation("ui");
   const [groupBy, setGroupBy] = useState<"workspace" | "date">(() =>
     localStorage.getItem("session-grouping") === "workspace" ? "workspace" : "date",
   );
@@ -160,7 +165,7 @@ export function SessionSidebar({
   const beginEdit = (session: SessionRecord) => {
     setOpenMenuSessionId(null);
     setEditingSessionId(session.session_id);
-    setDraftTitle(session.title || "Untitled session");
+    setDraftTitle(session.title ?? "");
     setEditError(null);
   };
 
@@ -182,7 +187,7 @@ export function SessionSidebar({
       setEditingSessionId(null);
       setDraftTitle("");
     } catch (error) {
-      setEditError(error instanceof Error ? error.message : "Unable to update session title.");
+      setEditError(error instanceof Error ? error.message : msg("session.unableToUpdateSessionTitle"));
     } finally {
       setSavingSessionId(null);
     }
@@ -211,11 +216,12 @@ export function SessionSidebar({
             }}
           >
             <label className="sr-only" htmlFor={`session-title-${session.session_id}`}>
-              Session title
+              {msg("session.sessionTitle")}
             </label>
             <Input
               id={`session-title-${session.session_id}`}
               value={draftTitle}
+              placeholder={msg("session.untitledSession")}
               onChange={(event) => setDraftTitle(event.target.value)}
               autoFocus
               aria-invalid={Boolean(editError)}
@@ -225,7 +231,7 @@ export function SessionSidebar({
             ) : null}
             <div className="flex items-center gap-2">
               <Button type="submit" size="sm" disabled={saveDisabled}>
-                {isSaving ? "Saving…" : "Save"}
+                {isSaving ? msg("common.saving") : msg("session.save")}
               </Button>
               <Button
                 type="button"
@@ -234,7 +240,7 @@ export function SessionSidebar({
                 disabled={isSaving}
                 onClick={cancelEdit}
               >
-                Cancel
+                {msg("common.cancel")}
               </Button>
             </div>
           </form>
@@ -257,23 +263,23 @@ export function SessionSidebar({
                   transitionKey={session.title ? session.session_id : undefined}
                   className="block flex-1 text-sm font-medium text-foreground group-hover/session:pr-7 group-data-active/session:text-primary group-data-menu-open/session:pr-7"
                 >
-                  {session.title || "Untitled session"}
+                  {session.title || msg("session.untitledSession")}
                 </TruncatedText>
                 {session.worktree_path ? (
-                  <WorktreeIcon role="img" aria-label="Works in its own worktree" className="size-3.5 shrink-0 text-muted-foreground group-hover/session:hidden group-data-menu-open/session:hidden" />
+                  <WorktreeIcon role="img" aria-label={msg("session.worksInItsOwnWorktree")} className="size-3.5 shrink-0 text-muted-foreground group-hover/session:hidden group-data-menu-open/session:hidden" />
                 ) : null}
                 {isProcessing ? (
                   <span
                     className={cn(SESSION_MARKER_CLASSES, "text-primary")}
                     role="status"
-                    aria-label="Session processing"
+                    aria-label={msg("session.sessionProcessing")}
                   >
                     <LoadingSpinner size="sm" />
                   </span>
                 ) : unread.has(session.session_id) ? (
                   <span
                     role="img"
-                    aria-label="Unread session completion"
+                    aria-label={msg("session.unreadSessionCompletion")}
                     className={cn(SESSION_MARKER_CLASSES, "size-2 rounded-full bg-chart-1")}
                   />
                 ) : null}
@@ -291,7 +297,7 @@ export function SessionSidebar({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={`Open actions for ${session.title || "Untitled session"}`}
+                  aria-label={msg("common.openActionsFor", { value0: session.title || msg("session.untitledSession") })}
                   onClick={(event) => event.stopPropagation()}
                 >
                   <MoreHorizontalIcon />
@@ -304,7 +310,7 @@ export function SessionSidebar({
                     onClick={() => beginEdit(session)}
                   >
                     <PencilIcon />
-                    Edit title
+                    {msg("session.editTitle")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
@@ -314,7 +320,7 @@ export function SessionSidebar({
                     }}
                   >
                     <Trash2Icon />
-                    Delete
+                    {msg("common.delete")}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
@@ -327,19 +333,19 @@ export function SessionSidebar({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 px-3 pt-3" aria-label="Session list">
+    <div className="flex h-full min-h-0 flex-col gap-2 px-3 pt-3" aria-label={msg("session.sessionList")}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Sessions</h2>
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
-                <Button className="ml-auto" variant="ghost" size="icon-xs" aria-label="Group sessions">
+                <Button className="ml-auto" variant="ghost" size="icon-xs" aria-label={msg("session.groupSessions")}>
                   <ListFilterIcon />
                 </Button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Group sessions</TooltipContent>
+            <TooltipContent side="bottom">{msg("session.groupSessions")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup value={groupBy} onValueChange={(value) => {
@@ -348,7 +354,7 @@ export function SessionSidebar({
               localStorage.setItem("session-grouping", value);
             }}>
               <DropdownMenuRadioItem value="date">Date</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="workspace">Workspace</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="workspace">{msg("common.workspace")}</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -362,11 +368,11 @@ export function SessionSidebar({
               aria-keyshortcuts={NEW_SESSION_SHORTCUT}
             >
               <PlusIcon data-icon="inline-start" />
-              New
+              {msg("common.new")}
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
-            <span>New session</span>
+            <span>{msg("session.newSession")}</span>
             <Kbd>{NEW_SESSION_SHORTCUT}</Kbd>
           </TooltipContent>
         </Tooltip>
@@ -375,9 +381,9 @@ export function SessionSidebar({
       <SidebarSearchField
         value={searchQuery}
         onChange={(nextQuery) => onSearchQueryChange?.(nextQuery)}
-        placeholder="Search sessions"
-        ariaLabel="Search sessions"
-        clearLabel="Clear session search"
+        placeholder={msg("session.searchSessions")}
+        ariaLabel={msg("session.searchSessions")}
+        clearLabel={msg("session.clearSessionSearch")}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto pt-1 pb-3">
@@ -389,11 +395,11 @@ export function SessionSidebar({
           </>
         ) : sessions.length === 0 ? (
           <EmptyState
-            title={searchQuery.trim() ? "No matching sessions" : "No sessions"}
+            title={searchQuery.trim() ? msg("session.noMatchingSessions") : msg("session.noSessions")}
             description={
               searchQuery.trim()
-                ? "Try a different search term"
-                : "Start a new session to begin"
+                ? msg("session.tryADifferentSearchTerm")
+                : msg("session.startANewSessionToBegin")
             }
           />
         ) : (
@@ -407,7 +413,7 @@ export function SessionSidebar({
                     className="group flex w-full items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="truncate">
-                      {label === null ? "Pinned" : groupBy === "workspace" ? folderName(label) : dateAliases.get(label) ?? label}
+                      {label === null ? msg("session.pinned") : groupBy === "workspace" ? folderName(label) : dateAliases.get(label) ?? label}
                     </span>
                     <ChevronRightIcon className="size-3 shrink-0 group-aria-expanded:rotate-90" />
                   </button>
@@ -421,7 +427,7 @@ export function SessionSidebar({
         )}
         {onRetry || onLoadMore || loadingMore ? (
           <Button variant="ghost" size="sm" disabled={loadingMore} onClick={onRetry ?? onLoadMore}>
-            {onRetry ? "Retry loading sessions" : loadingMore ? "Loading…" : "Load more"}
+            {onRetry ? msg("session.retryLoadingSessions") : loadingMore ? msg("common.loading") : msg("session.loadMore")}
           </Button>
         ) : null}
       </div>

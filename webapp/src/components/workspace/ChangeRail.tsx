@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { CSSProperties } from "react";
 import type { Stop } from "./useStops";
 
@@ -7,9 +8,10 @@ export function ChangeRail({ stops, current, onJump }: {
   current: number;
   onJump: (index: number) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (!stops.length) return null;
   return (
-    <div data-slot="change-rail" role="group" aria-label="Changes in this file">
+    <div data-slot="change-rail" role="group" aria-label={msg("workspace.changesInThisFile")}>
       {stops.map(({ top, size, tone, label }, index) => (
         <button
           key={index}

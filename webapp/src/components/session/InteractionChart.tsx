@@ -1,3 +1,5 @@
+import { locale } from "@/i18n/format";
+import { useTranslation } from "react-i18next";
 import { ChartColumnIcon, TableIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -46,7 +48,7 @@ function Donut({ points }: { points: Point[] }) {
   const total = points.reduce((sum, point) => sum + point.value, 0);
   const shares = points.map((point) => 100 * point.value / total);
   const starts = shares.map((_, index) => shares.slice(0, index).reduce((sum, share) => sum + share, 0));
-  const share = (index: number) => `${Number(shares[index].toFixed(1))}%`;
+  const share = (index: number) => `${shares[index].toLocaleString(locale(), { maximumFractionDigits: 1 })}%`;
   const hover = (index: number) => ({
     onPointerEnter: () => setHovered(index),
     onPointerLeave: () => setHovered(-1),
@@ -284,8 +286,9 @@ function Cartesian({ series, line }: { series: Series[]; line: boolean }) {
 }
 
 export function InteractionChart({ field }: { field: FormField }) {
+  const { t: msg } = useTranslation("ui");
   const [table, setTable] = useState(false);
-  const series = (field.options ?? ["Value"]).map((name, column): Series => ({
+  const series = (field.options ?? [msg("session.value")]).map((name, column): Series => ({
     name,
     color: SERIES_COLORS[column],
     points: (field.rows ?? []).map(row => ({ label: row[0], raw: row[column + 1], value: Number(row[column + 1]) })),
@@ -293,13 +296,13 @@ export function InteractionChart({ field }: { field: FormField }) {
   const { points } = series[0];
   if (!points.length) return null;
   return (
-    <figure className="flex min-w-0 flex-col gap-2" aria-label={`${field.label} ${field.kind} chart`}>
+    <figure className="flex min-w-0 flex-col gap-2" aria-label={msg("session.chart", { value0: field.label, value1: field.kind })}>
       <VisualHeader as="figcaption" label={field.label}>
-        <VisualAction icon={table ? ChartColumnIcon : TableIcon} label={table ? "Show chart" : "Show data"} onClick={() => setTable(!table)} />
+        <VisualAction icon={table ? ChartColumnIcon : TableIcon} label={table ? msg("session.showChart") : msg("session.showData")} onClick={() => setTable(!table)} />
       </VisualHeader>
       {table ? (
         <Table aria-label={field.label}>
-          <TableHeader><TableRow><TableHead>Label</TableHead>{series.map(s => (
+          <TableHeader><TableRow><TableHead>{msg("session.label")}</TableHead>{series.map(s => (
             <TableHead key={s.name}><div className="text-right">{s.name}</div></TableHead>
           ))}</TableRow></TableHeader>
           <TableBody>{points.map(({ label }, i) => (

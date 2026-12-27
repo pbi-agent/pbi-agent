@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -326,7 +327,14 @@ describe("Committing", () => {
     // Files that were left out do not hide it.
     expect(await screen.findByRole("link", { name })).toHaveAttribute("href", "https://github.com/team/app/new");
     rerenderFiles([]);
-    expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name });
+    try {
+      await act(async () => { await i18n.changeLanguage("fr"); });
+      expect(link).toHaveAccessibleName(count === 1 ? "Voir le commit" : count ? "Voir 3 commits" : "Voir la branche");
+      expect(link).toHaveAttribute("href", "https://github.com/team/app/new");
+    } finally {
+      await act(async () => { await i18n.changeLanguage("en"); });
+    }
   });
 
   it("leads to the branch and to a commit on the server", async () => {

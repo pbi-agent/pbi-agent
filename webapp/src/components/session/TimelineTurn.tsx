@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon } from "lucide-react";
 import { Fragment, memo, useContext, useId, useMemo, useState } from "react";
@@ -22,13 +24,13 @@ import { evidenceByAnswer } from "./turnEvidence";
 import { useLiveNowMs, useLiveTurnElapsedSeconds, useVisibleWorkRunPhase, type WorkRunPhase } from "./useTimelineTiming";
 
 const PHASE_LABELS: Record<WorkRunPhase, string> = {
-  starting: "Starting",
-  model_wait: "Thinking",
-  active: "Working",
-  tool_execution: "Working",
-  finalizing: "Finishing",
-  retry_wait: "Retrying",
-  interrupting: "Stopping",
+  get starting() { return msg("session.starting"); },
+  get model_wait() { return msg("common.thinking"); },
+  get active() { return msg("common.working"); },
+  get tool_execution() { return msg("common.working"); },
+  get finalizing() { return msg("session.finishing"); },
+  get retry_wait() { return msg("session.retrying"); },
+  get interrupting() { return msg("session.stopping"); },
 };
 
 type ReportedUsage = { elapsedSeconds: number | null | undefined; costUsd: number | null | undefined };
@@ -66,7 +68,7 @@ function phaseLabel({ units }: TimelineTurn, phase: WorkRunPhase | null): string
   if (!phase) return "";
   const last = units.at(-1);
   const answering = last?.kind === "message" && last.item.role === "assistant";
-  return answering && phase === "model_wait" ? "Answering" : PHASE_LABELS[phase];
+  return answering && phase === "model_wait" ? msg("session.answering") : PHASE_LABELS[phase];
 }
 
 function useActivity(turn: TimelineTurn, currentPhase: WorkRunPhase | null): Activity {
@@ -124,6 +126,7 @@ function ActivityLine({ turn, phase, summary, failed, folded, stepsId, onToggle 
   /** Left out when the turn had no steps to show. */
   onToggle?: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const activity = useActivity(turn, phase);
   const { live, label } = activity;
   const liveSeconds = useTurnSeconds(turn, live, summary.durationSeconds);
@@ -154,7 +157,7 @@ function ActivityLine({ turn, phase, summary, failed, folded, stepsId, onToggle 
           className={cn(ACTIVITY_LINE_CLASS, "cursor-pointer rounded-md transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}
           aria-expanded={!folded}
           aria-controls={stepsId}
-          aria-label={`${live ? label : "Steps"} ${text}`.trim()}
+          aria-label={`${live ? label : msg("session.stepsHeading")} ${text}`.trim()}
           data-work-run-header
           onClick={onToggle}
         >
@@ -162,7 +165,7 @@ function ActivityLine({ turn, phase, summary, failed, folded, stepsId, onToggle 
           <ChevronRightIcon aria-hidden="true" className="ml-1.5 size-3 shrink-0 opacity-50 transition group-hover/activity:opacity-100 group-aria-expanded/activity:rotate-90" />
         </button>
       ) : (
-        <div className={ACTIVITY_LINE_CLASS} role="note" aria-label={`${live ? label : "Turn took"} ${text}`.trim()} data-work-run-header>
+        <div className={ACTIVITY_LINE_CLASS} role="note" aria-label={`${live ? label : msg("session.turnTook")} ${text}`.trim()} data-work-run-header>
           {content}
         </div>
       )}
@@ -194,7 +197,8 @@ export const TimelineTurnView = memo(function TimelineTurnView({ turn, phase, se
   const answer = answerIndex(turn);
   const [folded, toggleFold] = useFold(settled, live);
   const steps = turn.units.flatMap((_, index) => isStep(turn, index, answer) ? [index] : []);
-  const summary = useMemo(() => summarizeTurn(turn, showSubAgentCards, reported), [turn, showSubAgentCards, reported]);
+  const { t: translate } = useTranslation("ui");
+  const summary = useMemo(() => summarizeTurn(turn, showSubAgentCards, reported, translate), [turn, showSubAgentCards, reported, translate]);
   const evidence = useMemo(() => evidenceByAnswer(turnItems(turn)), [turn]);
   const lastUnit = turn.units.at(-1);
   const failed = lastUnit?.kind === "message" && lastUnit.item.role === "error";

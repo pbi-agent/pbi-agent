@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import {
   ChevronRightIcon, FoldVerticalIcon, SquareArrowOutUpRightIcon, SquareCheckIcon, SquareIcon, Undo2Icon, UnfoldVerticalIcon,
 } from "lucide-react";
@@ -47,6 +49,7 @@ function Note({ children }: { children: ReactNode }) {
 }
 
 function SectionBody({ file, workspaceKey, version, commit, split, lens }: Pick<SectionProps, "file" | "workspaceKey" | "version" | "commit" | "split"> & { lens: CodeLens }) {
+  const { t: msg } = useTranslation("ui");
   const [ref, near] = useNearViewport();
   const media = workspaceMediaKind(file.path);
   const content = useWorkspaceFile({
@@ -54,7 +57,7 @@ function SectionBody({ file, workspaceKey, version, commit, split, lens }: Pick<
   });
   const lines = Math.min(MAX_GUESS, changeSize(file) ? changeSize(file) + 6 : GUESSED_LINES);
   if (media && !content.diff) {
-    if (commit !== null) return <Note>Images are only shown as they are now.</Note>;
+    if (commit !== null) return <Note>{msg("workspace.imagesAreOnlyShownAsTheyAre")}</Note>;
     return <div data-slot="change-note" className="flex h-72 flex-col p-3"><WorkspaceMediaPreview path={file.path} kind={media} /></div>;
   }
   if (!near || content.pending) {
@@ -65,13 +68,13 @@ function SectionBody({ file, workspaceKey, version, commit, split, lens }: Pick<
         data-slot="change-placeholder"
         data-stop=""
         data-change="edited"
-        aria-label={`Loading ${file.path}`}
+        aria-label={msg("workspace.loading", { value0: file.path })}
         style={{ "--lines": lines } as CSSProperties}
       />
     );
   }
   if (!content.diff || !content.changed) {
-    const note = file.status === "R" ? "Renamed without changes." : content.error ?? "No lines changed.";
+    const note = file.status === "R" ? msg("workspace.renamedWithoutChanges") : content.error ?? msg("workspace.noLinesChanged");
     return <Note>{note}</Note>;
   }
   return (
@@ -89,36 +92,38 @@ type TitleProps = Pick<
 
 /** What can be done with one file, next to its name. */
 function FileActions({ file, commit, onShowFile, onDiscard }: Pick<TitleProps, "file" | "commit" | "onShowFile" | "onDiscard">) {
+  const { t: msg } = useTranslation("ui");
   const { name } = splitPath(file.path);
   return (
     <span className="mr-auto flex shrink-0 items-center opacity-0 transition-opacity group-hover/title:opacity-100 focus-within:opacity-100">
-      <CopyShortcut text={file.path} ariaLabel={`Copy path of ${name}`} size="icon-xs" variant="ghost" />
+      <CopyShortcut text={file.path} ariaLabel={msg("workspace.copyPathOf", { value0: name })} size="icon-xs" variant="ghost" />
       {file.status === "D" ? null : (
-        <PanelAction icon={SquareArrowOutUpRightIcon} label={`Open ${name} in Files`} hint="Open in Files" side="bottom" onClick={() => onShowFile(file.path)} />
+        <PanelAction icon={SquareArrowOutUpRightIcon} label={msg("workspace.openInFiles", { value0: name })} hint={msg("workspace.openInFilesAction")} side="bottom" onClick={() => onShowFile(file.path)} />
       )}
       {commit === null ? (
-        <PanelAction icon={Undo2Icon} label={`Discard the changes in ${name}`} hint="Discard. Z brings it back." side="bottom" onClick={() => onDiscard(file)} />
+        <PanelAction icon={Undo2Icon} label={msg("workspace.discardTheChangesIn", { value0: name })} hint={msg("workspace.discardZBringsItBack")} side="bottom" onClick={() => onDiscard(file)} />
       ) : null}
     </span>
   );
 }
 
 const CAUTION = {
-  secret: "This file may hold passwords or keys.",
-  large: "This file is very large.",
+  get secret() { return msg("workspace.thisFileMayHoldPasswordsOrKeys"); },
+  get large() { return msg("workspace.thisFileIsVeryLarge"); },
 } as const;
 
 /** Says that a file stays out of the commit, and takes it back in. */
 function LeftOut({ file, onOutChange }: Pick<TitleProps, "file" | "onOutChange">) {
+  const { t: msg } = useTranslation("ui");
   return (
     <PanelAction
-      label={`Commit ${splitPath(file.path).name} too`}
-      hint={`${file.caution ? `${CAUTION[file.caution]} ` : ""}Click to commit it too.`}
+      label={msg("workspace.commitToo", { value0: splitPath(file.path).name })}
+      hint={msg("workspace.clickToCommitItToo", { value0: file.caution ? `${CAUTION[file.caution]} ` : "" })}
       shortcut="X"
       side="bottom"
       onClick={() => onOutChange(file, false)}
     >
-      <span className="text-(--color-warning)">Left out</span>
+      <span className="text-(--color-warning)">{msg("workspace.leftOut")}</span>
     </PanelAction>
   );
 }
@@ -126,6 +131,7 @@ function LeftOut({ file, onOutChange }: Pick<TitleProps, "file" | "onOutChange">
 function SectionTitle({
   file, commit, out, open, viewed, current, lens, onToggleLens, onOpenChange, onViewedChange, onShowFile, onOutChange, onDiscard,
 }: TitleProps) {
+  const { t: msg } = useTranslation("ui");
   const { folder, name } = splitPath(file.path);
   const text = file.status !== "D" && workspaceMediaKind(file.path) === null;
   const whole = lens === "full";
@@ -141,7 +147,7 @@ function SectionTitle({
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`${open ? "Fold" : "Unfold"} ${file.path}`}
+        aria-label={`${open ? msg("workspace.fold") : msg("workspace.unfold")} ${file.path}`}
         className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md py-1 pr-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         onClick={() => onOpenChange(file, !open)}
       >
@@ -160,8 +166,8 @@ function SectionTitle({
       {open && text ? (
         <PanelAction
           icon={whole ? FoldVerticalIcon : UnfoldVerticalIcon}
-          label={whole ? `Show only the changes in ${name}` : `Show all of ${name}`}
-          hint={whole ? "Show only the changes" : "Show the whole file"}
+          label={whole ? msg("workspace.showOnlyTheChangesIn", { value0: name }) : msg("workspace.showAllOf", { value0: name })}
+          hint={whole ? msg("workspace.showOnlyTheChanges") : msg("workspace.showTheWholeFile")}
           shortcut="D"
           side="bottom"
           data-lens-toggle=""
@@ -172,15 +178,15 @@ function SectionTitle({
       {commit === null ? (
         <PanelAction
           icon={viewed ? SquareCheckIcon : SquareIcon}
-          label={viewed ? `Mark ${name} as not viewed` : `Mark ${name} as viewed`}
-          hint={viewed ? "Viewed. Opens again once the file changes." : "Mark as viewed"}
+          label={viewed ? msg("workspace.markAsNotViewed", { value0: name }) : msg("workspace.markAsViewed", { value0: name })}
+          hint={viewed ? msg("workspace.viewedOpensAgainOnceTheFileChanges") : msg("workspace.markViewedAction")}
           shortcut="V"
           side="bottom"
           aria-pressed={viewed}
           disabled={file.version === ""}
           onClick={() => onViewedChange(file, !viewed)}
         >
-          <span className="hidden @lg/panel:inline">Viewed</span>
+          <span className="hidden @lg/panel:inline">{msg("workspace.viewed")}</span>
         </PanelAction>
       ) : null}
     </header>

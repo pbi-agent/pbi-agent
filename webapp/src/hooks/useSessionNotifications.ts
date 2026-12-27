@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useEffect, useRef } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import { shouldNotifyForWindowState, triggerDesktopAndSoundNotification, type AppNotificationRequest } from "../lib/notificationEffects";
@@ -75,8 +76,8 @@ export function useSessionNotifications(workspaceKey?: string) {
   function prompt(id: string | null, liveId: string, promptId: string) {
     const approval = promptId.startsWith("permission-");
     notify(id, {
-      title: approval ? "pbi-agent needs approval" : "pbi-agent needs input",
-      body: approval ? "Review the access request in your session." : "The assistant is waiting for your response.",
+      title: approval ? msg("other.pbiAgentNeedsApproval") : msg("other.pbiAgentNeedsInput"),
+      body: approval ? msg("other.reviewTheAccessRequestInYourSession") : msg("other.theAssistantIsWaitingForYourResponse"),
       tag: `ask-user:${liveId}:${promptId}`,
       destination: id ? `/sessions/${encodeURIComponent(id)}` : "/sessions",
     });
@@ -88,8 +89,8 @@ export function useSessionNotifications(workspaceKey?: string) {
       prompt(id, liveId, payload.prompt_id);
     } else if (payload.activity === "completed" && !payload.terminated) {
       notify(id, {
-        title: "pbi-agent session finished",
-        body: "A session finished.",
+        title: msg("other.pbiAgentSessionFinished"),
+        body: msg("other.aSessionFinished"),
         tag: `session-finished:${liveId}`,
         destination: id ? `/sessions/${encodeURIComponent(id)}` : "/sessions",
       }, `finished:${liveId}:${seq}`);

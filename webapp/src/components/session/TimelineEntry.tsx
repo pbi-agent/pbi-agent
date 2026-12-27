@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { isCompactionSummaryMessage } from "./timelineUnits";
 import { createContext, memo, useContext, useId, useState, type JSX, type MouseEvent, type ReactNode } from "react";
 import { ChevronRightIcon, ReplyIcon, SplitIcon } from "lucide-react";
@@ -28,6 +29,7 @@ import { OpenWorkspaceFileLinkContext, WorkspaceRootContext, workspaceFileTarget
 const emptyFiles = new Set<string>();
 
 function AssistantImage({ src, alt, title }: { src?: string; alt?: string; title?: string }) {
+  const { t: msg } = useTranslation("ui");
   const [failedSrc, setFailedSrc] = useState<string>();
   const folder = useContext(WorkspaceRootContext);
   const target = src && !src.startsWith("/")
@@ -37,7 +39,7 @@ function AssistantImage({ src, alt, title }: { src?: string; alt?: string; title
     return <img src={src} alt={alt} title={title} />;
   }
   const url = workspaceMediaUrl(folder, target.path);
-  if (failedSrc === url) return <span>Image unavailable: {alt || target.path}</span>;
+  if (failedSrc === url) return <span>{msg("session.imageUnavailable")} {alt || target.path}</span>;
   return (
     <img src={url} alt={alt} title={title} className="h-auto max-w-full" onError={() => setFailedSrc(url)} />
   );
@@ -163,6 +165,7 @@ function UserMessageContent({
   skillNames: Set<string>;
   collapsible: boolean;
 }): JSX.Element {
+  const { t: msg } = useTranslation("ui");
   const { imageAttachments, files } = splitAttachments(images, fileAttachments);
   const parsedPaste = parsePasteMessage(content);
   const parsedReply = parseReplyMessage(parsedPaste.text);
@@ -191,7 +194,7 @@ function UserMessageContent({
               <TooltipTrigger asChild>
                 <a
                   className="flex min-w-0 cursor-zoom-in flex-col gap-2 rounded-md border border-primary/30 bg-background p-2 text-inherit"
-                  aria-label={`Preview ${attachment.name}`}
+                  aria-label={msg("common.preview", { value0: attachment.name })}
                   onClick={(event) => {
                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     event.preventDefault();
@@ -253,10 +256,10 @@ function UserMessageContent({
             size="xs"
             aria-controls={textId}
             aria-expanded={expanded}
-            aria-label={expanded ? "Collapse user input" : "Show full user input"}
+            aria-label={expanded ? msg("session.collapseUserInput") : msg("session.showFullUserInput")}
             onClick={() => setExpanded((current) => !current)}
           >
-            {expanded ? "Collapse input" : "Show full input"}
+            {expanded ? msg("session.collapseInput") : msg("session.showFullInput")}
           </Button>
         </div>
       ) : null}
@@ -273,6 +276,7 @@ function TurnActions({ item, entryRole, onForkMessage }: {
   entryRole: RoleClass;
   onForkMessage?: (messageId: string) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const actions = useContext(SessionActionsContext);
   const canCopyTurn = item.role === "user" || item.role === "assistant";
   const canFork =
@@ -285,7 +289,7 @@ function TurnActions({ item, entryRole, onForkMessage }: {
       text={item.content}
       variant="ghost"
       size="icon-xs"
-      ariaLabel="Copy turn"
+      ariaLabel={msg("session.copyTurn")}
     />
   ) : null;
   const forkAction = canFork ? (
@@ -295,13 +299,13 @@ function TurnActions({ item, entryRole, onForkMessage }: {
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label="Fork conversation"
+          aria-label={msg("session.forkConversation")}
           onClick={() => onForkMessage(item.messageId!)}
         >
           <SplitIcon className="rotate-180" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>Fork conversation</TooltipContent>
+      <TooltipContent>{msg("session.forkConversation")}</TooltipContent>
     </Tooltip>
   ) : null;
   return turnCopyAction || forkAction ? (
@@ -320,13 +324,13 @@ function TurnActions({ item, entryRole, onForkMessage }: {
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="Reply to turn"
+              aria-label={msg("session.replyToTurn")}
               onClick={event => actions.reply(item.content, event.currentTarget)}
             >
               <ReplyIcon />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Reply to turn</TooltipContent>
+          <TooltipContent>{msg("session.replyToTurn")}</TooltipContent>
         </Tooltip>
       ) : null}
       {forkAction}
@@ -370,6 +374,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
   subAgentBanner: ReactNode;
   onForkMessage?: (messageId: string) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const openWorkspaceFileLink = useContext(OpenWorkspaceFileLinkContext);
   const handleAssistantContentClick = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0
@@ -387,7 +392,7 @@ function MessageEntry({ item, skillNames, streaming, evidence, subAgentBanner, o
         data-timeline-item-id={item.itemId}
       >
         <Separator />
-        <span className="text-xs text-muted-foreground" data-compaction-label>compacted context</span>
+        <span className="text-xs text-muted-foreground" data-compaction-label>{msg("session.compactedContext")}</span>
       </div>
     );
   }

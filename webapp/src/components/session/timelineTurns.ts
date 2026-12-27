@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import type { TimelineItem, TimelineMessageItem } from "../../types";
 import { messageKey, parseBackgroundResult, renderUnitKey, type RenderUnit, type TurnSummary } from "./timelineUnits";
 import { workRunCountItems } from "./timelineWork";
@@ -192,6 +193,7 @@ export function summarizeTurn(
   turn: TimelineTurn,
   showSubAgentCards: boolean,
   reported?: { elapsedSeconds: number | null | undefined; costUsd: number | null | undefined },
+  translate = msg,
 ): TurnSummary {
   const work = turn.units.flatMap((unit) => unit.kind === "work_run" ? unit.items : []);
   const answer = answerIndex(turn);
@@ -199,7 +201,7 @@ export function summarizeTurn(
   const usage = latestTurnUsage(turn);
   return {
     items: [
-      ...workRunCountItems(work, showSubAgentCards),
+      ...workRunCountItems(work, showSubAgentCards, translate),
       { key: "note", count: notes, singular: "note", plural: "notes" },
     ],
     durationSeconds: measuredTurnSeconds(turn) ?? finite(usage?.elapsedSeconds) ?? finite(reported?.elapsedSeconds),

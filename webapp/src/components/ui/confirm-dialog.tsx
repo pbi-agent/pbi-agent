@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import * as React from "react";
 import { Trash2Icon } from "lucide-react";
 
@@ -37,7 +38,7 @@ export function ConfirmDialog({
   icon,
   tone = "destructive",
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel = msg("common.cancel"),
   onConfirm,
   isPending = false,
   pendingLabel,

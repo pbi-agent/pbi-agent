@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import type { FormField, InteractionForm } from "../../api-types.generated";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion";
@@ -14,6 +15,7 @@ export function InteractionLayout({ form, children, ref }: {
   children: (field: FormField) => ReactNode;
   ref?: Ref<LayoutHandle>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const groups = new Map<string, FormField[]>();
   for (const field of form.fields) {
     const name = field.group ?? "";
@@ -66,7 +68,7 @@ export function InteractionLayout({ form, children, ref }: {
     return (
       <Tabs value={tab} onValueChange={setTab}>
         <div className="overflow-x-auto">
-          <TabsList aria-label={form.title || "Visual sections"}>
+          <TabsList aria-label={form.title || msg("session.visualSections")}>
             {entries.map(([name]) => <TabsTrigger key={name} value={name}>{name}</TabsTrigger>)}
           </TabsList>
         </div>

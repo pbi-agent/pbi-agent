@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { WorkspaceHidden } from "../../hooks/workspaceHidden";
 import {
   useContext,
@@ -72,7 +74,6 @@ interface ComposerActionButtonsProps {
   toggleDictation: () => void;
 }
 
-export const composerShortcutLabel = "Ctrl+Shift+E or Ctrl+Shift+Space";
 const composerShortcutKeys = "Control+Shift+E Control+Shift+Space";
 
 function isComposerActionShortcut(
@@ -159,7 +160,7 @@ export function useComposerActions({
       setPromptEnhancementError(
         error instanceof Error
           ? error.message
-          : "Unable to enhance the prompt.",
+          : msg("session.unableToEnhanceThePrompt"),
       );
     } finally {
       promptEnhancementPendingRef.current = false;
@@ -268,21 +269,22 @@ export function ComposerActionButtons({
   dictationUnavailableReason,
   toggleDictation,
 }: ComposerActionButtonsProps) {
+  const { t: msg } = useTranslation("ui");
   const dictationButtonLabel =
     dictationState === "recording"
-      ? "Stop dictation recording"
+      ? msg("session.stopDictationRecording")
       : dictationState === "transcribing"
-        ? "Transcribing dictation"
-        : "Start dictation";
+        ? msg("session.transcribingDictation")
+        : msg("session.startDictation");
   const dictationTooltip =
     dictationState === "recording"
-      ? `Recording dictation… ${composerShortcutLabel} to stop.`
+      ? msg("session.recordingDictationToStop", { value0: msg("session.composerShortcut") })
       : dictationState === "transcribing"
-        ? "Transcribing dictation…"
+        ? msg("session.dictationProgress")
         : controller.canStartDictation
-          ? `Dictate a message (${composerShortcutLabel})`
+          ? msg("session.dictateAMessage", { value0: msg("session.composerShortcut") })
           : dictationUnavailableReason ??
-            "Choose a speech-to-text provider in Settings to use dictation.";
+            msg("session.chooseASpeechToTextProviderIn");
   const dictationButtonDisabled =
     dictationState === "transcribing" ||
     (dictationState === "idle" && !controller.canStartDictation);
@@ -295,7 +297,7 @@ export function ComposerActionButtons({
               <span data-input-tooltip-trigger="" className="inline-flex shrink-0">
                 <InputGroupButton
                   type="button"
-                  aria-label="Interrupt current run"
+                  aria-label={msg("session.interruptCurrentRun")}
                   variant="destructive"
                   round
                   disabled={isInterrupting}
@@ -311,7 +313,7 @@ export function ComposerActionButtons({
               </span>
             </TooltipTrigger>
             <TooltipContent side="top">
-              {isInterrupting ? "Interrupting current run…" : "Stop the current run"}
+              {isInterrupting ? msg("session.interruptingCurrentRun") : msg("session.stopTheCurrentRun")}
             </TooltipContent>
           </Tooltip>
         ) : controller.showDictationAction ? (
@@ -353,8 +355,8 @@ export function ComposerActionButtons({
                       type="button"
                       aria-label={
                         controller.promptEnhancementPending
-                          ? "Enhancing prompt"
-                          : "Enhance prompt"
+                          ? msg("session.enhancingPrompt")
+                          : msg("session.enhancePrompt")
                       }
                       aria-keyshortcuts={composerShortcutKeys}
                       variant="secondary"
@@ -378,8 +380,8 @@ export function ComposerActionButtons({
                 </TooltipTrigger>
                 <TooltipContent side="top">
                   {controller.promptEnhancementPending
-                    ? "Enhancing prompt…"
-                    : `Enhance prompt (${composerShortcutLabel})`}
+                    ? msg("session.enhancementProgress")
+                    : msg("session.enhancePromptShortcut", { value0: msg("session.composerShortcut") })}
                 </TooltipContent>
               </Tooltip>
             ) : null}
@@ -388,7 +390,7 @@ export function ComposerActionButtons({
                 <span data-input-tooltip-trigger="" className="inline-flex shrink-0">
                   <InputGroupButton
                     type="submit"
-                    aria-label={isShellMode ? "Run command" : "Send message"}
+                    aria-label={isShellMode ? msg("session.runCommand") : msg("session.sendMessage")}
                     variant="default"
                     round
                     disabled={!controller.canSubmit}
@@ -399,7 +401,7 @@ export function ComposerActionButtons({
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top">
-                {isShellMode ? "Run command (Enter)" : "Send (Enter)"}
+                {isShellMode ? msg("session.runCommandEnter") : msg("session.sendEnter")}
               </TooltipContent>
             </Tooltip>
           </>

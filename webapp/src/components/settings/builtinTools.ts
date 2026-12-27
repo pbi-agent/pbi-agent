@@ -1,16 +1,16 @@
+import { msg } from "@/i18n";
 export const CORE_TOOLS = ["shell", "read_media", "sub_agent"] as const;
 
 export const TOOL_VISIBILITY_OPTIONS = [
-  { id: "shell", description: "Run local commands, including file reads and edits." },
-  { id: "read_media", description: "Attach workspace images for visual inspection." },
-  { id: "sub_agent", description: "Delegate work to child agents." },
-  { id: "web_search", description: "Search the web with Firecrawl." },
-  { id: "read_web_url", description: "Fetch web pages by URL." },
-  { id: "browser_use", description: "Control your running Chrome." },
+  { id: "shell", get description() { return msg("settings.runLocalCommandsIncludingFileReadsAnd"); } },
+  { id: "read_media", get description() { return msg("settings.attachWorkspaceImagesForVisualInspection"); } },
+  { id: "sub_agent", get description() { return msg("settings.delegateWorkToChildAgents"); } },
+  { id: "web_search", get description() { return msg("settings.searchTheWebWithFirecrawl"); } },
+  { id: "read_web_url", get description() { return msg("settings.fetchWebPagesByURL"); } },
+  { id: "browser_use", get description() { return msg("settings.controlYourRunningChrome"); } },
   {
     id: "computer",
-    description:
-      "See and control desktop apps without asking first. macOS and Windows. Limits are in Computer use.",
+    get description() { return msg("settings.seeAndControlDesktopAppsWithoutAsking"); },
   },
 ] as const;
 

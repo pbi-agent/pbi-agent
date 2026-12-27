@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import {
   useCallback,
   useEffect,
@@ -244,16 +245,16 @@ export function useComposerCompletions({
                     statusMessage:
                       mentionResult.scan_status === "scanning"
                         ? mentionResult.is_stale
-                          ? "Refreshing file index..."
-                          : "Indexing files..."
+                          ? msg("other.refreshingFileIndex")
+                          : msg("other.indexingFiles")
                         : mentionResult.truncated
-                          ? "File index limit reached; some files may be omitted."
+                          ? msg("other.fileIndexLimitReachedSomeFilesMay")
                           : mentionResult.search_approximated
-                            ? "Fuzzy search limited; some matches may be omitted."
+                            ? msg("other.fuzzySearchLimitedSomeMatchesMayBe")
                           : null,
                     errorMessage:
                       mentionResult.scan_status === "failed"
-                        ? mentionResult.error ?? "Unable to index workspace files"
+                        ? mentionResult.error ?? msg("other.unableToIndexWorkspaceFiles")
                         : null,
                     shouldPoll: mentionResult.scan_status === "scanning",
                     fileIndexGeneration: mentionResult.index_generation,
@@ -287,10 +288,10 @@ export function useComposerCompletions({
         setCompletionStatusMessage(null);
         setCompletionError(
           requestMode === "slash"
-            ? "Unable to load commands"
+            ? msg("other.unableToLoadCommands")
             : requestMode === "skill"
-              ? "Unable to load skills"
-              : "Unable to load files and agents",
+              ? msg("other.unableToLoadSkills")
+              : msg("other.unableToLoadFilesAndAgents"),
         );
       }
     };

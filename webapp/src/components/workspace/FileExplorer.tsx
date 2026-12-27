@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import { cn } from "@/lib/utils";
 import { ChevronRightIcon, SearchIcon, XIcon } from "lucide-react";
 import {
@@ -77,7 +79,7 @@ function FolderRow({ node, ...tree }: TreeProps & { node: FolderNode }) {
         {node.changed > 0 && !open ? (
           <span
             role="img"
-            aria-label={`${node.changed} changed ${node.changed === 1 ? "file" : "files"}`}
+            aria-label={countLabel(node.changed, "changedFile")}
             data-changed-count=""
             className="shrink-0 text-xs text-usage-amber tabular-nums"
           >
@@ -144,9 +146,10 @@ function SearchResults({ id, matches, active, onOpen }: {
   active: number;
   onOpen: OpenFile;
 }) {
-  if (!matches.length) return <p className="px-2 py-3 text-xs text-muted-foreground">No file matches.</p>;
+  const { t: msg } = useTranslation("ui");
+  if (!matches.length) return <p className="px-2 py-3 text-xs text-muted-foreground">{msg("workspace.noFileMatches")}</p>;
   return (
-    <ul id={id} role="listbox" aria-label="Matching files" className="flex flex-col">
+    <ul id={id} role="listbox" aria-label={msg("workspace.matchingFiles")} className="flex flex-col">
       {matches.map(({ item, hits }, index) => {
         const { folder, name } = splitPath(item.path);
         return (
@@ -206,6 +209,7 @@ type FileExplorerProps = {
 };
 
 export function FileExplorer({ items, loading, error, selected, revision, onOpen, searchRef }: FileExplorerProps) {
+  const { t: msg } = useTranslation("ui");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
@@ -251,14 +255,14 @@ export function FileExplorer({ items, loading, error, selected, revision, onOpen
           ref={searchRef}
           type="text"
           role="combobox"
-          aria-label="Search files"
+          aria-label={msg("workspace.searchFiles")}
           aria-expanded={searching}
           aria-controls={listId}
           aria-activedescendant={searching && matches.length ? `${listId}-${active}` : undefined}
           aria-autocomplete="list"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Go to file"
+          placeholder={msg("workspace.goToFile")}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -270,7 +274,7 @@ export function FileExplorer({ items, loading, error, selected, revision, onOpen
         {query ? (
           <button
             type="button"
-            aria-label="Clear file search"
+            aria-label={msg("workspace.clearFileSearch")}
             className="cursor-pointer rounded-sm p-0.5 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setQuery("")}
@@ -283,7 +287,7 @@ export function FileExplorer({ items, loading, error, selected, revision, onOpen
         {error ? (
           <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
         ) : loading ? (
-          <div className="flex flex-col gap-2 p-2" aria-label="Loading files">
+          <div className="flex flex-col gap-2 p-2" aria-label={msg("workspace.loadingFiles")}>
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-4 w-1/2" />
             <Skeleton className="h-4 w-3/4" />
@@ -291,9 +295,9 @@ export function FileExplorer({ items, loading, error, selected, revision, onOpen
         ) : searching ? (
           <SearchResults id={listId} matches={matches} active={active} onOpen={open} />
         ) : tree.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-muted-foreground">No files found.</p>
+          <p className="px-2 py-3 text-xs text-muted-foreground">{msg("workspace.noFilesFound")}</p>
         ) : (
-          <ul ref={treeRef} role="tree" aria-label="Workspace files" onKeyDown={moveInTree}>
+          <ul ref={treeRef} role="tree" aria-label={msg("workspace.workspaceFiles")} onKeyDown={moveInTree}>
             <TreeRows
               nodes={tree}
               expanded={expanded}

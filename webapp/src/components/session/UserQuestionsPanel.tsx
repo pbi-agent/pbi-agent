@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, type FormEvent } from "react";
 import { SendIcon } from "lucide-react";
 
@@ -77,6 +78,7 @@ export function UserQuestionsPanel({
   errorMessage: string | null;
   onSubmit: (answers: UserQuestionAnswer[]) => Promise<void> | void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const formRef = useRef<HTMLFormElement>(null);
   const totalQuestions = prompt.questions.length;
 
@@ -122,16 +124,16 @@ export function UserQuestionsPanel({
           items={items}
           shortcuts="numbers"
           onSubmit={handleSubmit}
-          aria-label="Assistant questions"
+          aria-label={msg("session.assistantQuestions")}
         >
           <Card className="w-full">
             <CardHeader>
               <div className="flex min-w-0 items-center justify-between gap-3 text-xs text-muted-foreground">
-                <span>Assistant needs your input</span>
+                <span>{msg("session.assistantNeedsYourInput")}</span>
                 {totalQuestions > 1 ? (
                   <QuestionnaireProgress
                     className="w-auto min-w-0 shrink-0"
-                    render={(props, state) => <div {...props}>{state.current} of {state.total}</div>}
+                    render={(props, state) => <div {...props}>{state.current} {msg("common.of")} {state.total}</div>}
                   />
                 ) : null}
               </div>
@@ -155,20 +157,20 @@ export function UserQuestionsPanel({
                           <span className="min-w-0">{question.suggestions[index]}</span>
                           {index === question.recommended_suggestion_index ? (
                             <Badge variant="secondary" className="shrink-0">
-                              Recommended
+                              {msg("session.recommended")}
                             </Badge>
                           ) : null}
                         </span>
                       </QuestionnaireChoice>
                     ))}
                     <QuestionnaireInput
-                      aria-label="Another answer"
-                      placeholder="Or type your own answer…"
+                      aria-label={msg("session.anotherAnswer")}
+                      placeholder={msg("session.orTypeYourOwnAnswer")}
                       autoComplete="off"
                     />
                   </QuestionnaireChoices>
                   <QuestionnaireError>
-                    Choose a suggestion or type your own answer to continue.
+                    {msg("session.chooseASuggestionOrTypeYourOwn")}
                   </QuestionnaireError>
                 </QuestionnaireItem>
               ))}
@@ -184,22 +186,22 @@ export function UserQuestionsPanel({
                   <span className="flex items-center gap-1">
                     <Kbd>1</Kbd>
                     <Kbd>2</Kbd>
-                    <Kbd>3</Kbd> choose
+                    <Kbd>3</Kbd> {msg("session.choose")}
                   </span>
                   <span className="flex items-center gap-1">
                     <Kbd>↑</Kbd>
-                    <Kbd>↓</Kbd> move
+                    <Kbd>↓</Kbd> {msg("session.move")}
                   </span>
                   <span className="flex items-center gap-1">
-                    <Kbd>Enter</Kbd> continue
+                    <Kbd>Enter</Kbd> {msg("session.continueHint")}
                   </span>
                 </p>
                 <QuestionnaireActions>
-                  <QuestionnairePrevious size="sm" className="justify-self-end">Previous</QuestionnairePrevious>
-                  <QuestionnaireNext size="sm">Next</QuestionnaireNext>
+                  <QuestionnairePrevious size="sm" className="justify-self-end">{msg("common.previous")}</QuestionnairePrevious>
+                  <QuestionnaireNext size="sm">{msg("common.next")}</QuestionnaireNext>
                   <QuestionnaireSubmit size="sm" disabled={isSubmitting}>
                     <SendIcon data-icon="inline-start" />
-                    {isSubmitting ? "Sending…" : "Send answers"}
+                    {isSubmitting ? msg("session.sending") : msg("session.sendAnswers")}
                   </QuestionnaireSubmit>
                 </QuestionnaireActions>
               </div>

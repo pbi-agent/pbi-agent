@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
+import { msg } from "@/i18n";
 import { UnfoldVerticalIcon } from "lucide-react";
 import { memo, useCallback, useMemo, useRef, useState, type CSSProperties, type RefCallback } from "react";
 import { isOnScreen } from "@/lib/nearViewport";
@@ -7,7 +10,6 @@ import {
   changeTone, enclosingLine, foldSame, sideRows, type ChangeBlock, type CodeLine, type FileDiff, type SameBlock,
 } from "./diffModel";
 import { growsUpwards } from "./holdInPlace";
-import { plural } from "./labels";
 import { QUOTE_ATTRIBUTE } from "./quoteLines";
 import { useCodeTokens, type CodeTokens } from "./useCodeTokens";
 import { useElementWidth } from "./useElementWidth";
@@ -56,8 +58,9 @@ function useGrowth(shown: boolean): [ref: RefCallback<HTMLElement>, growth: Grow
 
 /** A strip in place of hidden lines. The code around the next line tells where the file continues. */
 function Fold({ label, context, onOpen }: { label: string; context?: string | null; onOpen: () => void }) {
+  const { t: msg } = useTranslation("ui");
   return (
-    <button type="button" data-slot="code-fold" aria-label={`Show ${label}`} onClick={onOpen}>
+    <button type="button" data-slot="code-fold" aria-label={msg("workspace.showNamed", { value0: label })} onClick={onOpen}>
       <UnfoldVerticalIcon aria-hidden="true" />
       <span>{label}</span>
       {context ? <code>{context}</code> : null}
@@ -72,6 +75,7 @@ const SameLines = memo(function SameLines({ block, first, last, newLines, markdo
   newLines: string[];
   markdown: boolean;
 }) {
+  useTranslation("ui");
   const { head, hidden, tail } = useMemo(() => foldSame(block.lines, { first, last }), [block, first, last]);
   const next = tail[0]?.index;
   const context = useMemo(
@@ -86,7 +90,7 @@ const SameLines = memo(function SameLines({ block, first, last, newLines, markdo
       {hidden.length ? (
         <div ref={foldRef}>
           <Reveal open={!shown}>
-            <Fold label={plural(hidden.length, "unchanged line")} context={context} onOpen={() => onToggle(block.key)} />
+            <Fold label={countLabel(hidden.length, "unchangedLine")} context={context} onOpen={() => onToggle(block.key)} />
           </Reveal>
           <Reveal open={shown} from={from}>
             <PlainLines lines={hidden} edge={edge} {...lines} />
@@ -100,8 +104,8 @@ const SameLines = memo(function SameLines({ block, first, last, newLines, markdo
 
 function changeLabel({ removed, added }: ChangeBlock): string {
   const line = added[0]?.now ?? removed[0]?.old ?? 1;
-  const counts = [added.length ? `${added.length} added` : null, removed.length ? `${removed.length} removed` : null];
-  return `Change at line ${line}: ${counts.filter(Boolean).join(", ")}`;
+  const counts = [added.length ? msg("workspace.added", { value0: added.length }) : null, removed.length ? msg("workspace.removed", { value0: removed.length }) : null];
+  return msg("workspace.changeAtLine", { value0: line, value1: counts.filter(Boolean).join(", ") });
 }
 
 /** A new or deleted file: every line changed, so only its length matters. */
@@ -118,7 +122,7 @@ function WholeChange({ block, lens, open, onToggle, tokens, target }: BlockProps
       {rest.length ? (
         <>
           <Reveal open={!shown}>
-            <Fold label={plural(rest.length, "more line")} onOpen={() => onToggle(block.key)} />
+            <Fold label={countLabel(rest.length, "moreLine")} onOpen={() => onToggle(block.key)} />
           </Reveal>
           <Reveal open={shown}><CodeLines lines={rest} tokens={tokens} target={target} /></Reveal>
         </>
@@ -128,6 +132,7 @@ function WholeChange({ block, lens, open, onToggle, tokens, target }: BlockProps
 }
 
 const ChangedLines = memo(function ChangedLines({ block, lens, split, open, onToggle, tokens, target }: BlockProps & { block: ChangeBlock }) {
+  const { t: msg } = useTranslation("ui");
   const rows = useMemo(() => (split ? sideRows(block) : []), [block, split]);
   // The whole file reads as it is now. What was removed waits behind the mark next to the change.
   const removedShown = lens === "diff" || open;
@@ -142,7 +147,7 @@ const ChangedLines = memo(function ChangedLines({ block, lens, split, open, onTo
                   type="button"
                   data-slot="change-mark"
                   aria-expanded={open}
-                  aria-label={`${open ? "Hide" : "Show"} ${plural(block.removed.length, "removed line")}`}
+                  aria-label={`${open ? msg("workspace.hide") : msg("workspace.show")} ${countLabel(block.removed.length, "removedLine")}`}
                   onClick={() => onToggle(block.key)}
                 />
               ) : null}
@@ -183,6 +188,7 @@ export function CodeView({ path, diff, lens, split = false, language, target = n
   /** Lines of the current file to point at. */
   target?: LineRange | null;
 }) {
+  const { t: msg } = useTranslation("ui");
   const ref = useRef<HTMLDivElement>(null);
   const width = useElementWidth(ref);
   const tokens = useCodeTokens(diff, language);
@@ -204,7 +210,7 @@ export function CodeView({ path, diff, lens, split = false, language, target = n
           <WholeChange block={whole} lens={lens} split={false} open={open.has(whole.key)} onToggle={toggle} tokens={tokens} target={target} />
         ) : diff.blocks.map((block, index) => {
           if (block.kind === "gap") {
-            return <div key={block.key} data-slot="code-gap">{plural(block.count, "unchanged line")} not shown</div>;
+            return <div key={block.key} data-slot="code-gap">{countLabel(block.count, "unchangedLine")} {msg("workspace.notShown")}</div>;
           }
           const shared = { lens, split, tokens, target, open: open.has(block.key), onToggle: toggle };
           return block.kind === "change" ? <ChangedLines key={block.key} block={block} {...shared} /> : (

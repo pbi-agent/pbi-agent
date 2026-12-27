@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -481,6 +482,21 @@ describe("steps of a turn", () => {
       expect(last).toHaveAttribute("aria-expanded", "true");
       fireEvent.click(last);
       expect(last).toHaveAttribute("aria-expanded", "false");
+    }
+  });
+
+  it("relabels completed turn summaries and open steps when the language changes", async () => {
+    const failed = (command: string) => shell(command, { status: "completed", result: { exit_code: 1 } });
+    render(timeline([failed("first"), failed("second"), reply("Answer")]));
+    const summary = toggleSteps();
+    const step = stepTriggers()[0];
+    expect(summary).toHaveAccessibleName("Steps 2 failed, 2 shells");
+    try {
+      await act(async () => { await i18n.changeLanguage("fr"); });
+      expect(summary).toHaveAccessibleName("Étapes 2 échecs, 2 shells");
+      expect(step).toHaveAccessibleName("échec Commande first");
+    } finally {
+      await act(async () => { await i18n.changeLanguage("en"); });
     }
   });
 

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { BoardStage, CommandView, ModelProfileView } from "../../types";
@@ -19,7 +20,7 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { type EditableBoardStage, toEditableBoardStages } from "./stageConfig";
+import { stageLabel, type EditableBoardStage, toEditableBoardStages } from "./stageConfig";
 
 const BACKLOG_STAGE_ID = "backlog";
 const DONE_STAGE_ID = "done";
@@ -69,6 +70,7 @@ export function BoardStageEditorModal({
   onSave: (stages: EditableBoardStage[]) => Promise<void>;
   onClose: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [items, setItems] = useState<EditableBoardStage[]>(() =>
     buildInitialItems(stages, startWithNewStage),
   );
@@ -125,7 +127,7 @@ export function BoardStageEditorModal({
     event.preventDefault();
     setError(null);
     if (items.length === 0) {
-      setError("Board must contain at least one stage.");
+      setError(msg("board.boardMustContainAtLeastOneStage"));
       return;
     }
     try {
@@ -141,13 +143,13 @@ export function BoardStageEditorModal({
       onOpenChange={(open) => {
         if (!open && !isSaving) onClose();
       }}
-      title="Board Stages"
+      title={msg("board.boardStages")}
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
       isPending={isSaving}
       error={error}
-      primaryAction={{ label: "Save Board", pendingLabel: "Saving…" }}
+      primaryAction={{ label: msg("board.saveBoard"), pendingLabel: msg("common.saving") }}
       onCancel={onClose}
       size="wide"
     >
@@ -155,9 +157,9 @@ export function BoardStageEditorModal({
         {items.map((item, index) => {
           const fixedStage = isFixedStage(item.id);
           const fixedStageLabel = item.id === BACKLOG_STAGE_ID
-            ? "Backlog stays first and never runs directly."
+            ? msg("board.backlogStaysFirstAndNeverRunsDirectly")
             : item.id === DONE_STAGE_ID
-              ? "Done stays last and is archive-only."
+              ? msg("board.doneStaysLastAndIsArchiveOnly")
               : null;
 
           return (
@@ -185,9 +187,9 @@ export function BoardStageEditorModal({
 
               <FieldGroup className="min-w-0 flex-1">
                 <Field>
-                  <FieldLabel>Name</FieldLabel>
+                  <FieldLabel>{msg("common.name")}</FieldLabel>
                   <Input
-                    value={item.name}
+                    value={stageLabel(item)}
                     onChange={(event) => updateItem(index, { name: event.target.value })}
                     required
                     disabled={fixedStage}
@@ -199,7 +201,7 @@ export function BoardStageEditorModal({
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel>Profile</FieldLabel>
+                    <FieldLabel>{msg("common.profile")}</FieldLabel>
                     <Select
                       value={toSelectValue(item.profile_id)}
                       onValueChange={(value) =>
@@ -208,12 +210,12 @@ export function BoardStageEditorModal({
                       disabled={fixedStage}
                     >
                       <SelectTrigger
-                        aria-label="Profile"
+                        aria-label={msg("common.profile")}
                       >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                      <SelectItem value={EMPTY_SELECT_VALUE}>No default profile</SelectItem>
+                      <SelectItem value={EMPTY_SELECT_VALUE}>{msg("board.noDefaultProfile")}</SelectItem>
                       {profiles.map((profile) => (
                         <SelectItem key={profile.id} value={profile.id}>
                           {profile.name}
@@ -224,7 +226,7 @@ export function BoardStageEditorModal({
                   </Field>
 
                   <Field>
-                    <FieldLabel>Command</FieldLabel>
+                    <FieldLabel>{msg("common.command")}</FieldLabel>
                     <Select
                       value={toSelectValue(item.command_id)}
                       onValueChange={(value) =>
@@ -233,12 +235,12 @@ export function BoardStageEditorModal({
                       disabled={fixedStage}
                     >
                       <SelectTrigger
-                        aria-label="Command"
+                        aria-label={msg("common.command")}
                       >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                      <SelectItem value={EMPTY_SELECT_VALUE}>No default command</SelectItem>
+                      <SelectItem value={EMPTY_SELECT_VALUE}>{msg("board.noDefaultCommand")}</SelectItem>
                       {commands.map((command) => (
                         <SelectItem key={command.id} value={command.id}>
                           {command.name} ({command.slash_alias})
@@ -250,7 +252,7 @@ export function BoardStageEditorModal({
                 </div>
 
                 <Field orientation="horizontal">
-                  <FieldLabel htmlFor={`stage-auto-start-${index}`}>Auto-start when a task enters this stage</FieldLabel>
+                  <FieldLabel htmlFor={`stage-auto-start-${index}`}>{msg("board.autoStartWhenATaskEntersThis")}</FieldLabel>
                   <Switch
                     id={`stage-auto-start-${index}`}
                     checked={item.auto_start}
@@ -268,7 +270,7 @@ export function BoardStageEditorModal({
                 disabled={isSaving || items.length === 1 || fixedStage}
               >
                 <Trash2Icon data-icon="inline-start" />
-                Remove
+                {msg("board.remove")}
               </Button>
             </div>
           );
@@ -284,7 +286,7 @@ export function BoardStageEditorModal({
           disabled={isSaving}
         >
           <PlusIcon data-icon="inline-start" />
-          Add Stage
+          {msg("board.addStage")}
         </Button>
       </div>
     </FormDialog>

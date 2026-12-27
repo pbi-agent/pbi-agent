@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef } from "react";
 import { useComposerCompletions, type CompletionItem } from "../../hooks/useComposerCompletions";
 import type { SlashCommandItem } from "../../types";
@@ -22,6 +23,7 @@ export function ComposerCompletionList({ completions, applyCompletion }: {
   completions: ReturnType<typeof useComposerCompletions>;
   applyCompletion: (item: CompletionItem) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const {
     completionMode,
     completionItems,
@@ -48,22 +50,22 @@ export function ComposerCompletionList({ completions, applyCompletion }: {
   const completionEmptyText = completionError ?? (completionLoading
     ? completionStatusMessage ??
       (completionMode === "slash"
-        ? "Searching commands..."
+        ? msg("session.searchingCommands")
         : completionMode === "skill"
-          ? "Searching skills..."
-          : "Searching files and agents...")
+          ? msg("session.searchingSkills")
+          : msg("session.searchingFilesAndAgents"))
     : completionStatusMessage ??
       (completionMode === "slash"
-        ? "No matching commands"
+        ? msg("session.noMatchingCommands")
         : completionMode === "skill"
-          ? "No matching skills"
-          : "No matching files or agents"));
+          ? msg("session.noMatchingSkills")
+          : msg("session.noMatchingFilesOrAgents")));
   const completionLabel =
     completionMode === "slash"
-      ? "Slash command suggestions"
+      ? msg("session.slashCommandSuggestions")
       : completionMode === "skill"
-        ? "Skill suggestions"
-        : "Workspace file and agent suggestions";
+        ? msg("session.skillSuggestions")
+        : msg("session.workspaceFileAndAgentSuggestions");
 
   if (!completionOpen) return null;
   return (
@@ -121,11 +123,11 @@ export function ComposerCompletionList({ completions, applyCompletion }: {
               </Badge>
             ) : item.kind === "agent" ? (
               <Badge variant="outline" data-kind="agent">
-                {item.agent.enabled === false ? "disabled agent" : "agent"}
+                {item.agent.enabled === false ? msg("session.disabledAgent") : "agent"}
               </Badge>
             ) : item.kind === "skill" ? (
               <Badge variant="outline" data-kind="skill">
-                {item.skill.enabled === false ? "disabled skill" : "skill"}
+                {item.skill.enabled === false ? msg("session.disabledSkill") : msg("session.skillType")}
               </Badge>
             ) : item.kind === "slash" ? (
               <Badge

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import {
   createContext,
   useContext,
@@ -71,11 +73,11 @@ const STATUS_META: Record<TodoStatus, {
   className: string;
   traceStatus?: ComponentProps<typeof TraceLine>["status"];
 }> = {
-  done: { icon: CircleCheckIcon, label: "Done", className: "text-primary" },
-  pending: { traceStatus: "pending", icon: CircleIcon, label: "Pending", className: "text-muted-foreground" },
-  progress: { traceStatus: "running", icon: CircleDotIcon, label: "In progress", className: "text-primary" },
-  blocked: { traceStatus: "error", icon: OctagonAlertIcon, label: "Blocked", className: "text-destructive" },
-  dropped: { icon: CircleSlashIcon, label: "Dropped", className: "text-muted-foreground" },
+  done: { icon: CircleCheckIcon, get label() { return msg("common.done"); }, className: "text-primary" },
+  pending: { traceStatus: "pending", icon: CircleIcon, get label() { return msg("session.pending"); }, className: "text-muted-foreground" },
+  progress: { traceStatus: "running", icon: CircleDotIcon, get label() { return msg("session.inProgress"); }, className: "text-primary" },
+  blocked: { traceStatus: "error", icon: OctagonAlertIcon, get label() { return msg("session.blocked"); }, className: "text-destructive" },
+  dropped: { icon: CircleSlashIcon, get label() { return msg("session.dropped"); }, className: "text-muted-foreground" },
 };
 
 export type TodoCounts = Record<TodoStatus, number> & { total: number };
@@ -220,18 +222,18 @@ const TODO_MARKDOWN_COMPONENTS: Components = {
 function previewErrorMessage(error: WorkspaceFilePreviewPayload["error"]): string {
   switch (error) {
     case "too_large":
-      return "This file is too large to preview.";
+      return msg("session.thisFileIsTooLargeToPreview");
     case "binary":
-      return "This file is not valid UTF-8 text.";
+      return msg("session.thisFileIsNotValidUTF8");
     case "not_found":
-      return "This file no longer exists.";
+      return msg("session.thisFileNoLongerExists");
     default:
-      return "This file could not be read.";
+      return msg("common.thisFileCouldNotBeRead");
   }
 }
 
 const FILTERS: { status: TodoStatus; label: string }[] = [
-  { status: "progress", label: "in progress" },
+  { status: "progress", get label() { return msg("session.progressInline"); } },
   { status: "blocked", label: "blocked" },
   { status: "pending", label: "pending" },
   { status: "done", label: "done" },
@@ -244,8 +246,9 @@ function TodoFilters({ counts, filter, onChange }: {
   filter: TodoStatus | null;
   onChange: (filter: TodoStatus | null) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
-    <StatusLineGroup aria-label="Filter by status" data-todo-counts="">
+    <StatusLineGroup aria-label={msg("session.filterByStatus")} data-todo-counts="">
       {FILTERS.filter(({ status }) => counts[status] > 0).map(({ status, label }) => {
         const { icon: Icon, className } = STATUS_META[status];
         const active = filter === status;
@@ -253,7 +256,7 @@ function TodoFilters({ counts, filter, onChange }: {
           <PanelAction
             key={status}
             label={`${counts[status]} ${label}`}
-            hint={active ? "Show all items" : `Show only ${label} items`}
+            hint={active ? msg("session.showAllItems") : msg("session.showOnlyItems", { value0: label })}
             aria-pressed={active}
             onClick={() => onChange(active ? null : status)}
           >
@@ -277,8 +280,9 @@ const CELL_CLASS: Record<TodoStatus, string> = {
 
 /** The whole list at a glance: one cell per item, which leads to it. */
 function TodoMap({ items, onPick }: { items: TodoItem[]; onPick: (index: number) => void }) {
+  const { t: msg } = useTranslation("ui");
   return (
-    <div role="group" aria-label="Items" className="flex min-w-0 gap-px" data-todo-map="">
+    <div role="group" aria-label={msg("session.items")} className="flex min-w-0 gap-px" data-todo-map="">
       {items.map(({ status, text }, index) => (
         <Tooltip key={index}>
           <TooltipTrigger asChild>
@@ -305,6 +309,7 @@ function TodoPage({ path, query, filter, onClearFilter }: {
   filter: TodoStatus | null;
   onClearFilter: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { data, isPending, isError, items, counts } = query;
   const pageRef = useRef<HTMLDivElement>(null);
   const content = data?.content ?? null;
@@ -331,8 +336,8 @@ function TodoPage({ path, query, filter, onClearFilter }: {
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyTitle>Empty file</EmptyTitle>
-          <EmptyDescription>{`${path} has no content yet.`}</EmptyDescription>
+          <EmptyTitle>{msg("session.emptyFile")}</EmptyTitle>
+          <EmptyDescription>{msg("session.hasNoContentYet", { value0: path })}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
@@ -352,7 +357,7 @@ function TodoPage({ path, query, filter, onClearFilter }: {
       {items.length > 0 ? (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-muted-foreground" aria-live="polite">
-            <span className="text-foreground tabular-nums">{counts.done} of {counts.total - counts.dropped}</span> done
+            <span className="text-foreground tabular-nums">{counts.done} {msg("common.of")} {counts.total - counts.dropped}</span> {msg("shared.done")}
           </p>
           <TodoMap items={items} onPick={goTo} />
         </div>
@@ -384,6 +389,7 @@ function useTodoFile(path: string | null, workspaceKey: string | null) {
 }
 
 export function TodoPanel({ paths, workspaceKey }: { paths: readonly string[]; workspaceKey: string | null }) {
+  const { t: msg } = useTranslation("ui");
   const [selectedPath, setSelectedPath] = useState<string | null>(paths[0] ?? null);
   const path = selectedPath && paths.includes(selectedPath) ? selectedPath : paths[0] ?? null;
   const query = useTodoFile(path, workspaceKey);
@@ -407,8 +413,8 @@ export function TodoPanel({ paths, workspaceKey }: { paths: readonly string[]; w
                 <EmptyMedia variant="icon">
                   <ListChecksIcon />
                 </EmptyMedia>
-                <EmptyTitle>No TODO.md</EmptyTitle>
-                <EmptyDescription>Add a TODO.md file to the workspace to track tasks here.</EmptyDescription>
+                <EmptyTitle>{msg("session.noTODOMd")}</EmptyTitle>
+                <EmptyDescription>{msg("session.addATODOMdFileToThe")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           )}
@@ -417,7 +423,7 @@ export function TodoPanel({ paths, workspaceKey }: { paths: readonly string[]; w
       <PanelStatus>
         <TodoFilters counts={query.counts} filter={filter} onChange={(next) => setChosen({ path, filter: next })} />
         {paths.length > 1 && path ? (
-          <Segmented aria-label="TODO files" value={path} onValueChange={setSelectedPath}>
+          <Segmented aria-label={msg("session.todoFiles")} value={path} onValueChange={setSelectedPath}>
             {paths.map((item) => <SegmentedItem key={item} value={item}>{item}</SegmentedItem>)}
           </Segmented>
         ) : null}

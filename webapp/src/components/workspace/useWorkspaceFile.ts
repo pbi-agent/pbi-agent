@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { fetchCommitDiff, fetchWorkspaceFileDiff, fetchWorkspaceFilePreview } from "../../api";
@@ -10,20 +11,20 @@ import { markFresh, parseFileDiff, plainFile, type FileDiff } from "./diffModel"
 const CONTENT_REFRESH_MS = 3_000;
 
 const PREVIEW_ERRORS: Record<NonNullable<WorkspaceFilePreviewPayload["error"]>, string> = {
-  not_found: "This file does not exist.",
-  binary: "Binary files cannot be shown.",
-  too_large: "This file is too large to show.",
-  outside_workspace: "This file is outside the workspace.",
-  read_failed: "This file could not be read.",
+  get not_found() { return msg("workspace.thisFileDoesNotExist"); },
+  get binary() { return msg("workspace.binaryFilesCannotBeShown"); },
+  get too_large() { return msg("workspace.thisFileIsTooLargeToShow"); },
+  get outside_workspace() { return msg("workspace.thisFileIsOutsideTheWorkspace"); },
+  get read_failed() { return msg("common.thisFileCouldNotBeRead"); },
 };
 
 const DIFF_ERRORS: Record<NonNullable<WorkspaceFileDiffPayload["error"]>, string> = {
-  not_git_repository: "This workspace is not a git repository.",
-  not_found: "This file has no changes.",
-  binary: "Changes in binary files cannot be shown.",
-  too_large: "These changes are too large to show.",
-  outside_workspace: "This file is outside the workspace.",
-  git_failed: "Git could not compare this file.",
+  get not_git_repository() { return msg("workspace.thisWorkspaceIsNotAGitRepository"); },
+  get not_found() { return msg("workspace.thisFileHasNoChanges"); },
+  get binary() { return msg("workspace.changesInBinaryFilesCannotBeShown"); },
+  get too_large() { return msg("workspace.theseChangesAreTooLargeToShow"); },
+  get outside_workspace() { return msg("workspace.thisFileIsOutsideTheWorkspace"); },
+  get git_failed() { return msg("workspace.gitCouldNotCompareThisFile"); },
 };
 
 export function isMarkdownPath(path: string): boolean {

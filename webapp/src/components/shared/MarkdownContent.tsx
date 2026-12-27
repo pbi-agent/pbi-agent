@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   Children,
   createContext,
@@ -233,6 +234,7 @@ function CopyableSnippet({
   /** Extra controls shown next to the copy button. */
   actions?: ReactNode;
 }) {
+  const { t: msg } = useTranslation("ui");
   const insideCopyableSnippet = useContext(CopyableSnippetContext);
   if (insideCopyableSnippet || text.trim().length === 0) {
     return <>{children}</>;
@@ -253,7 +255,7 @@ function CopyableSnippet({
         {actions}
         <CopyShortcut
           text={text}
-          ariaLabel="Copy snippet"
+          ariaLabel={msg("other.copySnippet")}
           size={kind === "code" ? "icon-xs" : "icon-sm"}
         />
       </div>}
@@ -265,19 +267,20 @@ function CopyableSnippet({
 }
 
 function RunInTerminalButton({ command }: { command: string }) {
+  const { t: msg } = useTranslation("ui");
   const runCommand = useTerminalStore((state) => state.runCommand);
   return (
     <Button
       type="button"
       variant="outline"
       size="xs"
-      aria-label="Run snippet in terminal"
-      title="Run in terminal"
+      aria-label={msg("other.runSnippetInTerminal")}
+      title={msg("other.runInTerminal")}
       data-run-in-terminal=""
       onClick={() => runCommand(command)}
     >
       <PlayIcon data-icon="inline-start" aria-hidden="true" />
-      Run
+      {msg("other.run")}
     </Button>
   );
 }
@@ -299,6 +302,7 @@ export function MarkdownCodeSnippet({
   liveAnswer?: boolean;
   streaming?: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   // Streamed code keeps its live rendering once complete, so it never flashes.
   const [live, setLive] = useState(liveAnswer);
   if (streaming && !live) setLive(true);
@@ -311,7 +315,7 @@ export function MarkdownCodeSnippet({
   if (diagram === undefined) return <DiagramSkeleton />;
   const actions = streaming ? null : diagram ? <DiagramActions text={text} svg={diagram} container={diagramRef} /> : (
     <DownloadShortcut
-      ariaLabel="Download snippet"
+      ariaLabel={msg("other.downloadSnippet")}
       size="icon-xs"
       file={() => ({ name: `snippet.${extensionForLanguage(language)}`, content: `${text}\n`, type: "text/plain" })}
     />
@@ -335,7 +339,7 @@ export function MarkdownCodeSnippet({
             <div className="ml-auto flex items-center gap-1">
               <div className="pointer-events-none flex gap-1 opacity-0 transition-opacity group-focus-within/snippet:pointer-events-auto group-focus-within/snippet:opacity-100 group-hover/snippet:pointer-events-auto group-hover/snippet:opacity-100">
                 {actions}
-                <CopyShortcut text={text} ariaLabel="Copy snippet" size="icon-xs" />
+                <CopyShortcut text={text} ariaLabel={msg("other.copySnippet")} size="icon-xs" />
               </div>
               <RunInTerminalButton command={text} />
             </div>
@@ -453,33 +457,36 @@ const baseMarkdownComponents: Components = {
   },
 };
 
+function CopyableTable({ children }: { children?: ReactNode }) {
+  const { t: msg } = useTranslation("ui");
+  const rows = tableChildrenToRows(children);
+  const text = rows.map(row => row.join("\t")).join("\n");
+  return (
+    <CopyableSnippet kind="table" text={text} inlineCopy>
+      <div>
+        <div className="max-w-full min-w-0 overflow-x-auto" data-markdown-table-scroll="">
+          <table className={tableClassName}>{children}</table>
+        </div>
+        <div className="mt-1 flex justify-end gap-1">
+          <DownloadShortcut
+            ariaLabel={msg("other.downloadTableAsCSV")}
+            size="icon-xs"
+            file={() => ({ name: "table.csv", content: toCsv(rows), type: "text/csv" })}
+          />
+          <CopyShortcut text={text} ariaLabel={msg("other.copySnippet")} size="icon-xs" />
+        </div>
+      </div>
+    </CopyableSnippet>
+  );
+}
+
 const copyableMarkdownComponents: Components = {
   ...baseMarkdownComponents,
   pre({ children }) {
     const { language, text } = codeFenceFromPreChildren(children);
     return <MarkdownCodeSnippet language={language} text={text} />;
   },
-  table({ children }) {
-    const rows = tableChildrenToRows(children);
-    const text = rows.map(row => row.join("\t")).join("\n");
-    return (
-      <CopyableSnippet kind="table" text={text} inlineCopy>
-        <div>
-          <div className="max-w-full min-w-0 overflow-x-auto" data-markdown-table-scroll="">
-            <table className={tableClassName}>{children}</table>
-          </div>
-          <div className="mt-1 flex justify-end gap-1">
-            <DownloadShortcut
-              ariaLabel="Download table as CSV"
-              size="icon-xs"
-              file={() => ({ name: "table.csv", content: toCsv(rows), type: "text/csv" })}
-            />
-            <CopyShortcut text={text} ariaLabel="Copy snippet" size="icon-xs" />
-          </div>
-        </div>
-      </CopyableSnippet>
-    );
-  },
+  table: CopyableTable,
   blockquote({ children }) {
     return (
       <CopyableSnippet kind="blockquote" text={reactNodeToText(children).trim()}>

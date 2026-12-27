@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { fetchRecentWorkspaces, pickWorkspace, switchWorkspace } from "../api";
@@ -35,6 +36,6 @@ export function useWorkspaceSwitch({ enabled, onSwitched }: { enabled: boolean; 
     error: (switching.error ?? picking.error)?.message ?? null,
     /** Why there is no folder picker, or what came out of it. */
     pickerMessage: pickerMessage
-      ?? (recent.data?.picker_available === false ? "Folder picking is not available in this environment." : null),
+      ?? (recent.data?.picker_available === false ? msg("other.folderPickingIsNotAvailableInThis") : null),
   };
 }

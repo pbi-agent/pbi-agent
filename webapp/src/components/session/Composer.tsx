@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { ChevronRightIcon, PaperclipIcon, TerminalIcon } from "lucide-react";
 import { forwardRef, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
 import { cn } from "../../lib/utils";
@@ -7,7 +9,7 @@ import { Button } from "../ui/button";
 import { InputGroup, InputGroupButton, InputGroupTextarea } from "../ui/input-group";
 import { PulseGrid } from "../ui/pulse-grid";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { ComposerActionButtons, composerShortcutLabel } from "./ComposerActions";
+import { ComposerActionButtons } from "./ComposerActions";
 import { COMPLETIONS_PANEL_CLASS, ComposerCompletionList } from "./ComposerCompletionList";
 import { DictationTimeline } from "./DictationTimeline";
 import { ImageLightbox } from "./ImageLightbox";
@@ -72,7 +74,7 @@ function useFilePicker(composerInputAvailable: boolean, isShellMode: boolean) {
   const fileInputRef = useRef<PickerInput>(null);
 
   const filePickerRestriction = isShellMode
-    ? "Files cannot be attached to shell commands"
+    ? msg("session.filesCannotBeAttachedToShellCommands")
     : null;
 
   const openFilePicker = useCallback(() => {
@@ -137,10 +139,10 @@ function composerPresentation(
         : null;
   const showHoverBorder = composerInputAvailable && inputStateBorder === null;
   const processingStatusLabel = promptEnhancementPending
-    ? "Enhancing prompt"
+    ? msg("session.enhancingPrompt")
     : showFollowUpReadyAnimation
-      ? "Assistant is working. You can draft a follow-up."
-      : "Assistant is processing";
+      ? msg("session.assistantIsWorkingYouCanDraftA")
+      : msg("session.assistantIsProcessing");
   return {
     showActionStopButton, showFollowUpReadyAnimation, showProcessingAnimation, inputStateBorder,
     showHoverBorder, processingStatusLabel,
@@ -148,6 +150,7 @@ function composerPresentation(
 }
 
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(props, ref) {
+  const { t: msg } = useTranslation("ui");
   const {
     sessionEnded, interactiveMode, isProcessing, isInterrupting = false, onInterrupt,
   } = props;
@@ -256,7 +259,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             {recording ? (
               <DictationTimeline
                 getFrequencyData={getDictationFrequencyData}
-                label={`Recording audio… ${composerShortcutLabel} to stop`}
+                label={msg("session.recordingAudioToStop", { value0: msg("session.composerShortcut") })}
               />
             ) : (
               <ComposerTextarea
@@ -273,14 +276,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             ) : null}
             {recording ? (
               <span className="sr-only" role="status" aria-live="polite">
-                Recording dictation
+                {msg("session.recordingDictation")}
               </span>
             ) : dictationState === "transcribing" ? (
               <span className="sr-only" role="status" aria-live="polite">
-                Transcribing dictation
+                {msg("session.transcribingDictation")}
               </span>
             ) : null}
-            <div role="group" aria-label="Message actions" className="flex h-9 shrink-0 items-center gap-1 pr-0.5">
+            <div role="group" aria-label={msg("session.messageActions")} className="flex h-9 shrink-0 items-center gap-1 pr-0.5">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span data-action-tooltip-trigger="" className="inline-flex shrink-0">
@@ -289,7 +292,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                       round
                       size="icon-sm"
                       disabled={!composerInputAvailable || Boolean(filePickerRestriction)}
-                      aria-label="Attach files"
+                      aria-label={msg("session.attachFiles")}
                       onClick={openFilePicker}
                     >
                       <PaperclipIcon />
@@ -297,7 +300,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side="top">
-                  {filePickerRestriction ?? "Attach files"}
+                  {filePickerRestriction ?? msg("session.attachFiles")}
                 </TooltipContent>
               </Tooltip>
               <ComposerActionButtons
@@ -318,8 +321,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       {isShellMode ? (
         <div className="truncate pt-2 pl-9 text-xs text-muted-foreground">
           {shellCommandPreview
-            ? "Enter will run this command in the workspace shell."
-            : "Shell command mode: type a command after !"}
+            ? msg("session.enterWillRunThisCommandInThe")
+            : msg("session.shellCommandModeTypeACommandAfter")}
         </div>
       ) : null}
 
@@ -329,7 +332,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         <div
           className={COMPLETIONS_PANEL_CLASS}
           role="menu"
-          aria-label="Choose follow-up delivery"
+          aria-label={msg("session.chooseFollowUpDelivery")}
         >
           {FOLLOW_UP_OPTIONS.map((option, index) => (
             <Button
@@ -394,6 +397,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
   isProcessing?: boolean;
   handleKeyDown: React.KeyboardEventHandler<HTMLTextAreaElement>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const {
     input, setInput, setCursorIndex, textareaRef, highlightRef, attachmentMessage, setAttachmentMessage,
     composerActions, composerInputAvailable, resetHistoryBrowsing, autoResize, syncCursor, syncHighlightScroll,
@@ -458,12 +462,12 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         onSelect={syncCursor}
         placeholder={
           sessionEnded
-            ? "Start a new session to continue..."
+            ? msg("session.startANewSessionToContinue")
             : isShellMode
-              ? "Run a shell command..."
+              ? msg("session.runAShellCommand")
               : isProcessing
-                ? "Send a follow-up..."
-                : "Send a message..."
+                ? msg("session.sendAFollowUp")
+                : msg("session.sendAMessage")
         }
         rows={1}
         disabled={!composerInputAvailable}

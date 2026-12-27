@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { CheckIcon, CircleDashedIcon, ExternalLinkIcon, GitMergeIcon, GitPullRequestIcon, SparklesIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -12,19 +14,19 @@ import { Segmented, SegmentedItem } from "../ui/segmented";
 import type { RequestWork } from "./useRequest";
 
 const NEEDS: Record<NonNullable<GitRequest["blocker"]>, string> = {
-  draft: "Draft",
-  conflict: "Has conflicts",
-  behind: "Needs the latest commits",
-  checks_failed: "Checks failed",
-  checks_running: "Waiting for checks",
-  changes_requested: "Changes requested",
-  review: "Waiting for a review",
-  permission: "Waiting for the maintainers",
-  rules: "The server does not allow merging yet",
-  unknown: "The server is looking at it",
+  get draft() { return msg("workspace.draft"); },
+  get conflict() { return msg("workspace.hasConflicts"); },
+  get behind() { return msg("workspace.needsTheLatestCommits"); },
+  get checks_failed() { return msg("workspace.checksFailed"); },
+  get checks_running() { return msg("workspace.waitingForChecks"); },
+  get changes_requested() { return msg("workspace.changesRequested"); },
+  get review() { return msg("workspace.waitingForAReview"); },
+  get permission() { return msg("workspace.waitingForTheMaintainers"); },
+  get rules() { return msg("workspace.theServerDoesNotAllowMergingYet"); },
+  get unknown() { return msg("workspace.theServerIsLookingAtIt"); },
 };
 
-const METHODS = { merge: "Merge commit", squash: "One commit", rebase: "Rebase" } as const;
+const METHODS = { get merge() { return msg("workspace.mergeCommit"); }, get squash() { return msg("workspace.oneCommit"); }, get rebase() { return msg("workspace.rebase"); } } as const;
 
 type Check = GitRequest["checks"][number];
 
@@ -32,14 +34,15 @@ const CHECK_LINK = "inline-flex shrink-0 cursor-pointer items-center gap-1 round
 
 /** Leads to the log of what failed: at once if it is one check, else through a list. */
 function FailedChecks({ failed, title }: { failed: Check[]; title: string }) {
-  const text = `${failed.length} failed`;
+  const { t: msg } = useTranslation("ui");
+  const text = msg("workspace.failed", { value0: failed.length });
   const links = failed.filter((check) => check.link);
   if (failed.length === 1 && links[0]?.link) {
     return (
-      <a href={links[0].link} target="_blank" rel="noreferrer" className={cn(CHECK_LINK, "text-destructive")} aria-label={`Open the failed check ${links[0].name}`} title={title}>
+      <a href={links[0].link} target="_blank" rel="noreferrer" className={cn(CHECK_LINK, "text-destructive")} aria-label={msg("workspace.openTheFailedCheck", { value0: links[0].name })} title={title}>
         <XIcon aria-hidden="true" />
         <span className="max-w-32 truncate">{links[0].name}</span>
-        failed
+        {msg("shared.failed")}
       </a>
     );
   }
@@ -47,12 +50,12 @@ function FailedChecks({ failed, title }: { failed: Check[]; title: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={cn(CHECK_LINK, "text-destructive")} aria-label={`Show ${text} checks`} title={title}>
+        <button type="button" className={cn(CHECK_LINK, "text-destructive")} aria-label={msg("workspace.showChecks", { value0: text })} title={title}>
           <XIcon aria-hidden="true" />
           {text}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="end" aria-label="Failed checks" className="max-h-72 w-max max-w-80 overflow-y-auto">
+      <DropdownMenuContent side="top" align="end" aria-label={msg("workspace.failedChecks")} className="max-h-72 w-max max-w-80 overflow-y-auto">
         {links.map(({ name, link }) => (
           <DropdownMenuItem key={`${name} ${link}`} asChild>
             <a href={link ?? undefined} target="_blank" rel="noreferrer">
@@ -69,11 +72,12 @@ function FailedChecks({ failed, title }: { failed: Check[]; title: string }) {
 
 /** How far the checks are. Failed ones follow on their own, but never hide that others still run. */
 function Checks({ checks, link }: { checks: Check[]; link: string }) {
+  const { t: msg } = useTranslation("ui");
   const having = (state: Check["state"]) => checks.filter((check) => check.state === state);
   const [failed, running, passed] = [having("failed"), having("running").length, having("passed").length];
   const title = checks.map(({ name, state }) => `${name}: ${state}`).join("\n");
   const Icon = running ? CircleDashedIcon : CheckIcon;
-  const text = !running ? `${passed} passed` : failed.length ? `${running} running` : `${passed} of ${passed + running} passed`;
+  const text = !running ? msg("workspace.passed", { value0: passed }) : failed.length ? msg("workspace.running", { value0: running }) : msg("workspace.ofPassed", { value0: passed, value1: passed + running });
   return (
     <>
       {running || (passed && !failed.length) ? (
@@ -82,7 +86,7 @@ function Checks({ checks, link }: { checks: Check[]; link: string }) {
           target="_blank"
           rel="noreferrer"
           className={cn(CHECK_LINK, running ? "text-usage-amber" : "text-(--color-success)")}
-          aria-label={`Checks: ${text}`}
+          aria-label={msg("workspace.checks", { value0: text })}
           title={title}
         >
           <Icon aria-hidden="true" className={cn(running && "motion-safe:animate-spin")} />
@@ -99,12 +103,13 @@ type Fix = { label: string; run: () => void };
 
 /** One line about the pull request. It leads to its page. */
 function RequestLine({ request, fix }: { request: GitRequest; fix: Fix | null }) {
+  const { t: msg } = useTranslation("ui");
   const merged = request.state === "merged";
   const Icon = merged ? GitMergeIcon : GitPullRequestIcon;
-  const need = merged ? `Merged into ${request.base}` : request.blocker ? NEEDS[request.blocker] : request.approved ? "Approved" : "Ready to merge";
+  const need = merged ? msg("workspace.mergedInto", { value0: request.base }) : request.blocker ? NEEDS[request.blocker] : request.approved ? msg("workspace.approved") : msg("workspace.readyToMerge");
   const hasFailed = request.checks.some((check) => check.state === "failed");
   return (
-    <div className="flex min-h-7 min-w-0 items-center gap-2 px-2 text-xs" aria-label="Pull request" role="group">
+    <div className="flex min-h-7 min-w-0 items-center gap-2 px-2 text-xs" aria-label={msg("workspace.pullRequest")} role="group">
       <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", merged ? "text-primary" : "text-muted-foreground")} />
       <a href={request.link} target="_blank" rel="noreferrer" title={request.title} className="mr-auto min-w-0 truncate font-medium underline-offset-4 outline-none hover:underline focus-visible:underline">
         <span className="text-muted-foreground tabular-nums">#{request.number}</span> {request.title}
@@ -113,8 +118,8 @@ function RequestLine({ request, fix }: { request: GitRequest; fix: Fix | null })
       <span className={cn("shrink-0 text-muted-foreground", hasFailed && request.blocker === "checks_running" && "hidden @lg/panel:inline")}>{need}</span>
       {merged ? null : <Checks checks={request.checks} link={request.link} />}
       {fix ? (
-        <Button type="button" size="xs" variant="secondary" aria-label={fix.label} title={`${fix.label}. Puts the task into the prompt box.`} onClick={fix.run}>
-          <SparklesIcon aria-hidden="true" />Fix
+        <Button type="button" size="xs" variant="secondary" aria-label={fix.label} title={msg("workspace.putsTheTaskIntoThePromptBox", { value0: fix.label })} onClick={fix.run}>
+          <SparklesIcon aria-hidden="true" />{msg("workspace.fix")}
         </Button>
       ) : null}
     </div>
@@ -122,6 +127,7 @@ function RequestLine({ request, fix }: { request: GitRequest; fix: Fix | null })
 }
 
 function RequestForm({ form, disabled }: { form: RequestWork["form"]; disabled: boolean }) {
+  const { t: msg } = useTranslation("ui");
   const id = useId();
   const title = useRef<HTMLInputElement>(null);
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
@@ -131,8 +137,8 @@ function RequestForm({ form, disabled }: { form: RequestWork["form"]; disabled: 
       <InputGroup>
         <InputGroupInput
           ref={title}
-          aria-label="Title of the pull request"
-          placeholder="Title"
+          aria-label={msg("workspace.titleOfThePullRequest")}
+          placeholder={msg("common.title")}
           readOnly={blocked}
           value={form.title}
           onChange={(event) => form.type({ title: event.target.value })}
@@ -140,19 +146,19 @@ function RequestForm({ form, disabled }: { form: RequestWork["form"]; disabled: 
       </InputGroup>
       <InputGroup>
         <InputGroupTextarea
-          aria-label="Description of the pull request"
-          placeholder="What changes, and why?"
+          aria-label={msg("workspace.descriptionOfThePullRequest")}
+          placeholder={msg("workspace.whatChangesAndWhy")}
           className="max-h-64 min-h-24"
           readOnly={blocked}
           value={form.body}
           onChange={(event) => form.type({ body: event.target.value })}
         />
         <InputGroupAddon align="block-end" className="min-h-8">
-          {form.writing ? <span role="status" className="flex items-center gap-2 text-xs font-normal"><PulseGrid />Writing the description</span> : null}
-          {form.error ? <span className="truncate text-xs font-normal" title={form.error}>No description could be written</span> : null}
+          {form.writing ? <span role="status" className="flex items-center gap-2 text-xs font-normal"><PulseGrid />{msg("workspace.writingTheDescription")}</span> : null}
+          {form.error ? <span className="truncate text-xs font-normal" title={form.error}>{msg("workspace.noDescriptionCouldBeWritten")}</span> : null}
           <label htmlFor={id} className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-normal">
             <Checkbox id={id} checked={form.draft} onCheckedChange={(checked) => form.setDraft(checked === true)} />
-            Draft
+            {msg("workspace.draft")}
           </label>
         </InputGroupAddon>
       </InputGroup>
@@ -161,14 +167,15 @@ function RequestForm({ form, disabled }: { form: RequestWork["form"]; disabled: 
 }
 
 function MergeChoice({ request, merging }: { request: GitRequest; merging: RequestWork["merging"] }) {
+  const { t: msg } = useTranslation("ui");
   return (
-    <div className="flex flex-wrap items-center gap-2 px-2 pb-1.5 text-xs" role="group" aria-label="How to merge">
-      <span>Merge #{request.number} into <strong>{request.base}</strong> for everyone</span>
+    <div className="flex flex-wrap items-center gap-2 px-2 pb-1.5 text-xs" role="group" aria-label={msg("workspace.howToMerge")}>
+      <span>{msg("workspace.mergeNumber")}{request.number} {msg("workspace.into")} <strong>{request.base}</strong> {msg("workspace.forEveryone")}</span>
       {request.methods.length > 1 ? (
-        <Segmented aria-label="Merge as" value={merging.method} onValueChange={merging.setMethod}>
+        <Segmented aria-label={msg("workspace.mergeAs")} value={merging.method} onValueChange={merging.setMethod}>
           {request.methods.map((method) => <SegmentedItem key={method} value={method}>{METHODS[method]}</SegmentedItem>)}
         </Segmented>
-      ) : <span className="text-muted-foreground">as: {METHODS[merging.method]}</span>}
+      ) : <span className="text-muted-foreground">{msg("shared.as")} {METHODS[merging.method]}</span>}
     </div>
   );
 }

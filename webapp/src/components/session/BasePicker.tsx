@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import { useState } from "react";
@@ -23,6 +24,7 @@ type BasePickerProps = {
 };
 
 function BaseList({ place, base, workspace, onPicked }: Omit<BasePickerProps, "onDone"> & { onPicked: () => void }) {
+  const { t: msg } = useTranslation("ui");
   const { workspaceQueryKey, tree } = workspace;
   const [query, setQuery] = useState("");
   const { data, error } = useQuery({
@@ -36,8 +38,8 @@ function BaseList({ place, base, workspace, onPicked }: Omit<BasePickerProps, "o
   return (
     <>
       <PickList
-        label="Find a branch to start from"
-        listLabel="Branches"
+        label={msg("session.findABranchToStartFrom")}
+        listLabel={msg("common.branches")}
         query={query}
         onQuery={setQuery}
         items={items}
@@ -61,20 +63,21 @@ function BaseList({ place, base, workspace, onPicked }: Omit<BasePickerProps, "o
 
 /** The branch that a new worktree starts from. It stands where the branch of the project folder is otherwise. */
 export function BasePicker({ onDone, ...props }: BasePickerProps) {
+  const { t: msg } = useTranslation("ui");
   const { base, workspace: { tree } } = props;
   const { place: openPlace, open, close } = useBranchSwitcher();
-  const from = base ?? tree?.git_branch ?? tree?.git_detached_head?.slice(0, 7) ?? "here";
+  const from = base ?? tree?.git_branch ?? tree?.git_detached_head?.slice(0, 7) ?? msg("shared.here");
   return (
     <Popover open={openPlace === "chat"} onOpenChange={(next) => (next ? open("chat") : close())}>
       <PopoverTrigger asChild>
         <StatusLineItem
-          aria-label={`Starts from ${from}`}
+          aria-label={msg("session.startsFrom", { value0: from })}
           aria-keyshortcuts={BRANCHES_KEY.keys}
-          title={`The worktree starts from ${from} (${BRANCHES_KEY.hint})`}
+          title={msg("session.theWorktreeStartsFrom", { value0: from, value1: BRANCHES_KEY.hint })}
           className="max-w-full shrink"
         >
           <GitBranchIcon aria-hidden="true" />
-          <span data-drop="8">from</span>
+          <span data-drop="8">{msg("session.from")}</span>
           <MiddleCrop text={from} />
           <ChevronDownIcon aria-hidden="true" data-drop="4" className="opacity-60" />
         </StatusLineItem>
@@ -83,7 +86,7 @@ export function BasePicker({ onDone, ...props }: BasePickerProps) {
         side="top"
         align="start"
         collisionPadding={12}
-        aria-label="Start from"
+        aria-label={msg("session.startFrom")}
         className="w-104 max-w-(--radix-popover-content-available-width)"
         onCloseAutoFocus={(event) => {
           event.preventDefault();

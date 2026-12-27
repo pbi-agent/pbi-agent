@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { locale } from "@/i18n/format";
 import { createContext, memo, useContext, type CSSProperties, type ReactNode } from "react";
 import type { ThemedToken } from "shiki";
 import { useNearViewport } from "@/lib/nearViewport";
@@ -56,6 +58,7 @@ const Line = memo(function Line({ line, tokens, targeted }: {
   tokens: readonly Token[] | undefined;
   targeted: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const number = line.now ?? line.old ?? undefined;
   const more = line.text.length - MAX_SHOWN_LINE;
   return (
@@ -72,7 +75,7 @@ const Line = memo(function Line({ line, tokens, targeted }: {
           marked ? <mark key={index} style={style as CSSProperties}>{text}</mark>
             : style ? <span key={index} style={style as CSSProperties}>{text}</span> : text
         )) : "\n"}
-        {more > 0 ? <span data-cut-line="">{` … ${more.toLocaleString("en-US")} more characters`}</span> : null}
+        {more > 0 ? <span data-cut-line="">{` ${msg("workspace.moreCharacters", { value0: more.toLocaleString(locale()) })}`}</span> : null}
       </code>
     </div>
   );

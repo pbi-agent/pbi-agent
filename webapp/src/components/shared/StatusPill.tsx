@@ -1,7 +1,14 @@
+import { msg } from "@/i18n";
 import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 import { Badge } from "../ui/badge";
+
+import english from "@/i18n/en-ui.json";
+
+export function statusText(value: string) {
+  return Object.hasOwn(english.status, value) ? msg(`status.${value as keyof typeof english.status}`) : value;
+}
 
 const runningStatuses = new Set(["running", "started", "starting", "waiting_for_input"]);
 const completedStatuses = new Set(["completed", "interrupted", "ended"]);
@@ -19,7 +26,7 @@ type StatusPillProps = Omit<React.ComponentProps<typeof Badge>, "asChild" | "var
 
 export function StatusPill({ status, className, size, children, ...props }: StatusPillProps) {
   if (["completed", "ended", "idle", "pending"].includes(status)) {
-    return <span className={cn("text-xs text-muted-foreground", className)} {...props}>{children ?? status}</span>;
+    return <span className={cn("text-xs text-muted-foreground", className)} {...props}>{children ?? statusText(status)}</span>;
   }
   return (
     <Badge
@@ -28,7 +35,7 @@ export function StatusPill({ status, className, size, children, ...props }: Stat
       className={className}
       {...props}
     >
-      {children ?? status}
+      {children ?? statusText(status)}
     </Badge>
   );
 }

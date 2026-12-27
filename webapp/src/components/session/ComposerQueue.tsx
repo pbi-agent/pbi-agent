@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
+import { msg } from "@/i18n";
 import { CircleAlertIcon, ClockIcon } from "lucide-react";
 import type { QueuedFollowUp } from "../../types";
 import { Button } from "../ui/button";
@@ -5,10 +8,10 @@ import type { ComposerProps } from "./Composer";
 import type { ComposerEditor } from "./useComposerEditor";
 
 function queueLabel(item: QueuedFollowUp) {
-  if (item.failed) return "Queued follow-up failed";
+  if (item.failed) return msg("session.queuedFollowUpFailed");
   return item.delivery === "checkpoint"
-    ? "Follow-up sends after next checkpoint"
-    : "Follow-up sends after assistant finishes";
+    ? msg("session.followUpSendsAfterNextCheckpoint")
+    : msg("session.followUpSendsAfterAssistantFinishes");
 }
 
 function QueueIcon({ item }: { item: QueuedFollowUp }) {
@@ -20,6 +23,7 @@ export function ComposerQueue({ session, editor }: {
   session: ComposerProps;
   editor: ComposerEditor;
 }) {
+  const { t: msg } = useTranslation("ui");
   const {
     liveSessionId, sessionEnded, isSubmitting, inputEnabled, canQueueFollowUp,
     queuedFollowUps, queuedFollowUp, onCancelQueuedFollowUp, onSendQueuedFollowUp,
@@ -42,7 +46,7 @@ export function ComposerQueue({ session, editor }: {
     <div
       data-follow-up-dock=""
       className="flex max-h-60 flex-col divide-y divide-border/60 overflow-y-auto pb-1"
-      aria-label={displayedQueuedFollowUps.length === 1 ? "Queued follow-up" : "Queued follow-ups"}
+      aria-label={displayedQueuedFollowUps.length === 1 ? msg("session.queuedFollowUp") : msg("session.queuedFollowUps")}
     >
       {displayedQueuedFollowUps.map((item) => {
         const imageCount = item.image_count ?? 0;
@@ -64,7 +68,7 @@ export function ComposerQueue({ session, editor }: {
               <span className="truncate text-foreground">
                 {item.text}
                 {imageCount > 0
-                  ? ` (${imageCount} image${imageCount === 1 ? "" : "s"})`
+                  ? ` (${countLabel(imageCount, "image")})`
                   : ""}
               </span>
               {item.error ? (
@@ -89,7 +93,7 @@ export function ComposerQueue({ session, editor }: {
                     setInput(item.text);
                     setCursorIndex(item.text.length);
                     if (imageCount > 0) {
-                      setAttachmentMessage("Queued image attachments were removed; attach them again before sending.");
+                      setAttachmentMessage(msg("session.queuedImageAttachmentsWereRemovedAttachThem"));
                     }
                     window.requestAnimationFrame(() => {
                       textareaRef.current?.focus();
@@ -98,7 +102,7 @@ export function ComposerQueue({ session, editor }: {
                   })();
                 }}
               >
-                Edit
+                {msg("common.editAction")}
               </Button>
               <Button
                 type="button"
@@ -109,7 +113,7 @@ export function ComposerQueue({ session, editor }: {
                   void onCancelQueuedFollowUp?.(item.id);
                 }}
               >
-                Cancel
+                {msg("common.cancel")}
               </Button>
               <Button
                 type="button"
@@ -120,7 +124,7 @@ export function ComposerQueue({ session, editor }: {
                   void onSendQueuedFollowUp?.(item.id);
                 }}
               >
-                {isSendingQueuedFollowUp ? "Sending…" : "Send now"}
+                {isSendingQueuedFollowUp ? msg("session.sending") : msg("session.sendNow")}
               </Button>
             </div>
           </div>

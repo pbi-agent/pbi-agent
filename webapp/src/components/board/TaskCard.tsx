@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useDraggable } from "@dnd-kit/core";
 import { ExternalLinkIcon, GripVerticalIcon, MoreHorizontalIcon, PencilIcon, PlayIcon, SquareIcon, Trash2Icon } from "lucide-react";
 import type { TaskRecord } from "../../types";
@@ -18,6 +19,7 @@ export function TaskCardContent({ task, onOpen, disabled }: {
   onOpen?: () => void;
   disabled?: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <>
       <div className="min-w-0 truncate">
@@ -26,7 +28,7 @@ export function TaskCardContent({ task, onOpen, disabled }: {
             <button
               type="button"
               className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl enabled:after:cursor-pointer focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-              aria-label={`Edit ${task.title}`}
+              aria-label={msg("common.edit", { value0: task.title })}
               onClick={onOpen}
               disabled={disabled}
             >
@@ -66,6 +68,7 @@ export function TaskCard({
   isInterrupting?: boolean;
   canRun: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const hasActiveSession = activeLiveSessionId !== null;
   const isRunning = task.run_status === "running";
   const isReadonly = isRunning || hasActiveSession;
@@ -90,7 +93,7 @@ export function TaskCard({
           <div className="flex w-full min-w-0 items-center justify-between gap-2">
             <Button type="button" variant="ghost" size="icon-sm" ref={setActivatorNodeRef}
               className="relative z-10 cursor-grab touch-none" disabled={isReadonly}
-              {...attributes} {...listeners} aria-label={`Move ${task.title}`}>
+              {...attributes} {...listeners} aria-label={msg("board.move", { value0: task.title })}>
               <GripVerticalIcon aria-hidden="true" />
             </Button>
             <div className="flex items-center gap-1">
@@ -98,18 +101,18 @@ export function TaskCard({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" variant="ghost" size="icon-sm" className="relative z-10"
-                    disabled={isReadonly} aria-label={`Open actions for ${task.title}`}>
+                    disabled={isReadonly} aria-label={msg("common.openActionsFor", { value0: task.title })}>
                     <MoreHorizontalIcon aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={onEdit}>
                     <PencilIcon />
-                    Edit
+                    {msg("common.editAction")}
                   </DropdownMenuItem>
                   <DropdownMenuItem variant="destructive" onClick={onDelete}>
                     <Trash2Icon />
-                    Delete
+                    {msg("common.delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -129,10 +132,10 @@ export function TaskCard({
               size="sm"
               onClick={onInterrupt}
               disabled={isInterrupting || !onInterrupt}
-              aria-label={`Stop ${task.title}`}
+              aria-label={msg("common.stop", { value0: task.title })}
             >
               <SquareIcon data-icon="inline-start" />
-              Stop
+              {msg("common.stopAction")}
             </Button>
           ) : canRun ? (
             <Button
@@ -143,7 +146,7 @@ export function TaskCard({
               disabled={isRunning}
             >
               <PlayIcon data-icon="inline-start" />
-              Start
+              {msg("board.start")}
             </Button>
           ) : null}
           {task.session_id ? (

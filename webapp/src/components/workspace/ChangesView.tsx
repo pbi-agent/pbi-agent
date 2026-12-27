@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import {
   ArrowDownIcon, ArrowUpIcon, ChevronsDownUpIcon, ChevronsUpDownIcon, Columns2Icon, FolderTreeIcon, ListIcon, PencilLineIcon, Rows2Icon,
   WrapTextIcon,
@@ -25,7 +27,6 @@ import { StartHistory } from "./StartHistory";
 import { arrangeChanges, opensByItself, totals, type ChangeGroup } from "./changeGroups";
 import { claimFocus } from "./claimFocus";
 import { splitPath } from "./fileTree";
-import { plural } from "./labels";
 import { usePanelKeys, type PanelKeyMap } from "./panelKeys";
 import { usePanelPreferences } from "./panelPreferences";
 import { NO, useChangeSource } from "./useChangeSource";
@@ -73,16 +74,17 @@ function FileTicks({ files, current, isViewed, onPick }: {
   isViewed: (file: WorkspaceFileChange) => boolean;
   onPick: (path: string) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (files.length < MIN_TICKS || files.length > MAX_TICKS) return null;
   return (
-    <TickRail aria-label="Changed files" className="inset-y-12 right-0 z-3 flex">
+    <TickRail aria-label={msg("workspace.changedFiles")} className="inset-y-12 right-0 z-3 flex">
       {files.map((file) => (
         <Tick
           key={file.path}
           size="sm"
           current={file.path === current}
           done={isViewed(file)}
-          aria-label={`Go to ${file.path}`}
+          aria-label={msg("workspace.goTo", { value0: file.path })}
           onClick={() => onPick(file.path)}
           hint={<><span className="wrap-anywhere">{file.path}</span><LineCounts added={file.additions} removed={file.deletions} /></>}
         />
@@ -93,12 +95,13 @@ function FileTicks({ files, current, isViewed, onPick }: {
 
 /** Tells that the agent wrote to a file somewhere else on the page, like new messages in the chat. */
 function LatestChange({ path, onShow }: { path: string | null; onShow: (path: string) => void }) {
+  const { t: msg } = useTranslation("ui");
   if (path === null) return null;
   return (
     <div key={path} className="pointer-events-none absolute inset-x-0 bottom-full z-3 mb-3 flex animate-in justify-center fade-in slide-in-from-bottom-2 *:pointer-events-auto">
       <Button type="button" variant="secondary" size="pill" onClick={() => onShow(path)}>
         <PencilLineIcon aria-hidden="true" />
-        {splitPath(path).name} just changed
+        {splitPath(path).name} {msg("workspace.justChanged")}
       </Button>
     </div>
   );
@@ -181,15 +184,16 @@ function ViewOptions({ step, anyOpen, onFoldAll, canSplit, split, toggleSplit, w
   wrap: boolean;
   onToggleWrap: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
-    <StatusLineGroup aria-label="View options">
-      <PanelAction icon={ArrowUpIcon} label="Previous change" shortcut="K" onClick={() => step(-1)} />
-      <PanelAction icon={ArrowDownIcon} label="Next change" shortcut="J" onClick={() => step(1)} />
-      <PanelAction icon={anyOpen ? ChevronsDownUpIcon : ChevronsUpDownIcon} label={anyOpen ? "Fold all files" : "Unfold all files"} shortcut="A" onClick={onFoldAll} />
+    <StatusLineGroup aria-label={msg("workspace.viewOptions")}>
+      <PanelAction icon={ArrowUpIcon} label={msg("workspace.previousChange")} shortcut="K" onClick={() => step(-1)} />
+      <PanelAction icon={ArrowDownIcon} label={msg("workspace.nextChange")} shortcut="J" onClick={() => step(1)} />
+      <PanelAction icon={anyOpen ? ChevronsDownUpIcon : ChevronsUpDownIcon} label={anyOpen ? msg("workspace.foldAllFiles") : msg("workspace.unfoldAllFiles")} shortcut="A" onClick={onFoldAll} />
       {canSplit ? (
-        <PanelAction icon={split ? Rows2Icon : Columns2Icon} label={split ? "Show in one column" : "Show side by side"} shortcut="S" onClick={toggleSplit} />
+        <PanelAction icon={split ? Rows2Icon : Columns2Icon} label={split ? msg("workspace.showInOneColumn") : msg("workspace.showSideBySide")} shortcut="S" onClick={toggleSplit} />
       ) : null}
-      <PanelAction icon={WrapTextIcon} label="Wrap long lines" shortcut="W" aria-pressed={wrap} onClick={onToggleWrap} />
+      <PanelAction icon={WrapTextIcon} label={msg("workspace.wrapLongLines")} shortcut="W" aria-pressed={wrap} onClick={onToggleWrap} />
       <KeysHelp topics={CHANGES_KEYS} />
     </StatusLineGroup>
   );
@@ -202,21 +206,22 @@ function ReviewSummary({ files, isViewed, committed, navOpen, onToggleNav, byFol
   byFolder: boolean;
   onToggleGrouping: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const viewed = files.filter(isViewed).length;
   return (
-    <StatusLineGroup aria-label="Changed files">
-      <PanelAction icon={ListIcon} label={navOpen ? "Hide the list of files" : "Show the list of files"} shortcut="E" aria-pressed={navOpen} onClick={onToggleNav} />
+    <StatusLineGroup aria-label={msg("workspace.changedFiles")}>
+      <PanelAction icon={ListIcon} label={navOpen ? msg("workspace.hideTheListOfFiles") : msg("workspace.showTheListOfFiles")} shortcut="E" aria-pressed={navOpen} onClick={onToggleNav} />
       {navOpen && files.length ? (
-        <PanelAction icon={FolderTreeIcon} label="List by folder" hint={byFolder ? "Show as a flat list" : "List by folder"} shortcut="G" aria-pressed={byFolder} onClick={onToggleGrouping} />
+        <PanelAction icon={FolderTreeIcon} label={msg("workspace.listByFolder")} hint={byFolder ? msg("workspace.showAsAFlatList") : msg("workspace.listByFolder")} shortcut="G" aria-pressed={byFolder} onClick={onToggleGrouping} />
       ) : null}
       {files.length ? (
         <span className="flex items-center gap-2 px-2 tabular-nums">
-          <span>{plural(files.length, "file")}</span>
+          <span>{countLabel(files.length, "file")}</span>
           <LineCounts {...totals(files)} />
           {committed ? null : (
             <span className="ml-1 hidden items-center gap-1.5 @lg/panel:flex">
               <CellMeter percent={(viewed / files.length) * 100} tone={viewed === files.length ? "success" : "default"} />
-              {viewed} viewed
+              {viewed} {msg("workspace.viewedInline")}
             </span>
           )}
         </span>
@@ -266,6 +271,7 @@ export function ChangesView(props: ChangesProps) {
 function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAskAgent, onOpenTerminal, covering, git }: ChangesProps & {
   git: ReturnType<typeof useGitWork>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { workspaceQueryKey } = workspace;
   const { history } = git;
   const changes = useChangedFiles(workspace);
@@ -369,7 +375,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
 
   return (
     <PanelSplit
-      label="Changed files"
+      label={msg("workspace.changedFiles")}
       open={nav.open}
       covering={nav.covering}
       nav={(
@@ -398,7 +404,7 @@ function Changes({ workspace, reveal, sessionId, sessionTitle, agentActive, onAs
           data-wrap={wrap ? undefined : "off"}
           tabIndex={0}
           role="region"
-          aria-label="Changes"
+          aria-label={msg("workspace.changes")}
           className="scrollbar-stable min-h-0 flex-1 overflow-auto outline-none"
         >
           <div className="flex min-h-full flex-col">

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { locale } from "@/i18n/format";
+import { statusText } from "../shared/StatusPill";
+import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2Icon, CopyIcon, ExternalLinkIcon, RefreshCcwIcon } from "lucide-react";
 import {
   fetchProviderAuthFlow,
@@ -24,11 +27,12 @@ interface Props {
   onCompleted: () => Promise<void>;
 }
 
-function formatDateTime(timestamp: number | null): string | null {
+function expiryLabel(response: ProviderAuthFlowResponse | null): string | null {
+  const timestamp = response?.session?.expires_at ?? response?.auth_status.expires_at;
   if (!timestamp) {
     return null;
   }
-  return new Date(timestamp * 1000).toLocaleString();
+  return new Date(timestamp * 1000).toLocaleString(locale());
 }
 
 type AuthFlow = ProviderAuthFlowResponse["flow"];
@@ -38,13 +42,14 @@ function AuthorizationInstructions({ flow, copyFeedback, copyDeviceCode }: {
   copyFeedback: string | null;
   copyDeviceCode: () => Promise<void>;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (flow.status !== "pending") return null;
 
   return (
     <>
       {flow.method === "browser" && flow.authorization_url && (
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="text-xs font-medium text-muted-foreground">Authorization URL</div>
+          <div className="text-xs font-medium text-muted-foreground">{msg("settings.authorizationURL")}</div>
           <a
             href={flow.authorization_url}
             target="_blank"
@@ -52,17 +57,17 @@ function AuthorizationInstructions({ flow, copyFeedback, copyDeviceCode }: {
             className="inline-flex items-center gap-1 text-sm break-all text-primary underline-offset-4 hover:underline"
           >
             <ExternalLinkIcon aria-hidden="true" />
-            Open authorization
+            {msg("settings.openAuthorization")}
           </a>
           <div className="text-xs text-muted-foreground">
-            Complete the sign-in in the opened tab, then return here.
+            {msg("settings.completeTheSignInInTheOpened")}
           </div>
         </div>
       )}
 
       {flow.method === "device" && (
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="text-xs font-medium text-muted-foreground">Verification</div>
+          <div className="text-xs font-medium text-muted-foreground">{msg("settings.verification")}</div>
           {flow.verification_url && (
             <a
               href={flow.verification_url}
@@ -85,7 +90,7 @@ function AuthorizationInstructions({ flow, copyFeedback, copyDeviceCode }: {
                 }}
               >
                 <CopyIcon data-icon="inline-start" />
-                Copy code
+                {msg("settings.copyCode")}
               </Button>
             </div>
           )}
@@ -96,7 +101,7 @@ function AuthorizationInstructions({ flow, copyFeedback, copyDeviceCode }: {
       )}
       <Alert>
         <AlertDescription>
-          Waiting for authorization… The page will update automatically.
+          {msg("settings.waitingForAuthorizationThePageWillUpdate")}
         </AlertDescription>
       </Alert>
     </>
@@ -108,6 +113,7 @@ function AuthorizationStatus({ flow, session, sessionExpires }: {
   session: ProviderAuthFlowResponse["session"];
   sessionExpires: string | null;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <>
       {flow.status === "failed" && flow.error_message && (
@@ -120,10 +126,10 @@ function AuthorizationStatus({ flow, session, sessionExpires }: {
         <Alert>
           <CheckCircle2Icon />
           <AlertDescription>
-            Connected
-            {session?.email ? ` as ${session.email}` : ""}
+            {msg("common.connected")}
+            {session?.email ? ` ${msg("settings.as", { value0: session.email })}` : ""}
             {session?.plan_type ? ` (${session.plan_type})` : ""}.
-            {sessionExpires ? ` Expires ${sessionExpires}.` : ""}
+            {sessionExpires ? ` ${msg("settings.expires", { value0: sessionExpires })}` : ""}
           </AlertDescription>
         </Alert>
       )}
@@ -132,10 +138,11 @@ function AuthorizationStatus({ flow, session, sessionExpires }: {
 }
 
 function AuthorizationDetails({ flow }: { flow: AuthFlow }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span>{flow.method === "browser" ? "Browser flow" : "Device code"}</span>
-      {flow.status === "failed" ? <Badge size="meta" variant="destructive">failed</Badge> : <span>{flow.status}</span>}
+      <span>{flow.method === "browser" ? msg("settings.browserFlow") : msg("settings.deviceCode")}</span>
+      {flow.status === "failed" ? <Badge size="meta" variant="destructive">{msg("shared.failed")}</Badge> : <span>{statusText(flow.status)}</span>}
       {flow.backend && <span>{flow.backend}</span>}
     </div>
   );
@@ -147,6 +154,7 @@ export function ProviderAuthFlowModal({
   onClose,
   onCompleted,
 }: Props) {
+  const { t: msg } = useTranslation("ui");
   const authModeMetadata =
     options.provider_metadata[provider.kind]?.auth_mode_metadata[provider.auth_mode];
   const methods = authModeMetadata?.supported_methods ?? [];
@@ -169,10 +177,7 @@ export function ProviderAuthFlowModal({
 
   const flow = flowResponse?.flow ?? null;
   const session = flowResponse?.session ?? null;
-  const sessionExpires = useMemo(
-    () => formatDateTime(session?.expires_at ?? flowResponse?.auth_status.expires_at ?? null),
-    [flowResponse, session],
-  );
+  const sessionExpires = expiryLabel(flowResponse);
 
   const handleFlowUpdate = useCallback(
     (nextResponse: ProviderAuthFlowResponse): void => {
@@ -247,9 +252,9 @@ export function ProviderAuthFlowModal({
     }
     try {
       await navigator.clipboard.writeText(flow.user_code);
-      setCopyFeedback("Code copied");
+      setCopyFeedback(msg("settings.codeCopied"));
     } catch {
-      setCopyFeedback("Copy failed");
+      setCopyFeedback(msg("common.copyFailed"));
     }
   }
 
@@ -259,21 +264,21 @@ export function ProviderAuthFlowModal({
       onOpenChange={(open) => {
         if (!open && !isStarting) onClose();
       }}
-      title={`Connect ${authModeLabel}`}
+      title={msg("settings.connect", { value0: authModeLabel })}
     >
       <div className="flex min-w-0 flex-col gap-4">
           <p className="sr-only">
-            Authorize {provider.name} with your {accountLabel}.
+            {msg("settings.authorize")} {provider.name} {msg("settings.withYour")} {accountLabel}.
           </p>
           <Alert>
             <AlertDescription>
-              Sign in with {accountLabel} for <strong>{provider.name}</strong>.
+              {msg("settings.signInWith")} {accountLabel} {msg("settings.for")} <strong>{provider.name}</strong>.
             </AlertDescription>
           </Alert>
 
           {methods.length > 1 && (
             <Field>
-              <FieldLabel>Method</FieldLabel>
+              <FieldLabel>{msg("settings.method")}</FieldLabel>
               <ToggleGroup
                 type="single"
                 value={method}
@@ -290,7 +295,7 @@ export function ProviderAuthFlowModal({
                     value={value}
                     disabled={isStarting}
                   >
-                    {value === "browser" ? "Browser" : "Device code"}
+                    {value === "browser" ? msg("common.browser") : msg("settings.deviceCode")}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
@@ -307,10 +312,10 @@ export function ProviderAuthFlowModal({
               disabled={isStarting}
             >
               {isStarting
-                ? "Starting…"
+                ? msg("settings.starting")
                 : method === "browser"
-                  ? "Start browser sign-in"
-                  : "Generate device code"}
+                  ? msg("settings.startBrowserSignIn")
+                  : msg("settings.generateDeviceCode")}
             </Button>
           )}
 
@@ -342,7 +347,7 @@ export function ProviderAuthFlowModal({
                     }}
                   >
                     <CheckCircle2Icon data-icon="inline-start" />
-                    Check status
+                    {msg("settings.checkStatus")}
                   </Button>
                 )}
                 {flow.status !== "completed" && (
@@ -356,7 +361,7 @@ export function ProviderAuthFlowModal({
                     disabled={isStarting}
                   >
                     <RefreshCcwIcon data-icon="inline-start" />
-                    {isStarting ? "Restarting…" : "Restart flow"}
+                    {isStarting ? msg("settings.restarting") : msg("settings.restartFlow")}
                   </Button>
                 )}
                 <Button
@@ -365,7 +370,7 @@ export function ProviderAuthFlowModal({
                   onClick={onClose}
                   disabled={isStarting}
                 >
-                  {flow.status === "completed" ? "Done" : "Close"}
+                  {flow.status === "completed" ? msg("common.done") : msg("common.close")}
                 </Button>
               </div>
             </div>

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import { Kbd } from "../ui/kbd";
 import { Separator } from "../ui/separator";
 import { StatusLine, StatusLineGroup, StatusLineItem } from "../ui/status-line";
@@ -40,7 +42,7 @@ function ChangesToggle({ count, panels }: { count: number; panels: SessionStatus
       <TooltipTrigger asChild>
         <StatusLineItem
           data-status-control="changes"
-          aria-label={`${count === 1 ? "1 changed file" : `${count} changed files`}`}
+          aria-label={countLabel(count, "changedFile")}
           aria-controls="workspace-panel"
           aria-pressed={open}
           aria-keyshortcuts={shortcut.keys}
@@ -50,7 +52,7 @@ function ChangesToggle({ count, panels }: { count: number; panels: SessionStatus
         </StatusLineItem>
       </TooltipTrigger>
       <TooltipContent side="top">
-        <span>{count === 1 ? "Review 1 changed file" : `Review ${count} changed files`}</span>
+        <span>{countLabel(count, "review")}</span>
         <Kbd>{shortcut.hint}</Kbd>
       </TooltipContent>
     </Tooltip>
@@ -81,14 +83,15 @@ function WorkPlace({ place: work, workspace, panels, focusComposer }: Pick<Sessi
 export function SessionStatusLine({
   route, panels, place, preferences, profile, workspace, display, focusComposer,
 }: SessionStatusLineProps) {
+  const { t: msg } = useTranslation("ui");
   const { routeSessionId, isSubAgentRoute, sessionState } = route;
   return (
     <StatusLine ref={fitRow} data-session-status-line="" data-fit-row="" density="compact" className="mt-1.5">
-      <StatusLineGroup aria-label="Workspace">
+      <StatusLineGroup aria-label={msg("common.workspace")}>
         <WorkspacePicker onDone={focusComposer} />
         <WorkPlace place={place} workspace={workspace} panels={panels} focusComposer={focusComposer} />
       </StatusLineGroup>
-      <StatusLineGroup aria-label="Run settings" className="ml-auto">
+      <StatusLineGroup aria-label={msg("session.runSettings")} className="ml-auto">
         <Separator orientation="vertical" className="mx-1 h-3.5 data-vertical:self-center" />
         <RunHistory
           key={isSubAgentRoute ? "sub-agent" : routeSessionId}

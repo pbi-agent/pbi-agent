@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { ToolCallMetadata } from "../../types";
@@ -27,9 +29,9 @@ function ToolHeading({ title, description, parameters }: { title: string; descri
   );
 }
 
-const TOOL_STATUS = {
-  running: ["Running", "running"], failed: ["Failed", "failed"], done: ["Done", "completed"],
-} as const;
+const TOOL_STATUS = () => ({
+  running: [msg("session.running"), "running"], failed: [msg("common.failed"), "failed"], done: [msg("common.done"), "completed"],
+} as const);
 
 export function ToolCard({ metadata, running, icon, title, description, parameters, statusLabel, headerAction, children }: {
   metadata?: ToolCallMetadata;
@@ -43,7 +45,7 @@ export function ToolCard({ metadata, running, icon, title, description, paramete
   children: ReactNode;
 }) {
   const status = running ? "running" : toolFailed(metadata) ? "failed" : "done";
-  const [label, execution] = TOOL_STATUS[status];
+  const [label, execution] = TOOL_STATUS()[status];
   // The step that opens this card already shows the icon, title and plain success.
   const repeatsStep = status !== "failed" && ![parameters, description, statusLabel, headerAction].some(Boolean);
   return (
@@ -79,11 +81,12 @@ export function ToolCard({ metadata, running, icon, title, description, paramete
 }
 
 export function OutputBlock({ label, value, empty, truncated, tone }: { label: string; value?: string; empty?: string; truncated?: boolean; tone?: "stderr" }) {
+  const { t: msg } = useTranslation("ui");
   const displayValue = value && value.length > 0 ? value : empty;
   if (!displayValue) return null;
   return (
     <div className={cn(SECTION_CLASSES, tone === "stderr" && "border-destructive/30")} data-tool-section data-tone={tone}>
-      <span className={SECTION_LABEL_CLASSES} data-tool-section-label>{label}{truncated ? " · truncated" : ""}</span>
+      <span className={SECTION_LABEL_CLASSES} data-tool-section-label>{label}{truncated ? ` ${msg("session.truncated")}` : ""}</span>
       <CodeBlock value={displayValue} />
     </div>
   );

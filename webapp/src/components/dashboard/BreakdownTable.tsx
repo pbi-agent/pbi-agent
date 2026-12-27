@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { decimal, locale, usd } from "@/i18n/format";
 import { useState } from "react";
 import type { ProviderBreakdown } from "../../types";
 import { Button } from "../ui/button";
@@ -26,24 +28,25 @@ type BreakdownTableProps = {
 };
 
 function formatNumber(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return n.toLocaleString();
+  if (n >= 1_000_000) return `${decimal((n / 1_000_000), 1)}M`;
+  if (n >= 1_000) return `${decimal((n / 1_000), 1)}K`;
+  return n.toLocaleString(locale());
 }
 
-function formatCost(usd: number): string {
-  if (usd >= 100) return `$${usd.toFixed(0)}`;
-  if (usd >= 1) return `$${usd.toFixed(2)}`;
-  return `$${usd.toFixed(4)}`;
+function formatCost(value: number): string {
+  if (value >= 100) return usd(value, 0);
+  if (value >= 1) return usd(value, 2);
+  return usd(value, 4);
 }
 
 function formatDuration(ms: number | null): string {
   if (ms == null) return "--";
   if (ms < 1_000) return `${Math.round(ms)}ms`;
-  return `${(ms / 1_000).toFixed(1)}s`;
+  return `${decimal((ms / 1_000), 1)}s`;
 }
 
 export function BreakdownTable({ breakdown }: BreakdownTableProps) {
+  const { t: msg } = useTranslation("ui");
   const [sortKey, setSortKey] = useState<SortKey>("total_tokens");
   const [sortAsc, setSortAsc] = useState(false);
 
@@ -76,12 +79,12 @@ export function BreakdownTable({ breakdown }: BreakdownTableProps) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Provider / Model Breakdown</CardTitle>
+          <CardTitle>{msg("dashboard.providerModelBreakdown")}</CardTitle>
         </CardHeader>
         <CardContent>
           <Empty>
             <EmptyHeader>
-              <EmptyDescription>No run data available.</EmptyDescription>
+              <EmptyDescription>{msg("dashboard.noRunDataAvailable")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         </CardContent>
@@ -92,7 +95,7 @@ export function BreakdownTable({ breakdown }: BreakdownTableProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Provider / Model Breakdown</CardTitle>
+        <CardTitle>{msg("dashboard.providerModelBreakdown")}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="min-w-0">
@@ -101,37 +104,37 @@ export function BreakdownTable({ breakdown }: BreakdownTableProps) {
               <TableRow>
                 <TableHead>
                   <Button variant="ghost" size="sm" onClick={() => toggleSort("provider")}>
-                  Provider {sortIndicator("provider")}
+                  {msg("common.provider")} {sortIndicator("provider")}
                   </Button>
                 </TableHead>
                 <TableHead>
                   <Button variant="ghost" size="sm" onClick={() => toggleSort("model")}>
-                  Model {sortIndicator("model")}
+                  {msg("common.model")} {sortIndicator("model")}
                   </Button>
                 </TableHead>
                 <TableHead>
                   <Button variant="ghost" size="sm" onClick={() => toggleSort("run_count")}>
-                  Runs {sortIndicator("run_count")}
+                  {msg("common.runs")} {sortIndicator("run_count")}
                   </Button>
                 </TableHead>
                 <TableHead>
                   <Button variant="ghost" size="sm" onClick={() => toggleSort("total_tokens")}>
-                  Tokens {sortIndicator("total_tokens")}
+                  {msg("dashboard.tokens")} {sortIndicator("total_tokens")}
                   </Button>
                 </TableHead>
                 <TableHead>
                   <Button variant="ghost" size="sm" onClick={() => toggleSort("total_cost")}>
-                  Cost {sortIndicator("total_cost")}
+                  {msg("dashboard.cost")} {sortIndicator("total_cost")}
                   </Button>
                 </TableHead>
                 <TableHead>
                   <Button variant="ghost" size="sm" onClick={() => toggleSort("avg_duration_ms")}>
-                  Avg duration {sortIndicator("avg_duration_ms")}
+                  {msg("dashboard.avgDuration")} {sortIndicator("avg_duration_ms")}
                   </Button>
                 </TableHead>
                 <TableHead>
                   <Button variant="ghost" size="sm" onClick={() => toggleSort("error_count")}>
-                  Errors {sortIndicator("error_count")}
+                  {msg("common.errors")} {sortIndicator("error_count")}
                   </Button>
                 </TableHead>
               </TableRow>

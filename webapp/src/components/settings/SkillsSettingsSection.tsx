@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -54,11 +55,12 @@ function SkillCard({
   onToggle: (enabled: boolean) => void;
   toggling: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <SettingsRow
       data-settings-item-card
       title={skill.name}
-      openLabel={`Preview ${skill.name}`}
+      openLabel={msg("common.preview", { value0: skill.name })}
       onOpen={onPreview}
       actions={
         <Switch
@@ -66,7 +68,7 @@ function SkillCard({
           checked={skill.enabled !== false}
           disabled={toggling}
           onCheckedChange={onToggle}
-          aria-label={`${skill.enabled !== false ? "Disable" : "Enable"} ${skill.name}`}
+          aria-label={`${skill.enabled !== false ? msg("settings.disable") : msg("settings.enable")} ${skill.name}`}
         />
       }
     >
@@ -105,6 +107,7 @@ function CandidateCard({
   onInstall: () => void;
   onReplace: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div
       className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-border p-3 sm:flex-row"
@@ -113,7 +116,7 @@ function CandidateCard({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="text-sm font-medium break-words">{candidate.name}</div>
         <p className="text-sm text-muted-foreground">
-          {candidate.description || "No description provided."}
+          {candidate.description || msg("settings.noDescriptionProvided")}
         </p>
         {candidate.subpath ? (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -141,6 +144,7 @@ function candidateInstallSource(
 }
 
 export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
+  const { t: msg } = useTranslation("ui");
   const queryClient = useQueryClient();
   const [previewSkill, setPreviewSkill] = useState<SkillView | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -297,27 +301,27 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
   }
 
   const candidates = listing?.candidates ?? [];
-  const sourceLabel = listing?.source ?? "Official catalog";
+  const sourceLabel = listing?.source ?? msg("settings.officialCatalog");
   const isBusy = loadingCandidates || installingSkill !== null;
 
   const addButton = (
     <SettingsAddButton empty={skills.length === 0} onClick={openAddDialog}>
-      Add Skill
+      {msg("settings.addSkill")}
     </SettingsAddButton>
   );
 
   return (
     <SettingsSection>
       <SettingsPanel
-        title="Project Skills"
-        description="Installed Agent Skills from .agents/skills"
+        title={msg("settings.projectSkills")}
+        description={msg("settings.installedAgentSkillsFromAgentsSkills")}
         actions={
           <>
             {skills.length > 0 ? (
               <div
                 className="flex items-center gap-1"
                 role="group"
-                aria-label="Toggle all skills"
+                aria-label={msg("settings.toggleAllSkills")}
               >
                 <Button
                   type="button"
@@ -326,7 +330,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                   onClick={() => void handleToggleAll(true)}
                   disabled={togglingAll}
                 >
-                  Enable all
+                  {msg("settings.enableAll")}
                 </Button>
                 <Separator orientation="vertical" className="h-4" />
                 <Button
@@ -336,7 +340,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                   onClick={() => void handleToggleAll(false)}
                   disabled={togglingAll}
                 >
-                  Disable all
+                  {msg("settings.disableAll")}
                 </Button>
               </div>
             ) : null}
@@ -346,8 +350,8 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
       >
         {skills.length === 0 ? (
           <EmptyState
-            title="No project skills installed"
-            description="Skills give the agent instructions for specific tasks."
+            title={msg("settings.noProjectSkillsInstalled")}
+            description={msg("settings.skillsGiveTheAgentInstructionsForSpecific")}
             action={addButton}
           />
         ) : (
@@ -373,10 +377,9 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
       >
         <DialogContent className="flex max-h-dvh flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader className="shrink-0">
-            <DialogTitle>Add Project Skill</DialogTitle>
+            <DialogTitle>{msg("settings.addProjectSkill")}</DialogTitle>
             <DialogDescription>
-              Browse the official catalog, or enter a GitHub repository, GitHub
-              URL or folder on the computer running pbi-agent.
+              {msg("settings.browseTheOfficialCatalogOrEnterA")}
             </DialogDescription>
           </DialogHeader>
 
@@ -388,7 +391,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="skill-source">
-                    Custom source
+                    {msg("settings.customSource")}
                   </FieldLabel>
                   <div className="flex gap-2">
                     <Input
@@ -398,7 +401,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                       onChange={(event) =>
                         setCustomSource(event.target.value)
                       }
-                      placeholder="owner/repo or /path/to/skills"
+                      placeholder={msg("settings.ownerRepoOrPathToSkills")}
                       disabled={isBusy}
                     />
                     <Button
@@ -411,7 +414,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                       ) : (
                         <SearchIcon data-icon="inline-start" />
                       )}
-                      Browse
+                      {msg("settings.browse")}
                     </Button>
                   </div>
                 </Field>
@@ -423,7 +426,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
             <section className="flex min-w-0 flex-col gap-3">
               <header className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <div className="text-sm font-medium">Available skills</div>
+                  <div className="text-sm font-medium">{msg("settings.availableSkills")}</div>
                   <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                     <FolderGit2Icon
                       className="size-3.5 shrink-0"
@@ -442,7 +445,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
               {candidatesError ? (
                 <Alert variant="destructive">
                   <AlertCircleIcon />
-                  <AlertTitle>Could not load skills</AlertTitle>
+                  <AlertTitle>{msg("settings.couldNotLoadSkills")}</AlertTitle>
                   <AlertDescription>{candidatesError}</AlertDescription>
                 </Alert>
               ) : null}
@@ -450,7 +453,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
               {installError ? (
                 <Alert variant="destructive">
                   <AlertCircleIcon />
-                  <AlertTitle>Could not install skill</AlertTitle>
+                  <AlertTitle>{msg("settings.couldNotInstallSkill")}</AlertTitle>
                   <AlertDescription>
                     <div className="flex flex-col items-start gap-2">
                       <span>{installError}</span>
@@ -473,7 +476,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                           }
                           disabled={installingSkill !== null}
                         >
-                          Replace existing
+                          {msg("settings.replaceExisting")}
                         </Button>
                       ) : null}
                     </div>
@@ -490,8 +493,8 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
                   </>
                 ) : candidates.length === 0 && !candidatesError ? (
                   <EmptyState
-                    title="No skills found"
-                    description="Try another source or browse the official catalog."
+                    title={msg("settings.noSkillsFound")}
+                    description={msg("settings.tryAnotherSourceOrBrowseTheOfficial")}
                   />
                 ) : (
                   candidates.map((candidate) => (

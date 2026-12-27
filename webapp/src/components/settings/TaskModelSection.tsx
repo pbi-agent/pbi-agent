@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import type { ModelProfileView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/selectValues";
@@ -30,6 +31,7 @@ export function TaskModelSection({
   extraOption?: { value: string; label: string };
   onSave: (profileId: string | null) => Promise<void>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [selectedProfileId, setSelectedProfileId] = useState(profileId ?? "");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export function TaskModelSection({
         description={description}
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-settings-active-control>
-          <span className="text-sm font-medium">Model profile</span>
+          <span className="text-sm font-medium">{msg("common.modelProfile")}</span>
           <Select
             value={toSelectValue(selectedProfileId)}
             disabled={isSaving}
@@ -70,13 +72,13 @@ export function TaskModelSection({
           >
             <SelectTrigger
               id={id}
-              aria-label={`${title} model profile`}
+              aria-label={msg("settings.modelProfile", { value0: title })}
               className="w-full min-w-0 sm:w-64"
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={EMPTY_SELECT_VALUE}>Current model</SelectItem>
+              <SelectItem value={EMPTY_SELECT_VALUE}>{msg("settings.currentModel")}</SelectItem>
               {profiles.map((profile) => (
                 <SelectItem key={profile.id} value={profile.id}>
                   {profile.name} ({profile.provider.name})

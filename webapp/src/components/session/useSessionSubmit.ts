@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useWorkspaceNavigate } from "../../hooks/useWorkspaceNavigate";
 import {
@@ -81,31 +82,31 @@ export function useSessionSubmit({
       setInputWarnings([]);
       if (normalizeSessionCommand(text) === "/status") {
         if (hasAttachments) {
-          throw new Error("Status commands cannot include attachments.");
+          throw new Error(msg("session.statusCommandsCannotIncludeAttachments"));
         }
         setStatusOpen(true);
         return;
       }
       if (normalizeSessionCommand(text) === NEW_SESSION_COMMAND) {
         if (followUpDelivery) {
-          throw new Error("New session commands cannot be sent as follow-ups.");
+          throw new Error(msg("session.newSessionCommandsCannotBeSentAs"));
         }
         if (hasAttachments) {
-          throw new Error("New session commands cannot include attachments.");
+          throw new Error(msg("session.newSessionCommandsCannotIncludeAttachments"));
         }
         await startSession();
         return;
       }
       if (text.startsWith("!")) {
         if (followUpDelivery) {
-          throw new Error("Shell commands cannot be sent as follow-ups while the assistant is processing.");
+          throw new Error(msg("session.shellCommandsCannotBeSentAsFollow"));
         }
         if (hasAttachments) {
-          throw new Error("Shell commands cannot include attachments.");
+          throw new Error(msg("session.shellCommandsCannotIncludeAttachments"));
         }
         const command = text.slice(1).trim();
         if (!command) {
-          throw new Error("Shell command must be a non-empty string.");
+          throw new Error(msg("session.shellCommandMustBeANonEmpty"));
         }
         const { sessionId } = await ensureDraftSession();
         if (!routeSessionId) {

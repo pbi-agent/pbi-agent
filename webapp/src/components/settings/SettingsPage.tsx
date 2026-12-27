@@ -194,6 +194,7 @@ function SettingsModals({
   options: ConfigBootstrapPayload["options"];
   modelCapableProviders: ProviderView[];
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <>
       {modal.type === "create-provider" && (
@@ -213,11 +214,10 @@ function SettingsModals({
       )}
       {modal.type === "delete-provider" && (
         <DeleteConfirmModal
-          title="Delete Provider"
+          title={msg("settings.deleteProvider")}
           body={
             <>
-              Delete provider <strong>{modal.provider.name}</strong>? This cannot be
-              undone.
+              {msg("settings.deleteProviderQuestion")} <strong>{modal.provider.name}</strong>{msg("common.thisCannotBeUndone")}
             </>
           }
           onConfirm={() => deleteProviderById(modal.provider.id)}
@@ -257,11 +257,10 @@ function SettingsModals({
       )}
       {modal.type === "delete-profile" && (
         <DeleteConfirmModal
-          title="Delete Profile"
+          title={msg("settings.deleteProfile")}
           body={
             <>
-              Delete profile <strong>{modal.profile.name}</strong>? This cannot be
-              undone.
+              {msg("settings.deleteProfileQuestion")} <strong>{modal.profile.name}</strong>{msg("common.thisCannotBeUndone")}
             </>
           }
           onConfirm={() => deleteProfileById(modal.profile.id)}
@@ -276,6 +275,7 @@ function SettingsNotices({ needsSetup, pageError }: {
   needsSetup: boolean;
   pageError: string | null;
 }) {
+  const { t: msg } = useTranslation("ui");
   if (!needsSetup && !pageError) return null;
 
   return (
@@ -283,7 +283,7 @@ function SettingsNotices({ needsSetup, pageError }: {
       {needsSetup && (
         <Alert>
           <AlertDescription>
-            Add a provider, sign in if prompted, then create a model profile.
+            {msg("settings.addAProviderSignInIfPrompted")}
           </AlertDescription>
         </Alert>
       )}
@@ -354,6 +354,7 @@ export function SettingsPage({ onClose }: { onClose?: () => void }) {
 }
 
 function SettingsContent() {
+  const { t: msg } = useTranslation("ui");
   const { t } = useTranslation("settings");
   const [activeTab, setActiveTab] = useSettingsTab();
   const {
@@ -473,8 +474,8 @@ function SettingsContent() {
             <TaskModelSection
               key="prompt-enhancement"
               id="prompt-enhancement-profile"
-              title="Prompt enhancement"
-              description="Choose the model profile used to improve composer drafts."
+              title={msg("settings.promptEnhancement")}
+              description={msg("settings.chooseTheModelProfileUsedToImprove")}
               profiles={model_profiles}
               profileId={prompt_enhancement_profile_id}
               onSave={handleSetPromptEnhancementProfile}
@@ -485,11 +486,11 @@ function SettingsContent() {
             <TaskModelSection
               key="commit-messages"
               id="commit-message-profile"
-              title="Commit messages"
-              description="Choose the model profile that writes commit messages. It reads the changes and the chat that led to them."
+              title={msg("settings.commitMessages")}
+              description={msg("settings.chooseTheModelProfileThatWritesCommit")}
               profiles={model_profiles}
               profileId={write_commit_messages ? commit_message_profile_id : NO_MESSAGES}
-              extraOption={{ value: NO_MESSAGES, label: "Do not write messages" }}
+              extraOption={{ value: NO_MESSAGES, label: msg("settings.doNotWriteMessages") }}
               onSave={(profileId) => (
                 profileId === NO_MESSAGES
                   ? handleSetCommitMessages(false, commit_message_profile_id)

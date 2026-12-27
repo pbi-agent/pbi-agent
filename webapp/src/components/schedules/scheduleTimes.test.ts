@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cronOf, dayAndTime, DEFAULT_TIMING, describeCron, duration, timingOf } from "./scheduleTimes";
 
-const NINE = new Date(2000, 0, 1, 9, 0).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const NINE = new Date(2000, 0, 1, 9, 0).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
 describe("timing", () => {
   it.each([

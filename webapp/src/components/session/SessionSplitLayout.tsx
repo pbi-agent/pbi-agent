@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useIsMobile } from "../../hooks/use-mobile";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../ui/resizable";
@@ -26,6 +27,7 @@ function PanelColumn({ slide, open, fixed, children }: {
   fixed: boolean;
   children: ReactNode;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [width] = useState(() => clampPanel(usePanelPreferences.getState().width));
   const { elementRef, prepare } = slide;
   useLayoutEffect(() => prepare(elementRef.current, width), [elementRef, prepare, width]);
@@ -34,7 +36,7 @@ function PanelColumn({ slide, open, fixed, children }: {
       <ResizableHandle
         variant="gap"
         disabled={!open || fixed}
-        aria-label="Resize workspace panel"
+        aria-label={msg("session.resizeWorkspacePanel")}
         {...{ [DIVIDER_ATTRIBUTE]: "" }}
       />
       <ResizablePanel

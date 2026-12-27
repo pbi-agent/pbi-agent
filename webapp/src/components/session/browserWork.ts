@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import type { ToolCallMetadata } from "../../types";
 import type { WorkItem } from "./timelineUnits";
 import { objectValue, stringValue, toolArguments } from "./toolValues";
@@ -24,7 +25,7 @@ function browserRecording(metadata: ToolCallMetadata | undefined): BrowserRecord
   if (!recording || !id) return null;
   return {
     id,
-    title: stringValue(recording.title) ?? "Browser recording",
+    title: stringValue(recording.title) ?? msg("session.browserRecording"),
     steps: Number(recording.steps) || 0,
     video: recording.video === true,
   };

@@ -1,3 +1,5 @@
+import { statusText } from "../shared/StatusPill";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { BotIcon, BrainIcon, ChevronRightIcon, CircleAlertIcon, LayersIcon, WrenchIcon, type LucideIcon } from "lucide-react";
 import { Accordion } from "radix-ui";
@@ -117,7 +119,7 @@ function StepTitle({ label, text, quiet, status }: {
 }) {
   return (
     <span className={cn("min-w-0 truncate", status === "running" && "text-foreground")}>
-      {status !== "idle" && <><span className="sr-only">{status}</span> </>}
+      {status !== "idle" && <><span className="sr-only">{statusText(status)}</span> </>}
       <span className={quiet && text ? "sr-only" : "text-foreground/80"}>{label}</span>
       {text ? <> <span>{text}</span></> : null}
     </span>
@@ -152,15 +154,16 @@ function ToolStep({ value, entry, live }: { value: string; entry: ToolListEntry;
 }
 
 function BackgroundStepDetails({ info }: { info: Extract<WorkingGroup, { kind: "background" }>["info"] }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <CommandDiagnostics output={info.body} failed={backgroundStatus(info.status) === "failed"} />
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>Output</span>
-        {info.body && <CopyShortcut text={info.body} ariaLabel="Copy background output" variant="ghost" size="icon-xs" />}
+        <span>{msg("common.output")}</span>
+        {info.body && <CopyShortcut text={info.body} ariaLabel={msg("session.copyBackgroundOutput")} variant="ghost" size="icon-xs" />}
       </div>
       <pre className="max-h-80 overflow-auto whitespace-pre-wrap text-xs text-muted-foreground">
-        {info.body || "(no output)"}
+        {info.body || msg("session.noOutput")}
       </pre>
     </div>
   );
@@ -171,6 +174,7 @@ function subAgentDisplayName(title: string | undefined, fallback: string): strin
 }
 
 function SubAgentStep({ group }: { group: Extract<WorkingGroup, { kind: "sub_agent" }> }) {
+  const { t: msg } = useTranslation("ui");
   const { subAgents, parentSessionId } = useContext(TimelineSession);
   const navigate = useNavigate();
   const items = useContext(SubAgentItems)[group.subAgentId] ?? group.items;
@@ -179,7 +183,7 @@ function SubAgentStep({ group }: { group: Extract<WorkingGroup, { kind: "sub_age
   const name = subAgentDisplayName(agent?.title, group.subAgentId);
   const intent = agent?.intent?.trim() || null;
   const active = status === "running" || status === "starting";
-  const counts = useMemo(() => workRunCountItems(items, false), [items]);
+  const counts = useMemo(() => workRunCountItems(items, false, msg), [items, msg]);
   const reportedSeconds = useMemo(
     () => timelineItemsDurationSeconds(items) ?? agent?.turnElapsedSeconds ?? null,
     [agent?.turnElapsedSeconds, items],
@@ -192,7 +196,7 @@ function SubAgentStep({ group }: { group: Extract<WorkingGroup, { kind: "sub_age
       className={cn(ROW_BUTTON_CLASS, "disabled:opacity-70")}
       data-sub-agent-card
       title={intent ? `${name} · ${intent}` : undefined}
-      aria-label={`Open ${intent ?? name} agent session, ${details}`}
+      aria-label={msg("session.agentSessionDetails", { value0: intent ?? name, value1: details })}
       onClick={() => {
         if (!parentSessionId) return;
         void navigate(`/sessions/${encodeURIComponent(parentSessionId)}/sub-agents/${encodeURIComponent(conversationId(group.subAgentId))}`);
@@ -235,6 +239,7 @@ function StepDisclosure({ value, itemId, title, trailing, children }: {
 }
 
 function Step({ group, live }: { group: WorkingGroup; live: boolean }) {
+  const { t: msg } = useTranslation("ui");
   switch (group.kind) {
     case "sub_agent":
       return <SubAgentStep group={group} />;
@@ -249,7 +254,7 @@ function Step({ group, live }: { group: WorkingGroup; live: boolean }) {
           itemId={group.itemId}
           title={<>
             <StepIcon icon={LayersIcon} status={status} />
-            <StepTitle label="Background task" text={`${info.intent ?? info.taskId} · ${info.status}`} status={status} />
+            <StepTitle label={msg("session.backgroundTask")} text={`${info.intent ?? info.taskId} · ${info.status}`} status={status} />
           </>}
         >
           <BackgroundStepDetails info={info} />
@@ -263,7 +268,7 @@ function Step({ group, live }: { group: WorkingGroup; live: boolean }) {
           value={group.key}
           title={<>
             <StepIcon icon={BrainIcon} status="idle" />
-            <StepTitle label="Thinking" text={headline} quiet status="idle" />
+            <StepTitle label={msg("common.thinking")} text={headline} quiet status="idle" />
           </>}
         >
           {group.items.map((item) => (
@@ -308,12 +313,13 @@ export function StepGroup({ unit, live, last, expanded, seconds, appear }: {
   seconds: number | null;
   appear: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { showSubAgentCards } = useContext(TimelineSession);
   const durationSeconds = notableSeconds(seconds);
-  const steps = useMemo(() => buildWorkingGroups(unit.items, showSubAgentCards), [showSubAgentCards, unit.items]);
-  const counts = useMemo(() => workRunCountItems(unit.items, showSubAgentCards), [showSubAgentCards, unit.items]);
+  const steps = useMemo(() => buildWorkingGroups(unit.items, showSubAgentCards, msg), [showSubAgentCards, unit.items, msg]);
+  const counts = useMemo(() => workRunCountItems(unit.items, showSubAgentCards, msg), [showSubAgentCards, unit.items, msg]);
   const { all, detail, first, toggleAll, openDetail } = useStepWindow(steps.length, live, expanded);
-  const summary = live ? `${first || steps.length - LIVE_STEPS} earlier steps` : workingSummaryText(counts, durationSeconds);
+  const summary = live ? msg("session.earlierSteps", { value0: first || steps.length - LIVE_STEPS }) : workingSummaryText(counts, durationSeconds);
   const showLine = live ? steps.length > LIVE_STEPS && (first > 0 || all) : steps.length > 1 && !expanded;
   return (
     <Accordion.Root
@@ -327,7 +333,7 @@ export function StepGroup({ unit, live, last, expanded, seconds, appear }: {
     >
       <Reveal open={showLine} appear={appear}>
         <div className={cn(GUTTER_ROW_CLASS, trailClass(last && first === steps.length))}>
-          <button type="button" className={ROW_BUTTON_CLASS} aria-expanded={all} aria-label={`Steps ${summary}`} onClick={toggleAll}>
+          <button type="button" className={ROW_BUTTON_CLASS} aria-expanded={all} aria-label={msg("session.stepsSummary", { value0: summary })} onClick={toggleAll}>
             <GutterGlyph className="text-muted-foreground"><span className="rounded-full p-1"><span className="block size-1.5 rounded-full bg-current opacity-60" /></span></GutterGlyph>
             {live ? <span className="truncate">{summary}</span> : (
               <WorkingSummary items={counts} durationSeconds={durationSeconds} className="min-w-0 truncate" />

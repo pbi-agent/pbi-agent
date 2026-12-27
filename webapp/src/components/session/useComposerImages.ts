@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type PendingImage = {
@@ -48,14 +49,14 @@ export function useComposerImages(
     /** Returns the ids of the files that were added. */
     (files: File[], source: PendingImage["source"]): string[] => {
       if (source === "clipboard" && !supportsImageInputs) {
-        setAttachmentMessage("The current provider does not support image inputs.");
+        setAttachmentMessage(msg("session.theCurrentProviderDoesNotSupportImage"));
         return [];
       }
 
       const nextFiles = source === "picker" ? files : files.filter(isSupportedImageFile);
       if (nextFiles.length === 0) {
         setAttachmentMessage(
-          "Only PNG, JPEG, WEBP, HEIC, and HEIF images are supported.",
+          msg("common.onlyPNGJPEGWEBPHEICAndHEIF"),
         );
         return [];
       }

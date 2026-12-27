@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, LayoutGridIcon, MinusIcon, TableIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ function ReportTable({ field, value, onChange }: {
   value?: FormField["default"];
   onChange?: (ids: string[]) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const container = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(field.presentation ?? "auto");
   const [narrow, setNarrow] = useState(false);
@@ -54,12 +56,12 @@ function ReportTable({ field, value, onChange }: {
     onChange?.(allRows.map(([key]) => key).filter((key) => next.has(key)));
   }
   // The flex frame keeps the checkbox's hidden form input from adding a scrollbar.
-  const bulk = selectable && <span className="flex"><Checkbox aria-label={`Select visible rows in ${field.label}`}
+  const bulk = selectable && <span className="flex"><Checkbox aria-label={msg("session.selectVisibleRowsIn", { value0: field.label })}
     disabled={!rows.length}
     checked={visibleCount === 0 ? false : visibleCount === rows.length ? true : "indeterminate"}
     onCheckedChange={(checked) => update(rows.map(([key]) => key), checked === true)} /></span>;
   function selection(key: string) {
-    return <span className="flex"><Checkbox aria-label={`Select ${key}`} checked={selected.has(key)}
+    return <span className="flex"><Checkbox aria-label={msg("session.select", { value0: key })} checked={selected.has(key)}
       onCheckedChange={(checked) => update([key], checked === true)} /></span>;
   }
   return (
@@ -67,17 +69,17 @@ function ReportTable({ field, value, onChange }: {
       <Field>
         <VisualHeader
           label={<>{field.label}{selectable && field.required === false ? " (optional)" : ""}</>}
-          note={selectable ? <span role="status">{selected.size} of {allRows.length} selected</span> : null}
+          note={selectable ? <span role="status">{selected.size} {msg("common.of")} {allRows.length} {msg("session.selected")}</span> : null}
         >
-          <VisualAction icon={cards ? TableIcon : LayoutGridIcon} label={cards ? "Table view" : "Card view"}
+          <VisualAction icon={cards ? TableIcon : LayoutGridIcon} label={cards ? msg("session.tableView") : msg("session.cardView")}
             onClick={() => setView(cards ? "table" : "cards")} />
         </VisualHeader>
-        {(selectable || allRows.length > 8) && <Input type="search" aria-label={`Filter ${field.label}`} placeholder="Filter rows" value={query}
+        {(selectable || allRows.length > 8) && <Input type="search" aria-label={msg("session.filter", { value0: field.label })} placeholder={msg("session.filterRows")} value={query}
           onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
           onChange={(event) => setQuery(event.target.value)} />}
         {cards ? (
           <>
-            {selectable && <FieldLabel>{bulk} Select visible rows</FieldLabel>}
+            {selectable && <FieldLabel>{bulk} {msg("session.selectVisibleRows")}</FieldLabel>}
             <ul aria-label={field.label} className="grid max-h-128 gap-3 overflow-auto p-1">
               {rows.map((row, i) => <li key={selectable ? row[0] : i}>
                 <div className="flex items-start gap-3 rounded-lg border px-4 py-3">
@@ -116,7 +118,7 @@ function ReportTable({ field, value, onChange }: {
             </Table>
           </div>
         )}
-        {!rows.length && <p role="status">No matching rows</p>}
+        {!rows.length && <p role="status">{msg("session.noMatchingRows")}</p>}
       </Field>
     </div>
   );
@@ -127,6 +129,7 @@ function ComparisonCards({ field, value, onChange }: {
   value?: FormField["default"];
   onChange?: (id: string) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const name = useId();
   const selectable = field.selectable && !!onChange;
   const optional = selectable && field.required === false;
@@ -135,7 +138,7 @@ function ComparisonCards({ field, value, onChange }: {
       <FieldLegend variant="label">{field.label}{optional ? " (optional)" : ""}</FieldLegend>
       <div className="grid gap-3 @md:grid-cols-2">
         {field.rows?.map(([id, title, description]) => {
-          const badge = id === field.recommended ? <Badge variant="secondary">Recommended</Badge> : null;
+          const badge = id === field.recommended ? <Badge variant="secondary">{msg("session.recommended")}</Badge> : null;
           if (!selectable) {
             return (
               <div key={id} className="flex min-w-0 flex-col gap-1 rounded-lg border px-4 py-3 text-sm">
@@ -159,12 +162,13 @@ function ComparisonCards({ field, value, onChange }: {
           );
         })}
       </div>
-      {optional && value && <Button type="button" variant="ghost" onClick={() => onChange("")}>Clear selection</Button>}
+      {optional && value && <Button type="button" variant="ghost" onClick={() => onChange("")}>{msg("session.clearSelection")}</Button>}
     </FieldSet>
   );
 }
 
 function Kpi({ field }: { field: FormField }) {
+  const { t: msg } = useTranslation("ui");
   const { trend, good_trend: goodTrend } = field;
   const tone = !trend || !goodTrend ? "neutral" : (trend > 0) === (goodTrend === "up") ? "good" : "bad";
   const Icon = !trend ? MinusIcon : trend > 0 ? ArrowUpIcon : ArrowDownIcon;
@@ -179,7 +183,7 @@ function Kpi({ field }: { field: FormField }) {
             tone === "good" ? "text-(--color-success)" : tone === "bad" ? "text-destructive" : "text-muted-foreground",
           )}>
             <Icon aria-hidden="true" className="size-3" />
-            <span className="sr-only">{trend === 0 ? "Unchanged" : trend > 0 ? "Increase" : "Decrease"}</span>
+            <span className="sr-only">{trend === 0 ? msg("session.unchanged") : trend > 0 ? msg("session.increase") : msg("session.decrease")}</span>
             {trend > 0 ? "+" : ""}{trend}%
           </span>
         )}

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useLayoutEffect, useRef, useState } from "react";
 import { PanelRightOpenIcon } from "lucide-react";
 import type { PanelView } from "../session/useSessionPanels";
@@ -12,6 +13,7 @@ export function WorkspaceToggle({ views, view, show }: {
   view: PanelView | null;
   show: (view: PanelView) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [lastView, setLastView] = useState<PanelView>("files");
   // Closing can put this trigger under a stationary pointer. Ignore that
   // entry, not a later re-entry, and never delay a click or keyboard focus.
@@ -40,7 +42,7 @@ export function WorkspaceToggle({ views, view, show }: {
           variant="ghost"
           size="icon-sm"
           className="group/nav absolute top-1 right-1 z-20 size-10"
-          aria-label="Open workspace panel"
+          aria-label={msg("workspace.openWorkspacePanel")}
           aria-expanded={false}
           aria-controls="workspace-panel"
           aria-keyshortcuts={panelShortcut(current).keys}

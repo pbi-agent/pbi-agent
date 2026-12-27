@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useImperativeHandle, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent, type RefObject, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { CornerDownLeftIcon, MessageSquareQuoteIcon } from "lucide-react";
@@ -15,10 +16,10 @@ const VIEWPORT_GUTTER = 8;
 const ANCHOR_GAP = 9;
 const NOTCH_INSET = 14;
 const QUOTE_HIGHLIGHT = "reply-quote";
-const EXPLAIN = { text: "Explain", hoverTone: "info" } as const;
+const EXPLAIN = { text: "Explain", label: "shared.explain", hoverTone: "info" } as const;
 const QUICK_REPLIES = [
-  { text: "Go ahead", hoverTone: "success" },
-  { text: "No go", hoverTone: "danger" },
+  { text: "Go ahead", label: "shared.yes", hoverTone: "success" },
+  { text: "No go", label: "shared.no", hoverTone: "danger" },
   EXPLAIN,
 ] as const;
 /** Code has nothing to agree with. */
@@ -110,24 +111,25 @@ function SelectionActions({ code, onCompose, onReply }: {
   onCompose: () => void;
   onReply: (text: string) => void;
 }): JSX.Element {
+  const { t: msg } = useTranslation("ui");
   return (
     // Keep the text selected while a button is pressed.
     <div
       role="group"
-      aria-label="Reply to selection"
+      aria-label={msg("session.replyToSelection")}
       className="flex items-center p-0.5 text-muted-foreground"
       onMouseDown={(event) => event.preventDefault()}
     >
       <span className="flex text-foreground">
         <Button type="button" size="xs" variant="ghost" onClick={onCompose}>
           <MessageSquareQuoteIcon data-icon="inline-start" aria-hidden="true" className="text-primary" />
-          {code ? "Comment" : "Reply"}
+          {code ? msg("session.comment") : msg("session.reply")}
         </Button>
       </span>
       <Separator orientation="vertical" className="mx-0.5 my-1" />
-      {(code ? CODE_REPLIES : QUICK_REPLIES).map(({ text, hoverTone }) => (
+      {(code ? CODE_REPLIES : QUICK_REPLIES).map(({ text, label, hoverTone }) => (
         <Button key={text} type="button" size="xs" variant="ghost" hoverTone={hoverTone} onClick={() => onReply(text)}>
-          {text}
+          {msg(label)}
         </Button>
       ))}
     </div>
@@ -141,6 +143,7 @@ function ReplyComposer({ quote, comment, onChange, onSubmit, onCancel }: {
   onSubmit: () => void;
   onCancel: () => void;
 }): JSX.Element {
+  const { t: msg } = useTranslation("ui");
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -167,17 +170,17 @@ function ReplyComposer({ quote, comment, onChange, onSubmit, onCancel }: {
         value={comment}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Add your comment…"
-        aria-label="Reply comment"
+        placeholder={msg("session.addYourComment")}
+        aria-label={msg("session.replyComment")}
         className="max-h-40 min-h-9"
         rows={1}
       />
       <div className="flex items-center justify-end gap-1 px-1.5 pb-1.5 text-muted-foreground">
         <Button type="button" size="xs" variant="ghost" onClick={onCancel}>
-          Cancel
+          {msg("common.cancel")}
         </Button>
         <Button type="button" size="xs" onClick={onSubmit} disabled={!comment.trim()}>
-          Add to message
+          {msg("session.addToMessage")}
           <CornerDownLeftIcon data-icon="inline-end" aria-hidden="true" />
         </Button>
       </div>
@@ -196,6 +199,7 @@ export function ReplySelectionPopover({
   containerRef?: RefObject<HTMLElement | null>;
   onAddReply: (quote: string, comment: string) => void;
 }): JSX.Element | null {
+  const { t: msg } = useTranslation("ui");
   const [state, setState] = useState<PopoverState | null>(null);
   const [comment, setComment] = useState("");
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -311,7 +315,7 @@ export function ReplySelectionPopover({
         "--reply-origin": `${notch}px ${side === "top" ? "100%" : "0%"}`,
       } as CSSProperties}
       role={composing ? "dialog" : undefined}
-      aria-label={composing ? "Reply to selection" : undefined}
+      aria-label={composing ? msg("session.replyToSelection") : undefined}
     >
       <span
         aria-hidden="true"

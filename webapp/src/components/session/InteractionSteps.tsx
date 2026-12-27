@@ -1,9 +1,11 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { CheckIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FormField, StepItem } from "../../api-types.generated";
 import { VisualHeader } from "./VisualParts";
 
-const LABELS = { done: "Done", active: "In progress", pending: "Pending", failed: "Failed" } as const;
+const LABELS = { get done() { return msg("common.done"); }, get active() { return msg("session.inProgress"); }, get pending() { return msg("session.pending"); }, get failed() { return msg("common.failed"); } } as const;
 
 function Marker({ status, number }: { status: StepItem["status"]; number: number }) {
   const frame = "flex size-5 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums [&_svg]:size-3";
@@ -41,12 +43,13 @@ function Step({ step, number, last }: { step: StepItem; number: number; last: bo
 }
 
 export function InteractionSteps({ field }: { field: FormField }) {
+  const { t: msg } = useTranslation("ui");
   const steps = field.steps ?? [];
   const tracked = steps.some(({ status }) => status);
   const done = steps.filter(({ status }) => status === "done").length;
   return (
     <section aria-label={field.label} className="flex min-w-0 flex-col gap-2 text-sm wrap-anywhere">
-      <VisualHeader label={field.label} note={tracked ? `${done} of ${steps.length} done` : null} />
+      <VisualHeader label={field.label} note={tracked ? msg("session.ofDone", { value0: done, value1: steps.length }) : null} />
       <ol>
         {steps.map((step, i) => <Step key={i} step={step} number={i + 1} last={i === steps.length - 1} />)}
       </ol>

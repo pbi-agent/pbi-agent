@@ -1,21 +1,26 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import { cn } from "../../lib/utils";
 import { Attachment, AttachmentRemove } from "../ui/attachment";
 import { InputGroupAddon } from "../ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { PasteSnippetCard } from "./PasteSnippetCard";
 import { ReplySnippetCard } from "./ReplySnippetCard";
-import type { ComposerEditor } from "./useComposerEditor";
+import { DRAFT_CONFLICT, NO_SPEECH, type ComposerEditor } from "./useComposerEditor";
 
 export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
+  const { t: msg } = useTranslation("ui");
   const {
     hasSnippets, replySnippets, setReplySnippets, pasteSnippets, setPasteSnippets,
     composerInputAvailable, textareaRef, attachmentMessage,
   } = editor;
   const { pendingImages, setPreviewIndex, removePendingImage } = editor.images;
   const attachmentStatus =
+    attachmentMessage === NO_SPEECH ? msg("shared.noSpeech") :
+    attachmentMessage === DRAFT_CONFLICT ? msg("shared.conflict") :
     attachmentMessage ??
     (pendingImages.length > 0
-      ? `${pendingImages.length} file${pendingImages.length === 1 ? "" : "s"} attached`
+      ? countLabel(pendingImages.length, "attached")
       : null);
 
   return (
@@ -23,14 +28,14 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
       {hasSnippets || pendingImages.length > 0 ? (
         <InputGroupAddon
           align="block-start"
-          aria-label="Message attachments"
+          aria-label={msg("session.messageAttachments")}
           className="max-h-56 flex-wrap items-stretch overflow-y-auto select-text [&_[data-slot=attachment]]:basis-56 [&_[data-slot=attachment]]:grow"
         >
           {pasteSnippets.length > 0 ? (
             <div
               className="contents"
               role="group"
-              aria-label="Pasted snippets"
+              aria-label={msg("session.pastedSnippets")}
             >
               {pasteSnippets.map((snippet) => (
                 <PasteSnippetCard
@@ -52,7 +57,7 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
             <div
               className="contents"
               role="group"
-              aria-label="Reply snippets"
+              aria-label={msg("session.replySnippets")}
             >
               {replySnippets.map((snippet) => (
                 <ReplySnippetCard
@@ -75,13 +80,13 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
             <div
               className="contents"
               role="group"
-              aria-label="Pending file attachments"
+              aria-label={msg("session.pendingFileAttachments")}
             >
               {pendingImages.map((image, index) => (
                 <Attachment key={image.id}>
                   {image.previewUrl && <button
                     type="button"
-                    aria-label={`Preview ${image.file.name}`}
+                    aria-label={msg("common.preview", { value0: image.file.name })}
                     className="shrink-0 cursor-zoom-in rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => setPreviewIndex(pendingImages.slice(0, index).filter((item) => item.previewUrl).length)}
                   >
@@ -101,12 +106,12 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
                       <TooltipContent>{image.file.name}</TooltipContent>
                     </Tooltip>
                     <span className="text-xs text-muted-foreground">
-                      {Math.max(1, Math.round(image.file.size / 1024))} KB
+                      {Math.max(1, Math.round(image.file.size / 1024))} {msg("session.kb")}
                     </span>
                   </div>
                   <AttachmentRemove
                     onRemove={() => removePendingImage(image.id)}
-                    label={`Remove ${image.file.name}`}
+                    label={msg("common.remove", { value0: image.file.name })}
                     disabled={!composerInputAvailable}
                   />
                 </Attachment>

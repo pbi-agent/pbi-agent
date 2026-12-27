@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -58,11 +59,12 @@ function CommandCard({
   command: CommandView;
   onPreview: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <SettingsRow
       data-settings-command-card
       title={command.name}
-      openLabel={`Preview ${command.name}`}
+      openLabel={msg("common.preview", { value0: command.name })}
       onOpen={onPreview}
     >
       {command.description ? (
@@ -73,23 +75,24 @@ function CommandCard({
 }
 
 function CommandPreviewDetails({ command }: { command: CommandView }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div
       className="flex flex-wrap gap-1"
       role="group"
-      aria-label="Command metadata"
+      aria-label={msg("settings.commandMetadata")}
     >
       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
         {command.slash_alias}
       </span>
       {command.model_profile_id ? (
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-          Profile: {command.model_profile_id}
+          {msg("settings.profile")} {command.model_profile_id}
         </span>
       ) : null}
-      <ConfigListSummary label="Tools" items={command.allowed_tools} />
-      <ConfigListSummary label="Skills" items={command.skills} />
-      <ConfigListSummary label="Sub-agents" items={command.sub_agents} />
+      <ConfigListSummary label={msg("common.tools")} items={command.allowed_tools} />
+      <ConfigListSummary label={msg("settings.skills")} items={command.skills} />
+      <ConfigListSummary label={msg("common.subAgents")} items={command.sub_agents} />
     </div>
   );
 }
@@ -122,6 +125,7 @@ function CandidateCard({
   onInstall: () => void;
   onReplace: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <div
       className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-border p-3 sm:flex-row"
@@ -130,7 +134,7 @@ function CandidateCard({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="text-sm font-medium break-words">{candidate.name}</div>
         <p className="text-sm text-muted-foreground">
-          {candidate.description || `Install ${candidate.slash_alias}.`}
+          {candidate.description || msg("settings.installNamed", { value0: candidate.slash_alias })}
         </p>
         <div className="flex flex-wrap gap-1">
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -138,7 +142,7 @@ function CandidateCard({
           </span>
           {candidate.model_profile_id ? (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              Profile: {candidate.model_profile_id}
+              {msg("settings.profile")} {candidate.model_profile_id}
             </span>
           ) : null}
           {candidate.subpath ? (
@@ -172,6 +176,7 @@ export function CommandsSettingsSection({
 }: {
   commands: CommandView[];
 }) {
+  const { t: msg } = useTranslation("ui");
   const queryClient = useQueryClient();
   const [previewCommand, setPreviewCommand] = useState<CommandView | null>(
     null,
@@ -292,26 +297,26 @@ export function CommandsSettingsSection({
   }
 
   const candidates = listing?.candidates ?? [];
-  const sourceLabel = listing?.source ?? "Official catalog";
+  const sourceLabel = listing?.source ?? msg("settings.officialCatalog");
   const isBusy = loadingCandidates || installingCommand !== null;
 
   const addButton = (
     <SettingsAddButton empty={commands.length === 0} onClick={openAddDialog}>
-      Add Command
+      {msg("settings.addCommand")}
     </SettingsAddButton>
   );
 
   return (
     <SettingsSection>
       <SettingsPanel
-        title="Project Commands"
-        description="Installed slash commands from .agents/commands"
+        title={msg("settings.projectCommands")}
+        description={msg("settings.installedSlashCommandsFromAgentsCommands")}
         actions={commands.length > 0 && addButton}
       >
         {commands.length === 0 ? (
           <EmptyState
-            title="No commands found"
-            description="Commands are saved prompts you run by typing / in the chat."
+            title={msg("settings.noCommandsFound")}
+            description={msg("settings.commandsAreSavedPromptsYouRunBy")}
             action={addButton}
           />
         ) : (
@@ -335,10 +340,9 @@ export function CommandsSettingsSection({
       >
         <DialogContent className="flex max-h-dvh flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader className="shrink-0">
-            <DialogTitle>Add Project Command</DialogTitle>
+            <DialogTitle>{msg("settings.addProjectCommand")}</DialogTitle>
             <DialogDescription>
-              Browse the official catalog, or enter a GitHub repository, GitHub
-              URL or folder on the computer running pbi-agent.
+              {msg("settings.browseTheOfficialCatalogOrEnterA")}
             </DialogDescription>
           </DialogHeader>
 
@@ -347,7 +351,7 @@ export function CommandsSettingsSection({
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="command-source">
-                    Custom source
+                    {msg("settings.customSource")}
                   </FieldLabel>
                   <div className="flex gap-2">
                     <Input
@@ -357,7 +361,7 @@ export function CommandsSettingsSection({
                       onChange={(event) =>
                         setCustomSource(event.target.value)
                       }
-                      placeholder="owner/repo or /path/to/commands"
+                      placeholder={msg("settings.ownerRepoOrPathToCommands")}
                       disabled={isBusy}
                     />
                     <Button
@@ -370,7 +374,7 @@ export function CommandsSettingsSection({
                       ) : (
                         <SearchIcon data-icon="inline-start" />
                       )}
-                      Browse
+                      {msg("settings.browse")}
                     </Button>
                   </div>
                 </Field>
@@ -383,7 +387,7 @@ export function CommandsSettingsSection({
               <header className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="text-sm font-medium">
-                    Available commands
+                    {msg("settings.availableCommands")}
                   </div>
                   <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                     <FolderGit2Icon
@@ -403,7 +407,7 @@ export function CommandsSettingsSection({
               {candidatesError ? (
                 <Alert variant="destructive">
                   <AlertCircleIcon />
-                  <AlertTitle>Could not load commands</AlertTitle>
+                  <AlertTitle>{msg("settings.couldNotLoadCommands")}</AlertTitle>
                   <AlertDescription>{candidatesError}</AlertDescription>
                 </Alert>
               ) : null}
@@ -411,7 +415,7 @@ export function CommandsSettingsSection({
               {installError ? (
                 <Alert variant="destructive">
                   <AlertCircleIcon />
-                  <AlertTitle>Could not install command</AlertTitle>
+                  <AlertTitle>{msg("settings.couldNotInstallCommand")}</AlertTitle>
                   <AlertDescription>
                     <div className="flex flex-col items-start gap-2">
                       <span>{installError}</span>
@@ -437,7 +441,7 @@ export function CommandsSettingsSection({
                           }
                           disabled={installingCommand !== null}
                         >
-                          Replace existing
+                          {msg("settings.replaceExisting")}
                         </Button>
                       ) : null}
                     </div>
@@ -454,8 +458,8 @@ export function CommandsSettingsSection({
                   </>
                 ) : candidates.length === 0 && !candidatesError ? (
                   <EmptyState
-                    title="No commands found"
-                    description="Try another source or browse the official catalog."
+                    title={msg("settings.noCommandsFound")}
+                    description={msg("settings.tryAnotherSourceOrBrowseTheOfficial")}
                   />
                 ) : (
                   candidates.map((candidate) => (

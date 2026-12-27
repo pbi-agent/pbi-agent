@@ -1,3 +1,5 @@
+import { stageLabel } from "./stageConfig";
+import { useTranslation } from "react-i18next";
 import { useDroppable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -31,6 +33,7 @@ export function StageColumn({
   onRun: (taskId: string) => void;
   onInterrupt?: (liveSessionId: string) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const {
     attributes,
     listeners,
@@ -70,14 +73,14 @@ export function StageColumn({
           variant="ghost"
           size="icon-sm"
           className="cursor-grab"
-          aria-label={`Reorder ${stage.name} stage`}
+          aria-label={msg("board.reorderStage", { value0: stageLabel(stage) })}
           {...listeners}
           {...attributes}
         >
           <GripVerticalIcon aria-hidden="true" />
         </Button>
         <div className="min-w-0 flex-1 truncate">
-          <CardTitle>{stage.name}</CardTitle>
+          <CardTitle>{stageLabel(stage)}</CardTitle>
         </div>
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{tasks.length}</span>
         </div>
@@ -86,7 +89,7 @@ export function StageColumn({
       <CardContent ref={setDropRef} className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-3 py-px">
         {tasks.length === 0 ? (
-          <EmptyState title="No tasks" />
+          <EmptyState title={msg("board.noTasks")} />
         ) : (
           tasks.map((task) => {
             const activeLiveSessionId = activeTaskLiveSessionIds[task.task_id] ?? null;

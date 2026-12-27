@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { countLabel } from "@/i18n/format";
 import { PanelLeftIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -47,6 +49,7 @@ export function FilesView({ workspaceKey, reveal, onReview }: {
   /** Shows all changed files. */
   onReview: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const tree = useWorkspaceTree(workspaceKey);
   const { document, open } = useOpenDocument(workspaceKey, reveal);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -92,7 +95,7 @@ export function FilesView({ workspaceKey, reveal, onReview }: {
 
   return (
     <PanelSplit
-      label="File tree"
+      label={msg("workspace.fileTree")}
       open={nav.open}
       covering={nav.covering}
       nav={(
@@ -123,10 +126,10 @@ export function FilesView({ workspaceKey, reveal, onReview }: {
             <Launchpad items={tree.items} recent={recent} statuses={tree.statuses} onOpen={pick} onReview={onReview} />
           </PanelWell>
           <PanelStatus>
-            <StatusLineGroup aria-label="Files">
-              <PanelAction icon={PanelLeftIcon} label={nav.open ? "Hide files" : "Show files"} shortcut="E" aria-pressed={nav.open} onClick={nav.toggle} />
+            <StatusLineGroup aria-label={msg("workspace.files")}>
+              <PanelAction icon={PanelLeftIcon} label={nav.open ? msg("workspace.hideFiles") : msg("workspace.showFiles")} shortcut="E" aria-pressed={nav.open} onClick={nav.toggle} />
               <span className="px-2 tabular-nums">
-                {`${tree.fileCount.toLocaleString("en-US")} files${tree.truncated ? ", list cut short" : ""}`}
+                {countLabel(tree.fileCount, "file") + (tree.truncated ? msg("workspace.listCutShort") : "")}
               </span>
             </StatusLineGroup>
           </PanelStatus>

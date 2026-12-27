@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { useSessionNotifications } from "../../hooks/useSessionNotifications";
 import type { LiveSession, LiveSessionLifecycleEvent, Schedule, TaskRecord } from "../../types";
@@ -22,16 +23,16 @@ function liveSessionDestination(liveSession: Pick<LiveSession, "live_session_id"
 
 function createSessionEndedNotificationRequest(liveSession: LiveSession, taskTitle?: string) {
   const endedWithError = Boolean(liveSession.fatal_error);
-  const work = liveSession.kind === "schedule" ? "scheduled task" : "session";
+  const work = liveSession.kind === "schedule" ? msg("other.scheduledTask") : "session";
   return {
-    title: `pbi-agent ${work} ${endedWithError ? "failed" : "finished"}`,
+    title: msg(endedWithError ? "other.failedNotification" : "other.completedNotification", { work }),
     body: endedWithError
       ? liveSession.kind === "schedule" && taskTitle
-        ? `“${taskTitle}” ended with an error.`
-        : "A session ended with an error."
+        ? msg("other.endedWithAnError", { value0: taskTitle })
+        : msg("other.aSessionEndedWithAnError")
       : taskTitle
-        ? `“${taskTitle}” finished.`
-        : "A session finished.",
+        ? msg("other.finished", { value0: taskTitle })
+        : msg("other.aSessionFinished"),
     destination: liveSessionDestination(liveSession),
     tag: `session-ended:${liveSession.live_session_id}`,
   };

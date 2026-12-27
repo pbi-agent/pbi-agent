@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useMessageScroller } from "@shadcn/react/message-scroller";
 import { ArrowDownIcon, ChevronRightIcon } from "lucide-react";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState, type RefObject } from "react";
@@ -19,7 +21,7 @@ type PromptedTurn = TimelineTurn & { prompt: TimelineMessageItem };
 function promptPreview({ content, fileAttachments, imageAttachments }: TimelineMessageItem): string {
   const { text, snippets } = parseReplyMessage(parsePasteMessage(content).text);
   const line = text.trim().replace(/\s+/g, " ").slice(0, 160);
-  return line || snippets[0]?.comment || imageAttachments?.[0]?.name || fileAttachments?.[0]?.name || "Attachment";
+  return line || snippets[0]?.comment || imageAttachments?.[0]?.name || fileAttachments?.[0]?.name || msg("session.attachment");
 }
 
 type TurnInView = {
@@ -79,13 +81,14 @@ const TurnTick = memo(function TurnTick({ turn, current, onJump }: {
   current: boolean;
   onJump: (key: string) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const preview = promptPreview(turn.prompt);
   const { durationSeconds, costUsd } = useMemo(() => summarizeTurn(turn, true), [turn]);
   const took = [formatWorkingDuration(durationSeconds), formatCostUsd(costUsd)].filter(Boolean).join(" · ");
   return (
     <Tick
       current={current}
-      aria-label={`Go to prompt: ${preview}`}
+      aria-label={msg("session.goToPrompt", { value0: preview })}
       onClick={() => onJump(turn.key)}
       hint={<>
         <span className="line-clamp-3 text-left wrap-anywhere">{preview}</span>
@@ -100,6 +103,7 @@ export function TurnNavigation({ turns, viewportRef }: {
   turns: readonly TimelineTurn[];
   viewportRef: RefObject<HTMLElement | null>;
 }) {
+  const { t: msg } = useTranslation("ui");
   const slot = useContext(PromptSlot);
   const { scrollToMessage } = useMessageScroller();
   const prompted = useMemo(() => turns.filter((turn): turn is PromptedTurn => turn.prompt !== null), [turns]);
@@ -115,7 +119,7 @@ export function TurnNavigation({ turns, viewportRef }: {
           type="button"
           key={above.key}
           className="flex min-w-0 animate-in cursor-pointer items-center gap-2 rounded-sm text-left text-muted-foreground outline-none fade-in slide-in-from-bottom-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Back to prompt: ${promptPreview(above.prompt)}`}
+          aria-label={msg("session.backToPrompt", { value0: promptPreview(above.prompt) })}
           onClick={() => jump(above.key)}
         >
           <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -124,7 +128,7 @@ export function TurnNavigation({ turns, viewportRef }: {
         slot,
       ) : null}
       {prompted.length > 1 ? (
-        <TickRail aria-label="Prompts in this session" className="inset-y-8 right-3 z-10 hidden @2xl/chat:flex">
+        <TickRail aria-label={msg("session.promptsInThisSession")} className="inset-y-8 right-3 z-10 hidden @2xl/chat:flex">
           {prompted.map((turn) => (
             <TurnTick key={turn.key} turn={turn} current={turn.key === view.current} onJump={jump} />
           ))}
@@ -141,6 +145,7 @@ export function LatestButton({ changeKey, sent, active, away }: {
   active: boolean;
   away: boolean;
 }) {
+  const { t: msg } = useTranslation("ui");
   const { paused, resume } = useContext(ActivityFollow);
   const { scrollToEnd } = useMessageScroller();
   // Scrolling into history alone isn't an unread event. Remember what was
@@ -148,14 +153,14 @@ export function LatestButton({ changeKey, sent, active, away }: {
   const [seen, setSeen] = useState(changeKey);
   if ((!away || sent) && seen !== changeKey) setSeen(changeKey);
   if (!away) return null;
-  const news = paused && active ? "Latest activity" : !sent && seen !== changeKey ? "New messages below" : null;
+  const news = paused && active ? msg("session.latestActivity") : !sent && seen !== changeKey ? msg("session.newMessagesBelow") : null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex animate-in justify-center fade-in slide-in-from-bottom-2 *:pointer-events-auto">
       <Button
         type="button"
         variant="secondary"
         size={news ? "pill" : "icon-sm"}
-        aria-label={news ?? "Jump to latest"}
+        aria-label={news ?? msg("session.jumpToLatest")}
         // Keep the reader's selection, and focus in the composer.
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => paused ? resume() : scrollToEnd({ behavior: "smooth" })}

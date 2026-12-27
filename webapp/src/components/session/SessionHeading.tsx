@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { Ref } from "react";
 import { CalendarClockIcon } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -21,6 +22,7 @@ export function SessionHeading({
   display: ReturnType<typeof useSessionDisplay>;
   promptRef: Ref<HTMLSpanElement>;
 }) {
+  const { t: msg } = useTranslation("ui");
   // Nothing is shown until the session record has loaded, so "Untitled
   // session" does not flash first. The transition key is only set once a real
   // title exists: a later title change (the generated title replacing the
@@ -28,7 +30,7 @@ export function SessionHeading({
   if (!loadedSessionRecord) return null;
   // Agent titles continue with their task, which is also the first prompt below.
   const subAgentTitle = isSubAgentRoute ? display.selectedSubAgent?.title.split("·", 1)[0].trim() : null;
-  const title = [loadedSessionRecord.title || "Untitled session", subAgentTitle].filter(Boolean).join(" › ");
+  const title = [loadedSessionRecord.title || msg("session.untitledSession"), subAgentTitle].filter(Boolean).join(" › ");
   const transitionKey = loadedSessionRecord.title
     ? [loadedSessionRecord.session_id, routeSubAgentId].filter(Boolean).join("/")
     : undefined;
@@ -47,18 +49,19 @@ export function SessionHeading({
 
 /** Leads back to the scheduled task that started the session. */
 function ScheduleLink({ scheduleId }: { scheduleId: string }) {
+  const { t: msg } = useTranslation("ui");
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Link
           to={`/schedules/${encodeURIComponent(scheduleId)}`}
-          aria-label="Open scheduled task"
+          aria-label={msg("session.openScheduledTask")}
           className="shrink-0 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <CalendarClockIcon aria-hidden="true" className="size-4" />
         </Link>
       </TooltipTrigger>
-      <TooltipContent side="bottom">Started by a scheduled task. Open it.</TooltipContent>
+      <TooltipContent side="bottom">{msg("session.startedByAScheduledTaskOpenIt")}</TooltipContent>
     </Tooltip>
   );
 }

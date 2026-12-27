@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { EditIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { ModelProfileView, ProviderView } from "../../types";
 import { EMPTY_SELECT_VALUE, fromSelectValueNullable, toSelectValue } from "../../lib/selectValues";
@@ -21,7 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { CORE_TOOLS } from "./builtinTools";
 
 function toolVisibilityLabel(allowedTools: string[] | null): string {
-  return (allowedTools ?? CORE_TOOLS).join(", ") || "No built-ins";
+  return (allowedTools ?? CORE_TOOLS).join(", ") || msg("settings.noBuiltIns");
 }
 
 function ProfileCard({
@@ -33,23 +35,24 @@ function ProfileCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const r = profile.resolved_runtime;
   const runtimeParts: string[] = [r.model];
   if (r.reasoning_effort && r.reasoning_effort !== "none") {
-    runtimeParts.push(`${r.reasoning_effort} reasoning`);
+    runtimeParts.push(msg("settings.reasoning", { value0: r.reasoning_effort }));
   }
   if (profile.reasoning_mode) {
-    runtimeParts.push(`${profile.reasoning_mode} mode`);
+    runtimeParts.push(msg("settings.mode", { value0: profile.reasoning_mode }));
   }
   if (r.service_tier) {
-    runtimeParts.push(`${r.service_tier} tier`);
+    runtimeParts.push(msg("settings.tier", { value0: r.service_tier }));
   }
 
   return (
     <SettingsRow
       data-model-profile-card
       title={profile.name}
-      openLabel={`Edit ${profile.name}`}
+      openLabel={msg("common.edit", { value0: profile.name })}
       onOpen={onEdit}
       actions={
         <DropdownMenu>
@@ -58,7 +61,7 @@ function ProfileCard({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label={`Open actions for ${profile.name} profile`}
+              aria-label={msg("settings.openActionsForProfile", { value0: profile.name })}
             >
               <MoreHorizontalIcon />
             </Button>
@@ -66,18 +69,18 @@ function ProfileCard({
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={onEdit}>
               <EditIcon />
-              Edit
+              {msg("common.editAction")}
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={onDelete}>
               <Trash2Icon />
-              Delete
+              {msg("common.delete")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       }
     >
       <SettingsRowDetails items={[profile.provider.name, ...runtimeParts]} />
-      <SettingsRowDetails items={[`Tools: ${toolVisibilityLabel(profile.allowed_tools)}`]} />
+      <SettingsRowDetails items={[msg("settings.tools", { value0: toolVisibilityLabel(profile.allowed_tools) })]} />
     </SettingsRow>
   );
 }
@@ -99,6 +102,7 @@ export function ModelProfilesSettingsSection({
   onEdit: (profile: ModelProfileView) => void;
   onDelete: (profile: ModelProfileView) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const addProfileButton = (
     <Button
       type="button"
@@ -108,21 +112,21 @@ export function ModelProfilesSettingsSection({
       disabled={providers.length === 0}
     >
       <PlusIcon data-icon="inline-start" />
-      Add Profile
+      {msg("settings.addProfile")}
     </Button>
   );
 
   return (
     <SettingsSection>
       <SettingsPanel
-        title="Model Profiles"
+        title={msg("settings.modelProfiles")}
         actions={
           providers.length === 0 ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="inline-flex">{addProfileButton}</span>
               </TooltipTrigger>
-              <TooltipContent>Add an LLM provider first</TooltipContent>
+              <TooltipContent>{msg("settings.addAnLLMProviderFirst")}</TooltipContent>
             </Tooltip>
           ) : (
             profiles.length > 0 && addProfileButton
@@ -130,18 +134,18 @@ export function ModelProfilesSettingsSection({
         }
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-settings-active-control>
-          <span className="text-sm font-medium">Active default</span>
+          <span className="text-sm font-medium">{msg("settings.activeDefault")}</span>
           <Select
             value={toSelectValue(activeProfileId)}
             onValueChange={(value) =>
               onSetActiveProfile(fromSelectValueNullable(value))
             }
           >
-            <SelectTrigger aria-label="Active default profile" className="w-full min-w-0 sm:w-64">
+            <SelectTrigger aria-label={msg("settings.activeDefaultProfile")} className="w-full min-w-0 sm:w-64">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={EMPTY_SELECT_VALUE}>No default</SelectItem>
+              <SelectItem value={EMPTY_SELECT_VALUE}>{msg("settings.noDefault")}</SelectItem>
               {profiles.map((profile) => (
                 <SelectItem key={profile.id} value={profile.id}>
                   {profile.name}
@@ -153,11 +157,11 @@ export function ModelProfilesSettingsSection({
 
         {profiles.length === 0 ? (
           <EmptyState
-            title="No profiles configured"
+            title={msg("settings.noProfilesConfigured")}
             description={
               providers.length
-                ? "A profile saves the model, reasoning and tools the agent uses."
-                : "Add an LLM provider first."
+                ? msg("settings.aProfileSavesTheModelReasoningAnd")
+                : msg("settings.missingProviderHint")
             }
             action={providers.length > 0 && addProfileButton}
           />

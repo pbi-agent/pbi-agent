@@ -1,3 +1,4 @@
+import { msg } from "@/i18n";
 import type { GitFileStatus, WorkspaceFileTreeItem } from "../../types";
 
 export type FileNode = { kind: "file"; name: string; path: string; status: GitFileStatus | null; image: boolean };
@@ -12,12 +13,12 @@ export type FolderNode = {
 export type TreeNode = FileNode | FolderNode;
 
 export const STATUS_INFO: Record<GitFileStatus, { label: string; className: string }> = {
-  M: { label: "Modified", className: "text-usage-amber" },
-  A: { label: "Added", className: "text-usage-emerald" },
-  D: { label: "Deleted", className: "text-destructive" },
-  R: { label: "Renamed", className: "text-usage-blue" },
-  U: { label: "Unmerged", className: "text-destructive" },
-  "?": { label: "Untracked", className: "text-usage-emerald" },
+  M: { get label() { return msg("workspace.modified"); }, className: "text-usage-amber" },
+  A: { get label() { return msg("common.added"); }, className: "text-usage-emerald" },
+  D: { get label() { return msg("workspace.deleted"); }, className: "text-destructive" },
+  R: { get label() { return msg("workspace.renamed"); }, className: "text-usage-blue" },
+  U: { get label() { return msg("workspace.unmerged"); }, className: "text-destructive" },
+  "?": { get label() { return msg("workspace.untracked"); }, className: "text-usage-emerald" },
 };
 
 export function splitPath(path: string): { folder: string; name: string } {

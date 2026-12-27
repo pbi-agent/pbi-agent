@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useState } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -12,41 +14,42 @@ import { useScheduleRuns, type RunFilter } from "./useSchedules";
 
 const REASONS: Record<ScheduleRun["reason"], string | null> = {
   schedule: null,
-  catch_up: "caught up later",
-  manual: "started by hand",
+  get catch_up() { return msg("schedules.caughtUpLater"); },
+  get manual() { return msg("schedules.startedByHand"); },
 };
 
 const NOTHING: Record<RunFilter, string> = {
-  all: "No runs yet. The first one shows up here.",
-  failed: "No failed runs.",
-  skipped: "No skipped runs.",
+  get all() { return msg("schedules.noRunsYetTheFirstOneShows"); },
+  get failed() { return msg("schedules.noFailedRuns"); },
+  get skipped() { return msg("schedules.noSkippedRuns"); },
 };
 
 /** What the task did, latest first. Each run leads to its session. */
 export function ScheduleHistory({ scheduleId }: { scheduleId: string }) {
+  const { t: msg } = useTranslation("ui");
   const [filter, setFilter] = useState<RunFilter>("all");
   const { runs, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useScheduleRuns(scheduleId, filter);
   return (
     <section className="flex flex-col gap-3" aria-labelledby="schedule-history">
       <div className="flex items-center justify-between gap-3">
-        <h4 id="schedule-history" className="text-sm font-semibold">History</h4>
-        <Segmented value={filter} onValueChange={setFilter} aria-label="Runs to show">
-          <SegmentedItem value="all">All</SegmentedItem>
-          <SegmentedItem value="failed">Failed</SegmentedItem>
-          <SegmentedItem value="skipped">Skipped</SegmentedItem>
+        <h4 id="schedule-history" className="text-sm font-semibold">{msg("schedules.history")}</h4>
+        <Segmented value={filter} onValueChange={setFilter} aria-label={msg("schedules.runsToShow")}>
+          <SegmentedItem value="all">{msg("common.all")}</SegmentedItem>
+          <SegmentedItem value="failed">{msg("common.failed")}</SegmentedItem>
+          <SegmentedItem value="skipped">{msg("common.skipped")}</SegmentedItem>
         </Segmented>
       </div>
       {error ? <Alert variant="destructive"><AlertDescription>{error.message}</AlertDescription></Alert> : null}
       {isLoading ? <Skeleton className="h-24 w-full" /> : null}
       {!isLoading && !error && runs.length === 0 ? <p className="text-sm text-muted-foreground">{NOTHING[filter]}</p> : null}
       {runs.length > 0 ? (
-        <ul className="divide-y rounded-lg border" aria-label="Runs">
+        <ul className="divide-y rounded-lg border" aria-label={msg("common.runs")}>
           {runs.map((run) => <RunRow key={run.run_id} run={run} />)}
         </ul>
       ) : null}
       {hasNextPage ? (
         <Button type="button" variant="outline" size="sm" className="self-center" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-          {isFetchingNextPage ? "Loading…" : "Show older runs"}
+          {isFetchingNextPage ? msg("common.loading") : msg("schedules.showOlderRuns")}
         </Button>
       ) : null}
     </section>
@@ -54,6 +57,7 @@ export function ScheduleHistory({ scheduleId }: { scheduleId: string }) {
 }
 
 function RunRow({ run }: { run: ScheduleRun }) {
+  const { t: msg } = useTranslation("ui");
   const result = run.error ?? run.summary;
   return (
     <li className="group relative flex items-start gap-3 px-3 py-2.5 text-sm transition-colors first:rounded-t-lg last:rounded-b-lg has-[a]:hover:bg-hover/60">
@@ -74,11 +78,11 @@ function RunRow({ run }: { run: ScheduleRun }) {
       {run.session_id ? (
         <Link
           to={`/sessions/${encodeURIComponent(run.session_id)}`}
-          aria-label={`Open session from ${dayAndTime(run.started_at ?? run.created_at)}`}
+          aria-label={msg("schedules.openSessionFrom", { value0: dayAndTime(run.started_at ?? run.created_at) })}
           // The whole row leads there.
           className="flex shrink-0 items-center gap-1 rounded-sm font-medium text-primary outline-none after:absolute after:inset-0 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <span className="max-sm:sr-only">Open session</span>
+          <span className="max-sm:sr-only">{msg("common.openSession")}</span>
           <ArrowRightIcon aria-hidden="true" className="size-4" />
         </Link>
       ) : null}

@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { locale } from "@/i18n/format";
+import { msg } from "@/i18n";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import type { UsagePayload } from "../../types";
 import { CellMeter } from "../ui/cell-meter";
@@ -10,23 +13,23 @@ function tokens(count: number) {
   return compactValue(count).replace(/K$/, "k");
 }
 
-const tokenRows = [
-  ["Input", "input_tokens"],
-  ["Output", "output_tokens"],
-  ["Reasoning", "reasoning_tokens"],
+const tokenRows = () => [
+  [msg("session.input"), "input_tokens"],
+  [msg("common.output"), "output_tokens"],
+  [msg("session.reasoning"), "reasoning_tokens"],
 ] as const;
 
 function contextUsage(usage: UsagePayload | null, compactThreshold: number | null) {
   const used = usage?.context_tokens ?? 0;
   const limit = compactThreshold ?? 0;
   const percent = used > 0 && limit > 0 ? Math.round((used / limit) * 100) : null;
-  const label = percent === null ? "Context" : `${percent}% context`;
-  const counts = `${used > 0 ? used.toLocaleString() : "--"} / ${limit > 0 ? limit.toLocaleString() : "--"}`;
+  const label = percent === null ? msg("session.context") : msg("session.contextPercent", { value0: percent });
+  const counts = `${used > 0 ? used.toLocaleString(locale()) : "--"} / ${limit > 0 ? limit.toLocaleString(locale()) : "--"}`;
   const detail = used <= 0
-    ? "No response usage yet"
+    ? msg("session.noResponseUsageYet")
     : limit <= 0
-      ? "Compaction threshold unavailable"
-      : "Tokens before compaction";
+      ? msg("session.compactionThresholdUnavailable")
+      : msg("session.tokensBeforeCompaction");
   return { used, limit, percent, label, counts, detail };
 }
 
@@ -52,47 +55,49 @@ export const UsageBar = forwardRef<HTMLButtonElement, UsageBarProps>(function Us
   },
   forwardedRef,
 ) {
+  const { t: msg } = useTranslation("ui");
   const { percent, label, counts, detail } = contextUsage(usage, compactThreshold);
 
   return (
     <StatusLineItem
       ref={forwardedRef}
-      aria-label={`${interactive ? "Run history. " : ""}${label}. ${counts}. ${detail}`}
+      aria-label={`${interactive ? `${msg("session.runHistory")} ` : ""}${label}. ${counts}. ${detail}`}
       {...buttonProps}
     >
       {/* Either one is enough when space is short: the number, or the empty meter. */}
       <span data-drop={percent === null ? undefined : "6"} className="inline-flex">
         <CellMeter percent={percent} tone={percent === null ? "default" : contextLevel(percent)} />
       </span>
-      <span data-drop={percent === null ? "4" : undefined} className="tabular-nums">{percent === null ? "Context" : `${percent}%`}</span>
+      <span data-drop={percent === null ? "4" : undefined} className="tabular-nums">{percent === null ? msg("session.context") : `${percent}%`}</span>
     </StatusLineItem>
   );
 });
 
 export function ContextUsage({ compactThreshold, usage }: Pick<UsageBarOwnProps, "compactThreshold" | "usage">) {
+  const { t: msg } = useTranslation("ui");
   const { used, limit, percent, counts, detail } = contextUsage(usage, compactThreshold);
 
   return (
     <div className="flex flex-col gap-3 px-3 py-2 tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <span className="font-medium">Context</span>
-        <span className="text-muted-foreground" title={`${counts} tokens before compaction`}>
+        <span className="font-medium">{msg("session.context")}</span>
+        <span className="text-muted-foreground" title={msg("session.remainingTokens", { value0: counts })}>
           {used > 0 ? tokens(used) : "--"} / {limit > 0 ? tokens(limit) : "--"}
         </span>
       </div>
       {percent !== null ? (
-        <Progress size="lg" value={Math.min(percent, 100)} aria-label="Context used" />
+        <Progress size="lg" value={Math.min(percent, 100)} aria-label={msg("session.contextUsed")} />
       ) : (
         <span className="text-xs text-muted-foreground">{detail}</span>
       )}
       {usage && used > 0 && (
         <dl className="flex flex-col gap-1 text-sm">
-          {tokenRows.map(([name, key]) => (
+          {tokenRows().map(([name, key]) => (
             <div key={key} className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{name}</dt>
               <dd className="flex items-baseline gap-2">
                 {key === "input_tokens" ? <CachedShare usage={usage} /> : null}
-                <span title={usage[key].toLocaleString()}>{tokens(usage[key])}</span>
+                <span title={usage[key].toLocaleString(locale())}>{tokens(usage[key])}</span>
               </dd>
             </div>
           ))}
@@ -104,15 +109,16 @@ export function ContextUsage({ compactThreshold, usage }: Pick<UsageBarOwnProps,
 
 /** Input tokens already include cached reads, so this is a share, not an extra amount. */
 function CachedShare({ usage }: { usage: UsagePayload }) {
+  const { t: msg } = useTranslation("ui");
   const { cached_input_tokens: cached, input_tokens: input } = usage;
   const percent = input > 0 ? Math.min(100, Math.floor((cached / input) * 100)) : 0;
   if (percent <= 0) return null;
   return (
     <span
       className="text-xs text-muted-foreground"
-      title={`${cached.toLocaleString()} of ${input.toLocaleString()} input tokens cached`}
+      title={msg("session.ofInputTokensCached", { value0: cached.toLocaleString(locale()), value1: input.toLocaleString(locale()) })}
     >
-      {percent}% cached
+      {percent}{msg("session.cachedPercentSuffix")}
     </span>
   );
 }

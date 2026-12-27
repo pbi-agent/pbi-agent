@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { msg } from "@/i18n";
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
@@ -9,14 +11,14 @@ const COPY_FEEDBACK_DURATION_MS = 3000;
 
 export async function writeClipboardText(text: string): Promise<void> {
   if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
-    throw new Error("Clipboard is unavailable");
+    throw new Error(msg("other.clipboardIsUnavailable"));
   }
   await navigator.clipboard.writeText(text);
 }
 
 export function CopyShortcut({
   text,
-  ariaLabel = "Copy",
+  ariaLabel = msg("other.copy"),
   className,
   size = "icon-sm",
   variant = "outline",
@@ -27,6 +29,7 @@ export function CopyShortcut({
   ariaLabel?: string;
   className?: string;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [status, setStatus] = useState<CopyStatus>("idle");
 
   useEffect(() => {
@@ -39,9 +42,9 @@ export function CopyShortcut({
   }, [status]);
 
   const tooltipLabel =
-    status === "copied" ? "Copied"
-    : status === "failed" ? "Copy failed"
-    : "Copy";
+    status === "copied" ? msg("other.copied")
+    : status === "failed" ? msg("common.copyFailed")
+    : msg("other.copy");
   const buttonLabel = status === "idle" ? ariaLabel : tooltipLabel;
   const Icon = status === "copied" ? CheckIcon : CopyIcon;
 

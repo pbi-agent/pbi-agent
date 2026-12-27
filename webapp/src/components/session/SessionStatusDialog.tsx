@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { compactNumber, locale, usd } from "@/i18n/format";
 import type { CSSProperties, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Bot, Coins, Cpu, Database, Play, Sigma, Wrench, Zap } from "lucide-react";
@@ -10,11 +12,11 @@ import { Button } from "../ui/button";
 import { FormDialog } from "../ui/form-dialog";
 import { Skeleton } from "../ui/skeleton";
 
-const count = (value: number | undefined) => value == null ? "--" : value.toLocaleString();
+const count = (value: number | undefined) => value == null ? "--" : value.toLocaleString(locale());
 const compact = (value: number | undefined) => value == null
   ? "--"
-  : new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
-const cost = (value: number | undefined) => value == null ? "--" : `$${value.toFixed(value >= 1 ? 2 : 4)}`;
+  : compactNumber(value);
+const cost = (value: number | undefined) => value == null ? "--" : usd(value, value >= 1 ? 2 : 4);
 const pct = (part: number, whole: number) => whole > 0 ? Math.min(100, (part / whole) * 100) : 0;
 const FINISHED = ["completed", "interrupted", "ended", "failed", "stale"];
 
@@ -24,6 +26,7 @@ export function SessionStatusDialog({ sessionId, usage, compactThreshold, onClos
   compactThreshold: number | null;
   onClose: () => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const runsQuery = useQuery({
     queryKey: ["session-runs", sessionId],
     queryFn: () => fetchSessionRuns(sessionId!),
@@ -40,60 +43,61 @@ export function SessionStatusDialog({ sessionId, usage, compactThreshold, onClos
 
   return (
     <FormDialog open onOpenChange={(open) => { if (!open) onClose(); }}
-      title="Session status" description="Live usage for this session, sub-agents included. No model request is made."
+      title={msg("session.sessionStatus")} description={msg("session.liveUsageForThisSessionSubAgents")}
       size="lg">
       {!usage ? (
-        <Alert><AlertDescription>No usage yet. Metrics appear after the first model response.</AlertDescription></Alert>
+        <Alert><AlertDescription>{msg("session.noUsageYetMetricsAppearAfterThe")}</AlertDescription></Alert>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Cpu className="size-4" />{usage?.model || "Model unknown"}</span>
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{usage ? `Tier: ${usage.service_tier || "default"}` : "Tier: --"}</span>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Cpu className="size-4" />{usage?.model || msg("session.modelUnknown")}</span>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{usage ? msg("session.tier", { value0: usage.service_tier || "default" }) : msg("session.missingTier")}</span>
       </div>
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-3">
-        <Kpi accent="blue" icon={<Sigma />} label="Total tokens" value={compact(usage?.total_tokens)} hint={count(usage?.total_tokens)} />
-        <Kpi accent="emerald" icon={<Coins />} label="Estimated cost" value={cost(usage?.estimated_cost_usd)} hint="USD estimate" />
-        <Kpi accent="violet" icon={<Zap />} label="Reasoning" value={compact(usage?.reasoning_tokens)} hint="Within output" />
+        <Kpi accent="blue" icon={<Sigma />} label={msg("common.totalTokens")} value={compact(usage?.total_tokens)} hint={count(usage?.total_tokens)} />
+        <Kpi accent="emerald" icon={<Coins />} label={msg("common.estimatedCost")} value={cost(usage?.estimated_cost_usd)} hint={msg("session.usdEstimate")} />
+        <Kpi accent="violet" icon={<Zap />} label={msg("session.reasoning")} value={compact(usage?.reasoning_tokens)} hint={msg("session.withinOutput")} />
       </div>
 
       <TokenUsage usage={usage} compactThreshold={compactThreshold} />
 
-      <Panel accent="violet" title="Agents" aside={subTokens > 0 ? `Sub-agents ${cost(usage?.sub_agent_cost_usd)}` : "No sub-agent usage"}>
+      <Panel accent="violet" title="Agents" aside={subTokens > 0 ? msg("session.subAgents", { value0: cost(usage?.sub_agent_cost_usd) }) : msg("session.noSubAgentUsage")}>
         <StackedBar segments={[
-          { label: "Main agent", value: mainTokens, className: "bg-usage-blue" },
-          { label: "Sub-agents", value: subTokens, className: "bg-usage-violet" },
+          { label: msg("session.mainAgent"), value: mainTokens, className: "bg-usage-blue" },
+          { label: msg("common.subAgents"), value: subTokens, className: "bg-usage-violet" },
         ]} total={mainTokens + subTokens} />
       </Panel>
 
-      <section className="flex flex-col gap-2" aria-label="Recorded activity">
+      <section className="flex flex-col gap-2" aria-label={msg("session.recordedActivity")}>
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-sm font-medium">Activity</h3>
-          <span className="text-xs text-muted-foreground">Updates when runs finish</span>
+          <h3 className="text-sm font-medium">{msg("session.activity")}</h3>
+          <span className="text-xs text-muted-foreground">{msg("session.updatesWhenRunsFinish")}</span>
         </div>
         {sessionId && runsQuery.isPending ? <Skeleton className="h-16 w-full" /> : runsQuery.isError ? (
           <Alert variant="destructive"><AlertDescription>
-            Could not load recorded activity.
-            <Button variant="outline" size="sm" onClick={() => void runsQuery.refetch()}>Retry</Button>
+            {msg("session.couldNotLoadRecordedActivity")}
+            <Button variant="outline" size="sm" onClick={() => void runsQuery.refetch()}>{msg("common.retry")}</Button>
           </AlertDescription></Alert>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat accent="blue" icon={<Play />} label="Runs" value={count(runs.length)} />
-            <Stat accent="cyan" icon={<Database />} label="API calls" value={count(sum("total_api_calls"))} />
-            <Stat accent="violet" icon={<Wrench />} label="Tool calls" value={count(sum("total_tool_calls"))} />
-            <Stat accent={sum("error_count") > 0 ? "rose" : "emerald"} icon={<AlertTriangle />} label="Errors" value={count(sum("error_count"))}
+            <Stat accent="blue" icon={<Play />} label={msg("common.runs")} value={count(runs.length)} />
+            <Stat accent="cyan" icon={<Database />} label={msg("session.apiCalls")} value={count(sum("total_api_calls"))} />
+            <Stat accent="violet" icon={<Wrench />} label={msg("common.toolCalls")} value={count(sum("total_tool_calls"))} />
+            <Stat accent={sum("error_count") > 0 ? "rose" : "emerald"} icon={<AlertTriangle />} label={msg("common.errors")} value={count(sum("error_count"))}
               tone={sum("error_count") > 0 ? "text-usage-rose" : undefined} />
           </div>
         )}
       </section>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Bot className="size-3.5" />Sub-agent usage is already included in totals. Cost is an estimate; unknown pricing shows $0.
+        <Bot className="size-3.5" />{msg("session.subAgentUsageIsAlreadyIncludedIn")}
       </p>
     </FormDialog>
   );
 }
 
 function TokenUsage({ usage, compactThreshold }: { usage: UsagePayload | null; compactThreshold: number | null }) {
+  const { t: msg } = useTranslation("ui");
   const input = usage?.input_tokens ?? 0;
   const cached = Math.min(usage?.cached_input_tokens ?? 0, input);
   const output = usage?.output_tokens ?? 0;
@@ -102,28 +106,28 @@ function TokenUsage({ usage, compactThreshold }: { usage: UsagePayload | null; c
 
   return (
     <>
-      <Panel accent="blue" title="Token mix" aside={`${count(tokenTotal)} tokens`}>
+      <Panel accent="blue" title={msg("session.tokenMix")} aside={msg("session.tokens", { value0: count(tokenTotal) })}>
         <StackedBar segments={[
-          { label: "Cached input", value: cached, className: "bg-usage-cyan" },
-          { label: "Fresh input", value: input - cached, className: "bg-usage-blue" },
-          { label: "Output", value: output, className: "bg-usage-violet" },
+          { label: msg("session.cachedInput"), value: cached, className: "bg-usage-cyan" },
+          { label: msg("session.freshInput"), value: input - cached, className: "bg-usage-blue" },
+          { label: msg("common.output"), value: output, className: "bg-usage-violet" },
         ]} total={tokenTotal} />
         {(usage?.cache_write_tokens || usage?.cache_write_1h_tokens) ? (
           <p className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
-            <span>Cache writes: {count(usage?.cache_write_tokens)}</span>
-            <span>1-hour cache writes: {count(usage?.cache_write_1h_tokens)}</span>
+            <span>{msg("session.cacheWrites")} {count(usage?.cache_write_tokens)}</span>
+            <span>{msg("session.n1HourCacheWrites")} {count(usage?.cache_write_1h_tokens)}</span>
           </p>
         ) : null}
       </Panel>
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <ContextWindow context={usage?.context_tokens ?? 0} compactThreshold={compactThreshold} />
-        <Panel accent="cyan" title="Cache efficiency">
+        <Panel accent="cyan" title={msg("session.cacheEfficiency")}>
           <div className="flex items-center gap-4">
             <Ring value={cacheRate} label={input > 0 ? `${Math.round(cacheRate)}%` : "--"} className="stroke-usage-cyan" />
             <div className="flex min-w-0 flex-col gap-0.5 text-sm">
-              <span className="font-medium tabular-nums">{count(cached)} cached</span>
-              <span className="text-xs text-muted-foreground">of {count(input)} input tokens</span>
+              <span className="font-medium tabular-nums">{count(cached)} {msg("session.cachedInline")}</span>
+              <span className="text-xs text-muted-foreground">{msg("common.of")} {count(input)} {msg("session.inputTokenUnit")}</span>
             </div>
           </div>
         </Panel>
@@ -139,16 +143,17 @@ const CONTEXT_STROKES: Record<ContextLevel, string> = {
 };
 
 function ContextWindow({ context, compactThreshold }: { context: number; compactThreshold: number | null }) {
+  const { t: msg } = useTranslation("ui");
   const contextRate = compactThreshold ? pct(context, compactThreshold) : 0;
   return (
-    <Panel accent="amber" title="Context window">
+    <Panel accent="amber" title={msg("session.contextWindow")}>
       <div className="flex items-center gap-4">
         <Ring value={contextRate} label={compactThreshold ? `${Math.round(contextRate)}%` : "--"}
           className={CONTEXT_STROKES[contextLevel(contextRate)]} />
         <div className="flex min-w-0 flex-col gap-0.5 text-sm">
-          <span className="font-medium tabular-nums">{context > 0 ? count(context) : "No context yet"}</span>
+          <span className="font-medium tabular-nums">{context > 0 ? count(context) : msg("session.noContextYet")}</span>
           <span className="text-xs text-muted-foreground">
-            {compactThreshold ? `of ${count(compactThreshold)} before compaction` : "Threshold unavailable"}
+            {compactThreshold ? msg("session.ofBeforeCompaction", { value0: count(compactThreshold) }) : msg("session.thresholdUnavailable")}
           </span>
         </div>
       </div>

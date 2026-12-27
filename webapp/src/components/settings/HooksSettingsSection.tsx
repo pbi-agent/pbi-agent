@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlertIcon, ShieldCheckIcon } from "lucide-react";
 import { disableHook, enableHook, fetchHooks, trustHook } from "../../api";
@@ -24,6 +25,7 @@ import {
 import { Alert, AlertDescription } from "../ui/alert";
 
 export function HooksSettingsSection() {
+  const { t: msg } = useTranslation("ui");
   const queryClient = useQueryClient();
   const hooksQuery = useQuery({
     queryKey: ["hooks"],
@@ -50,18 +52,18 @@ export function HooksSettingsSection() {
     <SettingsSection>
       <SettingsPanel
         title="Hooks"
-        description="Review declarative command hooks before they can run."
+        description={msg("settings.reviewDeclarativeCommandHooksBeforeTheyCan")}
       >
         {hooksQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingSpinner size="sm" />
-            <span>Loading hooks…</span>
+            <span>{msg("settings.loadingHooks")}</span>
           </div>
         ) : hooksQuery.isError || !data ? (
           <Alert variant="destructive">
             <AlertDescription>
-              Failed to load hooks:{" "}
-              {(hooksQuery.error as Error)?.message ?? "Unknown error"}
+              {msg("settings.failedToLoadHooks")}{" "}
+              {(hooksQuery.error as Error)?.message ?? msg("settings.unknownError")}
             </AlertDescription>
           </Alert>
         ) : (
@@ -70,8 +72,7 @@ export function HooksSettingsSection() {
               <Alert>
                 <ShieldAlertIcon />
                 <AlertDescription>
-                  Dangerous hook trust bypass is active; untrusted and modified
-                  hooks can run.
+                  {msg("settings.dangerousHookTrustBypassIsActiveUntrusted")}
                 </AlertDescription>
               </Alert>
             )}
@@ -84,8 +85,8 @@ export function HooksSettingsSection() {
             )}
             {data.hooks.length === 0 ? (
               <EmptyState
-                title="No hooks found"
-                description="Hooks run your own commands at set points in a session. Add them in ~/.pbi-agent/hooks.json or .agents/hooks.json."
+                title={msg("settings.noHooksFound")}
+                description={msg("settings.hooksRunYourOwnCommandsAtSet")}
               />
             ) : (
               <div className="flex flex-col gap-2">
@@ -117,25 +118,26 @@ function HookCard({
   busy: boolean;
   onAction: (type: "trust" | "enable" | "disable") => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const needsReview =
     hook.trust_status === "untrusted" || hook.trust_status === "modified";
   const details: Array<[string, React.ReactNode, boolean?]> = [
-    ["Command", hook.command],
-    ["Timeout", `${hook.timeout}s`],
-    ["Hash", hook.current_hash, true],
-    ["Source path", hook.source_path],
+    [msg("common.command"), hook.command],
+    [msg("settings.timeout"), `${hook.timeout}s`],
+    [msg("settings.hash"), hook.current_hash, true],
+    [msg("settings.sourcePath"), hook.source_path],
   ];
   if (hook.status_message)
-    details.splice(1, 0, ["Status message", hook.status_message]);
+    details.splice(1, 0, [msg("settings.statusMessage"), hook.status_message]);
   if (hook.diagnostics.length > 0)
-    details.push(["Diagnostics", hook.diagnostics.join("\n")]);
+    details.push([msg("settings.diagnostics"), hook.diagnostics.join("\n")]);
   return (
     <Card size="sm">
       <CardHeader>
         <CardTitle>{hook.event}</CardTitle>
         <CardDescription>
           <span className="flex flex-wrap gap-x-4">
-            <span>Matches {hook.matcher || "everything"}</span>
+            <span>{msg("settings.matches")} {hook.matcher || "everything"}</span>
             <span>{hook.source}</span>
           </span>
         </CardDescription>
@@ -189,7 +191,7 @@ function HookCard({
                 disabled={busy}
                 onClick={() => onAction("trust")}
               >
-                Trust current hash
+                {msg("settings.trustCurrentHash")}
               </Button>
             )}
             <Button
@@ -199,7 +201,7 @@ function HookCard({
               disabled={busy}
               onClick={() => onAction(hook.enabled ? "disable" : "enable")}
             >
-              {hook.enabled ? "Disable" : "Enable"}
+              {hook.enabled ? msg("settings.disable") : msg("settings.enable")}
             </Button>
           </div>
         </CardFooter>

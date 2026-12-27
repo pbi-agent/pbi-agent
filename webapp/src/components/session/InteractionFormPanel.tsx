@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useId, useRef, useState, type FormEvent } from "react";
 
 import type { FormField, FormResponse, InteractionForm } from "../../api-types.generated";
@@ -58,8 +59,9 @@ function MultiChoice({ field, label, value, onChange }: ControlProps & { label: 
 }
 
 function FormControl({ field, value, onChange }: ControlProps) {
+  const { t: msg } = useTranslation("ui");
   const id = useId();
-  const label = field.required === false ? `${field.label} (optional)` : field.label;
+  const label = field.required === false ? msg("session.optional", { value0: field.label }) : field.label;
   if (field.kind === "toggle") {
     return (
       <Field orientation="horizontal">
@@ -88,13 +90,13 @@ function FormControl({ field, value, onChange }: ControlProps) {
         <div className="flex items-center gap-2">
           <Select value={String(value)} onValueChange={onChange}>
             <SelectTrigger id={id} className="min-w-0 flex-1">
-              <SelectValue placeholder="Choose an option" />
+              <SelectValue placeholder={msg("session.chooseAnOption")} />
             </SelectTrigger>
             <SelectContent>
               {field.options?.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
             </SelectContent>
           </Select>
-          {!input.required && value && <Button type="button" variant="ghost" onClick={() => onChange("")}>Clear</Button>}
+          {!input.required && value && <Button type="button" variant="ghost" onClick={() => onChange("")}>{msg("common.clear")}</Button>}
         </div>
       ) : field.kind === "textarea" ? (
         <Textarea {...input} onChange={(event) => onChange(event.target.value)} />
@@ -128,6 +130,7 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
   errorMessage?: string;
   onRespond: (response: FormResponse) => void;
 }) {
+  const { t: msg } = useTranslation("ui");
   const [draft, setDraft] = useState<Values>(() => Object.fromEntries(
     form.fields.map((field) => [field.id, initialValue(field)]),
   ));
@@ -143,12 +146,12 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
       if ((typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length)) {
         if (field.required === false) continue;
         layout.current?.reveal(field);
-        setError(`${field.label} is required.`);
+        setError(msg("session.isRequired", { value0: field.label }));
         return;
       }
       if (field.kind === "number" && (!Number.isFinite(Number(value)) || Math.abs(Number(value)) > Number.MAX_SAFE_INTEGER)) {
         layout.current?.reveal(field);
-        setError(`Enter a valid number for ${field.label}.`);
+        setError(msg("session.enterAValidNumberFor", { value0: field.label }));
         return;
       }
       values[field.id] = field.kind === "number" ? Number(value) : value;
@@ -156,14 +159,14 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
     onRespond({ status: "submitted", values });
   };
   return (
-    <form noValidate={!!form.fields[0]?.group} aria-label="Assistant form" autoComplete="off" onSubmit={submit} className={`flex max-h-3/5 shrink-0 animate-in flex-col pb-2 fade-in slide-in-from-bottom-2 ${SESSION_GUTTER_CLASS}`} data-user-questions-panel>
+    <form noValidate={!!form.fields[0]?.group} aria-label={msg("session.assistantForm")} autoComplete="off" onSubmit={submit} className={`flex max-h-3/5 shrink-0 animate-in flex-col pb-2 fade-in slide-in-from-bottom-2 ${SESSION_GUTTER_CLASS}`} data-user-questions-panel>
       <div className={`flex min-h-0 flex-col ${SESSION_COLUMN_CLASS}`}>
         <Card className="min-h-0 wrap-anywhere">
           <div className="min-h-0 overflow-y-auto">
             <CardHeader className="mb-5">
               <CardTitle>{form.title}</CardTitle>
               {form.description && <CardDescription>{form.description}</CardDescription>}
-              <CardDescription>Answers go to the assistant. Don’t include passwords or other secrets.</CardDescription>
+              <CardDescription>{msg("session.answersGoToTheAssistantDonT")}</CardDescription>
             </CardHeader>
             <CardContent>
               <InteractionLayout form={form} ref={layout}>
@@ -179,8 +182,8 @@ export function InteractionFormPanel({ form, isSubmitting, errorMessage, onRespo
           <CardFooter>
             <div className="flex w-full flex-wrap items-center justify-end gap-2">
               <FieldError className="mr-auto">{error || errorMessage}</FieldError>
-              <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => onRespond({ status: "cancelled" })}>Cancel</Button>
-              <Button type="submit" disabled={isSubmitting}>Continue</Button>
+              <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => onRespond({ status: "cancelled" })}>{msg("common.cancel")}</Button>
+              <Button type="submit" disabled={isSubmitting}>{msg("session.continue")}</Button>
             </div>
           </CardFooter>
         </Card>
