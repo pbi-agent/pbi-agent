@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { PanelRightOpenIcon } from "lucide-react";
 import type { PanelView } from "../session/useSessionPanels";
 import { Button } from "../ui/button";
@@ -13,6 +13,14 @@ export function WorkspaceToggle({ views, view, show }: {
   show: (view: PanelView) => void;
 }) {
   const [lastView, setLastView] = useState<PanelView>("files");
+  // Closing can put this trigger under a stationary pointer. Ignore that
+  // entry, not a later re-entry, and never delay a click or keyboard focus.
+  const previousView = useRef(view);
+  const ignoreEntryUntil = useRef(0);
+  useLayoutEffect(() => {
+    if (previousView.current && !view) ignoreEntryUntil.current = performance.now() + 250;
+    previousView.current = view;
+  }, [view]);
   if (view) {
     if (view !== lastView) setLastView(view);
     return null;
@@ -20,7 +28,13 @@ export function WorkspaceToggle({ views, view, show }: {
   const current = views.includes(lastView) ? lastView : "files";
   return (
     <HoverCard openDelay={0} closeDelay={150}>
-      <HoverCardTrigger asChild>
+      <HoverCardTrigger
+        asChild
+        onPointerEnter={(event) => {
+          if (performance.now() < ignoreEntryUntil.current) event.preventDefault();
+          ignoreEntryUntil.current = 0;
+        }}
+      >
         <Button
           type="button"
           variant="ghost"

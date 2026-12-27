@@ -528,6 +528,23 @@ describe("SessionPage", () => {
     expect(await screen.findByRole("tab", { name: "Tasks" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("ignores the hover caused by closing the panel until the pointer returns", async () => {
+    renderSessionRoute("/sessions/session-1");
+    fireEvent.click(await screen.findByRole("button", { name: "Open workspace panel" }));
+    const panel = await findWorkspacePanel();
+    fireEvent.click(within(panel).getByRole("button", { name: "Close panel" }));
+    const toggle = screen.getByRole("button", { name: "Open workspace panel" });
+
+    fireEvent.pointerOver(toggle, { pointerType: "mouse" });
+    // Let the zero-delay hover card timer run.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(screen.queryByRole("button", { name: /^Tasks/ })).not.toBeInTheDocument();
+
+    fireEvent.pointerOut(toggle, { pointerType: "mouse" });
+    fireEvent.pointerOver(toggle, { pointerType: "mouse" });
+    expect(await screen.findByRole("button", { name: /^Tasks/ })).toBeInTheDocument();
+  });
+
   it("toggles the files with Alt+Shift+E", async () => {
     renderSessionRoute("/sessions/session-1");
     await screen.findByRole("button", { name: "Open workspace panel" });
