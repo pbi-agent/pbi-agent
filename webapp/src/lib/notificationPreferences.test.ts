@@ -1,6 +1,7 @@
 import {
   NOTIFICATION_PREFERENCES_STORAGE_KEY,
   playNotificationSound,
+  primeNotificationAudio,
   readNotificationPreferences,
   requestDesktopNotificationPermission,
   resetNotificationPreferencesForTests,
@@ -186,6 +187,13 @@ describe("notification preferences", () => {
 
     expect(start).toHaveBeenCalled();
     expect(stop).toHaveBeenCalledTimes(start.mock.calls.length);
+    expect(close).toHaveBeenCalledTimes(1);
+
+    primeNotificationAudio();
+    const tones = start.mock.calls.length;
+    await playNotificationSound(soundId);
+    await playNotificationSound(soundId);
+    expect(start).toHaveBeenCalledTimes(tones * 3);
     expect(close).toHaveBeenCalledTimes(1);
   },
   );

@@ -47,7 +47,7 @@ describe("SettingsPage", () => {
 
     expect(desktopSwitch).not.toBeChecked();
     expect(soundSwitch).not.toBeChecked();
-    expect(screen.getByText(/session\s+finishes/i)).toBeInTheDocument();
+    expect(screen.getByText(/approvals, input requests and completed work/i)).toBeInTheDocument();
   });
 
   it("renders theme choices in the appearance tab", async () => {

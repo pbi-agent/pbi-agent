@@ -55,7 +55,7 @@ export function NotificationsSettingsSection() {
     <SettingsSection>
       <SettingsPanel
         title="Notifications"
-        description="Alerts you when the agent asks a question or a session finishes while this tab is in the background."
+        description="Get alerts for approvals, input requests and completed work when you’re not viewing that chat."
       >
           <FieldGroup>
             <Field orientation="horizontal">

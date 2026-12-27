@@ -380,7 +380,9 @@ class SchedulesUpdatedSseEventModel(SseEventBaseModel):
 class TurnActivitySseEventPayloadModel(BaseModel):
     live_session_id: str
     session_id: str | None
-    activity: Literal["running", "completed"]
+    activity: Literal["running", "completed", "input"]
+    prompt_id: str | None = None
+    terminated: bool = False
 
 
 class TurnActivitySseEventModel(SseEventBaseModel):

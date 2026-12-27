@@ -1,4 +1,5 @@
 import { act, screen, waitFor } from "@testing-library/react";
+import { useSessionNotifications } from "../../hooks/useSessionNotifications";
 import { useLocation } from "react-router-dom";
 
 import { SessionEndedNotificationEffects } from "./SessionEndedNotificationEffects";
@@ -105,6 +106,11 @@ function setWindowAttentionState(hidden: boolean) {
   vi.spyOn(document, "hasFocus").mockReturnValue(!hidden);
 }
 
+function Effects(props: Omit<React.ComponentProps<typeof SessionEndedNotificationEffects>, "notify">) {
+  const { notify } = useSessionNotifications("workspace");
+  return <SessionEndedNotificationEffects {...props} notify={notify} />;
+}
+
 function LocationProbe() {
   const location = useLocation();
   return <div data-testid="location-path">{location.pathname}</div>;
@@ -118,7 +124,7 @@ function renderEffects(
 ) {
   return renderWithProviders(
     <>
-      <SessionEndedNotificationEffects
+      <Effects
         liveSessionEvents={liveSessionEvents}
         liveSessions={liveSessions}
         tasks={tasks}
@@ -136,7 +142,7 @@ function effectsUi(
 ) {
   return (
     <>
-      <SessionEndedNotificationEffects
+      <Effects
         liveSessionEvents={liveSessionEvents}
         liveSessions={liveSessions}
         tasks={tasks}
@@ -207,7 +213,7 @@ describe("SessionEndedNotificationEffects", () => {
     await waitFor(() => expect(NotificationMock.instances).toHaveLength(1));
     expect(NotificationMock.instances[0].title).toBe("pbi-agent session finished");
     expect(NotificationMock.instances[0].options?.body).toBe(
-      "A session finished while this tab was hidden or unfocused.",
+      "A session finished.",
     );
     expect(NotificationMock.instances[0].options?.tag).toBe("session-ended:live-1");
 
@@ -238,7 +244,7 @@ describe("SessionEndedNotificationEffects", () => {
     await waitFor(() => expect(NotificationMock.instances).toHaveLength(1));
     expect(NotificationMock.instances[0].title).toBe("pbi-agent session finished");
     expect(NotificationMock.instances[0].options?.body).toBe(
-      "“Ship kanban notifications” finished while this tab was hidden or unfocused.",
+      "“Ship kanban notifications” finished.",
     );
 
     act(() => {
@@ -253,13 +259,13 @@ describe("SessionEndedNotificationEffects", () => {
   });
 
   it.each([
-    [null, "pbi-agent scheduled task finished", "“Morning check” finished while this tab was hidden or unfocused."],
+    [null, "pbi-agent scheduled task finished", "“Morning check” finished."],
     ["No credit left.", "pbi-agent scheduled task failed", "“Morning check” ended with an error."],
   ])("names the scheduled task (error: %s)", async (fatalError, title, body) => {
     const scheduled = { kind: "schedule", task_id: "check" } as const;
     const schedules = [{ schedule_id: "check", name: "Morning check" } as Schedule];
     const effects = (liveSession: LiveSession) => (
-      <SessionEndedNotificationEffects liveSessions={[liveSession]} tasks={[]} schedules={schedules} />
+      <Effects liveSessions={[liveSession]} tasks={[]} schedules={schedules} />
     );
     const { rerender } = renderWithProviders(effects(makeLiveSession(scheduled)));
     rerender(effects(makeLiveSession({ ...scheduled, status: "ended", fatal_error: fatalError })));
@@ -288,7 +294,7 @@ describe("SessionEndedNotificationEffects", () => {
 
     await waitFor(() => expect(NotificationMock.instances).toHaveLength(1));
     expect(NotificationMock.instances[0].options?.body).toBe(
-      "A session finished while this tab was hidden or unfocused.",
+      "A session finished.",
     );
   });
 
@@ -318,10 +324,10 @@ describe("SessionEndedNotificationEffects", () => {
       ended_at: "2026-05-02T12:01:00.000Z",
       last_event_seq: 2,
     });
-    const { rerender } = renderEffects([running]);
+    const { rerender } = renderEffects([running], "/sessions/session-1");
 
     rerender(effectsUi([ended]));
-    await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/board"));
+    await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/sessions/session-1"));
     expect(NotificationMock.instances).toHaveLength(0);
 
     setWindowAttentionState(true);

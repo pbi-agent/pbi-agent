@@ -81,3 +81,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Composer queue hides background results, including manual-only ones. 1,646 web tests, lint, types, build and quality passed.
 - Fixed eight UI issues across chat, sidebar, dashboard, tasks and tooltip timing. Chrome spot checks, 1,651 web tests, lint, types, build and changed-file quality passed.
 - Chat hides the saved /compact reference when the streamed note matches. Verified once in Chrome against the original session and covered history-only fallback in timeline tests.
+- Workspace turn events now drive chat-aware approval, input and completion alerts with cross-tab deduplication and gesture-primed sound. Python and 1,651 web tests, lint, types, build and both quality gates passed; Chrome smoke used mock banners and muted audio.
