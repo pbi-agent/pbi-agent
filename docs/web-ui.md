@@ -88,10 +88,10 @@ when you choose a session or another page, or with `Ctrl+B` (`Cmd+B` on macOS).
 
 ### Suggested next message
 
-When the assistant finishes, a line above the message box can suggest what you
-might send next. Click it to send it. Otherwise nothing happens: it makes way as
-soon as you type, and is gone with the next turn. There is no suggestion when no
-next step is clear.
+When the assistant finishes, a suggestion may appear as muted text inside the
+empty message box. Press **Tab** in the box or click **Tab** at the end of the
+suggestion to turn it into an editable draft. Neither action sends it. Edit and
+send as usual, or start typing your own message to hide the suggestion.
 
 A model writes the suggestion in a request of its own. It gets the messages of the
 chat, yours and the assistant's answers, without tool calls, files or images. The

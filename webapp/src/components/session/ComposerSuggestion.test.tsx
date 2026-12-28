@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test/render";
 import { Composer } from "./Composer";
 
-const NAME = "Send suggested message: Run the tests.";
+const NAME = "Edit suggested message: Run the tests.";
 
 function composer(overrides: Partial<React.ComponentProps<typeof Composer>> = {}) {
   return (
@@ -23,7 +23,7 @@ function composer(overrides: Partial<React.ComponentProps<typeof Composer>> = {}
 }
 
 describe("ComposerSuggestion", () => {
-  it("sends the suggestion only when it is clicked", async () => {
+  it.each(["Tab", "click"])("edits with %s and sends only on submission", async (method) => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     renderWithProviders(composer({ onSubmit }));
@@ -33,14 +33,24 @@ describe("ComposerSuggestion", () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect(box).toHaveValue("");
 
-    await user.click(screen.getByRole("button", { name: NAME }));
-    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ text: "Run the tests.", images: [] });
-    expect(box).toHaveFocus();
+    expect(box).not.toHaveAttribute("placeholder");
+    if (method === "Tab") await user.tab();
+    else await user.click(screen.getByRole("button", { name: NAME }));
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(box).toHaveValue("Run the tests.");
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.keyboard("{Backspace} now.{Enter}");
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ text: "Run the tests now.", images: [] });
   });
 
   it("makes way for a draft and comes back", () => {
     renderWithProviders(composer());
     const box = screen.getByRole("textbox");
+    expect(fireEvent.keyDown(box, { key: "Tab", shiftKey: true })).toBe(true);
+    expect(box).toHaveValue("");
+    fireEvent.change(box, { target: { value: " " } });
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
     fireEvent.change(box, { target: { value: "My own" } });
     expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
     expect(box).toHaveValue("My own");
@@ -58,11 +68,14 @@ describe("ComposerSuggestion", () => {
     expect(screen.queryByRole("button", { name: /suggested message/ })).not.toBeInTheDocument();
   });
 
-  it("says why sending failed and keeps the suggestion", async () => {
+  it("says why sending failed and keeps the editable draft", async () => {
     const user = userEvent.setup();
     renderWithProviders(composer({ onSubmit: vi.fn().mockRejectedValue(new Error("Offline.")) }));
     await user.click(screen.getByRole("button", { name: NAME }));
+    const box = screen.getByRole("textbox");
+    await waitFor(() => expect(box).toHaveFocus());
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByText("Offline.")).toBeVisible());
-    expect(screen.getByRole("button", { name: NAME })).toBeVisible();
+    expect(box).toHaveValue("Run the tests.");
   });
 });

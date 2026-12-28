@@ -117,6 +117,7 @@ export function useComposerEditor({
         const nextElement = textareaRef.current;
         if (!nextElement) return;
         nextElement.focus();
+        if (nextElement.value !== nextInput) return;
         nextElement.selectionStart = nextCursor;
         nextElement.selectionEnd = nextCursor;
         autoResize();

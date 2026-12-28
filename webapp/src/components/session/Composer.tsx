@@ -152,6 +152,21 @@ function composerPresentation(
   };
 }
 
+function composerSuggestion(session: ComposerProps, editor: ComposerEditor, canSend: boolean) {
+  const { input, hasSnippets, images, dictationState, composerActions } = editor;
+  const suggestion = canSend && !session.isProcessing && !session.queuedFollowUps?.length
+    && !input && !hasSnippets && !images.pendingImages.length && dictationState === "idle"
+    && !composerActions.promptEnhancementPending ? session.nextPrompt : null;
+
+  const editSuggestion = () => {
+    if (!suggestion) return;
+    editor.resetHistoryBrowsing();
+    editor.setAttachmentMessage(null);
+    editor.applyInputState(suggestion, suggestion.length);
+  };
+  return { suggestion, editSuggestion };
+}
+
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(props, ref) {
   const { t: msg } = useTranslation("ui");
   const {
@@ -185,7 +200,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     await submitValue(input);
   };
 
+  const { suggestion, editSuggestion } = composerSuggestion(props, editor, canSend);
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (suggestion && event.key === "Tab" && !event.shiftKey && !event.altKey
+      && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      editSuggestion();
+      return;
+    }
     trackPlainPaste(event);
     if (handleCompletionKey(event) || handleFollowUpKey(event) || handleAttachmentKey(event)) return;
     handleHistoryKey(event);
@@ -223,7 +246,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       />
 
       <ComposerQueue session={props} editor={editor} />
-      <ComposerSuggestion session={props} editor={editor} canSend={canSend} />
 
       {previewIndex !== null && (
         <ImageLightbox
@@ -270,6 +292,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 editor={editor}
                 sessionEnded={sessionEnded}
                 isProcessing={isProcessing}
+                suggestion={suggestion}
+                editSuggestion={editSuggestion}
                 handleKeyDown={handleKeyDown}
               />
             )}
@@ -395,7 +419,9 @@ function PromptGlyph({ shell, working, available }: { shell: boolean; working: b
   );
 }
 
-function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }: {
+function ComposerTextarea({ editor, sessionEnded, isProcessing, suggestion, editSuggestion, handleKeyDown }: {
+  suggestion?: string | null;
+  editSuggestion: () => void;
   editor: ComposerEditor;
   sessionEnded: boolean;
   isProcessing?: boolean;
@@ -419,6 +445,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
     <div
       className={cn(
         "relative flex min-w-0 flex-1 [&_textarea]:wrap-anywhere [&_textarea]:selection:bg-primary/25 [&_textarea]:transition-none",
+        suggestion && "grid grid-cols-1",
         hasHighlights && "[&_textarea]:text-transparent [&_textarea]:caret-foreground",
       )}
     >
@@ -446,7 +473,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         ref={textareaRef}
         name="message"
         aria-label="Message"
-        className="relative z-10 max-h-50 min-h-5 field-sizing-fixed overflow-y-auto"
+        className="relative z-10 col-start-1 row-start-1 max-h-50 min-h-5 field-sizing-fixed overflow-y-auto"
         value={input}
         onChange={(event) => {
           resetHistoryBrowsing();
@@ -464,7 +491,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         onPaste={handleTextareaPaste}
         onScroll={syncHighlightScroll}
         onSelect={syncCursor}
-        placeholder={
+        placeholder={suggestion ? undefined :
           sessionEnded
             ? msg("session.startANewSessionToContinue")
             : isShellMode
@@ -476,6 +503,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         rows={1}
         disabled={!composerInputAvailable}
       />
+      {suggestion && <ComposerSuggestion text={suggestion} onEdit={editSuggestion} />}
     </div>
   );
 }

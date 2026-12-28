@@ -1,20 +1,8 @@
-- [x] Trace comment lifecycle and response rendering.
-- [x] Highlight exact commented ranges until comments clear.
-- [x] Cover selection and cleanup in frontend tests.
-- [x] Verify frontend checks and quality gate.
-- [x] Inspect comment controls and theme tokens.
-- [x] Use a distinct amber comment highlight.
-- [x] Show anchored hover editor with update and delete actions.
-- [x] Test hover, editing, deletion and dismissal.
-- [x] Verify frontend checks, build and quality.
-- [x] Verify theme-specific colors, contrast and popup placement in Chrome.
-- [x] Show the save arrow only for changed comments and verify the behavior.
-- [x] Inspect composer card and focus behavior.
-- [x] Enable inline comment editing from draft cards.
-- [x] Test edit, cancel, removal and submission.
-- [x] Verify frontend suite, build and quality.
-- [x] Check inline editing and send with a local Chrome fixture.
-- [x] Inspect popup dismissal and inline edit behavior.
-- [x] Share keyboard and blur behavior; remove save arrow.
-- [x] Verify popup edits, cancellation and deletion in tests.
-- [x] Run frontend checks, build and quality gates.
+- [x] Trace suggestion display and send paths.
+- [x] Show inline ghost text with Tab and click to edit only.
+- [x] Test editing and normal submission.
+- [x] Verify frontend checks, bundle and quality.
+- [x] Check wrapped suggestion and both edit paths in Chrome.
+- [x] Document edit-only suggestions and build the docs.
+- [x] Align Tab hover fill and visible border.
+- [x] Verify hover geometry and frontend checks.
