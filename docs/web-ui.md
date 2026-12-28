@@ -180,7 +180,8 @@ commit. All changed files are included. Press `X` to leave out the file you are
 reading. New files that look like secrets (`.env`, keys) or are larger than 10 MB
 stay out until you add them. What you staged in a terminal stays staged.
 
-A model writes the message when you open it. It gets the changes, your messages
+The message starts with the chat title. Commit it as is, edit it, or choose
+**Write it for me** to generate a message. The model gets the changes, your messages
 since the last commit, and how the project writes its messages: lines about
 commits in `AGENTS.md` and `CONTRIBUTING.md`, the commit template, and the latest
 commit titles. Contents of files that look like secrets are not sent. Text you
@@ -189,8 +190,8 @@ profile, or turns this off.
 
 Git runs your hooks and signing as usual. When a hook refuses a commit, its
 output is shown, and **Ask the agent to fix it** puts it into the prompt box.
-After a `commit-msg` hook refused a written message, another one is written once,
-and you decide whether to use it.
+If a `commit-msg` hook rejects the message, you can request a rewrite using the
+hook’s feedback.
 
 `Z` or **Undo** takes back the last commit, or brings back discarded changes, as
 long as nothing was committed on top and the files were not changed since. The

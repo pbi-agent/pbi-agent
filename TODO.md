@@ -1,8 +1,4 @@
-- [x] Trace suggestion display and send paths.
-- [x] Show inline ghost text with Tab and click to edit only.
-- [x] Test editing and normal submission.
+- [x] Trace Changes commit dialog defaults and generation.
+- [x] Keep title and generate only on explicit request.
+- [x] Test direct commit and manual generation.
 - [x] Verify frontend checks, bundle and quality.
-- [x] Check wrapped suggestion and both edit paths in Chrome.
-- [x] Document edit-only suggestions and build the docs.
-- [x] Align Tab hover fill and visible border.
-- [x] Verify hover geometry and frontend checks.

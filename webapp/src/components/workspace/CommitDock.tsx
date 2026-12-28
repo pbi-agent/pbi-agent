@@ -51,7 +51,7 @@ function BranchField({ draft, disabled }: { draft: CommitDraft; disabled: boolea
   );
 }
 
-function MessageField({ draft, disabled }: { draft: CommitDraft; disabled: boolean }) {
+function MessageField({ draft, disabled, feedback }: { draft: CommitDraft; disabled: boolean; feedback?: string }) {
   const { t: msg } = useTranslation("ui");
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -81,9 +81,9 @@ function MessageField({ draft, disabled }: { draft: CommitDraft; disabled: boole
           <span className="truncate text-xs font-normal" title={draft.writeError}>{msg("workspace.noMessageCouldBeWritten")}</span>
         ) : null}
         {draft.canWrite && !draft.writing ? (
-          <InputGroupButton className="ml-auto" size="xs" disabled={disabled} onClick={() => draft.rewrite()}>
+          <InputGroupButton className="ml-auto" size="xs" disabled={disabled} onClick={() => draft.rewrite(feedback)}>
             <SparklesIcon aria-hidden="true" />
-            {draft.typed ? msg("workspace.writeItForMe") : msg("workspace.writeAnother")}
+            {draft.generated ? msg("workspace.writeAnother") : msg("workspace.writeItForMe")}
           </InputGroupButton>
         ) : null}
       </InputGroupAddon>
@@ -93,7 +93,7 @@ function MessageField({ draft, disabled }: { draft: CommitDraft; disabled: boole
 
 /** What to tell the agent, or null when it cannot help. */
 function agentTask(problem: CommitProblem, history: GitHistory | undefined): { label: string; text: string } | null {
-  if (problem.retrying || problem.reason === "auth" || problem.reason === "refused") return null;
+  if (problem.reason === "auth" || problem.reason === "refused") return null;
   if (problem.reason === "conflict") {
     const files = (problem.files ?? []).join(", ");
     if (problem.into) {
@@ -128,7 +128,6 @@ function Problem({ problem, ...props }: { problem: CommitProblem } & DockProps) 
     <div role="alert" className="flex flex-col gap-1.5 px-2 pt-1.5 text-xs">
       <p className="text-destructive">
         {problem.message}
-        {problem.retrying ? ` ${msg("workspace.hereIsAnotherMessage")}` : ""}
       </p>
       {problem.files?.length ? <p className="truncate font-mono text-muted-foreground" title={problem.files.join("\n")}>{problem.files.join(", ")}</p> : null}
       {problem.output ? (
@@ -393,7 +392,7 @@ export function CommitDock(props: DockProps) {
         running={actions.running}
         fix={pull && task ? { label: task.label, run: () => props.onAskAgent(task.text(pull)) } : null}
       />
-      <Reveal open={open} from="end"><div className="flex flex-col gap-1.5 pb-1.5">{draft.needsBranch ? <BranchField draft={draft} disabled={actions.running} /> : null}<MessageField draft={draft} disabled={actions.running} /></div></Reveal>
+      <Reveal open={open} from="end"><div className="flex flex-col gap-1.5 pb-1.5">{draft.needsBranch ? <BranchField draft={draft} disabled={actions.running} /> : null}<MessageField feedback={actions.problem?.feedback} draft={draft} disabled={actions.running} /></div></Reveal>
       <div className="flex min-h-8 items-center gap-1 pl-2 text-xs">
         <div className="mr-auto flex min-w-0 items-center gap-1">
           {/* A phone has room for one of them: the branch, or what just happened. */}

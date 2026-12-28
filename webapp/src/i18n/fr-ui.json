@@ -1425,7 +1425,6 @@
     "getNewCommits": "Récupérer les nouveaux commits",
     "moveToABranch": "Déplacer vers une branche",
     "openTheTerminal": "Ouvrir le terminal",
-    "hereIsAnotherMessage": "Voici un autre message.",
     "dismiss": "Fermer",
     "openAPullRequest": "Créer une pull request",
     "signInForPullRequests": "Se connecter pour les pull requests",

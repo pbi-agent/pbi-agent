@@ -67,3 +67,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Removed the save arrow. Shared ReplyCommentEditor saves on blur/Enter and cancels with Escape. Chrome verified popup edits, cancellation and deletion; 1,713 web tests, lint, types, build and changed-file quality passed.
 - Next-message suggestions now render as muted composer text. Chrome verified wrapping and Tab/click insertion without submission; guard delayed caret updates against fast edits. 1,714 web tests, lint, types, web and docs builds and changed-file quality passed.
 - ComposerSuggestion uses a single outlined Tab button. Chrome confirmed the hover fill clips to the padding box inside its border; lint, types, build and changed-file quality passed.
+- Changes starts commits with the chat title. Generate only on request, including after hook rejection; preserve typed edits during generation. 1,714 web tests, lint, types, web and docs builds and changed-file quality passed.

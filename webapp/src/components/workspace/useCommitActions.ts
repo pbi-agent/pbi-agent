@@ -35,8 +35,7 @@ function useNotice() {
 }
 
 export type CommitProblem = GitError & {
-  /** Another message is on its way, because a hook refused the first one. */
-  retrying?: boolean;
+  feedback?: string;
   /** The commits were on their way to this branch of the project folder. */
   into?: string;
 };
@@ -75,7 +74,7 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
   }
 
   async function commit(andPush = false) {
-    const { chosen, message, typed, canWrite } = draft;
+    const { chosen, message } = draft;
     const started = draft.branch;
     if (running || !chosen.length || !message.trim()) return;
     setProblem(null);
@@ -90,10 +89,8 @@ export function useCommitActions({ folder, history, run, running }: ReturnType<t
       if (andPush) await push(started || branch);
       return;
     }
-    // One more try by itself; the user reads the new message before it is used.
-    const retrying = error.hook === "commit-msg" && !typed && canWrite && !problem?.retrying;
-    setProblem({ ...error, retrying });
-    if (retrying) draft.rewrite(`${message}\n\n${error.output}`);
+    const feedback = error.hook === "commit-msg" ? `${message}\n\n${error.output}` : undefined;
+    setProblem({ ...error, feedback });
   }
 
   return {
