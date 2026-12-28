@@ -5,6 +5,7 @@ import { Attachment, AttachmentRemove } from "../ui/attachment";
 import { InputGroupAddon } from "../ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { PasteSnippetCard } from "./PasteSnippetCard";
+import { ReplyHighlights } from "./ReplyHighlights";
 import { ReplySnippetCard } from "./ReplySnippetCard";
 import { DRAFT_CONFLICT, NO_SPEECH, type ComposerEditor } from "./useComposerEditor";
 
@@ -25,6 +26,7 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
 
   return (
     <>
+      {replySnippets.length > 0 && <ReplyHighlights editor={editor} />}
       {hasSnippets || pendingImages.length > 0 ? (
         <InputGroupAddon
           align="block-start"
@@ -64,6 +66,10 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
                   key={snippet.id}
                   quote={snippet.quote}
                   comment={snippet.comment}
+                  onReturnToComposer={() => textareaRef.current?.focus()}
+                  onEdit={composerInputAvailable ? (comment) => {
+                    setReplySnippets((current) => current.map((item) => item.id === snippet.id ? { ...item, comment } : item));
+                  } : undefined}
                   onRemove={
                     composerInputAvailable
                       ? () => {

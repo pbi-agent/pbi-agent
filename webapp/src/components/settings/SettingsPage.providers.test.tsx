@@ -22,6 +22,9 @@ import {
   setActiveModelProfile,
   setCommitMessages,
   setNewSessions,
+  setTitleGeneration,
+  fetchTitleModelStatus,
+  downloadTitleModel,
   setNextPromptSuggestions,
   setPromptEnhancementProfile,
   setSttProvider,
@@ -44,13 +47,13 @@ describe("SettingsPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Maintenance");
+    await openSettingsTab(user, "Data retention");
 
     const input = await screen.findByLabelText("Retention days");
     expect(input).toHaveValue(30);
     await user.clear(input);
     await user.type(input, "14");
-    const saveButton = screen.getByRole("button", { name: "Save Changes" });
+    const saveButton = screen.getByRole("button", { name: "Save" });
     expect(saveButton).toHaveAttribute("data-settings-action-button");
     expect(saveButton).toHaveAttribute("data-variant", "ghost");
     expect(saveButton).toHaveAttribute("data-size", "sm");
@@ -65,12 +68,12 @@ describe("SettingsPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Maintenance");
+    await openSettingsTab(user, "Data retention");
 
     const input = await screen.findByLabelText("Retention days");
     await user.clear(input);
     await user.type(input, "1.5");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Retention days must be a whole number of at least 1.")).toBeInTheDocument();
     expect(updateMaintenanceConfig).not.toHaveBeenCalled();
@@ -91,21 +94,21 @@ describe("SettingsPage", () => {
     expect(await screen.findByText(/Add a provider, sign in if prompted/)).toBeInTheDocument();
     await openSettingsTab(user, "Providers");
     expect(screen.getByText("No providers configured")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Add Provider" })).toHaveLength(1);
-    await openSettingsTab(user, "Model Profiles");
-    expect(screen.getByRole("button", { name: "Add Profile" })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Add provider" })).toHaveLength(1);
+    await openSettingsTab(user, "Model profiles");
+    expect(screen.getByRole("button", { name: "Add profile" })).toBeDisabled();
   });
 
-  it("updates the active default profile through the API", async () => {
+  it("updates the default profile through the API", async () => {
     const user = userEvent.setup();
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await screen.findByRole("button", { name: "Add Profile" });
+    await openSettingsTab(user, "Model profiles");
+    await screen.findByRole("button", { name: "Add profile" });
     await selectRadixOption(
       user,
-      screen.getByRole("combobox", { name: /active default profile/i }),
+      screen.getByRole("combobox", { name: /default profile/i }),
       "QA",
     );
 
@@ -137,7 +140,7 @@ describe("SettingsPage", () => {
     const providerControl = providerSelect.closest("[data-settings-active-control]");
     expect(providerControl).not.toBeNull();
     expect(
-      within(providerControl as HTMLElement).getByText("Active default"),
+      within(providerControl as HTMLElement).getByText("Default"),
     ).toBeInTheDocument();
     expect(providerSelect).toHaveAttribute("data-settings-active-select");
 
@@ -156,7 +159,7 @@ describe("SettingsPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Prompt enhancement");
+    await openSettingsTab(user, "Model assignments");
     const profileSelect = await screen.findByRole("combobox", {
       name: /prompt enhancement model profile/i,
     });
@@ -179,7 +182,7 @@ describe("SettingsPage", () => {
   it("chooses who writes commit messages, or that nobody does", async () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
-    await openSettingsTab(user, "Commit messages");
+    await openSettingsTab(user, "Model assignments");
     const select = await screen.findByRole("combobox", { name: "Commit messages model profile" });
     expect(select).toHaveTextContent("Current model");
     await selectRadixOption(user, select, "Analysis (OpenAI Main)");
@@ -191,7 +194,7 @@ describe("SettingsPage", () => {
   it("chooses where new sessions work", async () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
-    await openSettingsTab(user, "New sessions");
+    await openSettingsTab(user, "Preferences");
     expect(await screen.findByRole("radio", { name: "Project folder" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Git worktree" }));
     await waitFor(() => expect(setNewSessions).toHaveBeenCalledWith(true, "rev-1"));
@@ -200,14 +203,72 @@ describe("SettingsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Disk is full.");
   });
 
+  it("downloads the local title model only after confirmation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ generate_titles: true, title_mode: "local" }));
+    const status = { total_bytes: 1100000000, downloaded_bytes: 0, error: null };
+    vi.mocked(fetchTitleModelStatus).mockResolvedValue({ ...status, state: "missing" });
+    vi.mocked(downloadTitleModel).mockResolvedValue({ ...status, state: "downloading" });
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Model assignments");
+    const button = await screen.findByRole("button", { name: /Download model/ });
+    await user.click(button);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("1100 MB");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(downloadTitleModel).not.toHaveBeenCalled();
+    await user.click(button);
+    await user.click(screen.getByRole("button", { name: "Download" }));
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    expect(downloadTitleModel).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the on-device download when title generation is first enabled", async () => {
+    vi.mocked(fetchTitleModelStatus).mockResolvedValue({ state: "missing", downloaded_bytes: 0, total_bytes: 1100000000, error: null });
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Model assignments");
+    const toggle = await screen.findByRole("switch", { name: "Title generation" });
+    expect(toggle).not.toBeChecked();
+    expect(screen.queryByRole("combobox", { name: "Title generation model profile" })).toBeNull();
+    expect(fetchTitleModelStatus).not.toHaveBeenCalled();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ generate_titles: true }));
+    await user.click(toggle);
+    expect(await screen.findByRole("button", { name: /Download model/ })).toBeEnabled();
+    expect(setTitleGeneration).toHaveBeenCalledWith({ generate_titles: true, title_mode: "local", title_profile_id: null }, "rev-1");
+    expect(downloadTitleModel).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected title profile when switched off", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ generate_titles: true, title_mode: "model", title_profile_id: "analysis" }));
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Model assignments");
+    await user.click(await screen.findByRole("switch", { name: "Title generation" }));
+    await waitFor(() => expect(setTitleGeneration).toHaveBeenCalledWith({ generate_titles: false, title_mode: "model", title_profile_id: "analysis" }, "rev-1"));
+  });
+
+  it("chooses a title profile without downloading a model", async () => {
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ generate_titles: true, title_mode: "local" }));
+    const user = userEvent.setup();
+    vi.mocked(fetchTitleModelStatus).mockResolvedValue({ state: "ready", downloaded_bytes: 1, total_bytes: 1, error: null });
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Model assignments");
+    const model = await screen.findByRole("combobox", { name: "Title generation model profile" });
+    expect(model).toHaveTextContent("On-device model");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Installed. Generates titles locally.");
+    await selectRadixOption(user, model, "Analysis (OpenAI Main)");
+    await waitFor(() => expect(setTitleGeneration).toHaveBeenCalledWith({ generate_titles: true, title_mode: "model", title_profile_id: "analysis" }, "rev-1"));
+    expect(downloadTitleModel).not.toHaveBeenCalled();
+  });
+
   it("sets up suggestions for the next message", async () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
-    await openSettingsTab(user, "Prompt suggestions");
-    const toggle = await screen.findByRole("switch", { name: "Suggest the next message" });
-    const model = screen.getByRole("combobox", { name: "Model profile" });
+    await openSettingsTab(user, "Model assignments");
+    const toggle = await screen.findByRole("switch", { name: "Prompt suggestions" });
+    const model = screen.getByRole("combobox", { name: "Prompt suggestions model profile" });
     expect(toggle).toBeChecked();
-    expect(model).toHaveTextContent("Model of the session");
+    expect(model).toHaveTextContent("Current model");
     await selectRadixOption(user, model, "Analysis (OpenAI Main)");
     await waitFor(() => expect(setNextPromptSuggestions).toHaveBeenCalledWith(true, "analysis", "rev-1"));
     vi.mocked(setNextPromptSuggestions).mockRejectedValueOnce(new Error("Disk is full."));
@@ -222,11 +283,9 @@ describe("SettingsPage", () => {
       makeConfigBootstrap({ suggest_next_prompt: false, next_prompt_profile_id: "analysis" }),
     );
     renderWithProviders(<SettingsPage />);
-    await openSettingsTab(user, "Prompt suggestions");
-    const model = await screen.findByRole("combobox", { name: "Model profile" });
-    expect(model).toBeDisabled();
-    expect(model).toHaveTextContent("Analysis (OpenAI Main)");
-    await user.click(screen.getByRole("switch", { name: "Suggest the next message" }));
+    await openSettingsTab(user, "Model assignments");
+    expect(screen.queryByRole("combobox", { name: "Prompt suggestions model profile" })).toBeNull();
+    await user.click(screen.getByRole("switch", { name: "Prompt suggestions" }));
     await waitFor(() => expect(setNextPromptSuggestions).toHaveBeenCalledWith(true, "analysis", "rev-1"));
   });
 
@@ -237,7 +296,7 @@ describe("SettingsPage", () => {
     );
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Prompt enhancement");
+    await openSettingsTab(user, "Model assignments");
     const profileSelect = await screen.findByRole("combobox", {
       name: /prompt enhancement model profile/i,
     });
@@ -319,9 +378,9 @@ describe("SettingsPage", () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry download" }));
 
-    expect(
-      await screen.findByText(/The speech model is installed/),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(
+      "Installed. Transcribes locally. Audio never reaches a provider.",
+    ));
     expect(startLocalSttDownload).toHaveBeenCalledTimes(1);
   });
 
@@ -437,9 +496,9 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Providers");
-    await user.click(await screen.findByRole("button", { name: "Add Provider" }));
+    await user.click(await screen.findByRole("button", { name: "Add provider" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Add Provider" });
+    const dialog = await screen.findByRole("dialog", { name: "Add provider" });
     await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
 
     const listbox = await screen.findByRole("listbox");
@@ -489,9 +548,9 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
+    await openSettingsTab(user, "Model profiles");
 
-    expect(await screen.findByRole("button", { name: "Add Profile" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Add profile" })).toBeDisabled();
     expect(screen.getAllByText(/Add an LLM provider/i).length).toBeGreaterThan(0);
   });
 
@@ -510,10 +569,10 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Add Profile" });
+    const dialog = await screen.findByRole("dialog", { name: "Add profile" });
     const providerSelect = within(dialog).getByRole("combobox", {
       name: "Provider",
     });
@@ -535,7 +594,7 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
+    await openSettingsTab(user, "Model profiles");
 
     const badges = await screen.findAllByText("Tools: shell, read_media, sub_agent");
     const badge = badges[0].closest('[data-slot="badge"]');
@@ -555,7 +614,7 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
+    await openSettingsTab(user, "Model profiles");
 
     expect((await screen.findAllByText("Tools: read_media, shell")).length).toBeGreaterThan(0);
   });
@@ -806,10 +865,10 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Providers");
-    await user.click(await screen.findByRole("button", { name: "Add Provider" }));
+    await user.click(await screen.findByRole("button", { name: "Add provider" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Add Provider" });
-    expect(dialog.querySelector('[data-slot="dialog-title"]')).toHaveTextContent("Add Provider");
+    const dialog = screen.getByRole("dialog", { name: "Add provider" });
+    expect(dialog.querySelector('[data-slot="dialog-title"]')).toHaveTextContent("Add provider");
     expect(dialog.querySelector("[data-form-dialog-body]")).not.toBeNull();
     expect(document.querySelector('input[name="provider-name"]')).toHaveAttribute(
       "data-settings-input",
@@ -831,7 +890,7 @@ describe("SettingsPage", () => {
       "data-variant",
       "outline",
     );
-    expect(screen.getByRole("button", { name: "Add Provider" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Add provider" })).toHaveAttribute(
       "data-variant",
       "default",
     );
@@ -843,7 +902,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Providers");
-    await user.click(await screen.findByRole("button", { name: "Add Provider" }));
+    await user.click(await screen.findByRole("button", { name: "Add provider" }));
 
     const menu = await openProviderKindMenu(user);
     expect(within(menu).getByText("OpenAI API")).toBeInTheDocument();
@@ -873,11 +932,11 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Providers");
-    await user.click(await screen.findByRole("button", { name: "Add Provider" }));
+    await user.click(await screen.findByRole("button", { name: "Add provider" }));
     await selectProviderKind(user, "Azure");
 
     expect(
-      within(screen.getByRole("dialog", { name: "Add Provider" })).getByRole(
+      within(screen.getByRole("dialog", { name: "Add provider" })).getByRole(
         "combobox",
         { name: "Kind" },
       ),
@@ -893,7 +952,7 @@ describe("SettingsPage", () => {
       ),
       "https://example-resource.openai.azure.com/openai/v1/responses",
     );
-    await user.click(screen.getByRole("button", { name: "Add Provider" }));
+    await user.click(screen.getByRole("button", { name: "Add provider" }));
 
     await waitFor(() =>
       expect(createProvider).toHaveBeenCalledWith(
@@ -955,7 +1014,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Providers");
-    await user.click(await screen.findByRole("button", { name: "Add Provider" }));
+    await user.click(await screen.findByRole("button", { name: "Add provider" }));
     await selectProviderKind(user, "Google Cloud Vertex AI");
 
     expect(screen.getByDisplayValue("GOOGLE_API_KEY")).toBeInTheDocument();
@@ -965,7 +1024,7 @@ describe("SettingsPage", () => {
     await user.type(screen.getByPlaceholderText("e.g. My OpenAI"), "GCP Main");
     await user.type(screen.getByPlaceholderText("my-gcp-project"), "saved-project");
     await user.type(screen.getByPlaceholderText("global"), "us-east5");
-    await user.click(screen.getByRole("button", { name: "Add Provider" }));
+    await user.click(screen.getByRole("button", { name: "Add provider" }));
 
     await waitFor(() =>
       expect(createProvider).toHaveBeenCalledWith(
@@ -991,7 +1050,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Providers");
-    await user.click(await screen.findByRole("button", { name: "Add Provider" }));
+    await user.click(await screen.findByRole("button", { name: "Add provider" }));
     await selectProviderKind(user, "ChatGPT Subscription");
     await user.type(screen.getByPlaceholderText("e.g. My OpenAI"), "ChatGPT Starter");
 
@@ -1030,7 +1089,7 @@ describe("SettingsPage", () => {
       config_revision: "rev-2",
     });
 
-    await user.click(screen.getByRole("button", { name: "Add Provider" }));
+    await user.click(screen.getByRole("button", { name: "Add provider" }));
 
     await waitFor(() =>
       expect(createProvider).toHaveBeenCalledWith(

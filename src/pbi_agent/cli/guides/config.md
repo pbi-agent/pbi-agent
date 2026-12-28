@@ -1,6 +1,6 @@
 # pbi-agent config
 
-Manage the saved user-level configuration: maintenance retention, desktop
+Manage the saved user-level configuration: user profile, maintenance retention, desktop
 control limits, providers, and model profiles.
 
 ## Purpose
@@ -8,7 +8,7 @@ control limits, providers, and model profiles.
 file, `~/.pbi-agent/config.json` (override the location with the
 `PBI_AGENT_INTERNAL_CONFIG_PATH` environment variable). The web UI Settings page
 served by `pbi-agent web` writes the same file (providers, model profiles, the
-default profile, maintenance). `run` and starting `web` only read it. The config
+default profile, user profile, maintenance). `run` and starting `web` only read it. The config
 is per user, not per workspace: the current working directory does not matter.
 
 Typical setup order: create a provider (how to connect), create a model profile
@@ -21,10 +21,11 @@ pbi-agent config <scope> <action> [OPTIONS ...]
 ```
 
 ## Subcommands
+- `pbi-agent config user-profile`: edit Settings > Profile across all workspaces, with long fields from a file or stdin. Guide: `pbi-agent config user-profile --doc`.
 - `pbi-agent config maintenance`: show or set daily maintenance data retention. Guide: `pbi-agent config maintenance --doc`.
 - `pbi-agent config computer`: show or set limits for the `computer` tool. Guide: `pbi-agent config computer --doc`.
 - `pbi-agent config providers`: manage saved provider connection and auth settings. Guide: `pbi-agent config providers --doc`.
-- `pbi-agent config profiles`: manage saved model profiles and the default profile. Guide: `pbi-agent config profiles --doc`.
+- `pbi-agent config model-profiles`: manage saved model profiles and the default profile. Guide: `pbi-agent config model-profiles --doc`.
 
 A scope is required: `pbi-agent config` with no scope prints a usage error
 (`the following arguments are required: <scope>`) and exits 2. Each scope also
@@ -37,20 +38,20 @@ No options besides `-h/--help` and `--doc`.
 ```bash
 # Create a provider, a profile on it, and make the profile the default
 pbi-agent config providers create --name "OpenAI Main" --kind openai --api-key-env OPENAI_API_KEY
-pbi-agent config profiles create --name analysis --provider-id openai-main --model gpt-5.4
-pbi-agent config profiles select analysis
+pbi-agent config model-profiles create --name analysis --provider-id openai-main --model gpt-5.4
+pbi-agent config model-profiles select analysis
 # Inspect what is saved
 pbi-agent config providers list
-pbi-agent config profiles list
+pbi-agent config model-profiles list
 pbi-agent config maintenance show
 ```
 
 ## Workflows
 1. First-time setup: `pbi-agent config providers create ...`, then
-   `pbi-agent config profiles create --provider-id ...` (the first profile
+   `pbi-agent config model-profiles create --provider-id ...` (the first profile
    becomes the default automatically), then `pbi-agent run -p "..."`.
-2. Switch defaults: `pbi-agent config profiles list` to find IDs, then
-   `pbi-agent config profiles select ID`. For a single run, use the global
+2. Switch defaults: `pbi-agent config model-profiles list` to find IDs, then
+   `pbi-agent config model-profiles select ID`. For a single run, use the global
    option instead: `pbi-agent --profile-id ID run -p "..."`.
 3. Tighten disk usage: `pbi-agent config maintenance set --retention-days 7`,
    then confirm with `pbi-agent config maintenance show`.

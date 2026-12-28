@@ -405,7 +405,7 @@ class UserProfileConfig:
             value = value.strip()
             if len(value) > max_length:
                 raise cfg.ConfigError(
-                    f"{label} must be {max_length:,} characters or fewer."
+                    f"{label} must be {max_length:,} characters or fewer (got {len(value):,})."
                 )
             setattr(self, field_name, value)
 
@@ -431,6 +431,10 @@ class WebConfig:
     write_commit_messages: bool = True
     # What a new chat starts with. Each chat can choose otherwise.
     new_sessions_in_worktree: bool = False
+    # Never send the first message to a provider for titles by default.
+    generate_titles: bool = False
+    title_mode: Literal["local", "model"] = "local"
+    title_profile_id: str | None = None
     # Suggest the next message when a turn ends.
     suggest_next_prompt: bool = True
     next_prompt_profile_id: str | None = None

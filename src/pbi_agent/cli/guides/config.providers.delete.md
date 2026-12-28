@@ -27,15 +27,15 @@ pbi-agent config providers auth-logout chatgpt && pbi-agent config providers del
 ```
 
 ## Workflows
-1. Retire a provider: `pbi-agent config profiles list` to find profiles whose
-   `Provider` column is the ID, `pbi-agent config profiles delete PROFILE` (or
+1. Retire a provider: `pbi-agent config model-profiles list` to find profiles whose
+   `Provider` column is the ID, `pbi-agent config model-profiles delete PROFILE` (or
    `profiles update PROFILE --provider-id OTHER`) for each, then
    `pbi-agent config providers delete ID`.
 2. Clean up an account provider: `auth-logout ID` to remove the stored
    session, then `delete ID`.
 
 ## Related commands
-- `pbi-agent config profiles list`: shows which profiles still reference it.
+- `pbi-agent config model-profiles list`: shows which profiles still reference it.
 - `pbi-agent config providers auth-logout`: removes the stored account session.
 - `pbi-agent config providers list`: confirm the provider is gone.
 

@@ -39,6 +39,7 @@ class _Model:
     def __init__(self, respond: Callable[[dict[str, Any]], Any]) -> None:
         self._respond = respond
         self.turns: list[dict[str, Any]] = []
+        self.titles: list[dict[str, Any]] = []
         self.suggestions: list[dict[str, Any]] = []
         self.suggestion = "Run the tests."
         self.fail_turns = False
@@ -50,7 +51,10 @@ class _Model:
         del timeout
         assert isinstance(request.data, bytes)
         body = json.loads(request.data)
-        if body["messages"][-1]["content"] == _QUESTION:
+        if "short chat title" in body["messages"][0]["content"]:
+            self.titles.append(body)
+            answer = '"Login fix."'
+        elif body["messages"][-1]["content"] == _QUESTION:
             answer = self.suggestion
             self.suggestions.append(body)
             assert self.release.wait(10)
@@ -263,20 +267,7 @@ def test_background_results_are_not_sent(client: TestClient, model: _Model) -> N
 def test_a_chosen_model_writes_the_suggestion(
     client: TestClient, model: _Model
 ) -> None:
-    create_provider_config(
-        ProviderConfig(
-            id="small",
-            name="Small",
-            kind="generic",
-            api_key="key",
-            generic_api_url="http://127.0.0.1:9/v1/chat/completions",
-        )
-    )
-    create_model_profile_config(
-        ModelProfileConfig(
-            id="small", name="Small", provider_id="small", model="small-model"
-        )
-    )
+    _create_small_profile()
     unknown = _configure(client, enabled=True, profile_id="nope")
     assert unknown.status_code == 404
     saved = _configure(client, enabled=True, profile_id="small").json()
@@ -419,3 +410,82 @@ def test_turning_suggestions_off(client: TestClient, model: _Model) -> None:
     _until(lambda: live.next_prompt_job.started)
     _finish_suggestions(model, 0)
     assert live.snapshot.next_prompt is None
+
+
+def _create_small_profile() -> None:
+    create_provider_config(
+        ProviderConfig(
+            id="small",
+            name="Small",
+            kind="generic",
+            api_key="key",
+            generic_api_url="http://127.0.0.1:9/v1/chat/completions",
+        )
+    )
+    create_model_profile_config(
+        ModelProfileConfig(
+            id="small", name="Small", provider_id="small", model="small-model"
+        )
+    )
+
+
+@pytest.mark.parametrize("profile_id", [None, "small"])
+def test_title_uses_selected_model(
+    client: TestClient, model: _Model, profile_id: str | None
+) -> None:
+    _create_small_profile()
+    config = client.get("/api/config/bootstrap").json()
+    assert config["generate_titles"] is False
+    assert config["title_mode"] == "local"
+    headers = {"If-Match": config["config_revision"]}
+    url = "/api/config/titles"
+    assert (
+        client.put(
+            url,
+            json={
+                "generate_titles": True,
+                "title_mode": "model",
+                "title_profile_id": "missing",
+            },
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    saved = client.put(
+        url,
+        json={
+            "generate_titles": True,
+            "title_mode": "model",
+            "title_profile_id": profile_id,
+        },
+        headers=headers,
+    )
+    assert saved.status_code == 200
+    assert load_internal_config().web.title_profile_id == profile_id
+    session_id = _start(client)
+    _send(client, session_id, "Please fix login")
+    _idle(client, model, 1)
+
+    def titled() -> bool:
+        with SessionStore() as store:
+            record = store.get_session(session_id)
+            return record is not None and record.title == "Login fix"
+
+    _until(titled)
+    disabled = client.put(
+        url,
+        json={
+            "generate_titles": False,
+            "title_mode": "model",
+            "title_profile_id": profile_id,
+        },
+        headers={"If-Match": saved.json()["config_revision"]},
+    )
+    assert disabled.status_code == 200
+    assert not load_internal_config().web.generate_titles
+    assert load_internal_config().web.title_profile_id == profile_id
+    assert model.titles[0]["model"] == ("small-model" if profile_id else "test-model")
+    assert model.titles[0]["messages"][-1]["content"] == "Please fix login"
+    if profile_id:
+        delete_model_profile_config(profile_id)
+        assert not load_internal_config().web.generate_titles

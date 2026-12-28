@@ -20,22 +20,22 @@
     "failed": "Failed to load settings: {{message}}",
     "sections": "Settings sections",
     "choose": "Choose section: {{section}}",
-    "filter": "Filter sections",
+    "filter": "Search settings",
     "empty": "No matching sections",
     "groups": {
       "general": "General",
       "models": "Models",
       "project": "Project",
-      "desktop": "Desktop",
-      "data": "Data"
+      "system": "System"
     },
     "tabs": {
       "profile": "Profile",
       "new-sessions": "New sessions",
       "providers": "Providers",
-      "model-profiles": "Model Profiles",
+      "model-profiles": "Model profiles",
       "speech": "Speech-to-text",
       "prompt-enhancement": "Prompt enhancement",
+      "titles": "Title generation",
       "prompt-suggestions": "Prompt suggestions",
       "commit-messages": "Commit messages",
       "commands": "Commands",
@@ -47,10 +47,13 @@
       "appearance": "Appearance",
       "notifications": "Notifications",
       "computer": "Computer use",
-      "maintenance": "Maintenance"
+      "maintenance": "Data retention",
+      "preferences": "Preferences",
+      "assignments": "Model assignments",
+      "extensions": "Extensions"
     },
     "language": "Language",
-    "languageHint": "System follows your browser’s language preferences.",
+    "languageHint": "System uses browser language preferences.",
     "theme": "Theme",
     "themeOption": "{{name}} theme",
     "system": "System",

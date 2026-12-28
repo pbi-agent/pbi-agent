@@ -311,7 +311,7 @@ export function CommandsSettingsSection({
     <SettingsSection>
       <SettingsPanel
         title={msg("settings.projectCommands")}
-        description={msg("settings.installedSlashCommandsFromAgentsCommands")}
+        path={msg("settings.installedSlashCommandsFromAgentsCommands")}
         actions={commands.length > 0 && addButton}
       >
         {commands.length === 0 ? (

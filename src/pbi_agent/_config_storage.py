@@ -262,6 +262,8 @@ def web_config_from_payload(payload: object) -> WebConfig:
     ):
         return cfg.WebConfig()
     commit_message_profile_id = payload.get("commit_message_profile_id")
+    title_profile_id = payload.get("title_profile_id")
+    title_mode = payload.get("title_mode")
     next_prompt_profile_id = payload.get("next_prompt_profile_id")
     return cfg.WebConfig(
         active_profile_id=active_profile_id,
@@ -272,6 +274,11 @@ def web_config_from_payload(payload: object) -> WebConfig:
         else None,
         write_commit_messages=payload.get("write_commit_messages") is not False,
         new_sessions_in_worktree=payload.get("new_sessions_in_worktree") is True,
+        generate_titles=payload.get("generate_titles") is True,
+        title_mode="model" if title_mode == "model" else "local",
+        title_profile_id=title_profile_id
+        if isinstance(title_profile_id, str)
+        else None,
         suggest_next_prompt=payload.get("suggest_next_prompt") is not False,
         next_prompt_profile_id=next_prompt_profile_id
         if isinstance(next_prompt_profile_id, str)
@@ -369,16 +376,7 @@ def internal_config_payload(config: InternalConfig) -> dict[str, Any]:
         "providers": [cfg.asdict(provider) for provider in config.providers],
         "model_profiles": [cfg.asdict(profile) for profile in config.model_profiles],
         "user_profile": cfg.asdict(config.user_profile),
-        "web": {
-            "active_profile_id": config.web.active_profile_id,
-            "stt_provider_id": config.web.stt_provider_id,
-            "prompt_enhancement_profile_id": config.web.prompt_enhancement_profile_id,
-            "commit_message_profile_id": config.web.commit_message_profile_id,
-            "write_commit_messages": config.web.write_commit_messages,
-            "new_sessions_in_worktree": config.web.new_sessions_in_worktree,
-            "suggest_next_prompt": config.web.suggest_next_prompt,
-            "next_prompt_profile_id": config.web.next_prompt_profile_id,
-        },
+        "web": cfg.asdict(config.web),
         "maintenance": {"retention_days": config.maintenance.retention_days},
         "computer": {
             "full_screen": config.computer.full_screen,

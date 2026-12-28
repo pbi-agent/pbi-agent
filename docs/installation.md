@@ -73,13 +73,13 @@ uv run pbi-agent config providers create \
   --kind chatgpt \
   --auth-mode chatgpt_account
 
-uv run pbi-agent config profiles create \
+uv run pbi-agent config model-profiles create \
   --name chatgpt \
   --provider-id openai-chatgpt \
   --model gpt-5.4
 
 uv run pbi-agent config providers auth-login openai-chatgpt
-uv run pbi-agent config profiles select chatgpt
+uv run pbi-agent config model-profiles select chatgpt
 uv run pbi-agent
 ```
 
@@ -96,13 +96,13 @@ uv run pbi-agent config providers create \
   --kind github_copilot \
   --auth-mode copilot_account
 
-uv run pbi-agent config profiles create \
+uv run pbi-agent config model-profiles create \
   --name copilot \
   --provider-id github-copilot \
   --model gpt-5.4
 
 uv run pbi-agent config providers auth-login github-copilot --method device
-uv run pbi-agent config profiles select copilot
+uv run pbi-agent config model-profiles select copilot
 uv run pbi-agent
 ```
 

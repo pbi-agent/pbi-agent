@@ -306,7 +306,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                     cli.main(
                         [
                             "config",
-                            "profiles",
+                            "model-profiles",
                             "create",
                             "--name",
                             "Analysis",
@@ -319,7 +319,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                     0,
                 )
                 self.assertEqual(
-                    cli.main(["config", "profiles", "select", "analysis"]), 0
+                    cli.main(["config", "model-profiles", "select", "analysis"]), 0
                 )
                 before = config_path.read_text(encoding="utf-8")
 

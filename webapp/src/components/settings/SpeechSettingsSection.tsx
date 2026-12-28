@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsNote, SettingsPanel, SettingsSection } from "./settings-layout";
 
 function providerKindLabel(providerKind: string, options: ConfigOptions): string {
   return options.provider_metadata[providerKind]?.label ?? providerKind;
@@ -64,13 +64,7 @@ function LocalSttStatusNotice({
   const { t: msg } = useTranslation("ui");
   if (!status) return null;
   if (status.state === "ready") {
-    return (
-      <Alert>
-        <AlertDescription>
-          {msg("settings.theSpeechModelIsInstalledAudioIs")}
-        </AlertDescription>
-      </Alert>
-    );
+    return <SettingsNote>{msg("settings.theSpeechModelIsInstalledAudioIs")}</SettingsNote>;
   }
   if (status.state === "downloading") {
     const percent = localSttDownloadPercent(status);

@@ -314,7 +314,7 @@ export function SkillsSettingsSection({ skills }: { skills: SkillView[] }) {
     <SettingsSection>
       <SettingsPanel
         title={msg("settings.projectSkills")}
-        description={msg("settings.installedAgentSkillsFromAgentsSkills")}
+        path={msg("settings.installedAgentSkillsFromAgentsSkills")}
         actions={
           <>
             {skills.length > 0 ? (

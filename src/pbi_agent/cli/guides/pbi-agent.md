@@ -13,7 +13,7 @@ There are two ways to run the agent:
 
 Everything else manages the workspace (`init`, `skills`, `commands`, `agents`, `kits`, `hooks`, `kanban`, `schedules`, `channels`), saved user-level configuration (`config`), past sessions (`sessions`), the Docker sandbox (`sandbox`) and the installation itself (`upgrade`).
 
-User-level data lives in `~/.pbi-agent/`: `config.json` (saved providers, profiles, maintenance, desktop control limits), `sessions.db` (sessions, Kanban, scheduled tasks, channel and skill state) and account auth sessions. Nothing internal is written to the workspace.
+User-level data lives in `~/.pbi-agent/`: `config.json` (saved providers, model profiles, user profile, maintenance, desktop control limits), `sessions.db` (sessions, Kanban, scheduled tasks, channel and skill state) and account auth sessions. Nothing internal is written to the workspace.
 
 ## Usage
 ```text
@@ -65,14 +65,14 @@ Diagnostics:
 Settings are resolved only by the commands that need a provider (`run` and `web`; `sandbox` forwards global options into its container), after argument parsing. `--help` and `--doc` never resolve settings.
 
 For `run`, resolution works in two phases:
-1. Pick a base profile: `--profile-id`, then `PBI_AGENT_PROFILE_ID`, then the saved default profile (`pbi-agent config profiles select`). An unknown profile ID, or a profile whose provider is missing, is an error (exit 2). With no profile at all, built-in defaults are the base.
+1. Pick a base profile: `--profile-id`, then `PBI_AGENT_PROFILE_ID`, then the saved default profile (`pbi-agent config model-profiles select`). An unknown profile ID, or a profile whose provider is missing, is an error (exit 2). With no profile at all, built-in defaults are the base.
 2. Resolve each field separately, first match wins: CLI flag, then its `PBI_AGENT_*` env var, then the selected profile and its saved provider (provider fields only apply when the resolved provider kind matches), then the built-in default.
 
 API keys (for providers in `api_key` auth mode) follow: `--api-key`, then `PBI_AGENT_API_KEY`, then the provider-specific env var (`OPENAI_API_KEY`, `AZURE_API_KEY`, `XAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `GENERIC_API_KEY`), then the saved provider's `api_key_env` variable, then its saved `api_key`. Account-based auth modes use the stored auth session instead (`pbi-agent config providers auth-login`).
 
 Settings resolution calls `load_dotenv()` (python-dotenv) first, so a `.env` file can supply these environment variables; variables already set in the environment win.
 
-`web` does not use runtime flags: it uses the saved default profile (selected in the web Settings or with `pbi-agent config profiles select`). If none is selected, the server still starts and the UI asks you to configure one. Saved configuration is written only by `pbi-agent config ...` commands and by the web UI Settings page (providers, model profiles, default profile, maintenance); `run` and starting `web` only read it, so the file can change while a web server is running.
+`web` does not use runtime flags: it uses the saved default profile (selected in the web Settings or with `pbi-agent config model-profiles select`). If none is selected, the server still starts and the UI asks you to configure one. Saved configuration is written only by `pbi-agent config ...` commands and by the web UI Settings page (providers, model profiles, default profile, user profile, maintenance); `run` and starting `web` only read it, so the file can change while a web server is running.
 
 ## Commands
 Agent runtime:
@@ -110,7 +110,9 @@ Workspace data:
     - `pbi-agent channels telegram show`, `pbi-agent channels telegram configure`, `pbi-agent channels telegram restart`.
 
 Saved configuration (`~/.pbi-agent/config.json`):
-- `pbi-agent config`: manage saved maintenance, desktop control limits, providers and model profiles.
+- `pbi-agent config`: manage the user profile, maintenance, desktop control limits, providers and model profiles.
+  - `pbi-agent config user-profile`: Settings > Profile across all workspaces (with long fields from a file or stdin).
+    - `pbi-agent config user-profile show`, `pbi-agent config user-profile set`, `pbi-agent config user-profile reset`.
   - `pbi-agent config maintenance`: retention settings.
     - `pbi-agent config maintenance show`, `pbi-agent config maintenance set`.
   - `pbi-agent config computer`: limits for the `computer` tool.
@@ -118,8 +120,8 @@ Saved configuration (`~/.pbi-agent/config.json`):
   - `pbi-agent config providers`: saved provider connections.
     - `pbi-agent config providers list`, `pbi-agent config providers create`, `pbi-agent config providers update`, `pbi-agent config providers delete`.
     - `pbi-agent config providers auth-status`, `pbi-agent config providers auth-login`, `pbi-agent config providers auth-import`, `pbi-agent config providers auth-refresh`, `pbi-agent config providers auth-logout`, `pbi-agent config providers usage-limits`.
-  - `pbi-agent config profiles`: saved model profiles.
-    - `pbi-agent config profiles list`, `pbi-agent config profiles create`, `pbi-agent config profiles update`, `pbi-agent config profiles delete`, `pbi-agent config profiles select`.
+  - `pbi-agent config model-profiles`: saved model profiles.
+    - `pbi-agent config model-profiles list`, `pbi-agent config model-profiles create`, `pbi-agent config model-profiles update`, `pbi-agent config model-profiles delete`, `pbi-agent config model-profiles select`.
 
 Installation:
 - `pbi-agent upgrade`: upgrade pbi-agent from PyPI. `pbi-agent update` is an alias.

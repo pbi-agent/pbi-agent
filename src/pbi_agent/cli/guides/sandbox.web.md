@@ -35,7 +35,7 @@ pbi-agent --verbose sandbox web --dev
 ## Workflows
 1. Foreground session: `pbi-agent sandbox web`, work in the browser, then Ctrl+C in the terminal to stop and remove the container.
 2. Background session: `pbi-agent sandbox -d web`, note the printed container ID, later `docker stop <container-id>`.
-3. Set the model first: the sandboxed UI uses the saved web profile from the shared `~/.pbi-agent`, so run `pbi-agent config profiles select <profile-id>` on the host (or pick it in Settings), then `pbi-agent sandbox web`.
+3. Set the model first: the sandboxed UI uses the saved web profile from the shared `~/.pbi-agent`, so run `pbi-agent config model-profiles select <profile-id>` on the host (or pick it in Settings), then `pbi-agent sandbox web`.
 
 ## Related commands
 - `pbi-agent sandbox`: parent command; image, env file, mounts and detach options.

@@ -161,6 +161,9 @@ vi.mock("../../api", async (importOriginal) => {
     setActiveModelProfile: vi.fn(),
     setCommitMessages: vi.fn(),
     setNewSessions: vi.fn(),
+    setTitleGeneration: vi.fn(),
+    fetchTitleModelStatus: vi.fn(),
+    downloadTitleModel: vi.fn(),
     setNextPromptSuggestions: vi.fn(),
     setPromptEnhancementProfile: vi.fn(),
     setSttProvider: vi.fn(),
@@ -199,12 +202,14 @@ export async function openSettingsTab(
   user: ReturnType<typeof userEvent.setup>,
   tabName: string,
 ) {
-  const label = await screen.findByText(tabName, {
+  const extension = ["Commands", "Skills", "Agents", "Kits"].includes(tabName);
+  const label = await screen.findByText(extension ? "Extensions" : tabName, {
     selector: "[data-settings-nav-label]",
   });
   const button = label.closest("button");
   expect(button).not.toBeNull();
   await user.click(button!);
+  if (extension) await user.click(await screen.findByRole("tab", { name: tabName }));
 }
 
 export async function openProviderActionMenu(

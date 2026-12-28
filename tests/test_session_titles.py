@@ -113,7 +113,7 @@ def test_download_rejects_checksum_mismatch(tmp_path: Path) -> None:
     assert not destination.with_name("file.bin.part").exists()
 
 
-def test_ensure_assets_downloads_runtime_and_model(
+def test_start_download_downloads_runtime_and_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv(session_titles.ENABLED_ENV, "1")
@@ -137,8 +137,12 @@ def test_ensure_assets_downloads_runtime_and_model(
     assert not session_titles.is_ready()
 
     with patch("urllib.request.urlopen", urlopen):
-        session_titles.ensure_assets()
+        session_titles.start_download()
+        for thread in threading.enumerate():
+            if thread.name == "pbi-agent-web-title-assets":
+                thread.join(timeout=5)
 
+    assert session_titles.status().state == "ready"
     assert session_titles.is_ready()
     assert session_titles.model_path().read_bytes() == model
     assert sorted(p.name for p in session_titles.assets_root().iterdir()) == [
@@ -147,14 +151,14 @@ def test_ensure_assets_downloads_runtime_and_model(
     ]
 
 
-def test_ensure_assets_does_nothing_when_disabled() -> None:
+def test_start_download_does_nothing_when_disabled() -> None:
     with patch("urllib.request.urlopen", side_effect=AssertionError("no network")):
-        session_titles.ensure_assets()
+        session_titles.start_download()
 
     assert not session_titles.assets_root().exists()
 
 
-def test_ensure_assets_skips_while_another_process_downloads(
+def test_start_download_skips_while_another_process_downloads(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv(session_titles.ENABLED_ENV, "1")
@@ -162,7 +166,7 @@ def test_ensure_assets_skips_while_another_process_downloads(
     (session_titles.assets_root() / "download.lock").touch()
 
     with patch("urllib.request.urlopen", side_effect=AssertionError("no network")):
-        session_titles.ensure_assets()
+        session_titles.start_download()
 
     assert not session_titles.is_ready()
 
@@ -196,6 +200,13 @@ def test_generate_title_returns_none_on_failure() -> None:
 
 def test_generate_title_returns_none_when_not_ready() -> None:
     assert session_titles.generate_title("hello") is None
+
+
+@pytest.fixture
+def local_titles() -> None:
+    from pbi_agent._config_updates import update_title_config
+
+    update_title_config(enabled=True, mode="local", profile_id=None)
 
 
 def _submit_first_message(
@@ -245,7 +256,7 @@ def _submit_first_message(
     return record.title
 
 
-@pytest.mark.usefixtures("ready_assets")
+@pytest.mark.usefixtures("ready_assets", "local_titles")
 @pytest.mark.parametrize(
     "text", ["please fix the login bug", "/refine-task design a branch indicator"]
 )
@@ -260,7 +271,7 @@ def test_first_message_title_is_replaced_by_generated_title(
     assert title == "Generated title"
 
 
-@pytest.mark.usefixtures("ready_assets")
+@pytest.mark.usefixtures("ready_assets", "local_titles")
 def test_generated_title_does_not_overwrite_manual_rename(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -286,6 +297,7 @@ def test_replace_session_title_only_replaces_expected_title(tmp_path: Path) -> N
     assert record.title == "Generated title"
 
 
+@pytest.mark.usefixtures("local_titles")
 def test_first_message_title_stays_truncated_without_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -293,14 +305,14 @@ def test_first_message_title_stays_truncated_without_model(
     assert title == "please fix the login bug"
 
 
-@pytest.mark.usefixtures("ready_assets")
+@pytest.mark.usefixtures("ready_assets", "local_titles")
 def test_slash_command_title_is_not_sent_to_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert _submit_first_message(tmp_path, monkeypatch, "/compact") == "/compact"
 
 
-def test_web_app_startup_fetches_title_assets_in_background(
+def test_title_download_requires_explicit_request(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from fastapi.testclient import TestClient
@@ -309,9 +321,23 @@ def test_web_app_startup_fetches_title_assets_in_background(
     from pbi_agent.web.serve import create_app
 
     monkeypatch.chdir(tmp_path)
-    called = threading.Event()
-    monkeypatch.setattr(session_titles, "ensure_assets", called.set)
+    monkeypatch.setenv(session_titles.ENABLED_ENV, "1")
+    monkeypatch.setattr(session_titles, "runtime_asset", lambda: _asset(b"runtime"))
 
     app = create_app(Settings(api_key="test-key", provider="openai", model="gpt-5.4"))
-    with TestClient(app):
-        assert called.wait(timeout=5)
+    with (
+        patch.object(session_titles, "start_download") as start,
+        TestClient(app) as client,
+    ):
+        assert client.get("/api/config/titles/local").json()["state"] == "missing"
+        start.assert_not_called()
+        assert client.post("/api/config/titles/local/download").status_code == 200
+        start.assert_called_once_with()
+
+
+@pytest.mark.usefixtures("ready_assets")
+def test_first_message_is_default_even_with_installed_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = "Fix the bug " * 10
+    assert _submit_first_message(tmp_path, monkeypatch, text) == text[:80]

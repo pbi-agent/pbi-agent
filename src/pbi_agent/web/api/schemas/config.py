@@ -369,6 +369,19 @@ class CommitMessageConfigResponse(BaseModel):
     config_revision: str
 
 
+class TitleConfigRequest(BaseModel):
+    generate_titles: bool
+    title_mode: Literal["local", "model"]
+    title_profile_id: str | None = None
+
+
+class TitleConfigResponse(BaseModel):
+    generate_titles: bool
+    title_mode: Literal["local", "model"]
+    title_profile_id: str | None
+    config_revision: str
+
+
 class NextPromptConfigRequest(BaseModel):
     suggest_next_prompt: bool
     next_prompt_profile_id: str | None = None
@@ -636,6 +649,9 @@ class ConfigBootstrapResponse(BaseModel):
     active_profile_id: str | None
     stt_provider_id: str | None
     prompt_enhancement_profile_id: str | None
+    generate_titles: bool
+    title_mode: Literal["local", "model"]
+    title_profile_id: str | None
     commit_message_profile_id: str | None
     write_commit_messages: bool
     new_sessions_in_worktree: bool

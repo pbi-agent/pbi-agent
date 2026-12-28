@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Response
 
-from pbi_agent import computer
+from pbi_agent import computer, session_titles
 from pbi_agent.agents.project_installer import ProjectAgentInstallError
 from pbi_agent.commands.project_installer import ProjectCommandInstallError
 from pbi_agent.computer.session import ComputerUnavailable, desktop_status
 from pbi_agent.kits.installer import KitPreviewChangedError, list_kits
+from pbi_agent.local_assets import DownloadStatus
 from pbi_agent.skills.project_installer import ProjectSkillInstallError
 from pbi_agent.storage.memory import MemoryChange, MemoryState
 from pbi_agent.web.api.deps import (
@@ -71,6 +72,8 @@ from pbi_agent.web.api.schemas.config import (
     SkillViewModel,
     SttProviderRequest,
     SttProviderResponse,
+    TitleConfigRequest,
+    TitleConfigResponse,
     UserProfileConfigModel,
     UserProfileConfigResponse,
 )
@@ -490,6 +493,35 @@ def set_commit_messages(
     except Exception as exc:
         raise config_http_error(exc) from exc
     return model_from_payload(CommitMessageConfigResponse, payload)
+
+
+@router.put("/titles", response_model=TitleConfigResponse)
+def set_title(
+    request: TitleConfigRequest,
+    manager: SessionManagerDep,
+    expected_revision: ConfigRevisionHeader,
+) -> TitleConfigResponse:
+    try:
+        payload = manager.set_title(
+            enabled=request.generate_titles,
+            mode=request.title_mode,
+            profile_id=request.title_profile_id,
+            expected_revision=expected_revision,
+        )
+    except Exception as exc:
+        raise config_http_error(exc) from exc
+    return model_from_payload(TitleConfigResponse, payload)
+
+
+@router.get("/titles/local")
+def local_title_status() -> DownloadStatus:
+    return session_titles.status()
+
+
+@router.post("/titles/local/download")
+def download_local_titles() -> DownloadStatus:
+    session_titles.start_download()
+    return session_titles.status()
 
 
 @router.put("/next-prompt", response_model=NextPromptConfigResponse)

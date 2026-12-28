@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import sys
 import tempfile
@@ -10,7 +11,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from pbi_agent import cli
+from pbi_agent import cli, config
 from pbi_agent.auth.store import build_auth_session
 
 
@@ -72,7 +73,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                     cli.main(
                         [
                             "config",
-                            "profiles",
+                            "model-profiles",
                             "create",
                             "--name",
                             "Analysis",
@@ -88,6 +89,358 @@ class DefaultWebCommandTests(unittest.TestCase):
 
         self.assertEqual(rc, 2)
         self.assertIn("still references it", stderr.getvalue())
+
+    def test_user_profile_updates_and_reset(self) -> None:
+        command = ["config", "user-profile"]
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.dict(
+                os.environ,
+                {"PBI_AGENT_INTERNAL_CONFIG_PATH": str(Path(tmpdir) / "config.json")},
+            ),
+        ):
+            self.assertEqual(
+                cli.main(
+                    [
+                        "config",
+                        "providers",
+                        "create",
+                        "--name",
+                        "Main",
+                        "--kind",
+                        "openai",
+                        "--api-key",
+                        "saved-key",
+                    ]
+                ),
+                0,
+            )
+            self.assertEqual(
+                cli.main(
+                    [
+                        "config",
+                        "model-profiles",
+                        "create",
+                        "--name",
+                        "Analysis",
+                        "--provider-id",
+                        "main",
+                    ]
+                ),
+                0,
+            )
+            original = config.load_internal_config()
+            self.assertEqual(
+                cli.main(
+                    [
+                        *command,
+                        "set",
+                        "--name",
+                        " Alex ",
+                        "--role",
+                        "Engineer",
+                        "--about",
+                        "Builds tools",
+                        "--instructions",
+                        "Ask first",
+                    ]
+                ),
+                0,
+            )
+            with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                self.assertEqual(
+                    cli.main([*command, "set", "--preferred-name", " Alex "]), 0
+                )
+                self.assertEqual(stdout.getvalue(), "User profile unchanged.\n")
+            with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                self.assertEqual(
+                    cli.main(
+                        [*command, "set", "--preferences", "Be brief", "--role", ""]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    stdout.getvalue(),
+                    "Updated user profile: preferences.\nCleared user profile: role.\n"
+                    "Verify with: pbi-agent config user-profile show\n",
+                )
+            with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                self.assertEqual(cli.main([*command, "show"]), 0)
+            self.assertEqual(
+                stdout.getvalue().splitlines(),
+                [
+                    "Preferred name (--name): Alex",
+                    "Role (--role): (not set)",
+                    "About (--about): Builds tools",
+                    "Preferences (--preferences): Be brief",
+                    "Global instructions (--instructions): Ask first",
+                    "",
+                    "Edit with: pbi-agent config user-profile set --help",
+                ],
+            )
+            self.assertEqual(cli.main([*command, "reset", "--yes"]), 0)
+            self.assertEqual(config.load_internal_config(), original)
+
+    def test_user_profile_discovery(self) -> None:
+        command = ["config", "user-profile"]
+        with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+            self.assertEqual(cli.main(command), 0)
+        for action in ("show", "set", "reset"):
+            self.assertIn(action, stdout.getvalue())
+        with (
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            self.assertRaises(SystemExit) as result,
+        ):
+            cli.main([*command, "set", "--help"])
+        self.assertEqual(result.exception.code, 0)
+        help_text = " ".join(stdout.getvalue().split())
+        for phrase in (
+            "trimmed",
+            "How to reply: style and format",
+            "How to act: rules across workspaces",
+            "Neither automatically overrides the other",
+            'pbi-agent config user-profile set --preferences "Keep answers brief."',
+            'pbi-agent config user-profile set --instructions "Ask before committing."',
+            "I build developer tools",
+            "12,000 characters",
+            "--instructions-file",
+        ):
+            self.assertIn(phrase, help_text)
+
+    def test_profile_instruction_sources(self) -> None:
+        command = ["config", "user-profile"]
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.dict(
+                os.environ,
+                {"PBI_AGENT_INTERNAL_CONFIG_PATH": str(Path(tmpdir) / "config.json")},
+            ),
+        ):
+            rules = Path(tmpdir) / "rules.txt"
+            rules.write_text("  Café\nRole: test\n", encoding="utf-8")
+            args = [*command, "set", "--instructions-file"]
+            self.assertEqual(cli.main([*args, str(rules)]), 0)
+            with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                self.assertEqual(cli.main([*command, "show"]), 0)
+            self.assertIn(
+                "Global instructions (--instructions):\n  Café\n  Role: test\n",
+                stdout.getvalue(),
+            )
+            original = config.load_internal_config()
+            with self.assertRaises(SystemExit) as conflict:
+                cli.main([*args, "-", "--instructions", "other"])
+            self.assertEqual(conflict.exception.code, 2)
+            rules.write_bytes(b"\xff")
+            for path in (rules, Path(tmpdir) / "missing"):
+                self.assertEqual(cli.main([*args, str(path), "--role", "changed"]), 2)
+                self.assertEqual(config.load_internal_config(), original)
+            for value in ("Ask first", ""):
+                with patch("sys.stdin", io.StringIO(value)):
+                    self.assertEqual(cli.main([*args, "-"]), 0)
+                self.assertEqual(
+                    config.load_internal_config().user_profile.instructions, value
+                )
+
+    def test_user_profile_flag_suggestion(self) -> None:
+        with (
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+            self.assertRaises(SystemExit) as error,
+        ):
+            cli.main(["config", "user-profile", "set", "--global-instructions=private"])
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn("usage: pbi-agent config user-profile set", stderr.getvalue())
+        self.assertIn("Did you mean --instructions?", stderr.getvalue())
+        self.assertNotIn("private", stderr.getvalue())
+
+    def test_user_profile_argument_hints(self) -> None:
+        for options, hint in (
+            (["name", "private"], "Did you mean --name NAME?"),
+            (["--name", "Ada", "private"], "Quote values that contain spaces."),
+            (["private"], "Each value needs an option, e.g. --name NAME."),
+            (["preferred_name", "private"], "Did you mean --preferred-name NAME?"),
+            (["--email", "private"], "Available options: --name, --role, --about,"),
+            (["--name", "private", "--name", "private"], "can only be used once"),
+            (["--name", "", "--preferred-name", "private"], "can only be used once"),
+            (["--preferences", "--brief"], '--preferences="--value"'),
+            (["--pref", "private"], "Did you mean --preferences?"),
+        ):
+            with (
+                self.subTest(options=options),
+                patch("sys.stderr", new_callable=io.StringIO) as stderr,
+                self.assertRaises(SystemExit) as error,
+            ):
+                cli.main(["config", "user-profile", "set", *options])
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn(hint, stderr.getvalue())
+            self.assertNotIn("private", stderr.getvalue())
+
+    def test_config_choice_suggestions(self) -> None:
+        for args, hint in (
+            (["user", "show"], "Did you mean user-profile?"),
+            (["profile", "show"], "Did you mean user-profile or model-profiles?"),
+            (["profiles", "list"], "Did you mean model-profiles?"),
+            (["provider", "list"], "Did you mean providers?"),
+            (["user-profile", "get"], "Did you mean show?"),
+            (["user-profile", "update"], "Did you mean set?"),
+            (["model-profiles", "get"], "Did you mean list?"),
+            (["zzz"], "computer, providers, model-profiles)."),
+        ):
+            with (
+                self.subTest(args=args),
+                patch("sys.stderr", new_callable=io.StringIO) as stderr,
+                self.assertRaises(SystemExit) as error,
+            ):
+                cli.main(["config", *args])
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn(hint, stderr.getvalue())
+
+    def test_user_profile_files_and_json(self) -> None:
+        command = ["config", "user-profile"]
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.dict(
+                os.environ,
+                {"PBI_AGENT_INTERNAL_CONFIG_PATH": str(Path(tmpdir) / "config.json")},
+            ),
+        ):
+            about = Path(tmpdir) / "about.txt"
+            about.write_text("Café\nowner\n", encoding="utf-8")
+            with patch("sys.stdin", io.StringIO("Be brief\n")):
+                self.assertEqual(
+                    cli.main(
+                        [
+                            *command,
+                            "set",
+                            "--about-file",
+                            str(about),
+                            "--preferences-file",
+                            "-",
+                            "--role=--lead",
+                        ]
+                    ),
+                    0,
+                )
+            with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                self.assertEqual(cli.main([*command, "show", "--json"]), 0)
+            self.assertEqual(
+                json.loads(stdout.getvalue()),
+                {
+                    "preferred_name": "",
+                    "role": "--lead",
+                    "about": "Café\nowner",
+                    "preferences": "Be brief",
+                    "instructions": "",
+                },
+            )
+            about.write_bytes(b"\xff")
+            for options, message in (
+                (["--about-file", str(about)], "not valid UTF-8"),
+                (["--about-file", str(Path(tmpdir) / "missing")], "file not found"),
+                (["--about-file", "-", "--instructions-file", "-"], "Only one field"),
+            ):
+                with (
+                    self.subTest(options=options),
+                    patch("sys.stderr", new_callable=io.StringIO) as stderr,
+                ):
+                    self.assertEqual(cli.main([*command, "set", *options]), 2)
+                self.assertIn(message, stderr.getvalue())
+                self.assertNotIn("Errno", stderr.getvalue())
+                self.assertNotIn("codec", stderr.getvalue())
+
+    def test_user_profile_stream_encodings(self) -> None:
+        command = ["config", "user-profile"]
+        update = [*command, "set", "--about-file", "-"]
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.dict(
+                os.environ,
+                {"PBI_AGENT_INTERNAL_CONFIG_PATH": str(Path(tmpdir) / "config.json")},
+            ),
+        ):
+            text = "Café 東京"
+            with patch(
+                "sys.stdin",
+                io.TextIOWrapper(io.BytesIO(text.encode()), encoding="latin-1"),
+            ):
+                self.assertEqual(cli.main(update), 0)
+            with (
+                patch(
+                    "sys.stdin",
+                    io.TextIOWrapper(io.BytesIO(b"\xff"), encoding="latin-1"),
+                ),
+                patch("sys.stderr", new_callable=io.StringIO) as stderr,
+            ):
+                self.assertEqual(cli.main(update), 2)
+                self.assertIn("not valid UTF-8", stderr.getvalue())
+            output = io.BytesIO()
+            with patch(
+                "sys.stdout",
+                io.TextIOWrapper(output, encoding="ascii", write_through=True),
+            ):
+                self.assertEqual(cli.main([*command, "show", "--json"]), 0)
+                self.assertEqual(json.loads(output.getvalue())["about"], text)
+
+    def test_user_profile_reset_requires_confirmation(self) -> None:
+        command = ["config", "user-profile"]
+
+        class Terminal(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.dict(
+                os.environ,
+                {"PBI_AGENT_INTERNAL_CONFIG_PATH": str(Path(tmpdir) / "config.json")},
+            ),
+        ):
+            self.assertEqual(cli.main([*command, "set", "--name", "Alex"]), 0)
+            for stdin, code, name in (
+                (io.StringIO("y\n"), 2, "Alex"),
+                (Terminal("\n"), 0, "Alex"),
+                (Terminal(""), 0, "Alex"),
+                (Terminal("y\n"), 0, ""),
+                (io.StringIO(""), 0, ""),
+            ):
+                with patch("sys.stdin", stdin):
+                    self.assertEqual(cli.main([*command, "reset"]), code)
+                self.assertEqual(
+                    config.load_internal_config().user_profile.preferred_name, name
+                )
+
+    def test_user_profile_invalid_set_preserves_profile(self) -> None:
+        command = ["config", "user-profile", "set"]
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.dict(
+                os.environ,
+                {"PBI_AGENT_INTERNAL_CONFIG_PATH": str(Path(tmpdir) / "config.json")},
+            ),
+        ):
+            self.assertEqual(cli.main([*command, "--name", "Alex"]), 0)
+            for options, message in (
+                ([], "Pass at least one field"),
+                (
+                    [
+                        "--name",
+                        "x" * (config.USER_PROFILE_PREFERRED_NAME_MAX_LENGTH + 1),
+                    ],
+                    "must be 200 characters or fewer (got 201).",
+                ),
+                (["--name", "Ada\nLee"], "Preferred name must be a single line."),
+                (["--role", "Lead\nDev"], "Role must be a single line."),
+            ):
+                with (
+                    self.subTest(options=options),
+                    patch("sys.stderr", new_callable=io.StringIO) as stderr,
+                ):
+                    self.assertEqual(cli.main([*command, *options]), 2)
+                    self.assertIn("Error:", stderr.getvalue())
+                    self.assertIn(message, stderr.getvalue())
+                    self.assertEqual(
+                        config.load_internal_config().user_profile.preferred_name,
+                        "Alex",
+                    )
 
     def test_main_config_maintenance_show_and_set(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

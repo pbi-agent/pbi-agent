@@ -180,7 +180,7 @@ class DefaultWebCommandTests(unittest.TestCase):
         args = parser.parse_args(
             [
                 "config",
-                "profiles",
+                "model-profiles",
                 "create",
                 "--name",
                 "GPT-5.6 Pro",
@@ -200,7 +200,7 @@ class DefaultWebCommandTests(unittest.TestCase):
         args = parser.parse_args(
             [
                 "config",
-                "profiles",
+                "model-profiles",
                 "update",
                 "gpt-5.6-pro",
                 "--clear-reasoning-mode",
@@ -217,7 +217,7 @@ class DefaultWebCommandTests(unittest.TestCase):
             parser.parse_args(
                 [
                     "config",
-                    "profiles",
+                    "model-profiles",
                     "update",
                     "gpt-5.6-pro",
                     "--reasoning-mode",

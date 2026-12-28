@@ -78,11 +78,8 @@ export function useComposerSubmission(
     setCursorIndex(0);
     closeCompletions();
     setFollowUpChoicesOpen(false);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-    }
   }, [clearPendingImages, closeCompletions, resetHistoryBrowsing, setAttachmentMessage, setCursorIndex,
-    setInput, setPasteSnippets, setReplySnippets, textareaRef]);
+    setInput, setPasteSnippets, setReplySnippets]);
 
   const submitValue = useCallback(
     async (textValue: string) => {

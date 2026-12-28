@@ -40,7 +40,7 @@ pbi-agent schedules show "Dependency check"
 ## Related commands
 - `pbi-agent web`: runs the tasks and shows their history.
 - `pbi-agent run`: run a prompt once.
-- `pbi-agent config profiles list`: list the model profiles.
+- `pbi-agent config model-profiles list`: list the model profiles.
 
 ## Pitfalls
 - Tasks run while `pbi-agent web` is open. For anything that must run in any case, call `pbi-agent schedules run` from the scheduler of the operating system.

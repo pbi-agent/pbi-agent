@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
+import textwrap
+from dataclasses import asdict
+from pathlib import Path
 
 from pbi_agent import computer
 from pbi_agent.auth.cli_flow import (
@@ -31,6 +36,7 @@ from pbi_agent.config import (
     ConfigError,
     ModelProfileConfig,
     ProviderConfig,
+    UserProfileConfig,
     create_model_profile_config,
     create_provider_config,
     delete_model_profile_config,
@@ -38,6 +44,7 @@ from pbi_agent.config import (
     list_model_profile_configs,
     list_provider_configs,
     load_internal_config,
+    load_internal_config_snapshot,
     parse_csv_setting,
     select_active_model_profile,
     slugify,
@@ -45,6 +52,7 @@ from pbi_agent.config import (
     update_maintenance_config,
     update_model_profile_config,
     update_provider_config,
+    update_user_profile_config,
 )
 
 from .web import _open_browser_url
@@ -53,13 +61,134 @@ from .web import _open_browser_url
 def _handle_config_command(args: argparse.Namespace) -> int:  # pyright: ignore[reportUnusedFunction] - imported by CLI entrypoint
     if args.config_scope == "providers":
         return _handle_config_providers_command(args)
-    if args.config_scope == "profiles":
+    if args.config_scope == "model-profiles":
         return _handle_config_profiles_command(args)
+    if args.config_scope == "user-profile":
+        return _handle_config_user_profile_command(args)
     if args.config_scope == "maintenance":
         return _handle_config_maintenance_command(args)
     if args.config_scope == "computer":
         return _handle_config_computer_command(args)
     raise ConfigError(f"Unknown config scope '{args.config_scope}'.")
+
+
+_PROFILE_FILE_FIELDS = ("about", "preferences", "instructions")
+_PROFILE_LABELS = {
+    "preferred_name": "Preferred name",
+    "role": "Role",
+    "about": "About",
+    "preferences": "Preferences",
+    "instructions": "Global instructions",
+}
+
+
+def _read_profile_text(field: str, source: str) -> str:
+    name = "standard input" if source == "-" else source
+    try:
+        if source == "-":
+            stream = getattr(sys.stdin, "buffer", sys.stdin)
+            data = stream.read()
+            return data.decode("utf-8") if isinstance(data, bytes) else data
+        return Path(source).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        reason = "file not found"
+    except IsADirectoryError:
+        reason = "path is a directory, not a file"
+    except PermissionError:
+        reason = "permission denied"
+    except UnicodeError:
+        reason = "not valid UTF-8 text"
+    except OSError as exc:
+        reason = exc.strerror or "read failed"
+    raise ConfigError(f"Cannot read {field}: {reason}: {name}")
+
+
+def _confirm_profile_reset() -> bool:
+    if sys.stdin is None or not sys.stdin.isatty():
+        raise ConfigError(
+            "Reset clears all user profile fields and cannot be undone. Pass --yes to confirm."
+        )
+    try:
+        answer = input(
+            "Clear all user profile fields across all workspaces? This cannot be undone. [y/N] "
+        )
+    except EOFError:
+        print()
+        return False
+    return answer.strip().lower() in {"y", "yes"}
+
+
+def _handle_config_user_profile_command(args: argparse.Namespace) -> int:
+    if args.config_action is None:
+        args.profile_help()
+        return 0
+    config, revision = load_internal_config_snapshot()
+    profile = asdict(config.user_profile)
+    if args.config_action == "show":
+        if args.json:
+            print(json.dumps(profile, indent=2))
+            return 0
+        for field, value in profile.items():
+            flag = "name" if field == "preferred_name" else field
+            label = f"{_PROFILE_LABELS[field]} (--{flag})"
+            if "\n" in value or "\r" in value:
+                print(f"{label}:")
+                print(textwrap.indent(value, "  "))
+            else:
+                print(f"{label}: {value or '(not set)'}")
+        print("\nEdit with: pbi-agent config user-profile set --help")
+        return 0
+    if args.config_action == "reset":
+        if config.user_profile == UserProfileConfig():
+            print("User profile is already empty.")
+            return 0
+        if not args.yes and not _confirm_profile_reset():
+            print("Reset cancelled. User profile unchanged.")
+            return 0
+        profile = asdict(UserProfileConfig())
+    elif args.config_action == "set":
+        changes = {
+            key: value for key in profile if (value := getattr(args, key)) is not None
+        }
+        files = {
+            field: source
+            for field in _PROFILE_FILE_FIELDS
+            if (source := getattr(args, f"{field}_file")) is not None
+        }
+        if list(files.values()).count("-") > 1:
+            raise ConfigError("Only one field can be read from standard input (-).")
+        for field, source in files.items():
+            changes[field] = _read_profile_text(field, source)
+        if not changes:
+            raise ConfigError(
+                "Pass at least one field: --name, --role, --about, --preferences or --instructions. "
+                "The last three also accept a file, e.g. --about-file PATH."
+            )
+        for field in ("preferred_name", "role"):
+            if len(changes.get(field, "").strip().splitlines()) > 1:
+                raise ConfigError(f"{_PROFILE_LABELS[field]} must be a single line.")
+        profile.update(changes)
+    else:
+        raise ConfigError(f"Unknown user profile action '{args.config_action}'.")
+    saved, _ = update_user_profile_config(**profile, expected_revision=revision)
+    if args.config_action == "reset":
+        print("Reset user profile.")
+    else:
+        updated: list[str] = []
+        cleared: list[str] = []
+        for field, value in asdict(saved).items():
+            if value != getattr(config.user_profile, field):
+                name = "name" if field == "preferred_name" else field
+                (updated if value else cleared).append(name)
+        if updated:
+            print(f"Updated user profile: {', '.join(updated)}.")
+        if cleared:
+            print(f"Cleared user profile: {', '.join(cleared)}.")
+        if not updated and not cleared:
+            print("User profile unchanged.")
+            return 0
+    print("Verify with: pbi-agent config user-profile show")
+    return 0
 
 
 def _handle_config_maintenance_command(args: argparse.Namespace) -> int:

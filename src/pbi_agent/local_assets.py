@@ -19,6 +19,7 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from pbi_agent import __version__
 
@@ -36,6 +37,61 @@ class Asset:
     url: str
     sha256: str
     size: int
+
+
+DownloadState = Literal["unsupported", "missing", "downloading", "ready", "failed"]
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadStatus:
+    state: DownloadState
+    downloaded_bytes: int
+    total_bytes: int
+    error: str | None
+
+
+def download_status(
+    *,
+    runtime: Asset | None,
+    model: Asset,
+    root: Path,
+    has_runtime: bool,
+    has_model: bool,
+    busy: bool,
+    error: str | None,
+) -> DownloadStatus:
+    if runtime is None:
+        return DownloadStatus("unsupported", 0, 0, None)
+    total = runtime.size + model.size
+    if has_runtime and has_model:
+        return DownloadStatus("ready", total, total, None)
+    downloaded = _progress(runtime, root, has_runtime) + _progress(
+        model, root, has_model
+    )
+    if busy or _lock_is_fresh(root / "download.lock"):
+        return DownloadStatus("downloading", downloaded, total, None)
+    if error is not None:
+        return DownloadStatus("failed", downloaded, total, error)
+    return DownloadStatus("missing", downloaded, total, None)
+
+
+def _progress(asset: Asset, root: Path, installed: bool) -> int:
+    if installed:
+        return asset.size
+    archive = root / asset.url.rsplit("/", 1)[-1]
+    for candidate in (archive, part_path(archive)):
+        try:
+            return min(candidate.stat().st_size, asset.size)
+        except OSError:
+            continue
+    return 0
+
+
+def _lock_is_fresh(lock_file: Path) -> bool:
+    try:
+        return time.time() - lock_file.stat().st_mtime < LOCK_STALE_SECS
+    except OSError:
+        return False
 
 
 def machine() -> str | None:

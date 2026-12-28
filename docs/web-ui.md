@@ -88,10 +88,10 @@ when you choose a session or another page, or with `Ctrl+B` (`Cmd+B` on macOS).
 
 ### Suggested next message
 
-When the assistant finishes, a line above the message box can suggest what you
-might send next. Click it to send it. Otherwise nothing happens: it makes way as
-soon as you type, and is gone with the next turn. There is no suggestion when no
-next step is clear.
+When the assistant finishes, a suggestion may appear as muted text inside the
+empty message box. Press **Tab** in the box or click **Tab** at the end of the
+suggestion to turn it into an editable draft. Neither action sends it. Edit and
+send as usual, or start typing your own message to hide the suggestion.
 
 A model writes the suggestion in a request of its own. It gets the messages of the
 chat, yours and the assistant's answers, without tool calls, files or images. The
@@ -180,7 +180,8 @@ commit. All changed files are included. Press `X` to leave out the file you are
 reading. New files that look like secrets (`.env`, keys) or are larger than 10 MB
 stay out until you add them. What you staged in a terminal stays staged.
 
-A model writes the message when you open it. It gets the changes, your messages
+The message starts with the chat title. Commit it as is, edit it, or choose
+**Write it for me** to generate a message. The model gets the changes, your messages
 since the last commit, and how the project writes its messages: lines about
 commits in `AGENTS.md` and `CONTRIBUTING.md`, the commit template, and the latest
 commit titles. Contents of files that look like secrets are not sent. Text you
@@ -189,8 +190,8 @@ profile, or turns this off.
 
 Git runs your hooks and signing as usual. When a hook refuses a commit, its
 output is shown, and **Ask the agent to fix it** puts it into the prompt box.
-After a `commit-msg` hook refused a written message, another one is written once,
-and you decide whether to use it.
+If a `commit-msg` hook rejects the message, you can request a rewrite using the
+hook’s feedback.
 
 `Z` or **Undo** takes back the last commit, or brings back discarded changes, as
 long as nothing was committed on top and the files were not changed since. The
@@ -338,20 +339,15 @@ code, so you can collect several comments and send them together.
 
 ### Session titles
 
-A new session is first titled with the start of its first message. When the
-local title model is available, that title is replaced a moment later by a
-one-line summary generated on your machine; nothing is sent to a provider for
-it, and a title you edit yourself is never overwritten.
+By default, new chats use the first 80 characters of the first message as the title.
+When you first turn on **Generate chat titles** in **Settings → Title generation**, the on-device model is selected. Choosing the session model or a saved profile instead sends the first message to the selected provider. Turning generation off keeps your model selection. A title you edit yourself is never overwritten.
 
-The first time `pbi-agent web` starts, it downloads the title model
-([oot-oneliner](https://huggingface.co/oot-ai/oot-oneliner-GGUF), about 1.1 GB,
-LFM license) and the official prebuilt
-[llama.cpp](https://github.com/ggml-org/llama.cpp) build for your platform
-(13-25 MB) in the background into `~/.pbi-agent/title-model`. Both are pinned
-to one version and verified against a SHA-256 checksum, and an interrupted
-download resumes on the next start. Until they are present, and on platforms
-without a prebuilt llama.cpp build, titles stay as the start of the first
-message. Set `PBI_AGENT_LOCAL_TITLES=0` to turn this off.
+For on-device titles, click **Download model** and confirm the size. This installs
+[oot-oneliner](https://huggingface.co/oot-ai/oot-oneliner-GGUF) (about 1.1 GB,
+LFM license) and [llama.cpp](https://github.com/ggml-org/llama.cpp) (13–25 MB)
+under `~/.pbi-agent/title-model`. Both are pinned and verified by SHA-256.
+Existing installations work without another download. Confirm again to resume an interrupted download. Until the model is ready, chats keep the first-message title.
+Set `PBI_AGENT_LOCAL_TITLES=0` to disable the local option.
 
 ### Tasks
 

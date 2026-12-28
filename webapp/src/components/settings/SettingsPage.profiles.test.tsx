@@ -145,8 +145,8 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
     await waitFor(() =>
       expect(fetchProviderModels).toHaveBeenCalledWith("openai-main"),
     );
@@ -170,11 +170,11 @@ describe("SettingsPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Add Profile" });
-    expect(dialog.querySelector('[data-slot="dialog-title"]')).toHaveTextContent("Add Profile");
+    const dialog = screen.getByRole("dialog", { name: "Add profile" });
+    expect(dialog.querySelector('[data-slot="dialog-title"]')).toHaveTextContent("Add profile");
     expect(dialog.querySelector("[data-form-dialog-body]")).not.toBeNull();
     expect(document.querySelector('input[name="profile-name"]')).toHaveAttribute(
       "data-settings-input",
@@ -186,7 +186,7 @@ describe("SettingsPage", () => {
       "data-variant",
       "outline",
     );
-    expect(screen.getByRole("button", { name: "Add Profile" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Add profile" })).toHaveAttribute(
       "data-variant",
       "default",
     );
@@ -196,31 +196,16 @@ describe("SettingsPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
 
     await waitFor(() =>
       expect(fetchProviderModels).toHaveBeenCalledWith("openai-main"),
     );
 
-    const dialog = screen.getByRole("dialog", { name: "Add Profile" });
+    const dialog = screen.getByRole("dialog", { name: "Add profile" });
     const modelSelect = within(dialog).getByRole("combobox", { name: "Model" });
-    const subAgentModelSelect = within(dialog).getByRole("combobox", {
-      name: "Sub-agent model",
-    });
-
-    let listbox = await openSelectListbox(user, modelSelect);
-    expect(
-      within(listbox).getByRole("option", { name: "GPT-5.4 (gpt-5.4)" }),
-    ).toBeInTheDocument();
-    expect(
-      within(listbox).getByRole("option", {
-        name: "GPT-5.4 mini (gpt-5.4-mini)",
-      }),
-    ).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-
-    listbox = await openSelectListbox(user, subAgentModelSelect);
+    const listbox = await openSelectListbox(user, modelSelect);
     expect(
       within(listbox).getByRole("option", { name: "GPT-5.4 (gpt-5.4)" }),
     ).toBeInTheDocument();
@@ -231,12 +216,12 @@ describe("SettingsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("uses model reasoning efforts, generic fallback, and custom values", async () => {
+  it("uses the reasoning efforts of the selected model", async () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
     await waitFor(() =>
       expect(fetchProviderModels).toHaveBeenCalledWith("openai-main"),
     );
@@ -267,42 +252,6 @@ describe("SettingsPage", () => {
       within(listbox).queryByRole("option", { name: "xhigh" }),
     ).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
-
-    await selectRadixOption(
-      user,
-      screen.getByRole("combobox", { name: "Model" }),
-      "GPT-5.4 (gpt-5.4)",
-    );
-    await selectRadixOption(
-      user,
-      screen.getByRole("combobox", { name: "Sub-agent model" }),
-      "GPT-5.4 mini (gpt-5.4-mini)",
-    );
-
-    listbox = await openSelectListbox(user, reasoningSelect);
-    expect(
-      within(listbox).getByRole("option", { name: "low" }),
-    ).toBeInTheDocument();
-    expect(
-      within(listbox).queryByRole("option", { name: "minimal" }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(listbox).queryByRole("option", { name: "xhigh" }),
-    ).not.toBeInTheDocument();
-    await user.keyboard("{Escape}");
-
-    const reasoningField = reasoningSelect.closest('[data-slot="field"]');
-    expect(reasoningField).not.toBeNull();
-    await user.click(
-      within(reasoningField as HTMLElement).getByRole("button", {
-        name: "Custom value",
-      }),
-    );
-    const customInput = within(reasoningField as HTMLElement).getByRole(
-      "textbox",
-    );
-    await user.type(customInput, "focused");
-    expect(customInput).toHaveValue("focused");
   });
 
   it("stores OpenAI reasoning mode for models that support it", async () => {
@@ -313,8 +262,8 @@ describe("SettingsPage", () => {
     });
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
     await waitFor(() =>
       expect(fetchProviderModels).toHaveBeenCalledWith("openai-main"),
     );
@@ -333,6 +282,7 @@ describe("SettingsPage", () => {
       "GPT-5.6 Sol (gpt-5.6-sol)",
     );
 
+    await user.click(screen.getByRole("button", { name: "Advanced" }));
     const modeSelect = screen.getByRole("combobox", {
       name: "Reasoning mode",
     });
@@ -345,7 +295,7 @@ describe("SettingsPage", () => {
     ).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await selectRadixOption(user, modeSelect, "pro");
-    await user.click(screen.getByRole("button", { name: "Add Profile" }));
+    await user.click(screen.getByRole("button", { name: "Add profile" }));
 
     await waitFor(() =>
       expect(createModelProfile).toHaveBeenCalledWith(
@@ -358,36 +308,36 @@ describe("SettingsPage", () => {
     );
   });
 
-  it("does not offer OpenAI reasoning modes for unknown custom models", async () => {
+  it("shows only the essential fields until Advanced is opened", async () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
-    await waitFor(() =>
-      expect(fetchProviderModels).toHaveBeenCalledWith("openai-main"),
-    );
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Add profile" }));
+    await dialog.findByRole("combobox", { name: "Model" });
 
-    const modelField = screen
-      .getByRole("combobox", { name: "Model" })
-      .closest('[data-slot="field"]');
-    expect(modelField).not.toBeNull();
-    await user.click(
-      within(modelField as HTMLElement).getByRole("button", {
-        name: "Custom value",
-      }),
-    );
-    await user.type(
-      within(modelField as HTMLElement).getByRole("textbox"),
-      "future-openai-model",
-    );
+    expect(dialog.getAllByRole("combobox").map((el) => el.getAttribute("aria-label")))
+      .toEqual(["Provider", "Model", "Reasoning effort"]);
+    expect(dialog.getAllByRole("textbox")).toHaveLength(1);
+    expect(dialog.queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(dialog.queryByRole("switch")).not.toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Custom value" })).not.toBeInTheDocument();
 
-    expect(
-      screen.queryByRole("combobox", { name: "Reasoning mode" }),
-    ).not.toBeInTheDocument();
+    const advanced = dialog.getByRole("button", { name: "Advanced" });
+    expect(advanced).toHaveAttribute("aria-expanded", "false");
+    await user.click(advanced);
+    await user.type(dialog.getByLabelText("Max tokens"), "4096");
+    expect(dialog.getByLabelText("shell")).toBeChecked();
+
+    // Values entered in Advanced survive collapsing it.
+    await user.click(advanced);
+    expect(dialog.queryByLabelText("Max tokens")).not.toBeInTheDocument();
+    await user.click(advanced);
+    expect(dialog.getByLabelText("Max tokens")).toHaveValue(4096);
   });
 
-  it("leaves the sub-agent model blank so the main profile model is used", async () => {
+  it("creates profiles without an ID or sub-agent model", async () => {
     const user = userEvent.setup();
     vi.mocked(createModelProfile).mockResolvedValue({
       model_profile: makeConfigBootstrap().model_profiles[0],
@@ -396,8 +346,8 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
     await waitFor(() =>
       expect(fetchProviderModels).toHaveBeenCalledWith("openai-main"),
     );
@@ -412,11 +362,7 @@ describe("SettingsPage", () => {
       screen.getByRole("combobox", { name: "Model" }),
       "GPT-5.4 (gpt-5.4)",
     );
-    expect(
-      await screen.findByRole("combobox", { name: "Sub-agent model" }),
-    ).toHaveTextContent("Profile main model");
-
-    await user.click(screen.getByRole("button", { name: "Add Profile" }));
+    await user.click(screen.getByRole("button", { name: "Add profile" }));
 
     await waitFor(() =>
       expect(createModelProfile).toHaveBeenCalledWith(
@@ -427,6 +373,7 @@ describe("SettingsPage", () => {
         "rev-1",
       ),
     );
+    expect(vi.mocked(createModelProfile).mock.calls[0][0]).not.toHaveProperty("id");
   });
 
   it("saves custom tool visibility for model profiles", async () => {
@@ -438,13 +385,14 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
 
     await user.type(
       document.querySelector<HTMLInputElement>('input[name="profile-name"]')!,
       "Read Web Shell",
     );
+    await user.click(screen.getByRole("button", { name: "Advanced" }));
     expect(
       screen.queryByLabelText("Show all built-in tool groups"),
     ).not.toBeInTheDocument();
@@ -463,7 +411,7 @@ describe("SettingsPage", () => {
     await user.click(screen.getByLabelText("browser_use"));
     await user.click(screen.getByLabelText("computer"));
     await user.click(screen.getByLabelText("sub_agent"));
-    await user.click(screen.getByRole("button", { name: "Add Profile" }));
+    await user.click(screen.getByRole("button", { name: "Add profile" }));
 
     await waitFor(() =>
       expect(createModelProfile).toHaveBeenCalledWith(
@@ -496,8 +444,8 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await user.click(await screen.findByRole("button", { name: "Add Profile" }));
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
 
     await screen.findByText("Missing authentication for provider 'openai'.");
     expect(document.querySelector('input[name="model"]')).not.toBeNull();
@@ -506,7 +454,7 @@ describe("SettingsPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps an existing unknown model editable when discovery does not return it", async () => {
+  it("keeps saved values that the form no longer edits or discovery does not return", async () => {
     const user = userEvent.setup();
     vi.mocked(fetchConfigBootstrap).mockResolvedValue(
       makeConfigBootstrap({
@@ -517,6 +465,7 @@ describe("SettingsPage", () => {
             name: "Legacy",
             model: "legacy-model",
             sub_agent_model: "legacy-sub-agent",
+            reasoning_effort: "legacy-effort",
           },
         ],
       }),
@@ -524,22 +473,64 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await screen.findByRole("button", { name: "Add Profile" });
+    await openSettingsTab(user, "Model profiles");
+    await screen.findByRole("button", { name: "Add profile" });
     await user.click(screen.getByRole("button", { name: "Edit Legacy" }));
 
     await waitFor(() =>
       expect(fetchProviderModels).toHaveBeenCalledWith("openai-main"),
     );
 
-    const modelInput = document.querySelector<HTMLInputElement>(
-      'input[name="model"]',
+    expect(await screen.findByRole("combobox", { name: "Model" }))
+      .toHaveTextContent("legacy-model (custom)");
+    expect(screen.getByRole("combobox", { name: "Reasoning effort" }))
+      .toHaveTextContent("legacy-effort (custom)");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(updateModelProfile).toHaveBeenCalledWith(
+        "legacy",
+        expect.objectContaining({
+          model: "legacy-model",
+          sub_agent_model: "legacy-sub-agent",
+          reasoning_effort: "legacy-effort",
+        }),
+        "rev-1",
+      ),
     );
-    const subAgentModelInput = document.querySelector<HTMLInputElement>(
-      'input[name="sub-agent-model"]',
+  });
+
+  it("clears a saved sub-agent model when the provider changes", async () => {
+    const user = userEvent.setup();
+    const base = makeConfigBootstrap();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue({
+      ...base,
+      providers: [
+        base.providers[0],
+        { ...base.providers[0], id: "openai-other", name: "OpenAI Other" },
+      ],
+      model_profiles: [
+        { ...base.model_profiles[0], id: "legacy", name: "Legacy", sub_agent_model: "legacy-sub-agent" },
+      ],
+    });
+    renderWithProviders(<SettingsPage />);
+
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: "Edit Legacy" }));
+    await selectRadixOption(
+      user,
+      screen.getByRole("combobox", { name: "Provider" }),
+      "OpenAI Other (OpenAI API)",
     );
-    expect(modelInput?.value).toBe("legacy-model");
-    expect(subAgentModelInput?.value).toBe("legacy-sub-agent");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(updateModelProfile).toHaveBeenCalledWith(
+        "legacy",
+        expect.objectContaining({ provider_id: "openai-other", sub_agent_model: null }),
+        "rev-1",
+      ),
+    );
   });
 
   it("preserves an existing reasoning mode when discovery is unavailable", async () => {
@@ -572,15 +563,15 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await screen.findByRole("button", { name: "Add Profile" });
+    await openSettingsTab(user, "Model profiles");
+    await screen.findByRole("button", { name: "Add profile" });
     await user.click(screen.getByRole("button", { name: /^Edit / }));
     await screen.findByText("Missing authentication for provider 'openai'.");
     await user.type(
       document.querySelector<HTMLInputElement>('input[name="profile-name"]')!,
       " Updated",
     );
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(updateModelProfile).toHaveBeenCalledWith(
@@ -603,11 +594,11 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Model Profiles");
-    await screen.findByRole("button", { name: "Add Profile" });
+    await openSettingsTab(user, "Model profiles");
+    await screen.findByRole("button", { name: "Add profile" });
     await selectRadixOption(
       user,
-      screen.getByRole("combobox", { name: /active default profile/i }),
+      screen.getByRole("combobox", { name: /default profile/i }),
       "QA",
     );
 
@@ -809,7 +800,7 @@ describe("SettingsPage", () => {
       renderWithProviders(<SettingsPage />);
       await openSettingsTab(user, scenario.tab);
       await user.click(
-        await screen.findByRole("button", { name: `Add ${scenario.kind}` }),
+        await screen.findByRole("button", { name: `Add ${scenario.kind.toLowerCase()}` }),
       );
       return screen.findByRole("dialog", {
         name: `Add Project ${scenario.kind}`,

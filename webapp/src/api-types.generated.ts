@@ -95,7 +95,7 @@ export type ComputerConfigResponse = { computer: ComputerConfigModel; config_rev
 
 export type ComputerStatusModel = { supported: boolean; missing_permissions?: string[]; host_app?: string };
 
-export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; commit_message_profile_id: string | null; write_commit_messages: boolean; new_sessions_in_worktree: boolean; suggest_next_prompt: boolean; next_prompt_profile_id: string | null; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
+export type ConfigBootstrapResponse = { providers: ProviderViewModel[]; model_profiles: ModelProfileViewModel[]; commands: CommandViewModel[]; skills: SkillViewModel[]; agents: AgentViewModel[]; user_profile: UserProfileConfigModel; active_profile_id: string | null; stt_provider_id: string | null; prompt_enhancement_profile_id: string | null; generate_titles: boolean; title_mode: "local" | "model"; title_profile_id: string | null; commit_message_profile_id: string | null; write_commit_messages: boolean; new_sessions_in_worktree: boolean; suggest_next_prompt: boolean; next_prompt_profile_id: string | null; maintenance: MaintenanceConfigModel; computer: ComputerConfigModel; config_revision: string; options: ConfigOptionsModel };
 
 export type ConfigOptionsModel = { provider_kinds: string[]; reasoning_efforts: string[]; openai_reasoning_modes: string[]; openai_service_tiers: string[]; provider_metadata: Record<string, ProviderKindMetadataModel> };
 
@@ -114,6 +114,8 @@ export type DashboardOverviewModel = { p50_ms: number | null; p90_ms: number | n
 export type DashboardStatsResponse = { calls: CallStatsModel[]; overview: DashboardOverviewModel; breakdown: ProviderBreakdownModel[]; daily: DailyBucketModel[] };
 
 export type DiffLineNumberModel = { old?: number | null; new?: number | null };
+
+export type DownloadStatus = { state: "unsupported" | "missing" | "downloading" | "ready" | "failed"; downloaded_bytes: number; total_bytes: number; error: string | null };
 
 export type EmptyPayloadModel = {  };
 
@@ -507,6 +509,10 @@ export type ThinkingUpdatedSseEventModel = { seq: number; created_at: string; ty
 
 export type ThinkingUpdatedSseEventPayloadModel = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; item_id: string; title: string; content: string; sub_agent_id?: string | null };
 
+export type TitleConfigRequest = { generate_titles: boolean; title_mode: "local" | "model"; title_profile_id?: string | null };
+
+export type TitleConfigResponse = { generate_titles: boolean; title_mode: "local" | "model"; title_profile_id: string | null; config_revision: string };
+
 export type TokenUsagePayloadModel = { input_tokens: number; cached_input_tokens: number; cache_write_tokens: number; cache_write_1h_tokens: number; output_tokens: number; reasoning_tokens: number; provider_total_tokens: number; sub_agent_input_tokens: number; sub_agent_output_tokens: number; sub_agent_reasoning_tokens: number; sub_agent_provider_total_tokens: number; sub_agent_cost_usd: number; context_tokens: number; total_tokens: number; estimated_cost_usd: number; main_agent_total_tokens: number; sub_agent_total_tokens: number; model: string; service_tier: string };
 
 export type ToolCallInterruptRequest = { sub_agent_id?: string | null };
@@ -645,6 +651,9 @@ export type ApiOperationResponses = {
   "POST /api/config/skills/install": SkillInstallResponse;
   "POST /api/config/skills/{skill_name}/enabled": SkillListResponse;
   "PUT /api/config/stt-provider": SttProviderResponse;
+  "PUT /api/config/titles": TitleConfigResponse;
+  "GET /api/config/titles/local": DownloadStatus;
+  "POST /api/config/titles/local/download": DownloadStatus;
   "GET /api/dashboard/run-filter-values": RunFilterValuesResponse;
   "GET /api/dashboard/stats": DashboardStatsResponse;
   "GET /api/events/sessions/{session_id}": unknown;
@@ -773,6 +782,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/skills/install": SkillInstallRequest;
   "POST /api/config/skills/{skill_name}/enabled": SkillEnabledRequest;
   "PUT /api/config/stt-provider": SttProviderRequest;
+  "PUT /api/config/titles": TitleConfigRequest;
   "POST /api/git/branches": GitCreateBranchRequest;
   "POST /api/git/bring-in": GitBringInRequest;
   "POST /api/git/commit": GitCommitRequest;

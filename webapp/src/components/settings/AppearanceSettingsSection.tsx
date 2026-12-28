@@ -5,7 +5,7 @@ import { CheckIcon, MonitorIcon, MoonStarIcon, PaletteIcon, SunIcon } from "luci
 import { getPasteSnippetLimit, setPasteSnippetLimit } from "../../lib/pasteSnippets";
 import { themeOptions, useTheme, type AppTheme } from "../ThemeProvider";
 import { FieldHint } from "../shared/FieldHint";
-import { SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsPanel } from "./settings-layout";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { Field, FieldGroup, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
@@ -24,7 +24,7 @@ export function AppearanceSettingsSection() {
   const [pasteSnippetLimit, setPasteSnippetLimitInput] = useState(() => String(getPasteSnippetLimit()));
 
   return (
-    <SettingsSection>
+    <>
       <SettingsPanel title={t("language")} description={t("languageHint")}>
         <ToggleGroup
           type="single"
@@ -105,6 +105,6 @@ export function AppearanceSettingsSection() {
           </Field>
         </FieldGroup>
       </SettingsPanel>
-    </SettingsSection>
+    </>
   );
 }

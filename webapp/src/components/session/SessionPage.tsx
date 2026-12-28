@@ -253,8 +253,8 @@ function SessionActions({ workspaceRoot, openFile, composerRef, canReply, quiet,
           {canReply ? (
             <ReplySelectionPopover
               ref={replyRef}
-              onAddReply={(quote, comment) => {
-                composerRef.current?.addReplySnippet(quote, comment);
+              onAddReply={(...args) => {
+                composerRef.current?.addReplySnippet(...args);
                 if (quiet) toast(msg("session.addedToYourMessage"), { description: msg("session.goBackToTheChatToSend") });
               }}
             />

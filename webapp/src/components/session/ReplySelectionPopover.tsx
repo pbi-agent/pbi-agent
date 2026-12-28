@@ -197,7 +197,7 @@ export function ReplySelectionPopover({
 }: {
   ref?: Ref<ReplyPopoverHandle>;
   containerRef?: RefObject<HTMLElement | null>;
-  onAddReply: (quote: string, comment: string) => void;
+  onAddReply: (quote: string, comment: string, range?: Range) => void;
 }): JSX.Element | null {
   const { t: msg } = useTranslation("ui");
   const [state, setState] = useState<PopoverState | null>(null);
@@ -282,7 +282,8 @@ export function ReplySelectionPopover({
   const addReply = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    onAddReply(state.quote, trimmed);
+    if (state.range && state.returnTo === undefined) onAddReply(state.quote, trimmed, state.range);
+    else onAddReply(state.quote, trimmed);
     window.getSelection()?.removeAllRanges();
     state.returnTo?.focus({ preventScroll: true });
     close();

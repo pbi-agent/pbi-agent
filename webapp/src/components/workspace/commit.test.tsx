@@ -105,10 +105,10 @@ describe("Committing", () => {
     await openBox();
     expect(field()).toHaveFocus();
     expect(commitFiles).not.toHaveBeenCalled();
-    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
-    expect(writeCommitMessage).toHaveBeenCalledExactlyOnceWith(FOLDER, { paths: ["a.ts", "b.ts"], session_id: "s1", feedback: "" });
+    expect(field()).toHaveValue("Export invoices");
+    expect(writeCommitMessage).not.toHaveBeenCalled();
     fireEvent.keyDown(field(), { key: "Enter", metaKey: true });
-    await waitFor(() => expect(commitFiles).toHaveBeenCalledExactlyOnceWith(FOLDER, { paths: ["a.ts", "b.ts"], message: "feat: export invoices" }));
+    await waitFor(() => expect(commitFiles).toHaveBeenCalledExactlyOnceWith(FOLDER, { paths: ["a.ts", "b.ts"], message: "Export invoices" }));
     expect(await screen.findByText("Committed 2 files")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Commit message" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Changes" })).toHaveFocus();
@@ -120,7 +120,9 @@ describe("Committing", () => {
     expect(field()).toHaveValue("Export invoices");
     press();
     expect(commitFiles).not.toHaveBeenCalled();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Write it for me" }));
     await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+    expect(writeCommitMessage).toHaveBeenCalledExactlyOnceWith(FOLDER, { paths: ["a.ts"], session_id: "s1", feedback: "" });
   });
 
   it("starts with the title of the chat and never replaces what the user typed", async () => {
@@ -129,6 +131,7 @@ describe("Committing", () => {
     show([change("a.ts")]);
     await openBox();
     expect(field()).toHaveValue("Export invoices");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Write it for me" }));
     expect(await screen.findByText("Writing a message")).toBeInTheDocument();
     fireEvent.change(field(), { target: { value: "Mine" } });
     await act(async () => {
@@ -143,7 +146,7 @@ describe("Committing", () => {
   it("asks no model when messages are turned off or the agent still works", async () => {
     const { unmount } = show([change("a.ts")], { history: { writes_messages: false } });
     await openBox();
-    expect(screen.queryByRole("button", { name: "Write another" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Write it for me" })).not.toBeInTheDocument();
     unmount();
     show([change("a.ts")], { agentActive: true });
     await openBox();
@@ -155,6 +158,7 @@ describe("Committing", () => {
     vi.mocked(writeCommitMessage).mockRejectedValue(new Error("offline"));
     show([change("a.ts")]);
     await openBox();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Write it for me" }));
     expect(await screen.findByText("No message could be written")).toHaveAttribute("title", "offline");
     expect(field()).toHaveValue("Export invoices");
   });
@@ -190,6 +194,7 @@ describe("Committing", () => {
       // Until a better name arrives, the message gives one.
       expect(await nameField()).toHaveValue("export-invoices");
       expect(field()).toHaveFocus();
+      await userEvent.setup().click(screen.getByRole("button", { name: "Write it for me" }));
       await waitFor(async () => expect(await nameField()).toHaveValue("feat/invoices"));
       await user.click(screen.getByRole("button", { name: "Commit and push" }));
       await waitFor(() => expect(commitFiles).toHaveBeenCalledWith(FOLDER, { paths: ["a.ts"], message: "feat: export invoices", branch: "feat/invoices" }));
@@ -203,6 +208,7 @@ describe("Committing", () => {
       await user.clear(await nameField());
       expect(screen.queryByRole("button", { name: "Commit and push" })).not.toBeInTheDocument();
       await user.type(await nameField(), "my page");
+      await userEvent.setup().click(screen.getByRole("button", { name: "Write it for me" }));
       await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
       expect(await nameField()).toHaveValue("my page");
       press();
@@ -240,21 +246,23 @@ describe("Committing", () => {
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "Commit message" })).not.toBeInTheDocument());
   });
 
-  it("writes another message once when a hook refuses the first", async () => {
+  it("uses hook feedback only when a rewrite is requested", async () => {
     show([change("a.ts")]);
     await openBox();
-    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+    expect(field()).toHaveValue("Export invoices");
     vi.mocked(commitFiles).mockResolvedValue({ error: { message: "The commit-msg hook refused the commit.", output: "ticket missing", hook: "commit-msg" } });
     vi.mocked(writeCommitMessage).mockResolvedValue({ text: "feat: export invoices, ABC-1" });
     press();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Here is another message.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("ticket missing");
+    expect(writeCommitMessage).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Write it for me" }));
     await waitFor(() => expect(field()).toHaveValue("feat: export invoices, ABC-1"));
-    expect(writeCommitMessage).toHaveBeenLastCalledWith(FOLDER, expect.objectContaining({ feedback: "feat: export invoices\n\nticket missing" }));
+    expect(writeCommitMessage).toHaveBeenLastCalledWith(FOLDER, expect.objectContaining({ feedback: "Export invoices\n\nticket missing" }));
     expect(commitFiles).toHaveBeenCalledTimes(1);
     press();
     await userEvent.setup().click(await screen.findByRole("button", { name: "Ask the agent to fix it" }));
     expect(onAskAgent).toHaveBeenCalledWith(expect.stringContaining("ticket missing"));
-    expect(writeCommitMessage).toHaveBeenCalledTimes(2);
+    expect(writeCommitMessage).toHaveBeenCalledOnce();
   });
 
   it("undoes the last action and keeps its message for the next commit", async () => {
@@ -305,7 +313,7 @@ describe("Committing", () => {
     vi.mocked(pushCommits).mockResolvedValue({ error: null, link: "https://git.example.com/new" });
     const { rerenderFiles } = show([change("a.ts")], { history: { sync: syncOf(), commits: [commitOf("c1")] } });
     await openBox();
-    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+    expect(field()).toHaveValue("Export invoices");
     fireEvent.keyDown(field(), { key: "Enter", metaKey: true, shiftKey: true });
     await waitFor(() => expect(pushCommits).toHaveBeenCalledOnce());
     expect(commitFiles).toHaveBeenCalledOnce();
@@ -322,7 +330,7 @@ describe("Committing", () => {
     vi.mocked(pushCommits).mockResolvedValue({ error: null, page: "https://github.com/team/app/new", count });
     const { rerenderFiles } = show([change("a.ts")], { history: { sync: syncOf(), commits: [commitOf("c1")] } });
     await openBox();
-    await waitFor(() => expect(field()).toHaveValue("feat: export invoices"));
+    expect(field()).toHaveValue("Export invoices");
     fireEvent.keyDown(field(), { key: "Enter", metaKey: true, shiftKey: true });
     // Files that were left out do not hide it.
     expect(await screen.findByRole("link", { name })).toHaveAttribute("href", "https://github.com/team/app/new");

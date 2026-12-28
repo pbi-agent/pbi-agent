@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { msg } from "@/i18n";
-import { ChevronRightIcon, PaperclipIcon, TerminalIcon } from "lucide-react";
+import { PaperclipIcon, TerminalIcon } from "lucide-react";
 import { forwardRef, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
 import { cn } from "../../lib/utils";
 import type { QueuedFollowUp } from "../../types";
@@ -24,7 +24,7 @@ import { FOLLOW_UP_OPTIONS, useComposerSubmission, type FollowUpTiming } from ".
 export interface ComposerHandle {
   suggest: (text: string) => void;
   focus: () => void;
-  addReplySnippet: (quote: string, comment: string) => void;
+  addReplySnippet: (quote: string, comment: string, range?: Range) => void;
 }
 
 export interface ComposerProps {
@@ -152,6 +152,21 @@ function composerPresentation(
   };
 }
 
+function composerSuggestion(session: ComposerProps, editor: ComposerEditor, canSend: boolean) {
+  const { input, hasSnippets, images, dictationState, composerActions } = editor;
+  const suggestion = canSend && !session.isProcessing && !session.queuedFollowUps?.length
+    && !input && !hasSnippets && !images.pendingImages.length && dictationState === "idle"
+    && !composerActions.promptEnhancementPending ? session.nextPrompt : null;
+
+  const editSuggestion = () => {
+    if (!suggestion) return;
+    editor.resetHistoryBrowsing();
+    editor.setAttachmentMessage(null);
+    editor.applyInputState(suggestion, suggestion.length);
+  };
+  return { suggestion, editSuggestion };
+}
+
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(props, ref) {
   const { t: msg } = useTranslation("ui");
   const {
@@ -185,7 +200,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     await submitValue(input);
   };
 
+  const { suggestion, editSuggestion } = composerSuggestion(props, editor, canSend);
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (suggestion && event.key === "Tab" && !event.shiftKey && !event.altKey
+      && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      editSuggestion();
+      return;
+    }
     trackPlainPaste(event);
     if (handleCompletionKey(event) || handleFollowUpKey(event) || handleAttachmentKey(event)) return;
     handleHistoryKey(event);
@@ -198,6 +221,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const handleComposerKeyDownCapture = (event: KeyboardEvent<HTMLFormElement>) => {
     composerActions.handleShortcut(event);
   };
+
+  const working = showProcessingAnimation || showFollowUpReadyAnimation;
 
   return (
     <form
@@ -223,7 +248,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       />
 
       <ComposerQueue session={props} editor={editor} />
-      <ComposerSuggestion session={props} editor={editor} canSend={canSend} />
 
       {previewIndex !== null && (
         <ImageLightbox
@@ -249,17 +273,32 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto flex-col">
           <ComposerAttachments editor={editor} />
           <div
-            className="flex w-full min-w-0 cursor-text items-end p-1"
+            className="flex w-full min-w-0 cursor-text items-end p-1 pr-2"
             // The free space around the text belongs to the prompt too.
             onClick={(event) => {
               if (!(event.target as HTMLElement).closest("button")) editor.textareaRef.current?.focus();
             }}
           >
-            <PromptGlyph
-              shell={isShellMode}
-              working={showProcessingAnimation || showFollowUpReadyAnimation}
-              available={composerInputAvailable}
-            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span data-action-tooltip-trigger="" className="z-20 -mr-1 inline-flex h-9 shrink-0 items-center pl-0.5">
+                  <InputGroupButton
+                    type="button"
+                    round
+                    size="icon-sm"
+                    disabled={!composerInputAvailable || Boolean(filePickerRestriction)}
+                    aria-label={msg("session.attachFiles")}
+                    onClick={openFilePicker}
+                  >
+                    <PaperclipIcon />
+                  </InputGroupButton>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {filePickerRestriction ?? msg("session.attachFiles")}
+              </TooltipContent>
+            </Tooltip>
+            {isShellMode && !working && <PromptGlyph working={false} />}
             {recording ? (
               <DictationTimeline
                 getFrequencyData={getDictationFrequencyData}
@@ -270,10 +309,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 editor={editor}
                 sessionEnded={sessionEnded}
                 isProcessing={isProcessing}
+                suggestion={suggestion}
+                editSuggestion={editSuggestion}
                 handleKeyDown={handleKeyDown}
               />
             )}
-            {showProcessingAnimation || showFollowUpReadyAnimation ? (
+            {working ? (
               <span className="sr-only" role="status" aria-live="polite">
                 {processingStatusLabel}
               </span>
@@ -288,25 +329,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               </span>
             ) : null}
             <div role="group" aria-label={msg("session.messageActions")} className="flex h-9 shrink-0 items-center gap-1 pr-0.5">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span data-action-tooltip-trigger="" className="inline-flex shrink-0">
-                    <InputGroupButton
-                      type="button"
-                      round
-                      size="icon-sm"
-                      disabled={!composerInputAvailable || Boolean(filePickerRestriction)}
-                      aria-label={msg("session.attachFiles")}
-                      onClick={openFilePicker}
-                    >
-                      <PaperclipIcon />
-                    </InputGroupButton>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="top">
-                  {filePickerRestriction ?? msg("session.attachFiles")}
-                </TooltipContent>
-              </Tooltip>
+              {working && <PromptGlyph working />}
               <ComposerActionButtons
                 controller={composerActions}
                 showStopButton={showActionStopButton}
@@ -323,7 +346,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       </div>
 
       {isShellMode ? (
-        <div className="truncate pt-2 pl-9 text-xs text-muted-foreground">
+        <div className="truncate pt-2 pl-16 text-xs text-muted-foreground">
           {shellCommandPreview
             ? msg("session.enterWillRunThisCommandInThe")
             : msg("session.shellCommandModeTypeACommandAfter")}
@@ -370,7 +393,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       ) : null}
 
       {composerActions.promptEnhancementError ? (
-        <div className="pt-2 pl-9 text-xs text-destructive">
+        <div className="pt-2 pl-11 text-xs text-destructive">
           {composerActions.promptEnhancementError}
         </div>
       ) : null}
@@ -380,22 +403,24 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 });
 
 /** Marks the prompt like the ones above it, and shows what the prompt is up to. */
-function PromptGlyph({ shell, working, available }: { shell: boolean; working: boolean; available: boolean }) {
+function PromptGlyph({ working }: { working: boolean }) {
   return (
     <span
       aria-hidden="true"
-      data-prompt-glyph={working ? "working" : shell ? "shell" : "idle"}
+      data-prompt-glyph={working ? "working" : "shell"}
       className={cn(
         "flex h-9 w-5 shrink-0 items-center justify-center transition-colors *:size-3.5",
-        shell && !working ? "text-usage-amber" : working || available ? "text-primary" : "text-muted-foreground",
+        working ? "text-primary" : "text-usage-amber",
       )}
     >
-      {working ? <PulseGrid /> : shell ? <TerminalIcon /> : <ChevronRightIcon />}
+      {working ? <PulseGrid /> : <TerminalIcon />}
     </span>
   );
 }
 
-function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }: {
+function ComposerTextarea({ editor, sessionEnded, isProcessing, suggestion, editSuggestion, handleKeyDown }: {
+  suggestion?: string | null;
+  editSuggestion: () => void;
   editor: ComposerEditor;
   sessionEnded: boolean;
   isProcessing?: boolean;
@@ -404,7 +429,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
   const { t: msg } = useTranslation("ui");
   const {
     input, setInput, setCursorIndex, textareaRef, highlightRef, attachmentMessage, setAttachmentMessage,
-    composerActions, composerInputAvailable, resetHistoryBrowsing, autoResize, syncCursor, syncHighlightScroll,
+    composerActions, composerInputAvailable, resetHistoryBrowsing, syncCursor, syncHighlightScroll,
     handleTextareaPaste,
   } = editor;
   const { isShellMode, highlightSegments } = editor.suggestions;
@@ -419,6 +444,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
     <div
       className={cn(
         "relative flex min-w-0 flex-1 [&_textarea]:wrap-anywhere [&_textarea]:selection:bg-primary/25 [&_textarea]:transition-none",
+        suggestion && "grid grid-cols-1",
         hasHighlights && "[&_textarea]:text-transparent [&_textarea]:caret-foreground",
       )}
     >
@@ -446,7 +472,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         ref={textareaRef}
         name="message"
         aria-label="Message"
-        className="relative z-10 max-h-50 min-h-5 field-sizing-fixed overflow-y-auto"
+        className="relative z-10 col-start-1 row-start-1 max-h-50 min-h-5 field-sizing-fixed overflow-y-auto"
         value={input}
         onChange={(event) => {
           resetHistoryBrowsing();
@@ -456,7 +482,6 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
           setInput(event.target.value);
           composerActions.clearPromptEnhancementError();
           setCursorIndex(event.target.selectionStart ?? event.target.value.length);
-          autoResize();
         }}
         onClick={syncCursor}
         onKeyDown={handleKeyDown}
@@ -464,7 +489,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         onPaste={handleTextareaPaste}
         onScroll={syncHighlightScroll}
         onSelect={syncCursor}
-        placeholder={
+        placeholder={suggestion ? undefined :
           sessionEnded
             ? msg("session.startANewSessionToContinue")
             : isShellMode
@@ -476,6 +501,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, handleKeyDown }:
         rows={1}
         disabled={!composerInputAvailable}
       />
+      {suggestion && <ComposerSuggestion text={suggestion} onEdit={editSuggestion} />}
     </div>
   );
 }

@@ -50,7 +50,7 @@ pbi-agent --agents
   (Name, Description) and exits.
 - `pbi-agent skills`, `pbi-agent commands`: the same install workflow for skills and commands.
 - `pbi-agent kits add`: install sub-agents with skills, commands, MCP servers, and instructions.
-- `pbi-agent config profiles`: create profiles referenced by `model_profile_id`.
+- `pbi-agent config model-profiles`: create profiles referenced by `model_profile_id`.
 
 ## Pitfalls
 - Do not confuse `pbi-agent agents ...` (this command group) with the root flag

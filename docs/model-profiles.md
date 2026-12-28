@@ -23,7 +23,7 @@ This separation lets you create multiple profiles for the same provider, such as
 3. In **Model Profiles**, choose **Add Profile**.
 4. Select the provider.
 5. Choose or enter the model.
-6. Set optional runtime fields.
+6. Optionally choose a reasoning effort, or open **Advanced** for token limits, tool visibility, retries and compaction.
 7. Save the profile.
 8. Select it as **Active default** if you want new sessions and runs to use it automatically.
 
@@ -37,7 +37,7 @@ pbi-agent config providers create \
   --kind openai \
   --api-key "$OPENAI_API_KEY"
 
-pbi-agent config profiles create \
+pbi-agent config model-profiles create \
   --name analysis \
   --provider-id openai-main \
   --model gpt-5.4 \
@@ -46,7 +46,7 @@ pbi-agent config profiles create \
   --allowed-tools shell,read_media,web_search \
   --max-tool-workers 4
 
-pbi-agent config profiles select analysis
+pbi-agent config model-profiles select analysis
 ```
 
 ## Runtime resolution order
@@ -63,10 +63,10 @@ If no profile is selected, pbi-agent falls back to CLI flags, environment variab
 | Field | Purpose |
 | --- | --- |
 | Name | Human-readable label shown in Settings, Sessions, and board configuration. |
-| ID | Stable identifier used by CLI flags and saved records. If omitted on create, it is generated from the name. |
+| ID | Stable identifier used by CLI flags and saved records. If omitted on create, it is generated from the name. The web form always generates it; use the CLI to set your own. |
 | Provider | Saved provider this profile uses for connection/auth settings. |
 | Model | Main model for normal turns. Empty means provider default. |
-| Sub-agent model | Model used by the `sub_agent` tool. Empty falls back to the profile's main model/default behavior. |
+| Sub-agent model | Model used by the `sub_agent` tool. Empty falls back to the profile's main model/default behavior. Set it with the CLI; the web form keeps a saved value unless you change the provider. |
 | Reasoning effort | Optional provider-level reasoning setting: `low`, `medium`, `high`, or `xhigh`. |
 | Max tokens | Provider output-token cap. Empty means the project default. |
 | Service tier | OpenAI-only service tier such as `auto`, `default`, `flex`, or `priority`. |
@@ -78,21 +78,21 @@ If no profile is selected, pbi-agent falls back to CLI flags, environment variab
 ## Profile tool visibility
 
 Profiles can limit which built-in tool names are exposed to model turns that
-use that profile. In the web UI, edit a profile and set **Tool visibility**. In
+use that profile. In the web UI, edit a profile, open **Advanced** and set **Tool visibility**. In
 the CLI, use `--allowed-tools` when creating or updating a profile:
 
 ```bash
-pbi-agent config profiles update analysis --allowed-tools shell,read_media,web_search
-pbi-agent config profiles update images --allowed-tools read_media
+pbi-agent config model-profiles update analysis --allowed-tools shell,read_media,web_search
+pbi-agent config model-profiles update images --allowed-tools read_media
 ```
 
 Profiles default to `shell`, `read_media`, and `sub_agent`. Select individual tools by name, including optional `web_search`, `read_web_url`, [`browser_use`](/browser-use) and [`computer`](/computer-use). An explicit list replaces the defaults; an empty list disables all configurable tools. Only Interactive mode in chat controls `interact`. `shell` permits reading and writing files. Removing it does not add alternative file tools.
 
 Run flags and project command or agent frontmatter replace this selection for the relevant turn or run. MCP tools are independent. See [Built-in tools](/tools#availability-controls).
 
-## Model discovery and custom values
+## Model discovery
 
-For providers that support model discovery, the profile form can show a model dropdown. You can switch to **Custom value** whenever you need a model ID that is not listed yet.
+For providers that support model discovery, the profile form shows a model dropdown. When models cannot be listed, enter the model ID as text. To use a model ID that is not listed yet, set it with `pbi-agent config model-profiles update <id> --model <model>`; the form keeps it and marks it as custom.
 
 Azure uses deployment names as model values, so enter your Azure deployment name manually.
 

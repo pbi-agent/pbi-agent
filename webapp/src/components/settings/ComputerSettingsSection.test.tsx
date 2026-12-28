@@ -59,7 +59,7 @@ it("says when the system is not supported", async () => {
 it("saves full-screen control right away and blocked apps on request", async () => {
   const user = userEvent.setup();
   const onSave = renderSection();
-  const save = screen.getByRole("button", { name: "Save Changes" });
+  const save = screen.getByRole("button", { name: "Save" });
   expect(save).toBeDisabled();
 
   await user.click(screen.getByRole("switch", { name: "Full-screen control" }));

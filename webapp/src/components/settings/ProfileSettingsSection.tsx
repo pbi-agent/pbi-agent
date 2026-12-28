@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { PersonalMemoryPanel } from "./PersonalMemoryPanel";
 import { useState } from "react";
-import { AlertTriangleIcon, InfoIcon } from "lucide-react";
+import { AlertTriangleIcon } from "lucide-react";
 import type { UserProfile } from "../../types";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -13,7 +13,7 @@ import {
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
 import { Textarea } from "../ui/textarea";
-import { SettingsPanel, SettingsSection } from "./settings-layout";
+import { SettingsNote, SettingsPanel, SettingsSection } from "./settings-layout";
 
 const EMPTY_PROFILE: UserProfile = {
   preferred_name: "",
@@ -63,14 +63,8 @@ export function ProfileSettingsSection({
 
   return (
     <SettingsSection>
-      <Alert>
-        <InfoIcon />
-        <AlertDescription>
-          {msg("settings.savedGloballyForEveryProjectProfileContent")}
-        </AlertDescription>
-      </Alert>
-
       <SettingsPanel title={msg("common.profile")}>
+          <SettingsNote>{msg("settings.savedGloballyForEveryProjectProfileContent")}</SettingsNote>
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field>

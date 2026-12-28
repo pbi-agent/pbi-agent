@@ -4,19 +4,26 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 
 /** Vertical stack wrapping one settings tab. */
-export function SettingsSection({ children }: { children: React.ReactNode }) {
-  return <section className="flex min-w-0 flex-col gap-6">{children}</section>;
+export function SettingsSection({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-6">
+      {title && <h2 className="text-lg font-semibold">{title}</h2>}
+      {children}
+    </section>
+  );
 }
 
 /** Flat sections share the settings frame rather than nesting cards. */
 export function SettingsPanel({
   title,
+  path,
   description,
   actions,
   children,
   ...props
 }: {
   title: React.ReactNode;
+  path?: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   children?: React.ReactNode;
@@ -24,11 +31,14 @@ export function SettingsPanel({
   return (
     <div {...props} data-panel className="flex min-w-0 flex-col gap-4 [&+[data-panel]]:border-t [&+[data-panel]]:pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className="text-base font-semibold">{title}</h2>
+          {path && <span className="text-sm text-muted-foreground">{path}</span>}
+        </div>
+        {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:has-[[role=combobox]]:w-full">{actions}</div>}
         {description && <div className="w-full text-sm text-muted-foreground">{description}</div>}
       </div>
-      {children && <div className="flex min-w-0 flex-col gap-3">{children}</div>}
+      {children && <div className="flex min-w-0 flex-col gap-3 empty:hidden">{children}</div>}
     </div>
   );
 }

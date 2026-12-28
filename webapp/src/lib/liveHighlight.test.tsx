@@ -60,3 +60,15 @@ it("goes on when a language that Markdown can embed arrives later", async () => 
   });
   expect(styles(container)).toEqual(styles(expected));
 });
+
+it("streams text as plain code and still highlights a subsequent language", async () => {
+  const { container, rerender } = render(<CodeBlock live language="text" value="first" />);
+  await act(async () => {
+    await getSingletonHighlighter({ langs: ["text"], themes: ["github-light", "github-dark"] });
+  });
+  const value = "first\n<second>";
+  rerender(<CodeBlock live language="text" value={value} />);
+  expect(container.querySelector("[data-code-block='plain']")?.textContent).toBe(value);
+  rerender(<CodeBlock live language="ts" value="const x = 1;" />);
+  await waitFor(() => expect(container.querySelector("[data-code-block='live']")).not.toBeNull());
+});

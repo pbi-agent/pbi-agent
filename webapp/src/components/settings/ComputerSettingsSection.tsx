@@ -23,8 +23,9 @@ export function ComputerSettingsSection({
   onSave: (computer: ComputerConfig) => Promise<void>;
 }) {
   const { t: msg } = useTranslation("ui");
+  const { t } = useTranslation("settings");
   return (
-    <SettingsSection>
+    <SettingsSection title={t("tabs.computer")}>
       <SettingsNote>
         {msg("settings.letsTheAgentSeeAndControlDesktop")}{" "}
         <strong>computer</strong> {msg("settings.underToolVisibilityTheAgentThenActs")}
@@ -50,7 +51,6 @@ function DesktopAccessPanel() {
   return (
     <SettingsPanel
       title={msg("settings.desktopAccess")}
-      description={msg("settings.whatTheComputerRunningPbiAgentAllows")}
       actions={
         <Button
           size="sm"

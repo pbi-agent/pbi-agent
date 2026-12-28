@@ -162,6 +162,33 @@ describe("Composer", () => {
     vi.mocked(searchSlashCommands).mockResolvedValue([]);
   });
 
+  it("collapses after a resize between submission and the empty draft commit", async () => {
+    let resize!: () => void;
+    vi.stubGlobal("ResizeObserver", class extends ResizeObserver {
+      constructor(private callback: ResizeObserverCallback) { super(callback); }
+      override observe(target: Element) {
+        if (target instanceof HTMLTextAreaElement) resize = () => this.callback([], this);
+      }
+    });
+    try {
+      const { onSubmit } = renderComposer();
+      const input = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+      Object.defineProperty(input, "scrollHeight", { get: () => input.value ? 78 : 36 });
+      fireEvent.change(input, { target: { value: "one\ntwo\nthree" } });
+      expect(input.style.height).toBe("78px");
+      await act(async () => {
+        fireEvent.keyDown(input, { key: "Enter" });
+        await onSubmit.mock.results[0].value;
+        Object.defineProperty(input, "clientWidth", { value: 500 });
+        resize();
+      });
+      expect(input).toHaveValue("");
+      expect(input.style.height).toBe("auto");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("inserts welcome suggestions without sending or converting a draft into a command", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
@@ -371,20 +398,24 @@ describe("Composer", () => {
     expect(screen.queryByRole("button", { name: "Start dictation" })).not.toBeInTheDocument();
   });
 
-  it("places actions after the message and focuses the textarea from the space around it", async () => {
+  it("keeps keyboard and click focus aligned with the composer layout", async () => {
     const user = userEvent.setup();
     renderComposer();
     const textbox = screen.getByRole("textbox", { name: "Message" });
     const actions = screen.getByRole("group", { name: "Message actions" });
     expect(textbox.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const space of [actions, document.querySelector("[data-prompt-glyph]")!]) {
+    for (const space of [actions, screen.getByRole("button", { name: "Attach files" }).parentElement!]) {
       textbox.blur();
       await user.click(space);
       expect(textbox).toHaveFocus();
     }
     await user.keyboard("Review");
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Attach files" })).toHaveFocus();
     await user.tab();
-    expect(within(actions).getByRole("button", { name: "Attach files" })).toHaveFocus();
+    expect(textbox).toHaveFocus();
+    await user.tab();
+    expect(actions.contains(document.activeElement)).toBe(true);
     expect(within(actions).getByRole("button", { name: "Send message" })).toBeEnabled();
   });
 
@@ -392,7 +423,7 @@ describe("Composer", () => {
     const user = userEvent.setup();
     const { unmount } = renderComposer();
     const glyph = () => document.querySelector("[data-prompt-glyph]");
-    expect(glyph()).toHaveAttribute("data-prompt-glyph", "idle");
+    expect(glyph()).not.toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Message" }), "!ls");
     expect(glyph()).toHaveAttribute("data-prompt-glyph", "shell");
     unmount();
@@ -1189,6 +1220,10 @@ describe("Composer", () => {
 
     await waitFor(() => expect(textbox).toHaveFocus());
     expect(textbox).toHaveAttribute("placeholder", "Send a follow-up...");
+    const actions = screen.getByRole("group", { name: "Message actions" });
+    const thinking = document.querySelector('[data-prompt-glyph="working"]')!;
+    expect(textbox.compareDocumentPosition(thinking) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actions.firstElementChild).toBe(thinking);
     await user.keyboard("second");
     expect(textbox).toHaveValue("second");
   });

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -148,14 +148,7 @@ class ConfigurationMixin(CatalogViewsMixin):
             "skills": self._installed_skill_views(),
             "agents": self._installed_agent_views(),
             "user_profile": self._user_profile_view(config.user_profile),
-            "active_profile_id": config.web.active_profile_id,
-            "stt_provider_id": config.web.stt_provider_id,
-            "prompt_enhancement_profile_id": config.web.prompt_enhancement_profile_id,
-            "commit_message_profile_id": config.web.commit_message_profile_id,
-            "write_commit_messages": config.web.write_commit_messages,
-            "new_sessions_in_worktree": config.web.new_sessions_in_worktree,
-            "suggest_next_prompt": config.web.suggest_next_prompt,
-            "next_prompt_profile_id": config.web.next_prompt_profile_id,
+            **asdict(config.web),
             "maintenance": self._maintenance_view(config.maintenance),
             "computer": self._computer_view(config.computer),
             "config_revision": revision,

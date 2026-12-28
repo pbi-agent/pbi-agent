@@ -35,14 +35,14 @@ uv run pbi-agent config providers create \
   --kind openai \
   --api-key sk-...
 
-uv run pbi-agent config profiles create \
+uv run pbi-agent config model-profiles create \
   --name analysis \
   --provider-id openai-main \
   --model gpt-5.4 \
   --sub-agent-model gpt-5.4-mini \
   --reasoning-effort xhigh
 
-uv run pbi-agent config profiles select analysis
+uv run pbi-agent config model-profiles select analysis
 uv run pbi-agent web
 ```
 
@@ -183,7 +183,7 @@ uv run pbi-agent config providers create \
   --kind chatgpt \
   --auth-mode chatgpt_account
 
-uv run pbi-agent config profiles create \
+uv run pbi-agent config model-profiles create \
   --name chatgpt \
   --provider-id openai-chatgpt \
   --model gpt-5.4 \
@@ -192,7 +192,7 @@ uv run pbi-agent config profiles create \
 uv run pbi-agent config providers auth-login openai-chatgpt
 uv run pbi-agent config providers auth-status openai-chatgpt
 
-uv run pbi-agent config profiles select chatgpt
+uv run pbi-agent config model-profiles select chatgpt
 uv run pbi-agent web
 ```
 
@@ -245,7 +245,7 @@ uv run pbi-agent config providers create \
   --kind github_copilot \
   --auth-mode copilot_account
 
-uv run pbi-agent config profiles create \
+uv run pbi-agent config model-profiles create \
   --name copilot \
   --provider-id github-copilot \
   --model gpt-5.4 \
@@ -254,7 +254,7 @@ uv run pbi-agent config profiles create \
 uv run pbi-agent config providers auth-login github-copilot --method device
 uv run pbi-agent config providers auth-status github-copilot
 
-uv run pbi-agent config profiles select copilot
+uv run pbi-agent config model-profiles select copilot
 uv run pbi-agent web
 ```
 
@@ -319,13 +319,13 @@ uv run pbi-agent config providers create \
   --api-key-env AZURE_API_KEY \
   --responses-url https://my-resource.openai.azure.com/openai/v1/responses
 
-uv run pbi-agent config profiles create \
+uv run pbi-agent config model-profiles create \
   --name azure-main \
   --provider-id azure-openai \
   --model my-gpt-4-1-deployment \
   --sub-agent-model my-gpt-4-1-mini-deployment
 
-uv run pbi-agent config profiles select azure-main
+uv run pbi-agent config model-profiles select azure-main
 uv run pbi-agent web
 ```
 
@@ -412,13 +412,13 @@ uv run pbi-agent config providers create \
   --google-cloud-project my-project \
   --google-cloud-location global
 
-uv run pbi-agent config profiles create \
+uv run pbi-agent config model-profiles create \
   --name vertex-gemini \
   --provider-id vertex-ai \
   --model gemini-2.5-flash \
   --sub-agent-model gemini-2.5-flash
 
-uv run pbi-agent config profiles select vertex-gemini
+uv run pbi-agent config model-profiles select vertex-gemini
 uv run pbi-agent web
 ```
 

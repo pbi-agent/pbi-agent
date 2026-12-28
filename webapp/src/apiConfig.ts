@@ -652,6 +652,25 @@ export async function setCommitMessages(
   });
 }
 
+export function setTitleGeneration(
+  settings: import("./api-types.generated").TitleConfigRequest,
+  configRevision: string,
+): Promise<ApiResponse<"PUT /api/config/titles">> {
+  return apiRequest("PUT /api/config/titles", "/api/config/titles", {
+    method: "PUT",
+    headers: { "If-Match": configRevision },
+    body: jsonBody("PUT /api/config/titles", settings),
+  });
+}
+
+export function fetchTitleModelStatus(): Promise<ApiResponse<"GET /api/config/titles/local">> {
+  return apiRequest("GET /api/config/titles/local", "/api/config/titles/local");
+}
+
+export function downloadTitleModel(): Promise<ApiResponse<"POST /api/config/titles/local/download">> {
+  return apiRequest("POST /api/config/titles/local/download", "/api/config/titles/local/download", { method: "POST" });
+}
+
 export async function setNextPromptSuggestions(
   enabled: boolean,
   profileId: string | null,

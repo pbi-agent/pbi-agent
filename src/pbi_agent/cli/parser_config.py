@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
+from difflib import get_close_matches
+from typing import Any, NoReturn, override
 
 from pbi_agent.auth.models import (
     AUTH_FLOW_METHOD_BROWSER,
@@ -14,6 +17,11 @@ from pbi_agent.config import (
     OPENAI_REASONING_MODES,
     OPENAI_SERVICE_TIERS,
     PROVIDER_KINDS,
+    USER_PROFILE_ABOUT_MAX_LENGTH,
+    USER_PROFILE_INSTRUCTIONS_MAX_LENGTH,
+    USER_PROFILE_PREFERENCES_MAX_LENGTH,
+    USER_PROFILE_PREFERRED_NAME_MAX_LENGTH,
+    USER_PROFILE_ROLE_MAX_LENGTH,
 )
 
 from .channels import CommandParserFactory
@@ -25,17 +33,210 @@ def add_config_parser(
     formatter_class: type[argparse.HelpFormatter],
 ) -> None:
     config_parser = add_command_parser(
-        "config", "Manage saved providers and model profiles."
+        "config",
+        "Manage the user profile, providers, model profiles and other settings.",
     )
+    # The shared factory cannot pick a class; every config subparser inherits this one.
+    config_parser.__class__ = _ConfigParser
     config_subparsers = config_parser.add_subparsers(
         dest="config_scope",
         required=True,
         metavar="<scope>",
     )
+    _add_user_profile_parser(config_subparsers, formatter_class)
     _add_maintenance_parser(config_subparsers, formatter_class)
     _add_computer_parser(config_subparsers, formatter_class)
     _add_providers_parser(config_subparsers, formatter_class)
-    _add_profiles_parser(config_subparsers, formatter_class)
+    _add_model_profiles_parser(config_subparsers, formatter_class)
+
+
+# Likely guesses that spelling similarity misses or gets wrong ("get" -> "set").
+_CHOICE_HINTS = {
+    "profile": ("user-profile", "model-profiles"),
+    "profiles": ("model-profiles",),
+    "user": ("user-profile",),
+    "model": ("model-profiles",),
+    "models": ("model-profiles",),
+    "get": ("show", "list"),
+    "update": ("set",),
+    "edit": ("set", "update"),
+    "clear": ("reset",),
+}
+
+
+class _ConfigParser(argparse.ArgumentParser):
+    @override
+    def _check_value(self, action: argparse.Action, value: Any) -> None:
+        if (
+            not isinstance(action, argparse._SubParsersAction)
+            or value in action.choices
+        ):
+            super()._check_value(action, value)
+            return
+        names = list(action.choices)
+        matches = [name for name in _CHOICE_HINTS.get(value, ()) if name in names]
+        matches = matches or get_close_matches(value, names, n=1)
+        hint = f" Did you mean {' or '.join(matches)}?" if matches else ""
+        raise argparse.ArgumentError(
+            action,
+            f"invalid choice: {value!r} (choose from {', '.join(names)}).{hint}",
+        )
+
+
+class _StoreOnce(argparse.Action):
+    @override
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        if getattr(namespace, self.dest) is not None:
+            raise argparse.ArgumentError(self, "can only be used once")
+        setattr(namespace, self.dest, values)
+
+
+class _ProfileActionParser(_ConfigParser):
+    def __init__(self, **kwargs: Any) -> None:
+        # Unknown flags get a suggestion instead of a silent or ambiguous prefix match.
+        super().__init__(**{"allow_abbrev": False, **kwargs})
+
+    @override
+    def error(self, message: str) -> NoReturn:
+        if message.endswith("expected one argument"):
+            flag = message.removeprefix("argument ").partition(":")[0].split("/")[0]
+            message += (
+                f'. If the value starts with "-", join it with "=": {flag}="--value"'
+            )
+        super().error(message)
+
+    @override
+    def parse_known_args(
+        self, args: Iterable[str] | None = None, namespace: Any = None
+    ) -> tuple[Any, list[str]]:
+        # Handle unknown flags here before argparse forwards them to the root parser.
+        parsed, extras = super().parse_known_args(args, namespace)
+        if extras:
+            flag = extras[0].partition("=")[0]
+            options = self._option_string_actions
+            fields = {
+                name: action
+                for name, action in options.items()
+                if name not in {"-h", "--help", "--doc"}
+            }
+            if not flag.startswith("-"):
+                option = f"--{flag.lower().replace('_', '-')}"
+                if (action := fields.get(option)) and action.nargs != 0:
+                    value = action.metavar or action.dest.upper()
+                    self.error(f"unexpected argument. Did you mean {option} {value}?")
+                takes_values = any(item.nargs != 0 for item in fields.values())
+                hint = (
+                    "Each value needs an option, e.g. --name NAME. Quote values that contain spaces. "
+                    if takes_values
+                    else ""
+                )
+                self.error(f"unexpected argument. {hint}See --help.")
+            matches = sorted(
+                (name for name in options if name.startswith(flag)), key=len
+            ) or get_close_matches(flag, fields, n=1)
+            available = dict.fromkeys(
+                action.option_strings[0] for action in fields.values()
+            )
+            hint = (
+                f" Did you mean {matches[0]}?"
+                if matches
+                else f" Available options: {', '.join(available)}."
+            )
+            self.error(f"unrecognized option: {flag}.{hint}")
+        return parsed, extras
+
+
+def _add_user_profile_parser(
+    config_subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    formatter_class: type[argparse.HelpFormatter],
+) -> None:
+    parser = config_subparsers.add_parser(
+        "user-profile",
+        prog="pbi-agent config user-profile",
+        help="Manage the user profile in Settings > Profile.",
+        description="Manage the user profile shared across all workspaces. Memory and model profiles are separate.",
+        formatter_class=formatter_class,
+    )
+    parser.set_defaults(profile_help=parser.print_help)
+    actions = parser.add_subparsers(
+        dest="config_action",
+        metavar="<action>",
+        parser_class=_ProfileActionParser,
+    )
+    for action, description in (
+        ("show", "Show all user profile fields."),
+        (
+            "set",
+            'Replace only the supplied fields across all workspaces. Values are trimmed. Pass "" to clear a field.',
+        ),
+        (
+            "reset",
+            "Clear all fields across all workspaces, including global instructions. Asks for confirmation. There is no undo.",
+        ),
+    ):
+        command = actions.add_parser(
+            action,
+            prog=f"{parser.prog} {action}",
+            help=description,
+            description=description,
+            formatter_class=formatter_class,
+        )
+        if action == "show":
+            command.add_argument(
+                "--json", action="store_true", help="Print the fields as JSON."
+            )
+        elif action == "reset":
+            command.add_argument(
+                "--yes",
+                action="store_true",
+                help="Skip confirmation. Required without an interactive terminal.",
+            )
+        elif action == "set":
+            command.epilog = (
+                "Preferences and instructions are sent to the agent together. Neither automatically overrides the other. "
+                'If a value starts with "-", join it with "=": --about="--value"'
+            )
+            command.add_argument(
+                "--name",
+                "--preferred-name",
+                action=_StoreOnce,
+                dest="preferred_name",
+                metavar="NAME",
+                help=f"Preferred name (max {USER_PROFILE_PREFERRED_NAME_MAX_LENGTH:,} characters).",
+            )
+            command.add_argument(
+                "--role",
+                action=_StoreOnce,
+                help=f"Your role (max {USER_PROFILE_ROLE_MAX_LENGTH:,} characters).",
+            )
+            for field, field_help in (
+                (
+                    "about",
+                    f'Background about you (max {USER_PROFILE_ABOUT_MAX_LENGTH:,} characters), e.g. "I build developer tools."',
+                ),
+                (
+                    "preferences",
+                    f'How to reply: style and format (max {USER_PROFILE_PREFERENCES_MAX_LENGTH:,} characters). Example: {command.prog} --preferences "Keep answers brief."',
+                ),
+                (
+                    "instructions",
+                    f'How to act: rules across workspaces (max {USER_PROFILE_INSTRUCTIONS_MAX_LENGTH:,} characters). Example: {command.prog} --instructions "Ask before committing."',
+                ),
+            ):
+                source = command.add_mutually_exclusive_group()
+                source.add_argument(f"--{field}", action=_StoreOnce, help=field_help)
+                source.add_argument(
+                    f"--{field}-file",
+                    action=_StoreOnce,
+                    metavar="PATH",
+                    help=f"Read {field} from a UTF-8 file or - for stdin. Empty input clears the field.",
+                )
 
 
 def _add_maintenance_parser(
@@ -317,13 +518,13 @@ def _add_provider_auth_actions(
     providers_usage_limits.add_argument("provider_id", help="Provider ID.")
 
 
-def _add_profiles_parser(
+def _add_model_profiles_parser(
     config_subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
     formatter_class: type[argparse.HelpFormatter],
 ) -> None:
     profiles_parser = config_subparsers.add_parser(
-        "profiles",
-        prog="pbi-agent config profiles",
+        "model-profiles",
+        prog="pbi-agent config model-profiles",
         description="Manage saved model profiles.",
         help="Manage saved model profiles.",
         formatter_class=formatter_class,
@@ -335,14 +536,14 @@ def _add_profiles_parser(
     )
     profiles_actions.add_parser(
         "list",
-        prog="pbi-agent config profiles list",
+        prog="pbi-agent config model-profiles list",
         description="List saved model profiles.",
         help="List saved model profiles.",
         formatter_class=formatter_class,
     )
     profiles_create = profiles_actions.add_parser(
         "create",
-        prog="pbi-agent config profiles create",
+        prog="pbi-agent config model-profiles create",
         description="Create a saved model profile.",
         help="Create a saved model profile.",
         formatter_class=formatter_class,
@@ -357,7 +558,7 @@ def _add_profiles_parser(
 
     profiles_update = profiles_actions.add_parser(
         "update",
-        prog="pbi-agent config profiles update",
+        prog="pbi-agent config model-profiles update",
         description="Update a saved model profile.",
         help="Update a saved model profile.",
         formatter_class=formatter_class,
@@ -372,7 +573,7 @@ def _add_profiles_parser(
 
     profiles_delete = profiles_actions.add_parser(
         "delete",
-        prog="pbi-agent config profiles delete",
+        prog="pbi-agent config model-profiles delete",
         description="Delete a saved model profile.",
         help="Delete a saved model profile.",
         formatter_class=formatter_class,
@@ -381,7 +582,7 @@ def _add_profiles_parser(
 
     profiles_select = profiles_actions.add_parser(
         "select",
-        prog="pbi-agent config profiles select",
+        prog="pbi-agent config model-profiles select",
         description="Set the default saved model profile for CLI runs and the web UI.",
         help="Select the default model profile.",
         formatter_class=formatter_class,
