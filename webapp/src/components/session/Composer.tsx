@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { msg } from "@/i18n";
-import { ChevronRightIcon, PaperclipIcon, TerminalIcon } from "lucide-react";
+import { PaperclipIcon, TerminalIcon } from "lucide-react";
 import { forwardRef, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
 import { cn } from "../../lib/utils";
 import type { QueuedFollowUp } from "../../types";
@@ -222,6 +222,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     composerActions.handleShortcut(event);
   };
 
+  const working = showProcessingAnimation || showFollowUpReadyAnimation;
+
   return (
     <form
       data-composer=""
@@ -271,17 +273,32 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto flex-col">
           <ComposerAttachments editor={editor} />
           <div
-            className="flex w-full min-w-0 cursor-text items-end p-1"
+            className="flex w-full min-w-0 cursor-text items-end p-1 pr-2"
             // The free space around the text belongs to the prompt too.
             onClick={(event) => {
               if (!(event.target as HTMLElement).closest("button")) editor.textareaRef.current?.focus();
             }}
           >
-            <PromptGlyph
-              shell={isShellMode}
-              working={showProcessingAnimation || showFollowUpReadyAnimation}
-              available={composerInputAvailable}
-            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span data-action-tooltip-trigger="" className="z-20 -mr-1 inline-flex h-9 shrink-0 items-center pl-0.5">
+                  <InputGroupButton
+                    type="button"
+                    round
+                    size="icon-sm"
+                    disabled={!composerInputAvailable || Boolean(filePickerRestriction)}
+                    aria-label={msg("session.attachFiles")}
+                    onClick={openFilePicker}
+                  >
+                    <PaperclipIcon />
+                  </InputGroupButton>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {filePickerRestriction ?? msg("session.attachFiles")}
+              </TooltipContent>
+            </Tooltip>
+            {isShellMode && !working && <PromptGlyph working={false} />}
             {recording ? (
               <DictationTimeline
                 getFrequencyData={getDictationFrequencyData}
@@ -297,7 +314,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 handleKeyDown={handleKeyDown}
               />
             )}
-            {showProcessingAnimation || showFollowUpReadyAnimation ? (
+            {working ? (
               <span className="sr-only" role="status" aria-live="polite">
                 {processingStatusLabel}
               </span>
@@ -312,25 +329,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               </span>
             ) : null}
             <div role="group" aria-label={msg("session.messageActions")} className="flex h-9 shrink-0 items-center gap-1 pr-0.5">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span data-action-tooltip-trigger="" className="inline-flex shrink-0">
-                    <InputGroupButton
-                      type="button"
-                      round
-                      size="icon-sm"
-                      disabled={!composerInputAvailable || Boolean(filePickerRestriction)}
-                      aria-label={msg("session.attachFiles")}
-                      onClick={openFilePicker}
-                    >
-                      <PaperclipIcon />
-                    </InputGroupButton>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="top">
-                  {filePickerRestriction ?? msg("session.attachFiles")}
-                </TooltipContent>
-              </Tooltip>
+              {working && <PromptGlyph working />}
               <ComposerActionButtons
                 controller={composerActions}
                 showStopButton={showActionStopButton}
@@ -347,7 +346,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       </div>
 
       {isShellMode ? (
-        <div className="truncate pt-2 pl-9 text-xs text-muted-foreground">
+        <div className="truncate pt-2 pl-16 text-xs text-muted-foreground">
           {shellCommandPreview
             ? msg("session.enterWillRunThisCommandInThe")
             : msg("session.shellCommandModeTypeACommandAfter")}
@@ -394,7 +393,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       ) : null}
 
       {composerActions.promptEnhancementError ? (
-        <div className="pt-2 pl-9 text-xs text-destructive">
+        <div className="pt-2 pl-11 text-xs text-destructive">
           {composerActions.promptEnhancementError}
         </div>
       ) : null}
@@ -404,17 +403,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 });
 
 /** Marks the prompt like the ones above it, and shows what the prompt is up to. */
-function PromptGlyph({ shell, working, available }: { shell: boolean; working: boolean; available: boolean }) {
+function PromptGlyph({ working }: { working: boolean }) {
   return (
     <span
       aria-hidden="true"
-      data-prompt-glyph={working ? "working" : shell ? "shell" : "idle"}
+      data-prompt-glyph={working ? "working" : "shell"}
       className={cn(
         "flex h-9 w-5 shrink-0 items-center justify-center transition-colors *:size-3.5",
-        shell && !working ? "text-usage-amber" : working || available ? "text-primary" : "text-muted-foreground",
+        working ? "text-primary" : "text-usage-amber",
       )}
     >
-      {working ? <PulseGrid /> : shell ? <TerminalIcon /> : <ChevronRightIcon />}
+      {working ? <PulseGrid /> : <TerminalIcon />}
     </span>
   );
 }

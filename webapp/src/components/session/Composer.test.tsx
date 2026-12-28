@@ -398,20 +398,24 @@ describe("Composer", () => {
     expect(screen.queryByRole("button", { name: "Start dictation" })).not.toBeInTheDocument();
   });
 
-  it("places actions after the message and focuses the textarea from the space around it", async () => {
+  it("keeps keyboard and click focus aligned with the composer layout", async () => {
     const user = userEvent.setup();
     renderComposer();
     const textbox = screen.getByRole("textbox", { name: "Message" });
     const actions = screen.getByRole("group", { name: "Message actions" });
     expect(textbox.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const space of [actions, document.querySelector("[data-prompt-glyph]")!]) {
+    for (const space of [actions, screen.getByRole("button", { name: "Attach files" }).parentElement!]) {
       textbox.blur();
       await user.click(space);
       expect(textbox).toHaveFocus();
     }
     await user.keyboard("Review");
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Attach files" })).toHaveFocus();
     await user.tab();
-    expect(within(actions).getByRole("button", { name: "Attach files" })).toHaveFocus();
+    expect(textbox).toHaveFocus();
+    await user.tab();
+    expect(actions.contains(document.activeElement)).toBe(true);
     expect(within(actions).getByRole("button", { name: "Send message" })).toBeEnabled();
   });
 
@@ -419,7 +423,7 @@ describe("Composer", () => {
     const user = userEvent.setup();
     const { unmount } = renderComposer();
     const glyph = () => document.querySelector("[data-prompt-glyph]");
-    expect(glyph()).toHaveAttribute("data-prompt-glyph", "idle");
+    expect(glyph()).not.toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Message" }), "!ls");
     expect(glyph()).toHaveAttribute("data-prompt-glyph", "shell");
     unmount();
@@ -1216,6 +1220,10 @@ describe("Composer", () => {
 
     await waitFor(() => expect(textbox).toHaveFocus());
     expect(textbox).toHaveAttribute("placeholder", "Send a follow-up...");
+    const actions = screen.getByRole("group", { name: "Message actions" });
+    const thinking = document.querySelector('[data-prompt-glyph="working"]')!;
+    expect(textbox.compareDocumentPosition(thinking) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actions.firstElementChild).toBe(thinking);
     await user.keyboard("second");
     expect(textbox).toHaveValue("second");
   });

@@ -85,3 +85,8 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Fixed user-profile UTF-8 stdin and ASCII-safe JSON; documented commands in docs/cli.md. CLI 753 passed, 2 skipped; Ruff, basedpyright, docs build and changed-file gate passed.
 - Live `text` blocks bypass Shiki grammar lookup; regression covers streaming and switching to TypeScript. 1,722 web tests, lint, types, build and changed-file quality passed.
 - Chrome TimelineEntry simulated stream: 22 plain-text checks passed through commit, TypeScript produced 11 styled tokens; no render errors. Isolated harness lacked skills endpoint and font access.
+- Paperclip moved left; Chrome mock verified stable position. 1,722 web tests passed, then focused tests, types and lint passed after assertion typing fix; build and changed gate passed.
+- Working grid moved right before Stop/Send. Chrome mock confirmed both states; 1,722 web tests, lint, types, build and changed quality gate passed.
+- Removed idle composer arrow and its spacing; shell and working indicators retained. 1,722 web tests, lint, types, build and changed quality gate passed.
+- Composer row uses px-2 and default input padding. Chrome verified 18 px on both sides of the paperclip, including typed follow-ups and a 390 px viewport. All 1,722 web tests, lint, types, build and changed quality gate passed.
+- Reduced both paperclip gaps to 14 px. Chrome verified idle and processing gaps and the 32 px target right edge. 128 composer tests, lint, types, build and changed gate passed.
