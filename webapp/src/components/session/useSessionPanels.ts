@@ -11,6 +11,8 @@ type PanelState = {
   full: boolean;
   /** File that a link asked for. A new object asks again. */
   reveal: WorkspaceFileReveal | null;
+  /** Item of the TODO file to go to, until its view has done so. */
+  todoStep: number | null;
 };
 
 const WIDTH = "--panel-width";
@@ -68,10 +70,11 @@ export function usePanelSlide(view: PanelView | null) {
 }
 
 export function useSessionPanels() {
-  const [{ view, full, reveal }, setState] = useState<PanelState>(() => ({
+  const [{ view, full, reveal, todoStep }, setState] = useState<PanelState>(() => ({
     view: useTerminalStore.getState().open ? "terminal" : null,
     full: false,
     reveal: null,
+    todoStep: null,
   }));
   const terminalRequested = useTerminalStore((state) => state.open);
   const requestTerminal = useTerminalStore((state) => state.setOpen);
@@ -90,22 +93,29 @@ export function useSessionPanels() {
   }, []);
   const close = useCallback(() => {
     // Full mode stays on while the panel fades out, and ends with the next opening.
-    setState((state) => ({ ...state, view: null, reveal: null }));
+    setState((state) => ({ ...state, view: null, reveal: null, todoStep: null }));
   }, []);
   const toggle = useCallback((next: PanelView) => {
     setState((state) => (state.view === next
-      ? { ...state, view: null, reveal: null }
+      ? { ...state, view: null, reveal: null, todoStep: null }
       : { ...state, view: next, full: state.view !== null && state.full }));
   }, []);
   const setFull = useCallback((next: boolean) => {
     setState((state) => ({ ...state, full: next }));
   }, []);
   const showFile = useCallback((target: WorkspaceFileReveal, next: "files" | "changes" = "files") => {
-    setState((state) => ({ view: next, reveal: target, full: state.view !== null && state.full }));
+    setState((state) => ({ ...state, view: next, reveal: target, full: state.view !== null && state.full }));
+  }, []);
+
+  const showTodo = useCallback((step: number) => {
+    setState((state) => ({ ...state, view: "todo", todoStep: step, full: state.view !== null && state.full }));
+  }, []);
+  const clearTodoStep = useCallback(() => {
+    setState((state) => ({ ...state, todoStep: null }));
   }, []);
 
   return useMemo(
-    () => ({ view, full, reveal, show, close, toggle, setFull, showFile }),
-    [view, full, reveal, show, close, toggle, setFull, showFile],
+    () => ({ view, full, reveal, todoStep, show, close, toggle, setFull, showFile, showTodo, clearTodoStep }),
+    [view, full, reveal, todoStep, show, close, toggle, setFull, showFile, showTodo, clearTodoStep],
   );
 }

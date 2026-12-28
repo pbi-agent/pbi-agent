@@ -28,6 +28,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Tests write to real `~/.pbi-agent/auth.json` (and a `sessions.db`): `tests/conftest.py` lacks `PBI_AGENT_AUTH_STORE_PATH` isolation. Until fixed run pytest with `HOME=<scratch>`. [verified 2026-11-28]
 
 - Delete `_session_record` in `src/pbi_agent/storage/sessions.py` (use `SessionRecord(**dict(row))` again) once `feat/scheduled-tasks` is merged: only the shared local database needs it, real users never do (user decision). [verified 2026-12-26]
+- File index: outside Git, a file created mid-session (such as `TODO.md`) stays unknown to the web UI until the index is refreshed; `git status` hides this in repositories. Affects Files, the Todo tab and the Todo strip. [verified 2026-12-28]
 - Web i18n phase 4 (optional, deferred): replace English error matching with stable error codes; localize user-facing server messages and command descriptions. [verified 2026-12-27]
 
 ## Topic Pages
@@ -92,3 +93,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Reduced both paperclip gaps to 14 px. Chrome verified idle and processing gaps and the 32 px target right edge. 128 composer tests, lint, types, build and changed gate passed.
 - Shipped settings, title generation and user-profile CLI in PR #555 (merge `cd3e0361`), then prepared v0.83.0. `/verify` in a scratch home passed for CLI, Settings and composer. Release checks: 4,070 Python tests (20 skipped), Ruff, types, dead code, lint, docs and changed-file gate passed.
 - `holdInPlace` clears its timer without `window`: after jsdom teardown it failed master CI once (unhandled `window is not defined`). Regression test added; Chrome confirmed release after 422 ms. 1,723 web and 4,070 Python tests and all static checks passed.
+- Todo strip above the composer (`TodoStrip`, `ui/step-bar.tsx`): current step, one segment per step with hover or tap hints; a press opens the Todo tab at that step (`panels.showTodo`). Hidden without steps, on new sessions and sub-agents, and once finished and idle (user decisions). Chrome with a scripted local model verified a live turn, 60 steps, phone and themes; 1,737 web tests, lint, types, build and changed gate passed. Prototypes under `webapp/` change the shipped CSS, because Tailwind scans that folder.

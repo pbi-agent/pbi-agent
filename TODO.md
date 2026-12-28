@@ -2,4 +2,11 @@
 - [x] Build three strip variants from real app components in `.agents/design/todo-progress`.
 - [x] Check hover, tap, keyboard, long lists, themes and phone width in Chromium.
 - [x] Publish the comparison page.
-- [!] Waiting for the user: pick a variant. Then implement it with tests and remove the prototype.
+- [x] User picks a variant: A, hidden when done and idle, hidden on new sessions.
+- [x] Add `StepBar` primitive and `TodoStrip` above the message box.
+- [x] Open the Todo tab at the pressed step.
+- [x] Cover strip, hidden states, step opening and French labels with tests.
+- [x] Document the strip in `docs/web-ui.md`.
+- [x] Remove the prototype; rebuild the tracked bundle.
+- [x] Pass web tests, lint, types, build and quality gate.
+- [x] Verify in the real app: live edits, click, tap, themes, no `TODO.md`.

@@ -125,7 +125,38 @@ describe("SessionPage", () => {
     }
   });
 
-  it("hides the Todo tab when the workspace has no TODO.md", async () => {
+  it("shows the Todo strip in a session, and opens the list at the pressed step", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
+      ...await fetchWorkspaceFileTree("/workspace"),
+      items: [{ path: "TODO.md", kind: "file" }],
+    });
+    const content = "- [x] One\n- [>] Two\n- [ ] Three\n";
+    vi.mocked(fetchWorkspaceFilePreview).mockResolvedValue({
+      path: "TODO.md", content, size_bytes: content.length, truncated: false, error: null,
+    });
+    renderSessionRoute("/sessions/session-1");
+    await user.click(await screen.findByRole("button", { name: "Pending: Three" }));
+    const panel = await findWorkspacePanel();
+    expect(within(panel).getByRole("tab", { name: "Todo" })).toHaveAttribute("aria-selected", "true");
+    const item = (await within(panel).findByText("Three")).closest("li");
+    await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(item));
+  });
+
+  it("keeps the Todo strip out of a session that has not started", async () => {
+    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
+      ...await fetchWorkspaceFileTree("/workspace"),
+      items: [{ path: "TODO.md", kind: "file" }],
+    });
+    renderSessionRoute("/sessions");
+    fireEvent.click(await screen.findByRole("button", { name: "Open workspace panel" }));
+    expect(await screen.findByRole("tab", { name: "Todo" })).toBeInTheDocument();
+    expect(document.querySelector("[data-todo-strip]")).toBeNull();
+  });
+
+  it("hides the Todo tab and strip when the workspace has no TODO.md", async () => {
     renderSessionRoute("/sessions/session-1");
 
     fireEvent.click(await screen.findByRole("button", { name: "Open workspace panel" }));
@@ -133,6 +164,7 @@ describe("SessionPage", () => {
       expect(fetchWorkspaceFileTree).toHaveBeenCalled();
     });
     expect(screen.queryByRole("tab", { name: "Todo" })).not.toBeInTheDocument();
+    expect(document.querySelector("[data-todo-strip]")).toBeNull();
     expect(fetchWorkspaceFilePreview).not.toHaveBeenCalled();
   });
 

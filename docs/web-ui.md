@@ -69,6 +69,13 @@ while **Go ahead**, **No go**, and **Explain** add that answer in one click. The
 quote and your comment are added to the prompt box and sent with your next
 message.
 
+While `TODO.md` in the workspace has steps, a strip above the prompt box names the
+current one and shows one segment per step. Hover over a segment, tap it, or reach
+it with the arrow keys to read its step. Click it to open that step in the
+[Todo view](#workspace-panel). A blocked step is red. The strip goes away when
+every step is done and the agent has finished, and new sessions do not show it.
+Without a `TODO.md`, nothing appears.
+
 The status line under the prompt box shows, from left to right:
 
 | Item | What it shows and opens |

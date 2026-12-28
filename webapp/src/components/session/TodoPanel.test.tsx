@@ -197,6 +197,25 @@ describe("TodoPanel", () => {
     expect(mockFetchPreview).toHaveBeenCalledWith("ws", "pkg/TODO.md");
   });
 
+  it("goes once to the step the chat asked for, also from another file", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const onStepShown = vi.fn();
+    const panel = (step: number | null) => (
+      <TodoPanel paths={["TODO.md", "pkg/TODO.md"]} workspaceKey="ws" step={step} onStepShown={onStepShown} />
+    );
+    const { rerender } = renderWithProviders(panel(null));
+    await user.click(await screen.findByRole("radio", { name: "pkg/TODO.md" }));
+    await screen.findByText("Nested task");
+    expect(onStepShown).not.toHaveBeenCalled();
+
+    rerender(panel(3));
+    const item = (await screen.findByText("Waiting on API")).closest("li");
+    await waitFor(() => expect(scrollIntoView.mock.contexts).toEqual([item]));
+    expect(onStepShown).toHaveBeenCalledTimes(1);
+  });
+
   it("shows an empty state when the workspace has no TODO.md", async () => {
     renderWithProviders(<TodoPanel paths={[]} workspaceKey="ws" />);
 

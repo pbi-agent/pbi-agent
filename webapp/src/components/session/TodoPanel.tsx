@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { msg } from "@/i18n";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -67,7 +68,7 @@ const STATUS_BY_MARKER: Record<string, TodoStatus> = {
   "-": "dropped",
 };
 
-const STATUS_META: Record<TodoStatus, {
+export const TODO_STATUS_META: Record<TodoStatus, {
   icon: LucideIcon;
   label: string;
   className: string;
@@ -84,10 +85,15 @@ export type TodoCounts = Record<TodoStatus, number> & { total: number };
 
 const TODO_LINE_PATTERN = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX>!-])\]\s+(.*)/;
 
-type TodoItem = { status: TodoStatus; text: string };
+export type TodoItem = { status: TodoStatus; text: string };
+
+/** Item text without its Markdown marks, for places that show plain text. */
+function plainText(markdown: string): string {
+  return markdown.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|~~|`/g, "").trim();
+}
 
 /** The items of a TODO file in reading order, leaving out examples in code blocks. */
-function listTodoItems(content: string): TodoItem[] {
+export function listTodoItems(content: string): TodoItem[] {
   const items: TodoItem[] = [];
   let inFence = false;
   for (const line of content.split("\n")) {
@@ -97,7 +103,7 @@ function listTodoItems(content: string): TodoItem[] {
     }
     if (inFence) continue;
     const match = TODO_LINE_PATTERN.exec(line);
-    if (match) items.push({ status: STATUS_BY_MARKER[match[1]], text: match[2].trim() });
+    if (match) items.push({ status: STATUS_BY_MARKER[match[1]], text: plainText(match[2]) });
   }
   return items;
 }
@@ -192,7 +198,7 @@ function TodoListItem({
   if (!status) {
     return <li className={cn("mb-1 leading-relaxed last:mb-0", context)}>{children}</li>;
   }
-  const { icon: Icon, label, className, traceStatus } = STATUS_META[status];
+  const { icon: Icon, label, className, traceStatus } = TODO_STATUS_META[status];
   return (
     <li data-todo-status={status} className={cn("-mx-2 mb-1 list-none rounded-md px-2 py-0.5 last:mb-0 [ul_&]:-ml-7", context)}>
       <TraceLine block status={traceStatus} className="items-start">
@@ -245,7 +251,7 @@ function TodoFilters({ counts, filter, onChange }: {
     <StatusLineGroup aria-label={msg("session.filterByStatus")} data-todo-counts="">
       {FILTERS.filter(status => counts[status] > 0).map(status => {
         const label = msg(`session.todoFilter.${status}`, { count: counts[status] });
-        const { icon: Icon, className } = STATUS_META[status];
+        const { icon: Icon, className } = TODO_STATUS_META[status];
         const active = filter === status;
         return (
           <PanelAction
@@ -284,7 +290,7 @@ function TodoMap({ items, onPick }: { items: TodoItem[]; onPick: (index: number)
             <button
               type="button"
               tabIndex={-1}
-              aria-label={msg("common.labelled", { label: STATUS_META[status].label, value: text })}
+              aria-label={msg("common.labelled", { label: TODO_STATUS_META[status].label, value: text })}
               className="group/cell flex h-4 max-w-8 min-w-0 flex-1 cursor-pointer items-center outline-none"
               onClick={() => onPick(index)}
             >
@@ -298,16 +304,35 @@ function TodoMap({ items, onPick }: { items: TodoItem[]; onPick: (index: number)
   );
 }
 
-function TodoPage({ path, query, filter, onClearFilter }: {
+function TodoPage({ path, query, filter, onClearFilter, step, onStepShown }: {
   path: string;
   query: ReturnType<typeof useTodoFile>;
   filter: TodoStatus | null;
   onClearFilter: () => void;
+  /** Item to go to once the file is there. */
+  step: number | null;
+  onStepShown: () => void;
 }) {
   const { t: msg } = useTranslation("ui");
   const { data, isPending, isError, items, counts } = query;
   const pageRef = useRef<HTMLDivElement>(null);
   const content = data?.content ?? null;
+  const loaded = Boolean(content);
+  const goTo = useCallback((index: number) => {
+    onClearFilter();
+    // The item may have been filtered out until now.
+    requestAnimationFrame(() => {
+      const item = pageRef.current?.querySelectorAll<HTMLElement>("li[data-todo-status]")[index];
+      item?.scrollIntoView({ block: "center", behavior: "smooth" });
+      item?.toggleAttribute("data-arrived", true);
+      window.setTimeout(() => item?.removeAttribute("data-arrived"), 1200);
+    });
+  }, [onClearFilter]);
+  useEffect(() => {
+    if (step === null || !loaded) return;
+    goTo(step);
+    onStepShown();
+  }, [step, loaded, goTo, onStepShown]);
   if (isPending) {
     return (
       <div className="flex flex-col gap-2 p-5" aria-busy="true">
@@ -337,16 +362,6 @@ function TodoPage({ path, query, filter, onClearFilter }: {
       </Empty>
     );
   }
-  function goTo(index: number) {
-    onClearFilter();
-    // The item may have been filtered out until now.
-    requestAnimationFrame(() => {
-      const item = pageRef.current?.querySelectorAll<HTMLElement>("li[data-todo-status]")[index];
-      item?.scrollIntoView({ block: "center", behavior: "smooth" });
-      item?.toggleAttribute("data-arrived", true);
-      window.setTimeout(() => item?.removeAttribute("data-arrived"), 1200);
-    });
-  }
   return (
     <div ref={pageRef} className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 py-5">
       {items.length > 0 ? (
@@ -370,6 +385,8 @@ function TodoPage({ path, query, filter, onClearFilter }: {
   );
 }
 
+const noop = () => {};
+
 function useTodoFile(path: string | null, workspaceKey: string | null) {
   const { data, isPending, isError } = useQuery({
     queryKey: workspaceFilePreviewQueryKey(workspaceKey, path),
@@ -383,14 +400,23 @@ function useTodoFile(path: string | null, workspaceKey: string | null) {
   return { data, isPending, isError, items, counts };
 }
 
-export function TodoPanel({ paths, workspaceKey }: { paths: readonly string[]; workspaceKey: string | null }) {
+export function TodoPanel({ paths, workspaceKey, step = null, onStepShown = noop }: {
+  paths: readonly string[];
+  workspaceKey: string | null;
+  /** Item of the first file to go to, asked for by the strip in the chat. */
+  step?: number | null;
+  onStepShown?: () => void;
+}) {
   const { t: msg } = useTranslation("ui");
-  const [selectedPath, setSelectedPath] = useState<string | null>(paths[0] ?? null);
-  const path = selectedPath && paths.includes(selectedPath) ? selectedPath : paths[0] ?? null;
+  const firstPath = paths[0] ?? null;
+  const [selectedPath, setSelectedPath] = useState<string | null>(firstPath);
+  if (step !== null && selectedPath !== firstPath) setSelectedPath(firstPath);
+  const path = selectedPath && paths.includes(selectedPath) ? selectedPath : firstPath;
   const query = useTodoFile(path, workspaceKey);
   const [chosen, setChosen] = useState<{ path: string | null; filter: TodoStatus | null }>({ path, filter: null });
   // Drop the filter with the file, and once live edits leave no item with that status.
   const filter = chosen.path === path && chosen.filter && query.counts[chosen.filter] > 0 ? chosen.filter : null;
+  const clearFilter = useCallback(() => setChosen({ path, filter: null }), [path]);
   const scrollerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     claimFocus(scrollerRef.current);
@@ -401,7 +427,7 @@ export function TodoPanel({ paths, workspaceKey }: { paths: readonly string[]; w
       <PanelWell>
         <div ref={scrollerRef} tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto outline-none">
           {path ? (
-            <TodoPage key={path} path={path} query={query} filter={filter} onClearFilter={() => setChosen({ path, filter: null })} />
+            <TodoPage key={path} path={path} query={query} filter={filter} onClearFilter={clearFilter} step={step} onStepShown={onStepShown} />
           ) : (
             <Empty>
               <EmptyHeader>

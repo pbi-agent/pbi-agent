@@ -183,7 +183,7 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
         }}
       />
     ),
-    todo: () => <TodoPanel paths={todoFilePaths} workspaceKey={workspaceQueryKey} />,
+    todo: () => <TodoPanel paths={todoFilePaths} workspaceKey={workspaceQueryKey} step={panels.todoStep} onStepShown={panels.clearTodoStep} />,
     tasks: () => <BackgroundTasksPanel sessionId={sessionId} tasks={tasks} onKill={onKillTask} />,
     terminal: () => <TerminalPanel key={workspace.workspaceQueryKey} folder={workspace.workspaceQueryKey} active={view === "terminal"} />,
   };
