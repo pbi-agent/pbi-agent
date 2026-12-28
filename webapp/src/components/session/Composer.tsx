@@ -24,7 +24,7 @@ import { FOLLOW_UP_OPTIONS, useComposerSubmission, type FollowUpTiming } from ".
 export interface ComposerHandle {
   suggest: (text: string) => void;
   focus: () => void;
-  addReplySnippet: (quote: string, comment: string) => void;
+  addReplySnippet: (quote: string, comment: string, range?: Range) => void;
 }
 
 export interface ComposerProps {

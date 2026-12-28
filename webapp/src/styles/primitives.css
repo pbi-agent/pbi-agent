@@ -442,9 +442,10 @@
   --chart-surface: var(--card);
 }
 
-/* The quoted text stays marked while its reply is being typed. */
-::highlight(reply-quote) {
-  background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+/* Distinguish commented text from the native selection. */
+::highlight(reply-quote),
+::highlight(pending-replies) {
+  background-color: color-mix(in oklab, var(--usage-amber) 26%, transparent);
 }
 
 /* Secondary text inside a hovered row stays readable on the stronger background. */

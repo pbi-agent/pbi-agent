@@ -194,10 +194,10 @@ export function useComposerEditor({
       applyInputState(next, next.length);
     },
     focus: () => textareaRef.current?.focus(),
-    addReplySnippet: (quote: string, comment: string) => {
+    addReplySnippet: (quote: string, comment: string, range?: Range) => {
       setReplySnippets((current) => [
         ...current,
-        { id: `reply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, quote, comment },
+        { id: `reply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, quote, comment, range },
       ]);
       textareaRef.current?.focus();
     },

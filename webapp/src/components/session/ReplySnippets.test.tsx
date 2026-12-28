@@ -42,7 +42,7 @@ describe("reply to selection", () => {
     await user.click(await screen.findByRole("button", { name: "Reply" }));
     const input = screen.getByRole("textbox", { name: "Reply comment" });
     await user.type(input, "Please explain{Enter}");
-    expect(onAddReply).toHaveBeenCalledWith("Assistant answer", "Please explain");
+    expect(onAddReply).toHaveBeenCalledWith("Assistant answer", "Please explain", expect.any(Range));
     expect(screen.queryByRole("dialog", { name: "Reply to selection" })).not.toBeInTheDocument();
   });
 
@@ -70,6 +70,101 @@ describe("reply to selection", () => {
       await user.keyboard("{Escape}");
       expect(highlights.size).toBe(0);
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("marks only the selected occurrences until their replies are removed or sent", async () => {
+    const highlights = new Map<string, { ranges: Range[] }>();
+    vi.stubGlobal("Highlight", class { ranges: Range[]; constructor(...ranges: Range[]) { this.ranges = ranges; } });
+    vi.stubGlobal("CSS", { highlights });
+    try {
+      const user = userEvent.setup();
+      const ref = createRef<ComposerHandle>();
+      renderWithProviders(
+        <>
+          <div data-timeline-entry="assistant">
+            <div data-timeline-content><p>Same</p><p>Same</p></div>
+          </div>
+          <ReplySelectionPopover onAddReply={(...args) => ref.current!.addReplySnippet(...args)} />
+          <Composer ref={ref} inputEnabled sessionEnded={false} liveSessionId="live-1"
+            supportsImageInputs interactiveMode={false} isSubmitting={false} onSubmit={vi.fn().mockResolvedValue(undefined)} />
+        </>,
+      );
+      const [first, second] = screen.getAllByText("Same");
+      const marked = () => highlights.get("pending-replies")?.ranges.map(range => range.startContainer);
+      selectText(second);
+      fireEvent.mouseUp(document);
+      await user.click(await screen.findByRole("button", { name: "Reply" }));
+      await user.type(screen.getByRole("textbox", { name: "Reply comment" }), "Details{Enter}");
+      expect(marked()).toEqual([second]);
+      selectText(first);
+      fireEvent.mouseUp(document);
+      await user.click(await screen.findByRole("button", { name: "Explain" }));
+      expect(marked()).toEqual([second, first]);
+      await user.click(screen.getAllByRole("button", { name: "Remove reply snippet" })[0]);
+      expect(marked()).toEqual([first]);
+      await user.type(screen.getByRole("textbox"), "Thanks{Enter}");
+      await waitFor(() => expect(highlights.size).toBe(0));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("edits and deletes a pending comment only over marked lines", async () => {
+    const user = userEvent.setup();
+    const ref = createRef<ComposerHandle>();
+    const highlights = new Map<string, unknown>();
+    // Radix hides detached anchors in jsdom's zero-sized viewport.
+    const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(800);
+    const height = vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(600);
+    vi.stubGlobal("Highlight", class {});
+    vi.stubGlobal("CSS", { ...CSS, highlights });
+    try {
+      renderWithProviders(
+        <>
+          <div data-timeline-entry="assistant">
+            <div data-timeline-content><p>First line</p></div>
+          </div>
+          <Composer ref={ref} inputEnabled sessionEnded={false} liveSessionId="live-1"
+            supportsImageInputs interactiveMode={false} isSubmitting={false} onSubmit={vi.fn()} />
+        </>,
+      );
+      const answer = screen.getByText("First line");
+      const range = document.createRange();
+      range.selectNodeContents(answer);
+      range.getBoundingClientRect = () => new DOMRect(10, 100, 200, 40);
+      range.getClientRects = () => [new DOMRect(80, 100, 130, 20), new DOMRect(10, 120, 60, 20)] as unknown as DOMRectList;
+      act(() => ref.current!.addReplySnippet("First line", "Original", range));
+      const hover = () => fireEvent.mouseMove(answer, { clientX: 100, clientY: 110 });
+      fireEvent.mouseMove(answer, { clientX: 20, clientY: 110 });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      hover();
+      const input = await screen.findByDisplayValue("Original");
+      await user.clear(input);
+      await user.type(input, "Updated{Shift>}{Enter}{/Shift}line");
+      expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+      await user.keyboard("{Enter}");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByText("Updated line")).toBeInTheDocument();
+      hover();
+      const updated = await screen.findByRole("textbox", { name: "Reply comment" });
+      await user.clear(updated);
+      await user.type(updated, "Click away");
+      await user.click(screen.getByRole("textbox", { name: "Message" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByText("Click away")).toBeInTheDocument();
+      hover();
+      await user.type(await screen.findByDisplayValue("Click away"), " discarded{Escape}");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      hover();
+      await user.type(await screen.findByDisplayValue("Click away"), " pending");
+      await user.click(screen.getByRole("button", { name: "Delete" }));
+      expect(screen.queryByTestId("reply-snippet-card")).not.toBeInTheDocument();
+      expect(highlights.size).toBe(0);
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
       vi.unstubAllGlobals();
     }
   });
@@ -105,7 +200,7 @@ describe("reply to selection", () => {
     selectText(screen.getByText("Want me to fix it?"));
     fireEvent.mouseUp(document);
     await user.click(await screen.findByRole("button", { name: reply }));
-    expect(onAddReply).toHaveBeenCalledExactlyOnceWith("Want me to fix it?", reply);
+    expect(onAddReply).toHaveBeenCalledExactlyOnceWith("Want me to fix it?", reply, expect.any(Range));
     expect(screen.queryByRole("group", { name: "Reply to selection" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(window.getSelection()?.rangeCount).toBe(0);
@@ -165,6 +260,35 @@ describe("reply to selection", () => {
     expect(screen.getByText("const a = 1;")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "src/my app.ts:3-5" }));
     expect(open).toHaveBeenCalledWith("src/my%20app.ts:3-5");
+  });
+
+  it("edits a draft comment inline without sending or changing the quote", async () => {
+    const user = userEvent.setup();
+    const ref = createRef<ComposerHandle>();
+    const onSubmit = vi.fn<(payload: { text: string }) => Promise<void>>().mockResolvedValue(undefined);
+    renderWithProviders(
+      <Composer ref={ref} inputEnabled sessionEnded={false} liveSessionId="live-1"
+        supportsImageInputs interactiveMode={false} isSubmitting={false} onSubmit={onSubmit} />,
+    );
+    act(() => ref.current!.addReplySnippet("Keep this quote", "Original"));
+    const message = screen.getByRole("textbox", { name: "Message" });
+    await user.click(screen.getByRole("button", { name: "Edit reply comment" }));
+    expect(screen.getByDisplayValue("Original")).toHaveFocus();
+    expect(screen.getByDisplayValue("Original")).toHaveClass("min-h-5", "p-0");
+    await user.keyboard("discard{Escape}");
+    expect(message).toHaveFocus();
+    await user.click(screen.getByText("Original"));
+    await user.clear(screen.getByRole("textbox", { name: "Reply comment" }));
+    await user.keyboard("First{Shift>}{Enter}{/Shift}second{Enter}");
+    expect(message).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.click(screen.getByText("First second"));
+    await user.keyboard("{Control>}a{/Control}Final version");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const { text } = onSubmit.mock.calls[0][0];
+    expect(text).toContain("<quoted_text>\nKeep this quote\n</quoted_text>");
+    expect(text).toContain("<user_comment>\nFinal version\n</user_comment>");
   });
 
   it("sends reply snippets with xml tags alongside composer text", async () => {

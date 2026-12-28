@@ -1,5 +1,7 @@
 export type ReplySnippet = {
   id: string;
+  /** Live assistant selection, never serialized into the prompt. */
+  range?: Range;
   quote: string;
   comment: string;
 };
