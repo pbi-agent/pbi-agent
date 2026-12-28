@@ -1,0 +1,5 @@
+@import "../../../webapp/src/styles/index.css";
+@source "../../../webapp/src";
+/* The app itself never scrolls as a page; this one does. */
+html, body, #root { height: auto; min-height: 100%; overflow: visible; }
+body { overflow-x: clip; background: var(--background); color: var(--foreground); }
