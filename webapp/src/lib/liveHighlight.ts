@@ -84,7 +84,8 @@ export function advance(highlighter: Highlighter, language: string, previous: Li
 
 export function useLiveHighlight(value: string, language: string | undefined): LiveCode | null {
   const [loaded, setLoaded] = useState<{ language: string; highlighter: Highlighter | null }>();
-  const active = Boolean(language && value);
+  // Shiki accepts text for tokenization but has no grammar for getLanguage().
+  const active = Boolean(language && language !== "text" && value);
   useEffect(() => {
     if (!active || !language) return;
     let cancelled = false;

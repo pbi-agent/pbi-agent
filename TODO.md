@@ -18,3 +18,9 @@
 - [x] Fix stdin and JSON encoding with regression coverage
 - [x] Document config user-profile in CLI reference
 - [x] Verify CLI suite, Python checks, docs build and changed-file gate — passed (753 CLI tests, 2 skipped)
+
+- [x] Route live `text` blocks to the plain renderer.
+- [x] Verify streaming updates and switching languages in a regression test.
+- [x] Verify frontend suite, lint, types, bundle and changed-file quality.
+- [x] Identify browser entry point for simulated assistant previews.
+- [x] Verify incremental text and highlighted code in Chrome and clean up.

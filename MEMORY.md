@@ -83,3 +83,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Clarified user-profile reply preferences vs action rules (no automatic precedence), added help examples, edit flags and verification hints. Isolated CLI/JSON, CLI suite (2 skipped), Ruff, basedpyright, docs and changed-file gate passed.
 - Renamed `config profiles` to `config model-profiles` with no alias (user decision); config typos get suggestions; user-profile set rejects repeated flags and multiline name/role, show prints `(not set)`. Full pytest, Ruff, basedpyright, docs build, changed-file gate and isolated CLI replay passed.
 - Fixed user-profile UTF-8 stdin and ASCII-safe JSON; documented commands in docs/cli.md. CLI 753 passed, 2 skipped; Ruff, basedpyright, docs build and changed-file gate passed.
+- Live `text` blocks bypass Shiki grammar lookup; regression covers streaming and switching to TypeScript. 1,722 web tests, lint, types, build and changed-file quality passed.
+- Chrome TimelineEntry simulated stream: 22 plain-text checks passed through commit, TypeScript produced 11 styled tokens; no render errors. Isolated harness lacked skills endpoint and font access.
