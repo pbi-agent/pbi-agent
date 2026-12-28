@@ -1,11 +1,6 @@
-- [x] Locate composer controls and processing indicator.
-- [x] Move attachment left and verify control order in both states.
-- [x] Validate frontend and rebuild tracked assets.
-- [x] Move only the working grid to the right before the action buttons.
-- [x] Verify processing order and rerun frontend checks.
-- [x] Remove idle arrow and verify shell and working states.
-- [x] Rebuild and validate frontend.
-- [x] Match paperclip-to-border and paperclip-to-caret distances.
-- [x] Measure layout in Chrome and run frontend checks.
-- [x] Reduce both paperclip gaps by 4 px without changing button size.
-- [x] Verify spacing and frontend checks.
+- [x] Inspect unpushed commits; scan for secrets.
+- [x] Verify CLI and web UI in a scratch home.
+- [x] Merge PR #555 with green checks.
+- [x] Bump to v0.83.0 and write changelog.
+- [x] Validate the release branch.
+- [>] Merge the release PR and verify PyPI, tag and GitHub Release.
