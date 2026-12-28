@@ -339,20 +339,15 @@ code, so you can collect several comments and send them together.
 
 ### Session titles
 
-A new session is first titled with the start of its first message. When the
-local title model is available, that title is replaced a moment later by a
-one-line summary generated on your machine; nothing is sent to a provider for
-it, and a title you edit yourself is never overwritten.
+By default, new chats use the first 80 characters of the first message as the title.
+When you first turn on **Generate chat titles** in **Settings → Title generation**, the on-device model is selected. Choosing the session model or a saved profile instead sends the first message to the selected provider. Turning generation off keeps your model selection. A title you edit yourself is never overwritten.
 
-The first time `pbi-agent web` starts, it downloads the title model
-([oot-oneliner](https://huggingface.co/oot-ai/oot-oneliner-GGUF), about 1.1 GB,
-LFM license) and the official prebuilt
-[llama.cpp](https://github.com/ggml-org/llama.cpp) build for your platform
-(13-25 MB) in the background into `~/.pbi-agent/title-model`. Both are pinned
-to one version and verified against a SHA-256 checksum, and an interrupted
-download resumes on the next start. Until they are present, and on platforms
-without a prebuilt llama.cpp build, titles stay as the start of the first
-message. Set `PBI_AGENT_LOCAL_TITLES=0` to turn this off.
+For on-device titles, click **Download model** and confirm the size. This installs
+[oot-oneliner](https://huggingface.co/oot-ai/oot-oneliner-GGUF) (about 1.1 GB,
+LFM license) and [llama.cpp](https://github.com/ggml-org/llama.cpp) (13–25 MB)
+under `~/.pbi-agent/title-model`. Both are pinned and verified by SHA-256.
+Existing installations work without another download. Confirm again to resume an interrupted download. Until the model is ready, chats keep the first-message title.
+Set `PBI_AGENT_LOCAL_TITLES=0` to disable the local option.
 
 ### Tasks
 

@@ -11,7 +11,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from pbi_agent import session_titles
 from pbi_agent.config import (
     LOCAL_STT_PROVIDER_ID,
     ResolvedRuntime,
@@ -70,11 +69,6 @@ def create_app(
             target=manager.warm_file_mentions_cache,
             daemon=True,
             name="pbi-agent-web-mention-cache",
-        ).start()
-        threading.Thread(
-            target=session_titles.ensure_assets,
-            daemon=True,
-            name="pbi-agent-web-title-assets",
         ).start()
         threading.Thread(
             target=_resume_local_stt_download,

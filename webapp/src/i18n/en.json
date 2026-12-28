@@ -36,6 +36,7 @@
       "model-profiles": "Model Profiles",
       "speech": "Speech-to-text",
       "prompt-enhancement": "Prompt enhancement",
+      "titles": "Title generation",
       "prompt-suggestions": "Prompt suggestions",
       "commit-messages": "Commit messages",
       "commands": "Commands",

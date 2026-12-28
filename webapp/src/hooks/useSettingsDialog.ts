@@ -7,6 +7,7 @@ export type SettingsTabId =
   | "notifications"
   | "providers"
   | "prompt-enhancement"
+  | "titles"
   | "prompt-suggestions"
   | "commit-messages"
   | "new-sessions"

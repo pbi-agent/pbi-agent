@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pbi_agent._config_models import (
     ComputerConfig,
     InternalConfig,
@@ -323,6 +325,9 @@ def delete_model_profile_config(
         config.web.prompt_enhancement_profile_id = None
     if config.web.commit_message_profile_id == normalized_id:
         config.web.commit_message_profile_id = None
+    if config.web.title_profile_id == normalized_id:
+        config.web.title_profile_id = None
+        config.web.generate_titles = False
     if config.web.next_prompt_profile_id == normalized_id:
         config.web.next_prompt_profile_id = None
     return cfg.save_internal_config_with_revision(
@@ -419,6 +424,27 @@ def update_commit_message_config(
     config = cfg.load_internal_config()
     config.web.commit_message_profile_id = _existing_profile_id(config, profile_id)
     config.web.write_commit_messages = enabled
+    revision = cfg.save_internal_config_with_revision(
+        config, expected_revision=expected_revision
+    )
+    return config.web, revision
+
+
+def update_title_config(
+    *,
+    enabled: bool,
+    mode: Literal["local", "model"],
+    profile_id: str | None,
+    expected_revision: str | None = None,
+) -> tuple[WebConfig, str]:
+    from pbi_agent import config as cfg
+
+    config = cfg.load_internal_config()
+    config.web.title_profile_id = (
+        _existing_profile_id(config, profile_id) if mode == "model" else None
+    )
+    config.web.generate_titles = enabled
+    config.web.title_mode = mode
     revision = cfg.save_internal_config_with_revision(
         config, expected_revision=expected_revision
     )

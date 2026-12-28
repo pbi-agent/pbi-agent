@@ -4,7 +4,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import {
   AlertTriangleIcon, Bell, Bot, Boxes, Cable, ChevronDown, Database, GitCommitHorizontal, Layers, CornerDownRight,
   MessageSquarePlus, MessagesSquare, Mic, Monitor, Palette, Plug, Search, Sparkles, Terminal,
-  UserRound, WandSparkles, XIcon, type LucideIcon,
+  TextCursorInput, UserRound, WandSparkles, XIcon, type LucideIcon,
 } from "lucide-react";
 import type { ConfigBootstrapPayload, ProviderView } from "../../types";
 import { useSettingsConfig } from "./useSettingsConfig";
@@ -30,8 +30,9 @@ import { ProviderUsageLimitsDialog } from "./ProviderUsageLimitsDialog";
 import { ProvidersSettingsSection } from "./ProvidersSettingsSection";
 import { ProfileSettingsSection } from "./ProfileSettingsSection";
 import { NewSessionsSection } from "./NewSessionsSection";
-import { PromptSuggestionsSection } from "./PromptSuggestionsSection";
+import { ToggleModelSection } from "./ToggleModelSection";
 import { TaskModelSection } from "./TaskModelSection";
+import { TitleSettingsSection } from "./TitleSettingsSection";
 import { ProviderModal } from "./ProviderModal";
 import { KitsSettingsSection } from "./KitsSettingsSection";
 import { SkillsSettingsSection } from "./SkillsSettingsSection";
@@ -58,6 +59,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       { id: "speech", icon: Mic },
       { id: "prompt-enhancement", icon: WandSparkles },
       { id: "prompt-suggestions", icon: CornerDownRight },
+      { id: "titles", icon: TextCursorInput },
       { id: "commit-messages", icon: GitCommitHorizontal },
     ],
   },
@@ -372,6 +374,7 @@ function SettingsContent() {
     handleSetPromptEnhancementProfile,
     handleSetCommitMessages,
     handleSetNewSessions,
+    handleSetTitleGeneration,
     handleSetNextPromptSuggestions,
     handleSaveMaintenance,
     handleSaveComputer,
@@ -487,6 +490,16 @@ function SettingsContent() {
             />
           )}
 
+          {activeTab === "titles" && (
+            <TitleSettingsSection
+              enabled={configData.generate_titles}
+              mode={configData.title_mode}
+              profiles={model_profiles}
+              profileId={configData.title_profile_id}
+              onSave={handleSetTitleGeneration}
+            />
+          )}
+
           {activeTab === "commit-messages" && (
             <TaskModelSection
               key="commit-messages"
@@ -505,7 +518,13 @@ function SettingsContent() {
           )}
 
           {activeTab === "prompt-suggestions" && (
-            <PromptSuggestionsSection
+            <ToggleModelSection
+              id="prompt-suggestions"
+              title={msg("settings.promptSuggestions")}
+              description={msg("settings.promptSuggestionsDescription")}
+              label={msg("settings.suggestNextMessage")}
+              toggleDescription={msg("settings.suggestNextMessageCost")}
+              modelDescription={msg("settings.suggestNextMessageModel")}
               enabled={suggest_next_prompt}
               profiles={model_profiles}
               profileId={next_prompt_profile_id}

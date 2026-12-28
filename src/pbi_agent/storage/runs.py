@@ -388,7 +388,7 @@ class RunsMixin(Database):
                 )
             return runs
 
-        regular = "agent_type NOT IN ('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt')"
+        regular = "agent_type NOT IN ('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt', 'session_title')"
         return (
             latest(f"{regular} AND status IN ({_ACTIVE_RUN_SESSION_STATUSES_SQL})"),
             latest(regular),
@@ -405,7 +405,7 @@ class RunsMixin(Database):
         params: list[object] = [session_id]
         if not include_ended:
             where += f" AND status IN ({_ACTIVE_RUN_SESSION_STATUSES_SQL})"
-        where += " AND agent_type NOT IN ('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt')"
+        where += " AND agent_type NOT IN ('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt', 'session_title')"
         with self._lock:
             row = self._conn.execute(
                 f"SELECT * FROM run_sessions WHERE {where} "
@@ -563,7 +563,7 @@ class RunsMixin(Database):
                 "JOIN run_sessions AS web ON web.session_id = child.session_id "
                 "WHERE s.directory = ? "
                 "AND (child.agent_type IS NULL OR child.agent_type NOT IN "
-                "('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt')) "
+                "('web_session', 'prompt_enhancement', 'commit_message', 'request_text', 'next_prompt', 'session_title')) "
                 "AND child.status IN "
                 f"({_ACTIVE_RUN_SESSION_STATUSES_SQL}) "
                 "AND web.agent_type = 'web_session' "

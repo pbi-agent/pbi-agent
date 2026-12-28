@@ -738,6 +738,9 @@ export type ConfigBootstrapPayload = {
   commit_message_profile_id: string | null;
   write_commit_messages: boolean;
   new_sessions_in_worktree: boolean;
+  generate_titles: boolean;
+  title_mode: "local" | "model";
+  title_profile_id: string | null;
   suggest_next_prompt: boolean;
   next_prompt_profile_id: string | null;
   maintenance: MaintenanceConfig;

@@ -1,5 +1,12 @@
-- [x] Trace profile form, tests, docs and update semantics.
-- [x] Simplify form: no ID, sub-agent model or custom value; collapsed Advanced section.
-- [x] Update profile form tests and docs.
-- [x] Pass frontend tests, lint, types, builds and quality gate.
-- [x] Verify add and edit dialogs in the browser.
+- [x] Trace title generation, profile settings and speech download flow
+- [x] Add profile routing and explicit local model installation
+- [x] Expose title controls and confirmation in Settings
+- [x] Cover profile selection and download behavior with tests
+- [x] Verify checks and generated assets
+- [x] Compare title settings with Prompt suggestions and identify default changes
+- [x] Default to first-message titles and preserve the chosen model across toggles
+- [x] Match the Prompt suggestions switch and profile layout
+- [x] Verify settings behavior, tests, and generated assets
+- [x] Check title defaults and saved profile handling
+- [x] Default new selections to local and verify the download button on enable
+- [x] Run regression checks and update documentation

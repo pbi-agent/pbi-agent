@@ -22,6 +22,9 @@ import {
   setActiveModelProfile,
   setCommitMessages,
   setNewSessions,
+  setTitleGeneration,
+  fetchTitleModelStatus,
+  downloadTitleModel,
   setNextPromptSuggestions,
   setPromptEnhancementProfile,
   setSttProvider,
@@ -198,6 +201,65 @@ describe("SettingsPage", () => {
     vi.mocked(setNewSessions).mockRejectedValueOnce(new Error("Disk is full."));
     await user.click(screen.getByRole("radio", { name: "Git worktree" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Disk is full.");
+  });
+
+  it("downloads the local title model only after confirmation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ generate_titles: true, title_mode: "local" }));
+    const status = { total_bytes: 1100000000, downloaded_bytes: 0, error: null };
+    vi.mocked(fetchTitleModelStatus).mockResolvedValue({ ...status, state: "missing" });
+    vi.mocked(downloadTitleModel).mockResolvedValue({ ...status, state: "downloading" });
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Title generation");
+    const button = await screen.findByRole("button", { name: /Download model/ });
+    await user.click(button);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("1100 MB");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(downloadTitleModel).not.toHaveBeenCalled();
+    await user.click(button);
+    await user.click(screen.getByRole("button", { name: "Download" }));
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    expect(downloadTitleModel).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the on-device download when title generation is first enabled", async () => {
+    vi.mocked(fetchTitleModelStatus).mockResolvedValue({ state: "missing", downloaded_bytes: 0, total_bytes: 1100000000, error: null });
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Title generation");
+    const toggle = await screen.findByRole("switch", { name: "Generate chat titles" });
+    expect(toggle).not.toBeChecked();
+    const model = screen.getByRole("combobox", { name: "Model profile" });
+    expect(model).toBeDisabled();
+    expect(model).toHaveTextContent("On-device model");
+    expect(fetchTitleModelStatus).not.toHaveBeenCalled();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ generate_titles: true }));
+    await user.click(toggle);
+    expect(await screen.findByRole("button", { name: /Download model/ })).toBeEnabled();
+    expect(setTitleGeneration).toHaveBeenCalledWith({ generate_titles: true, title_mode: "local", title_profile_id: null }, "rev-1");
+    expect(downloadTitleModel).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected title profile when switched off", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ generate_titles: true, title_mode: "model", title_profile_id: "analysis" }));
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Title generation");
+    await user.click(await screen.findByRole("switch", { name: "Generate chat titles" }));
+    await waitFor(() => expect(setTitleGeneration).toHaveBeenCalledWith({ generate_titles: false, title_mode: "model", title_profile_id: "analysis" }, "rev-1"));
+  });
+
+  it("chooses a title profile without downloading a model", async () => {
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ generate_titles: true, title_mode: "local" }));
+    const user = userEvent.setup();
+    vi.mocked(fetchTitleModelStatus).mockResolvedValue({ state: "ready", downloaded_bytes: 1, total_bytes: 1, error: null });
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Title generation");
+    const model = await screen.findByRole("combobox");
+    expect(model).toHaveTextContent("On-device model");
+    await selectRadixOption(user, model, "Analysis (OpenAI Main)");
+    await waitFor(() => expect(setTitleGeneration).toHaveBeenCalledWith({ generate_titles: true, title_mode: "model", title_profile_id: "analysis" }, "rev-1"));
+    expect(downloadTitleModel).not.toHaveBeenCalled();
   });
 
   it("sets up suggestions for the next message", async () => {

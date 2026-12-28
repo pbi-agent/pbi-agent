@@ -14,6 +14,7 @@ import {
   setActiveModelProfile,
   setCommitMessages,
   setNewSessions,
+  setTitleGeneration,
   setNextPromptSuggestions,
   setPromptEnhancementProfile,
   setSttProvider,
@@ -224,6 +225,15 @@ export function useSettingsConfig() {
     }
   }
 
+  async function handleSetTitleGeneration(settings: Parameters<typeof setTitleGeneration>[0]): Promise<void> {
+    try {
+      await setTitleGeneration(settings, getRevision());
+      await invalidateBoth();
+    } catch (err) {
+      wrapStale(err);
+    }
+  }
+
   async function handleSetNextPromptSuggestions(enabled: boolean, profileId: string | null): Promise<void> {
     try {
       await setNextPromptSuggestions(enabled, profileId, getRevision());
@@ -307,6 +317,7 @@ export function useSettingsConfig() {
     handleSetPromptEnhancementProfile,
     handleSetCommitMessages,
     handleSetNewSessions,
+    handleSetTitleGeneration,
     handleSetNextPromptSuggestions,
     handleSaveMaintenance,
     handleSaveComputer,

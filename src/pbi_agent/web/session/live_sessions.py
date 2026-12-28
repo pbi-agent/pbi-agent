@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import logging
 import threading
 import uuid
 from pathlib import Path
 from typing import Any
 
-from pbi_agent import session_titles
 from pbi_agent.agent.error_formatting import format_user_facing_error
 from pbi_agent.agent.session import (
     COMPACT_COMMAND,
@@ -45,8 +43,6 @@ from pbi_agent.web.session.serializers import (
     _message_image_payload,
     _persisted_web_run_status,
     _runtime_summary,
-    _serialize_session,
-    _session_title_for_input,
     _snapshot_item_id,
 )
 from pbi_agent.web.session.state import (
@@ -55,6 +51,7 @@ from pbi_agent.web.session.state import (
     LiveSessionState,
     _now_iso,
 )
+from pbi_agent.web.session.titles import TitlesMixin
 from pbi_agent.web.uploads import (
     file_attachment_payloads,
     load_uploaded_image,
@@ -64,10 +61,8 @@ from pbi_agent.web.uploads import (
 
 _LOCAL_COMMANDS = TEMPORARY_LOCAL_COMMANDS | {COMPACT_COMMAND}
 
-_log = logging.getLogger(__name__)
 
-
-class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
+class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
     _app_stream: EventStream
     _directory_key: str
     _ensure_worker_creation_allowed_locked: Any
@@ -515,54 +510,6 @@ class LiveSessionsMixin(FollowUpsMixin, ImageUploadsMixin):
         if command.model_profile_id is None:
             return None
         return command.model_profile_id
-
-    def _ensure_saved_session_title(self, session_id: str, text: str) -> None:
-        title = _session_title_for_input(text)
-        if not title:
-            return
-        with SessionStore() as store:
-            record = store.get_session(session_id)
-            if record is None or record.directory != self._directory_key:
-                raise KeyError(session_id)
-            if record.title.strip():
-                return
-            store.update_session(session_id, title=title)
-            updated = store.get_session(session_id)
-        if updated is not None:
-            self._app_stream.publish(
-                "session_updated",
-                {"session": _serialize_session(updated)},
-            )
-        if session_titles.should_generate_title(text):
-            threading.Thread(
-                target=self._apply_local_session_title,
-                args=(session_id, text, title),
-                daemon=True,
-                name="pbi-agent-web-session-title",
-            ).start()
-
-    def _apply_local_session_title(
-        self, session_id: str, text: str, placeholder: str
-    ) -> None:
-        """Replace the truncated first-message title with a generated one,
-        unless the session was renamed or removed in the meantime."""
-        try:
-            title = session_titles.generate_title(text)
-            if not title or title == placeholder:
-                return
-            with SessionStore() as store:
-                if not store.replace_session_title(
-                    session_id, expected=placeholder, title=title
-                ):
-                    return
-                updated = store.get_session(session_id)
-            if updated is not None:
-                self._app_stream.publish(
-                    "session_updated",
-                    {"session": _serialize_session(updated)},
-                )
-        except Exception:
-            _log.debug("Local session title failed", exc_info=True)
 
     def submit_question_response(
         self,
