@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { UIMessage } from "@/i18n";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ChevronRightIcon } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { fetchProviderModels } from "../../api";
 import type {
   ConfigOptions,
@@ -13,6 +14,11 @@ import { EMPTY_SELECT_VALUE, fromSelectValue, toSelectValue } from "../../lib/se
 import { FieldHint } from "../shared/FieldHint";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../ui/collapsible";
 import { FormDialog } from "../ui/form-dialog";
 import {
   Field,
@@ -36,10 +42,8 @@ import { CORE_TOOLS, TOOL_VISIBILITY_OPTIONS, type ToolName } from "./builtinToo
 
 interface FormState {
   name: string;
-  id: string;
   provider_id: string;
   model: string;
-  sub_agent_model: string;
   reasoning_effort: string;
   reasoning_mode: string;
   max_tokens: string;
@@ -57,10 +61,8 @@ function initForm(
   if (profile) {
     return {
       name: profile.name,
-      id: profile.id,
       provider_id: profile.provider_id,
       model: profile.model ?? "",
-      sub_agent_model: profile.sub_agent_model ?? "",
       reasoning_effort: profile.reasoning_effort ?? "",
       reasoning_mode: profile.reasoning_mode ?? "",
       max_tokens: profile.max_tokens?.toString() ?? "",
@@ -73,10 +75,8 @@ function initForm(
   }
   return {
     name: "",
-    id: "",
     provider_id: providers?.[0]?.id ?? "",
     model: "",
-    sub_agent_model: "",
     reasoning_effort: "",
     reasoning_mode: "",
     max_tokens: "",
@@ -89,7 +89,6 @@ function initForm(
 }
 
 export type ProfilePayload = {
-  id?: string | null;
   name: string;
   provider_id: string;
   model?: string | null;
@@ -111,8 +110,6 @@ interface Props {
   onSave: (payload: ProfilePayload) => Promise<void>;
   onClose: () => void;
 }
-
-type ModelFieldMode = "select" | "custom";
 
 function toInt(s: string): number | null {
   const n = parseInt(s, 10);
@@ -150,19 +147,6 @@ function formatModelLabel(model: ProviderModelView): string {
   return model.id;
 }
 
-function matchesKnownModel(
-  value: string,
-  providerModels: ProviderModelListPayload | null,
-): boolean {
-  const trimmed = value.trim();
-  if (!trimmed || !providerModels) {
-    return false;
-  }
-  return providerModels.models.some(
-    (model) => model.id === trimmed || model.aliases.includes(trimmed),
-  );
-}
-
 function currentModelOption(
   value: string,
   providerModels: ProviderModelListPayload | null,
@@ -188,16 +172,6 @@ function currentModelOption(
     value: trimmed,
     label: msg("settings.aliasFor", { value0: trimmed, value1: matched.id }),
   };
-}
-
-function preferredModelMode(
-  value: string,
-  providerModels: ProviderModelListPayload | null,
-): ModelFieldMode {
-  if (!value.trim()) {
-    return "select";
-  }
-  return matchesKnownModel(value, providerModels) ? "select" : "custom";
 }
 
 type ReasoningCapabilityField =
@@ -240,102 +214,64 @@ function compatibleReasoningValuesForModels(
     );
 }
 
-function preferredValueMode(
-  value: string,
-  suggestedValues: string[],
-): ModelFieldMode {
-  const trimmed = value.trim();
-  if (!trimmed || suggestedValues.includes(trimmed)) {
-    return "select";
-  }
-  return "custom";
-}
-
-interface SelectOrCustomValueControlProps {
+interface ValueControlProps {
   label: string;
   name: string;
   value: string;
-  placeholder: string;
-  defaultOptionLabel?: string;
-  mode: ModelFieldMode;
-  setMode: (mode: ModelFieldMode) => void;
+  placeholder?: string;
   options: Array<{ value: string; label: string }>;
   onChange: (value: string) => void;
   selectAvailable?: boolean;
-  selectButtonLabel: string;
 }
 
-function SelectOrCustomValueControl({
+/** Select from known values, or type one when the provider cannot list any. */
+function ValueControl({
   label,
   name,
   value,
   placeholder,
-  defaultOptionLabel,
-  mode,
-  setMode,
   options,
   onChange,
   selectAvailable = true,
-  selectButtonLabel,
-}: SelectOrCustomValueControlProps) {
+}: ValueControlProps) {
   const { t: msg } = useTranslation("ui");
-  if (selectAvailable && mode === "select") {
+  if (!selectAvailable) {
     return (
-      <>
-        <FieldLabel>{label}</FieldLabel>
-        <Select
-          value={toSelectValue(value)}
-          onValueChange={(nextValue) =>
-            onChange(fromSelectValue(nextValue))
-          }
-        >
-          <SelectTrigger aria-label={label} data-settings-select>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={EMPTY_SELECT_VALUE}>
-              {defaultOptionLabel ?? msg("settings.providerDefault")}
-            </SelectItem>
-            {options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setMode("custom")}
-        >
-          {msg("settings.customValue")}
-        </Button>
-      </>
+      <Field>
+        <FieldLabel htmlFor={`profile-${name}`}>{label}</FieldLabel>
+        <Input
+          id={`profile-${name}`}
+          name={name}
+          data-settings-input
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+        />
+      </Field>
     );
   }
-
   return (
-    <>
+    <Field>
       <FieldLabel>{label}</FieldLabel>
-      <Input
-        name={name}
-        data-settings-input
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-      />
-      {selectAvailable && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setMode("select")}
-        >
-          {selectButtonLabel}
-        </Button>
-      )}
-    </>
+      <Select
+        value={toSelectValue(value)}
+        onValueChange={(nextValue) => onChange(fromSelectValue(nextValue))}
+      >
+        <SelectTrigger aria-label={label} data-settings-select>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={EMPTY_SELECT_VALUE}>
+            {msg("settings.providerDefault")}
+          </SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }
 
@@ -349,7 +285,11 @@ function modelChoices(value: string, providerModels: ProviderModelListPayload | 
   return current ? [current, ...choices] : choices;
 }
 
-function useModelDiscovery(form: FormState, options: ConfigOptions) {
+function useModelDiscovery(
+  form: FormState,
+  subAgentModel: string,
+  options: ConfigOptions,
+) {
   const { t: msg } = useTranslation("ui");
   const [providerModels, setProviderModels] =
     useState<ProviderModelListPayload | null>(null);
@@ -357,19 +297,6 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
   const [providerModelsError, setProviderModelsError] = useState<string | null>(
     null,
   );
-  const [modelMode, setModelMode] = useState<ModelFieldMode>("custom");
-  const [subAgentModelMode, setSubAgentModelMode] =
-    useState<ModelFieldMode>("custom");
-  const [reasoningEffortMode, setReasoningEffortMode] =
-    useState<ModelFieldMode>(() =>
-      preferredValueMode(form.reasoning_effort, options.reasoning_efforts),
-    );
-  const formRef = useRef(form);
-
-  useEffect(() => {
-    formRef.current = form;
-  }, [form]);
-
   const discoveredModelsAvailable = Boolean(
     providerModels &&
     providerModels.discovery_supported &&
@@ -380,22 +307,18 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
     () => modelChoices(form.model, providerModels, msg),
     [form.model, providerModels, msg],
   );
-  const subAgentModelOptions = useMemo(
-    () => modelChoices(form.sub_agent_model, providerModels, msg),
-    [form.sub_agent_model, providerModels, msg],
-  );
   const reasoningEfforts = useMemo(
     () =>
       compatibleReasoningValuesForModels(
         form.model,
-        form.sub_agent_model,
+        subAgentModel,
         providerModels,
         "supported_reasoning_efforts",
         options.reasoning_efforts,
       ),
     [
       form.model,
-      form.sub_agent_model,
+      subAgentModel,
       options.reasoning_efforts,
       providerModels,
     ],
@@ -418,12 +341,12 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
     () =>
       compatibleReasoningValuesForModels(
         form.model,
-        form.sub_agent_model,
+        subAgentModel,
         providerModels,
         "supported_reasoning_modes",
         null,
       ),
-    [form.model, form.sub_agent_model, providerModels],
+    [form.model, subAgentModel, providerModels],
   );
 
   useEffect(() => {
@@ -447,34 +370,6 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
             return;
           }
           setProviderModels(payload);
-          const currentForm = formRef.current;
-          const nextDiscoveredModelsAvailable = Boolean(
-            payload.discovery_supported &&
-            !payload.error &&
-            payload.models.length > 0,
-          );
-          setModelMode(
-            nextDiscoveredModelsAvailable
-              ? preferredModelMode(currentForm.model, payload)
-              : "custom",
-          );
-          setSubAgentModelMode(
-            nextDiscoveredModelsAvailable
-              ? preferredModelMode(currentForm.sub_agent_model, payload)
-              : "custom",
-          );
-          setReasoningEffortMode(
-            preferredValueMode(
-              currentForm.reasoning_effort,
-              compatibleReasoningValuesForModels(
-                currentForm.model,
-                currentForm.sub_agent_model,
-                payload,
-                "supported_reasoning_efforts",
-                options.reasoning_efforts,
-              ),
-            ),
-          );
         })
         .catch((err) => {
           if (cancelled) {
@@ -482,14 +377,6 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
           }
           setProviderModels(null);
           setProviderModelsError((err as Error).message);
-          setModelMode("custom");
-          setSubAgentModelMode("custom");
-          setReasoningEffortMode(
-            preferredValueMode(
-              formRef.current.reasoning_effort,
-              options.reasoning_efforts,
-            ),
-          );
         })
         .finally(() => {
           if (!cancelled) {
@@ -501,7 +388,7 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
     return () => {
       cancelled = true;
     };
-  }, [form.provider_id, options.reasoning_efforts]);
+  }, [form.provider_id]);
 
   const discoveryMessage =
     providerModelsError ??
@@ -511,17 +398,10 @@ function useModelDiscovery(form: FormState, options: ConfigOptions) {
       : null);
 
   return {
-    modelMode,
-    setModelMode,
-    subAgentModelMode,
-    setSubAgentModelMode,
-    reasoningEffortMode,
-    setReasoningEffortMode,
     providerModelsPending,
     discoveryMessage,
     discoveredModelsAvailable,
     modelOptions,
-    subAgentModelOptions,
     reasoningEffortOptions,
     reasoningModes,
   };
@@ -536,9 +416,7 @@ function hasUnchangedReasoningTarget(
     selectedProvider?.kind === "openai" &&
     Boolean(profile?.reasoning_mode) &&
     form.provider_id === profile?.provider_id &&
-    form.model.trim() === (profile?.model ?? "").trim() &&
-    form.sub_agent_model.trim() ===
-      (profile?.sub_agent_model ?? "").trim()
+    form.model.trim() === (profile?.model ?? "").trim()
   );
 }
 
@@ -554,23 +432,21 @@ export function ModelProfileModal({
   const [form, setForm] = useState<FormState>(() =>
     initForm(profile, providers),
   );
+  // Not editable here: keep a saved value while its provider is unchanged.
+  const subAgentModel =
+    form.provider_id === profile?.provider_id
+      ? (profile.sub_agent_model ?? "")
+      : "";
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
-    modelMode,
-    setModelMode,
-    subAgentModelMode,
-    setSubAgentModelMode,
-    reasoningEffortMode,
-    setReasoningEffortMode,
     providerModelsPending,
     discoveryMessage,
     discoveredModelsAvailable,
     modelOptions,
-    subAgentModelOptions,
     reasoningEffortOptions,
     reasoningModes,
-  } = useModelDiscovery(form, options);
+  } = useModelDiscovery(form, subAgentModel, options);
 
   function set(updates: Partial<FormState>) {
     setForm((prev) => ({ ...prev, ...updates }));
@@ -633,7 +509,7 @@ export function ModelProfileModal({
       name: form.name.trim(),
       provider_id: form.provider_id,
       model: form.model.trim() || null,
-      sub_agent_model: form.sub_agent_model.trim() || null,
+      sub_agent_model: subAgentModel || null,
       reasoning_effort: form.reasoning_effort.trim() || null,
       reasoning_mode:
         reasoningModeAvailable || reasoningModeTargetUnchanged
@@ -648,10 +524,6 @@ export function ModelProfileModal({
       max_retries: toInt(form.max_retries),
       compact_threshold: toInt(form.compact_threshold),
     };
-
-    if (!isEdit && form.id.trim()) {
-      payload.id = form.id.trim();
-    }
 
     try {
       await onSave(payload);
@@ -694,19 +566,6 @@ export function ModelProfileModal({
                 />
               </Field>
 
-              {!isEdit && (
-                <Field>
-                  <FieldLabel>{msg("settings.idOptional")}</FieldLabel>
-                  <Input
-                    name="profile-id"
-                    data-settings-input
-                    value={form.id}
-                    onChange={(e) => set({ id: e.target.value })}
-                    placeholder={msg("settings.autoGeneratedFromName")}
-                  />
-                </Field>
-              )}
-
               <Field>
                 <FieldLabel>{msg("common.provider")}</FieldLabel>
                 <Select
@@ -737,39 +596,26 @@ export function ModelProfileModal({
               </Field>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field>
-                  <SelectOrCustomValueControl
-                    label={msg("common.model")}
-                    name="model"
-                    value={form.model}
-                    placeholder={
-                      selectedProvider?.kind === "azure"
-                        ? msg("settings.azureDeploymentName")
-                        : (kindMeta?.default_model ?? msg("settings.providerDefault"))
-                    }
-                    mode={modelMode}
-                    setMode={setModelMode}
-                    options={modelOptions}
-                    onChange={(value) => set({ model: value })}
-                    selectAvailable={discoveredModelsAvailable}
-                    selectButtonLabel={msg("settings.chooseFromProvider")}
-                  />
-                </Field>
-                <Field>
-                  <SelectOrCustomValueControl
-                    label={msg("settings.subAgentModel")}
-                    name="sub-agent-model"
-                    value={form.sub_agent_model}
-                    placeholder={form.model.trim() || msg("settings.sameAsModel")}
-                    defaultOptionLabel={msg("settings.profileMainModel")}
-                    mode={subAgentModelMode}
-                    setMode={setSubAgentModelMode}
-                    options={subAgentModelOptions}
-                    onChange={(value) => set({ sub_agent_model: value })}
-                    selectAvailable={discoveredModelsAvailable}
-                    selectButtonLabel={msg("settings.chooseFromProvider")}
-                  />
-                </Field>
+                <ValueControl
+                  label={msg("common.model")}
+                  name="model"
+                  value={form.model}
+                  placeholder={
+                    selectedProvider?.kind === "azure"
+                      ? msg("settings.azureDeploymentName")
+                      : (kindMeta?.default_model ?? msg("settings.providerDefault"))
+                  }
+                  options={modelOptions}
+                  onChange={(value) => set({ model: value })}
+                  selectAvailable={discoveredModelsAvailable}
+                />
+                <ValueControl
+                  label={msg("settings.reasoningEffort")}
+                  name="reasoning-effort"
+                  value={form.reasoning_effort}
+                  options={reasoningEffortOptions}
+                  onChange={(value) => set({ reasoning_effort: value })}
+                />
               </div>
 
               {(providerModelsPending || discoveryMessage) && (
@@ -784,169 +630,173 @@ export function ModelProfileModal({
                 </Alert>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field>
-                  <SelectOrCustomValueControl
-                    label={msg("settings.reasoningEffort")}
-                    name="reasoning-effort"
-                    value={form.reasoning_effort}
-                    placeholder={msg("settings.providerDefault")}
-                    mode={reasoningEffortMode}
-                    setMode={setReasoningEffortMode}
-                    options={reasoningEffortOptions}
-                    onChange={(value) => set({ reasoning_effort: value })}
-                    selectButtonLabel={msg("settings.chooseSuggestedValue")}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel>{msg("settings.maxTokens")}</FieldLabel>
-                  <Input
-                    name="max-tokens"
-                    data-settings-input
-                    type="number"
-                    min="0"
-                    value={form.max_tokens}
-                    onChange={(e) => set({ max_tokens: e.target.value })}
-                    placeholder={msg("settings.providerDefault")}
-                  />
-                </Field>
-              </div>
-
-              {reasoningModeAvailable && (
-                <Field>
-                  <div className="flex items-center gap-1">
-                    <FieldLabel>{msg("settings.reasoningMode")}</FieldLabel>
-                    <FieldHint label={msg("settings.reasoningMode")}>
-                      {msg("settings.proCanTakeLongerAndUseMore")}
-                    </FieldHint>
-                  </div>
-                  <Select
-                    value={toSelectValue(form.reasoning_mode)}
-                    onValueChange={(value) =>
-                      set({ reasoning_mode: fromSelectValue(value) })
-                    }
-                  >
-                    <SelectTrigger
-                      aria-label={msg("settings.reasoningMode")}
-                      data-settings-select
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={EMPTY_SELECT_VALUE}>
-                        {msg("settings.providerDefault")}
-                      </SelectItem>
-                      {reasoningModes.map((mode) => (
-                        <SelectItem key={mode} value={mode}>
-                          {mode}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-
-              {kindMeta?.supports_service_tier && (
-                <Field>
-                  <FieldLabel>{msg("settings.serviceTier")}</FieldLabel>
-                  <Select
-                    value={toSelectValue(form.service_tier)}
-                    onValueChange={(value) =>
-                      set({ service_tier: fromSelectValue(value) })
-                    }
-                  >
-                    <SelectTrigger
-                      aria-label={msg("settings.serviceTier")}
-                      data-settings-select
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={EMPTY_SELECT_VALUE}>
-                        {msg("settings.providerDefault")}
-                      </SelectItem>
-                    {options.openai_service_tiers.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t}
-                      </SelectItem>
-                    ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-
-              <FieldSet>
-                <div className="flex items-center gap-1">
-                  <FieldLegend className="mb-0">{msg("settings.toolVisibility")}</FieldLegend>
-                  <FieldHint label={msg("settings.toolVisibility")}>
-                    {msg("settings.builtInToolsTheAgentCanUse")}
-                  </FieldHint>
-                </div>
-                <FieldGroup>
-                  {TOOL_VISIBILITY_OPTIONS.map((tool) => (
-                    <Field key={tool.id} orientation="horizontal">
-                      <FieldContent>
-                        <FieldLabel htmlFor={`profile-tool-${tool.id}`}>
-                          {tool.id}
-                        </FieldLabel>
-                        <FieldDescription>{tool.description}</FieldDescription>
-                      </FieldContent>
-                      <Switch
-                        id={`profile-tool-${tool.id}`}
-                        checked={form.allowed_tools.includes(tool.id)}
-                        onCheckedChange={(checked) =>
-                          toggleToolName(tool.id, checked)
-                        }
+              <Collapsible>
+                <CollapsibleTrigger asChild>
+                  <Button type="button" variant="ghost" size="sm" className="group">
+                    <ChevronRightIcon
+                      data-icon="inline-start"
+                      className="transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
+                      aria-hidden="true"
+                    />
+                    {msg("settings.advanced")}
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="mt-4">
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="profile-max-tokens">
+                        {msg("settings.maxTokens")}
+                      </FieldLabel>
+                      <Input
+                        id="profile-max-tokens"
+                        name="max-tokens"
+                        data-settings-input
+                        type="number"
+                        min="0"
+                        value={form.max_tokens}
+                        onChange={(e) => set({ max_tokens: e.target.value })}
+                        placeholder={msg("settings.providerDefault")}
                       />
                     </Field>
-                  ))}
-                </FieldGroup>
-              </FieldSet>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel>{msg("settings.maxToolWorkers")}</FieldLabel>
-                  <Input
-                    name="max-tool-workers"
-                    data-settings-input
-                    type="number"
-                    min="0"
-                    value={form.max_tool_workers}
-                    onChange={(e) => set({ max_tool_workers: e.target.value })}
-                    placeholder={msg("settings.default")}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel>{msg("settings.maxRetries")}</FieldLabel>
-                  <Input
-                    name="max-retries"
-                    data-settings-input
-                    type="number"
-                    min="0"
-                    value={form.max_retries}
-                    onChange={(e) => set({ max_retries: e.target.value })}
-                    placeholder={msg("settings.default")}
-                  />
-                </Field>
-              </div>
+                    {reasoningModeAvailable && (
+                      <Field>
+                        <div className="flex items-center gap-1">
+                          <FieldLabel>{msg("settings.reasoningMode")}</FieldLabel>
+                          <FieldHint label={msg("settings.reasoningMode")}>
+                            {msg("settings.proCanTakeLongerAndUseMore")}
+                          </FieldHint>
+                        </div>
+                        <Select
+                          value={toSelectValue(form.reasoning_mode)}
+                          onValueChange={(value) =>
+                            set({ reasoning_mode: fromSelectValue(value) })
+                          }
+                        >
+                          <SelectTrigger
+                            aria-label={msg("settings.reasoningMode")}
+                            data-settings-select
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={EMPTY_SELECT_VALUE}>
+                              {msg("settings.providerDefault")}
+                            </SelectItem>
+                            {reasoningModes.map((mode) => (
+                              <SelectItem key={mode} value={mode}>
+                                {mode}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
 
-              <Field>
-                <div className="flex items-center gap-1">
-                  <FieldLabel>{msg("settings.compactThreshold")}</FieldLabel>
-                  <FieldHint label={msg("settings.compactThreshold")}>
-                    {msg("settings.tokenCountAtWhichOlderContextIs")}
-                  </FieldHint>
-                </div>
-                <Input
-                  name="compact-threshold"
-                  data-settings-input
-                  type="number"
-                  min="0"
-                  value={form.compact_threshold}
-                  onChange={(e) => set({ compact_threshold: e.target.value })}
-                  placeholder={msg("settings.n80OfTheContextWindow")}
-                />
-              </Field>
+                    {kindMeta?.supports_service_tier && (
+                      <Field>
+                        <FieldLabel>{msg("settings.serviceTier")}</FieldLabel>
+                        <Select
+                          value={toSelectValue(form.service_tier)}
+                          onValueChange={(value) =>
+                            set({ service_tier: fromSelectValue(value) })
+                          }
+                        >
+                          <SelectTrigger
+                            aria-label={msg("settings.serviceTier")}
+                            data-settings-select
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={EMPTY_SELECT_VALUE}>
+                              {msg("settings.providerDefault")}
+                            </SelectItem>
+                          {options.openai_service_tiers.map((t) => (
+                            <SelectItem key={t} value={t}>
+                              {t}
+                            </SelectItem>
+                          ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
+
+                    <FieldSet>
+                      <div className="flex items-center gap-1">
+                        <FieldLegend className="mb-0">{msg("settings.toolVisibility")}</FieldLegend>
+                        <FieldHint label={msg("settings.toolVisibility")}>
+                          {msg("settings.builtInToolsTheAgentCanUse")}
+                        </FieldHint>
+                      </div>
+                      <FieldGroup>
+                        {TOOL_VISIBILITY_OPTIONS.map((tool) => (
+                          <Field key={tool.id} orientation="horizontal">
+                            <FieldContent>
+                              <FieldLabel htmlFor={`profile-tool-${tool.id}`}>
+                                {tool.id}
+                              </FieldLabel>
+                              <FieldDescription>{tool.description}</FieldDescription>
+                            </FieldContent>
+                            <Switch
+                              id={`profile-tool-${tool.id}`}
+                              checked={form.allowed_tools.includes(tool.id)}
+                              onCheckedChange={(checked) =>
+                                toggleToolName(tool.id, checked)
+                              }
+                            />
+                          </Field>
+                        ))}
+                      </FieldGroup>
+                    </FieldSet>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel>{msg("settings.maxToolWorkers")}</FieldLabel>
+                        <Input
+                          name="max-tool-workers"
+                          data-settings-input
+                          type="number"
+                          min="0"
+                          value={form.max_tool_workers}
+                          onChange={(e) => set({ max_tool_workers: e.target.value })}
+                          placeholder={msg("settings.default")}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel>{msg("settings.maxRetries")}</FieldLabel>
+                        <Input
+                          name="max-retries"
+                          data-settings-input
+                          type="number"
+                          min="0"
+                          value={form.max_retries}
+                          onChange={(e) => set({ max_retries: e.target.value })}
+                          placeholder={msg("settings.default")}
+                        />
+                      </Field>
+                    </div>
+
+                    <Field>
+                      <div className="flex items-center gap-1">
+                        <FieldLabel>{msg("settings.compactThreshold")}</FieldLabel>
+                        <FieldHint label={msg("settings.compactThreshold")}>
+                          {msg("settings.tokenCountAtWhichOlderContextIs")}
+                        </FieldHint>
+                      </div>
+                      <Input
+                        name="compact-threshold"
+                        data-settings-input
+                        type="number"
+                        min="0"
+                        value={form.compact_threshold}
+                        onChange={(e) => set({ compact_threshold: e.target.value })}
+                        placeholder={msg("settings.n80OfTheContextWindow")}
+                      />
+                    </Field>
+                  </FieldGroup>
+                </CollapsibleContent>
+              </Collapsible>
             </FieldGroup>
     </FormDialog>
   );

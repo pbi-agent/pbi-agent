@@ -1,4 +1,5 @@
-- [x] Trace Changes commit dialog defaults and generation.
-- [x] Keep title and generate only on explicit request.
-- [x] Test direct commit and manual generation.
-- [x] Verify frontend checks, bundle and quality.
+- [x] Trace profile form, tests, docs and update semantics.
+- [x] Simplify form: no ID, sub-agent model or custom value; collapsed Advanced section.
+- [x] Update profile form tests and docs.
+- [x] Pass frontend tests, lint, types, builds and quality gate.
+- [x] Verify add and edit dialogs in the browser.
