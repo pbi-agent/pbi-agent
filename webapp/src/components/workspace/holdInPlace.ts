@@ -33,7 +33,8 @@ export function holdInPlace(scroller: HTMLElement | null, element: Element | nul
   // The browser would correct for the same movement a second time.
   scroller.style.overflowAnchor = "none";
   const release = () => {
-    window.clearTimeout(timer);
+    // Not through `window`: a test environment can be gone when the timer fires.
+    clearTimeout(timer);
     if (held.get(scroller) === element) held.delete(scroller);
     sizes.disconnect();
     scroller.style.overflowAnchor = "";

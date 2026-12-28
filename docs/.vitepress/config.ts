@@ -151,6 +151,7 @@ export default defineConfig({
         collapsed: false,
         items: [
         { text: 'Changelog', link: '/changelog/' },
+        { text: 'v0.83.0', link: '/changelog/v0.83.0' },
         { text: 'v0.82.0', link: '/changelog/v0.82.0' },
         { text: 'v0.81.0', link: '/changelog/v0.81.0' },
         { text: 'v0.80.0', link: '/changelog/v0.80.0' },
