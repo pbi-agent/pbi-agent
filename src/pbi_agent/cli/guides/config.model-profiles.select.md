@@ -1,4 +1,4 @@
-# pbi-agent config profiles select
+# pbi-agent config model-profiles select
 
 Set the default saved model profile used by CLI runs and the web UI.
 
@@ -17,7 +17,7 @@ It does not change any profile's fields. For a one-off run, prefer
 
 ## Usage
 ```text
-pbi-agent config profiles select profile_id
+pbi-agent config model-profiles select profile_id
 ```
 
 ## Options and arguments
@@ -27,21 +27,21 @@ pbi-agent config profiles select profile_id
 ## Examples
 ```bash
 # Make "analysis" the default profile
-pbi-agent config profiles select analysis
+pbi-agent config model-profiles select analysis
 # Confirm: the Active column shows yes for it
-pbi-agent config profiles list
+pbi-agent config model-profiles list
 ```
 
 ## Workflows
-1. Switch defaults: `pbi-agent config profiles list`, then
-   `pbi-agent config profiles select fast`, then `pbi-agent run -p "..."`.
+1. Switch defaults: `pbi-agent config model-profiles list`, then
+   `pbi-agent config model-profiles select fast`, then `pbi-agent run -p "..."`.
 2. Temporary override without changing the default:
    `PBI_AGENT_PROFILE_ID=fast pbi-agent run -p "..."` or
    `pbi-agent --profile-id fast run -p "..."`.
 
 ## Related commands
-- `pbi-agent config profiles list`: shows which profile is active.
-- `pbi-agent config profiles create`: the first profile created becomes the
+- `pbi-agent config model-profiles list`: shows which profile is active.
+- `pbi-agent config model-profiles create`: the first profile created becomes the
   default automatically.
 - `pbi-agent run`: consumes the default.
 

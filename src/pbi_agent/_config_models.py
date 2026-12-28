@@ -405,7 +405,7 @@ class UserProfileConfig:
             value = value.strip()
             if len(value) > max_length:
                 raise cfg.ConfigError(
-                    f"{label} must be {max_length:,} characters or fewer."
+                    f"{label} must be {max_length:,} characters or fewer (got {len(value):,})."
                 )
             setattr(self, field_name, value)
 

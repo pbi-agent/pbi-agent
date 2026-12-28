@@ -423,7 +423,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                     cli.main(
                         [
                             "config",
-                            "profiles",
+                            "model-profiles",
                             "create",
                             "--name",
                             "Analysis",
@@ -440,12 +440,12 @@ class DefaultWebCommandTests(unittest.TestCase):
 
                 stdout = io.StringIO()
                 with patch("sys.stdout", stdout):
-                    rc = cli.main(["config", "profiles", "list"])
+                    rc = cli.main(["config", "model-profiles", "list"])
                 self.assertEqual(rc, 0)
                 self.assertIn("analysis", stdout.getvalue())
 
                 self.assertEqual(
-                    cli.main(["config", "profiles", "select", "analysis"]), 0
+                    cli.main(["config", "model-profiles", "select", "analysis"]), 0
                 )
                 self.assertEqual(
                     load_internal_config().web.active_profile_id, "analysis"
@@ -455,7 +455,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                     cli.main(
                         [
                             "config",
-                            "profiles",
+                            "model-profiles",
                             "update",
                             "analysis",
                             "--model",
@@ -469,7 +469,7 @@ class DefaultWebCommandTests(unittest.TestCase):
                 )
 
                 self.assertEqual(
-                    cli.main(["config", "profiles", "delete", "analysis"]), 0
+                    cli.main(["config", "model-profiles", "delete", "analysis"]), 0
                 )
                 config = load_internal_config()
                 self.assertEqual(config.model_profiles, [])

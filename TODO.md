@@ -1,17 +1,20 @@
-- [x] Trace why the cleared composer stays expanded.
-- [x] Add regression coverage and confirm failure.
-- [x] Fix empty sizing and verify collapse.
-- [x] Rebuilt app; isolated 1,720 tests, lint, types and quality passed. Shared tests and lint hit concurrent Settings edits.
+# TODO
 
-## Settings
-- [x] Inspect rendered settings tabs and categories.
-- [x] Verify grouping and copy recommendations against visible controls.
-- [x] Map settings routes, controls and localized copy.
-- [x] Consolidate navigation, search and section layouts while keeping routes.
-- [x] Shorten English and French settings copy and verify disclosures.
-- [x] Update tests for grouped navigation and verify settings behavior.
-- [x] Build, check frontend and quality gates, inspect desktop and mobile.
-- [x] Use one installed notice for speech and title models in both languages.
-- [x] Verify both notices in tests and run frontend checks.
-- [x] Group Commands, Skills and Agents paths with headings.
-- [x] Verify desktop and mobile header alignment and frontend checks.
+- [x] Discover `config user-profile` via CLI help only — every attribute and its flag identified without reading code
+- [x] Update each attribute in a scratch HOME — each change confirmed by `show`
+- [x] Probe invalid input, clearing and reset — exit codes and messages recorded
+- [x] Report findings — clarity verdict per attribute
+- [x] Read config CLI, guides and tests — all `config profiles` references and error paths located
+- [x] Rename `config profiles` to `config model-profiles` with alias — both names run, help lists only the new one
+- [x] Fix evaluation items 1–6 — each reproduced case gives the improved output
+- [x] Update guides and tests — CLI and doc tests cover new behavior and pass
+- [x] Run checks — ruff, basedpyright, pytest, quality gate results recorded
+- [x] Retest through CLI in scratch HOME — original evaluation cases confirmed
+- [x] Remove the `config profiles` alias (user decision) — old name exits 2 and points to `model-profiles`; checks pass again
+
+- [x] Review profile rename and user-profile changes for regressions
+- [x] Probe CLI in scratch HOME — CLI suite passed (2 skipped); reproduced non-UTF-8 stdin and JSON issues.
+- [x] Locate profile encoding assumptions and confirm command syntax
+- [x] Fix stdin and JSON encoding with regression coverage
+- [x] Document config user-profile in CLI reference
+- [x] Verify CLI suite, Python checks, docs build and changed-file gate — passed (753 CLI tests, 2 skipped)

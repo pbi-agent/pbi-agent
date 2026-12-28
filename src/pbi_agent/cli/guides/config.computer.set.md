@@ -8,7 +8,7 @@ Writes the `computer` settings to `~/.pbi-agent/config.json` (or the file named 
 desktop action. Settings you do not pass keep their value.
 
 This does not turn the tool on. Model profiles do that, with
-`pbi-agent config profiles update ID --allowed-tools ...`.
+`pbi-agent config model-profiles update ID --allowed-tools ...`.
 
 ## Usage
 ```text

@@ -1,4 +1,4 @@
-# pbi-agent config profiles delete
+# pbi-agent config model-profiles delete
 
 Remove a saved model profile.
 
@@ -13,7 +13,7 @@ profile instead of deleting it.
 
 ## Usage
 ```text
-pbi-agent config profiles delete profile_id
+pbi-agent config model-profiles delete profile_id
 ```
 
 ## Options and arguments
@@ -23,22 +23,22 @@ pbi-agent config profiles delete profile_id
 ## Examples
 ```bash
 # Delete a profile
-pbi-agent config profiles delete analysis
+pbi-agent config model-profiles delete analysis
 # Make another profile the default first, then delete the old one
-pbi-agent config profiles select fast && pbi-agent config profiles delete analysis
+pbi-agent config model-profiles select fast && pbi-agent config model-profiles delete analysis
 ```
 
 ## Workflows
-1. Retire the default profile safely: `pbi-agent config profiles list`, then
-   `pbi-agent config profiles select fast`, then
-   `pbi-agent config profiles delete analysis`.
+1. Retire the default profile safely: `pbi-agent config model-profiles list`, then
+   `pbi-agent config model-profiles select fast`, then
+   `pbi-agent config model-profiles delete analysis`.
 2. Remove a provider entirely: delete every profile that uses it with
-   `pbi-agent config profiles delete ID`, then
+   `pbi-agent config model-profiles delete ID`, then
    `pbi-agent config providers delete PROVIDER_ID`.
 
 ## Related commands
-- `pbi-agent config profiles list`: confirm the ID and whether it is the default.
-- `pbi-agent config profiles select`: choose a new default afterwards.
+- `pbi-agent config model-profiles list`: confirm the ID and whether it is the default.
+- `pbi-agent config model-profiles select`: choose a new default afterwards.
 - `pbi-agent config providers delete`: fails while any profile still uses the provider.
 
 ## Pitfalls

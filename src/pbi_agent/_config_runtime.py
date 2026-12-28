@@ -399,7 +399,7 @@ def resolve_web_runtime(
         raise cfg.ConfigError(
             "No active web model profile configured. "
             "Select one in the web settings or run "
-            "'pbi-agent config profiles select <profile-id>'."
+            "'pbi-agent config model-profiles select <profile-id>'."
         )
     return cfg.resolve_runtime_for_profile_id(active_profile_id, verbose=verbose)
 

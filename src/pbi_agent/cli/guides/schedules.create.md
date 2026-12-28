@@ -32,7 +32,7 @@ pbi-agent schedules create --name "Watch CI" --prompt "Check the CI of the main 
 ```
 
 ## Workflows
-1. List the profiles with `pbi-agent config profiles list`, create the task, then check the next run in the output.
+1. List the profiles with `pbi-agent config model-profiles list`, create the task, then check the next run in the output.
 2. Try it with `pbi-agent schedules run`.
 
 ## Related commands

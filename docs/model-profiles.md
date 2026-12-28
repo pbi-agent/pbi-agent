@@ -37,7 +37,7 @@ pbi-agent config providers create \
   --kind openai \
   --api-key "$OPENAI_API_KEY"
 
-pbi-agent config profiles create \
+pbi-agent config model-profiles create \
   --name analysis \
   --provider-id openai-main \
   --model gpt-5.4 \
@@ -46,7 +46,7 @@ pbi-agent config profiles create \
   --allowed-tools shell,read_media,web_search \
   --max-tool-workers 4
 
-pbi-agent config profiles select analysis
+pbi-agent config model-profiles select analysis
 ```
 
 ## Runtime resolution order
@@ -82,8 +82,8 @@ use that profile. In the web UI, edit a profile, open **Advanced** and set **Too
 the CLI, use `--allowed-tools` when creating or updating a profile:
 
 ```bash
-pbi-agent config profiles update analysis --allowed-tools shell,read_media,web_search
-pbi-agent config profiles update images --allowed-tools read_media
+pbi-agent config model-profiles update analysis --allowed-tools shell,read_media,web_search
+pbi-agent config model-profiles update images --allowed-tools read_media
 ```
 
 Profiles default to `shell`, `read_media`, and `sub_agent`. Select individual tools by name, including optional `web_search`, `read_web_url`, [`browser_use`](/browser-use) and [`computer`](/computer-use). An explicit list replaces the defaults; an empty list disables all configurable tools. Only Interactive mode in chat controls `interact`. `shell` permits reading and writing files. Removing it does not add alternative file tools.
@@ -92,7 +92,7 @@ Run flags and project command or agent frontmatter replace this selection for th
 
 ## Model discovery
 
-For providers that support model discovery, the profile form shows a model dropdown. When models cannot be listed, enter the model ID as text. To use a model ID that is not listed yet, set it with `pbi-agent config profiles update <id> --model <model>`; the form keeps it and marks it as custom.
+For providers that support model discovery, the profile form shows a model dropdown. When models cannot be listed, enter the model ID as text. To use a model ID that is not listed yet, set it with `pbi-agent config model-profiles update <id> --model <model>`; the form keeps it and marks it as custom.
 
 Azure uses deployment names as model values, so enter your Azure deployment name manually.
 

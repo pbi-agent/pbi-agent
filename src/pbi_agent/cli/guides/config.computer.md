@@ -5,7 +5,7 @@ Show or change what the `computer` tool may do on this desktop.
 ## Purpose
 The `computer` tool lets the agent see and control desktop apps on macOS and
 Windows without asking first. It is off until a model profile lists it in its
-tools (`pbi-agent config profiles update ID --allowed-tools ...` or the web
+tools (`pbi-agent config model-profiles update ID --allowed-tools ...` or the web
 Settings page). This command manages the limits that apply once it is on:
 
 - `full_screen`: whether the agent may use the real mouse and keyboard on the
@@ -40,13 +40,13 @@ pbi-agent config computer set --full-screen off
 ```
 
 ## Workflows
-1. Turn it on: `pbi-agent config profiles update analysis --allowed-tools shell,read_media,computer`,
+1. Turn it on: `pbi-agent config model-profiles update analysis --allowed-tools shell,read_media,computer`,
    then `pbi-agent config computer show` and grant what it lists.
 2. Run it: `pbi-agent --profile-id analysis run -p "..."`. Stop it with
    Ctrl-C, or with Esc while it controls the full screen.
 
 ## Related commands
-- `pbi-agent config profiles`: turns the tool on or off per model profile.
+- `pbi-agent config model-profiles`: turns the tool on or off per model profile.
 - `pbi-agent run`: can use the tool, because someone can watch and stop it.
 - `pbi-agent web`: Settings > Computer use edits the same limits.
 

@@ -47,7 +47,7 @@ pbi-agent commands list
 ## Related commands
 - `pbi-agent skills`, `pbi-agent agents`: the same install workflow for skills and sub-agents.
 - `pbi-agent kits add`: install commands together with skills, sub-agents, MCP servers, and instructions.
-- `pbi-agent config profiles`: create the profiles that `model_profile_id` refers to.
+- `pbi-agent config model-profiles`: create the profiles that `model_profile_id` refers to.
 
 ## Pitfalls
 - Commands use the current working directory as the workspace; `cd` to the project root first.

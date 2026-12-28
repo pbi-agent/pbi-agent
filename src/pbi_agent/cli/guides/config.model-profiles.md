@@ -1,4 +1,4 @@
-# pbi-agent config profiles
+# pbi-agent config model-profiles
 
 Manage saved model profiles: named runtime presets (model, reasoning, limits,
 tools, compaction) tied to one saved provider.
@@ -17,17 +17,17 @@ Explicit CLI flags and environment variables are then layered on top of it.
 
 ## Usage
 ```text
-pbi-agent config profiles <action> [OPTIONS ...]
+pbi-agent config model-profiles <action> [OPTIONS ...]
 ```
 
 ## Subcommands
-- `pbi-agent config profiles list`: show saved profiles and which one is the default. Guide: `pbi-agent config profiles list --doc`.
-- `pbi-agent config profiles create`: add a profile on a saved provider. Guide: `pbi-agent config profiles create --doc`.
-- `pbi-agent config profiles update`: change selected fields of a profile. Guide: `pbi-agent config profiles update --doc`.
-- `pbi-agent config profiles delete`: remove a profile. Guide: `pbi-agent config profiles delete --doc`.
-- `pbi-agent config profiles select`: set the default profile. Guide: `pbi-agent config profiles select --doc`.
+- `pbi-agent config model-profiles list`: show saved profiles and which one is the default. Guide: `pbi-agent config model-profiles list --doc`.
+- `pbi-agent config model-profiles create`: add a profile on a saved provider. Guide: `pbi-agent config model-profiles create --doc`.
+- `pbi-agent config model-profiles update`: change selected fields of a profile. Guide: `pbi-agent config model-profiles update --doc`.
+- `pbi-agent config model-profiles delete`: remove a profile. Guide: `pbi-agent config model-profiles delete --doc`.
+- `pbi-agent config model-profiles select`: set the default profile. Guide: `pbi-agent config model-profiles select --doc`.
 
-An action is required: `pbi-agent config profiles` alone prints a usage error
+An action is required: `pbi-agent config model-profiles` alone prints a usage error
 (`the following arguments are required: <action>`) and exits 2.
 
 ## Options and arguments
@@ -36,23 +36,23 @@ No options besides `-h/--help` and `--doc`.
 ## Examples
 ```bash
 # Two profiles on one provider, then pick the default
-pbi-agent config profiles create --name fast --provider-id openai-main --model gpt-5.4-mini --reasoning-effort low
-pbi-agent config profiles create --name analysis --provider-id openai-main --model gpt-5.4 --reasoning-effort xhigh
-pbi-agent config profiles select analysis
-pbi-agent config profiles list
+pbi-agent config model-profiles create --name fast --provider-id openai-main --model gpt-5.4-mini --reasoning-effort low
+pbi-agent config model-profiles create --name analysis --provider-id openai-main --model gpt-5.4 --reasoning-effort xhigh
+pbi-agent config model-profiles select analysis
+pbi-agent config model-profiles list
 # Use a non-default profile for one run
 pbi-agent --profile-id fast run -p "Summarize README.md"
 ```
 
 ## Workflows
 1. Web research profile: create it with
-   `pbi-agent config profiles create --name research --provider-id openai-main --allowed-tools read_web_url,web_search`,
+   `pbi-agent config model-profiles create --name research --provider-id openai-main --allowed-tools read_web_url,web_search`,
    then run `pbi-agent --profile-id research run -p "..."`.
 2. Retarget a profile to another provider:
    `pbi-agent config providers list`, then
-   `pbi-agent config profiles update analysis --provider-id anthropic-main --model claude-opus-4-6`.
-3. Retire a profile: `pbi-agent config profiles select OTHER_ID` if it is the
-   default, then `pbi-agent config profiles delete OLD_ID`.
+   `pbi-agent config model-profiles update analysis --provider-id anthropic-main --model claude-opus-4-6`.
+3. Retire a profile: `pbi-agent config model-profiles select OTHER_ID` if it is the
+   default, then `pbi-agent config model-profiles delete OLD_ID`.
 
 ## Related commands
 - `pbi-agent config providers`: a profile needs an existing saved provider.

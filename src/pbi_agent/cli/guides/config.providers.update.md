@@ -52,7 +52,7 @@ pbi-agent config providers update grok --auth-mode xai_account
 ## Related commands
 - `pbi-agent config providers list`: see current values before editing.
 - `pbi-agent config providers create`: the full option reference.
-- `pbi-agent config profiles update`: change model settings, not connection.
+- `pbi-agent config model-profiles update`: change model settings, not connection.
 
 ## Pitfalls
 - Changing `--kind` does not reset the auth mode. Moving a `chatgpt` or

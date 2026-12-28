@@ -36,17 +36,17 @@ pbi-agent --verbose web
 Chat asks before the first use of `browser_use` and `computer` separately. Choose Approve or Deny. The decision lasts for the whole session, including after resuming it. A new chat or fork asks again.
 
 1. First start: `pbi-agent web`; if no web profile is active the server still starts and the UI sends you to Settings to create a provider and model profile.
-2. Configure from the terminal instead: `pbi-agent config providers create ...`, `pbi-agent config profiles create ...`, `pbi-agent config profiles select <profile-id>`, then `pbi-agent web`.
+2. Configure from the terminal instead: `pbi-agent config providers create ...`, `pbi-agent config model-profiles create ...`, `pbi-agent config model-profiles select <profile-id>`, then `pbi-agent web`.
 3. Hand off to scripts: work interactively in `web`, then continue a session with `pbi-agent run --session-id <id> -p "..."` (IDs from `pbi-agent sessions`).
 
 ## Related commands
 - `pbi-agent run`: one non-interactive turn; the place for runtime provider/model flags.
 - `pbi-agent sandbox web`: the same UI with the agent running inside Docker.
-- `pbi-agent config profiles`: manage and select the profile the web UI uses by default.
+- `pbi-agent config model-profiles`: manage and select the profile the web UI uses by default.
 - `pbi-agent sessions`: list the sessions the UI created.
 
 ## Pitfalls
-- Runtime provider/model global flags (`--provider`, `--model`, `--profile-id`, `--api-key`, `--max-tokens`, `--reasoning-effort`, ...) are rejected with `web`, including the implicit default `web`: exit 2. Configure the UI in Settings or with `pbi-agent config profiles select`.
+- Runtime provider/model global flags (`--provider`, `--model`, `--profile-id`, `--api-key`, `--max-tokens`, `--reasoning-effort`, ...) are rejected with `web`, including the implicit default `web`: exit 2. Configure the UI in Settings or with `pbi-agent config model-profiles select`.
 - `--verbose` and `--dangerously-bypass-hook-trust` are allowed, but must come before `web`.
 - Only one web server may manage a workspace at a time; a second one exits 1 with `another web app instance is already managing this workspace`.
 - The browser opens automatically once the server accepts connections (on WSL it tries the Windows browser). Stop the server with Ctrl+C.

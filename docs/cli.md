@@ -358,8 +358,8 @@ Manage the saved internal config file under `~/.pbi-agent/config.json` (or `PBI_
 
 ```bash
 pbi-agent config providers create --name "OpenAI Main" --kind openai
-pbi-agent config profiles create --name analysis --provider-id openai-main --model gpt-5.4
-pbi-agent config profiles select analysis
+pbi-agent config model-profiles create --name analysis --provider-id openai-main --model gpt-5.4
+pbi-agent config model-profiles select analysis
 ```
 
 ### `pbi-agent config providers`
@@ -388,21 +388,43 @@ Stored providers hold connection-only settings: provider kind, API key, and endp
 
 :::
 
-### `pbi-agent config profiles`
+### `pbi-agent config model-profiles`
 
 Stored model profiles hold runnable model and runtime settings tied to one saved provider.
 
 | Command | Purpose |
 | --- | --- |
-| `pbi-agent config profiles list` | List saved model profiles. |
-| `pbi-agent config profiles create --name NAME [--id ID] --provider-id PROVIDER_ID [profile options]` | Create a model profile. |
-| `pbi-agent config profiles update ID [--name NAME] [--provider-id PROVIDER_ID] [profile options]` | Update a model profile by ID. |
-| `pbi-agent config profiles delete ID` | Delete a model profile by ID. |
-| `pbi-agent config profiles select ID` | Set the active model profile used when `--profile-id` and `PBI_AGENT_PROFILE_ID` are absent. |
+| `pbi-agent config model-profiles list` | List saved model profiles. |
+| `pbi-agent config model-profiles create --name NAME [--id ID] --provider-id PROVIDER_ID [profile options]` | Create a model profile. |
+| `pbi-agent config model-profiles update ID [--name NAME] [--provider-id PROVIDER_ID] [profile options]` | Update a model profile by ID. |
+| `pbi-agent config model-profiles delete ID` | Delete a model profile by ID. |
+| `pbi-agent config model-profiles select ID` | Set the active model profile used when `--profile-id` and `PBI_AGENT_PROFILE_ID` are absent. |
 
 Profile options: `--model`, `--sub-agent-model`, `--reasoning-effort`, `--max-tokens`, `--service-tier`, `--allowed-tools`, `--max-tool-workers`, `--max-retries`, and `--compact-threshold`.
 
 `--allowed-tools` accepts comma-separated built-in tool names (`shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `browser_use`, `computer`) and stores the profile's tool visibility. When unset, the three core tools are available for the profile; when set, only the listed names are advertised and executable. See [Model Profiles](/model-profiles#profile-tool-visibility).
+
+### `pbi-agent config user-profile`
+
+Manage the same profile as **Settings → Profile** across all workspaces. These commands do not change personal memory or model profiles.
+
+| Command | Purpose |
+| --- | --- |
+| `pbi-agent config user-profile show [--json]` | Display all five fields as text or JSON. |
+| `pbi-agent config user-profile set [fields]` | Replace only the supplied fields. Supply at least one. |
+| `pbi-agent config user-profile reset [--yes]` | Clear all five fields. Use `--yes` to skip confirmation or run non-interactively. |
+
+Use `--name` (alias `--preferred-name`) and `--role` for single-line values, `--about` for background, `--preferences` for how the agent should reply, and `--instructions` for how it should act. Values are trimmed. An empty or whitespace-only value clears that field.
+
+```bash
+pbi-agent config user-profile set --name Alex --role Engineer
+pbi-agent config user-profile set --preferences "Keep replies brief" --instructions-file rules.txt
+pbi-agent config user-profile set --about-file - < about.txt
+pbi-agent config user-profile set --role ""
+pbi-agent config user-profile show --json
+```
+
+`--about-file`, `--preferences-file` and `--instructions-file` read UTF-8 from a file or from stdin (`-`). Use stdin for only one field. Do not supply both text and a file for the same field.
 
 ### `pbi-agent config computer`
 

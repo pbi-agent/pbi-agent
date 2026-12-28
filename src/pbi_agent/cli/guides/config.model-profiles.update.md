@@ -1,4 +1,4 @@
-# pbi-agent config profiles update
+# pbi-agent config model-profiles update
 
 Change selected fields of an existing saved model profile.
 
@@ -11,11 +11,11 @@ never change. Use `create` for a new profile and `select` to change the default.
 
 ## Usage
 ```text
-pbi-agent config profiles update [--name NAME] [--provider-id PROVIDER_ID] [--model MODEL] [--sub-agent-model SUB_AGENT_MODEL] [--reasoning-effort REASONING_EFFORT] [--reasoning-mode {standard,pro} | --clear-reasoning-mode] [--max-tokens MAX_TOKENS] [--service-tier {auto,default,flex,priority}] [--allowed-tools ALLOWED_TOOLS] [--max-tool-workers MAX_TOOL_WORKERS] [--max-retries MAX_RETRIES] [--compact-threshold COMPACT_THRESHOLD] [--compact-tail-turns COMPACT_TAIL_TURNS] [--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS] [--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS] profile_id
+pbi-agent config model-profiles update [--name NAME] [--provider-id PROVIDER_ID] [--model MODEL] [--sub-agent-model SUB_AGENT_MODEL] [--reasoning-effort REASONING_EFFORT] [--reasoning-mode {standard,pro} | --clear-reasoning-mode] [--max-tokens MAX_TOKENS] [--service-tier {auto,default,flex,priority}] [--allowed-tools ALLOWED_TOOLS] [--max-tool-workers MAX_TOOL_WORKERS] [--max-retries MAX_RETRIES] [--compact-threshold COMPACT_THRESHOLD] [--compact-tail-turns COMPACT_TAIL_TURNS] [--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS] [--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS] profile_id
 ```
 
 ## Options and arguments
-Every option is optional; omitted options keep the saved value. Value rules match `pbi-agent config profiles create`.
+Every option is optional; omitted options keep the saved value. Value rules match `pbi-agent config model-profiles create`.
 - `profile_id` (positional, required): ID of the profile to change (slugified before lookup).
 - `--name NAME`: new display name; must not be blank.
 - `--provider-id PROVIDER_ID`: move the profile to another saved LLM provider.
@@ -32,22 +32,22 @@ Every option is optional; omitted options keep the saved value. Value rules matc
 ## Examples
 ```bash
 # Switch the main model only
-pbi-agent config profiles update analysis --model gpt-5.4
+pbi-agent config model-profiles update analysis --model gpt-5.4
 # Restrict tools to web access
-pbi-agent config profiles update analysis --allowed-tools read_web_url,web_search
+pbi-agent config model-profiles update analysis --allowed-tools read_web_url,web_search
 # Drop the reasoning mode while moving to a non-OpenAI provider
-pbi-agent config profiles update analysis --provider-id anthropic-main --model claude-opus-4-6 --clear-reasoning-mode
+pbi-agent config model-profiles update analysis --provider-id anthropic-main --model claude-opus-4-6 --clear-reasoning-mode
 ```
 
 ## Workflows
-1. Inspect then edit: `pbi-agent config profiles list` to see current values,
-   then `pbi-agent config profiles update ID --flag value`, then list again.
+1. Inspect then edit: `pbi-agent config model-profiles list` to see current values,
+   then `pbi-agent config model-profiles update ID --flag value`, then list again.
 2. Re-enable all tools after a restriction: pass every name explicitly with
-   `pbi-agent config profiles update ID --allowed-tools shell,read_media,sub_agent,web_search,read_web_url`.
+   `pbi-agent config model-profiles update ID --allowed-tools shell,read_media,sub_agent,web_search,read_web_url`.
 
 ## Related commands
-- `pbi-agent config profiles create`: full description of each field.
-- `pbi-agent config profiles list`: verify the result.
+- `pbi-agent config model-profiles create`: full description of each field.
+- `pbi-agent config model-profiles list`: verify the result.
 - `pbi-agent config providers list`: find valid `--provider-id` values.
 
 ## Pitfalls

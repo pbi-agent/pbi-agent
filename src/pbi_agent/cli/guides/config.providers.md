@@ -5,7 +5,7 @@ API key or env var, endpoint overrides) stored in `~/.pbi-agent/config.json`.
 
 ## Purpose
 A saved provider says how to reach one model or speech-to-text backend. It
-holds no model choice; model profiles (`pbi-agent config profiles`) point at a
+holds no model choice; model profiles (`pbi-agent config model-profiles`) point at a
 provider by ID and add the model and runtime settings. Use these commands to
 create, inspect, change and delete providers, and to manage the local account
 sessions used by subscription providers (ChatGPT, GitHub Copilot, X account).
@@ -57,15 +57,15 @@ pbi-agent config providers list
 ## Workflows
 1. API-key setup: `pbi-agent config providers create --name "OpenAI Main"
    --kind openai --api-key-env OPENAI_API_KEY`, then
-   `pbi-agent config profiles create --name analysis --provider-id openai-main
-   --model gpt-5.4`, then `pbi-agent config profiles select analysis`.
+   `pbi-agent config model-profiles create --name analysis --provider-id openai-main
+   --model gpt-5.4`, then `pbi-agent config model-profiles select analysis`.
 2. Subscription setup: `create --kind chatgpt` (or `github_copilot`), then
    `auth-login ID`, check with `auth-status ID`, then create a profile on it.
-3. Retire a provider: `pbi-agent config profiles delete` (or update) every
+3. Retire a provider: `pbi-agent config model-profiles delete` (or update) every
    profile that uses it, then `pbi-agent config providers delete ID`.
 
 ## Related commands
-- `pbi-agent config profiles`: model profiles that reference provider IDs.
+- `pbi-agent config model-profiles`: model profiles that reference provider IDs.
 - `pbi-agent config`: parent of all saved-settings commands.
 - `pbi-agent web`: its Settings page edits the same saved providers.
 

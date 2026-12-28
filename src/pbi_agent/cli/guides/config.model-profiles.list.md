@@ -1,4 +1,4 @@
-# pbi-agent config profiles list
+# pbi-agent config model-profiles list
 
 Print a table of saved model profiles and mark the default one.
 
@@ -16,7 +16,7 @@ allowed tools, retries, compaction) are stored but not shown.
 
 ## Usage
 ```text
-pbi-agent config profiles list
+pbi-agent config model-profiles list
 ```
 
 ## Options and arguments
@@ -25,23 +25,23 @@ No options besides `-h/--help` and `--doc`.
 ## Examples
 ```bash
 # Show all saved profiles
-pbi-agent config profiles list
+pbi-agent config model-profiles list
 # Find the default profile row
-pbi-agent config profiles list | grep yes
+pbi-agent config model-profiles list | grep yes
 ```
 
 ## Workflows
-1. Pick a profile for one run: `pbi-agent config profiles list`, copy an ID,
+1. Pick a profile for one run: `pbi-agent config model-profiles list`, copy an ID,
    then `pbi-agent --profile-id fast run -p "..."`.
-2. Change the default: `pbi-agent config profiles list`, then
-   `pbi-agent config profiles select analysis`, then list again to see `yes`
+2. Change the default: `pbi-agent config model-profiles list`, then
+   `pbi-agent config model-profiles select analysis`, then list again to see `yes`
    moved.
 
 ## Related commands
 - `pbi-agent config providers list`: resolve the `Provider` column to a saved
   provider.
-- `pbi-agent config profiles select`: change which row shows `Active` `yes`.
-- `pbi-agent config profiles update`: edit fields shown here.
+- `pbi-agent config model-profiles select`: change which row shows `Active` `yes`.
+- `pbi-agent config model-profiles update`: edit fields shown here.
 
 ## Pitfalls
 - With no saved profiles it prints `No saved model profiles.` and exits 0.

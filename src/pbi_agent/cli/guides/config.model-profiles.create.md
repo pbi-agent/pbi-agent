@@ -1,4 +1,4 @@
-# pbi-agent config profiles create
+# pbi-agent config model-profiles create
 
 Create a saved model profile on an existing saved provider.
 
@@ -7,11 +7,11 @@ Adds a profile to `~/.pbi-agent/config.json` and prints
 `Created model profile 'ID'.` The profile stores runtime settings only; the
 connection and credentials come from the referenced provider. If no default
 profile is set yet, the new profile automatically becomes the default. Use
-`pbi-agent config profiles update` to change an existing profile instead.
+`pbi-agent config model-profiles update` to change an existing profile instead.
 
 ## Usage
 ```text
-pbi-agent config profiles create --name NAME [--id ID] --provider-id PROVIDER_ID [--model MODEL] [--sub-agent-model SUB_AGENT_MODEL] [--reasoning-effort REASONING_EFFORT] [--reasoning-mode {standard,pro}] [--max-tokens MAX_TOKENS] [--service-tier {auto,default,flex,priority}] [--allowed-tools ALLOWED_TOOLS] [--max-tool-workers MAX_TOOL_WORKERS] [--max-retries MAX_RETRIES] [--compact-threshold COMPACT_THRESHOLD] [--compact-tail-turns COMPACT_TAIL_TURNS] [--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS] [--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS]
+pbi-agent config model-profiles create --name NAME [--id ID] --provider-id PROVIDER_ID [--model MODEL] [--sub-agent-model SUB_AGENT_MODEL] [--reasoning-effort REASONING_EFFORT] [--reasoning-mode {standard,pro}] [--max-tokens MAX_TOKENS] [--service-tier {auto,default,flex,priority}] [--allowed-tools ALLOWED_TOOLS] [--max-tool-workers MAX_TOOL_WORKERS] [--max-retries MAX_RETRIES] [--compact-threshold COMPACT_THRESHOLD] [--compact-tail-turns COMPACT_TAIL_TURNS] [--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS] [--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS]
 ```
 
 ## Options and arguments
@@ -36,24 +36,24 @@ Unset optional fields are stored empty, and the provider or runtime default appl
 ## Examples
 ```bash
 # Minimal profile using the provider's default model
-pbi-agent config profiles create --name default --provider-id openai-main
+pbi-agent config model-profiles create --name default --provider-id openai-main
 # Analysis profile with an explicit ID and sub-agent model
-pbi-agent config profiles create --name "Deep Analysis" --id analysis --provider-id openai-main --model gpt-5.4 --sub-agent-model gpt-5.4-mini --reasoning-effort xhigh
+pbi-agent config model-profiles create --name "Deep Analysis" --id analysis --provider-id openai-main --model gpt-5.4 --sub-agent-model gpt-5.4-mini --reasoning-effort xhigh
 # Web research profile without local shell access
-pbi-agent config profiles create --name research --provider-id anthropic-main --allowed-tools read_web_url,web_search
+pbi-agent config model-profiles create --name research --provider-id anthropic-main --allowed-tools read_web_url,web_search
 ```
 
 ## Workflows
 1. New provider plus profile: `pbi-agent config providers create --name "OpenAI Main" --kind openai`,
-   then `pbi-agent config profiles create --name analysis --provider-id openai-main`,
+   then `pbi-agent config model-profiles create --name analysis --provider-id openai-main`,
    then `pbi-agent run -p "..."` (the first profile is already the default).
-2. Additional profile: create it, then `pbi-agent config profiles select ID`
+2. Additional profile: create it, then `pbi-agent config model-profiles select ID`
    to make it the default, or pass `pbi-agent --profile-id ID run ...` per run.
 
 ## Related commands
 - `pbi-agent config providers create`: create the provider first.
-- `pbi-agent config profiles update`: change fields later.
-- `pbi-agent config profiles select`: make it the default.
+- `pbi-agent config model-profiles update`: change fields later.
+- `pbi-agent config model-profiles select`: make it the default.
 
 ## Pitfalls
 - Validation errors print `Error: ...` and exit 2, for example

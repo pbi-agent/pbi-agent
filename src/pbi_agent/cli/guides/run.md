@@ -41,13 +41,13 @@ pbi-agent run --project-dir packages/api --allowed-tools shell -p "Explain the r
 ## Workflows
 1. Chain turns from a script: run `pbi-agent run -p "..."`, read the last stdout line `session_id=<id>`, then call `pbi-agent run --session-id <id> -p "..."` for the next turn.
 2. Find an older session to resume: `pbi-agent sessions` (or `--all-dirs`), copy its ID, then `pbi-agent run --session-id <id> --include-tool-history -p "..."`.
-3. Pin the model for CI: `pbi-agent config profiles list` to find a profile ID, then `pbi-agent --profile-id <id> run -p "..."`; check the exit code (0 ok, 4 tool errors).
+3. Pin the model for CI: `pbi-agent config model-profiles list` to find a profile ID, then `pbi-agent --profile-id <id> run -p "..."`; check the exit code (0 ok, 4 tool errors).
 
 ## Related commands
 - `pbi-agent sessions`: list saved sessions and their IDs for `--session-id`.
 - `pbi-agent web`: interactive browser UI over the same sessions.
 - `pbi-agent sandbox run`: the same one-shot turn inside a Docker sandbox.
-- `pbi-agent config profiles`: manage the saved profiles that `run` resolves.
+- `pbi-agent config model-profiles`: manage the saved profiles that `run` resolves.
 
 ## Pitfalls
 - Global options go before `run`: `pbi-agent --model gpt-5.4 run -p "..."`. `pbi-agent run --model ...` is a usage error (exit 2).

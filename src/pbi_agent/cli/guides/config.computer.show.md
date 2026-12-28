@@ -40,7 +40,7 @@ permissions on macOS, or says that the system is not supported.
 
 ## Related commands
 - `pbi-agent config computer set`: change the limits.
-- `pbi-agent config profiles list`: see which profiles have the tool.
+- `pbi-agent config model-profiles list`: see which profiles have the tool.
 
 ## Pitfalls
 - macOS grants permissions to the app pbi-agent was started from, such as

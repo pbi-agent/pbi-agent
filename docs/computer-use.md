@@ -20,7 +20,7 @@ Before first use, chat asks for permission separately from browser access. Allow
 Clear **computer** in the profile to turn it off again. From the terminal:
 
 ```bash
-pbi-agent config profiles update analysis --allowed-tools shell,read_media,sub_agent,computer
+pbi-agent config model-profiles update analysis --allowed-tools shell,read_media,sub_agent,computer
 pbi-agent config computer show
 ```
 

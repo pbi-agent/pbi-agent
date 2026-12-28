@@ -5,7 +5,7 @@ overrides) to `~/.pbi-agent/config.json`.
 
 ## Purpose
 Create a provider once, then build model profiles on it with
-`pbi-agent config profiles create --provider-id ID`. Kinds `deepgram` and
+`pbi-agent config model-profiles create --provider-id ID`. Kinds `deepgram` and
 `elevenlabs` are speech-to-text only and cannot back a model profile. On
 success it prints `Created provider 'ID'.` and exits 0.
 
@@ -53,14 +53,14 @@ pbi-agent config providers create --name "Grok" --kind xai --auth-mode xai_accou
 
 ## Workflows
 1. `create`, then `pbi-agent config providers list` to confirm the ID, then
-   `pbi-agent config profiles create --name main --provider-id ID --model M`.
+   `pbi-agent config model-profiles create --name main --provider-id ID --model M`.
 2. Account auth: `create --kind chatgpt`, then `auth-login ID`, then
    `auth-status ID` to confirm `Session status: connected`.
 
 ## Related commands
 - `pbi-agent config providers update`: change a provider after creation.
 - `pbi-agent config providers auth-login`: connect an account-mode provider.
-- `pbi-agent config profiles create`: attach a model to the new provider.
+- `pbi-agent config model-profiles create`: attach a model to the new provider.
 
 ## Pitfalls
 - Exit 2 with `Error: Provider 'ID' already exists.` if the slug is taken.

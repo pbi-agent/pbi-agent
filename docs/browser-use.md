@@ -17,7 +17,7 @@ With this tool the agent can do anything you can do in that browser, in every si
 2. Turn on `browser_use` under **Settings → Model Profiles → Tool visibility**, or by name:
 
    ```bash
-   pbi-agent config profiles update analysis --allowed-tools shell,read_media,sub_agent,browser_use
+   pbi-agent config model-profiles update analysis --allowed-tools shell,read_media,sub_agent,browser_use
    ```
 
 3. Ask for something in the browser, for example “Open our staging site and check that sign-up works.” pbi-agent asks before the first use in each chat. Allow or block access for the whole session, including sub-agents. Chrome separately asks whether to allow the connection. Click **Allow**.
