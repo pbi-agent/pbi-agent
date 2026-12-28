@@ -45,7 +45,7 @@ describe("language preferences", () => {
     const field = screen.getByRole("spinbutton", { name: "Seuil de création d’un extrait" });
     const user = userEvent.setup();
     await user.clear(field);
-    await user.type(screen.getByPlaceholderText("Filtrer les sections"), "apparence");
+    await user.type(screen.getByPlaceholderText("Rechercher"), "apparence");
     expect(screen.getByRole("button", { name: "Apparence" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Profil" })).not.toBeInTheDocument();
     languages.mockReturnValue(["en-US"]);
@@ -60,7 +60,7 @@ describe("language preferences", () => {
     localStorage.setItem("pbi-agent-language", "fr");
     const user = userEvent.setup();
     renderPreferences();
-    const filter = await screen.findByPlaceholderText("Filtrer les sections");
+    const filter = await screen.findByPlaceholderText("Rechercher");
     await user.type(filter, "MODELES");
     expect(screen.getByRole("button", { name: "Fournisseurs" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Profil" })).not.toBeInTheDocument();

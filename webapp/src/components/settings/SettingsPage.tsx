@@ -1,16 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import {
-  AlertTriangleIcon, Bell, Bot, Boxes, Cable, ChevronDown, Database, GitCommitHorizontal, Layers, CornerDownRight,
-  MessageSquarePlus, MessagesSquare, Mic, Monitor, Palette, Plug, Search, Sparkles, Terminal,
-  TextCursorInput, UserRound, WandSparkles, XIcon, type LucideIcon,
-} from "lucide-react";
+import { AlertTriangleIcon, XIcon } from "lucide-react";
+import { SettingsNavigation, settingsDestination, settingsRoutes, extensionTabs } from "./SettingsNavigation";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
+import { SettingsSection } from "./settings-layout";
 import type { ConfigBootstrapPayload, ProviderView } from "../../types";
 import { useSettingsConfig } from "./useSettingsConfig";
 import { useSettingsDialog, type SettingsTabId } from "../../hooks/useSettingsDialog";
-import { cn } from "@/lib/utils";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Skeleton } from "../ui/skeleton";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -39,140 +36,6 @@ import { SkillsSettingsSection } from "./SkillsSettingsSection";
 import { SpeechSettingsSection } from "./SpeechSettingsSection";
 
 const NO_MESSAGES = "__no_commit_messages__";
-
-const SETTINGS_NAV_GROUPS: Array<{
-  id: "general" | "models" | "project" | "desktop" | "data";
-  items: Array<{ id: SettingsTabId; icon: LucideIcon }>;
-}> = [
-  {
-    id: "general",
-    items: [
-      { id: "profile", icon: UserRound },
-      { id: "new-sessions", icon: MessageSquarePlus },
-    ],
-  },
-  {
-    id: "models",
-    items: [
-      { id: "providers", icon: Plug },
-      { id: "model-profiles", icon: Layers },
-      { id: "speech", icon: Mic },
-      { id: "prompt-enhancement", icon: WandSparkles },
-      { id: "prompt-suggestions", icon: CornerDownRight },
-      { id: "titles", icon: TextCursorInput },
-      { id: "commit-messages", icon: GitCommitHorizontal },
-    ],
-  },
-  {
-    id: "project",
-    items: [
-      { id: "commands", icon: Terminal },
-      { id: "skills", icon: Sparkles },
-      { id: "agents", icon: Bot },
-      { id: "kits", icon: Boxes },
-      { id: "hooks", icon: Cable },
-      { id: "channels", icon: MessagesSquare },
-    ],
-  },
-  {
-    id: "desktop",
-    items: [
-      { id: "appearance", icon: Palette },
-      { id: "notifications", icon: Bell },
-      { id: "computer", icon: Monitor },
-    ],
-  },
-  {
-    id: "data",
-    items: [
-      { id: "maintenance", icon: Database },
-    ],
-  },
-];
-
-function normalizeSectionSearch(text: string) {
-  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-}
-
-function SettingsNavigation({ activeTab, onSelect }: {
-  activeTab: SettingsTabId;
-  onSelect: (tab: SettingsTabId) => void;
-}) {
-  const { t } = useTranslation("settings");
-  const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const selected = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!query) selected.current?.scrollIntoView?.({ block: "nearest" });
-  }, [activeTab, expanded, query]);
-  const filter = normalizeSectionSearch(query.trim());
-  const groups = SETTINGS_NAV_GROUPS.map(({ id, items }) => {
-    const label = t(`groups.${id}`);
-    return {
-      id,
-      label,
-      items: items.map((item) => ({ ...item, label: t(`tabs.${item.id}`) }))
-        .filter((item) => normalizeSectionSearch(`${label} ${item.label}`).includes(filter)),
-    };
-  }).filter((group) => group.items.length);
-  const current = t(`tabs.${activeTab}`);
-
-  function select(tab: SettingsTabId) {
-    onSelect(tab);
-    setQuery("");
-    if (expanded) {
-      setExpanded(false);
-      toggle.current?.focus();
-    }
-  }
-
-  return (
-    <aside aria-label={t("sections")} className="flex max-h-3/5 min-h-0 shrink-0 flex-col border-b bg-muted/40 md:max-h-none md:w-60 md:border-r md:border-b-0">
-      <Button ref={toggle} aria-label={t("choose", { section: current })} variant="ghost" className="m-2 justify-between md:hidden" aria-expanded={expanded} aria-controls="settings-navigation" onClick={() => setExpanded(!expanded)}>
-        {current}
-        <ChevronDown className={cn(expanded && "rotate-180")} />
-      </Button>
-      <div id="settings-navigation" className={cn("min-h-0 flex-col md:flex", expanded ? "flex" : "hidden")}>
-        <div className="relative mx-3 mb-2 md:mt-3">
-          <InputGroup>
-            <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              aria-label={t("filter")}
-              placeholder={t("filter")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </InputGroup>
-        </div>
-        <nav className="min-h-0 divide-y overflow-y-auto overscroll-contain px-3 pb-2">
-          {groups.length === 0 && <p role="status" className="p-2 text-sm text-muted-foreground">{t("empty")}</p>}
-          {groups.map((group) => (
-            <div className="py-2 first:pt-1" data-settings-nav-group key={group.id}>
-              <div className="mb-1 px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase" data-settings-nav-group-label>
-                {group.label}
-              </div>
-              {group.items.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  ref={activeTab === id ? selected : undefined}
-                  type="button"
-                  className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm transition-colors outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-foreground/10 aria-pressed:font-medium md:min-h-8"
-                  aria-pressed={activeTab === id}
-                  onClick={() => select(id)}
-                >
-                  <Icon aria-hidden className={cn("size-4 shrink-0", activeTab !== id && "text-muted-foreground")} />
-                  <span data-settings-nav-label>{label}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-      </div>
-    </aside>
-  );
-}
 
 function providerSupportsModelProfiles(
   provider: ProviderView,
@@ -307,9 +170,7 @@ function useSettingsTab() {
   const { state } = useLocation() as { state: unknown };
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const activeTab = SETTINGS_NAV_GROUPS
-    .flatMap((group) => group.items)
-    .find((item) => item.id === requested)?.id ?? lastTab;
+  const activeTab = settingsRoutes.find((tab) => tab === requested) ?? lastTab;
 
   function selectTab(tab: SettingsTabId) {
     setActiveTab(tab);
@@ -361,6 +222,7 @@ function SettingsContent() {
   const { t: msg } = useTranslation("ui");
   const { t } = useTranslation("settings");
   const [activeTab, setActiveTab] = useSettingsTab();
+  const destination = settingsDestination(activeTab);
   const {
     configQuery,
     pageError,
@@ -382,6 +244,11 @@ function SettingsContent() {
     handleUserProfileDraftChange,
     modalProps,
   } = useSettingsConfig();
+
+  const loaded = Boolean(configQuery.data);
+  useEffect(() => {
+    if (loaded) document.getElementById(`settings-${activeTab}`)?.scrollIntoView({ block: "nearest" });
+  }, [activeTab, loaded]);
 
   if (!configQuery.data) {
     return (
@@ -434,10 +301,15 @@ function SettingsContent() {
     <>
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <SettingsNavigation activeTab={activeTab} onSelect={setActiveTab} />
-        <div key={activeTab} className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 scrollbar-stable md:p-6">
+        <div key={destination === "extensions" ? destination : activeTab} className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 scrollbar-stable md:p-6">
           <SettingsNotices needsSetup={model_profiles.length === 0} pageError={pageError} />
 
-          {activeTab === "appearance" && <AppearanceSettingsSection />}
+          {destination === "preferences" && (
+            <SettingsSection title={t("tabs.preferences")}>
+              <AppearanceSettingsSection />
+              <NewSessionsSection inWorktree={new_sessions_in_worktree} onSave={handleSetNewSessions} />
+            </SettingsSection>
+          )}
 
           {activeTab === "profile" && (
             <ProfileSettingsSection
@@ -478,62 +350,45 @@ function SettingsContent() {
             />
           )}
 
-          {activeTab === "prompt-enhancement" && (
-            <TaskModelSection
-              key="prompt-enhancement"
-              id="prompt-enhancement-profile"
-              title={msg("settings.promptEnhancement")}
-              description={msg("settings.chooseTheModelProfileUsedToImprove")}
-              profiles={model_profiles}
-              profileId={prompt_enhancement_profile_id}
-              onSave={handleSetPromptEnhancementProfile}
-            />
-          )}
-
-          {activeTab === "titles" && (
-            <TitleSettingsSection
-              enabled={configData.generate_titles}
-              mode={configData.title_mode}
-              profiles={model_profiles}
-              profileId={configData.title_profile_id}
-              onSave={handleSetTitleGeneration}
-            />
-          )}
-
-          {activeTab === "commit-messages" && (
-            <TaskModelSection
-              key="commit-messages"
-              id="commit-message-profile"
-              title={msg("settings.commitMessages")}
-              description={msg("settings.chooseTheModelProfileThatWritesCommit")}
-              profiles={model_profiles}
-              profileId={write_commit_messages ? commit_message_profile_id : NO_MESSAGES}
-              extraOption={{ value: NO_MESSAGES, label: msg("settings.doNotWriteMessages") }}
-              onSave={(profileId) => (
-                profileId === NO_MESSAGES
-                  ? handleSetCommitMessages(false, commit_message_profile_id)
-                  : handleSetCommitMessages(true, profileId)
-              )}
-            />
-          )}
-
-          {activeTab === "prompt-suggestions" && (
-            <ToggleModelSection
-              id="prompt-suggestions"
-              title={msg("settings.promptSuggestions")}
-              description={msg("settings.promptSuggestionsDescription")}
-              label={msg("settings.suggestNextMessage")}
-              toggleDescription={msg("settings.suggestNextMessageCost")}
-              modelDescription={msg("settings.suggestNextMessageModel")}
-              enabled={suggest_next_prompt}
-              profiles={model_profiles}
-              profileId={next_prompt_profile_id}
-              onSave={handleSetNextPromptSuggestions}
-            />
-          )}
-
-          {activeTab === "new-sessions" && (
-            <NewSessionsSection inWorktree={new_sessions_in_worktree} onSave={handleSetNewSessions} />
+          {destination === "assignments" && (
+            <SettingsSection title={t("tabs.assignments")}>
+              <TaskModelSection
+                id="settings-prompt-enhancement"
+                title={msg("settings.promptEnhancement")}
+                profiles={model_profiles}
+                profileId={prompt_enhancement_profile_id}
+                onSave={handleSetPromptEnhancementProfile}
+              />
+              <ToggleModelSection
+                id="settings-prompt-suggestions"
+                title={msg("settings.promptSuggestions")}
+                description={msg("settings.promptSuggestionsDescription")}
+                enabled={suggest_next_prompt}
+                profiles={model_profiles}
+                profileId={next_prompt_profile_id}
+                onSave={handleSetNextPromptSuggestions}
+              />
+              <TitleSettingsSection
+                enabled={configData.generate_titles}
+                mode={configData.title_mode}
+                profiles={model_profiles}
+                profileId={configData.title_profile_id}
+                onSave={handleSetTitleGeneration}
+              />
+              <TaskModelSection
+                id="settings-commit-messages"
+                title={msg("settings.commitMessages")}
+                description={msg("settings.chooseTheModelProfileThatWritesCommit")}
+                profiles={model_profiles}
+                profileId={write_commit_messages ? commit_message_profile_id : NO_MESSAGES}
+                extraOption={{ value: NO_MESSAGES, label: msg("settings.doNotWriteMessages") }}
+                onSave={(profileId) => (
+                  profileId === NO_MESSAGES
+                    ? handleSetCommitMessages(false, commit_message_profile_id)
+                    : handleSetCommitMessages(true, profileId)
+                )}
+              />
+            </SettingsSection>
           )}
 
           {activeTab === "model-profiles" && (
@@ -550,13 +405,22 @@ function SettingsContent() {
             />
           )}
 
-          {activeTab === "kits" && <KitsSettingsSection />}
-
-          {activeTab === "skills" && <SkillsSettingsSection skills={skills} />}
-
-          {activeTab === "commands" && <CommandsSettingsSection commands={commands} />}
-
-          {activeTab === "agents" && <AgentsSettingsSection agents={agents} />}
+          {destination === "extensions" && (
+            <Tabs value={activeTab} onValueChange={(value) => {
+              const tab = extensionTabs.find((id) => id === value);
+              if (tab) setActiveTab(tab);
+            }}>
+              <TabsList aria-label={t("tabs.extensions")} className="mb-3 grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:grid-cols-4">
+                {extensionTabs.map((tab) => (
+                  <TabsTrigger key={tab} value={tab}>{t(`tabs.${tab}`)}</TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent value="commands"><CommandsSettingsSection commands={commands} /></TabsContent>
+              <TabsContent value="skills"><SkillsSettingsSection skills={skills} /></TabsContent>
+              <TabsContent value="agents"><AgentsSettingsSection agents={agents} /></TabsContent>
+              <TabsContent value="kits"><KitsSettingsSection /></TabsContent>
+            </Tabs>
+          )}
 
           {activeTab === "hooks" && <HooksSettingsSection />}
 

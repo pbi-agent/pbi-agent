@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ClipboardEvent,
@@ -82,6 +83,7 @@ export function useComposerEditor({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
+    if (!el.value) return;
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, []);
 
@@ -120,10 +122,9 @@ export function useComposerEditor({
         if (nextElement.value !== nextInput) return;
         nextElement.selectionStart = nextCursor;
         nextElement.selectionEnd = nextCursor;
-        autoResize();
       });
     },
-    [autoResize, closeCompletions],
+    [closeCompletions],
   );
 
   const { resetHistoryBrowsing, handleHistoryKey } = useComposerHistory(
@@ -160,12 +161,15 @@ export function useComposerEditor({
     insertDictationTranscript, setAttachmentMessage,
   });
 
-  // Reflow restored drafts and wrapped lines when the chat pane changes width.
   const recording = dictationState === "recording";
+  // Measure after React commits the draft, including async clears and remounts.
+  useLayoutEffect(() => {
+    autoResize();
+  }, [autoResize, input, recording]);
+
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    autoResize();
     let width = el.clientWidth;
     const observer = new ResizeObserver(() => {
       if (width === el.clientWidth) return;
@@ -253,10 +257,9 @@ export function useComposerEditor({
       element.focus();
       element.selectionStart = restoredInput.length;
       element.selectionEnd = restoredInput.length;
-      autoResize();
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [autoResize, onRestoredInputConsumed, resetHistoryBrowsing, restoredInput]);
+  }, [onRestoredInputConsumed, resetHistoryBrowsing, restoredInput]);
 
   const trackPlainPaste = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
@@ -305,7 +308,7 @@ export function useComposerEditor({
     input, setInput, cursorIndex, setCursorIndex, textareaRef, highlightRef,
     replySnippets, setReplySnippets, pasteSnippets, setPasteSnippets, hasSnippets,
     attachmentMessage, setAttachmentMessage, buildMessageText, images, suggestions,
-    syncCursor, syncHighlightScroll, autoResize, applyInputState, resetHistoryBrowsing,
+    syncCursor, syncHighlightScroll, applyInputState, resetHistoryBrowsing,
     handleHistoryKey, attachFiles, handleAttachmentKey, trackPlainPaste, handleTextareaPaste, composerActions, composerInputAvailable,
     dictationState, toggleDictation, getDictationFrequencyData, recording, dictationUnavailableReason,
   };

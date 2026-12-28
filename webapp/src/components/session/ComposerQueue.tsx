@@ -29,7 +29,7 @@ export function ComposerQueue({ session, editor }: {
     queuedFollowUps, queuedFollowUp, onCancelQueuedFollowUp, onSendQueuedFollowUp,
     isSendingQueuedFollowUp = false,
   } = session;
-  const { setInput, setCursorIndex, setAttachmentMessage, textareaRef, autoResize } = editor;
+  const { setInput, setCursorIndex, setAttachmentMessage, textareaRef } = editor;
   const { promptEnhancementPending } = editor.composerActions;
   const displayedQueuedFollowUps = (queuedFollowUps ?? (queuedFollowUp ? [queuedFollowUp] : []))
     .filter((item) => item.kind !== "background_result");
@@ -97,7 +97,6 @@ export function ComposerQueue({ session, editor }: {
                     }
                     window.requestAnimationFrame(() => {
                       textareaRef.current?.focus();
-                      autoResize();
                     });
                   })();
                 }}

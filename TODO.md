@@ -1,12 +1,17 @@
-- [x] Trace title generation, profile settings and speech download flow
-- [x] Add profile routing and explicit local model installation
-- [x] Expose title controls and confirmation in Settings
-- [x] Cover profile selection and download behavior with tests
-- [x] Verify checks and generated assets
-- [x] Compare title settings with Prompt suggestions and identify default changes
-- [x] Default to first-message titles and preserve the chosen model across toggles
-- [x] Match the Prompt suggestions switch and profile layout
-- [x] Verify settings behavior, tests, and generated assets
-- [x] Check title defaults and saved profile handling
-- [x] Default new selections to local and verify the download button on enable
-- [x] Run regression checks and update documentation
+- [x] Trace why the cleared composer stays expanded.
+- [x] Add regression coverage and confirm failure.
+- [x] Fix empty sizing and verify collapse.
+- [x] Rebuilt app; isolated 1,720 tests, lint, types and quality passed. Shared tests and lint hit concurrent Settings edits.
+
+## Settings
+- [x] Inspect rendered settings tabs and categories.
+- [x] Verify grouping and copy recommendations against visible controls.
+- [x] Map settings routes, controls and localized copy.
+- [x] Consolidate navigation, search and section layouts while keeping routes.
+- [x] Shorten English and French settings copy and verify disclosures.
+- [x] Update tests for grouped navigation and verify settings behavior.
+- [x] Build, check frontend and quality gates, inspect desktop and mobile.
+- [x] Use one installed notice for speech and title models in both languages.
+- [x] Verify both notices in tests and run frontend checks.
+- [x] Group Commands, Skills and Agents paths with headings.
+- [x] Verify desktop and mobile header alignment and frontend checks.

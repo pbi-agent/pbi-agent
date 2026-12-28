@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Progress } from "../ui/progress";
+import { SettingsNote } from "./settings-layout";
 import { ToggleModelSection } from "./ToggleModelSection";
 
 const LOCAL = "__local_titles__";
@@ -23,12 +24,9 @@ export function TitleSettingsSection({ enabled, mode, profiles, profileId, onSav
   const { t: msg } = useTranslation("ui");
   return (
     <ToggleModelSection
-      id="title-generation"
+      id="settings-titles"
       title={msg("settings.titleGeneration")}
       description={msg("settings.titleDescription")}
-      label={msg("settings.generateTitles")}
-      toggleDescription={msg("settings.titleToggleDescription")}
-      modelDescription={msg("settings.titleModelDescription")}
       enabled={enabled}
       profiles={profiles}
       profileId={mode === "local" ? LOCAL : profileId}
@@ -58,9 +56,8 @@ function LocalTitleModel() {
     onSuccess: (status) => client.setQueryData(statusKey, status),
   });
   if (!data) return error ? <Alert variant="destructive"><AlertDescription>{error.message}</AlertDescription></Alert> : null;
-  if (data.state === "ready" || data.state === "unsupported") {
-    return <p>{data.state === "ready" ? msg("settings.titleReady") : msg("settings.titleUnavailable")}</p>;
-  }
+  if (data.state === "ready") return <SettingsNote>{msg("settings.titleReady")}</SettingsNote>;
+  if (data.state === "unsupported") return <p>{msg("settings.titleUnavailable")}</p>;
   if (data.state === "downloading") {
     const percent = Math.floor(100 * data.downloaded_bytes / Math.max(data.total_bytes, 1));
     return (

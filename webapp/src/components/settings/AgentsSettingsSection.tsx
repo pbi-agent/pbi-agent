@@ -375,7 +375,7 @@ export function AgentsSettingsSection({ agents }: { agents: AgentView[] }) {
     <SettingsSection>
       <SettingsPanel
         title={msg("settings.projectAgents")}
-        description={msg("settings.installedSubAgentsFromAgentsAgents")}
+        path={msg("settings.installedSubAgentsFromAgentsAgents")}
         actions={
           <>
             {agents.length > 0 ? (

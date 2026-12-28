@@ -55,7 +55,7 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Appearance");
+    await openSettingsTab(user, "Preferences");
 
     expect(screen.getByRole("radio", { name: "System theme" })).toHaveAttribute(
       "data-theme-option",
@@ -80,7 +80,7 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
 
-    await openSettingsTab(user, "Appearance");
+    await openSettingsTab(user, "Preferences");
 
     const limitInput = screen.getByRole("spinbutton", { name: "Paste snippet limit" });
     expect(limitInput).toHaveValue(100);
@@ -112,7 +112,7 @@ describe("SettingsPage", () => {
         expect(document.documentElement.dataset.theme).toBe(resolvedTheme),
       );
 
-      await openSettingsTab(user, "Appearance");
+      await openSettingsTab(user, "Preferences");
       const systemThemeOption = screen.getByRole("radio", {
         name: "System theme",
       });
@@ -131,7 +131,7 @@ describe("SettingsPage", () => {
       </ThemeProvider>,
     );
 
-    await openSettingsTab(user, "Appearance");
+    await openSettingsTab(user, "Preferences");
     expect(screen.getByRole("radio", { name: "System theme" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -161,7 +161,7 @@ describe("SettingsPage", () => {
 
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe("prism"));
 
-    await openSettingsTab(user, "Appearance");
+    await openSettingsTab(user, "Preferences");
     const prismThemeOption = screen.getByRole("radio", { name: "Prism theme" });
     expect(prismThemeOption).toHaveAttribute("data-state", "on");
     expect(prismThemeOption).toHaveAttribute("aria-checked", "true");
@@ -186,7 +186,7 @@ describe("SettingsPage", () => {
         </ThemeProvider>,
       );
 
-      await openSettingsTab(user, "Appearance");
+      await openSettingsTab(user, "Preferences");
       const themeOption = screen.getByRole("radio", { name: optionName });
 
       await user.click(themeOption);
@@ -414,14 +414,14 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Commands");
 
-    expect(await screen.findByText("Project Commands")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Commands" })).toBeInTheDocument();
     expect(
-      screen.getByText("Installed slash commands from .agents/commands"),
+      screen.getByText(".agents/commands"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Add Markdown files under")).not.toBeInTheDocument();
     expect(fetchCommandCandidates).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Add Command" }));
+    await user.click(screen.getByRole("button", { name: "Add command" }));
 
     await waitFor(() => expect(fetchCommandCandidates).toHaveBeenCalledWith(null));
   });
@@ -432,7 +432,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Commands");
-    await user.click(await screen.findByRole("button", { name: "Add Command" }));
+    await user.click(await screen.findByRole("button", { name: "Add command" }));
 
     const dialog = await screen.findByRole("dialog", {
       name: "Add Project Command",
@@ -459,7 +459,7 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
     await openSettingsTab(user, "Commands");
-    await user.click(await screen.findByRole("button", { name: "Add Command" }));
+    await user.click(await screen.findByRole("button", { name: "Add command" }));
 
     const dialog = await screen.findByRole("dialog", {
       name: "Add Project Command",
@@ -512,7 +512,7 @@ describe("SettingsPage", () => {
 
     renderWithProviders(<SettingsPage />);
     await openSettingsTab(user, tab);
-    await user.click(await screen.findByRole("button", { name: `Add ${element}` }));
+    await user.click(await screen.findByRole("button", { name: `Add ${element.toLowerCase()}` }));
 
     const dialog = await screen.findByRole("dialog", { name: `Add Project ${element}` });
     const lastCandidate = await within(dialog).findByText("suggested-30");
@@ -559,7 +559,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Commands");
-    await user.click(await screen.findByRole("button", { name: "Add Command" }));
+    await user.click(await screen.findByRole("button", { name: "Add command" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Add Project Command",
     });
@@ -615,7 +615,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Commands");
-    await user.click(await screen.findByRole("button", { name: "Add Command" }));
+    await user.click(await screen.findByRole("button", { name: "Add command" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Add Project Command",
     });
@@ -661,7 +661,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Commands");
-    await user.click(await screen.findByRole("button", { name: "Add Command" }));
+    await user.click(await screen.findByRole("button", { name: "Add command" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Add Project Command",
     });
@@ -694,7 +694,7 @@ describe("SettingsPage", () => {
       groups.map((group) =>
         group.querySelector("[data-settings-nav-group-label]")?.textContent,
       ),
-    ).toEqual(["General", "Models", "Project", "Desktop", "Data"]);
+    ).toEqual(["General", "Models", "Project", "System"]);
     expect(
       groups.map((group) =>
         Array.from(group.querySelectorAll("[data-settings-nav-label]")).map(
@@ -702,27 +702,39 @@ describe("SettingsPage", () => {
         ),
       ),
     ).toEqual([
-      ["Profile", "New sessions"],
-      ["Providers", "Model Profiles", "Speech-to-text", "Prompt enhancement", "Prompt suggestions", "Title generation", "Commit messages"],
-      ["Commands", "Skills", "Agents", "Kits", "Hooks", "Channels"],
-      ["Appearance", "Notifications", "Computer use"],
-      ["Maintenance"],
+      ["Profile", "Preferences", "Notifications"],
+      ["Providers", "Model profiles", "Model assignments", "Speech-to-text"],
+      ["Extensions", "Hooks", "Channels"],
+      ["Computer use", "Data retention"],
     ]);
   });
 
   it("filters settings sections and restores navigation after selection", async () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
-    const search = await screen.findByRole("searchbox", { name: "Filter sections" });
+    const search = await screen.findByRole("searchbox", { name: "Search settings" });
     await user.type(search, "xyz");
     expect(screen.getByText("No matching sections")).toBeVisible();
     await user.clear(search);
-    await user.type(search, "desktop");
+    await user.type(search, "paste");
     expect(screen.queryByRole("button", { name: "Providers" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Appearance" }));
-    expect(screen.getByRole("heading", { name: "Appearance" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Preferences" }));
+    expect(screen.getByRole("heading", { name: "Preferences" })).toBeVisible();
     expect(search).toHaveValue("");
     expect(screen.getByRole("button", { name: "Providers" })).toBeVisible();
+  });
+
+  it("opens nested settings from search and preserves legacy deep links", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />, { route: "/settings?tab=titles" });
+    expect(await screen.findByRole("button", { name: "Model assignments" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("switch", { name: "Title generation" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Prompt enhancement model profile" })).toBeVisible();
+    const search = screen.getByRole("searchbox", { name: "Search settings" });
+    await user.type(search, "skills");
+    await user.click(screen.getByRole("button", { name: "Skills" }));
+    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Extensions" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("collapses the mobile menu and restores focus after choosing a section", async () => {
@@ -732,9 +744,9 @@ describe("SettingsPage", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await user.click(screen.getByRole("button", { name: "Model Profiles" }));
+    await user.click(screen.getByRole("button", { name: "Model profiles" }));
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveAccessibleName("Choose section: Model Profiles");
+    expect(toggle).toHaveAccessibleName("Choose section: Model profiles");
     expect(toggle).toHaveFocus();
   });
 
@@ -743,7 +755,7 @@ describe("SettingsPage", () => {
     const close = vi.fn();
     renderWithProviders(<SettingsPage onClose={close} />);
     await user.click(await screen.findByRole("heading", { name: "Providers" }));
-    await user.click(screen.getByRole("searchbox", { name: "Filter sections" }));
+    await user.click(screen.getByRole("searchbox", { name: "Search settings" }));
     expect(close).not.toHaveBeenCalled();
     await user.click(document.querySelector("[data-settings-backdrop]")!);
     expect(close).toHaveBeenCalledOnce();
@@ -753,7 +765,7 @@ describe("SettingsPage", () => {
     const user = userEvent.setup();
     const close = vi.fn();
     renderWithProviders(<SettingsPage onClose={close} />);
-    await user.click(await screen.findByRole("button", { name: "Add Provider" }));
+    await user.click(await screen.findByRole("button", { name: "Add provider" }));
     expect(await screen.findByRole("dialog")).toBeVisible();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -766,7 +778,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     expect(
-      await screen.findByRole("button", { name: "Add Provider" }),
+      await screen.findByRole("button", { name: "Add provider" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("main", { name: "Settings" })).toBeVisible();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -774,13 +786,13 @@ describe("SettingsPage", () => {
       screen.getByRole("button", { name: "Providers" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(
-      screen.queryByRole("button", { name: "Add Profile" }),
+      screen.queryByRole("button", { name: "Add profile" }),
     ).not.toBeInTheDocument();
   });
 
   it("opens the tab in the URL and falls back when it is unknown", async () => {
     const { unmount } = renderWithProviders(<SettingsPage />, { route: "/settings?tab=appearance" });
-    expect(await screen.findByRole("button", { name: "Appearance" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: "Preferences" })).toHaveAttribute("aria-pressed", "true");
     unmount();
     renderWithProviders(<SettingsPage />, { route: "/settings?tab=nope" });
     expect(await screen.findByRole("button", { name: "Providers" })).toHaveAttribute("aria-pressed", "true");
@@ -794,7 +806,7 @@ describe("SettingsPage", () => {
       { initialEntries: ["/board", { pathname: "/settings", state: origin }] },
     );
     render(<RouterProvider router={router} />);
-    await openSettingsTab(user, "Appearance");
+    await openSettingsTab(user, "Preferences");
     expect(router.state.location.search).toBe("?tab=appearance");
     expect(router.state.location.state).toEqual(origin);
     await act(() => router.navigate(-1));
@@ -836,7 +848,7 @@ describe("SettingsPage", () => {
     const instructions = screen.getByLabelText("Global instructions");
     await user.clear(instructions);
     await user.type(instructions, "Preserve project conventions.");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       expect(updateUserProfile).toHaveBeenCalledWith(
@@ -898,7 +910,7 @@ describe("SettingsPage", () => {
     act(() => {
       queryClient.setQueryData(["config-bootstrap"], changedOnDisk);
     });
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(updateUserProfile).toHaveBeenNthCalledWith(
       1,
@@ -918,7 +930,7 @@ describe("SettingsPage", () => {
         "Unsaved local instructions.",
       ),
     );
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(updateUserProfile).toHaveBeenNthCalledWith(
         2,

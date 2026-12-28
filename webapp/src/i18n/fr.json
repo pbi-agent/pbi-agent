@@ -20,14 +20,13 @@
     "failed": "Impossible de charger les paramètres : {{message}}",
     "sections": "Sections des paramètres",
     "choose": "Choisir une section : {{section}}",
-    "filter": "Filtrer les sections",
+    "filter": "Rechercher",
     "empty": "Aucune section trouvée",
     "groups": {
       "general": "Général",
       "models": "Modèles",
       "project": "Projet",
-      "desktop": "Bureau",
-      "data": "Données"
+      "system": "Système"
     },
     "tabs": {
       "profile": "Profil",
@@ -48,10 +47,13 @@
       "appearance": "Apparence",
       "notifications": "Notifications",
       "computer": "Contrôle de l’ordinateur",
-      "maintenance": "Maintenance"
+      "maintenance": "Conservation des données",
+      "preferences": "Préférences",
+      "assignments": "Affectation des modèles",
+      "extensions": "Extensions"
     },
     "language": "Langue",
-    "languageHint": "Le mode Système suit les préférences linguistiques de votre navigateur.",
+    "languageHint": "Système suit la langue du navigateur.",
     "theme": "Thème",
     "themeOption": "Thème {{name}}",
     "system": "Système",

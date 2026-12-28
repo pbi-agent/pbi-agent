@@ -118,16 +118,16 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Agents");
 
-    expect(await screen.findByText("Project Agents")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Agents" })).toBeInTheDocument();
     expect(
-      screen.getByText("Installed sub-agents from .agents/agents"),
+      screen.getByText(".agents/agents"),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(/New sessions see installed agents immediately/),
     ).not.toBeInTheDocument();
     expect(fetchAgentCandidates).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Add Agent" }));
+    await user.click(screen.getByRole("button", { name: "Add agent" }));
 
     await waitFor(() => expect(fetchAgentCandidates).toHaveBeenCalledWith(null));
   });
@@ -138,7 +138,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Agents");
-    await user.click(await screen.findByRole("button", { name: "Add Agent" }));
+    await user.click(await screen.findByRole("button", { name: "Add agent" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Add Project Agent" });
     expect(await within(dialog).findByText("repo-reviewer")).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Agents");
-    await user.click(await screen.findByRole("button", { name: "Add Agent" }));
+    await user.click(await screen.findByRole("button", { name: "Add agent" }));
     const dialog = await screen.findByRole("dialog", { name: "Add Project Agent" });
     await within(dialog).findByText("repo-reviewer");
     await user.click(within(dialog).getByRole("button", { name: "Install" }));
@@ -227,7 +227,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Agents");
-    await user.click(await screen.findByRole("button", { name: "Add Agent" }));
+    await user.click(await screen.findByRole("button", { name: "Add agent" }));
     const dialog = await screen.findByRole("dialog", { name: "Add Project Agent" });
     await within(dialog).findByText("repo-reviewer");
     await user.click(within(dialog).getByRole("button", { name: "Install" }));
@@ -269,7 +269,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Agents");
-    await user.click(await screen.findByRole("button", { name: "Add Agent" }));
+    await user.click(await screen.findByRole("button", { name: "Add agent" }));
     const dialog = await screen.findByRole("dialog", { name: "Add Project Agent" });
     await waitFor(() => expect(fetchAgentCandidates).toHaveBeenCalledWith(null));
 
@@ -376,7 +376,7 @@ describe("SettingsPage", () => {
       .mockResolvedValueOnce({ kits: [] });
     renderWithProviders(<SettingsPage />);
     await openSettingsTab(user, "Kits");
-    const add = await screen.findByRole("button", { name: "Add Kit" });
+    const add = await screen.findByRole("button", { name: "Add kit" });
     expect(fetchKits).not.toHaveBeenCalled();
     await user.click(add);
     await user.click(await screen.findByRole("button", { name: "Retry" }));
@@ -397,7 +397,7 @@ describe("SettingsPage", () => {
       ] });
     renderWithProviders(<SettingsPage />);
     await openSettingsTab(user, "Kits");
-    await user.click(await screen.findByRole("button", { name: "Add Kit" }));
+    await user.click(await screen.findByRole("button", { name: "Add kit" }));
     await user.click(await screen.findByRole("button", { name: "Preview coding" }));
     const toggle = await screen.findByRole("switch", { name: "Overwrite conflicting items" });
     expect(screen.getByRole("button", { name: "Install kit" })).toBeDisabled();
@@ -423,7 +423,7 @@ describe("SettingsPage", () => {
     }));
     renderWithProviders(<SettingsPage />);
     await openSettingsTab(user, "Kits");
-    await user.click(await screen.findByRole("button", { name: "Add Kit" }));
+    await user.click(await screen.findByRole("button", { name: "Add kit" }));
     expect(await screen.findByRole("dialog", { name: "Add Project Kit" })).toBeInTheDocument();
     const preview = await screen.findByRole("button", { name: "Preview coding" });
     await user.click(preview);
@@ -447,16 +447,16 @@ describe("SettingsPage", () => {
 
     await openSettingsTab(user, "Skills");
 
-    expect(await screen.findByText("Project Skills")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Skills" })).toBeInTheDocument();
     expect(
-      screen.getByText("Installed Agent Skills from .agents/skills"),
+      screen.getByText(".agents/skills"),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(/New sessions see installed skills immediately/),
     ).not.toBeInTheDocument();
     expect(fetchSkillCandidates).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Add Skill" }));
+    await user.click(screen.getByRole("button", { name: "Add skill" }));
 
     await waitFor(() => expect(fetchSkillCandidates).toHaveBeenCalledWith(null));
   });
@@ -467,7 +467,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Skills");
-    await user.click(await screen.findByRole("button", { name: "Add Skill" }));
+    await user.click(await screen.findByRole("button", { name: "Add skill" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Add Project Skill" });
     expect(await within(dialog).findByText("repo-review")).toBeInTheDocument();
@@ -497,7 +497,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Skills");
-    await user.click(await screen.findByRole("button", { name: "Add Skill" }));
+    await user.click(await screen.findByRole("button", { name: "Add skill" }));
     const dialog = await screen.findByRole("dialog", { name: "Add Project Skill" });
     await within(dialog).findByText("repo-review");
     await user.click(within(dialog).getByRole("button", { name: "Install" }));
@@ -546,7 +546,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Skills");
-    await user.click(await screen.findByRole("button", { name: "Add Skill" }));
+    await user.click(await screen.findByRole("button", { name: "Add skill" }));
     const dialog = await screen.findByRole("dialog", { name: "Add Project Skill" });
     await within(dialog).findByText("repo-review");
     await user.click(within(dialog).getByRole("button", { name: "Install" }));
@@ -587,7 +587,7 @@ describe("SettingsPage", () => {
     renderWithProviders(<SettingsPage />);
 
     await openSettingsTab(user, "Skills");
-    await user.click(await screen.findByRole("button", { name: "Add Skill" }));
+    await user.click(await screen.findByRole("button", { name: "Add skill" }));
     const dialog = await screen.findByRole("dialog", { name: "Add Project Skill" });
     await waitFor(() => expect(fetchSkillCandidates).toHaveBeenCalledWith(null));
 

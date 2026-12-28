@@ -15,6 +15,7 @@ export function MaintenanceSettingsSection({
   onSave: (retentionDays: number) => Promise<void>;
 }) {
   const { t: msg } = useTranslation("ui");
+  const { t } = useTranslation("settings");
   const [retentionDays, setRetentionDays] = useState(String(maintenance.retention_days));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -42,10 +43,8 @@ export function MaintenanceSettingsSection({
 
   return (
     <SettingsSection>
-      <SettingsNote>
-        {msg("settings.sessionsLogsTemporaryWebDataAndUnused")}
-      </SettingsNote>
-      <SettingsPanel title="Maintenance">
+      <SettingsPanel title={t("tabs.maintenance")}>
+        <SettingsNote>{msg("settings.sessionsLogsTemporaryWebDataAndUnused")}</SettingsNote>
         <FieldGroup>
           <Field orientation="responsive" className="justify-between">
             <FieldLabel htmlFor="maintenance-retention-days">{msg("settings.retentionDays")}</FieldLabel>

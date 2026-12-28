@@ -72,7 +72,6 @@ export function ChannelsSettingsSection() {
     <SettingsSection>
       <SettingsPanel
         title={msg("settings.channels")}
-        description={msg("settings.connectMessagingChannels")}
       >
         {channelsQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">

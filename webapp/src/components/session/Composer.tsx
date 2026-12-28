@@ -430,7 +430,7 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, suggestion, edit
   const { t: msg } = useTranslation("ui");
   const {
     input, setInput, setCursorIndex, textareaRef, highlightRef, attachmentMessage, setAttachmentMessage,
-    composerActions, composerInputAvailable, resetHistoryBrowsing, autoResize, syncCursor, syncHighlightScroll,
+    composerActions, composerInputAvailable, resetHistoryBrowsing, syncCursor, syncHighlightScroll,
     handleTextareaPaste,
   } = editor;
   const { isShellMode, highlightSegments } = editor.suggestions;
@@ -483,7 +483,6 @@ function ComposerTextarea({ editor, sessionEnded, isProcessing, suggestion, edit
           setInput(event.target.value);
           composerActions.clearPromptEnhancementError();
           setCursorIndex(event.target.selectionStart ?? event.target.value.length);
-          autoResize();
         }}
         onClick={syncCursor}
         onKeyDown={handleKeyDown}

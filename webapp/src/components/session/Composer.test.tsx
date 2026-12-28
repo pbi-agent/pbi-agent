@@ -162,6 +162,33 @@ describe("Composer", () => {
     vi.mocked(searchSlashCommands).mockResolvedValue([]);
   });
 
+  it("collapses after a resize between submission and the empty draft commit", async () => {
+    let resize!: () => void;
+    vi.stubGlobal("ResizeObserver", class extends ResizeObserver {
+      constructor(private callback: ResizeObserverCallback) { super(callback); }
+      override observe(target: Element) {
+        if (target instanceof HTMLTextAreaElement) resize = () => this.callback([], this);
+      }
+    });
+    try {
+      const { onSubmit } = renderComposer();
+      const input = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+      Object.defineProperty(input, "scrollHeight", { get: () => input.value ? 78 : 36 });
+      fireEvent.change(input, { target: { value: "one\ntwo\nthree" } });
+      expect(input.style.height).toBe("78px");
+      await act(async () => {
+        fireEvent.keyDown(input, { key: "Enter" });
+        await onSubmit.mock.results[0].value;
+        Object.defineProperty(input, "clientWidth", { value: 500 });
+        resize();
+      });
+      expect(input).toHaveValue("");
+      expect(input.style.height).toBe("auto");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("inserts welcome suggestions without sending or converting a draft into a command", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
