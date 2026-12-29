@@ -75,7 +75,7 @@ it with the arrow keys to read its step. Click it to open that step in the
 [Todo view](#workspace-panel). A blocked step is red. The strip goes away when
 every step is done and the agent has finished, and new sessions do not show it.
 The list belongs to the live session. It survives a page refresh, not a session end or server restart. Previous Todo calls remain in tool history, but resuming a session does not rebuild the list.
-**Settings → Preferences → Track multi-step work** turns the tool on or off globally. Turning it off clears live lists.
+**Settings → Preferences → Track multi-step work** sets the default for new sessions. Existing sessions keep their setting, even when resumed.
 The agent needs no workspace instructions or files for tracking. Remove old checklist rules from
 existing `AGENTS.md` files to avoid duplicate tracking.
 

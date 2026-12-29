@@ -84,12 +84,7 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
 
     def todo_tracking(self, enabled: bool | None = None) -> bool:
         with SessionStore() as store:
-            value = store.todo_enabled(enabled)
-        if enabled is not None:
-            for session in list(self._live_sessions.values()):
-                if session.ended_at is None:
-                    session.display.todos.configure(value)
-        return value
+            return store.todo_enabled(enabled)
 
     def list_live_sessions(self) -> list[dict[str, Any]]:
         with self._lock:

@@ -46,9 +46,15 @@ class Change(BaseModel):
 _schema = Change.model_json_schema()
 for _field in ("items", "id", "status"):
     _schema["properties"][_field] = _schema["properties"][_field]["anyOf"][0]
+
 SPEC = ToolSpec(
     name="todo",
     ordered=True,
+    prompt_usage=(
+        '`todo`: For multi-step work, start with action="replace" '
+        "and a list of steps before using other tools. If work expands, plan then. "
+        "Use `next` after each verified step, including the last. Skip single-step requests."
+    ),
     description=(
         "Plan multi-step work with replace (string items). First step starts automatically. "
         "Call next after verifying each step to complete it and start the next pending step. "
@@ -89,14 +95,22 @@ class TodoList:
             if clear or enabled != self.snapshot.enabled:
                 self._publish(enabled=enabled, items=[], current=False)
 
-    def begin_turn(self, store: SessionStore | None, excluded: set[str]) -> None:
+    def start_session(self, store: SessionStore | None, session_id: str | None) -> None:
+        prompt = store.session_prompt(session_id) if store and session_id else None
+        if prompt is None:
+            enabled = store.todo_enabled() if store else True
+        else:
+            rules = prompt.partition("<tool_usage_rules>")[2].partition(
+                "</tool_usage_rules>"
+            )[0]
+            enabled = f"\n- `{SPEC.name}`:" in rules
+        self.configure(enabled, clear=bool(self.snapshot.items))
+
+    def begin_turn(self, excluded: set[str]) -> None:
         with self._lock:
-            enabled = store.todo_enabled() if store else self.snapshot.enabled
-            if not enabled:
+            if not self.snapshot.enabled:
                 excluded.add("todo")
-            if enabled != self.snapshot.enabled:
-                self._publish(enabled=enabled, items=[], current=False)
-            elif self.snapshot.current:
+            if self.snapshot.current:
                 self._publish(current=False)
 
     def handle(self, arguments: dict[str, Any], context: ToolContext) -> str:

@@ -235,7 +235,8 @@ def run_single_turn(
     explicit_agent_names = extract_explicit_agent_names(prompt_text)
     exclusions = INTERACTIVE_ONLY_TOOLS | (set() if attended else ATTENDED_TOOLS)
     todos = todo.for_display(display)
-    todos.begin_turn(store, exclusions)
+    todos.start_session(store, resume_session_id)
+    todos.begin_turn(exclusions)
     personal_memory = memory.turn_memory(store, exclusions)
     display.welcome(
         interactive=False,

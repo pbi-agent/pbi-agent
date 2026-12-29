@@ -38,6 +38,7 @@ class SessionLoop:
         self.consent: ToolConsent | None = None
         self.store = rt._open_store(self.current_runtime.settings)
         self.session_id: str | None = self.resume_session_id
+        self.todos.start_session(self.store, self.session_id)
         self.title_set = bool(self.resume_session_id)
         self.resume_session_to_restore = self.resume_session_id
         self.replay_history_on_restore = self.resume_session_id is not None
@@ -72,7 +73,6 @@ class SessionLoop:
         self, active_runtime: rt.ResolvedRuntime, *, clear_display: bool = False
     ) -> rt.TokenUsage:
         if clear_display:
-            self.todos.configure(self.todos.snapshot.enabled, clear=True)
             self.display.reset_session()
         active_settings = active_runtime.settings
         self.display.welcome(
@@ -187,6 +187,7 @@ class SessionLoop:
                 )
                 self.had_tool_errors = False
                 self.consent = None
+                self.todos.start_session(self.store, None)
                 self.session_id = None
                 self.system_prompt = None
                 self.title_set = False
@@ -208,6 +209,7 @@ class SessionLoop:
                 self.title_set = False
                 if self.store:
                     self.session_id = resume_id
+                    self.todos.start_session(self.store, resume_id)
                     self.title_set = True
                     rt._bind_session(self.display, self.session_id)
                     self.resume_session_to_restore = resume_id
@@ -425,7 +427,7 @@ class _SessionTurn:
         )
         explicit_skill_names = rt.extract_explicit_skill_names(self.user_input)
         self.explicit_agent_names = rt.extract_explicit_agent_names(self.user_input)
-        session.todos.begin_turn(session.store, self.turn_excluded_tools)
+        session.todos.begin_turn(self.turn_excluded_tools)
         personal_memory = rt.memory.turn_memory(
             self.session.store, self.turn_excluded_tools
         )
