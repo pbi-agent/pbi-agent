@@ -119,6 +119,66 @@ export function CreatingWorktree() {
   );
 }
 
+function useWorktreeShortcut(enabled: boolean, toggle: () => void) {
+  useEffect(() => {
+    if (!enabled) return;
+    function onKey(event: KeyboardEvent) {
+      if (!matchesAltShift(event, "W")) return;
+      event.preventDefault();
+      toggle();
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [enabled, toggle]);
+}
+
+function NewWorktreeTrigger({ from }: { from: string }) {
+  const { t: msg } = useTranslation("ui");
+  return (
+    <PopoverTrigger asChild>
+      <StatusLineItem
+        aria-label={msg("session.startsFrom", { value0: from })}
+        aria-keyshortcuts={BRANCHES_KEY.keys}
+        title={msg("session.theWorktreeStartsFrom", { value0: from, value1: BRANCHES_KEY.hint })}
+        className="max-w-full shrink"
+      >
+        <WorktreeIcon aria-hidden="true" className="text-primary" />
+        <span data-drop="8">{msg("session.from")}</span>
+        <MiddleCrop text={from} />
+        <ChevronDownIcon aria-hidden="true" data-drop="4" className="opacity-60" />
+      </StatusLineItem>
+    </PopoverTrigger>
+  );
+}
+
+function BranchPlaceTrigger({ branch, detachedHead, existingName, sync }: {
+  branch: string | null | undefined;
+  detachedHead: string | null | undefined;
+  existingName: string | null;
+  sync: { ahead: number; behind: number } | undefined;
+}) {
+  const { t: msg } = useTranslation("ui");
+  const name = branch ?? msg("workspace.noBranch");
+  const where = branch ?? msg("workspace.noBranchAt", { value0: detachedHead?.slice(0, 7) });
+  const branchTitle = msg("workspace.branches", { value0: where, value1: BRANCHES_KEY.hint });
+  const title = existingName ? [existingName, branchTitle].join(" \u00b7 ") : branchTitle;
+  const BranchIcon = existingName ? WorktreeIcon : branch ? GitBranchIcon : GitCommitHorizontalIcon;
+  return (
+    <PopoverTrigger asChild>
+      <StatusLineItem
+        aria-label={branch ? msg("workspace.branch", { value0: name }) : name}
+        aria-keyshortcuts={BRANCHES_KEY.keys}
+        title={title}
+        className="max-w-full shrink"
+      >
+        <BranchIcon aria-hidden="true" className={existingName ? "text-primary" : undefined} />
+        <MiddleCrop text={name} />
+        {sync ? <Distance ahead={sync.ahead} behind={sync.behind} /> : null}
+      </StatusLineItem>
+    </PopoverTrigger>
+  );
+}
+
 /** Chooses the branch and whether a new session works in a worktree. */
 export function PlacePicker({ place: work, workspace, onDone }: {
   place: NewSessionPlace;
@@ -133,59 +193,22 @@ export function PlacePicker({ place: work, workspace, onDone }: {
   const { history } = useGitWork(workspace, false);
   const hidden = useContext(WorkspaceHidden);
 
-  useEffect(() => {
-    if (hidden || !available) return;
-    function onKey(event: KeyboardEvent) {
-      if (!matchesAltShift(event, "W")) return;
-      event.preventDefault();
-      toggle();
-    }
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [available, hidden, toggle]);
+  useWorktreeShortcut(!hidden && available, toggle);
 
   const branch = tree?.git_branch;
   const isNewWorktree = available && place.kind === "new";
   if (!isNewWorktree && (!tree?.git_repository || (!branch && !tree.git_detached_head))) return null;
 
+  const existingName = available && place.kind === "existing" ? place.name : null;
   const from = isNewWorktree
     ? (place.base ?? branch ?? tree?.git_detached_head?.slice(0, 7) ?? msg("shared.here"))
-    : null;
-  const name = branch ?? msg("workspace.noBranch");
-  const where = branch ?? msg("workspace.noBranchAt", { value0: tree?.git_detached_head?.slice(0, 7) });
-  const isExistingWorktree = available && place.kind === "existing";
-  const BranchIcon = isExistingWorktree ? WorktreeIcon : branch ? GitBranchIcon : GitCommitHorizontalIcon;
+    : "";
 
   return (
     <Popover open={openPlace === "chat"} onOpenChange={(next) => (next ? open("chat") : close())}>
-      <PopoverTrigger asChild>
-        {isNewWorktree ? (
-          <StatusLineItem
-            aria-label={msg("session.startsFrom", { value0: from ?? "" })}
-            aria-keyshortcuts={BRANCHES_KEY.keys}
-            title={msg("session.theWorktreeStartsFrom", { value0: from ?? "", value1: BRANCHES_KEY.hint })}
-            className="max-w-full shrink"
-          >
-            <WorktreeIcon aria-hidden="true" className="text-primary" />
-            <span data-drop="8">{msg("session.from")}</span>
-            <MiddleCrop text={from ?? ""} />
-            <ChevronDownIcon aria-hidden="true" data-drop="4" className="opacity-60" />
-          </StatusLineItem>
-        ) : (
-          <StatusLineItem
-            aria-label={branch ? msg("workspace.branch", { value0: name }) : name}
-            aria-keyshortcuts={BRANCHES_KEY.keys}
-            title={isExistingWorktree
-              ? [place.name, msg("workspace.branches", { value0: where, value1: BRANCHES_KEY.hint })].join(" \u00b7 ")
-              : msg("workspace.branches", { value0: where, value1: BRANCHES_KEY.hint })}
-            className="max-w-full shrink"
-          >
-            <BranchIcon aria-hidden="true" className={isExistingWorktree ? "text-primary" : undefined} />
-            <MiddleCrop text={name} />
-            {history ? <Distance ahead={history.sync.ahead} behind={history.sync.behind} /> : null}
-          </StatusLineItem>
-        )}
-      </PopoverTrigger>
+      {isNewWorktree
+        ? <NewWorktreeTrigger from={from} />
+        : <BranchPlaceTrigger branch={branch} detachedHead={tree?.git_detached_head} existingName={existingName} sync={history?.sync} />}
       <PopoverContent
         side="top"
         align="start"
