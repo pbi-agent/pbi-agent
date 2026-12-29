@@ -1,3 +1,4 @@
+import { toggleInteractiveMode, useInteractiveMode } from "../../lib/interactiveMode";
 import { WorkspaceHidden } from "../../hooks/workspaceHidden";
 import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -8,15 +9,10 @@ import type { PanelView, useSessionPanels } from "./useSessionPanels";
 
 export function useSessionPreferences(isSubAgentRoute: boolean) {
   const hidden = useContext(WorkspaceHidden);
-  const [interactiveMode, setInteractiveMode] = useState(() =>
-    (window.localStorage.getItem("pbi-agent.interactive-mode") ?? "true") === "true",
-  );
+  const interactiveMode = useInteractiveMode();
   const [includeToolHistory, setIncludeToolHistory] = useState(() =>
     window.localStorage.getItem("pbi-agent.include-tool-history") === "true",
   );
-  useEffect(() => {
-    window.localStorage.setItem("pbi-agent.interactive-mode", String(interactiveMode));
-  }, [interactiveMode]);
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -38,7 +34,7 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
         && !event.altKey
       ) {
         event.preventDefault();
-        setInteractiveMode((current) => !current);
+        toggleInteractiveMode();
         return;
       }
 
@@ -53,7 +49,7 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
     };
   }, [hidden, isSubAgentRoute]);
 
-  return { interactiveMode, setInteractiveMode, includeToolHistory, setIncludeToolHistory };
+  return { interactiveMode, includeToolHistory, setIncludeToolHistory };
 }
 
 export function useSessionNavigationShortcuts(

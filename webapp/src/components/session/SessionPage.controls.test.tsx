@@ -346,53 +346,34 @@ describe("SessionPage", () => {
     expect(statusLine).not.toHaveTextContent("d0918d973e2e241d");
   });
 
-  it("changes both behavior settings in one visit to the run settings menu", async () => {
+  it("keeps only tool history in the run settings menu", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem("pbi-agent.interactive-mode", "false");
     renderSessionRoute("/sessions/session-1");
-
     const settings = await findRunSettings();
-    expect(settings).toHaveAccessibleDescription("Interactive mode off. Tool history off.");
-    expect(settings.querySelector("[data-behavior]")).toBeNull();
-
     const menu = await openRunSettings(user);
-    const interactive = within(menu).getByRole("menuitemcheckbox", { name: "Interactive mode" });
+    expect(within(menu).queryByText("Interactive mode")).not.toBeInTheDocument();
     const toolHistory = within(menu).getByRole("menuitemcheckbox", { name: "Tool history" });
-    expect(interactive).not.toBeChecked();
-    expect(interactive).toHaveAttribute("aria-keyshortcuts", "Shift+Tab");
     expect(toolHistory).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+H");
-
-    await user.click(interactive);
+    expect(toolHistory).not.toBeChecked();
     await user.click(toolHistory);
-    expect(menu).toBeInTheDocument();
-    expect(interactive).toBeChecked();
+    expect(menu).toBeVisible();
     expect(toolHistory).toBeChecked();
-    expect(screen.getByText("Composer interactive true")).toBeInTheDocument();
-
     await user.keyboard("{Escape}");
     expect(settings).toHaveAccessibleDescription("Interactive mode on. Tool history on.");
     expect(settings.querySelectorAll("[data-behavior]")).toHaveLength(2);
   });
 
-  it("remembers interactive mode across remounts after clicks and Shift+Tab", async () => {
-    const user = userEvent.setup();
+  it("remembers interactive mode across remounts after Shift+Tab", async () => {
     const key = "pbi-agent.interactive-mode";
-    window.localStorage.setItem(key, "true");
-    const first = renderSessionRoute("/sessions/session-1");
-    const menu = await openRunSettings(user);
-    expect(screen.getByText("Composer interactive true")).toBeInTheDocument();
-    await user.click(within(menu).getByRole("menuitemcheckbox", { name: "Interactive mode", checked: true }));
-    expect(window.localStorage.getItem(key)).toBe("false");
-    first.unmount();
-
-    const second = renderSessionRoute("/sessions/session-1");
+    window.localStorage.setItem(key, "false");
+    const firstMount = renderSessionRoute("/sessions/session-1");
     expect(await findRunSettings()).toHaveAccessibleDescription(/^Interactive mode off/);
     expect(screen.getByText("Composer interactive false")).toBeInTheDocument();
     const { event, dispatchResult } = dispatchWindowKeydown({ key: "Tab", shiftKey: true });
     expect(event.defaultPrevented).toBe(true);
     expect(dispatchResult).toBe(false);
     expect(window.localStorage.getItem(key)).toBe("true");
-    second.unmount();
+    firstMount.unmount();
 
     renderSessionRoute("/sessions/session-1");
     expect(await findRunSettings()).toHaveAccessibleDescription(/^Interactive mode on/);

@@ -73,3 +73,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 
 - Todo accepts string plans, auto-starts and advances atomically via next. Six Todo tests passed, including single-publication and no-batch checks.
 - Documented automatic Todo progression and added action-specific validation hints. All 12 Todo tests passed, including legacy input and blocked-step recovery.
+- Moved Interactive mode to searchable Settings → Preferences, sharing browser state with Shift+Tab. All 64 focused tests and web/docs builds passed.
+- Tool history uses the shared menu switch and a centered grid. Chrome verified matching Y centers at 375/520px; all 1,739 web tests, lint, typecheck, build and changed-file gate passed.

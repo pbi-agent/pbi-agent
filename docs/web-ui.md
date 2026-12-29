@@ -87,7 +87,9 @@ The status line under the prompt box shows, from left to right:
 | `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
 | Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total steps in the live session. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
-| Model profile | The profile for the next turn, plus **Interactive mode** (`Shift+Tab`) and **Tool history** (`Alt+Shift+H`). |
+| Model profile | The profile for the next turn, plus **Tool history** (`Alt+Shift+H`). |
+
+To let the agent reply with forms, charts and tables, enable **Settings → Preferences → Interactive mode**. Press `Shift+Tab` in chat to toggle it.
 
 The line always stays in one row. When space runs out, it shortens long names and
 turns labels into icons, step by step. On a phone, the views share one button.

@@ -608,6 +608,7 @@ export function setupSettingsPage() {
     restoreNotificationMock();
     restoreMatchMediaMock();
     window.localStorage.removeItem("pbi-agent-theme");
+    window.localStorage.removeItem("pbi-agent.interactive-mode");
     window.localStorage.removeItem("pbi-agent.paste-snippet-limit");
     document.documentElement.removeAttribute("data-theme");
     document.documentElement.classList.remove("dark");
