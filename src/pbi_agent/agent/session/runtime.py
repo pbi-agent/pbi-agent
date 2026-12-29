@@ -122,7 +122,7 @@ from pbi_agent.providers.retry import UsageLimitReached
 from pbi_agent.session_store import MessageImageAttachment as MessageImageAttachment
 from pbi_agent.session_store import SessionStore
 from pbi_agent.storage.sub_agents import ChildConversation
-from pbi_agent.tools import memory
+from pbi_agent.tools import memory, todo
 from pbi_agent.tools.catalog import ToolCatalog, ToolCatalogEntry
 from pbi_agent.tools.consent import ToolConsent
 from pbi_agent.tools.types import ParentContextSnapshot
@@ -234,6 +234,8 @@ def run_single_turn(
     explicit_skill_names = extract_explicit_skill_names(prompt_text)
     explicit_agent_names = extract_explicit_agent_names(prompt_text)
     exclusions = INTERACTIVE_ONLY_TOOLS | (set() if attended else ATTENDED_TOOLS)
+    todos = todo.for_display(display)
+    todos.begin_turn(store, exclusions)
     personal_memory = memory.turn_memory(store, exclusions)
     display.welcome(
         interactive=False,
@@ -316,6 +318,7 @@ def run_single_turn(
                 system_prompt=system_prompt,
                 excluded_tools=exclusions,
                 memory_store=store,
+                todos=todos,
                 tool_availability_overridden=runtime.tool_availability_overridden,
                 workspace_root=workspace,
                 workspace_directory_key=workspace_directory_key,
@@ -680,6 +683,7 @@ def _open_runtime_provider(
     *,
     system_prompt: str | None = None,
     memory_store: SessionStore | None = None,
+    todos: todo.TodoList | None = None,
     excluded_tools: set[str] | None = None,
     tool_catalog: ToolCatalog | None = None,
     tool_availability_overridden: bool | None = None,
@@ -745,6 +749,11 @@ def _open_runtime_provider(
                         *_ACTIVE_MCP_TOOL_NAMES_BY_WORKSPACE.get(workspace_key, ()),
                         mcp_tool_names,
                     )
+                if todos is not None:
+                    mcp_tool_catalog = mcp_tool_catalog.merged(
+                        [ToolCatalogEntry(todo.SPEC, todos.handle)],
+                        source_label="session",
+                    )
                 if memory_store is not None:
                     handler = partial(memory.handle, store=memory_store)
                     mcp_tool_catalog = mcp_tool_catalog.merged(
@@ -786,11 +795,6 @@ def _open_runtime_provider(
                     _ACTIVE_MCP_TOOL_NAMES.reset(mcp_tool_names_token)
     finally:
         reset_active_explicit_agent_names(explicit_agent_token)
-
-
-# ---------------------------------------------------------------------------
-# Tool iteration loop
-# ---------------------------------------------------------------------------
 
 
 def _compact_after_tools(
@@ -1191,8 +1195,3 @@ def _raise_if_sub_agent_timed_out(
 
 
 open_runtime_provider = _open_runtime_provider
-
-
-# ---------------------------------------------------------------------------
-# Session store helpers (fail-safe: never crash the main loop)
-# ---------------------------------------------------------------------------

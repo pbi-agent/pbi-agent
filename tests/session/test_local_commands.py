@@ -194,7 +194,7 @@ def test_run_session_loop_handles_init_command_locally(monkeypatch, tmp_path) ->
     assert exit_code == 0
     assert provider.request_messages == []
     assert len(display.markdown_calls) == 1
-    for name in ("AGENTS.md", "TODO.md", "MEMORY.md"):
+    for name in ("AGENTS.md", "MEMORY.md"):
         assert (tmp_path / name).is_file()
         assert f"Created {name}" in display.markdown_calls[0]
     assert content.startswith("# AGENTS.md")

@@ -14,6 +14,7 @@ const EVENT_TYPES = new Set([
   "user_questions_resolved",
   "next_prompt_suggested",
   "queued_follow_ups_updated",
+  "todo_updated",
   "background_tasks_updated",
   "usage_updated",
   "message_added",
@@ -301,6 +302,10 @@ const payloadValidators: Partial<Record<string, PayloadValidator>> = {
   user_questions_resolved: (payload) => isString(payload.prompt_id),
   next_prompt_suggested: (payload) => isString(payload.text),
   queued_follow_ups_updated: isValidQueuedFollowUpsPayload,
+  todo_updated: ({ todo }) => isRecord(todo) && Number.isInteger(todo.revision)
+    && typeof todo.current === "boolean" && typeof todo.enabled === "boolean"
+    && Array.isArray(todo.items) && todo.items.every(item => isRecord(item) && isString(item.text)
+      && isString(item.status) && ["done", "pending", "progress", "blocked", "dropped"].includes(item.status)),
   background_tasks_updated: (payload) => Array.isArray(payload.background_tasks)
     && payload.background_tasks.every(
       (task) => isRecord(task) && isString(task.task_id) && isString(task.status),

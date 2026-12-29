@@ -41,6 +41,8 @@ def test_workspace_file_tree_refresh_and_preview(monkeypatch, tmp_path: Path) ->
         preview = client.get("/api/files/preview", params={"path": "src/app.py"})
         assert preview.status_code == 200
         assert preview.json()["content"] == "print('hello')\n"
+        modified = (workspace / "src" / "app.py").stat().st_mtime_ns
+        assert preview.json()["modified_at_ms"] == modified // 1_000_000
 
         (workspace / "new.txt").write_text("new\n", encoding="utf-8")
         refreshed = client.post("/api/files/tree/refresh")

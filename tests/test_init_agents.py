@@ -8,7 +8,6 @@ import pbi_agent.init_agents as init_agents
 
 TEMPLATES = {
     "AGENTS.md": init_agents.AGENTS_TEMPLATE,
-    "TODO.md": init_agents.TODO_TEMPLATE,
     "MEMORY.md": init_agents.MEMORY_TEMPLATE,
 }
 
@@ -17,9 +16,10 @@ def _contents(workspace: Path) -> dict[str, str]:
     return {p.name: p.read_text(encoding="utf-8") for p in workspace.iterdir()}
 
 
-def test_init_creates_agents_todo_and_memory(tmp_path: Path) -> None:
+def test_init_creates_agents_and_memory(tmp_path: Path) -> None:
     results = init_agents.init_workspace_files(workspace=tmp_path)
 
+    assert "TODO.md" not in init_agents.AGENTS_TEMPLATE
     assert all(result.created and not result.overwritten for result in results)
     assert _contents(tmp_path) == TEMPLATES
     assert init_agents.format_init_results(results).splitlines() == [
@@ -42,7 +42,7 @@ def test_init_keeps_existing_file_and_creates_the_rest(
 
 
 def test_init_force_overwrites_only_agents_md(tmp_path: Path) -> None:
-    for name in TEMPLATES:
+    for name in [*TEMPLATES, "TODO.md"]:
         (tmp_path / name).write_text("existing", encoding="utf-8")
 
     results = init_agents.init_workspace_files(workspace=tmp_path, force=True)
@@ -54,5 +54,5 @@ def test_init_force_overwrites_only_agents_md(tmp_path: Path) -> None:
         "MEMORY.md": "existing",
     }
     assert "Overwrote AGENTS.md" in rendered
-    assert "Skipped TODO.md" in rendered
+    assert "TODO.md" not in rendered
     assert "Skipped MEMORY.md" in rendered

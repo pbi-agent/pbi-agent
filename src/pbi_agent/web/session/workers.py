@@ -94,6 +94,7 @@ class WorkersMixin:
         if live_session.background_tasks is not None:
             live_session.background_tasks.close()
         live_session.status = "ended"
+        live_session.display.todos.configure(False, clear=True)
         live_session.ended_at = _now_iso()
         try:
             self._publish_live_event(
@@ -154,6 +155,7 @@ class WorkersMixin:
             return
         message = f"{_TASK_FINALIZATION_PERSISTENCE_FAILED_MESSAGE} {exc}"
         live_session.status = "failed"
+        live_session.display.todos.configure(False, clear=True)
         live_session.ended_at = _now_iso()
         if live_session.exit_code is None:
             live_session.exit_code = 1

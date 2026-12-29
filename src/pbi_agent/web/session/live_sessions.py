@@ -82,6 +82,15 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
     def _live_folder(self, live_session: LiveSessionState) -> Path:
         return live_session.worktree or self._workspace_root
 
+    def todo_tracking(self, enabled: bool | None = None) -> bool:
+        with SessionStore() as store:
+            value = store.todo_enabled(enabled)
+        if enabled is not None:
+            for session in list(self._live_sessions.values()):
+                if session.ended_at is None:
+                    session.display.todos.configure(value)
+        return value
+
     def list_live_sessions(self) -> list[dict[str, Any]]:
         with self._lock:
             sessions = list(self._live_sessions.values())
@@ -91,7 +100,7 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
         live_session = self._require_live_session(live_session_id)
         return {
             "live_session": self._serialize_live_session(live_session),
-            "snapshot": self._serialize_live_snapshot(live_session),
+            "snapshot": self._client_snapshot(live_session),
         }
 
     def create_live_session(
@@ -909,6 +918,13 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
             "last_event_seq": live_session.snapshot.last_event_seq,
         }
 
+    def _client_snapshot(self, live_session: LiveSessionState) -> dict[str, Any]:
+        # The base snapshot is also written to SQLite on every durable event.
+        return {
+            **self._serialize_live_snapshot(live_session),
+            "todo": live_session.display.todos.snapshot.model_dump(),
+        }
+
     def _serialize_live_snapshot(
         self, live_session: LiveSessionState
     ) -> dict[str, Any]:
@@ -1082,6 +1098,8 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
 
 
 def _reserved_extension_names() -> set[str]:
-    return {command.lstrip("/") for command in _LOCAL_COMMANDS} | set(
-        ToolCatalog.from_builtin_registry().names()
-    )
+    return {
+        "todo",
+        *(command.lstrip("/") for command in _LOCAL_COMMANDS),
+        *ToolCatalog.from_builtin_registry().names(),
+    }

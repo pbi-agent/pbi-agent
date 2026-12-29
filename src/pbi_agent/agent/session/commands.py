@@ -113,6 +113,7 @@ def _reserved_slash_extension_names(workspace: Path | None = None) -> set[str]:
         command.lstrip("/") for command in TEMPORARY_LOCAL_COMMANDS | {COMPACT_COMMAND}
     }
     reserved.update(ToolCatalog.from_builtin_registry().names())
+    reserved.add("todo")
     reserved.update(active_mcp_tool_names(root))
     for command in list_command_configs(root):
         reserved.add(command.slash_alias.lstrip("/"))

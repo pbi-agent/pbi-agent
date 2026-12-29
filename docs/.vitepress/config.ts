@@ -68,7 +68,7 @@ export default defineConfig({
   base: siteBase,
   cleanUrls: true,
   lastUpdated: true,
-  srcExclude: ['**/README.md', '**/TODO.md'],
+  srcExclude: ['**/README.md'],
   head: [
     ['link', { rel: 'icon', type: 'image/jpeg', href: faviconUrl }],
     ['link', { rel: 'apple-touch-icon', href: faviconUrl }],

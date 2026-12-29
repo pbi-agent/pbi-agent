@@ -286,6 +286,7 @@ export type WorkspaceFileTreePayload = Omit<FileMentionSearchPayload, "items"> &
 
 export type WorkspaceFilePreviewPayload = {
   path: string;
+  modified_at_ms?: number | null;
   content: string | null;
   size_bytes: number | null;
   truncated: boolean;

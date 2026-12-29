@@ -28,6 +28,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Tests write to real `~/.pbi-agent/auth.json` (and a `sessions.db`): `tests/conftest.py` lacks `PBI_AGENT_AUTH_STORE_PATH` isolation. Until fixed run pytest with `HOME=<scratch>`. [verified 2026-11-28]
 
 - Delete `_session_record` in `src/pbi_agent/storage/sessions.py` (use `SessionRecord(**dict(row))` again) once `feat/scheduled-tasks` is merged: only the shared local database needs it, real users never do (user decision). [verified 2026-12-26]
+- File index: outside Git, a file created mid-session stays unknown to the web UI until the index is refreshed; `git status` hides this in repositories. Affects Files only; Todo no longer watches workspace files. [verified 2026-12-28]
 - Web i18n phase 4 (optional, deferred): replace English error matching with stable error codes; localize user-facing server messages and command descriptions. [verified 2026-12-27]
 
 ## Topic Pages
@@ -56,39 +57,15 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - `.agents/memory/2026-12-26.md`: workspace panel, worktrees, Git/PR workflow, workspace picker, shared DB and scheduled task PR #546. [verified 2026-12-26]
 - Scheduled tasks: global web management, workspace-local execution. CLI `schedules` actions take `--workspace PATH` or default to the shell workspace. Keep case-preserving roots in recent workspaces; directory keys are lowercased. [verified 2026-12-27]
 - `.agents/memory/2026-12-27.md`: scheduled task fixes, pins, local helper evaluations, next prompts, Observability and Run Analysis. [verified 2026-12-28]
+- `.agents/memory/2026-12-28.md`: composer, settings, profile CLI, title generation and native Todo. Todo uses normal tool history, hooks and traces. Only the live list resets on resume (user decision). [verified 2026-12-29]
 
 ## Daily Log
 
-### 2026-12-28
+### 2026-12-29
 
-- Pending assistant replies keep their original DOM ranges highlighted until removed or sent. 1,711 web tests, lint, types, web build and changed-file quality passed.
-- Pending reply highlights use theme amber and a range-anchored hover editor. Chrome checked editing, deletion, 320px collision handling and foreground contrast (Light 13:1, Dark 10.9:1, Prism 8:1). 1,712 web tests passed; after popup layout lint fix, focused tests, types, lint, build and changed-file quality passed.
-- Composer reply cards support pencil/text inline edits. Match read and edit line heights to keep Send under the pointer on blur. Chrome verified one-click mock send and Escape; 1,713 web tests, lint, types, build and both quality gates passed.
-- Removed the save arrow. Shared ReplyCommentEditor saves on blur/Enter and cancels with Escape. Chrome verified popup edits, cancellation and deletion; 1,713 web tests, lint, types, build and changed-file quality passed.
-- Next-message suggestions now render as muted composer text. Chrome verified wrapping and Tab/click insertion without submission; guard delayed caret updates against fast edits. 1,714 web tests, lint, types, web and docs builds and changed-file quality passed.
-- ComposerSuggestion uses a single outlined Tab button. Chrome confirmed the hover fill clips to the padding box inside its border; lint, types, build and changed-file quality passed.
-- Changes starts commits with the chat title. Generate only on request, including after hook rejection; preserve typed edits during generation. 1,714 web tests, lint, types, web and docs builds and changed-file quality passed.
-- Model profile form shows name, provider, model and reasoning effort; the rest sits in a collapsed Advanced section. ID, sub-agent model and custom values are CLI-only; edits keep a saved sub-agent model unless the provider changes. Browser verified both dialogs; 1,715 web tests, lint, types, web and docs builds and changed-file quality passed.
-- Settings → Title generation supports current/saved profiles, local or first-message titles. Local downloads require confirmation, including resumes. Chrome verified cancellation and persistence; 1,717 web tests, focused Python tests, lint, types, builds and both quality gates passed.
-- Title generation now defaults off (first 80 characters) and shares ToggleModelSection with Prompt suggestions. Chrome verified disabled state and saved on-device choice across reload; 1,719 web and 49 focused Python tests, lint, types, builds and both gates passed.
-- Title generation now starts with the on-device model selected, without auto-download. Verified fresh/legacy defaults, enable-to-download UI test, 1,719 web and 49 Python tests, lint, types, builds and changed-file quality. Chrome preview blocked by remote debugging permission.
-- Composer now resizes after draft commit, keeping empty input at one row. Chrome mock send verified 96→36 px; isolated 1,720 tests, lint, types, build and changed-file gate passed. Concurrent Settings edits affected shared tests and lint.
-- Settings now groups 19 routes into 12 destinations. Keep legacy tab IDs for nested search and URLs. Verified Chrome desktop/320px and Skills deep link, 1,721 web tests, lint, types, build and both quality gates.
-- Speech and title model installation confirmations share SettingsNote. Chrome measured matching 723×38 px notices; 37 provider tests and web build passed.
-- Extension paths sit beside Commands, Skills and Agents headings. Chrome verified desktop and 320px alignment without overflow; 1,721 web tests, build and changed-file gate passed.
-- Added config user-profile show/set/reset for Settings > Profile. CLI suite (2 skipped), isolated smoke test, Ruff, basedpyright and changed-file quality passed.
-- Improved user-profile help, --preferred-name alias, typo hints and changed-field output. Isolated CLI smoke, CLI tests (2 skipped), Ruff, basedpyright, docs build and changed-file gate passed.
-- Profile CLI now defaults to help, labels multiline fields and accepts --instructions-file PATH or - for stdin. Isolated CLI, CLI tests (2 skipped), Ruff, types, docs and changed-file gate passed.
-- Profile CLI: `reset` confirms or needs `--yes`; added `--about-file`, `--preferences-file`, `show --json`, exact flags with value-safe hints, plain file errors and separate cleared output. CLI tests (2 skipped), isolated smoke, Ruff, types, docs and changed-file gate passed.
-- Clarified user-profile reply preferences vs action rules (no automatic precedence), added help examples, edit flags and verification hints. Isolated CLI/JSON, CLI suite (2 skipped), Ruff, basedpyright, docs and changed-file gate passed.
-- Renamed `config profiles` to `config model-profiles` with no alias (user decision); config typos get suggestions; user-profile set rejects repeated flags and multiline name/role, show prints `(not set)`. Full pytest, Ruff, basedpyright, docs build, changed-file gate and isolated CLI replay passed.
-- Fixed user-profile UTF-8 stdin and ASCII-safe JSON; documented commands in docs/cli.md. CLI 753 passed, 2 skipped; Ruff, basedpyright, docs build and changed-file gate passed.
-- Live `text` blocks bypass Shiki grammar lookup; regression covers streaming and switching to TypeScript. 1,722 web tests, lint, types, build and changed-file quality passed.
-- Chrome TimelineEntry simulated stream: 22 plain-text checks passed through commit, TypeScript produced 11 styled tokens; no render errors. Isolated harness lacked skills endpoint and font access.
-- Paperclip moved left; Chrome mock verified stable position. 1,722 web tests passed, then focused tests, types and lint passed after assertion typing fix; build and changed gate passed.
-- Working grid moved right before Stop/Send. Chrome mock confirmed both states; 1,722 web tests, lint, types, build and changed quality gate passed.
-- Removed idle composer arrow and its spacing; shell and working indicators retained. 1,722 web tests, lint, types, build and changed quality gate passed.
-- Composer row uses px-2 and default input padding. Chrome verified 18 px on both sides of the paperclip, including typed follow-ups and a 390 px viewport. All 1,722 web tests, lint, types, build and changed quality gate passed.
-- Reduced both paperclip gaps to 14 px. Chrome verified idle and processing gaps and the 32 px target right edge. 128 composer tests, lint, types, build and changed gate passed.
-- Shipped settings, title generation and user-profile CLI in PR #555 (merge `cd3e0361`), then prepared v0.83.0. `/verify` in a scratch home passed for CLI, Settings and composer. Release checks: 4,070 Python tests (20 skipped), Ruff, types, dead code, lint, docs and changed-file gate passed.
-- `holdInPlace` clears its timer without `window`: after jsdom teardown it failed master CI once (unhandled `window is not defined`). Regression test added; Chrome confirmed release after 422 ms. 1,723 web and 4,070 Python tests and all static checks passed.
+- Compact per-turn Todo guidance follows availability in CLI and chat. 228 tests passed; three fresh gpt-6.3-astra sessions planned first and tracked all 11 steps incrementally.
+- Moved tracking below New sessions in Preferences. Isolated Chrome verified ?tab=todo, search, placement and off/on persistence; 40 preference and 11 backend tests passed.
+- Fixed Todo review findings: redact by call ID, rebuild Anthropic turns with redacted calls, drop orphaned Responses reasoning, ignore hook `updatedInput` for `todo`, reserve `todo` as an extension name. Regression tests in `tests/web/test_todo.py`; Python suite, Ruff, types and changed gate run.
+- Removed Todo-specific redaction and replay rules. Verified standard hooks, saved arguments and results, and empty live steps after restart. Focused Python and web tests passed.
+- Moved Todo guidance into the tool description, removing per-turn prompt rewriting. All 16 prompt and Todo tests passed, including CLI/chat toggle and resume.
+- Removed manual tracking instructions and stale file-based Todo guidance. Verified no legacy references in active guidance; native `todo` owns session tracking.

@@ -15,6 +15,7 @@ import { SessionSplitLayout } from "./SessionSplitLayout";
 import { SessionStatusDialog } from "./SessionStatusDialog";
 import { SessionStatusLine } from "./SessionStatusLine";
 import { SessionTimeline } from "./SessionTimeline";
+import { SessionTodoStrip } from "./TodoStrip";
 import { PromptSlot } from "./TimelineNavigation";
 import { isToolConfirmation, ToolConfirmation } from "./ToolConfirmation";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
@@ -216,11 +217,14 @@ function SessionInput({
 
 /** Views of the workspace panel that make sense here. */
 function usePanelViews(
-  { view }: ReturnType<typeof useSessionPanels>,
-  { todoFilePaths }: ReturnType<typeof useSessionWorkspace>,
+  { view, close }: ReturnType<typeof useSessionPanels>,
+  { todoItems }: ReturnType<typeof useSessionWorkspace>,
   subAgent: boolean,
 ) {
-  const todo = todoFilePaths.length > 0;
+  const todo = !subAgent && todoItems.length > 0;
+  useEffect(() => {
+    if (view === "todo" && !todo) close();
+  }, [view, todo, close]);
   return useMemo(() => availableViews({ subAgent, todo, view }), [subAgent, todo, view]);
 }
 
@@ -314,6 +318,7 @@ export function SessionPage({
   });
   const display = useSessionDisplay(sessionState, isSubAgentRoute ? routeSubAgentId : undefined);
   const focusComposer = useCallback(() => composerRef.current?.focus(), []);
+  const chat = chatState(route, display);
   const conversation = { route, mutations, display, workspace, composerRef, composerInputEnabled };
   const handleNewSession = () => {
     void navigate("/sessions");
@@ -334,7 +339,7 @@ export function SessionPage({
         views={views}
         workspace={workspace}
         killBackgroundTaskMutation={mutations.killBackgroundTaskMutation}
-        chat={chatState(route, display)}
+        chat={chat}
         onFocusChat={focusComposer}
       >
         <div data-session-chat="" className="@container/chat flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -372,6 +377,7 @@ export function SessionPage({
             </>
           )}
           <div className={`shrink-0 pb-3 ${SESSION_GUTTER_CLASS}`}>
+            <SessionTodoStrip route={route} items={workspace.todoItems} chat={chat} onOpen={panels.showTodo} />
             <div data-session-deck="" className={`rounded-xl border bg-sidebar p-1 ${SESSION_COLUMN_CLASS}`}>
               {!sessionNotFound ? (
                 <SessionInput

@@ -31,7 +31,7 @@ Do not commit, push, open PRs, merge, tag, or edit GitHub Releases unless user e
 
 ## Preflight
 
-1. Read `MEMORY.md`, current-day entries, reset/update `TODO.md`.
+1. Read `MEMORY.md`, including today’s entries.
 2. Run `git status --short --branch`; inspect relevant diffs. Preserve unrelated changes.
 3. Fetch release context: `git fetch --tags origin master`.
 4. Find current version from `pyproject.toml`; find previous tag with `git describe --tags --abbrev=0 master` when available.

@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 AGENTS_FILENAME = "AGENTS.md"
-TODO_FILENAME = "TODO.md"
 MEMORY_FILENAME = "MEMORY.md"
 
 AGENTS_TEMPLATE = """# AGENTS.md
@@ -20,19 +19,11 @@ AGENTS_TEMPLATE = """# AGENTS.md
 - On the first substantive task of a new day, distill the previous day's log: move durable facts into the `MEMORY.md` index sections or `.agents/memory/` topic pages, delete that day's entries, then start the new day's heading.
 - Past sessions: SQLite `~/.pbi-agent/sessions.db` (`PBI_AGENT_SESSION_DB_PATH` overrides). Query read-only (`python3`, `sqlite3.connect("file:<path>?mode=ro", uri=True)`); never write. `sessions(session_id, directory, title, updated_at)` with `directory` = lowercased absolute workspace path; `messages(session_id, role, content, created_at)`; `observability_events(session_id, event_type, tool_name, tool_input_json, tool_output_json, error_message)` (large). Use `?` params, narrow columns, `substr`, `LIMIT`.
 
-## TODO
-
-- Keep a checklist in `TODO.md`. Tick each item when it's done, and add anything new you find.
-- `TODO.md` is session-only; reset if complete, append if unfinished.
-- Bullets: `- [ ]` pending, `- [>]` in progress, `- [x]` done, `- [!]` blocked, `- [-]` dropped. Keep it updated.
-
 ## Communication
 
 - Be concise; state the approach before non-trivial edits.
 - After work, summarize: what changed, files touched, validation (or why skipped), remaining risk, next steps.
 """
-
-TODO_TEMPLATE = ""
 
 MEMORY_TEMPLATE = """# MEMORY.md
 
@@ -61,26 +52,17 @@ def init_workspace_files(
     workspace: Path | str = Path("."),
     force: bool = False,
 ) -> list[InitFileResult]:
-    """Create the starter AGENTS.md, TODO.md, and MEMORY.md for *workspace*.
-
-    *force* only replaces AGENTS.md: TODO.md and MEMORY.md hold accumulated
-    project state, so existing ones are always kept.
-    """
+    """Create AGENTS.md and MEMORY.md. Only AGENTS.md may be replaced."""
 
     root = Path(workspace)
     return [
         _write_starter_file(root / AGENTS_FILENAME, AGENTS_TEMPLATE, force=force),
-        *init_todo_and_memory_files(root),
+        init_memory_file(root),
     ]
 
 
-def init_todo_and_memory_files(workspace: Path) -> list[InitFileResult]:
-    """Create TODO.md and MEMORY.md in *workspace*, keeping existing ones."""
-
-    return [
-        _write_starter_file(workspace / TODO_FILENAME, TODO_TEMPLATE),
-        _write_starter_file(workspace / MEMORY_FILENAME, MEMORY_TEMPLATE),
-    ]
+def init_memory_file(workspace: Path) -> InitFileResult:
+    return _write_starter_file(workspace / MEMORY_FILENAME, MEMORY_TEMPLATE)
 
 
 def _write_starter_file(

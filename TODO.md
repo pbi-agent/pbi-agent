@@ -1,7 +1,0 @@
-- [x] Inspect unpushed commits; scan for secrets.
-- [x] Verify CLI and web UI in a scratch home.
-- [x] Merge PR #555 with green checks.
-- [x] Bump to v0.83.0 and write changelog.
-- [x] Validate the release branch.
-- [x] Fix the `holdInPlace` timer that failed master CI, with a regression test.
-- [>] Merge the release PR and verify PyPI, tag and GitHub Release.

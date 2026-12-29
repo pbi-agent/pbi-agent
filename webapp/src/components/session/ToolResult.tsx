@@ -8,7 +8,6 @@ import {
   SearchIcon,
   SquareIcon,
   TerminalIcon,
-  WrenchIcon,
 } from "lucide-react";
 import { CopyShortcut } from "../shared/CopyShortcut";
 import { BrowserToolResult } from "./BrowserToolResult";
@@ -24,7 +23,8 @@ import { sourceKey } from "./turnEvidence";
 import { toolFailed } from "./toolStatus";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
-import { isKnownTool, toolIcons } from "./toolIcons";
+import { todoPresentation, ToolIcon } from "./toolIcons";
+import { toolArguments } from "./toolValues";
 import { CodeBlock } from "../ui/code-block";
 
 type ToolResultProps = {
@@ -301,9 +301,10 @@ function SubAgentToolResult({ metadata, text, running }: ToolResultProps) {
 function GenericToolResult({ metadata, text, running }: ToolResultProps) {
   const { t: msg } = useTranslation("ui");
   const toolName = toolNameFor(metadata) || "tool";
-  const Icon = isKnownTool(toolName) ? toolIcons[toolName] : WrenchIcon;
+  const todo = toolName === "todo" ? todoPresentation(toolArguments(metadata?.arguments)) : null;
   return (
-    <ToolCard metadata={metadata} running={running} icon={<Icon />} title={toolName} description={msg("session.toolCallResult")}>
+    <ToolCard metadata={metadata} running={running} icon={<ToolIcon name={toolName} action={todo?.action} />}
+      title={todo ? msg("workspace.todo") : toolName} description={todo?.label ?? msg("session.toolCallResult")}>
       {metadata?.error ? <ToolNotice tone="error" label={msg("session.error")} value={errorText(metadata.error)} /> : null}
       {metadata?.arguments ? <OutputBlock label="Arguments" value={formatJson(metadata.arguments)} /> : null}
       {metadata?.result ? <OutputBlock label={msg("session.result")} value={formatJson(metadata.result)} /> : text ? <OutputBlock label={msg("session.summary")} value={text} /> : null}

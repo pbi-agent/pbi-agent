@@ -366,6 +366,18 @@ def test_reserved_slash_extension_names_include_compact(tmp_path, monkeypatch) -
     assert "new" in names
 
 
+def test_todo_extension_is_reported_as_a_collision(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    _write_extension(tmp_path, "todo")
+
+    markdown = format_extensions_markdown(
+        tmp_path, reserved_names=reserved_slash_extension_names()
+    )
+
+    assert "`/todo`" not in markdown
+    assert "'todo': name collides" in markdown
+
+
 def test_open_runtime_provider_passes_command_reservations(
     tmp_path, monkeypatch
 ) -> None:

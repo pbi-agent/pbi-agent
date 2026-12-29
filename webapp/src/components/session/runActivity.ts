@@ -1,3 +1,4 @@
+import { todoIntent } from "./toolIcons";
 import { msg } from "@/i18n";
 import type { ObservabilityEventSummary } from "@/types";
 import { toolPurpose } from "../dashboard/callIdentity";
@@ -63,6 +64,7 @@ function inferredAction(name: string, action: string) {
   return [toolPurpose(name), action.replaceAll("_", " ")].filter(Boolean).join(" · ");
 }
 export function toolLabel(event: ObservabilityEventSummary) {
+  if (event.tool_name === "todo" && event.tool_action) return todoIntent(event.tool_action, event.tool_target);
   if (event.tool_intent) return event.tool_intent;
   return [inferredAction(event.tool_name ?? "", event.tool_action ?? ""), event.tool_target]
     .filter(Boolean)

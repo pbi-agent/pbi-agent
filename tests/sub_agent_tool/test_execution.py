@@ -81,6 +81,7 @@ def test_run_sub_agent_task_uses_child_prompt_and_aggregates_usage(
         "computer",
         "interact",
         "memory",
+        "todo",
         "sub_agent",
     }
     assert captured["tool_catalog"] is not None

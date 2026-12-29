@@ -127,3 +127,15 @@ it("opens the session without a turn anchor for non-conversation runs", async ()
     "/sessions/session-1",
   );
 });
+
+it("distinguishes a blocked Todo step from failure of the tool call", async () => {
+  vi.mocked(fetchRunDetail).mockResolvedValue({
+    session_title: "Live plan", can_open_session: true, run: makeRun(), child_runs: [],
+    events: [makeEvent({ event_type: "tool_call", step_index: 1, tool_name: "todo",
+      tool_action: "block", tool_target: "3", tool_intent: "Mark todo step 3 as blocked", success: true })],
+  });
+  mount();
+  const row = await screen.findByRole("button", { name: /Mark todo step 3 as blocked/, pressed: false });
+  expect(row.querySelector(".lucide-octagon-alert")).not.toBeNull();
+  expect(row).not.toHaveTextContent("Failure");
+});

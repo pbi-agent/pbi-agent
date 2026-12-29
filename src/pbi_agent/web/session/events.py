@@ -335,7 +335,7 @@ class EventsMixin:
                 return live_session.event_stream.deliver_transient(
                     event_type, enriched_payload
                 )
-            if transient:
+            if transient or event_type == "todo_updated":
                 return live_session.event_stream.publish_transient(
                     event_type,
                     enriched_payload,

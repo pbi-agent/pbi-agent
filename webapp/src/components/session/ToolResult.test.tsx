@@ -400,3 +400,22 @@ describe("ToolResult", () => {
     });
   });
 });
+
+it.each([
+  [{ action: "read" }, "Review todo list", "clipboard-list"],
+  [{ action: "replace", items: [{ text: "Plan" }, { text: "Build" }] }, "Set todo list (2 steps)", "list-checks"],
+  [{ action: "replace", items: [] }, "Clear todo list", "list-x"],
+  [{ action: "update", id: 2, status: "progress" }, "Start todo step 2", "circle-dot"],
+  [{ action: "update", id: 2, status: "done" }, "Complete todo step 2", "circle-check"],
+  [{ action: "update", id: 2, status: "pending" }, "Mark todo step 2 as pending", "circle"],
+  [{ action: "update", id: 2, status: "blocked" }, "Mark todo step 2 as blocked", "octagon-alert"],
+  [{ action: "update", id: 2, status: "dropped" }, "Drop todo step 2", "circle-slash"],
+])("shows Todo arguments and results for %j", (args, label, icon) => {
+  const { container } = render(<ToolResult text="todo" metadata={{
+    tool_name: "todo", arguments: args, result: { output: "Recorded step" },
+  }} />);
+  expect(screen.getByText(label)).toBeVisible();
+  expect(container.querySelector(`.lucide-${icon}`)).not.toBeNull();
+  expect(container).toHaveTextContent("Arguments");
+  expect(container).toHaveTextContent("Recorded step");
+});

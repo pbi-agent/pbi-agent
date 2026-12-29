@@ -349,6 +349,7 @@ function applySessionState(
       patch.sessionEnded = false;
     } else {
       patch.sessionEnded = true;
+      patch.todo = null;
     }
     patch.inputEnabled = false;
     patch.waitMessage = null;
@@ -371,6 +372,7 @@ function applyLifecycleEvent(
 ): void {
   switch (event.type) {
     case "session_reset":
+      patch.todo = null;
       patch.items = [];
       patch.itemsVersion = 0;
       patch.subAgents = {};
@@ -404,6 +406,11 @@ function applyLifecycleEvent(
   }
 }
 
+function applyTodoUpdate(current: SessionRuntimeState, event: Extract<SessionWebEvent, { type: "todo_updated" }>, patch: SessionPatch) {
+  const { todo } = event.payload;
+  if (!current.sessionEnded && (todo.revision ?? 0) > (current.todo?.revision ?? -1)) patch.todo = todo;
+}
+
 function applyEventPayload(
   current: SessionRuntimeState,
   event: SessionWebEvent,
@@ -429,6 +436,8 @@ function applyEventPayload(
     case "queued_follow_ups_updated":
       patch.queuedFollowUps = event.payload.queued_follow_ups ?? [];
       break;
+    case "todo_updated":
+      return applyTodoUpdate(current, event, patch);
     case "background_tasks_updated":
       patch.backgroundTasks = event.payload.background_tasks ?? [];
       break;
@@ -465,8 +474,8 @@ export function reduceSessionEvent(
   } = {},
 ): ReduceSessionEventResult {
   const eventLiveId = options.eventLiveSessionId ?? eventLiveSessionId(event);
-  const transient = (event.type === "message_added" || event.type === "message_removed")
-    && isTransient(event.payload);
+  const transient = event.type === "todo_updated" || ((event.type === "message_added" || event.type === "message_removed")
+    && isTransient(event.payload));
   if (eventLiveId && current.liveSessionId && current.liveSessionId !== eventLiveId) {
     return { state: current, applied: false, reason: "stale-live-session" };
   }

@@ -1009,7 +1009,8 @@ def preview_workspace_file(
     if not target.exists() or not target.is_file():
         return WorkspaceFilePreviewResponse(path=clean_path, error="not_found")
     try:
-        size_bytes = target.stat().st_size
+        metadata = target.stat()
+        size_bytes = metadata.st_size
         if size_bytes > _FILE_PREVIEW_MAX_BYTES:
             return WorkspaceFilePreviewResponse(
                 path=clean_path,
@@ -1038,6 +1039,7 @@ def preview_workspace_file(
         path=clean_path,
         content=content,
         size_bytes=len(raw),
+        modified_at_ms=metadata.st_mtime_ns // 1_000_000,
     )
 
 

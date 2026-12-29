@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeftIcon, ArrowUpRightIcon, BotIcon, WrenchIcon, ActivityIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRightIcon, BotIcon, ActivityIcon } from "lucide-react";
+import { ToolIcon } from "../session/toolIcons";
 import { compactNumber, locale, usd } from "@/i18n/format";
 import type { RunDetail } from "@/types";
 import { cn } from "@/lib/utils";
@@ -85,7 +86,7 @@ function StepRow({ step, active, onSelect }: { step: Step; active: boolean; onSe
   useEffect(() => {
     if (active) ref.current?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
-  const Icon = step.type === "chat" ? BotIcon : step.type === "tool" ? WrenchIcon : ActivityIcon;
+  const Icon = step.type === "chat" ? BotIcon : ActivityIcon;
   const failed = step.status === "failed";
   const title = stepTitle(step);
   return (
@@ -97,9 +98,11 @@ function StepRow({ step, active, onSelect }: { step: Step; active: boolean; onSe
       className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted aria-pressed:bg-usage-blue/15"
     >
       <span className="w-9 shrink-0 text-right text-xs text-muted-foreground">#{step.event.step_index}</span>
-      <Icon
-        className={cn("size-4 shrink-0", step.type === "chat" ? "text-usage-blue" : "text-muted-foreground")}
-      />
+      {step.type === "tool" ? (
+        <ToolIcon name={step.event.tool_name ?? ""} action={step.event.tool_action} className="size-4 shrink-0 text-muted-foreground" />
+      ) : (
+        <Icon className={cn("size-4 shrink-0", step.type === "chat" ? "text-usage-blue" : "text-muted-foreground")} />
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate" title={title}>
           {title}

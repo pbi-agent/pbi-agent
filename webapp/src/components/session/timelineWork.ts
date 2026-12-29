@@ -5,7 +5,7 @@ import { type ToolImage } from "./ToolImageGallery";
 import { type CountSummaryItem } from "./WorkingSummary";
 import { browserSummary } from "./browserWork";
 import { parseBackgroundResult, type BackgroundResultInfo, type WorkItem } from "./timelineUnits";
-import { isKnownTool } from "./toolIcons";
+import { isKnownTool, todoPresentation } from "./toolIcons";
 import { toolItemStatus } from "./toolStatus";
 import { objectValue, stringValue, toolArguments } from "./toolValues";
 
@@ -45,6 +45,7 @@ function toolNameFor(entry: TimelineToolGroupEntry, groupLabel: string) {
 
 function friendlyToolName(toolName: string, translate = msg) {
   const labels: Record<string, string> = {
+    todo: translate("workspace.todo"),
     computer: translate("session.desktop"),
     interact: translate("session.interact"),
     ask_form: translate("session.askForm"),
@@ -66,13 +67,14 @@ function friendlyToolName(toolName: string, translate = msg) {
   );
 }
 
-type ToolCategory = "read" | "search" | "browser" | "shell" | "desktop" | "sub-agent" | "question" | "other";
+type ToolCategory = "read" | "search" | "browser" | "shell" | "desktop" | "sub-agent" | "question" | "todo" | "other";
 
 function categorizeTool(toolName: string): ToolCategory {
   if (["read_media", "read_web_url"].includes(toolName)) return "read";
   if (toolName === "web_search") return "search";
   if (toolName === "browser_use") return "browser";
   if (toolName === "shell") return "shell";
+  if (toolName === "todo") return "todo";
   if (toolName === "computer") return "desktop";
   if (toolName === "sub_agent") return "sub-agent";
   if (toolName === "ask_user" || toolName === "ask_form") return "question";
@@ -88,9 +90,10 @@ function categoryCountItems(counts: Map<ToolCategory, number>, translate = msg):
     desktop: { singular: translate("session.desktopStep"), plural: translate("session.desktopSteps") },
     "sub-agent": { singular: "agent", plural: "agents" },
     question: { singular: "question", plural: "questions" },
+    todo: { singular: translate("session.todoCall"), plural: translate("session.todoCalls") },
     other: { singular: translate("shared.other"), plural: translate("shared.others") },
   };
-  return (["read", "search", "browser", "shell", "desktop", "sub-agent", "question", "other"] as ToolCategory[]).map((category) => ({
+  return (["read", "search", "browser", "shell", "desktop", "sub-agent", "question", "todo", "other"] as ToolCategory[]).map((category) => ({
     key: category,
     count: counts.get(category) ?? 0,
     singular: labels[category].singular,
@@ -284,7 +287,8 @@ function interactStatus(entry: ToolListEntry): string | undefined {
 
 /** Why the agent made the call, when it said so. */
 function toolIntent(entry: ToolListEntry): string | null {
-  const args = objectValue(entry.entry.metadata?.arguments);
+  const args = toolArguments(entry.entry.metadata?.arguments);
+  if (entry.label === "todo") return todoPresentation(args).label;
   return (stringValue(entry.entry.metadata?.intent) ?? stringValue(args?.intent))?.trim() || null;
 }
 

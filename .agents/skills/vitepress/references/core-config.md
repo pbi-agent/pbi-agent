@@ -53,7 +53,7 @@ export default defineConfig({
   srcDir: './src',
   
   // Exclude patterns from source
-  srcExclude: ['**/README.md', '**/TODO.md'],
+  srcExclude: ['**/README.md'],
   
   // Output directory
   outDir: './.vitepress/dist',

@@ -21,6 +21,7 @@ from pbi_agent.display.protocol import (
 )
 from pbi_agent.models.forms import FormResponse, InteractionForm
 from pbi_agent.models.messages import TokenUsage
+from pbi_agent.tools.todo import TodoList
 from pbi_agent.web import display_payloads
 from pbi_agent.web.display_base import (
     EventDisplayBase as _EventDisplayBase,
@@ -133,6 +134,9 @@ class WebDisplay(_EventDisplayBase):
         # Every timeline item published during a turn (including sub-agent
         # items, which share this publisher) is recorded so an interrupted
         # turn can be removed from the timeline as a whole.
+        self.todos = TodoList(
+            lambda snapshot: self._publish("todo_updated", {"todo": snapshot})
+        )
         self._preview_id: str | None = None
         self._preview_parts: list[str] = []
         self._preview_next_update = 0.0

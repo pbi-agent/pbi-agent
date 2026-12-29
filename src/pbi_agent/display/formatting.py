@@ -11,6 +11,7 @@ from pbi_agent import __version__
 from pbi_agent.mcp import display_name_for_mcp_tool
 from pbi_agent.mcp.naming import parse_mcp_tool_name
 from pbi_agent.models.messages import TokenUsage, context_window_for_model
+from pbi_agent.storage.tool_activity import todo_activity
 
 TOOL_STYLE_MAP = {
     "browser_use": "browser-use",
@@ -511,6 +512,10 @@ def route_function_result(
     *before* falling through to this function.
     """
     args = to_dict(arguments)
+
+    if name == "todo":
+        _, intent, _ = todo_activity(args)
+        return name, f"☑ {intent}  {status}"
 
     if name == "shell":
         command = str(args.get("command", "")).strip() or "<missing command>"
