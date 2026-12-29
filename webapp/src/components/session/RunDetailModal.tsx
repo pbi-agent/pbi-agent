@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
+import { ToolIcon } from "./toolIcons";
 import { runPath, traceLabel } from "./runActivity";
 import { useTranslation } from "react-i18next";
 import { decimal, locale, usd } from "@/i18n/format";
@@ -352,6 +353,7 @@ function TraceRow({ span, isRoot = false }: { span: TraceSpan; isRoot?: boolean 
             aria-expanded={hasDetails ? showDetails : undefined}
             disabled={!hasDetails}
           >
+            {event?.tool_name === "todo" && <ToolIcon name="todo" action={event.tool_action} className="size-4 shrink-0" />}
             <TruncatedText className="min-w-0 flex-1 truncate text-sm font-medium text-foreground in-data-root:font-semibold">
               {traceLabel(event, span.label)}
             </TruncatedText>

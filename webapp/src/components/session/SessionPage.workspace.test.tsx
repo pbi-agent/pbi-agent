@@ -30,33 +30,27 @@ describe("SessionPage", () => {
   beforeAll(() => Promise.all([import("../workspace/FilesView"), import("../workspace/ChangesView")]));
   setupSessionPage();
 
-  it("shows a Todo tab only when the workspace has a TODO.md and opens it", async () => {
+  function setTodo(current: boolean, enabled = true) {
+    const key = getSavedSessionKey("session-1");
+    act(() => useSessionStore.setState(state => ({
+      sessionsByKey: {
+        ...state.sessionsByKey,
+        [key]: {
+          ...state.sessionsByKey[key],
+          todo: { enabled, current, items: enabled ? [
+            { text: "First item", status: "done" }, { text: "Next item", status: "progress" },
+          ] : [] },
+        },
+      },
+    })));
+  }
+
+  it("opens live steps without requiring a workspace file", async () => {
     const user = userEvent.setup();
-    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
-      items: [
-        { path: "README.md", kind: "file" },
-        { path: "TODO.md", kind: "file", git_status: "?" },
-      ],
-      scan_status: "ready",
-      is_stale: false,
-      file_count: 2,
-      index_generation: "test-generation",
-      index_revision: 1,
-      truncated: false,
-      search_approximated: false,
-      error: null,
-    });
-    vi.mocked(fetchWorkspaceFilePreview).mockResolvedValue({
-      path: "TODO.md",
-      content: "- [x] Done item\n- [ ] Next item\n",
-      size_bytes: 32,
-      truncated: false,
-      error: null,
-    });
-
     renderSessionRoute("/sessions/session-1");
-
+    await waitFor(() => expect(fetchSessionDetail).toHaveBeenCalled());
     await user.click(await screen.findByRole("button", { name: "Open workspace panel" }));
+    setTodo(true);
     const toggle = await screen.findByRole("tab", { name: "Todo" });
     expect(toggle).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+T");
     await waitFor(() => expect(getReadout(toggle)).toHaveTextContent("1/2"));
@@ -64,7 +58,7 @@ describe("SessionPage", () => {
 
     const panel = await findWorkspacePanel();
     expect(await within(panel).findByText("Next item")).toBeInTheDocument();
-    expect(fetchWorkspaceFilePreview).toHaveBeenCalledWith("/workspace", "TODO.md");
+    expect(fetchWorkspaceFilePreview).not.toHaveBeenCalled();
     expect(within(panel).getByRole("tab", { name: "Todo" })).toHaveAttribute("aria-selected", "true");
     // Another view comes to the front, and the first one stays as it was.
     await user.click(within(panel).getByRole("tab", { name: "Terminal" }));
@@ -95,70 +89,29 @@ describe("SessionPage", () => {
     await waitFor(() => expect(screen.queryAllByText("No branch")).toHaveLength(0));
   });
 
-  it("updates the Todo progress on tree refreshes in the workspace tab", async () => {
-    const setTodo = (content: string) => {
-      vi.mocked(fetchWorkspaceFilePreview).mockResolvedValue({
-        path: "TODO.md", content, size_bytes: content.length, truncated: false, error: null,
-      });
-    };
-    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
-      ...await fetchWorkspaceFileTree("/workspace"),
-      items: [{ path: "TODO.md", kind: "file" }],
-    });
-    setTodo("- [x] One\n- [ ] Two\n- [ ] Three\n");
-    const { queryClient } = renderSessionRoute("/sessions/session-1");
-    fireEvent.click(await screen.findByRole("button", { name: "Open workspace panel" }));
-    const toggle = await screen.findByRole("tab", { name: "Todo" });
-    await waitFor(() => expect(getReadout(toggle)).toHaveTextContent("1/3"));
-
-    // Dropped items are not work that is left, and an empty list has no progress.
-    for (const [content, text] of [
-      ["- [x] One\n- [x] Two\n- [-] Three\n", "2/2"],
-      ["Notes only\n", null],
-      ["- [ ] Again\n", "0/1"],
-    ] as const) {
-      setTodo(content);
-      await act(async () => {
-        await queryClient.invalidateQueries({ queryKey: ["workspace-file-tree"] });
-      });
-      await waitFor(() => expect(getReadout(toggle)?.textContent ?? null).toBe(text));
-    }
-  });
-
-  it("shows the Todo strip in a session, and opens the list at the pressed step", async () => {
+  it("hides prior progress until updated and clears the panel on disable", async () => {
     const user = userEvent.setup();
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
-    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
-      ...await fetchWorkspaceFileTree("/workspace"),
-      items: [{ path: "TODO.md", kind: "file" }],
-    });
-    const content = "- [x] One\n- [>] Two\n- [ ] Three\n";
-    vi.mocked(fetchWorkspaceFilePreview).mockResolvedValue({
-      path: "TODO.md", content, size_bytes: content.length, truncated: false, error: null,
-    });
     renderSessionRoute("/sessions/session-1");
-    await user.click(await screen.findByRole("button", { name: "Pending: Three" }));
-    const panel = await findWorkspacePanel();
-    expect(within(panel).getByRole("tab", { name: "Todo" })).toHaveAttribute("aria-selected", "true");
-    const item = (await within(panel).findByText("Three")).closest("li");
-    await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(item));
-  });
-
-  it("keeps the Todo strip out of a session that has not started", async () => {
-    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
-      ...await fetchWorkspaceFileTree("/workspace"),
-      items: [{ path: "TODO.md", kind: "file" }],
-    });
-    renderSessionRoute("/sessions");
-    fireEvent.click(await screen.findByRole("button", { name: "Open workspace panel" }));
-    expect(await screen.findByRole("tab", { name: "Todo" })).toBeInTheDocument();
+    await waitFor(() => expect(fetchSessionDetail).toHaveBeenCalled());
+    setTodo(false);
     expect(document.querySelector("[data-todo-strip]")).toBeNull();
+    setTodo(true);
+    await user.click(await screen.findByRole("button", { name: "Open Todo: Next item" }));
+    const panel = await findWorkspacePanel();
+    const item = (await within(panel).findByText("Next item")).closest("li");
+    await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(item));
+    setTodo(false, false);
+    expect(document.querySelector("[data-todo-strip]")).toBeNull();
+    await waitFor(() => expect(panel).not.toBeInTheDocument());
   });
 
-  it("hides the Todo tab and strip when the workspace has no TODO.md", async () => {
+  it("ignores existing TODO.md files", async () => {
+    vi.mocked(fetchWorkspaceFileTree).mockResolvedValue({
+      ...await fetchWorkspaceFileTree("/workspace"), items: [{ path: "TODO.md", kind: "file" }],
+    });
     renderSessionRoute("/sessions/session-1");
-
     fireEvent.click(await screen.findByRole("button", { name: "Open workspace panel" }));
     await waitFor(() => {
       expect(fetchWorkspaceFileTree).toHaveBeenCalled();

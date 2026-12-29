@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from pbi_agent import cli
-from pbi_agent.init_agents import MEMORY_TEMPLATE, TODO_TEMPLATE
+from pbi_agent.init_agents import MEMORY_TEMPLATE
 from pbi_agent.kits.installer import (
     KitInstallError,
     KitSelectionRequiredError,
@@ -83,7 +83,7 @@ def test_install_kit_copies_all_parts(
         "# Power BI rules\n\n- Use DAX.\n"
         "<!-- kit:powerbi-kit:end -->\n"
     )
-    assert (workspace / "TODO.md").read_text() == TODO_TEMPLATE
+    assert not (workspace / "TODO.md").exists()
     assert (workspace / "MEMORY.md").read_text() == MEMORY_TEMPLATE
     # Root markdown such as README.md is never treated as a command or agent.
     assert not (agents_dir / "commands" / "readme.md").exists()

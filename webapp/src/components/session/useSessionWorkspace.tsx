@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { fetchWorkspaceFileTree, refreshWorkspaceFileTree } from "../../api";
 import type { WorkspaceFileTreePayload } from "../../types";
-import { findTodoFilePaths } from "./TodoPanel";
 import type { useSessionPanels } from "./useSessionPanels";
 import type { SessionRoute } from "./useSessionRoute";
 import { workspaceFileTargetForLink } from "./workspaceFileLinks";
@@ -49,16 +48,12 @@ function useWorkspaceChanges(items: WorkspaceFileTreePayload["items"] | undefine
     () => items?.filter(item => item.git_status != null) ?? [],
     [items],
   );
-  const todoFilePaths = useMemo(
-    () =>
-      findTodoFilePaths(
-        (items ?? [])
-          .filter((item) => item.git_status !== "D")
-          .map((item) => item.path),
-      ),
-    [items],
-  );
-  return { changedFiles, todoFilePaths };
+  return { changedFiles };
+}
+
+function liveSteps(state: SessionRoute["sessionState"]) {
+  if (!state?.todo?.enabled) return [];
+  return state.todo.items?.map(({ text, status }) => ({ text, status: status ?? "pending" as const })) ?? [];
 }
 
 export function useSessionWorkspace(
@@ -108,6 +103,7 @@ export function useSessionWorkspace(
   const changes = useWorkspaceChanges(known ? workspaceFileTreeSummaryQuery.data?.items : undefined);
   const tree = workspaceFileTreeSummaryQuery.isError || !known ? undefined : workspaceFileTreeSummaryQuery.data;
   return {
+    todoItems: liveSteps(sessionState),
     ...changes, workspaceQueryKey, projectKey, root, worktree, openWorkspaceFileLink, tree,
     indexGeneration: workspaceFileTreeSummaryQuery.data?.index_generation ?? null,
     indexRevision: workspaceFileTreeSummaryQuery.data?.index_revision ?? null,

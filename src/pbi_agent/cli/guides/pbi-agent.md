@@ -87,7 +87,7 @@ Agent runtime:
 - `pbi-agent sessions search`: find text in conversation messages.
 
 Workspace setup:
-- `pbi-agent init`: create starter `AGENTS.md`, `TODO.md`, and `MEMORY.md` files.
+- `pbi-agent init`: create starter `AGENTS.md` and `MEMORY.md` files.
 - `pbi-agent skills`: list, enable, disable or install project skills.
   - `pbi-agent skills list`, `pbi-agent skills enable`, `pbi-agent skills disable`, `pbi-agent skills add`.
 - `pbi-agent commands`: list or install project commands.

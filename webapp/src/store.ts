@@ -57,6 +57,7 @@ export type SessionRuntimeState = {
   /** What the user may want to send next. Only sent when they click it. */
   nextPrompt?: string | null;
   queuedFollowUps: QueuedFollowUp[];
+  todo?: import("./api-types.generated").TodoSnapshot | null;
   backgroundTasks?: BackgroundTask[];
   items: TimelineItem[];
   itemsVersion: number;
@@ -270,6 +271,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
             processing: null,
             pendingUserQuestions: null,
             nextPrompt: null,
+            todo: null,
             queuedFollowUps: [],
             restoredInput: null,
             sessionEnded: false,
@@ -312,6 +314,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
           [resolvedKey]: {
             ...current,
             liveSessionId: session.live_session_id,
+            todo: sameLiveSession && session.status !== "ended" ? current.todo : null,
             sessionId: session.session_id,
             runtime: runtimeFromSession(session),
             inputEnabled: hasAppliedCurrentOrNewerStreamEvents ? current.inputEnabled : false,
@@ -400,6 +403,8 @@ export const useSessionStore = create<SessionStore>((set) => ({
             fatalError: snapshot.fatal_error,
             pendingUserQuestions: snapshot.pending_user_questions ?? null,
             nextPrompt: snapshot.next_prompt ?? null,
+            todo: snapshot.session_ended ? null : current.liveSessionId === nextLiveSessionId
+              && (current.todo?.revision ?? -1) > (snapshot.todo?.revision ?? -1) ? current.todo : snapshot.todo,
             queuedFollowUps: snapshot.queued_follow_ups ?? [],
             backgroundTasks: snapshot.background_tasks ?? [],
             items,

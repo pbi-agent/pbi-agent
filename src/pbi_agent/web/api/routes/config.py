@@ -10,6 +10,7 @@ from pbi_agent.kits.installer import KitPreviewChangedError, list_kits
 from pbi_agent.local_assets import DownloadStatus
 from pbi_agent.skills.project_installer import ProjectSkillInstallError
 from pbi_agent.storage.memory import MemoryChange, MemoryState
+from pbi_agent.tools.todo import TodoSettings
 from pbi_agent.web.api.deps import (
     ConfigRevisionHeader,
     SessionManagerDep,
@@ -770,6 +771,18 @@ def install_agent(
     except ProjectAgentInstallError as exc:
         raise _agent_http_error(exc) from exc
     return model_from_payload(AgentInstallResponse, payload)
+
+
+@router.get("/todo")
+def todo_tracking(manager: SessionManagerDep) -> TodoSettings:
+    return TodoSettings(enabled=manager.todo_tracking())
+
+
+@router.post("/todo")
+def change_todo_tracking(
+    manager: SessionManagerDep, request: TodoSettings
+) -> TodoSettings:
+    return TodoSettings(enabled=manager.todo_tracking(request.enabled))
 
 
 @router.get("/memory")

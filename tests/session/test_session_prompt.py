@@ -81,6 +81,21 @@ def _only_session() -> str:
     return session.session_id
 
 
+def test_toggling_todo_does_not_change_the_saved_prompt(monkeypatch) -> None:
+    session_id, first = _run(monkeypatch, "hello")
+    with SessionStore() as store:
+        prompt = store.session_prompt(session_id)
+        store.todo_enabled(False)
+    assert first.request_calls[0]["instructions"] == prompt
+    disabled = _chat(monkeypatch, "again", resume=session_id)
+    assert "todo" in disabled.excluded_tools
+    with SessionStore() as store:
+        store.todo_enabled(True)
+    enabled = _chat(monkeypatch, "more", resume=session_id)
+    assert "todo" not in enabled.excluded_tools
+    assert disabled.request_instructions == enabled.request_instructions == [prompt]
+
+
 def test_a_resumed_session_keeps_its_first_prompt(workspace, monkeypatch) -> None:
     first = _chat(monkeypatch, "hello").request_instructions
     session_id = _only_session()

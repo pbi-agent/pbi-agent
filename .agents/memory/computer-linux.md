@@ -172,7 +172,7 @@ Windows uses `ctypes` for system calls and one small dependency for COM. The sam
 - Brief answers, outcome first. Explain the approach before larger edits.
 - **Commit, push or open a PR only when asked.** Downloads and installs (LibreOffice, test apps, packages) need a yes first.
 - After each batch: `bun run quality:ci --base HEAD`, Ruff, basedpyright and the relevant tests with a scratch `HOME`.
-- Report skipped, failed and unverified checks as such. Keep `TODO.md`, `computer.md` and this file current; delete parts of this file as they become code.
+- Report skipped, failed and unverified checks as such. Keep `computer.md` and this file current; delete parts of this file as they become code.
 
 ## 10. State at handoff
 

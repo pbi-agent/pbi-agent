@@ -95,14 +95,14 @@ def build_parser() -> argparse.ArgumentParser:
     _add_run_parser(add_command_parser)
     init_parser = add_command_parser(
         "init",
-        "Create starter AGENTS.md, TODO.md, and MEMORY.md files in the current workspace.",
+        "Create starter AGENTS.md and MEMORY.md files in the current workspace.",
     )
     init_parser.add_argument(
         "--force",
         "--overwrite",
         dest="force",
         action="store_true",
-        help="Overwrite an existing AGENTS.md. TODO.md and MEMORY.md are always kept.",
+        help="Overwrite an existing AGENTS.md. MEMORY.md is always kept.",
     )
 
     upgrade_parser = add_command_parser(

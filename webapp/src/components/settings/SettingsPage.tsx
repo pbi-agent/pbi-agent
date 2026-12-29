@@ -25,6 +25,7 @@ import { NotificationsSettingsSection } from "./NotificationsSettingsSection";
 import { ProviderAuthFlowModal } from "./ProviderAuthFlowModal";
 import { ProviderUsageLimitsDialog } from "./ProviderUsageLimitsDialog";
 import { ProvidersSettingsSection } from "./ProvidersSettingsSection";
+import { TodoSettingsSection } from "./TodoSettingsSection";
 import { ProfileSettingsSection } from "./ProfileSettingsSection";
 import { NewSessionsSection } from "./NewSessionsSection";
 import { ToggleModelSection } from "./ToggleModelSection";
@@ -308,6 +309,7 @@ function SettingsContent() {
             <SettingsSection title={t("tabs.preferences")}>
               <AppearanceSettingsSection />
               <NewSessionsSection inWorktree={new_sessions_in_worktree} onSave={handleSetNewSessions} />
+              <TodoSettingsSection />
             </SettingsSection>
           )}
 

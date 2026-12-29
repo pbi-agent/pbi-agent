@@ -6,18 +6,15 @@ import { SESSION_COLUMN_CLASS } from "./SessionHeading";
 import { TODO_STATUS_META, type TodoItem, type TodoStatus } from "./TodoPanel";
 import type { ChatState } from "../workspace/WorkspacePanel";
 import type { SessionRoute } from "./useSessionRoute";
-import type { useSessionWorkspace } from "./useSessionWorkspace";
-import { useTodoItems } from "./useTodoProgress";
-
 type Step = TodoItem & {
   status: Exclude<TodoStatus, "dropped">;
-  /** Place in the file, where dropped items count too. */
+  /** Place in the list, where dropped items count too. */
   index: number;
 };
 
 /** Dropped items are not work that is left, so they get no segment. */
 function stepsOf(items: readonly TodoItem[]): Step[] {
-  return items.flatMap(({ status, text }, index) => (status === "dropped" ? [] : [{ status, text, index }]));
+  return items.flatMap((item, index) => (item.status === "dropped" ? [] : [{ ...item, status: item.status, index }]));
 }
 
 /** The step being worked on, else what stands in the way, else what comes next. */
@@ -45,12 +42,12 @@ function StepHint({ step, position, total }: { step: Step; position: number; tot
   );
 }
 
-/** Progress of a TODO file: the current step, and one segment per step that names it. */
+/** Progress of a live list: the current step, and one segment per step that names it. */
 export function TodoStrip({ items, working, onOpen }: {
   items: readonly TodoItem[];
   /** The agent has not finished its turn. A finished list goes away with it. */
   working: boolean;
-  /** Called with the place of an item in the file. */
+  /** Called with the place of an item in the list. */
   onOpen: (index: number) => void;
 }) {
   const { t: msg } = useTranslation("ui");
@@ -90,18 +87,12 @@ export function TodoStrip({ items, working, onOpen }: {
   );
 }
 
-/**
- * The strip above the message box. The file belongs to the folder, so a session
- * that has not started, or a sub-agent, does not show it.
- */
-export function SessionTodoStrip({ route, workspace, chat, onOpen }: {
+export function SessionTodoStrip({ route, items, chat, onOpen }: {
   route: SessionRoute;
-  workspace: ReturnType<typeof useSessionWorkspace>;
+  items: TodoItem[];
   chat: ChatState;
   onOpen: (index: number) => void;
 }) {
-  const shown = Boolean(route.routeSessionId) && !route.isSubAgentRoute;
-  const path = shown ? workspace.todoFilePaths[0] ?? null : null;
-  const items = useTodoItems(path, workspace.workspaceQueryKey, workspace.treeUpdatedAt);
+  if (!route.routeSessionId || route.isSubAgentRoute || !route.sessionState?.todo?.current) return null;
   return <TodoStrip items={items} working={chat.active || chat.asking} onOpen={onOpen} />;
 }

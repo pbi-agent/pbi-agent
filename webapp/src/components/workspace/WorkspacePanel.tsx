@@ -13,7 +13,6 @@ import { SessionActionsContext } from "../session/sessionActions";
 import { altShiftShortcut } from "../session/sessionShortcuts";
 import type { PanelView, useSessionPanels } from "../session/useSessionPanels";
 import type { useSessionWorkspace } from "../session/useSessionWorkspace";
-import { useTodoProgress } from "../session/useTodoProgress";
 import { PanelTab, PanelTabContent, PanelTabs, PanelTabsList } from "../ui/panel-tabs";
 import { PulseGrid } from "../ui/pulse-grid";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
@@ -48,13 +47,16 @@ export type ChatState = {
 
 /** Number next to a tab: what is worth knowing without opening it. */
 function TabReadout({ view, workspace, tasks }: { view: PanelView; workspace: SessionWorkspace; tasks: BackgroundTask[] }) {
-  const { todoFilePaths, workspaceQueryKey, treeUpdatedAt, changedFiles } = workspace;
-  const todo = useTodoProgress(todoFilePaths[0] ?? null, workspaceQueryKey, treeUpdatedAt);
+  const { todoItems, changedFiles } = workspace;
   const running = tasks.filter((task) => task.status === "running").length;
   if (view === "changes" && changedFiles.length) {
     return <span data-readout="" className="text-usage-amber tabular-nums">{changedFiles.length}</span>;
   }
-  if (view === "todo" && todo) return <span data-readout="" className="tabular-nums opacity-80">{todo.done}/{todo.total}</span>;
+  if (view === "todo") {
+    const done = todoItems.filter(step => step.status === "done").length;
+    const total = todoItems.filter(step => step.status !== "dropped").length;
+    return <span data-readout="" className="tabular-nums opacity-80">{done}/{total}</span>;
+  }
   if (view === "tasks" && running) {
     return (
       <span data-readout="" className="inline-flex items-center gap-1 text-primary tabular-nums">
@@ -144,7 +146,7 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
   const { reveal, show, close, setFull } = panels;
   const full = panels.full || mobile;
   const width = useElementWidth(ref);
-  const { workspaceQueryKey, todoFilePaths } = workspace;
+  const { workspaceQueryKey, todoItems } = workspace;
   const suggest = useContext(SessionActionsContext)?.suggest;
 
   const changeFull = (next: boolean, focus?: () => void) => {
@@ -183,7 +185,7 @@ export function WorkspacePanel({ panels, view, views, mobile, workspace, session
         }}
       />
     ),
-    todo: () => <TodoPanel paths={todoFilePaths} workspaceKey={workspaceQueryKey} step={panels.todoStep} onStepShown={panels.clearTodoStep} />,
+    todo: () => <TodoPanel items={todoItems} step={panels.todoStep} onStepShown={panels.clearTodoStep} />,
     tasks: () => <BackgroundTasksPanel sessionId={sessionId} tasks={tasks} onKill={onKillTask} />,
     terminal: () => <TerminalPanel key={workspace.workspaceQueryKey} folder={workspace.workspaceQueryKey} active={view === "terminal"} />,
   };

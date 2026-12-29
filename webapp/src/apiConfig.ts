@@ -794,3 +794,14 @@ export function changePersonalMemory(change: ApiJsonRequestBodies["POST /api/con
     body: jsonBody("POST /api/config/memory", change),
   });
 }
+
+export function fetchTodoSettings() {
+  return apiRequest("GET /api/config/todo", "/api/config/todo");
+}
+
+export function changeTodoSettings(enabled: boolean) {
+  return apiRequest("POST /api/config/todo", "/api/config/todo", {
+    method: "POST",
+    body: jsonBody("POST /api/config/todo", { enabled }),
+  });
+}

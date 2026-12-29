@@ -104,3 +104,13 @@ class SessionStore(
     All mixins share Database through the method resolution order. Only Database
     initializes the connection and lock; operations own their transactions.
     """
+
+    def todo_enabled(self, enabled: bool | None = None) -> bool:
+        with self._lock, self._conn:
+            if enabled is not None:
+                self._conn.execute(
+                    "INSERT INTO todo_settings(id,enabled) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled",
+                    (enabled,),
+                )
+            row = self._conn.execute("SELECT enabled FROM todo_settings").fetchone()
+            return bool(row["enabled"]) if row else True

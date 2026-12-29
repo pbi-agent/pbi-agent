@@ -58,7 +58,7 @@ function changesOf(files: WorkspaceFileChange[], { agentActive = false, git = tr
   return (
     <ChangesView
       workspace={{
-        workspaceQueryKey: FOLDER, projectKey: FOLDER, tree, changedFiles: tree.items, todoFilePaths: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
+        workspaceQueryKey: FOLDER, projectKey: FOLDER, tree, changedFiles: tree.items, todoItems: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
         indexGeneration: null, indexRevision: null, openWorkspaceFileLink: () => true,
       }}
       reveal={null}

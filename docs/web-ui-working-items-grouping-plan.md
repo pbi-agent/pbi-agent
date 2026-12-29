@@ -189,7 +189,7 @@ User message
 Assistant text fragments, if any
 Working                     <- existing outer work-run row, default closed
   Exploring · 3 reads, 2 searches, 1 shell, 1 edit   <- new level 1 inside work-run
-    Read TODO.md                                      <- level 2 row
+    Read plan.md                                      <- level 2 row
       full detail card                                <- level 3, if opened
     Read MEMORY.md
     Search "timeline-entry"
@@ -501,7 +501,7 @@ Treat the three levels as a hierarchy of nested collapsibles:
 ```text
 Working run opened by user
   [closed] Level 1 summary row: Tools · 3 reads, 1 shell
-    [hidden until level 1 opens] Level 2 compact tool row: Read TODO.md
+    [hidden until level 1 opens] Level 2 compact tool row: Read plan.md
       [hidden until this level 2 row opens] Level 3 detail card
     [hidden until level 1 opens] Level 2 compact tool row: Shell bun run lint
       [hidden until this level 2 row opens] Level 3 detail card

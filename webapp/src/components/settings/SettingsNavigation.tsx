@@ -21,7 +21,7 @@ const SETTINGS_NAV_GROUPS: Array<{
 }> = [
   { id: "general", items: [
     { id: "profile", icon: UserRound, routes: ["profile"] },
-    { id: "preferences", icon: SlidersHorizontal, routes: ["appearance", "new-sessions"] },
+    { id: "preferences", icon: SlidersHorizontal, routes: ["appearance", "new-sessions", "todo"] },
     { id: "notifications", icon: Bell, routes: ["notifications"] },
   ] },
   { id: "models", items: [
@@ -77,7 +77,10 @@ export function SettingsNavigation({ activeTab, onSelect }: {
         if (normalizeSectionSearch([label, name, ...hints].join(" ")).includes(filter)) {
           return [{ id, icon, label: name, route: routes[0] }];
         }
-        return routes.filter((route) => normalizeSectionSearch(t(`tabs.${route}`)).includes(filter))
+        return routes.filter((route) => {
+          const title = t(`tabs.${route}`);
+          return normalizeSectionSearch(route === "todo" ? `${title} ${t("trackSteps")}` : title).includes(filter);
+        })
           .map((route) => ({ id: route, icon, label: t(`tabs.${route}`), route }));
       }),
     };

@@ -91,6 +91,35 @@ def _action(name: str, args: dict[str, Any]) -> str | None:
     return None
 
 
+_TODO_STEPS = {
+    "pending": ("pending", "Mark todo step {id} as pending"),
+    "progress": ("start", "Start todo step {id}"),
+    "done": ("complete", "Complete todo step {id}"),
+    "blocked": ("block", "Mark todo step {id} as blocked"),
+    "dropped": ("drop", "Drop todo step {id}"),
+}
+
+
+def todo_activity(args: dict[str, Any]) -> tuple[str, str, str | None]:
+    """Derive action, label and target without changing the recorded arguments."""
+    action = args.get("action")
+    items = args.get("items")
+    step = args.get("id")
+    if action == "read":
+        return "read", "Review todo list", None
+    if action == "replace" and isinstance(items, list):
+        if not items:
+            return "clear", "Clear todo list", None
+        unit = "step" if len(items) == 1 else "steps"
+        return "replace", f"Set todo list ({len(items)} {unit})", str(len(items))
+    if action == "update" and isinstance(step, int):
+        status = str(args.get("status"))
+        if status in _TODO_STEPS:
+            verb, label = _TODO_STEPS[status]
+            return verb, label.format(id=step), str(step)
+    return "invalid", "Validate todo request", None
+
+
 def tool_activity(
     name: str, raw: str, step: int, seen: dict[tuple[str, bytes], int]
 ) -> dict[str, object]:
@@ -111,9 +140,13 @@ def tool_activity(
         first = seen.setdefault((name, hashlib.sha256(canonical).digest()), step)
         if first != step:
             repeat = first
+    if name == "todo":
+        action, intent, target = todo_activity(args)
+    else:
+        action, target = _action(name, args), _target(name, args)
     return {
         "tool_intent": intent,
-        "tool_action": _action(name, args),
-        "tool_target": _target(name, args),
+        "tool_action": action,
+        "tool_target": target,
         "repeat_of": repeat,
     }

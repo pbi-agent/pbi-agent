@@ -239,6 +239,7 @@ class CatalogsMixin:
             )
         reserved_names = {item[0].lstrip("/") for item in command_tuples}
         reserved_names.update(ToolCatalog.from_builtin_registry().names())
+        reserved_names.add("todo")
         reserved_names.update(
             active_mcp_tool_names(self._catalogs_manager()._workspace_root)
         )

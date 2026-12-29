@@ -72,6 +72,12 @@ class EventStream:
                 "_transient_after_seq": self._sequence,
                 "_transient_replay_once": not self._subscribers,
             }
+            if event_type == "todo_updated":
+                self._pending_transient_events = [
+                    e
+                    for e in self._pending_transient_events
+                    if e["type"] != "todo_updated"
+                ]
             self._pending_transient_events.append(event)
             if len(self._pending_transient_events) > _MAX_EVENT_HISTORY:
                 self._pending_transient_events = self._pending_transient_events[

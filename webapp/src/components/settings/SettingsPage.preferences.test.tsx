@@ -15,6 +15,7 @@ import { ThemeProvider } from "../ThemeProvider";
 import { renderWithProviders } from "../../test/render";
 import {
   ApiError,
+  changeTodoSettings,
   fetchAgentCandidates,
   fetchCommandCandidates,
   fetchConfigBootstrap,
@@ -30,6 +31,36 @@ import {
 import { makeConfigBootstrap } from "./SettingsPage.fixtures";
 describe("SettingsPage", () => {
   setupSettingsPage();
+
+  it("toggles tracking below New sessions in Preferences", async () => {
+    const user = userEvent.setup();
+    vi.mocked(changeTodoSettings).mockImplementation((enabled) => Promise.resolve({ enabled }));
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Preferences");
+    expect(document.getElementById("settings-new-sessions")?.nextElementSibling).toHaveAttribute("id", "settings-todo");
+    const toggle = await screen.findByRole("switch", { name: "Track multi-step work" });
+    await waitFor(() => expect(toggle).toBeChecked());
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(vi.mocked(changeTodoSettings).mock.calls.map(([enabled]) => enabled)).toEqual([false, true]);
+  });
+
+  it("opens the todo deep link inside Preferences", async () => {
+    renderWithProviders(<SettingsPage />, { route: "/settings?tab=todo" });
+    expect(await screen.findByRole("button", { name: "Preferences" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("switch", { name: "Track multi-step work" })).toBeVisible();
+  });
+
+  it.each(["todo", "multi-step"])("finds tracking in Preferences by searching %s", async (term) => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await user.type(await screen.findByRole("searchbox", { name: "Search settings" }), term);
+    await user.click(screen.getByRole("button", { name: "Todo tracking" }));
+    expect(screen.getByRole("button", { name: "Preferences" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("switch", { name: "Track multi-step work" })).toBeVisible();
+  });
 
   it("renders notification controls with desktop and sound disabled by default", async () => {
     const user = userEvent.setup();

@@ -67,7 +67,7 @@ When user asks to continue, merge, or publish existing release workflow:
 ## Required workflow
 
 1. Load the `release-writing` skill.
-2. Read `MEMORY.md`, reset/update `TODO.md`, then run `git status --short --branch`.
+2. Read `MEMORY.md` then run `git status --short --branch`.
 3. Inspect existing release/changelog structure and preserve unrelated changes.
 4. Run `git fetch --tags origin master`.
 5. Determine current version from `pyproject.toml`, previous tag from Git, and all local plus remote commits since previous release:

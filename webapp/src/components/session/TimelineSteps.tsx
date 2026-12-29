@@ -1,7 +1,7 @@
 import { statusText } from "../shared/StatusPill";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import { BotIcon, BrainIcon, ChevronRightIcon, CircleAlertIcon, LayersIcon, WrenchIcon, type LucideIcon } from "lucide-react";
+import { BotIcon, BrainIcon, ChevronRightIcon, CircleAlertIcon, LayersIcon, type LucideIcon } from "lucide-react";
 import { Accordion } from "radix-ui";
 import { useContext, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -34,7 +34,7 @@ import {
   type ToolListEntry,
   type WorkingGroup,
 } from "./timelineWork";
-import { isKnownTool, toolIcons } from "./toolIcons";
+import { todoPresentation, toolIcon } from "./toolIcons";
 import { objectValue, toolArguments } from "./toolValues";
 import { useLiveNowMs, useLiveTurnElapsedSeconds } from "./useTimelineTiming";
 
@@ -137,7 +137,7 @@ function ToolStep({ value, entry, live }: { value: string; entry: ToolListEntry;
       value={value}
       itemId={entry.itemId}
       title={<>
-        <StepIcon icon={isKnownTool(name) ? toolIcons[name] : WrenchIcon} status={status} />
+        <StepIcon icon={toolIcon(name, name === "todo" ? todoPresentation(toolArguments(metadata?.arguments)).action : undefined)} status={status} />
         <StepTitle label={entry.displayLabel} text={toolSubtitle(entry)} quiet={speaksForItself(entry)} status={status} />
       </>}
       trailing={<StepDuration items={[source]} running={running} />}

@@ -169,7 +169,7 @@ class DefaultWebCommandTests(unittest.TestCase):
             agents_dir_created = (root_dir / ".agents").exists()
 
         self.assertEqual(rc, 0)
-        self.assertEqual(created_names, ["AGENTS.md", "MEMORY.md", "TODO.md"])
+        self.assertEqual(created_names, ["AGENTS.md", "MEMORY.md"])
         for name in created_names:
             self.assertIn(f"Created {name}", stdout.getvalue())
         self.assertTrue(content.startswith("# AGENTS.md"))

@@ -13,7 +13,7 @@ Use shell to inspect code and run targeted checks. Never delegate, edit reviewed
 
 Run `git status --short --branch` first. Review staged and unstaged changes. Read untracked (`??`) files and directory contents fully; `git diff` omits them. If clean, review branch commits against `master` (`git diff master...HEAD`).
 
-Infer task intent from transcript and supplied files (`task.md`, `plan.md`, `build.md`). Consult relevant `TODO.md` or `MEMORY.md` entries if present.
+Infer task intent from transcript and supplied files (`task.md`, `plan.md`, `build.md`). Consult relevant `MEMORY.md` entries if present.
 
 Separate task changes from unrelated edits. Unless asked to review the whole workspace, never block or reject the patch for unrelated failures.
 

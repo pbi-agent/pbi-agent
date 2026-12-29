@@ -5,6 +5,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, Field, StrictBool, model_validator
 
 from pbi_agent.models.forms import FormResponse, InteractionForm
+from pbi_agent.tools.todo import TodoSnapshot
 from pbi_agent.web.api.deps import NonEmptyString
 from pbi_agent.web.api.schemas.common import ImageAttachmentModel, RuntimeSummaryModel
 from pbi_agent.web.api.schemas.tasks import BoardStageModel, TaskRecordModel
@@ -112,6 +113,7 @@ DiffError = Literal[
 
 class WorkspaceFilePreviewResponse(BaseModel):
     path: str
+    modified_at_ms: int | None = None
     content: str | None = None
     size_bytes: int | None = None
     truncated: bool = False
@@ -390,6 +392,7 @@ class LiveSessionSnapshotModel(BaseModel):
     session_ended: bool
     fatal_error: str | None
     pending_user_questions: PendingUserQuestionsModel | None
+    todo: TodoSnapshot | None = None
     next_prompt: str | None = None
     queued_follow_ups: list[QueuedFollowUpModel] = Field(default_factory=list)
     background_tasks: list[BackgroundTaskModel] = Field(default_factory=list)

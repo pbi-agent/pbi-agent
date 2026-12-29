@@ -228,7 +228,7 @@ class SavedSessionsMixin:
         _resolve_runtime: Callable[[str | None], ResolvedRuntime]
         _resolve_saved_session_runtime: _ResolveSavedSessionRuntime
         _serialize_live_session: Callable[[LiveSessionState], dict[str, Any]]
-        _serialize_live_snapshot: Callable[[LiveSessionState], dict[str, Any]]
+        _client_snapshot: Callable[[LiveSessionState], dict[str, Any]]
 
     def list_sessions(
         self,
@@ -326,9 +326,7 @@ class SavedSessionsMixin:
             else None
         )
         live_snapshot = (
-            self._serialize_live_snapshot(live_session)
-            if live_session is not None
-            else None
+            self._client_snapshot(live_session) if live_session is not None else None
         )
         timeline = _combined_timeline_snapshot(
             web_runs,

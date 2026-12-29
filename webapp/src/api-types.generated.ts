@@ -227,7 +227,7 @@ export type LiveSessionResponse = { session: LiveSessionModel };
 
 export type LiveSessionShellCommandRequest = { command?: string };
 
-export type LiveSessionSnapshotModel = { live_session_id: string; session_id: string | null; runtime: RuntimeSummaryModel | null; input_enabled: boolean; wait_message: string | null; processing: ProcessingStateModel | null; session_usage: Record<string, unknown> | null; turn_usage: Record<string, unknown> | null; session_ended: boolean; fatal_error: string | null; pending_user_questions: PendingUserQuestionsModel | null; next_prompt?: string | null; queued_follow_ups?: QueuedFollowUpModel[]; background_tasks?: BackgroundTaskModel[]; items: Record<string, unknown>[]; sub_agents: Record<string, SubAgentSnapshotModel>; last_event_seq: number };
+export type LiveSessionSnapshotModel = { live_session_id: string; session_id: string | null; runtime: RuntimeSummaryModel | null; input_enabled: boolean; wait_message: string | null; processing: ProcessingStateModel | null; session_usage: Record<string, unknown> | null; turn_usage: Record<string, unknown> | null; session_ended: boolean; fatal_error: string | null; pending_user_questions: PendingUserQuestionsModel | null; todo?: TodoSnapshot | null; next_prompt?: string | null; queued_follow_ups?: QueuedFollowUpModel[]; background_tasks?: BackgroundTaskModel[]; items: Record<string, unknown>[]; sub_agents: Record<string, SubAgentSnapshotModel>; last_event_seq: number };
 
 export type LiveSessionStartedSseEventModel = { seq: number; created_at: string; type: "live_session_started"; payload: LiveSessionLifecycleSseEventPayloadModel };
 
@@ -469,6 +469,8 @@ export type SlashCommandItemModel = { name: string; description: string; kind: "
 
 export type SlashCommandSearchResponse = { items: SlashCommandItemModel[] };
 
+export type Step = { text: string; status?: "pending" | "progress" | "done" | "blocked" | "dropped" };
+
 export type StepItem = { title: string; status?: "done" | "active" | "pending" | "failed" | null; detail?: string | null };
 
 export type SttProviderRequest = { provider_id?: string | null };
@@ -512,6 +514,14 @@ export type ThinkingUpdatedSseEventPayloadModel = { live_session_id?: string | n
 export type TitleConfigRequest = { generate_titles: boolean; title_mode: "local" | "model"; title_profile_id?: string | null };
 
 export type TitleConfigResponse = { generate_titles: boolean; title_mode: "local" | "model"; title_profile_id: string | null; config_revision: string };
+
+export type TodoSettings = { enabled: boolean };
+
+export type TodoSnapshot = { revision?: number; enabled?: boolean; current?: boolean; items?: Step[] };
+
+export type TodoUpdatedEvent = { seq: number; created_at: string; type: "todo_updated"; payload: TodoUpdatedPayload };
+
+export type TodoUpdatedPayload = { live_session_id?: string | null; session_id?: string | null; resume_session_id?: string | null; todo: TodoSnapshot };
 
 export type TokenUsagePayloadModel = { input_tokens: number; cached_input_tokens: number; cache_write_tokens: number; cache_write_1h_tokens: number; output_tokens: number; reasoning_tokens: number; provider_total_tokens: number; sub_agent_input_tokens: number; sub_agent_output_tokens: number; sub_agent_reasoning_tokens: number; sub_agent_provider_total_tokens: number; sub_agent_cost_usd: number; context_tokens: number; total_tokens: number; estimated_cost_usd: number; main_agent_total_tokens: number; sub_agent_total_tokens: number; model: string; service_tier: string };
 
@@ -575,7 +585,7 @@ export type WorkspaceFileChangesResponse = { files: WorkspaceFileChangeModel[] }
 
 export type WorkspaceFileDiffResponse = { path: string; diff?: string | null; complete?: boolean; error?: "not_git_repository" | "not_found" | "binary" | "too_large" | "outside_workspace" | "git_failed" | null };
 
-export type WorkspaceFilePreviewResponse = { path: string; content?: string | null; size_bytes?: number | null; truncated?: boolean; error?: "not_found" | "binary" | "too_large" | "outside_workspace" | "read_failed" | null };
+export type WorkspaceFilePreviewResponse = { path: string; modified_at_ms?: number | null; content?: string | null; size_bytes?: number | null; truncated?: boolean; error?: "not_found" | "binary" | "too_large" | "outside_workspace" | "read_failed" | null };
 
 export type WorkspaceFileTreeItemModel = { path: string; kind: "file" | "image"; git_status?: "M" | "A" | "D" | "R" | "U" | "?" | null };
 
@@ -597,11 +607,11 @@ export type WorkspaceSwitchedSseEventPayloadModel = { workspace_key: string };
 
 export type AppSseEventModel = SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | SchedulesUpdatedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
 
-export type SessionSseEventModel = SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | NextPromptSuggestedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel;
+export type SessionSseEventModel = SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | NextPromptSuggestedSseEventModel | TodoUpdatedEvent | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel;
 
 export type SseControlEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel;
 
-export type SseEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel | SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | NextPromptSuggestedSseEventModel | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel | SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | SchedulesUpdatedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
+export type SseEventModel = ServerConnectedSseEventModel | ServerHeartbeatSseEventModel | ServerReplayIncompleteSseEventModel | SessionResetSseEventModel | SessionIdentitySseEventModel | InputStateSseEventModel | WaitStateSseEventModel | ProcessingStateSseEventModel | UserQuestionsRequestedSseEventModel | UserQuestionsResolvedSseEventModel | NextPromptSuggestedSseEventModel | TodoUpdatedEvent | QueuedFollowUpsUpdatedSseEventModel | BackgroundTasksUpdatedSseEventModel | UsageUpdatedSseEventModel | MessageAddedSseEventModel | MessageRekeyedSseEventModel | MessageRemovedSseEventModel | ThinkingUpdatedSseEventModel | ToolGroupAddedSseEventModel | SubAgentStateSseEventModel | SessionStateSseEventModel | SessionRuntimeUpdatedSseEventModel | WelcomeSseEventModel | SessionCreatedSseEventModel | SessionUpdatedSseEventModel | BoardStagesUpdatedSseEventModel | TaskUpdatedSseEventModel | TaskDeletedSseEventModel | SchedulesUpdatedSseEventModel | TurnActivitySseEventModel | MemoryChangedSseEventModel | LiveSessionStartedSseEventModel | LiveSessionUpdatedSseEventModel | LiveSessionBoundSseEventModel | LiveSessionEndedSseEventModel | WorkspaceSwitchedSseEventModel;
 
 export type ApiOperationResponses = {
   "GET /api/agents/search": AgentMentionSearchResponse;
@@ -654,6 +664,8 @@ export type ApiOperationResponses = {
   "PUT /api/config/titles": TitleConfigResponse;
   "GET /api/config/titles/local": DownloadStatus;
   "POST /api/config/titles/local/download": DownloadStatus;
+  "GET /api/config/todo": TodoSettings;
+  "POST /api/config/todo": TodoSettings;
   "GET /api/dashboard/run-filter-values": RunFilterValuesResponse;
   "GET /api/dashboard/stats": DashboardStatsResponse;
   "GET /api/events/sessions/{session_id}": unknown;
@@ -783,6 +795,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/skills/{skill_name}/enabled": SkillEnabledRequest;
   "PUT /api/config/stt-provider": SttProviderRequest;
   "PUT /api/config/titles": TitleConfigRequest;
+  "POST /api/config/todo": TodoSettings;
   "POST /api/git/branches": GitCreateBranchRequest;
   "POST /api/git/bring-in": GitBringInRequest;
   "POST /api/git/commit": GitCommitRequest;

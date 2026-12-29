@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from pbi_agent.tools.todo import TodoSnapshot
 from pbi_agent.web.api.schemas.common import ImageAttachmentModel
 from pbi_agent.web.api.schemas.system import (
     BackgroundTaskModel,
@@ -116,6 +117,15 @@ class UserQuestionsResolvedSseEventPayloadModel(EventIdentityPayloadModel):
 class UserQuestionsResolvedSseEventModel(SseEventBaseModel):
     type: Literal["user_questions_resolved"]
     payload: UserQuestionsResolvedSseEventPayloadModel
+
+
+class TodoUpdatedPayload(EventIdentityPayloadModel):
+    todo: TodoSnapshot
+
+
+class TodoUpdatedEvent(SseEventBaseModel):
+    type: Literal["todo_updated"]
+    payload: TodoUpdatedPayload
 
 
 class NextPromptSuggestedSseEventPayloadModel(EventIdentityPayloadModel):
@@ -460,6 +470,7 @@ SESSION_SSE_EVENT_MODELS = [
     UserQuestionsRequestedSseEventModel,
     UserQuestionsResolvedSseEventModel,
     NextPromptSuggestedSseEventModel,
+    TodoUpdatedEvent,
     QueuedFollowUpsUpdatedSseEventModel,
     BackgroundTasksUpdatedSseEventModel,
     UsageUpdatedSseEventModel,

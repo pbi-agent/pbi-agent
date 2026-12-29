@@ -3,12 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { inFrench } from "../../test/language";
 import { renderWithProviders } from "../../test/render";
-import { listTodoItems } from "./TodoPanel";
+import type { TodoItem } from "./TodoPanel";
 import { TodoStrip } from "./TodoStrip";
 
 function renderStrip(lines: string[], working = false) {
   const onOpen = vi.fn();
-  const view = renderWithProviders(<TodoStrip items={listTodoItems(lines.join("\n"))} working={working} onOpen={onOpen} />);
+  const statuses: Record<string, TodoItem["status"]> = { x: "done", " ": "pending", ">": "progress", "!": "blocked", "-": "dropped" };
+  const items = lines.map(line => ({ text: line.slice(6), status: statuses[line[3]] }));
+  const view = renderWithProviders(<TodoStrip items={items} working={working} onOpen={onOpen} />);
   return { ...view, onOpen };
 }
 
@@ -25,8 +27,8 @@ describe("TodoStrip", () => {
     expect(screen.getByRole("button", { name: `Open Todo: ${name}` })).toHaveTextContent(name);
   });
 
-  it("gives each step a segment, leaves out dropped ones, and opens the pressed item of the file", async () => {
-    const { onOpen } = renderStrip(["- [x] One", "- [-] Old", "- [>] Use `code` in [docs](x.md)", "- [ ] Last"]);
+  it("gives each step a segment, leaves out dropped ones, and opens the pressed item of the list", async () => {
+    const { onOpen } = renderStrip(["- [x] One", "- [-] Old", "- [>] Use code in docs", "- [ ] Last"]);
     expect(segments().map((segment) => [segment.dataset.tone, segment.getAttribute("aria-label")])).toEqual([
       ["done", "Done: One"],
       ["progress", "In progress: Use code in docs"],
@@ -68,7 +70,7 @@ describe("TodoStrip", () => {
     expect(strip()).toBeNull();
   });
 
-  it.each([[[]], [["# Notes", "- plain"]], [["- [-] Old"]]])("shows nothing without steps", (lines) => {
+  it.each([[[]], [["- [-] Old"]]])("shows nothing without steps", (lines) => {
     renderStrip(lines, true);
     expect(strip()).toBeNull();
   });

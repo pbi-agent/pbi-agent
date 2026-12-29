@@ -25,6 +25,7 @@ class SessionLoop:
         workspace_directory_key: str | None = None,
     ) -> None:
         self.display = display
+        self.todos = rt.todo.for_display(display)
         self.resume_session_id = resume_session_id
         self.run_session_id = run_session_id
         self.on_reload = on_reload
@@ -71,6 +72,7 @@ class SessionLoop:
         self, active_runtime: rt.ResolvedRuntime, *, clear_display: bool = False
     ) -> rt.TokenUsage:
         if clear_display:
+            self.todos.configure(self.todos.snapshot.enabled, clear=True)
             self.display.reset_session()
         active_settings = active_runtime.settings
         self.display.welcome(
@@ -97,6 +99,7 @@ class SessionLoop:
                 self.current_runtime.settings,
                 system_prompt=provider_system_prompt,
                 memory_store=self.store,
+                todos=self.todos,
                 excluded_tools=self._turn_excluded_tools(interactive_mode=False),
                 tool_availability_overridden=(
                     self.current_runtime.tool_availability_overridden
@@ -422,6 +425,7 @@ class _SessionTurn:
         )
         explicit_skill_names = rt.extract_explicit_skill_names(self.user_input)
         self.explicit_agent_names = rt.extract_explicit_agent_names(self.user_input)
+        session.todos.begin_turn(session.store, self.turn_excluded_tools)
         personal_memory = rt.memory.turn_memory(
             self.session.store, self.turn_excluded_tools
         )
@@ -550,6 +554,7 @@ class _SessionTurn:
                     self.turn_settings,
                     system_prompt=self.system_prompt,
                     memory_store=self.session.store,
+                    todos=self.session.todos,
                     excluded_tools=self.turn_excluded_tools,
                     tool_availability_overridden=(
                         self.turn_runtime.tool_availability_overridden
