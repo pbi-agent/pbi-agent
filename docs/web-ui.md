@@ -75,7 +75,7 @@ it with the arrow keys to read its step. Click it to open that step in the
 [Todo view](#workspace-panel). A blocked step is red. The strip goes away when
 every step is done and the agent has finished, and new sessions do not show it.
 The list belongs to the live session. It survives a page refresh, not a session end or server restart. Previous Todo calls remain in tool history, but resuming a session does not rebuild the list.
-**Settings → Preferences → Track multi-step work** turns the tool on or off globally. Turning it off clears live lists.
+**Settings → Preferences → Track multi-step work** sets the default for new sessions. Existing sessions keep their setting, even when resumed.
 The agent needs no workspace instructions or files for tracking. Remove old checklist rules from
 existing `AGENTS.md` files to avoid duplicate tracking.
 
@@ -87,7 +87,9 @@ The status line under the prompt box shows, from left to right:
 | `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
 | Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total steps in the live session. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
-| Model profile | The profile for the next turn, plus **Interactive mode** (`Shift+Tab`) and **Tool history** (`Alt+Shift+H`). |
+| Model profile | The profile for the next turn, plus **Tool history** (`Alt+Shift+H`). |
+
+To let the agent reply with forms, charts and tables, enable **Settings → Preferences → Interactive mode**. Press `Shift+Tab` in chat to toggle it.
 
 The line always stays in one row. When space runs out, it shortens long names and
 turns labels into icons, step by step. On a phone, the views share one button.

@@ -1,11 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { msg } from "@/i18n";
-import { CheckIcon, ChevronDownIcon, HistoryIcon, LayoutDashboardIcon, type LucideIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, HistoryIcon, LayoutDashboardIcon } from "lucide-react";
 import { useState } from "react";
 import type { ModelProfileView } from "../../types";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
+  DropdownMenuSwitchItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -15,7 +15,7 @@ import {
 } from "../ui/dropdown-menu";
 import { Kbd } from "../ui/kbd";
 import { StatusLineItem } from "../ui/status-line";
-import { altShiftShortcut, INTERACTIVE_SHORTCUT } from "./sessionShortcuts";
+import { altShiftShortcut } from "./sessionShortcuts";
 import type { useSessionPreferences } from "./useSessionPreferences";
 
 export function resolveSavedProfileId(
@@ -33,35 +33,7 @@ function profileLabel(modelProfiles: ModelProfileView[], selectedProfileId: stri
   return selected?.name ?? (selectedProfileId ? msg("session.unavailable") : msg("session.selectProfile"));
 }
 
-function BehaviorItem({ icon: Icon, label, description, shortcut, checked, onCheckedChange }: {
-  icon: LucideIcon;
-  label: string;
-  description: string;
-  shortcut: { hint: string; keys: string };
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  return (
-    <DropdownMenuCheckboxItem
-      checked={checked}
-      onCheckedChange={onCheckedChange}
-      // Both settings can be changed in one visit.
-      onSelect={(event) => event.preventDefault()}
-      aria-label={label}
-      aria-keyshortcuts={shortcut.keys}
-      className="items-start"
-    >
-      <span className="flex min-h-5 items-center"><Icon aria-hidden="true" /></span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center justify-between gap-3">
-          {label}
-          <Kbd>{shortcut.hint}</Kbd>
-        </span>
-        <span className="text-xs text-muted-foreground">{description}</span>
-      </span>
-    </DropdownMenuCheckboxItem>
-  );
-}
+const toolHistoryShortcut = altShiftShortcut("H");
 
 /** How the agent runs: its model profile, plus the behavior settings for the next turn. */
 export function ProfileSelector({
@@ -107,7 +79,7 @@ export function ProfileSelector({
 
       <DropdownMenuContent
         data-profile-selector-content=""
-        className="max-h-(--radix-dropdown-menu-content-available-height) w-max max-w-lg min-w-80 overflow-x-hidden overflow-y-auto"
+        className="max-h-(--radix-dropdown-menu-content-available-height) w-max overflow-x-hidden overflow-y-auto"
         side="top"
         align="end"
       >
@@ -153,22 +125,22 @@ export function ProfileSelector({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuGroup aria-label={msg("session.agentBehavior")}>
-              <BehaviorItem
-                icon={LayoutDashboardIcon}
-                label={msg("session.interactiveMode")}
-                description={msg("session.letTheAgentAnswerWithFormsCharts")}
-                shortcut={INTERACTIVE_SHORTCUT}
-                checked={behavior.interactiveMode}
-                onCheckedChange={behavior.setInteractiveMode}
-              />
-              <BehaviorItem
-                icon={HistoryIcon}
-                label={msg("session.toolHistory")}
-                description={msg("session.includeEarlierToolCallsAndResultsWhen")}
-                shortcut={altShiftShortcut("H")}
+              <DropdownMenuSwitchItem
                 checked={behavior.includeToolHistory}
                 onCheckedChange={behavior.setIncludeToolHistory}
-              />
+                aria-label={msg("session.toolHistory")}
+                aria-keyshortcuts={toolHistoryShortcut.keys}
+                className="grid"
+              >
+                <HistoryIcon aria-hidden="true" />
+                <span className="flex items-center gap-2">
+                  {msg("session.toolHistory")}
+                  <Kbd>{toolHistoryShortcut.hint}</Kbd>
+                </span>
+                <span className="col-start-2 row-start-2 text-xs text-muted-foreground">
+                  {msg("session.includeEarlierToolCallsAndResultsWhen")}
+                </span>
+              </DropdownMenuSwitchItem>
             </DropdownMenuGroup>
           </>
         ) : null}

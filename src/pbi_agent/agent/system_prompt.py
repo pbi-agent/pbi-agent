@@ -23,6 +23,8 @@ from pbi_agent.agent.sub_agent_discovery import (
 from pbi_agent.models.visuals import EXAMPLES
 from pbi_agent.tools.availability import effective_excluded_tool_names
 from pbi_agent.tools.registry import get_tool_specs
+from pbi_agent.tools.todo import SPEC as TODO_SPEC
+from pbi_agent.tools.types import ToolSpec
 
 if TYPE_CHECKING:
     from pbi_agent.config import CommandConfig, Settings, UserProfileConfig
@@ -127,11 +129,13 @@ def _active_tool_excluded_names(
 
 def _tool_usage_rules(
     *,
+    session_tools: tuple[ToolSpec, ...] = (),
     settings: Settings | None = None,
     excluded_tools: Iterable[str] | None = None,
 ) -> str:
     excluded_names = _active_tool_excluded_names(settings, excluded_tools)
     specs = get_tool_specs(excluded_names=excluded_names)
+    specs[:0] = [spec for spec in session_tools if spec.name not in excluded_names]
 
     lines = [
         "<tool_usage_rules>",
@@ -188,12 +192,14 @@ def load_project_rules(cwd: Path | None = None) -> str | None:
 
 def _resolve_base_prompt(
     *,
+    session_tools: tuple[ToolSpec, ...] = (),
     settings: Settings | None = None,
     excluded_tools: Iterable[str] | None = None,
     cwd: Path | None = None,
 ) -> str:
     """Return the base system prompt — custom instructions or the built-in default."""
     tool_usage_rules = _tool_usage_rules(
+        session_tools=session_tools,
         settings=settings,
         excluded_tools=excluded_tools,
     )
@@ -481,6 +487,7 @@ def get_system_prompt(
     prompt = _append_project_rules(
         _append_user_profile(
             _resolve_base_prompt(
+                session_tools=(TODO_SPEC,),
                 settings=settings,
                 excluded_tools=excluded_tools,
                 cwd=cwd,

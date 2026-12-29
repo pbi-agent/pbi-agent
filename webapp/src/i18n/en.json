@@ -29,7 +29,7 @@
       "system": "System"
     },
     "trackSteps": "Track multi-step work",
-    "todoDescription": "Show the agent’s steps and progress in each live session. Resuming starts with an empty list. Tool history keeps past steps. Turning this off clears all live lists and removes the tool from the next turn.",
+    "todoDescription": "Show the agent’s steps and progress in new sessions. Existing sessions keep their setting. Resuming starts with an empty list; tool history keeps past steps.",
     "tabs": {
       "todo": "Todo tracking",
       "profile": "Profile",

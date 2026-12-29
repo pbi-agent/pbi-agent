@@ -81,19 +81,26 @@ def _only_session() -> str:
     return session.session_id
 
 
-def test_toggling_todo_does_not_change_the_saved_prompt(monkeypatch) -> None:
+def test_todo_setting_only_changes_new_sessions(monkeypatch) -> None:
     session_id, first = _run(monkeypatch, "hello")
     with SessionStore() as store:
         prompt = store.session_prompt(session_id)
         store.todo_enabled(False)
+    assert prompt and "`todo`" in prompt
     assert first.request_calls[0]["instructions"] == prompt
-    disabled = _chat(monkeypatch, "again", resume=session_id)
-    assert "todo" in disabled.excluded_tools
+    resumed = _chat(monkeypatch, "again", resume=session_id)
+    assert "todo" not in resumed.excluded_tools
+    assert resumed.request_instructions == [prompt]
+
+    disabled_id, _ = _run(monkeypatch, "new session")
     with SessionStore() as store:
+        disabled_prompt = store.session_prompt(disabled_id)
         store.todo_enabled(True)
-    enabled = _chat(monkeypatch, "more", resume=session_id)
-    assert "todo" not in enabled.excluded_tools
-    assert disabled.request_instructions == enabled.request_instructions == [prompt]
+    assert disabled_prompt and "`todo`" not in disabled_prompt
+    disabled = _chat(monkeypatch, "more", resume=disabled_id)
+    assert "todo" in disabled.excluded_tools
+    assert disabled.request_instructions == [disabled_prompt]
+    assert "todo" not in _chat(monkeypatch, "fresh").excluded_tools
 
 
 def test_a_resumed_session_keeps_its_first_prompt(workspace, monkeypatch) -> None:

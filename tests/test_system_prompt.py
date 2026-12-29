@@ -19,6 +19,7 @@ from pbi_agent.agent.system_prompt import (
     load_project_rules,
 )
 from pbi_agent.config import CommandConfig, Settings, update_user_profile_config
+from pbi_agent.tools.todo import SPEC as TODO_SPEC
 
 
 def _assert_builtin_prompt_base(prompt: str) -> None:
@@ -156,6 +157,20 @@ def test_instructions_truncates_large_file(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 # get_system_prompt / get_sub_agent_system_prompt integration
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("custom", [False, True])
+def test_main_agent_plans_multi_step_work_when_todo_is_available(tmp_path, custom):
+    if custom:
+        (tmp_path / "INSTRUCTIONS.md").write_text(
+            "Custom instructions.", encoding="utf-8"
+        )
+    prompt = get_system_prompt(cwd=tmp_path)
+    rules = prompt.split("<tool_usage_rules>")[1].split("</tool_usage_rules>")[0]
+    assert TODO_SPEC.prompt_usage and TODO_SPEC.prompt_usage in rules
+    assert 'action="replace"' in rules
+    assert "`todo`" not in get_system_prompt(cwd=tmp_path, excluded_tools={"todo"})
+    assert "`todo`" not in get_sub_agent_system_prompt(cwd=tmp_path)
 
 
 def test_get_system_prompt_without_agents_md(tmp_path, monkeypatch):

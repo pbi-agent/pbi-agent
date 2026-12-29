@@ -32,6 +32,18 @@ import { makeConfigBootstrap } from "./SettingsPage.fixtures";
 describe("SettingsPage", () => {
   setupSettingsPage();
 
+  it("finds interactive mode in Preferences and saves the switch locally", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await user.type(await screen.findByRole("searchbox", { name: "Search settings" }), "interactive mode");
+    await user.click(screen.getByRole("button", { name: "Preferences" }));
+    const toggle = screen.getByRole("switch", { name: "Interactive mode" });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(window.localStorage.getItem("pbi-agent.interactive-mode")).toBe("false");
+  });
+
   it("toggles tracking below New sessions in Preferences", async () => {
     const user = userEvent.setup();
     vi.mocked(changeTodoSettings).mockImplementation((enabled) => Promise.resolve({ enabled }));

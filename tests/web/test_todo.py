@@ -48,7 +48,7 @@ def test_ordered_steps_are_atomic_and_local():
     assert not other.snapshot.items
     with pytest.raises(ValueError):
         first.handle({"action": "read"}, ToolContext(sub_agent_depth=1))
-    first.begin_turn(None, set())
+    first.begin_turn(set())
     assert not first.snapshot.current and first.snapshot.items == before.items
     first.handle({"action": "update", "id": 1, "status": "done"}, ctx)
     assert first.snapshot.current and first.snapshot.items[0].status == "done"
@@ -224,14 +224,14 @@ def test_todo_uses_normal_tool_history_and_hooks(tmp_path, monkeypatch):
             "enabled": False
         }
         excluded = set()
-        todos.begin_turn(store, excluded)
-        assert "todo" in excluded and not todos.snapshot.items
-        with pytest.raises(ValueError):
-            todos.handle(args, ToolContext())
+        todos.begin_turn(excluded)
+        assert "todo" not in excluded and todos.snapshot.items
+        assert todos.snapshot.enabled
+        todos.handle(args, ToolContext())
         assert client.post("/api/config/todo", json={"enabled": True}).json() == {
             "enabled": True
         }
-        assert todos.snapshot.enabled and not todos.snapshot.items
+        assert todos.snapshot.items
 
 
 def test_resuming_session_keeps_tool_history_not_live_steps(tmp_path, monkeypatch):

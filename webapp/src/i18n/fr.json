@@ -29,7 +29,7 @@
       "system": "Système"
     },
     "trackSteps": "Suivre les travaux en plusieurs étapes",
-    "todoDescription": "Affiche les étapes et la progression de l’agent dans chaque session active. À la reprise, la liste est vide. L’historique des outils conserve les étapes précédentes. La désactivation efface les listes actives et retire l’outil dès le prochain tour.",
+    "todoDescription": "Afficher les étapes et la progression de l’agent dans les nouvelles sessions. Les sessions existantes conservent leur réglage. À la reprise, la liste est vide, mais l’historique des outils conserve les étapes précédentes.",
     "tabs": {
       "todo": "Suivi des tâches",
       "profile": "Profil",

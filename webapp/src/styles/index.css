@@ -163,3 +163,13 @@
     --pele-accent: var(--primary);
     --pele-font: var(--font-ui);
 }
+
+[data-profile-selector-content] {
+  min-width: min(var(--container-xs), var(--radix-dropdown-menu-content-available-width));
+  max-width: min(var(--container-lg), var(--radix-dropdown-menu-content-available-width));
+}
+
+/* Keep icon, label and switch centered together above the description. */
+[data-profile-selector-content] [data-slot="dropdown-menu-switch-item"] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
