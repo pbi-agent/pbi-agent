@@ -69,3 +69,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Removed Todo-specific redaction and replay rules. Verified standard hooks, saved arguments and results, and empty live steps after restart. Focused Python and web tests passed.
 - Moved Todo guidance into the tool description, removing per-turn prompt rewriting. All 16 prompt and Todo tests passed, including CLI/chat toggle and resume.
 - Removed manual tracking instructions and stale file-based Todo guidance. Verified no legacy references in active guidance; native `todo` owns session tracking.
+- Prepared v0.84.0 (native Todo, PR #557). Full pytest, Ruff, basedpyright, dead code, lint, docs build and changed-file gate passed; scratch-home smoke test confirmed version, `init` files, the Todo setting and no static bundle drift.
