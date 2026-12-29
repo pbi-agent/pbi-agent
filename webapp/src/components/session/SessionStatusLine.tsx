@@ -4,12 +4,10 @@ import { Kbd } from "../ui/kbd";
 import { Separator } from "../ui/separator";
 import { StatusLine, StatusLineGroup, StatusLineItem } from "../ui/status-line";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { BasePicker } from "./BasePicker";
-import { PlacePicker, WorktreeMark } from "./PlacePicker";
+import { CreatingWorktree, PlacePicker, WorktreeMark } from "./PlacePicker";
 import { fitRow } from "./fitRow";
 import { ProfileSelector } from "./ProfileSelector";
 import { RunHistory } from "./RunHistory";
-import { BranchSwitcher } from "../workspace/BranchSwitcher";
 import { panelShortcut } from "../workspace/panelViews";
 import { WorkspacePicker } from "./WorkspacePicker";
 import type { NewSessionPlace } from "./useNewSessionPlace";
@@ -61,17 +59,14 @@ function ChangesToggle({ count, panels }: { count: number; panels: SessionStatus
 
 /** Which folder and branch the agent works on, and what is changed there. */
 function WorkPlace({ place: work, workspace, panels, focusComposer }: Pick<SessionStatusLineProps, "place" | "workspace" | "panels" | "focusComposer">) {
-  const { available, place } = work;
-  const picker = available ? <PlacePicker place={work} projectKey={workspace.projectKey} onDone={focusComposer} /> : null;
-  // The branch and the changes of the project folder stay out of a new worktree.
-  if (place.kind === "new") {
-    return <>{picker}<div data-crop="branch" className="flex min-w-0"><BasePicker place={work} base={place.base} workspace={workspace} onDone={focusComposer} /></div></>;
-  }
+  if (work.creating) return <CreatingWorktree />;
   return (
     <>
-      {picker ?? (workspace.worktree ? <WorktreeMark path={workspace.worktree} /> : null)}
-      <div data-crop="branch" className="flex min-w-0 empty:hidden"><BranchSwitcher workspace={workspace} place="chat" /></div>
-      <ChangesToggle count={workspace.changedFiles.length} panels={panels} />
+      {!work.available && workspace.worktree ? <WorktreeMark path={workspace.worktree} /> : null}
+      <div data-crop="branch" className="flex min-w-0 empty:hidden">
+        <PlacePicker place={work} workspace={workspace} onDone={focusComposer} />
+      </div>
+      {work.place.kind === "new" ? null : <ChangesToggle count={workspace.changedFiles.length} panels={panels} />}
     </>
   );
 }

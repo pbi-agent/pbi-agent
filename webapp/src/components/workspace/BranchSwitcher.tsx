@@ -23,7 +23,7 @@ import { BRANCHES, useGitWork } from "./useGitWork";
 type Workspace = Pick<ReturnType<typeof useSessionWorkspace>, "workspaceQueryKey" | "tree">;
 
 /** Commits on their way in either direction. */
-function Distance({ ahead, behind }: { ahead: number; behind: number }) {
+export function Distance({ ahead, behind }: { ahead: number; behind: number }) {
   const { t: msg } = useTranslation("ui");
   if (!ahead && !behind) return null;
   return (
@@ -95,7 +95,7 @@ function ownTitle(history: GitHistory | undefined): string {
 
 type Question = { files: string[]; target: string; leave: () => Promise<GitActionResult> };
 
-function BranchList({ workspace, history, moving, onDone }: {
+export function BranchList({ workspace, history, moving, onDone }: {
   workspace: Workspace;
   history: GitHistory | undefined;
   moving: boolean;
