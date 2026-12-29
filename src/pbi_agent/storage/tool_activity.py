@@ -107,6 +107,8 @@ def todo_activity(args: dict[str, Any]) -> tuple[str, str, str | None]:
     step = args.get("id")
     if action == "read":
         return "read", "Review todo list", None
+    if action == "next":
+        return "next", "Complete current todo step", None
     if action == "replace" and isinstance(items, list):
         if not items:
             return "clear", "Clear todo list", None
