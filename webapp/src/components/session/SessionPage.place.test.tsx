@@ -39,7 +39,8 @@ describe("Where a session works", () => {
     await useGit();
     const user = userEvent.setup();
     renderSessionRoute("/sessions");
-    expect(await screen.findByRole("button", { name: "Works in: Project folder" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Branch feat" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Works in/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
     await waitFor(() => expect(createSession).toHaveBeenCalled());
     expect(vi.mocked(createSession).mock.calls[0]?.[0]).not.toHaveProperty("worktree");
@@ -50,18 +51,16 @@ describe("Where a session works", () => {
     vi.mocked(createSession).mockResolvedValue(makeSessionRecord({ session_id: "fresh-session", worktree_path: TREE }));
     const user = userEvent.setup();
     renderSessionRoute("/sessions");
-    await user.click(await screen.findByRole("button", { name: "Works in: Project folder" }));
-    const worktree = screen.getByRole("menuitemcheckbox", { name: "Worktree" });
+    await user.click(await screen.findByRole("button", { name: "Branch feat" }));
+    const worktree = await screen.findByRole("switch", { name: "Worktree" });
     expect(worktree).not.toBeChecked();
     await user.click(worktree);
     expect(worktree).toBeChecked();
-    await user.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: "Works in: New worktree" })).toBeInTheDocument();
     // The branch and the changes of the project folder are not those of the session.
     expect(screen.queryByRole("button", { name: "Branch feat" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "1 changed file" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Starts from feat" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Starts from feat" }));
     await screen.findByRole("option", { name: /^main/ });
     await user.keyboard("mai{Enter}");
     expect(await screen.findByRole("button", { name: "Starts from main" })).toBeInTheDocument();
@@ -74,13 +73,12 @@ describe("Where a session works", () => {
     await useGit();
     const user = userEvent.setup();
     renderSessionRoute("/sessions");
-    await user.click(await screen.findByRole("button", { name: "Works in: Project folder" }));
-    const item = await screen.findByRole("menuitemradio", { name: /Slow login page/ });
+    await user.click(await screen.findByRole("button", { name: "Branch feat" }));
+    const item = await screen.findByRole("radio", { name: /Slow login page/ });
     expect(item).toHaveTextContent("fix \u00b7 3 changed files");
-    expect(screen.getByRole("menuitemradio", { name: /work-3f9a/ })).toHaveTextContent("No branch yet");
+    expect(screen.getByRole("radio", { name: /work-3f9a/ })).toHaveTextContent("No branch yet");
     await user.click(item);
-    expect(await screen.findByRole("button", { name: "Works in: Slow login page" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Branch fix" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Branch fix" })).toHaveAttribute("title", expect.stringContaining("Slow login page"));
     await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
     await waitFor(() => expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ worktree: { path: TREE } }), expect.anything()));
   });
@@ -89,14 +87,14 @@ describe("Where a session works", () => {
     await useGit();
     const user = userEvent.setup();
     renderSessionRoute("/sessions");
-    await user.click(await screen.findByRole("button", { name: "Works in: Project folder" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: /Slow login page/ }));
-    await user.click(await screen.findByRole("button", { name: "Works in: Slow login page" }));
-    const worktree = screen.getByRole("menuitemcheckbox", { name: "Worktree" });
+    await user.click(await screen.findByRole("button", { name: "Branch feat" }));
+    await user.click(await screen.findByRole("radio", { name: /Slow login page/ }));
+    await user.click(await screen.findByRole("button", { name: "Branch fix" }));
+    const worktree = await screen.findByRole("switch", { name: "Worktree" });
     expect(worktree).toBeChecked();
     await user.click(worktree);
     await user.keyboard("{Escape}");
-    expect(await screen.findByRole("button", { name: "Works in: Project folder" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Branch feat" })).toBeInTheDocument();
   });
 
   it("goes to another workspace", async () => {
@@ -130,8 +128,9 @@ describe("Where a session works", () => {
     vi.mocked(createSession).mockReturnValue(new Promise(() => undefined));
     const user = userEvent.setup();
     renderSessionRoute("/sessions");
-    await screen.findByRole("button", { name: "Works in: Project folder" });
-    fireEvent.keyDown(window, { code: "KeyW", key: "W", altKey: true, shiftKey: true });
+    await user.click(await screen.findByRole("button", { name: "Branch feat" }));
+    await user.click(await screen.findByRole("switch", { name: "Worktree" }));
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Submit Expanded" }));
     expect(await screen.findByText("Creating the worktree")).toBeInTheDocument();
   });
@@ -140,21 +139,23 @@ describe("Where a session works", () => {
     await useGit();
     vi.mocked(fetchConfigBootstrap).mockResolvedValue(makeConfigBootstrap({ new_sessions_in_worktree: true }));
     renderSessionRoute("/sessions");
-    expect(await screen.findByRole("button", { name: "Works in: New worktree" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Starts from feat" })).toBeInTheDocument();
     fireEvent.keyDown(window, { code: "KeyW", key: "W", altKey: true, shiftKey: true });
-    expect(await screen.findByRole("button", { name: "Works in: Project folder" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Branch feat" })).toBeInTheDocument();
   });
 
   it("offers no worktree without git, nor in a session that exists", async () => {
     await useGit({ git_repository: false });
     const { unmount } = renderSessionRoute("/sessions");
     await screen.findByRole("button", { name: "Submit Expanded" });
-    expect(screen.queryByRole("button", { name: /Works in/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Branch|Starts from/ })).not.toBeInTheDocument();
     unmount();
     await useGit();
+    const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
-    expect(await screen.findByRole("button", { name: "Branch feat" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Works in/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Branch feat" }));
+    await screen.findByRole("option", { name: /^main/ });
+    expect(screen.queryByRole("switch", { name: "Worktree" })).not.toBeInTheDocument();
   });
 
   it("shows the files and the branch of the worktree", async () => {

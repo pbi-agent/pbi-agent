@@ -23,7 +23,7 @@ type BasePickerProps = {
   onDone: () => void;
 };
 
-function BaseList({ place, base, workspace, onPicked }: Omit<BasePickerProps, "onDone"> & { onPicked: () => void }) {
+export function BaseList({ place, base, workspace, onPicked }: Omit<BasePickerProps, "onDone"> & { onPicked: () => void }) {
   const { t: msg } = useTranslation("ui");
   const { workspaceQueryKey, tree } = workspace;
   const [query, setQuery] = useState("");
