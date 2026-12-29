@@ -70,3 +70,6 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Moved Todo guidance into the tool description, removing per-turn prompt rewriting. All 16 prompt and Todo tests passed, including CLI/chat toggle and resume.
 - Removed manual tracking instructions and stale file-based Todo guidance. Verified no legacy references in active guidance; native `todo` owns session tracking.
 - Prepared v0.84.0 (native Todo, PR #557). Full pytest, Ruff, basedpyright, dead code, lint, docs build and changed-file gate passed; scratch-home smoke test confirmed version, `init` files, the Todo setting and no static bundle drift.
+
+- Todo accepts string plans, auto-starts and advances atomically via next. Six Todo tests passed, including single-publication and no-batch checks.
+- Documented automatic Todo progression and added action-specific validation hints. All 12 Todo tests passed, including legacy input and blocked-step recovery.
