@@ -12,7 +12,7 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "lint": "eslint webapp/src webapp/vite.config.ts",
+    "lint": "eslint webapp/src webapp/vite.config.ts site/src",
     "lint:fix": "bun run lint -- --fix",
     "test:web": "vitest run --config webapp/vitest.config.ts --maxWorkers=2",
     "test:web:watch": "vitest --config webapp/vitest.config.ts",

@@ -1,16 +1,10 @@
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { defineConfig, type HeadConfig } from 'vitepress'
 
 const siteName = 'pbi-agent'
 const siteDescription =
   'Local coding agent for skills, commands, agents, and multi-domain workflows'
-const siteBase = '/pbi-agent/'
-const siteUrl = 'https://pbi-agent.github.io/pbi-agent/'
+const siteUrl = 'https://doc.pbi-agent.com/'
 const socialImageUrl = new URL('social-card.jpg', siteUrl).toString()
-const faviconUrl = '/logo.jpg'
-const docsDir = path.dirname(fileURLToPath(import.meta.url))
-const sharedPublicDir = path.resolve(docsDir, '../../src/pbi_agent/web/static')
 
 function resolvePageUrl(page: string): string {
   if (page === 'index.md') {
@@ -65,22 +59,18 @@ export default defineConfig({
   titleTemplate: ':title | pbi-agent',
   description: siteDescription,
   lang: 'en-US',
-  base: siteBase,
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: ['**/README.md'],
   head: [
-    ['link', { rel: 'icon', type: 'image/jpeg', href: faviconUrl }],
-    ['link', { rel: 'apple-touch-icon', href: faviconUrl }],
-    ['meta', { name: 'theme-color', content: '#0f172a' }]
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
+    ['meta', { name: 'theme-color', content: '#0d1721' }]
   ],
   markdown: {
     image: {
       lazyLoading: true
     }
-  },
-  vite: {
-    publicDir: sharedPublicDir
   },
   transformHead(context) {
     return buildSocialHead(
@@ -93,6 +83,7 @@ export default defineConfig({
     nav: [
       { text: 'Docs', link: '/introduction', activeMatch: '^/(introduction|installation|providers|web-ui|speech-to-text|session-commands|cli|sandbox|kanban-dashboard|scheduled-tasks|model-profiles|computer-use|customization|tools|extensions|environment|changelog)' },
       { text: 'Changelog', link: '/changelog/' },
+      { text: 'pbi-agent.com', link: 'https://pbi-agent.com/' },
       { text: 'GitHub', link: 'https://github.com/pbi-agent/pbi-agent' }
     ],
     sidebar: [

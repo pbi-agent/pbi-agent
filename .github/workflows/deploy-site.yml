@@ -1,0 +1,111 @@
+name: Deploy Site
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "site/**"
+      - pyproject.toml # the page shows the current version
+      - .github/workflows/deploy-site.yml
+  pull_request:
+    paths:
+      - "site/**"
+      - .github/workflows/deploy-site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: site
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Set up Node.js # cf cannot load its configuration on Bun
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build site
+        run: bun run build
+
+      - name: Check deployment without uploading
+        run: bunx cf deploy dist --dry-run
+
+      - name: Upload site
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: site/dist
+          if-no-files-found: error
+
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pbi-agent.com
+      url: https://pbi-agent.com
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Download site
+        uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site/dist
+
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bunx cf deploy dist --message "$GITHUB_SHA"
+
+      - name: Check that this build is live
+        run: |
+          for _ in $(seq 12); do
+            if curl -fsS https://pbi-agent.com/ | grep -qF "$GITHUB_SHA"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "https://pbi-agent.com does not serve $GITHUB_SHA." >&2
+          exit 1

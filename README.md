@@ -17,7 +17,9 @@
 
 Repository: [https://github.com/pbi-agent/pbi-agent](https://github.com/pbi-agent/pbi-agent)
 
-Full documentation lives at [pbi-agent.github.io/pbi-agent](https://pbi-agent.github.io/pbi-agent/).
+Website: [pbi-agent.com](https://pbi-agent.com/)
+
+Full documentation lives at [doc.pbi-agent.com](https://doc.pbi-agent.com/).
 
 ## Three pillars
 
@@ -58,11 +60,11 @@ Running `pbi-agent` with no command launches the browser UI on `http://localhost
 
 ## Docs
 
-- [Installation](https://pbi-agent.github.io/pbi-agent/installation)
-- [Provider Setup](https://pbi-agent.github.io/pbi-agent/providers)
-- [CLI Reference](https://pbi-agent.github.io/pbi-agent/cli)
-- [Environment Variables](https://pbi-agent.github.io/pbi-agent/environment)
-- [Customization](https://pbi-agent.github.io/pbi-agent/customization)
+- [Installation](https://doc.pbi-agent.com/installation)
+- [Provider Setup](https://doc.pbi-agent.com/providers)
+- [CLI Reference](https://doc.pbi-agent.com/cli)
+- [Environment Variables](https://doc.pbi-agent.com/environment)
+- [Customization](https://doc.pbi-agent.com/customization)
 
 ## Customization
 
@@ -74,7 +76,7 @@ Running `pbi-agent` with no command launches the browser UI on `http://localhost
 - `.agents/agents/<agent-name>.md` adds project-local sub-agents that can be selected through the `sub_agent` tool.
 - `.agents/mcp.json` declares MCP servers whose tools are exposed to the model at startup.
 
-See the full [Customization guide](https://pbi-agent.github.io/pbi-agent/customization) for examples and behavior details.
+See the full [Customization guide](https://doc.pbi-agent.com/customization) for examples and behavior details.
 
 ## Common Commands
 
