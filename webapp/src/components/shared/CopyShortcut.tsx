@@ -70,6 +70,9 @@ export function CopyShortcut({
             data-copy-status={status}
             onClick={(event) => {
               event.stopPropagation();
+              // Restoring pointer focus on tab return reopens the tooltip.
+              // Keyboard and assistive clicks have zero detail and keep focus.
+              if (event.detail > 0) event.currentTarget.blur();
               void copyText();
             }}
           >

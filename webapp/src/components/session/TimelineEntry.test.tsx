@@ -371,7 +371,15 @@ it("copies assistant turn markdown source from the hover action row", async () =
   await user.click(screen.getByRole("button", { name: "Copy turn" }));
 
   expect(writeText).toHaveBeenCalledWith("**Answer** with markdown");
-  expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  const copy = await screen.findByRole("button", { name: "Copied" });
+  // Returning to the tab would restore focus and reopen the tooltip.
+  expect(copy).not.toHaveFocus();
+
+  act(() => copy.focus());
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Copied");
+  await user.keyboard("{Enter}");
+  expect(writeText).toHaveBeenCalledTimes(2);
+  expect(copy).toHaveFocus();
 });
 
 it("copies code block snippets without copying the full turn", async () => {
