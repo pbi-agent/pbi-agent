@@ -11,7 +11,7 @@ profile is set yet, the new profile automatically becomes the default. Use
 
 ## Usage
 ```text
-pbi-agent config model-profiles create --name NAME [--id ID] --provider-id PROVIDER_ID [--model MODEL] [--sub-agent-model SUB_AGENT_MODEL] [--reasoning-effort REASONING_EFFORT] [--reasoning-summary {auto,concise,detailed,none}] [--reasoning-mode {standard,pro}] [--max-tokens MAX_TOKENS] [--service-tier {auto,default,flex,priority}] [--allowed-tools ALLOWED_TOOLS] [--max-tool-workers MAX_TOOL_WORKERS] [--max-retries MAX_RETRIES] [--compact-threshold COMPACT_THRESHOLD] [--compact-tail-turns COMPACT_TAIL_TURNS] [--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS] [--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS]
+pbi-agent config model-profiles create --name NAME [--id ID] --provider-id PROVIDER_ID [--model MODEL] [--sub-agent-model SUB_AGENT_MODEL] [--reasoning-effort REASONING_EFFORT] [--reasoning-summary {auto,concise,detailed,none,summarized,omitted}] [--reasoning-mode {standard,pro}] [--max-tokens MAX_TOKENS] [--service-tier {auto,default,flex,priority}] [--allowed-tools ALLOWED_TOOLS] [--max-tool-workers MAX_TOOL_WORKERS] [--max-retries MAX_RETRIES] [--compact-threshold COMPACT_THRESHOLD] [--compact-tail-turns COMPACT_TAIL_TURNS] [--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS] [--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS]
 ```
 
 ## Options and arguments
@@ -21,7 +21,7 @@ Unset optional fields are stored empty, and the provider or runtime default appl
 - `--provider-id PROVIDER_ID` (required): saved provider ID; must exist and be an LLM provider kind.
 - `--model MODEL`: main model; unset means the provider default.
 - `--sub-agent-model SUB_AGENT_MODEL`: model for the `sub_agent` tool; unset uses the profile's main model.
-- `--reasoning-summary {auto,concise,detailed,none}` controls summary detail for OpenAI, ChatGPT and Azure Responses. The default is `auto`. Use `none` to disable summaries.
+- `--reasoning-summary {auto,concise,detailed,none,summarized,omitted}` controls reasoning summaries. Anthropic adaptive thinking accepts `auto` (model default), `summarized` or `omitted`. OpenAI, ChatGPT and Azure Responses accept `auto`, `concise`, `detailed` or `none`. The default is `auto`.
 - `--reasoning-effort REASONING_EFFORT`: free-form, passed to the provider (for example `low`, `medium`, `high`, `xhigh`).
 - `--reasoning-mode {standard,pro}`: OpenAI Responses reasoning mode; provider kind must be `openai` and the model (and sub-agent model) must support it.
 - `--max-tokens MAX_TOKENS`: output token cap, >= 1 (runtime default 16384).

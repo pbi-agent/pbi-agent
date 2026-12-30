@@ -69,7 +69,7 @@ If no profile is selected, pbi-agent falls back to CLI flags, environment variab
 | Model | Main model for normal turns. Empty means provider default. |
 | Sub-agent model | Model used by the `sub_agent` tool. Empty falls back to the profile's main model/default behavior. Set it with the CLI; the web form keeps a saved value unless you change the provider. |
 | Reasoning effort | Optional provider-level reasoning setting: `low`, `medium`, `high`, or `xhigh`. |
-| Reasoning summary | OpenAI, ChatGPT and Azure OpenAI Responses support `auto`, `concise`, `detailed` and `none`. Auto lets the model choose the detail level. None disables summaries. This setting leaves reasoning effort unchanged. |
+| Reasoning summary | OpenAI, ChatGPT and Azure OpenAI Responses support `auto`, `concise`, `detailed` and `none`. Auto lets the model choose the detail level. None disables summaries. Anthropic adaptive thinking supports `auto`, `summarized` and `omitted`. This setting leaves reasoning effort unchanged. |
 | Max tokens | Provider output-token cap. Empty means the project default. |
 | Service tier | OpenAI-only service tier such as `auto`, `default`, `flex`, or `priority`. |
 | Tool visibility | Select built-in tools by exact name. |
@@ -80,6 +80,8 @@ If no profile is selected, pbi-agent falls back to CLI flags, environment variab
 ## Reasoning summaries
 
 In **Advanced → Reasoning summary**, choosing **Auto** clears the saved preference.
+For [Anthropic adaptive thinking](https://platform.claude.com/docs/en/build-with-claude/thinking), **Auto** leaves `thinking.display` unset. Most recent Claude models hide summaries by default. Choose **Summarized** to request a summary when Claude thinks, or **Omitted** to hide it without disabling thinking or reducing token charges.
+
 For a single run, use `--reasoning-summary` before `run` or set `PBI_AGENT_REASONING_SUMMARY`.
 
 ```bash

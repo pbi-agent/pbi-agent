@@ -31,14 +31,22 @@ def supports_reasoning_summary(provider: str, responses_url: str | None) -> bool
 
         return azure_endpoint_kind(responses_url) == AzureEndpointKind.OPENAI_RESPONSES
     # Profile loading may only know the provider kind until runtime resolution.
-    return provider in {"openai", "chatgpt", "azure"}
+    return provider in {"openai", "chatgpt", "azure", "anthropic"}
+
+
+def reasoning_summary_choices(provider: str | None) -> tuple[str, ...]:
+    from pbi_agent import config as cfg
+
+    if provider is None:
+        return cfg.REASONING_SUMMARIES
+    if provider == "anthropic":
+        return cfg.ANTHROPIC_REASONING_SUMMARIES
+    return cfg.OPENAI_REASONING_SUMMARIES
 
 
 def _validate_reasoning_summary(
     value: str | None, provider: str | None, responses_url: str | None
 ) -> str | None:
-    from pbi_agent.config import OPENAI_REASONING_SUMMARIES
-
     if value is None or not value.strip():
         return None
     if provider is not None and not supports_reasoning_summary(provider, responses_url):
@@ -47,12 +55,11 @@ def _validate_reasoning_summary(
                 "Reasoning summary requires an Azure OpenAI Responses endpoint."
             )
         raise ConfigError(
-            "Reasoning summary requires OpenAI, ChatGPT or Azure Responses."
+            "Reasoning summary requires OpenAI, ChatGPT, Azure Responses or Anthropic."
         )
-    if value.strip() not in OPENAI_REASONING_SUMMARIES:
-        raise ConfigError(
-            f"Reasoning summary must be one of {', '.join(OPENAI_REASONING_SUMMARIES)}."
-        )
+    choices = reasoning_summary_choices(provider)
+    if value.strip() not in choices:
+        raise ConfigError(f"Reasoning summary must be one of {', '.join(choices)}.")
     return value.strip()
 
 

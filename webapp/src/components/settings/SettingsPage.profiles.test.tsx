@@ -505,6 +505,31 @@ describe("SettingsPage", () => {
     );
   });
 
+  it("saves Anthropic thinking display choices", async () => {
+    const user = userEvent.setup();
+    const base = makeConfigBootstrap();
+    vi.mocked(fetchConfigBootstrap).mockResolvedValue({
+      ...base,
+      providers: [{ ...base.providers[0], kind: "anthropic" }],
+      model_profiles: [{ ...base.model_profiles[0], model: "claude-opus-5", reasoning_summary: "omitted" }],
+    });
+    renderWithProviders(<SettingsPage />);
+    await openSettingsTab(user, "Model profiles");
+    await user.click(await screen.findByRole("button", { name: /^Edit / }));
+    await user.click(screen.getByRole("button", { name: "Advanced" }));
+    const summary = screen.getByRole("combobox", { name: "Reasoning summary" });
+    expect(summary).toHaveTextContent("Omitted");
+    await selectRadixOption(user, summary, "Summarized");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(updateModelProfile).toHaveBeenCalledWith(
+        base.model_profiles[0].id,
+        expect.objectContaining({ reasoning_summary: "summarized" }),
+        "rev-1",
+      ),
+    );
+  });
+
   it("clears the saved summary when switching back to Auto", async () => {
     const user = userEvent.setup();
     const base = makeConfigBootstrap();

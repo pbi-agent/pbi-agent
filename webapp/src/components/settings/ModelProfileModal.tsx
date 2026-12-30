@@ -41,9 +41,57 @@ import { Switch } from "../ui/switch";
 import { CORE_TOOLS, TOOL_VISIBILITY_OPTIONS, type ToolName } from "./builtinTools";
 
 function supportsReasoningSummary(provider?: ProviderView) {
-  return provider?.kind === "openai" || provider?.kind === "chatgpt" ||
+  return provider?.kind === "anthropic" || provider?.kind === "openai" || provider?.kind === "chatgpt" ||
     (provider?.kind === "azure" &&
       /\/openai\/v1\/responses\/*(?:[?#]|$)/i.test(provider.responses_url ?? ""));
+}
+
+function ReasoningSummaryField({ provider, value, onChange }: {
+  provider?: ProviderView;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t: msg } = useTranslation("ui");
+  if (!supportsReasoningSummary(provider)) return null;
+  const anthropic = provider?.kind === "anthropic";
+  return (
+    <Field>
+      <div className="flex items-center gap-1">
+        <FieldLabel>{msg("settings.reasoningSummary")}</FieldLabel>
+        <FieldHint label={msg("settings.reasoningSummary")}>
+          {anthropic
+            ? msg("settings.anthropicSummaryHint")
+            : msg("settings.reasoningSummaryHint")}
+        </FieldHint>
+      </div>
+      <Select
+        value={value}
+        onValueChange={onChange}
+      >
+        <SelectTrigger
+          aria-label={msg("settings.reasoningSummary")}
+          data-settings-select
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="auto">{msg("settings.summaryAuto")}</SelectItem>
+          {anthropic ? (
+            <>
+              <SelectItem value="summarized">{msg("settings.summarySummarized")}</SelectItem>
+              <SelectItem value="omitted">{msg("settings.summaryOmitted")}</SelectItem>
+            </>
+          ) : (
+            <>
+              <SelectItem value="concise">{msg("settings.summaryConcise")}</SelectItem>
+              <SelectItem value="detailed">{msg("settings.summaryDetailed")}</SelectItem>
+              <SelectItem value="none">{msg("settings.summaryNone")}</SelectItem>
+            </>
+          )}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
 }
 
 interface FormState {
@@ -507,7 +555,10 @@ export function ModelProfileModal({
     if (newProvider?.kind !== "openai") {
       updates.reasoning_mode = "";
     }
-    if (!supportsReasoningSummary(newProvider)) {
+    if (
+      !supportsReasoningSummary(newProvider) ||
+      (newProvider?.kind === "anthropic") !== (selectedProvider?.kind === "anthropic")
+    ) {
       updates.reasoning_summary = "auto";
     }
     set(updates);
@@ -676,33 +727,11 @@ export function ModelProfileModal({
                       />
                     </Field>
 
-                    {supportsReasoningSummary(selectedProvider) && (
-                      <Field>
-                        <div className="flex items-center gap-1">
-                          <FieldLabel>{msg("settings.reasoningSummary")}</FieldLabel>
-                          <FieldHint label={msg("settings.reasoningSummary")}>
-                            {msg("settings.reasoningSummaryHint")}
-                          </FieldHint>
-                        </div>
-                        <Select
-                          value={form.reasoning_summary}
-                          onValueChange={(reasoning_summary) => set({ reasoning_summary })}
-                        >
-                          <SelectTrigger
-                            aria-label={msg("settings.reasoningSummary")}
-                            data-settings-select
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="auto">{msg("settings.summaryAuto")}</SelectItem>
-                            <SelectItem value="concise">{msg("settings.summaryConcise")}</SelectItem>
-                            <SelectItem value="detailed">{msg("settings.summaryDetailed")}</SelectItem>
-                            <SelectItem value="none">{msg("settings.summaryNone")}</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                    )}
+                    <ReasoningSummaryField
+                      provider={selectedProvider}
+                      value={form.reasoning_summary}
+                      onChange={(reasoning_summary) => set({ reasoning_summary })}
+                    />
 
                     {reasoningModeAvailable && (
                       <Field>

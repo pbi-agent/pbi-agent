@@ -7,8 +7,8 @@ from pathlib import Path
 
 from pbi_agent import __version__
 from pbi_agent.config import (
-    OPENAI_REASONING_SUMMARIES,
     OPENAI_SERVICE_TIERS,
+    REASONING_SUMMARIES,
     RUNTIME_PROVIDER_KINDS,
 )
 from pbi_agent.web.defaults import DEFAULT_WEB_PORT
@@ -238,8 +238,8 @@ def _add_model_options(parser: argparse.ArgumentParser) -> None:
     )
     model_group.add_argument(
         "--reasoning-summary",
-        choices=OPENAI_REASONING_SUMMARIES,
-        help="Reasoning summary for OpenAI, ChatGPT and Azure Responses (default: auto).",
+        choices=REASONING_SUMMARIES,
+        help="Reasoning summary: auto (default), summarized/omitted for Anthropic, or concise/detailed/none for OpenAI, ChatGPT and Azure Responses.",
     )
     model_group.add_argument(
         "--service-tier",

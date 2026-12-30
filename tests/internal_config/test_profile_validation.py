@@ -187,6 +187,8 @@ def test_delete_provider_is_blocked_while_profile_still_references_it(
     ("kind", "summary", "url"),
     [
         ("openai", "invalid", None),
+        ("openai", "summarized", None),
+        ("anthropic", "detailed", None),
         ("google", "auto", None),
         ("azure", "detailed", "https://example.com/openai/v1/chat/completions"),
     ],

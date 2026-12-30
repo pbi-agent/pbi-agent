@@ -215,3 +215,28 @@ def test_azure_override_ignores_only_inherited_summary(
     monkeypatch.setenv("PBI_AGENT_REASONING_SUMMARY", "auto")
     with pytest.raises(ConfigError, match="Azure OpenAI Responses"):
         resolve_settings(_args(*flags, "run", "-p", "hi")).validate()
+
+
+def test_anthropic_summary_precedence(monkeypatch) -> None:
+    monkeypatch.setattr(config_module, "load_dotenv", lambda: None)
+    _clear_runtime_env(monkeypatch)
+    create_provider_config(
+        ProviderConfig(id="claude", name="Claude", kind="anthropic", api_key="test")
+    )
+    create_model_profile_config(
+        ModelProfileConfig(
+            id="demo", name="Demo", provider_id="claude", reasoning_summary="summarized"
+        )
+    )
+
+    def summary(*flags: str) -> str | None:
+        settings = resolve_settings(
+            _args("--profile-id", "demo", *flags, "run", "-p", "hi")
+        )
+        settings.validate()
+        return settings.reasoning_summary
+
+    assert summary() == "summarized"
+    monkeypatch.setenv("PBI_AGENT_REASONING_SUMMARY", "omitted")
+    assert summary() == "omitted"
+    assert summary("--reasoning-summary", "auto") == "auto"

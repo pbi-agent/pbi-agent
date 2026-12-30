@@ -13,6 +13,7 @@ from pbi_agent._config_models import (
     ResolvedRuntime,
     Settings,
     _ResolvedSecret,
+    reasoning_summary_choices,
     supports_reasoning_summary,
 )
 
@@ -365,6 +366,8 @@ def resolve_runtime(args: argparse.Namespace) -> ResolvedRuntime:
             selected_profile.reasoning_summary
             if selected_profile
             and supports_reasoning_summary(provider_kind, connection.responses_url)
+            and selected_profile.reasoning_summary
+            in reasoning_summary_choices(provider_kind)
             else None
         ),
         compact_threshold=compact_threshold,

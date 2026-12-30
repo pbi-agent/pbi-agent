@@ -183,6 +183,10 @@ DEFAULT_GOOGLE_GCP_SUB_AGENT_MODEL = "gemini-2.5-flash"
 DEFAULT_ANTHROPIC_SUB_AGENT_MODEL = "claude-sonnet-4-6"
 OPENAI_SERVICE_TIERS = ("auto", "default", "flex", "priority")
 OPENAI_REASONING_SUMMARIES = ("auto", "concise", "detailed", "none")
+ANTHROPIC_REASONING_SUMMARIES = ("auto", "summarized", "omitted")
+REASONING_SUMMARIES = tuple(
+    dict.fromkeys(OPENAI_REASONING_SUMMARIES + ANTHROPIC_REASONING_SUMMARIES)
+)
 OPENAI_REASONING_MODES = ("standard", "pro")
 PROVIDER_API_KEY_ENVS = {
     "openai": "OPENAI_API_KEY",
