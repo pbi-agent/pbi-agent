@@ -12,6 +12,7 @@ from pbi_agent._config_models import (
     ProviderConfig,
     UserProfileConfig,
     WebConfig,
+    supports_reasoning_summary,
 )
 
 
@@ -50,6 +51,16 @@ def create_provider_config(
     return provider, revision
 
 
+def _clear_unsupported_auto_summary(
+    profile: ModelProfileConfig, provider: ProviderConfig
+) -> None:
+    # Earlier web forms stored the default even when the user made no choice.
+    if profile.reasoning_summary == "auto" and not supports_reasoning_summary(
+        provider.kind, provider.responses_url
+    ):
+        profile.reasoning_summary = None
+
+
 def replace_provider_config(
     provider_id: str,
     updated: ProviderConfig,
@@ -65,7 +76,10 @@ def replace_provider_config(
     updated.validate()
     for profile in config.model_profiles:
         if profile.provider_id == updated.id:
-            profile.validate(provider_kind=updated.kind)
+            _clear_unsupported_auto_summary(profile, updated)
+            profile.validate(
+                provider_kind=updated.kind, responses_url=updated.responses_url
+            )
     config.providers = [
         updated if existing.id == updated.id else existing
         for existing in config.providers
@@ -169,9 +183,8 @@ def create_model_profile_config(
 
     config = cfg.load_internal_config()
     providers = cfg._provider_map(config)
-    profile.validate(
-        provider_kind=cfg._require_provider(providers, profile.provider_id).kind
-    )
+    provider = cfg._require_provider(providers, profile.provider_id)
+    profile.validate(provider_kind=provider.kind, responses_url=provider.responses_url)
     profiles = cfg._profile_map(config)
     if profile.id in profiles:
         raise cfg.ConfigError(f"Profile '{profile.id}' already exists.")
@@ -196,11 +209,17 @@ def replace_model_profile_config(
     from pbi_agent import config as cfg
 
     config = cfg.load_internal_config()
-    if cfg._profile_map(config).get(cfg.slugify(profile_id)) is None:
+    previous = cfg._profile_map(config).get(cfg.slugify(profile_id))
+    if previous is None:
         raise cfg.ConfigError(f"Unknown profile ID '{profile_id}'.")
     providers = cfg._provider_map(config)
     provider = cfg._require_provider(providers, updated.provider_id)
-    updated.validate(provider_kind=provider.kind)
+    if (
+        previous.provider_id != updated.provider_id
+        and previous.reasoning_summary == "auto"
+    ):
+        _clear_unsupported_auto_summary(updated, provider)
+    updated.validate(provider_kind=provider.kind, responses_url=provider.responses_url)
     config.model_profiles = [
         updated if existing.id == updated.id else existing
         for existing in config.model_profiles
@@ -221,6 +240,7 @@ def update_model_profile_config(
     sub_agent_model: str | None = None,
     reasoning_effort: str | None = None,
     reasoning_mode: str | None = None,
+    reasoning_summary: str | None = None,
     clear_reasoning_mode: bool = False,
     max_tokens: int | None = None,
     service_tier: str | None = None,
@@ -258,6 +278,9 @@ def update_model_profile_config(
             if reasoning_effort is not None
             else profile.reasoning_effort
         ),
+        reasoning_summary=reasoning_summary
+        if reasoning_summary is not None
+        else profile.reasoning_summary,
         reasoning_mode=(
             None
             if clear_reasoning_mode

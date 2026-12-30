@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pbi_agent import __version__
 from pbi_agent.config import (
+    OPENAI_REASONING_SUMMARIES,
     OPENAI_SERVICE_TIERS,
     RUNTIME_PROVIDER_KINDS,
 )
@@ -234,6 +235,11 @@ def _add_model_options(parser: argparse.ArgumentParser) -> None:
             "Reasoning effort (common values: low, medium, high, xhigh; "
             "provider-specific values are accepted)."
         ),
+    )
+    model_group.add_argument(
+        "--reasoning-summary",
+        choices=OPENAI_REASONING_SUMMARIES,
+        help="Reasoning summary for OpenAI, ChatGPT and Azure Responses (default: auto).",
     )
     model_group.add_argument(
         "--service-tier",
@@ -633,6 +639,7 @@ def _web_runtime_flags_in_args(raw_argv: list[str]) -> list[str]:  # pyright: ig
         "--sub-agent-model",
         "--max-tokens",
         "--reasoning-effort",
+        "--reasoning-summary",
         "--service-tier",
         "--allowed-tools",
         "--max-tool-workers",

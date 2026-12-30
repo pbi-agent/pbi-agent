@@ -685,6 +685,7 @@ export type ModelProfileView = {
   sub_agent_model: string | null;
   reasoning_effort: string | null;
   reasoning_mode: string | null;
+  reasoning_summary: string | null;
   max_tokens: number | null;
   service_tier: string | null;
   allowed_tools: string[] | null;

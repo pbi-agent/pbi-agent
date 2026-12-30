@@ -331,6 +331,7 @@ def create_model_profile(
             sub_agent_model=request.sub_agent_model,
             reasoning_effort=request.reasoning_effort,
             reasoning_mode=request.reasoning_mode,
+            reasoning_summary=request.reasoning_summary,
             max_tokens=request.max_tokens,
             service_tier=request.service_tier,
             allowed_tools=(
@@ -372,6 +373,7 @@ def update_model_profile(
             sub_agent_model=request.sub_agent_model,
             reasoning_effort=request.reasoning_effort,
             reasoning_mode=request.reasoning_mode,
+            reasoning_summary=request.reasoning_summary,
             max_tokens=request.max_tokens,
             service_tier=request.service_tier,
             allowed_tools=(

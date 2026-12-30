@@ -181,3 +181,21 @@ def test_delete_provider_is_blocked_while_profile_still_references_it(
 
     with pytest.raises(ConfigError, match="still references it"):
         delete_provider_config("openai-main")
+
+
+@pytest.mark.parametrize(
+    ("kind", "summary", "url"),
+    [
+        ("openai", "invalid", None),
+        ("google", "auto", None),
+        ("azure", "detailed", "https://example.com/openai/v1/chat/completions"),
+    ],
+)
+def test_rejects_invalid_reasoning_summary(
+    kind: str, summary: str, url: str | None
+) -> None:
+    profile = ModelProfileConfig(
+        id="demo", name="Demo", provider_id="demo", reasoning_summary=summary
+    )
+    with pytest.raises(ConfigError, match="Reasoning summary"):
+        profile.validate(provider_kind=kind, responses_url=url)

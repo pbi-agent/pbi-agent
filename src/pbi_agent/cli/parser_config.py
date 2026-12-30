@@ -15,6 +15,7 @@ from pbi_agent.auth.models import (
 )
 from pbi_agent.config import (
     OPENAI_REASONING_MODES,
+    OPENAI_REASONING_SUMMARIES,
     OPENAI_SERVICE_TIERS,
     PROVIDER_KINDS,
     USER_PROFILE_ABOUT_MAX_LENGTH,
@@ -614,6 +615,20 @@ def _add_profile_options(
         default=None,
         help="Requested reasoning effort; provider-specific values are accepted.",
     )
+    summary_group = target.add_mutually_exclusive_group()
+    summary_group.add_argument(
+        "--reasoning-summary",
+        choices=OPENAI_REASONING_SUMMARIES,
+        help="Reasoning summary for OpenAI, ChatGPT and Azure Responses (default: auto).",
+    )
+    if allow_reasoning_mode_clear:
+        summary_group.add_argument(
+            "--clear-reasoning-summary",
+            dest="reasoning_summary",
+            action="store_const",
+            const="",
+            help="Clear the saved summary preference.",
+        )
     reasoning_mode_group = target.add_mutually_exclusive_group()
     reasoning_mode_group.add_argument(
         "--reasoning-mode",

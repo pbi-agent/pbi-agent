@@ -216,6 +216,7 @@ def profile_from_payload(
         sub_agent_model=cfg._optional_string(payload.get("sub_agent_model")),
         reasoning_effort=cfg._optional_string(payload.get("reasoning_effort")),
         reasoning_mode=cfg._optional_string(payload.get("reasoning_mode")),
+        reasoning_summary=cfg._optional_string(payload.get("reasoning_summary")),
         max_tokens=cfg._optional_int(payload.get("max_tokens")),
         service_tier=cfg._optional_string(payload.get("service_tier")),
         allowed_tools=cfg._optional_string_tuple(payload.get("allowed_tools")),

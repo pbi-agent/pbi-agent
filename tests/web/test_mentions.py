@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import subprocess
+import time
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -9,6 +11,27 @@ from pbi_agent.config import Settings
 from pbi_agent.web.serve import create_app
 
 from .helpers import _settings, _write_agent, _write_command, _write_default_commands
+
+
+def _search_when_ready(
+    client: TestClient, path: str, params: dict[str, Any], *, after_revision: int = 0
+) -> dict[str, Any]:
+    """Search until the background file scan has published a newer index."""
+    deadline = time.monotonic() + 10
+    while True:
+        response = client.get(path, params=params)
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["scan_status"] != "failed", payload["error"]
+        if (
+            payload["scan_status"] == "ready"
+            and payload["index_revision"] > after_revision
+        ):
+            return payload
+        assert time.monotonic() < deadline, f"file scan did not finish: {payload}"
+        # Refresh only once, or each poll would queue another scan.
+        params = {key: value for key, value in params.items() if key != "refresh"}
+        time.sleep(0.01)
 
 
 def test_file_search_endpoint_returns_workspace_matches(tmp_path, monkeypatch) -> None:
@@ -29,19 +52,14 @@ def test_file_search_endpoint_returns_workspace_matches(tmp_path, monkeypatch) -
     app = create_app(_settings())
 
     with TestClient(app) as client:
-        response = client.get("/api/files/search", params={"q": "ma", "limit": 10})
-        for _ in range(20):
-            payload = response.json()
-            if payload["scan_status"] == "ready":
-                break
-            response = client.get("/api/files/search", params={"q": "ma", "limit": 10})
+        payload = _search_when_ready(
+            client, "/api/files/search", {"q": "ma", "limit": 10}
+        )
         exact_response = client.get(
             "/api/files/search",
             params={"q": "main.py", "exact": True},
         )
 
-    assert response.status_code == 200
-    payload = response.json()
     assert payload["items"] == [
         {"path": "main.py", "kind": "file"},
         {"path": "docs/maintainer.md", "kind": "file"},
@@ -65,35 +83,20 @@ def test_file_search_refresh_discovers_new_workspace_file(
     app = create_app(_settings())
 
     with TestClient(app) as client:
-        response = client.get("/api/files/search", params={"q": "main"})
-        for _ in range(20):
-            initial = response.json()
-            if initial["scan_status"] == "ready":
-                break
-            response = client.get("/api/files/search", params={"q": "main"})
+        initial = _search_when_ready(client, "/api/files/search", {"q": "main"})
 
         initial_revision = initial["index_revision"]
         (tmp_path / "new_module.py").write_text(
             "print('new')\n",
             encoding="utf-8",
         )
-        response = client.get(
+        refreshed = _search_when_ready(
+            client,
             "/api/files/search",
-            params={"q": "new_module", "refresh": True},
+            {"q": "new_module", "refresh": True},
+            after_revision=initial_revision,
         )
-        for _ in range(20):
-            refreshed = response.json()
-            if (
-                refreshed["scan_status"] == "ready"
-                and refreshed["index_revision"] > initial_revision
-            ):
-                break
-            response = client.get(
-                "/api/files/search",
-                params={"q": "new_module"},
-            )
 
-    assert response.status_code == 200
     assert refreshed["items"] == [{"path": "new_module.py", "kind": "file"}]
     assert refreshed["index_revision"] > initial_revision
 
@@ -113,20 +116,10 @@ def test_mixed_mention_search_returns_globally_ranked_files_and_agents(
     app = create_app(_settings())
 
     with TestClient(app) as client:
-        response = client.get(
-            "/api/mentions/search",
-            params={"q": "target.py", "refresh": True},
+        payload = _search_when_ready(
+            client, "/api/mentions/search", {"q": "target.py", "refresh": True}
         )
-        for _ in range(20):
-            payload = response.json()
-            if payload["scan_status"] == "ready":
-                break
-            response = client.get(
-                "/api/mentions/search",
-                params={"q": "target.py"},
-            )
 
-    assert response.status_code == 200
     assert payload["items"][0] == {"path": "target.py", "kind": "file"}
     assert payload["items"][1] == {
         "kind": "agent",

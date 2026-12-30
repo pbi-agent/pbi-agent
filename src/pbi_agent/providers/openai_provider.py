@@ -254,25 +254,28 @@ class OpenAIProvider(Provider):
         turn_usage.add(result.usage)
         display.session_usage(session_usage)
 
-        reasoning_display_items = result.provider_data.get("reasoning_display_items")
-        if isinstance(reasoning_display_items, list) and reasoning_display_items:
-            for item in reasoning_display_items:
-                if not isinstance(item, dict):
-                    continue
-                text = item.get("text")
-                title = item.get("title")
-                display.render_thinking(
-                    text if isinstance(text, str) else None,
-                    title=title if isinstance(title, str) else None,
-                )
-        elif result.reasoning_summary or result.reasoning_content:
-            display.render_thinking(
-                _reasoning_body_text(
-                    result.reasoning_content,
-                    result.reasoning_summary,
-                ),
-                title=result.reasoning_summary or None,
+        if self._settings.reasoning_summary != "none":
+            reasoning_display_items = result.provider_data.get(
+                "reasoning_display_items"
             )
+            if isinstance(reasoning_display_items, list) and reasoning_display_items:
+                for item in reasoning_display_items:
+                    if not isinstance(item, dict):
+                        continue
+                    text = item.get("text")
+                    title = item.get("title")
+                    display.render_thinking(
+                        text if isinstance(text, str) else None,
+                        title=title if isinstance(title, str) else None,
+                    )
+            elif result.reasoning_summary or result.reasoning_content:
+                display.render_thinking(
+                    _reasoning_body_text(
+                        result.reasoning_content,
+                        result.reasoning_summary,
+                    ),
+                    title=result.reasoning_summary or None,
+                )
 
         display_items = result.provider_data.get("display_items")
         if isinstance(display_items, list):
@@ -426,8 +429,8 @@ class OpenAIProvider(Provider):
                 "effort": self._settings.reasoning_effort,
             },
         }
-        if not self._chatgpt_backend.enabled:
-            body["reasoning"]["summary"] = "auto"
+        if self._settings.reasoning_summary != "none":
+            body["reasoning"]["summary"] = self._settings.reasoning_summary or "auto"
         if self._settings.provider == "openai" and self._settings.reasoning_mode:
             body["reasoning"]["mode"] = self._settings.reasoning_mode
         if request_options.verbosity is not None:

@@ -40,12 +40,19 @@ import {
 import { Switch } from "../ui/switch";
 import { CORE_TOOLS, TOOL_VISIBILITY_OPTIONS, type ToolName } from "./builtinTools";
 
+function supportsReasoningSummary(provider?: ProviderView) {
+  return provider?.kind === "openai" || provider?.kind === "chatgpt" ||
+    (provider?.kind === "azure" &&
+      /\/openai\/v1\/responses\/*(?:[?#]|$)/i.test(provider.responses_url ?? ""));
+}
+
 interface FormState {
   name: string;
   provider_id: string;
   model: string;
   reasoning_effort: string;
   reasoning_mode: string;
+  reasoning_summary: string;
   max_tokens: string;
   service_tier: string;
   allowed_tools: ToolName[];
@@ -65,6 +72,7 @@ function initForm(
       model: profile.model ?? "",
       reasoning_effort: profile.reasoning_effort ?? "",
       reasoning_mode: profile.reasoning_mode ?? "",
+      reasoning_summary: profile.reasoning_summary ?? "auto",
       max_tokens: profile.max_tokens?.toString() ?? "",
       service_tier: profile.service_tier ?? "",
       allowed_tools: normalizeToolNames(profile.allowed_tools),
@@ -79,6 +87,7 @@ function initForm(
     model: "",
     reasoning_effort: "",
     reasoning_mode: "",
+    reasoning_summary: "auto",
     max_tokens: "",
     service_tier: "",
     allowed_tools: [...CORE_TOOLS],
@@ -95,6 +104,7 @@ export type ProfilePayload = {
   sub_agent_model?: string | null;
   reasoning_effort?: string | null;
   reasoning_mode?: string | null;
+  reasoning_summary?: string | null;
   max_tokens?: number | null;
   service_tier?: string | null;
   allowed_tools?: ToolName[] | null;
@@ -497,6 +507,9 @@ export function ModelProfileModal({
     if (newProvider?.kind !== "openai") {
       updates.reasoning_mode = "";
     }
+    if (!supportsReasoningSummary(newProvider)) {
+      updates.reasoning_summary = "auto";
+    }
     set(updates);
   }
 
@@ -511,6 +524,10 @@ export function ModelProfileModal({
       model: form.model.trim() || null,
       sub_agent_model: subAgentModel || null,
       reasoning_effort: form.reasoning_effort.trim() || null,
+      reasoning_summary:
+        form.reasoning_summary !== "auto" && supportsReasoningSummary(selectedProvider)
+          ? form.reasoning_summary
+          : null,
       reasoning_mode:
         reasoningModeAvailable || reasoningModeTargetUnchanged
         ? form.reasoning_mode || null
@@ -658,6 +675,34 @@ export function ModelProfileModal({
                         placeholder={msg("settings.providerDefault")}
                       />
                     </Field>
+
+                    {supportsReasoningSummary(selectedProvider) && (
+                      <Field>
+                        <div className="flex items-center gap-1">
+                          <FieldLabel>{msg("settings.reasoningSummary")}</FieldLabel>
+                          <FieldHint label={msg("settings.reasoningSummary")}>
+                            {msg("settings.reasoningSummaryHint")}
+                          </FieldHint>
+                        </div>
+                        <Select
+                          value={form.reasoning_summary}
+                          onValueChange={(reasoning_summary) => set({ reasoning_summary })}
+                        >
+                          <SelectTrigger
+                            aria-label={msg("settings.reasoningSummary")}
+                            data-settings-select
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="auto">{msg("settings.summaryAuto")}</SelectItem>
+                            <SelectItem value="concise">{msg("settings.summaryConcise")}</SelectItem>
+                            <SelectItem value="detailed">{msg("settings.summaryDetailed")}</SelectItem>
+                            <SelectItem value="none">{msg("settings.summaryNone")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
 
                     {reasoningModeAvailable && (
                       <Field>

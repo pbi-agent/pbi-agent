@@ -47,6 +47,7 @@ def test_resolve_web_runtime_uses_selected_web_profile(monkeypatch) -> None:
             model="gpt-5.6-sol",
             reasoning_effort="xhigh",
             reasoning_mode="standard",
+            reasoning_summary="detailed",
             max_tool_workers=6,
             max_retries=5,
             compact_threshold=123456,
@@ -62,6 +63,7 @@ def test_resolve_web_runtime_uses_selected_web_profile(monkeypatch) -> None:
     assert settings.api_key == "saved-openai-key"
     assert settings.model == "gpt-5.6-sol"
     assert settings.reasoning_mode == "standard"
+    assert settings.reasoning_summary == "detailed"
     assert settings.sub_agent_model == "gpt-5.6-sol"
     assert settings.max_tool_workers == 6
     assert settings.max_retries == 5

@@ -12,7 +12,7 @@ A model profile is a saved runtime preset tied to one saved provider. Providers 
 | Entity | Stores | Examples |
 | --- | --- | --- |
 | Provider | Connection settings | provider kind, API key, ChatGPT or GitHub Copilot account auth, Azure endpoint, generic API URL, Google Cloud project/location |
-| Model Profile | Runtime settings | model, sub-agent model, reasoning effort, max tokens, tool visibility, retries, compaction threshold |
+| Model Profile | Runtime settings | model, sub-agent model, reasoning effort, reasoning summary, max tokens, tool visibility, retries, compaction threshold |
 
 This separation lets you create multiple profiles for the same provider, such as `fast`, `analysis`, `review`, or `azure-prod`.
 
@@ -23,7 +23,7 @@ This separation lets you create multiple profiles for the same provider, such as
 3. In **Model Profiles**, choose **Add Profile**.
 4. Select the provider.
 5. Choose or enter the model.
-6. Optionally choose a reasoning effort, or open **Advanced** for token limits, tool visibility, retries and compaction.
+6. Optionally choose a reasoning effort, or open **Advanced** for reasoning summary, token limits, tool visibility, retries and compaction.
 7. Save the profile.
 8. Select it as **Active default** if you want new sessions and runs to use it automatically.
 
@@ -43,6 +43,7 @@ pbi-agent config model-profiles create \
   --model gpt-5.4 \
   --sub-agent-model gpt-5.4-mini \
   --reasoning-effort xhigh \
+  --reasoning-summary detailed \
   --allowed-tools shell,read_media,web_search \
   --max-tool-workers 4
 
@@ -68,12 +69,25 @@ If no profile is selected, pbi-agent falls back to CLI flags, environment variab
 | Model | Main model for normal turns. Empty means provider default. |
 | Sub-agent model | Model used by the `sub_agent` tool. Empty falls back to the profile's main model/default behavior. Set it with the CLI; the web form keeps a saved value unless you change the provider. |
 | Reasoning effort | Optional provider-level reasoning setting: `low`, `medium`, `high`, or `xhigh`. |
+| Reasoning summary | OpenAI, ChatGPT and Azure OpenAI Responses support `auto`, `concise`, `detailed` and `none`. Auto lets the model choose the detail level. None disables summaries. This setting leaves reasoning effort unchanged. |
 | Max tokens | Provider output-token cap. Empty means the project default. |
 | Service tier | OpenAI-only service tier such as `auto`, `default`, `flex`, or `priority`. |
 | Tool visibility | Select built-in tools by exact name. |
 | Max tool workers | Maximum number of local tool calls that can execute in parallel. |
 | Max retries | Retry count for transient provider failures. |
 | Compact threshold | Context-token threshold for automatic compaction where supported. |
+
+## Reasoning summaries
+
+In **Advanced → Reasoning summary**, choosing **Auto** clears the saved preference.
+For a single run, use `--reasoning-summary` before `run` or set `PBI_AGENT_REASONING_SUMMARY`.
+
+```bash
+pbi-agent --profile-id analysis --reasoning-summary concise run -p "Review the changes"
+pbi-agent config model-profiles update analysis --clear-reasoning-summary
+```
+
+If you temporarily override the Azure endpoint with Chat Completions or Anthropic Messages, the run ignores the saved summary preference. Explicit summary flags and environment overrides require a supported endpoint.
 
 ## Profile tool visibility
 

@@ -58,7 +58,7 @@ def test_openai_build_request_body_uses_chatgpt_backend_contract() -> None:
     assert body["tool_choice"] == "auto"
     assert body["include"] == ["reasoning.encrypted_content"]
     assert body["prompt_cache_key"] == "session-123"
-    assert body["reasoning"] == {"effort": "xhigh"}
+    assert body["reasoning"] == {"effort": "xhigh", "summary": "auto"}
     assert body["input"] == [
         {"role": "developer", "content": "be concise"},
         {"role": "user", "content": "hello"},
@@ -152,7 +152,7 @@ def test_openai_build_request_body_does_not_send_reasoning_mode_to_chatgpt() -> 
         instructions="be concise",
     )
 
-    assert body["reasoning"] == {"effort": "xhigh"}
+    assert body["reasoning"] == {"effort": "xhigh", "summary": "auto"}
 
 
 def test_openai_build_request_body_omits_chatgpt_prompt_cache_key_without_session_id() -> (
@@ -229,3 +229,24 @@ def test_openai_build_request_body_omits_service_tier_when_none() -> None:
     )
 
     assert "service_tier" not in body
+
+
+@pytest.mark.parametrize(
+    "provider,url",
+    [
+        ("openai", DEFAULT_RESPONSES_URL),
+        ("chatgpt", OPENAI_CHATGPT_RESPONSES_URL),
+        ("azure", "https://example.com/openai/v1/responses"),
+    ],
+)
+@pytest.mark.parametrize("summary", [None, "auto", "concise", "detailed", "none"])
+def test_reasoning_summary(provider: str, url: str, summary: str | None) -> None:
+    client = OpenAIProvider(
+        _make_settings(provider=provider, responses_url=url, reasoning_summary=summary)
+    )
+    body = client._build_request_body(input_items=[], instructions="hello")
+    expected = {"effort": "xhigh"}
+    if summary != "none":
+        expected["summary"] = summary or "auto"
+    assert body["reasoning"] == expected
+    assert "reasoning.encrypted_content" in body["include"]

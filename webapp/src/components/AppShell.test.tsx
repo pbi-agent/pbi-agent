@@ -111,6 +111,7 @@ function makeConfigBootstrap(
         sub_agent_model: null,
         reasoning_effort: "medium",
         reasoning_mode: null,
+        reasoning_summary: null,
         max_tokens: null,
         service_tier: null,
         allowed_tools: null,
