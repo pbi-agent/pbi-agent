@@ -82,7 +82,7 @@ export function ReplyHighlights({ editor }: { editor: ComposerEditor }) {
         <div className="-my-1.5 -mr-0.5 -ml-1.5 flex items-center">
           <ReplyCommentEditor
             comment={active.comment}
-            onEdit={(comment) => setReplySnippets((items) => items.map(item => item.id === active.id ? { ...item, comment } : item))}
+            onEdit={(comment) => editor.editReplySnippet(active.id, comment)}
             onFinish={() => setActiveId(undefined)}
           />
           <Button type="button" variant="ghost" size="icon-xs" hoverTone="danger" aria-label={msg("common.delete")} onClick={() => {
