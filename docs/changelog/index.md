@@ -11,6 +11,7 @@ Each release has its own changelog page named with the release version. Release 
 
 ## Releases
 
+- [v0.87.0 - 2026-12-30](./v0.87.0.md)
 - [v0.86.0 - 2026-12-29](./v0.86.0.md)
 - [v0.85.0 - 2026-12-29](./v0.85.0.md)
 - [v0.84.0 - 2026-12-29](./v0.84.0.md)
