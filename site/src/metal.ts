@@ -134,7 +134,10 @@ const INTRO_MS = 2600;
 const POINTER_REST_MS = 4000;
 const STOP_AFTER_MS = 45_000;
 
-function compile(gl: WebGL2RenderingContext): WebGLProgram | null {
+type Uniforms = Record<"uSize" | "uOrigin" | "uUnit" | "uDpr" | "uLamp", WebGLUniformLocation | null>;
+
+/** Loads the shader and one triangle that covers the canvas. */
+function prepare(gl: WebGL2RenderingContext): Uniforms | null {
   const program = gl.createProgram();
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
@@ -147,13 +150,7 @@ function compile(gl: WebGL2RenderingContext): WebGLProgram | null {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
-}
-
-export function lightMark(lid: HTMLElement, canvas: HTMLCanvasElement, mark: SVGElement): void {
-  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power" });
-  const program = gl && compile(gl);
-  if (!gl || !program) return;
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
 
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -161,12 +158,15 @@ export function lightMark(lid: HTMLElement, canvas: HTMLCanvasElement, mark: SVG
   const corner = gl.getAttribLocation(program, "corner");
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-  const uniform = (name: string) => gl.getUniformLocation(program, name);
-  const size = uniform("uSize");
-  const origin = uniform("uOrigin");
-  const unitSize = uniform("uUnit");
-  const dpr = uniform("uDpr");
-  const lampAt = uniform("uLamp");
+  const at = (name: string) => gl.getUniformLocation(program, name);
+  return { uSize: at("uSize"), uOrigin: at("uOrigin"), uUnit: at("uUnit"), uDpr: at("uDpr"), uLamp: at("uLamp") };
+}
+
+export function lightMark(lid: HTMLElement, canvas: HTMLCanvasElement, mark: SVGElement): void {
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power" });
+  if (!gl) return;
+  let uniforms = prepare(gl);
+  if (!uniforms) return;
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const lamp: Point = { ...REST };
@@ -179,24 +179,25 @@ export function lightMark(lid: HTMLElement, canvas: HTMLCanvasElement, mark: SVG
   let box = { left: 0, top: 0, unit: 1 };
 
   const draw = () => {
-    gl.uniform3f(lampAt, lamp.x, lamp.y, LAMP_HEIGHT);
+    if (!uniforms) return;
+    gl.uniform3f(uniforms.uLamp, lamp.x, lamp.y, LAMP_HEIGHT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
   const measure = () => {
     const outer = lid.getBoundingClientRect();
     const inner = mark.getBoundingClientRect();
-    if (!outer.width || !inner.height) return;
+    if (!uniforms || !outer.width || !inner.height) return;
     const scale = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (outer.width * outer.height)));
     canvas.width = Math.round(outer.width * scale);
     canvas.height = Math.round(outer.height * scale);
     const unit = inner.height / MARK_HEIGHT;
     box = { left: inner.left - outer.left + STEM.x * unit, top: inner.top - outer.top + STEM.y * unit, unit };
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.uniform2f(size, canvas.width, canvas.height);
-    gl.uniform2f(origin, box.left * scale, box.top * scale);
-    gl.uniform1f(unitSize, unit * scale);
-    gl.uniform1f(dpr, scale);
+    gl.uniform2f(uniforms.uSize, canvas.width, canvas.height);
+    gl.uniform2f(uniforms.uOrigin, box.left * scale, box.top * scale);
+    gl.uniform1f(uniforms.uUnit, unit * scale);
+    gl.uniform1f(uniforms.uDpr, scale);
     draw();
     lid.classList.add("is-lit");
   };
@@ -260,9 +261,16 @@ export function lightMark(lid: HTMLElement, canvas: HTMLCanvasElement, mark: SVG
     },
     { passive: true },
   );
-  canvas.addEventListener("webglcontextlost", () => {
-    visible = false;
+  // Phones drop the context of a page in the background and may give it back later.
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    uniforms = null;
     lid.classList.remove("is-lit");
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    uniforms = prepare(gl);
+    measure();
+    wake();
   });
 
   measure();

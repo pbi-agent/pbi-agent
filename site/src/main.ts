@@ -29,19 +29,19 @@ const status = document.querySelector<HTMLElement>(".status");
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
   let reset = 0;
   button.hidden = false;
+  const say = (text: string) => {
+    button.textContent = text;
+    if (status) status.textContent = text;
+    clearTimeout(reset);
+    reset = window.setTimeout(() => {
+      button.textContent = "Copy";
+      if (status) status.textContent = "";
+    }, 2000);
+  };
   button.addEventListener("click", () => {
     navigator.clipboard.writeText(button.dataset.copy ?? "").then(
       () => say("Copied"),
-      () => say("Press ⌘C or Ctrl+C"),
+      () => say("Could not copy"),
     );
-    const say = (text: string) => {
-      button.textContent = text;
-      if (status) status.textContent = text;
-      clearTimeout(reset);
-      reset = window.setTimeout(() => {
-        button.textContent = "Copy";
-        if (status) status.textContent = "";
-      }, 2000);
-    };
   });
 }
