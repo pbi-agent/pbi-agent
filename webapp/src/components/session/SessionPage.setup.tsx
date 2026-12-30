@@ -172,6 +172,7 @@ vi.mock("./Composer", async () => {
   return {
     Composer: React.forwardRef(function MockComposer(
       {
+        runSettings,
         supportsImageInputs,
         isSubmitting,
         inputEnabled,
@@ -190,6 +191,7 @@ vi.mock("./Composer", async () => {
         restoredInput,
         inputHistory,
       }: {
+        runSettings?: React.ReactNode;
         supportsImageInputs: boolean;
         isSubmitting: boolean;
         inputEnabled?: boolean;
@@ -216,6 +218,7 @@ vi.mock("./Composer", async () => {
 
       return (
         <div>
+          {runSettings}
           <div>Composer images {String(supportsImageInputs)}</div>
           <div>Composer submitting {String(isSubmitting)}</div>
           <div>Composer input enabled {String(inputEnabled)}</div>

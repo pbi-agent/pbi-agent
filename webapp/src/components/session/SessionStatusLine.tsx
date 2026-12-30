@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { countLabel } from "@/i18n/format";
 import { Kbd } from "../ui/kbd";
-import { Separator } from "../ui/separator";
 import { StatusLine, StatusLineGroup, StatusLineItem } from "../ui/status-line";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { CreatingWorktree, PlacePicker, WorktreeMark } from "./PlacePicker";
@@ -71,29 +70,29 @@ function WorkPlace({ place: work, workspace, panels, focusComposer }: Pick<Sessi
   );
 }
 
-/**
- * The line under the prompt: where the agent works, the panels of that
- * workspace, and how the next turn runs.
- */
 export function SessionStatusLine({
-  route, panels, place, preferences, profile, workspace, display, focusComposer,
-}: SessionStatusLineProps) {
+  panels, place, workspace, focusComposer,
+}: Pick<SessionStatusLineProps, "panels" | "place" | "workspace" | "focusComposer">) {
   const { t: msg } = useTranslation("ui");
-  const { routeSessionId, isSubAgentRoute, sessionState } = route;
   return (
-    <StatusLine ref={fitRow} data-session-status-line="" data-fit-row="" density="compact" className="mt-1.5">
+    // The deck supplies 4px above; the focused input ring occupies 3px below.
+    <StatusLine ref={fitRow} data-session-status-line="" data-fit-row="" density="compact" className="mt-0.5 mb-2.25">
       <StatusLineGroup aria-label={msg("common.workspace")}>
         <WorkspacePicker onDone={focusComposer} />
         <WorkPlace place={place} workspace={workspace} panels={panels} focusComposer={focusComposer} />
       </StatusLineGroup>
-      <StatusLineGroup aria-label={msg("session.runSettings")} className="ml-auto">
-        <Separator orientation="vertical" className="mx-1 h-3.5 data-vertical:self-center" />
-        <RunHistory
-          key={isSubAgentRoute ? "sub-agent" : routeSessionId}
-          sessionId={isSubAgentRoute ? null : routeSessionId ?? null}
-          compactThreshold={sessionState?.runtime?.compact_threshold ?? null}
-          usage={display.displayedUsage}
-        />
+    </StatusLine>
+  );
+}
+
+export function SessionRunSettings({
+  route, preferences, profile, display,
+}: Pick<SessionStatusLineProps, "route" | "preferences" | "profile" | "display">) {
+  const { t: msg } = useTranslation("ui");
+  const { routeSessionId, isSubAgentRoute, sessionState } = route;
+  return (
+    <StatusLine ref={fitRow} data-fit-row="" density="compact" className="flex-1">
+      <StatusLineGroup aria-label={msg("session.runSettings")}>
         <ProfileSelector
           selectedProfileId={profile.selectedProfileId}
           modelProfiles={profile.modelProfiles}
@@ -105,6 +104,14 @@ export function SessionStatusLine({
           behavior={isSubAgentRoute ? undefined : preferences}
         />
       </StatusLineGroup>
+      <div className="ml-auto flex">
+        <RunHistory
+          key={isSubAgentRoute ? "sub-agent" : routeSessionId}
+          sessionId={isSubAgentRoute ? null : routeSessionId ?? null}
+          compactThreshold={sessionState?.runtime?.compact_threshold ?? null}
+          usage={display.displayedUsage}
+        />
+      </div>
     </StatusLine>
   );
 }

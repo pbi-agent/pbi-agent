@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { msg } from "@/i18n";
-import { PaperclipIcon, TerminalIcon } from "lucide-react";
+import { PlusIcon, TerminalIcon } from "lucide-react";
 import { forwardRef, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
 import { cn } from "../../lib/utils";
 import type { QueuedFollowUp } from "../../types";
@@ -28,6 +28,7 @@ export interface ComposerHandle {
 }
 
 export interface ComposerProps {
+  runSettings?: React.ReactNode;
   inputEnabled: boolean;
   sessionEnded: boolean;
   liveSessionId: string | null;
@@ -224,6 +225,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   const working = showProcessingAnimation || showFollowUpReadyAnimation;
 
+  function focusPromptSpace(event: React.MouseEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (event.currentTarget.contains(target) && !target.closest("button")) editor.textareaRef.current?.focus();
+  }
+
   return (
     <form
       data-composer=""
@@ -266,38 +272,16 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         data-follow-up-ready={showFollowUpReadyAnimation ? "" : undefined}
         data-recording={recording ? "" : undefined}
         className={cn(
-          "relative rounded-lg",
+          "relative rounded-2xl",
           inputStateBorder && INPUT_STATE_BORDER_CLASS[inputStateBorder],
         )}
       >
         <InputGroup variant="raised" hoverBorder={showHoverBorder} className="h-auto flex-col">
           <ComposerAttachments editor={editor} />
           <div
-            className="flex w-full min-w-0 cursor-text items-end p-1 pr-2"
-            // The free space around the text belongs to the prompt too.
-            onClick={(event) => {
-              if (!(event.target as HTMLElement).closest("button")) editor.textareaRef.current?.focus();
-            }}
+            className="flex w-full min-w-0 cursor-text items-start px-1.5 pt-1.5"
+            onClick={focusPromptSpace}
           >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span data-action-tooltip-trigger="" className="z-20 -mr-1 inline-flex h-9 shrink-0 items-center pl-0.5">
-                  <InputGroupButton
-                    type="button"
-                    round
-                    size="icon-sm"
-                    disabled={!composerInputAvailable || Boolean(filePickerRestriction)}
-                    aria-label={msg("session.attachFiles")}
-                    onClick={openFilePicker}
-                  >
-                    <PaperclipIcon />
-                  </InputGroupButton>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="top">
-                {filePickerRestriction ?? msg("session.attachFiles")}
-              </TooltipContent>
-            </Tooltip>
             {isShellMode && !working && <PromptGlyph working={false} />}
             {recording ? (
               <DictationTimeline
@@ -314,6 +298,28 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 handleKeyDown={handleKeyDown}
               />
             )}
+          </div>
+          <div className="flex w-full min-w-0 items-center gap-1 px-2 pb-1.5" onClick={focusPromptSpace}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span data-action-tooltip-trigger="" className="inline-flex shrink-0 items-center">
+                  <InputGroupButton
+                    type="button"
+                    round
+                    size="icon-sm"
+                    disabled={!composerInputAvailable || Boolean(filePickerRestriction)}
+                    aria-label={msg("session.attachFiles")}
+                    onClick={openFilePicker}
+                  >
+                    <PlusIcon />
+                  </InputGroupButton>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {filePickerRestriction ?? msg("session.attachFiles")}
+              </TooltipContent>
+            </Tooltip>
+            {props.runSettings}
             {working ? (
               <span className="sr-only" role="status" aria-live="polite">
                 {processingStatusLabel}
@@ -328,7 +334,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 {msg("session.transcribingDictation")}
               </span>
             ) : null}
-            <div role="group" aria-label={msg("session.messageActions")} className="flex h-9 shrink-0 items-center gap-1 pr-0.5">
+            <div role="group" aria-label={msg("session.messageActions")} className="ml-auto flex h-9 shrink-0 items-center gap-1">
               {working && <PromptGlyph working />}
               <ComposerActionButtons
                 controller={composerActions}

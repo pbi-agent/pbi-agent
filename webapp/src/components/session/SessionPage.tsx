@@ -13,7 +13,7 @@ import { SESSION_COLUMN_CLASS, SESSION_GUTTER_CLASS, SessionHeading } from "./Se
 import { SessionNotices } from "./SessionNotices";
 import { SessionSplitLayout } from "./SessionSplitLayout";
 import { SessionStatusDialog } from "./SessionStatusDialog";
-import { SessionStatusLine } from "./SessionStatusLine";
+import { SessionRunSettings, SessionStatusLine } from "./SessionStatusLine";
 import { SessionTimeline } from "./SessionTimeline";
 import { SessionTodoStrip } from "./TodoStrip";
 import { PromptSlot } from "./TimelineNavigation";
@@ -140,8 +140,10 @@ function composerActivity(route: SessionRoute, display: ConversationProps["displ
 }
 
 function SessionInput({
+  runSettings,
   route, mutations, display, workspace, composerRef, composerInputEnabled, profile, submit, interactiveMode,
 }: ConversationProps & {
+  runSettings: ReactNode;
   profile: ReturnType<typeof useSessionProfile>;
   submit: ReturnType<typeof useSessionSubmit>;
   interactiveMode: boolean;
@@ -166,6 +168,7 @@ function SessionInput({
     </Button>
   ) : (
     <Composer
+      runSettings={runSettings}
       ref={composerRef}
       inputEnabled={composerInputEnabled}
       sessionEnded={sessionState?.sessionEnded ?? false}
@@ -320,6 +323,9 @@ export function SessionPage({
   const focusComposer = useCallback(() => composerRef.current?.focus(), []);
   const chat = chatState(route, display);
   const conversation = { route, mutations, display, workspace, composerRef, composerInputEnabled };
+  const runSettings = (
+    <SessionRunSettings route={route} preferences={preferences} profile={profile} display={display} />
+  );
   const handleNewSession = () => {
     void navigate("/sessions");
   };
@@ -378,25 +384,18 @@ export function SessionPage({
           )}
           <div className={`shrink-0 pb-3 ${SESSION_GUTTER_CLASS}`}>
             <SessionTodoStrip route={route} items={workspace.todoItems} chat={chat} onOpen={panels.showTodo} />
-            <div data-session-deck="" className={`rounded-xl border bg-sidebar p-1 ${SESSION_COLUMN_CLASS}`}>
+            <div data-session-deck="" className={`rounded-3xl border bg-sidebar p-1 shadow-sm ${SESSION_COLUMN_CLASS}`}>
+              <SessionStatusLine panels={panels} workspace={workspace} place={place} focusComposer={focusComposer} />
+              {sessionNotFound || isSubAgentRoute ? runSettings : null}
               {!sessionNotFound ? (
                 <SessionInput
                   {...conversation}
+                  runSettings={runSettings}
                   profile={profile}
                   submit={submit}
                   interactiveMode={preferences.interactiveMode}
                 />
               ) : null}
-              <SessionStatusLine
-                route={route}
-                panels={panels}
-                workspace={workspace}
-                place={place}
-                preferences={preferences}
-                profile={profile}
-                display={display}
-                focusComposer={focusComposer}
-              />
             </div>
           </div>
         </div>

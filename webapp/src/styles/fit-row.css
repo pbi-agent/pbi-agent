@@ -35,11 +35,6 @@
   --crop-profile: 5rem;
 }
 
-/* An empty meter only shows where the context is going to be. */
-[data-fit-row][data-squeeze~="6"] [data-slot="cell-meter"] > :nth-child(n + 5) {
-  display: none;
-}
-
 [data-fit-row][data-squeeze~="8"] {
   --crop-workspace: 2.5rem;
   --crop-branch: 2.5rem;

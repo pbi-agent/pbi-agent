@@ -3,7 +3,6 @@ import { locale } from "@/i18n/format";
 import { msg } from "@/i18n";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import type { UsagePayload } from "../../types";
-import { CellMeter } from "../ui/cell-meter";
 import { Progress } from "../ui/progress";
 import { StatusLineItem } from "../ui/status-line";
 import { contextLevel } from "./contextLevel";
@@ -64,11 +63,19 @@ export const UsageBar = forwardRef<HTMLButtonElement, UsageBarProps>(function Us
       aria-label={`${interactive ? `${msg("session.runHistory")} ` : ""}${label}. ${counts}. ${detail}`}
       {...buttonProps}
     >
-      {/* Either one is enough when space is short: the number, or the empty meter. */}
-      <span data-drop={percent === null ? undefined : "6"} className="inline-flex">
-        <CellMeter percent={percent} tone={percent === null ? "default" : contextLevel(percent)} />
-      </span>
-      <span data-drop={percent === null ? "4" : undefined} className="tabular-nums">{percent === null ? msg("session.context") : `${percent}%`}</span>
+      <svg
+        aria-hidden="true"
+        data-slot="context-ring"
+        data-tone={percent === null ? "default" : contextLevel(percent)}
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        className="size-4 -rotate-90 data-[tone=warning]:text-(--color-warning) data-[tone=danger]:text-destructive"
+      >
+        <circle cx="10" cy="10" r="8" className="text-muted-foreground/40" />
+        <circle cx="10" cy="10" r="8" pathLength="100" strokeDasharray={`${Math.min(percent ?? 0, 100)} 100`} />
+      </svg>
     </StatusLineItem>
   );
 });

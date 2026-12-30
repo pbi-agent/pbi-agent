@@ -64,7 +64,7 @@ describe("RunHistory", () => {
     );
 
     const trigger = await screen.findByRole("button", { name: /run history/i });
-    expect(trigger).toHaveTextContent("Context");
+    expect(trigger).toHaveAccessibleName(/Context/);
     await user.hover(trigger);
     expect(screen.queryByText("No response usage yet")).not.toBeInTheDocument();
     await user.click(trigger);

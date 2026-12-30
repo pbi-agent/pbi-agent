@@ -410,10 +410,8 @@ describe("Composer", () => {
       expect(textbox).toHaveFocus();
     }
     await user.keyboard("Review");
-    await user.tab({ shift: true });
-    expect(screen.getByRole("button", { name: "Attach files" })).toHaveFocus();
     await user.tab();
-    expect(textbox).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Attach files" })).toHaveFocus();
     await user.tab();
     expect(actions.contains(document.activeElement)).toBe(true);
     expect(within(actions).getByRole("button", { name: "Send message" })).toBeEnabled();
