@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { StatusLineGroup } from "../ui/status-line";
 import { PanelAction, PanelStatus, PanelWell } from "../workspace/PanelParts";
 import {
-  snippetToTerminalInput,
+  runTerminalSnippet,
   terminalSocketUrl,
   useTerminalStore,
 } from "./terminalStore";
@@ -159,9 +159,10 @@ export function TerminalPanel({ folder, active = true }: { folder: string | null
     if (!pendingRun || status !== "connected") return;
     const socket = socketRef.current;
     if (!socket || socket.readyState !== WebSocket.OPEN) return;
-    socket.send(JSON.stringify({ type: "input", data: snippetToTerminalInput(pendingRun.command) }));
-    consumeRun(pendingRun.id);
-  }, [pendingRun, status, consumeRun]);
+    const term = terminalRef.current;
+    if (!term) return;
+    return runTerminalSnippet(term, pendingRun.command, () => consumeRun(pendingRun.id));
+  }, [pendingRun, status, consumeRun, folder, generation]);
 
   const restart = () => {
     const socket = socketRef.current;

@@ -1,3 +1,4 @@
+import type { Terminal } from "@xterm/xterm";
 import { create } from "zustand";
 
 export type TerminalRunRequest = { id: number; command: string };
@@ -37,10 +38,43 @@ export const useTerminalStore = create<TerminalStore>((set) => ({
     set((state) => (state.pendingRun?.id === id ? { pendingRun: null } : state)),
 }));
 
-/** Build the text to type into the terminal for a snippet (one trailing Enter). */
-export function snippetToTerminalInput(command: string): string {
-  const trimmed = command.replace(/\s+$/, "");
-  return `${trimmed.replace(/\r?\n/g, "\r")}\r`;
+export function runTerminalSnippet(
+  term: Pick<Terminal, "onWriteParsed" | "paste" | "input"> & { modes: { bracketedPasteMode: boolean } },
+  command: string,
+  onSent: () => void,
+) {
+  const text = command.trimEnd();
+  if (!/[\r\n]/.test(text)) {
+    term.input(`${text}\r`);
+    onSent();
+    return;
+  }
+
+  const submit = () => {
+    term.paste(text);
+    term.input("\r"); // Submit outside the paste delimiters.
+    onSent();
+  };
+  if (term.modes.bracketedPasteMode) {
+    submit();
+    return;
+  }
+
+  // WebSocket ready precedes scrollback and shell startup. Give xterm time
+  // to parse the prompt's mode switch; plain shells fall back to raw paste.
+  const parsed = term.onWriteParsed(() => {
+    if (term.modes.bracketedPasteMode) finish();
+  });
+  const timer = setTimeout(finish, 1000);
+  function cancel() {
+    parsed.dispose();
+    clearTimeout(timer);
+  }
+  function finish() {
+    cancel();
+    submit();
+  }
+  return cancel;
 }
 
 export function terminalSocketUrl(
