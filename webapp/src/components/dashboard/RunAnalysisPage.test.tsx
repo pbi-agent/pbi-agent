@@ -67,7 +67,8 @@ it("uses intent and inferred actions, filters failures and only requests selecte
     "/dashboard?scope=global&model=alpha&tab=traces",
   );
   expect(screen.getByText("Open page · example.org")).toBeVisible();
-  expect(screen.getByText("Same input 2 times")).toBeVisible();
+  expect(screen.getByText("Input tokens per model call")).toBeVisible();
+  expect(screen.queryByText("Run highlights")).toBeNull();
   expect(fetchRunEvent).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Failed only" }));
   expect(screen.queryByText("Open page · example.org")).toBeNull();
