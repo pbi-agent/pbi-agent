@@ -179,13 +179,23 @@
         </div>
         <figure class="shot">
           <picture>
-            <source media="(max-width: 700px)" srcset="/src/shots/session-phone.avif" width="804" height="1120" />
+            <source
+              media="(max-width: 700px)"
+              srcset="/src/shots/session-phone-804.avif 804w, /src/shots/session-phone-1206.avif 1206w"
+              sizes="90vw"
+              width="1206"
+              height="1680"
+            />
             <img
-              src="/src/shots/session-1440.avif"
-              srcset="/src/shots/session-1440.avif 1440w, /src/shots/session-2592.avif 2592w"
-              sizes="(max-width: 1500px) 90vw, 1360px"
-              width="2592"
-              height="1818"
+              src="/src/shots/session-1760.avif"
+              srcset="
+                /src/shots/session-1760.avif 1760w,
+                /src/shots/session-2640.avif 2640w,
+                /src/shots/session-3520.avif 3520w
+              "
+              sizes="min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem))"
+              width="1760"
+              height="1234"
               loading="lazy"
               decoding="async"
               alt="A pbi-agent session. On the left the agent explains why order totals were a cent off, step by step. On the right are the code changes it made."
@@ -195,11 +205,13 @@
         <div class="window__more">
           <figure class="shot shot--board">
             <picture>
-              <source media="(max-width: 700px)" srcset="/src/shots/board-phone.avif" width="704" height="1060" />
+              <source media="(max-width: 700px)" srcset="/src/shots/board-phone.avif" width="1056" height="1590" />
               <img
-                src="/src/shots/board.avif"
-                width="1504"
-                height="1132"
+                src="/src/shots/board-985.avif"
+                srcset="/src/shots/board-985.avif 985w, /src/shots/board-1970.avif 1970w"
+                sizes="(min-width: 1936px) 985px, (min-width: 62rem) 52vw, 92vw"
+                width="985"
+                height="741"
                 loading="lazy"
                 decoding="async"
                 alt="Part of the Kanban board. In the Build column one task waits to be started and one is running."
@@ -215,9 +227,11 @@
           </figure>
           <figure class="shot shot--schedule">
             <img
-              src="/src/shots/schedule.avif"
-              width="1040"
-              height="1112"
+              src="/src/shots/schedule-704.avif"
+              srcset="/src/shots/schedule-704.avif 704w, /src/shots/schedule-1408.avif 1408w"
+              sizes="(min-width: 1936px) 704px, (min-width: 62rem) 38vw, 90vw"
+              width="704"
+              height="753"
               loading="lazy"
               decoding="async"
               alt="A scheduled dependency check. It runs Monday to Friday at nine, and its history shows a finished run."

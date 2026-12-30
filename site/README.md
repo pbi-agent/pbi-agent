@@ -10,6 +10,8 @@ bun run build    # type check and build to dist/
 
 `src/metal.ts` draws the mark on the cover in a shader. The same shape is the `#mark` symbol in `index.html`, so change both together. The version on the page comes from `pyproject.toml` at build time.
 
+The pictures in `src/shots` are the real app in a sample project. Each file was captured at the width in its name with a matching device scale factor, not resized, so text stays sharp. If the layout width changes, update `sizes` in `index.html` as well: a wrong hint makes browsers stretch a small file.
+
 ## Deployment
 
 `.github/workflows/deploy-site.yml` builds every pull request that touches this folder, and deploys from `master`.

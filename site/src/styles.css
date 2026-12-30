@@ -23,7 +23,8 @@
   --rule: rgb(23 35 46 / 0.2);
   --rule-dark: rgb(230 218 195 / 0.28);
 
-  --edge: clamp(1.25rem, 5vw, 5.5rem);
+  /* The content stops growing at 110rem. The sizes in index.html repeat this. */
+  --edge: max(clamp(1.25rem, 5vw, 5.5rem), (100vw - 110rem) / 2);
   --gap: clamp(1.5rem, 4vw, 4.5rem);
   --section: clamp(6rem, 13vw, 12.5rem);
 

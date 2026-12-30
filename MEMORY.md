@@ -66,3 +66,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 ### 2026-12-31
 
 - Landing page `site/` on pbi-agent.com (Cloudflare Worker `pbi-agent-site`, `deploy-site.yml`) and docs on doc.pbi-agent.com (GitHub Pages, base `/`). New mark: one stem, bowl and dot for p, b and i, used on the site and docs; the app and README still have the old logo. Build, lint, types, docs build, both quality gates, Ruff, basedpyright and Chrome checks at 390 to 1,920px passed.
+- Landing page screenshots: captured natively per display width, content capped at 110rem, `sizes` corrected (a 2,560px screen got the 1,440px file stretched). Chrome picks a file at least as wide as shown at 390@3x to 2,560@1x.
