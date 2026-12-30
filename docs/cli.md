@@ -458,6 +458,10 @@ pbi-agent web --host 127.0.0.1 --port 7424
 When `--url` is omitted, the browser target is derived from `--host` and `--port`. Wildcard binds such as `0.0.0.0` and `::` are converted to loopback URLs for browser launch.
 :::
 
+::: warning Host names and other websites
+The server refuses requests from other websites, and requests under a host name it does not know. `localhost`, IP addresses and the `--host` name always work. For any other name, such as a reverse proxy or `my-mac.local`, pass it with `--url`. This is not a login: whoever can reach the server can use the agent.
+:::
+
 The browser session UI also supports interactive input shortcuts such as `@file` mentions, `!` shell command mode, built-in slash commands like `/skills` and `/compact`, and project slash commands from `.agents/commands/`.
 
 See [Session Commands](/session-commands) for the complete interactive command reference.

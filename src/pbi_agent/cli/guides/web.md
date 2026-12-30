@@ -15,7 +15,7 @@ pbi-agent [GLOBAL OPTIONS] web [--host HOST] [--port PORT] [--dev] [--title TITL
 - `--port PORT`: port to bind, 1-65535 (out of range exits 2). Default `7424`. When the port is left at the default and 7424 is busy, a free port is picked and reported on stderr; an explicit `--port` is used as given, even if busy.
 - `--dev`: development mode: allows CORS from the Vite dev/preview servers (`localhost`/`127.0.0.1` ports 5173 and 4173) and uses info-level server logs.
 - `--title TITLE`: override the browser page title.
-- `--url URL`: public URL for reverse-proxy setups. It is shown as the serving address and opened in the browser instead of `http://HOST:PORT`; `http://` is prepended when it has no scheme.
+- `--url URL`: public URL for reverse-proxy setups. It is shown as the serving address and opened in the browser instead of `http://HOST:PORT`; `http://` is prepended when it has no scheme. Needed to open the UI under a host name other than `localhost`, an IP address or the `--host` name: other names get a 403.
 
 ## Examples
 ```bash
@@ -51,4 +51,5 @@ Chat asks before the first use of `browser_use` and `computer` separately. Choos
 - Only one web server may manage a workspace at a time; a second one exits 1 with `another web app instance is already managing this workspace`.
 - The browser opens automatically once the server accepts connections (on WSL it tries the Windows browser). Stop the server with Ctrl+C.
 - `--d` is ambiguous (`--dev` and `--doc`); spell options out.
+- `Unknown host name` (403): the UI was opened under a name the server was not told about. Pass it with `--url`, or use the IP address. The check stops websites from reaching the agent through your browser; it is not a login.
 - Binding `0.0.0.0` exposes the agent, with shell and file tools, to your network.

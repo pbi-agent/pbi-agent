@@ -5,7 +5,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from fastapi import Path as FastAPIPath
 
 from pbi_agent.config import list_command_configs, load_internal_config
@@ -15,7 +15,6 @@ from pbi_agent.web.api.deps import (
     model_from_payload,
 )
 from pbi_agent.web.api.errors import bad_request, not_found
-from pbi_agent.web.api.origin import require_same_origin
 from pbi_agent.web.api.schemas.git import (
     GitActionResponse,
     GitBranchesResponse,
@@ -80,9 +79,7 @@ from pbi_agent.web.git_requests import (
 from pbi_agent.web.git_sync import bring_in, get_commits, push, sync_state
 from pbi_agent.web.session_manager import WebSessionManager
 
-router = APIRouter(
-    prefix="/api/git", tags=["git"], dependencies=[Depends(require_same_origin)]
-)
+router = APIRouter(prefix="/api/git", tags=["git"])
 
 CommitIdPath = Annotated[str, FastAPIPath(min_length=7, max_length=64)]
 

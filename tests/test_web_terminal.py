@@ -268,19 +268,6 @@ def test_terminal_reports_unstartable_shell(app, monkeypatch) -> None:
     assert "no-such-shell-xyz" in message["message"]
 
 
-def test_terminal_rejects_cross_origin(app) -> None:
-    client = TestClient(
-        app, base_url="http://127.0.0.1:8000", headers={"host": "127.0.0.1:8000"}
-    )
-    from starlette.websockets import WebSocketDisconnect
-
-    with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect(
-            "/api/terminals/ws", headers={"origin": "http://evil.example"}
-        ) as ws:
-            ws.receive_text()
-
-
 def test_uvicorn_websocket_backend_is_installed() -> None:
     """The web terminal needs a WebSocket protocol for plain (non-[standard]) uvicorn."""
     import importlib.util

@@ -8,6 +8,7 @@ from io import BytesIO
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from pbi_agent import keep_awake, worktrees
 from pbi_agent.models.messages import TokenUsage, WebSearchSource
@@ -296,3 +297,14 @@ def isolate_shell_raw_output_dir(
 
     raw_dir = tmp_path_factory.getbasetemp() / "shell-raw-output"
     monkeypatch.setattr(raw_output, "raw_output_dir", lambda: raw_dir)
+
+
+@pytest.fixture(autouse=True)
+def _local_test_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Call the web app as a local browser does: it refuses unknown host names."""
+    original = TestClient.__init__
+
+    def init(self: TestClient, app: Any, base_url: str = "http://localhost", **kw: Any):
+        original(self, app, base_url, **kw)
+
+    monkeypatch.setattr(TestClient, "__init__", init)
