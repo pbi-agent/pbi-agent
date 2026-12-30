@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -39,15 +39,16 @@ const step = (name: string | RegExp) => screen.findByRole("button", { name });
 
 function show(state: Partial<GitRequestState>, { sync, ...history }: Omit<Partial<GitHistory>, "sync"> & { sync?: Partial<GitHistory["sync"]> } = {}, changed: string[] = []) {
   vi.mocked(fetchGitRequest).mockResolvedValue({ available: true, missing: null, error: null, request: null, ...state });
-  vi.mocked(fetchGitHistory).mockResolvedValue(gitHistory({
+  const initialHistory = gitHistory({
     commits: [{ id: "c1", title: "Export invoices", author: "Kim", date: new Date().toISOString(), local: false }],
     sync: { branch: "feat", remote: "origin", ahead: 0, behind: 0, main: "main", main_behind: 0, main_ahead: 1, ...sync },
     ...history,
-  }));
+  });
+  vi.mocked(fetchGitHistory).mockResolvedValue(initialHistory);
   vi.mocked(fetchWorkspaceFileChanges).mockResolvedValue(changed.map((path) => ({ path, status: "M", version: "1", additions: 1, deletions: 1 })));
   const tree = treePayload(changed.map((path) => ({ path, kind: "file", git_status: "M" })), { git_repository: true, git_branch: "feat", git_status_version: "1" });
   vi.mocked(refreshWorkspaceFileTree).mockResolvedValue(tree);
-  return renderInPanel(
+  const panel = renderInPanel(
     <ChangesView
       workspace={{
         workspaceQueryKey: FOLDER, projectKey: FOLDER, tree, changedFiles: tree.items, todoItems: [], treeUpdatedAt: 0, root: FOLDER, worktree: null,
@@ -62,6 +63,7 @@ function show(state: Partial<GitRequestState>, { sync, ...history }: Omit<Partia
       covering={false}
     />,
   );
+  return { ...panel, initialHistory };
 }
 
 describe("Pull requests", () => {
@@ -74,8 +76,9 @@ describe("Pull requests", () => {
 
   it("hands failed checks to the agent although the merge is allowed", async () => {
     show({ request: requestOf({ checks: [failed("CodeQL", "https://ci.example.com/1")] }) });
-    expect(await step("Merge")).toBeInTheDocument();
-    await userEvent.setup().click(await step("Let the agent fix the checks"));
+    const fix = await step("Let the agent fix the checks");
+    expect(screen.queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
+    await userEvent.setup().click(fix);
     expect(onAskAgent).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("CodeQL (https://ci.example.com/1)"));
   });
 
@@ -129,22 +132,47 @@ describe("Pull requests", () => {
     expect(await screen.findByRole("link", { name })).toHaveAttribute("href", "https://github.com/team/app/pull/7/checks");
   });
 
+  it("moves from push to Create PR, then keeps View PR while CI runs and after it passes", async ({ onTestFinished }) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => { vi.useRealTimers(); });
+    const user = userEvent.setup();
+    const { initialHistory } = show({}, { sync: { ahead: 1 } });
+    const push = await step("Push 1 commit");
+    vi.mocked(fetchGitHistory).mockResolvedValue({ ...initialHistory, sync: { ...initialHistory.sync, ahead: 0 } });
+    await user.click(push);
+    await user.click(await step("Create PR"));
+    await screen.findByDisplayValue("Export invoices");
+    const running = requestOf({ checks: [{ name: "test", state: "running", link: null }] });
+    const state = { available: true, missing: null, error: null, request: running };
+    vi.mocked(fetchGitRequest).mockResolvedValue(state);
+    await user.click(await step("Create PR"));
+    await screen.findByText("Waiting for checks");
+    expect(screen.getByRole("link", { name: "View PR" })).toHaveAttribute("href", running.link);
+    expect(screen.queryByRole("button", { name: /Merge|Create PR/ })).not.toBeInTheDocument();
+    vi.mocked(fetchGitRequest).mockResolvedValue({ ...state, request: requestOf({ checks: [{ name: "test", state: "passed", link: null }] }) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    await step("Merge");
+    expect(screen.getByRole("link", { name: "View PR" })).toHaveAttribute("href", running.link);
+    expect(mergeRequest).not.toHaveBeenCalled();
+  });
+
   it("leads to the pull request after each step", async () => {
     vi.mocked(openRequest).mockResolvedValue({ error: null, link: "https://github.com/team/app/pull/8" });
     const { unmount } = show({});
-    await step("Open a pull request");
+    await step("Create PR");
     press();
     const title = await screen.findByRole("textbox", { name: "Title of the pull request" });
     await waitFor(() => expect(title).toHaveValue("Export invoices"));
     press();
-    expect(await screen.findByRole("link", { name: "View pull request" })).toHaveAttribute("href", "https://github.com/team/app/pull/8");
+    expect(await screen.findByRole("link", { name: "View PR" })).toHaveAttribute("href", "https://github.com/team/app/pull/8");
+    expect(screen.queryByRole("button", { name: "Create PR" })).not.toBeInTheDocument();
     unmount();
     show({ request: requestOf() });
     await step("Merge");
     press();
     await step("Merge now");
     press();
-    expect(await screen.findByRole("link", { name: "View pull request" })).toHaveAttribute("href", "https://github.com/team/app/pull/7");
+    expect(await screen.findByRole("link", { name: "View PR" })).toHaveAttribute("href", "https://github.com/team/app/pull/7");
   });
 
   it("only tells about a failed check without a page", async () => {
@@ -161,7 +189,7 @@ describe("Pull requests", () => {
 
   it("opens one with a written text that can be changed", async () => {
     show({});
-    await step("Open a pull request");
+    await step("Create PR");
     expect(writeRequestText).not.toHaveBeenCalled();
     press();
     const title = await screen.findByRole("textbox", { name: "Title of the pull request" });
@@ -182,7 +210,7 @@ describe("Pull requests", () => {
   it("keeps the text when it could not be opened, and goes back with Escape", async () => {
     vi.mocked(openRequest).mockResolvedValue({ error: { message: "The pull request could not be opened.", output: "no permission" } });
     show({});
-    await step("Open a pull request");
+    await step("Create PR");
     press();
     const title = await screen.findByRole("textbox", { name: "Title of the pull request" });
     await waitFor(() => expect(title).toHaveValue("Export invoices"));
@@ -235,7 +263,7 @@ describe("Pull requests", () => {
     show({ request: requestOf({ blocker, checks: [{ name: "a", state: "running", link: null }, { name: "b", state: "passed", link: null }] }) });
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.getByLabelText("Checks: 1 of 2 passed")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Merge|Push|Open a/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Merge|Push|Create PR/ })).not.toBeInTheDocument();
   });
 
   it("pushes first when the server misses commits", async () => {

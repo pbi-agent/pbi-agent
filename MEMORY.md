@@ -65,3 +65,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 ### 2026-12-30
 
 - Sub-agent guidance (`prompt_usage`, `task` schema) asks for high-level briefs: goal, key context, references, no steps. Focused prompt/tool tests, Ruff, basedpyright and changed-file gate passed; model behavior not evaluated live.
+- Changes tab: Create PR after push, persistent View PR, and wait for running or failed CI before Merge. 1,740 web tests, focused polling test, lint, types, build and changed-file gate passed.

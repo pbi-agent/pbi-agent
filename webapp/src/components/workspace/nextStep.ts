@@ -98,7 +98,7 @@ function requestStep(source: StepSource, request: GitRequest): NextStep | null {
 function serverStep(source: StepSource): NextStep | null {
   const { actions, request, history, paused, total } = source;
   const sync = history?.sync;
-  if (request.form.open) return { label: msg("workspace.openPullRequest"), disabled: !request.form.title.trim(), run: () => void request.submit() };
+  if (request.form.open) return { label: msg("workspace.createPR"), disabled: !request.form.title.trim(), run: () => void request.submit() };
   if (sync?.behind) {
     return { label: msg("workspace.get", { value0: countLabel(sync.behind, "newCommit") }), disabled: paused, run: () => void actions.getCommits("server") };
   }
@@ -113,7 +113,7 @@ function serverStep(source: StepSource): NextStep | null {
   if (sync?.main_ahead && sync.branch && sync.branch !== sync.main) {
     const own = ownStep(source, "request");
     if (own) return own;
-    if (request.canOpen) return { label: msg("workspace.openAPullRequest"), run: () => request.form.setOpen(true) };
+    if (request.canOpen) return { label: msg("workspace.createPR"), run: () => request.form.setOpen(true) };
   }
   return total ? { label: msg("workspace.commit"), disabled: true, run: () => undefined } : null;
 }
