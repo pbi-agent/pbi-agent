@@ -11,7 +11,7 @@ from pbi_agent.config import DEFAULT_MODEL, DEFAULT_RESPONSES_URL
 from pbi_agent.models.messages import TokenUsage
 from pbi_agent.providers.openai_provider import OpenAIProvider, _extract_retry_after
 
-from .helpers import _FakeHTTPResponse, _make_settings
+from .helpers import _FakeHTTPResponse, _make_settings, _sse_response
 
 
 def test_openai_request_turn_retries_incomplete_chunked_response(
@@ -110,17 +110,11 @@ def test_openai_request_turn_retries_incomplete_response_event(
     ]
     responses = iter([incomplete_events, completed_events])
 
-    def fake_send_websocket_request(
-        self, *, request_body, headers, connect_timeout, idle_timeout, request_timeout
-    ):
-        del self, headers, connect_timeout, idle_timeout, request_timeout
-        requests.append(request_body)
-        return next(responses)
+    def fake_urlopen(request, timeout):
+        requests.append(json.loads(request.data))
+        return _sse_response(next(responses))
 
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        fake_send_websocket_request,
-    )
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
 
     provider = OpenAIProvider(
         _make_settings(max_retries=1, responses_url=OPENAI_CHATGPT_RESPONSES_URL)
@@ -198,7 +192,7 @@ def test_openai_request_turn_retries_after_rate_limit_and_renders_reasoning(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(
-        "pbi_agent.providers.openai_provider.time.sleep",
+        "pbi_agent.providers.openai_provider_transport.time.sleep",
         lambda seconds: waits.append(seconds),
     )
 
@@ -274,7 +268,7 @@ def test_openai_request_turn_retries_rate_limits_up_to_ten_times(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(
-        "pbi_agent.providers.openai_provider.time.sleep",
+        "pbi_agent.providers.openai_provider_transport.time.sleep",
         lambda seconds: waits.append(seconds),
     )
 
@@ -342,7 +336,7 @@ def test_openai_request_turn_retries_when_api_is_overloaded(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(
-        "pbi_agent.providers.openai_provider.time.sleep",
+        "pbi_agent.providers.openai_provider_transport.time.sleep",
         lambda seconds: waits.append(seconds),
     )
 

@@ -131,7 +131,8 @@ def test_response_history_replays_http_retry_inputs_once(
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(
-        "pbi_agent.providers.openai_provider.time.sleep", lambda _seconds: None
+        "pbi_agent.providers.openai_provider_transport.time.sleep",
+        lambda _seconds: None,
     )
     with SessionStore(db_path=tmp_path / "sessions.db") as store:
         session_id = store.create_session(str(tmp_path), "openai", "test-model")

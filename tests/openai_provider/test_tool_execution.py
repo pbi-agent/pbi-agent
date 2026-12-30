@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-from unittest.mock import Mock
-
-import pytest
-
 from pbi_agent.agent.tool_runtime import ToolExecutionBatch
 from pbi_agent.auth.providers.openai_chatgpt import OPENAI_CHATGPT_RESPONSES_URL
-from pbi_agent.config import DEFAULT_MODEL, DEFAULT_RESPONSES_URL
+from pbi_agent.config import DEFAULT_MODEL
 from pbi_agent.models.messages import CompletedResponse, TokenUsage, ToolCall
 from pbi_agent.providers.openai_provider import OpenAIProvider
 from pbi_agent.tools.types import ToolResult
@@ -206,96 +202,6 @@ def test_openai_execute_tool_calls_returns_only_outputs_for_chatgpt_backend(
             "call_id": "call_2",
             "output": '{"ok": true, "result": {"created": true}}',
         },
-    ]
-
-
-@pytest.mark.parametrize(
-    ("responses_url", "tool_name", "clears_continuation"),
-    [
-        (OPENAI_CHATGPT_RESPONSES_URL, "sub_agent", True),
-        (OPENAI_CHATGPT_RESPONSES_URL, "shell", False),
-        (DEFAULT_RESPONSES_URL, "sub_agent", False),
-    ],
-)
-def test_openai_execute_tool_calls_clears_only_chatgpt_sub_agent_continuation(
-    monkeypatch,
-    display_spy,
-    responses_url,
-    tool_name,
-    clears_continuation,
-) -> None:
-    provider = OpenAIProvider(_make_settings(responses_url=responses_url))
-    websocket = Mock()
-    provider._chatgpt_backend._websocket = websocket
-    provider._chatgpt_backend._turn_state = "old-turn-state"
-    provider.set_previous_response_id("resp_1")
-    response = CompletedResponse(
-        response_id="resp_1",
-        text="",
-        function_calls=[
-            ToolCall(
-                call_id="call_1",
-                name=tool_name,
-                arguments=(
-                    {"task": "Inspect the repo"}
-                    if tool_name == "sub_agent"
-                    else {"command": "pwd"}
-                ),
-            )
-        ],
-    )
-    batch = ToolExecutionBatch(
-        results=[
-            ToolResult(
-                call_id="call_1",
-                output='{"ok": true, "result": {"status":"completed"}}',
-            )
-        ],
-        had_errors=False,
-    )
-
-    def fake_execute_tool_calls(
-        calls,
-        *,
-        max_workers,
-        context=None,
-        on_result=None,
-    ):
-        del calls, max_workers, context, on_result
-        if clears_continuation:
-            websocket.close.assert_called_once()
-            assert provider._chatgpt_backend._websocket is None
-            assert provider._chatgpt_backend._turn_state is None
-            assert provider._previous_response_id is None
-            assert provider.get_conversation_checkpoint() is None
-        else:
-            websocket.close.assert_not_called()
-            assert provider._chatgpt_backend._websocket is websocket
-            assert provider._chatgpt_backend._turn_state == "old-turn-state"
-            assert provider._previous_response_id == "resp_1"
-            assert provider.get_conversation_checkpoint() == "resp_1"
-        return batch
-
-    monkeypatch.setattr(
-        "pbi_agent.providers.openai_provider._execute_tool_calls",
-        fake_execute_tool_calls,
-    )
-
-    tool_result_items, had_errors = provider.execute_tool_calls(
-        response,
-        max_workers=1,
-        display=display_spy,
-        session_usage=TokenUsage(model=DEFAULT_MODEL),
-        turn_usage=TokenUsage(model=DEFAULT_MODEL),
-    )
-
-    assert had_errors is False
-    assert tool_result_items == [
-        {
-            "type": "function_call_output",
-            "call_id": "call_1",
-            "output": '{"ok": true, "result": {"status":"completed"}}',
-        }
     ]
 
 

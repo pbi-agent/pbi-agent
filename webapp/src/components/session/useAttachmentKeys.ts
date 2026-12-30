@@ -12,8 +12,8 @@ function isUndoKey(event: KeyboardEvent): boolean {
 }
 
 /**
- * Double Escape removes the newest pasted snippet or file; Ctrl/Cmd+Z takes
- * back a whole paste or file selection right after it was made.
+ * Escape removes a reply, double Escape a paste or file. Ctrl/Cmd+Z undoes
+ * the latest attachment batch until the user types.
  */
 export function useAttachmentKeys(
   pasteSnippets: PasteSnippet[],
@@ -22,15 +22,16 @@ export function useAttachmentKeys(
   input: string,
   replySnippets: ReplySnippet[],
 ) {
-  /** Attached ids in order, one entry per paste or file selection. */
+  /** Attached ids in order, one entry per reply, paste or file selection. */
   const batchesRef = useRef<string[][]>([]);
   const undoableCountRef = useRef(0);
   const lastEscapeAtRef = useRef<number | null>(null);
 
   // Any later draft change belongs to the browser's own undo again.
-  useEffect(() => {
+  const resetAttachmentUndo = useCallback(() => {
     undoableCountRef.current = 0;
-  }, [input, replySnippets]);
+  }, []);
+  useEffect(resetAttachmentUndo, [input, resetAttachmentUndo]);
 
   const trackAttachments = useCallback((ids: string[]) => {
     if (ids.length === 0) return;
@@ -40,14 +41,15 @@ export function useAttachmentKeys(
 
   const handleAttachmentKey = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (event.nativeEvent.isComposing) return false;
-    const attached = new Set([...pasteSnippets, ...pendingImages].map((item) => item.id));
+    const attached = new Set([...pasteSnippets, ...pendingImages, ...replySnippets].map((item) => item.id));
 
     if (event.key === "Escape") {
       const newest = batchesRef.current.flat().findLast((id) => attached.has(id));
       if (event.repeat || !newest) return false;
       const now = Date.now();
       const previous = lastEscapeAtRef.current;
-      if (previous === null || now - previous > DOUBLE_ESCAPE_WINDOW_MS) {
+      const isReply = replySnippets.some((reply) => reply.id === newest);
+      if (!isReply && (previous === null || now - previous > DOUBLE_ESCAPE_WINDOW_MS)) {
         lastEscapeAtRef.current = now;
         return false;
       }
@@ -59,14 +61,17 @@ export function useAttachmentKeys(
     lastEscapeAtRef.current = null;
 
     if (!isUndoKey(event) || undoableCountRef.current === 0) return false;
-    const batch = batchesRef.current.at(-1)?.filter((id) => attached.has(id)) ?? [];
-    if (batch.length === 0) return false;
-    event.preventDefault();
-    batchesRef.current.pop();
-    undoableCountRef.current -= 1;
-    removeAttachments(batch);
-    return true;
+    // A previous Escape or remove button may have emptied a batch.
+    while (undoableCountRef.current > 0) {
+      undoableCountRef.current -= 1;
+      const batch = batchesRef.current.pop()?.filter((id) => attached.has(id));
+      if (!batch?.length) continue;
+      event.preventDefault();
+      removeAttachments(batch);
+      return true;
+    }
+    return false;
   };
 
-  return { trackAttachments, handleAttachmentKey };
+  return { trackAttachments, handleAttachmentKey, resetAttachmentUndo };
 }

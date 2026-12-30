@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from pbi_agent.auth.models import OAuthSessionAuth
 from pbi_agent.auth.providers.openai_chatgpt import OPENAI_CHATGPT_RESPONSES_URL
 from pbi_agent.config import DEFAULT_MODEL
@@ -10,46 +12,43 @@ from pbi_agent.providers.chatgpt_codex_backend import (
 )
 from pbi_agent.providers.openai_provider import OpenAIProvider
 
-from .helpers import _DisplayStub, _make_settings
+from .helpers import _DisplayStub, _make_settings, _sse_response
 
 
 def test_openai_request_turn_uses_chatgpt_account_auth_headers(monkeypatch) -> None:
     request_details: dict[str, object] = {}
 
-    def fake_send_websocket_request(
-        self, *, request_body, headers, connect_timeout, idle_timeout, request_timeout
-    ):
-        del self, connect_timeout, idle_timeout, request_timeout
+    def fake_urlopen(request, timeout):
+        headers = {k.lower(): v for k, v in request.header_items()}
         request_details["headers"] = headers
-        request_details["body"] = request_body
-        return [
-            {"type": "response.created", "response": {"id": "resp_chatgpt"}},
-            {
-                "type": "response.completed",
-                "response": {
-                    "id": "resp_chatgpt",
-                    "model": "gpt-5",
-                    "usage": {
-                        "input_tokens": 5,
-                        "input_tokens_details": {"cached_tokens": 0},
-                        "output_tokens": 3,
-                        "output_tokens_details": {"reasoning_tokens": 0},
+        request_details["body"] = json.loads(request.data)
+        return _sse_response(
+            [
+                {"type": "response.created", "response": {"id": "resp_chatgpt"}},
+                {
+                    "type": "response.completed",
+                    "response": {
+                        "id": "resp_chatgpt",
+                        "model": "gpt-5",
+                        "usage": {
+                            "input_tokens": 5,
+                            "input_tokens_details": {"cached_tokens": 0},
+                            "output_tokens": 3,
+                            "output_tokens_details": {"reasoning_tokens": 0},
+                        },
+                        "output": [
+                            {
+                                "type": "message",
+                                "role": "assistant",
+                                "content": [{"type": "output_text", "text": "Done."}],
+                            }
+                        ],
                     },
-                    "output": [
-                        {
-                            "type": "message",
-                            "role": "assistant",
-                            "content": [{"type": "output_text", "text": "Done."}],
-                        }
-                    ],
                 },
-            },
-        ]
+            ]
+        )
 
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        fake_send_websocket_request,
-    )
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
 
     provider = OpenAIProvider(
         _make_settings(
@@ -80,15 +79,15 @@ def test_openai_request_turn_uses_chatgpt_account_auth_headers(monkeypatch) -> N
     )
 
     assert response.text == "Done."
-    assert request_details["headers"]["Authorization"] == "Bearer access-token"
+    assert request_details["headers"]["authorization"] == "Bearer access-token"
     assert request_details["body"]["stream"] is True
     assert request_details["body"]["text"] == {"verbosity": "low"}
-    assert request_details["headers"]["ChatGPT-Account-Id"] == "acct_123"
-    assert request_details["headers"]["Accept"] == "application/json"
+    assert request_details["headers"]["chatgpt-account-id"] == "acct_123"
+    assert request_details["headers"]["accept"] == "text/event-stream"
     assert request_details["headers"]["originator"] == CHATGPT_ORIGINATOR
     assert request_details["headers"]["session-id"] == "session-123"
     assert request_details["headers"]["thread-id"] == "session-123"
-    assert request_details["headers"]["User-Agent"] == chatgpt_user_agent()
+    assert request_details["headers"]["user-agent"] == chatgpt_user_agent()
 
 
 def test_openai_request_turn_replays_chatgpt_turn_state_within_turn(
@@ -170,19 +169,13 @@ def test_openai_request_turn_replays_chatgpt_turn_state_within_turn(
         ]
     )
 
-    def fake_send_websocket_request(
-        self, *, request_body, headers, connect_timeout, idle_timeout, request_timeout
-    ):
-        del connect_timeout, idle_timeout, request_timeout
-        requests.append({"headers": dict(headers), "body": request_body})
-        if len(requests) == 1:
-            self._turn_state = "ts-1"
-        return next(responses)
+    def fake_urlopen(request, timeout):
+        headers = {k.lower(): v for k, v in request.header_items()}
+        requests.append({"headers": headers, "body": json.loads(request.data)})
+        state = {"x-codex-turn-state": "ts-1"} if len(requests) == 1 else {}
+        return _sse_response(next(responses), headers=state)
 
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        fake_send_websocket_request,
-    )
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
     provider = OpenAIProvider(
         _make_settings(
             responses_url=OPENAI_CHATGPT_RESPONSES_URL,
@@ -214,12 +207,6 @@ def test_openai_request_turn_replays_chatgpt_turn_state_within_turn(
     provider.request_turn(
         tool_result_items=[
             {
-                "type": "function_call",
-                "call_id": "call_1",
-                "name": "explore_workspace",
-                "arguments": '{"pattern":"README.md","target":"read"}',
-            },
-            {
                 "type": "function_call_output",
                 "call_id": "call_1",
                 "output": '{"ok": true, "result": []}',
@@ -241,8 +228,8 @@ def test_openai_request_turn_replays_chatgpt_turn_state_within_turn(
 
     assert requests[0]["headers"].get("x-codex-turn-state") is None
     assert requests[1]["headers"]["x-codex-turn-state"] == "ts-1"
-    assert requests[1]["body"]["previous_response_id"] == "resp_1"
-    assert requests[1]["body"]["input"][0] == {
+    assert "previous_response_id" not in requests[1]["body"]
+    assert requests[1]["body"]["input"][-2] == {
         "type": "function_call",
         "call_id": "call_1",
         "name": "explore_workspace",

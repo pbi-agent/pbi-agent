@@ -47,6 +47,7 @@ export function useComposerEditor({
   onRestoredInputConsumed,
 }: ComposerProps, ref: React.ForwardedRef<ComposerHandle>, enabled: boolean) {
   const [input, setInput] = useState(getComposerDraft);
+  const nextReplyId = useRef(0);
   const [replySnippets, setReplySnippets] = useState<ReplySnippet[]>([]);
   const [pasteSnippets, setPasteSnippets] = useState<PasteSnippet[]>([]);
   const hasSnippets = replySnippets.length + pasteSnippets.length > 0;
@@ -64,12 +65,17 @@ export function useComposerEditor({
   const images = useComposerImages(supportsImageInputs, textareaRef, setAttachmentMessage);
   const { pendingImages, appendFiles, removePendingImages } = images;
   const removeAttachments = useCallback((ids: string[]) => {
+    setReplySnippets((current) => current.filter((item) => !ids.includes(item.id)));
     setPasteSnippets((current) => current.filter((item) => !ids.includes(item.id)));
     removePendingImages(ids);
   }, [removePendingImages]);
-  const { trackAttachments, handleAttachmentKey } = useAttachmentKeys(
+  const { trackAttachments, handleAttachmentKey, resetAttachmentUndo } = useAttachmentKeys(
     pasteSnippets, pendingImages, removeAttachments, input, replySnippets,
   );
+  const editReplySnippet = (id: string, comment: string) => {
+    resetAttachmentUndo();
+    setReplySnippets((items) => items.map((item) => item.id === id ? { ...item, comment } : item));
+  };
   const addPasteSnippet = useCallback((content: string) => {
     const id = `paste-${crypto.randomUUID()}`;
     trackAttachments([id]);
@@ -200,10 +206,9 @@ export function useComposerEditor({
     },
     focus: () => textareaRef.current?.focus(),
     addReplySnippet: (quote: string, comment: string, range?: Range) => {
-      setReplySnippets((current) => [
-        ...current,
-        { id: `reply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, quote, comment, range },
-      ]);
+      const id = `reply-${nextReplyId.current++}`;
+      trackAttachments([id]);
+      setReplySnippets((current) => [...current, { id, quote, comment, range }]);
       textareaRef.current?.focus();
     },
   }));
@@ -306,7 +311,7 @@ export function useComposerEditor({
 
   return {
     input, setInput, cursorIndex, setCursorIndex, textareaRef, highlightRef,
-    replySnippets, setReplySnippets, pasteSnippets, setPasteSnippets, hasSnippets,
+    replySnippets, setReplySnippets, editReplySnippet, pasteSnippets, setPasteSnippets, hasSnippets,
     attachmentMessage, setAttachmentMessage, buildMessageText, images, suggestions,
     syncCursor, syncHighlightScroll, applyInputState, resetHistoryBrowsing,
     handleHistoryKey, attachFiles, handleAttachmentKey, trackPlainPaste, handleTextareaPaste, composerActions, composerInputAvailable,

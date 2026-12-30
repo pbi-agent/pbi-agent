@@ -24,7 +24,7 @@ def create_provider(
 
     - ``"openai"`` (default) → OpenAI Responses HTTP provider
     - ``"azure"``     → Azure Responses, Chat Completions or Messages provider
-    - ``"chatgpt"``          → ChatGPT account-backed Responses WebSocket provider
+    - ``"chatgpt"``          → ChatGPT account-backed Responses HTTPS streaming provider
     - ``"github_copilot"``   → GitHub Copilot Responses or Chat Completions provider
     - ``"xai"``              → xAI Responses HTTP provider
     - ``"google"``           → Google Gemini Interactions HTTP provider

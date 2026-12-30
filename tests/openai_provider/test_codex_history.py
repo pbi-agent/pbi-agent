@@ -8,7 +8,7 @@ from pbi_agent.config import DEFAULT_MODEL
 from pbi_agent.models.messages import TokenUsage, UserTurnInput
 from pbi_agent.providers.openai_provider import OpenAIProvider
 
-from .helpers import _make_settings
+from .helpers import _make_settings, _sse_response
 
 
 def test_openai_chatgpt_codex_persists_and_replays_only_final_message(
@@ -78,17 +78,11 @@ def test_openai_chatgpt_codex_persists_and_replays_only_final_message(
         ]
     )
 
-    def fake_send_websocket_request(
-        self, *, request_body, headers, connect_timeout, idle_timeout, request_timeout
-    ):
-        del self, headers, connect_timeout, idle_timeout, request_timeout
-        requests.append(request_body)
-        return next(responses)
+    def fake_urlopen(request, timeout):
+        requests.append(json.loads(request.data))
+        return _sse_response(next(responses))
 
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        fake_send_websocket_request,
-    )
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
 
     provider = OpenAIProvider(
         _make_settings(
@@ -160,6 +154,8 @@ def test_openai_chatgpt_replay_collapses_completed_tool_turns(
                         "output": [
                             {
                                 "type": "reasoning",
+                                "id": "rs_1",
+                                "encrypted_content": "opaque",
                                 "summary": [
                                     {
                                         "type": "summary_text",
@@ -228,17 +224,11 @@ def test_openai_chatgpt_replay_collapses_completed_tool_turns(
         ]
     )
 
-    def fake_send_websocket_request(
-        self, *, request_body, headers, connect_timeout, idle_timeout, request_timeout
-    ):
-        del self, headers, connect_timeout, idle_timeout, request_timeout
-        requests.append(request_body)
-        return next(responses)
+    def fake_urlopen(request, timeout):
+        requests.append(json.loads(request.data))
+        return _sse_response(next(responses))
 
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        fake_send_websocket_request,
-    )
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
 
     provider = OpenAIProvider(
         _make_settings(
@@ -275,6 +265,13 @@ def test_openai_chatgpt_replay_collapses_completed_tool_turns(
         turn_usage=TokenUsage(model=DEFAULT_MODEL),
     )
     assert second.text == "Done."
+
+    replay = requests[1]["input"]
+    assert replay[:-3] == requests[0]["input"]
+    reasoning, call, output = replay[-3:]
+    assert reasoning["encrypted_content"] == "opaque"
+    assert "id" not in reasoning and "id" not in call
+    assert call["call_id"] == output["call_id"] == "call_1"
 
     third = provider.request_turn(
         user_input=UserTurnInput(text="Next question"),

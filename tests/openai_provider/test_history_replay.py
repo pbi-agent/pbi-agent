@@ -13,7 +13,7 @@ from pbi_agent.providers.openai_provider import OpenAIProvider
 from pbi_agent.session_store import MessageImageAttachment, MessageRecord
 from pbi_agent.web import uploads
 
-from .helpers import _FakeHTTPResponse, _make_settings
+from .helpers import _FakeHTTPResponse, _make_settings, _sse_response
 
 
 def test_openai_build_request_body_replays_restored_history_without_previous_response_id() -> (
@@ -235,39 +235,35 @@ def test_openai_chatgpt_replays_restored_user_images_without_previous_id(
     )
     requests: list[dict[str, object]] = []
 
-    def fake_send_websocket_request(
-        self, *, request_body, headers, connect_timeout, idle_timeout, request_timeout
-    ):
-        del self, headers, connect_timeout, idle_timeout, request_timeout
-        requests.append(request_body)
-        return [
-            {"type": "response.created", "response": {"id": "resp_1"}},
-            {
-                "type": "response.completed",
-                "response": {
-                    "id": "resp_1",
-                    "model": "gpt-5",
-                    "usage": {
-                        "input_tokens": 5,
-                        "input_tokens_details": {"cached_tokens": 0},
-                        "output_tokens": 3,
-                        "output_tokens_details": {"reasoning_tokens": 1},
+    def fake_urlopen(request, timeout):
+        requests.append(json.loads(request.data))
+        return _sse_response(
+            [
+                {"type": "response.created", "response": {"id": "resp_1"}},
+                {
+                    "type": "response.completed",
+                    "response": {
+                        "id": "resp_1",
+                        "model": "gpt-5",
+                        "usage": {
+                            "input_tokens": 5,
+                            "input_tokens_details": {"cached_tokens": 0},
+                            "output_tokens": 3,
+                            "output_tokens_details": {"reasoning_tokens": 1},
+                        },
+                        "output": [
+                            {
+                                "type": "message",
+                                "role": "assistant",
+                                "content": [{"type": "output_text", "text": "Done."}],
+                            }
+                        ],
                     },
-                    "output": [
-                        {
-                            "type": "message",
-                            "role": "assistant",
-                            "content": [{"type": "output_text", "text": "Done."}],
-                        }
-                    ],
                 },
-            },
-        ]
+            ]
+        )
 
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        fake_send_websocket_request,
-    )
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
 
     provider = OpenAIProvider(
         _make_settings(

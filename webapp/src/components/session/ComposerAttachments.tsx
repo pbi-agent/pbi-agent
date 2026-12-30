@@ -67,9 +67,7 @@ export function ComposerAttachments({ editor }: { editor: ComposerEditor }) {
                   quote={snippet.quote}
                   comment={snippet.comment}
                   onReturnToComposer={() => textareaRef.current?.focus()}
-                  onEdit={composerInputAvailable ? (comment) => {
-                    setReplySnippets((current) => current.map((item) => item.id === snippet.id ? { ...item, comment } : item));
-                  } : undefined}
+                  onEdit={composerInputAvailable ? (comment) => editor.editReplySnippet(snippet.id, comment) : undefined}
                   onRemove={
                     composerInputAvailable
                       ? () => {

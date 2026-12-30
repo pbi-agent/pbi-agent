@@ -282,10 +282,12 @@ export function ReplySelectionPopover({
   const addReply = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
+    // Clearing the quote after focus can also clear the composer caret in Chrome.
+    window.getSelection()?.removeAllRanges();
     if (state.range && state.returnTo === undefined) onAddReply(state.quote, trimmed, state.range);
     else onAddReply(state.quote, trimmed);
-    window.getSelection()?.removeAllRanges();
-    state.returnTo?.focus({ preventScroll: true });
+    // Fall back to the panel only if the composer did not take focus.
+    if (popoverRef.current?.contains(document.activeElement)) state.returnTo?.focus({ preventScroll: true });
     close();
   };
   const cancel = () => {
