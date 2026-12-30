@@ -75,6 +75,13 @@ export default tseslint.config(
     rules: shadcnRules("error"),
   },
   {
+    files: ["site/src/**/*.ts"],
+    languageOptions: {
+      globals: globals.browser,
+      parserOptions: typeCheckedParserOptions,
+    },
+  },
+  {
     files: ["webapp/vite.config.ts"],
     languageOptions: {
       globals: globals.node,

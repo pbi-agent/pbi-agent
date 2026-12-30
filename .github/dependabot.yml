@@ -4,6 +4,7 @@ updates:
     directories:
       - "/"
       - "/webapp"
+      - "/site"
     schedule:
       interval: "weekly"
     # Keep security updates enabled without opening routine version PRs.

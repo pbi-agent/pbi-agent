@@ -1,0 +1,18 @@
+{
+  "name": "pbi-agent-site",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "deploy": "bun run build && cf deploy dist"
+  },
+  "devDependencies": {
+    "cf": "1.4.0",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.3"
+  }
+}

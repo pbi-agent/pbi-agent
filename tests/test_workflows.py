@@ -348,3 +348,14 @@ def test_docs_deploy_workflow_pins_bun_version() -> None:
     workflow = read_workflow("deploy-docs.yml")
 
     assert 'bun-version: "1.5.0"' in workflow
+
+
+def test_site_workflow_deploys_only_from_master() -> None:
+    build, deploy = read_workflow("deploy-site.yml").split("\n  deploy:\n", 1)
+
+    assert 'bun-version: "1.5.0"' in build
+    assert "bunx cf deploy dist --dry-run" in build
+    assert "secrets." not in build
+    assert "if: github.ref == 'refs/heads/master'" in deploy
+    assert "name: pbi-agent.com" in deploy
+    assert "bunx cf deploy dist --message" in deploy

@@ -24,6 +24,7 @@
 - CLI defaults to `web` with saved settings. Use `run` for provider/model flags. Command or visible option changes: update `cli/guides/` and affected indexes. Check `tests/cli/test_doc.py`.
 - Provider and tool HTTP: `urllib.request` only. Default internal storage: `~/.pbi-agent/`, never workspace. Honor explicit overrides.
 - Keep FastAPI (`src/pbi_agent/web/`) and Vite/React/TypeScript (`webapp/`). API changes: align routes, schemas, session manager and frontend client/types. Run `bun run web:api-types`. Include updated `webapp/src/api-types.generated.ts`.
+- Landing page `site/` (pbi-agent.com): separate package without a framework, deployed from `master` by `deploy-site.yml`. Docs (doc.pbi-agent.com): GitHub Pages. See `site/README.md`.
 - Reuse `webapp/src/components/ui/` primitives. Preserve customizations. Use semantic tokens and layout-only classes at call sites. Test opt-in `cva` variants; preserve defaults.
 - Settings forms: follow `ProviderModal` (`FormDialog`, `FieldGroup`, `Field`). Give dialogs, sheets and drawers accessible titles. Check floating UI near viewport edges.
 
@@ -34,5 +35,6 @@
 - Protect credentials with fresh scratch `HOME` for every pytest run: `HOME="$(mktemp -d)" uv run pytest tests/cli/`. Omit path for full suite. Pytest stops at first failure.
 - Frontend: `bun run test:web`, `bun run lint`, `bun run typecheck`, `bun run web:build`. Use Bun pinned in `package.json`. Include tracked bundle changes under `src/pbi_agent/web/static/app/`.
 - Test user-visible behavior. Mock frontend requests at `webapp/src/api.ts`. Use mock WebSockets and fake timers for reconnects.
+- Landing page: `bun install` and `bun run build` in `site/`, then `bun run lint` at the root.
 - Docs site: `bun run docs:build`. Markdown Python fences: `uv run ruff format <file>`.
 - Broad changes: run all Python checks including full pytest, frontend lint and typecheck, plus affected surface checks.
