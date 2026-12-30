@@ -629,6 +629,16 @@ class SessionRunsResponse(BaseModel):
     runs: list[RunSessionModel]
 
 
+class SessionContextPartModel(BaseModel):
+    kind: Literal["tools", "mcp_tools", "system_prompt", "project_rules", "skills"]
+    tokens: int
+    count: int | None
+
+
+class SessionContextResponse(BaseModel):
+    parts: list[SessionContextPartModel]
+
+
 class ChildRunDetailModel(BaseModel):
     run: RunSessionModel
     events: list[ObservabilityEventSummaryModel]

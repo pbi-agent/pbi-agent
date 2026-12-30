@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from typing import Any
+
 from pbi_agent.storage.database import (
     Database,
     now_iso,
@@ -220,6 +223,25 @@ class ObservabilityMixin(Database):
                         )
                     records.append(ObservabilityEventSummaryRecord(**fields))
         return records
+
+    def latest_request_tools(self, session_id: str) -> list[Any] | None:
+        """Return the tool definitions the main agent last sent to its model."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT json_extract(e.request_payload_json, '$.tools') AS tools "
+                "FROM observability_events e "
+                "JOIN run_sessions r ON r.run_session_id = e.run_session_id "
+                "WHERE e.session_id = ? AND e.event_type = 'model_call' "
+                "AND r.agent_name = 'main' "
+                "AND r.agent_type IN ('session_turn', 'single_turn') "
+                "AND json_valid(e.request_payload_json) "
+                "ORDER BY e.timestamp DESC, e.id DESC LIMIT 1",
+                (session_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        tools = json.loads(row["tools"]) if row["tools"] else []
+        return tools if isinstance(tools, list) else []
 
     def get_observability_event(
         self, *, run_session_id: str, step_index: int

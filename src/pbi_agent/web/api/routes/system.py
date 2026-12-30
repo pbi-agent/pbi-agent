@@ -60,6 +60,8 @@ from pbi_agent.web.api.schemas.system import (
     RunFilterValuesResponse,
     RunSessionDetailResponse,
     RunSessionModel,
+    SessionContextPartModel,
+    SessionContextResponse,
     SessionDetailResponse,
     SessionFileUploadResponse,
     SessionImageUploadResponse,
@@ -612,6 +614,20 @@ def list_session_runs(
         raise not_found("Session not found.") from exc
     return SessionRunsResponse(
         runs=[model_from_payload(RunSessionModel, item) for item in payload]
+    )
+
+
+@router.get("/sessions/{session_id}/context", response_model=SessionContextResponse)
+def get_session_context(
+    session_id: SessionIdPath,
+    manager: SessionManagerDep,
+) -> SessionContextResponse:
+    try:
+        payload = manager.session_context(session_id)
+    except KeyError as exc:
+        raise not_found("Session not found.") from exc
+    return SessionContextResponse(
+        parts=[model_from_payload(SessionContextPartModel, item) for item in payload]
     )
 
 
