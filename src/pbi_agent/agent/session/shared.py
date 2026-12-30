@@ -32,8 +32,6 @@ _ACTIVE_MCP_TOOL_NAMES_LOCK = threading.Lock()
 
 NEW_SESSION_SENTINEL = "__new_session__"
 RESUME_SESSION_PREFIX = "__resume_session__:"
-SUB_AGENT_MAX_REQUESTS = 400
-SUB_AGENT_MAX_ELAPSED_SECONDS = 1800.0
 SUB_AGENT_MAX_DEPTH = 2
 INTERACTIVE_ONLY_TOOLS = set(UI_ONLY_TOOL_NAMES)
 ATTENDED_TOOLS = set(ATTENDED_TOOL_NAMES)
@@ -78,13 +76,6 @@ COMPACTION_CONTINUATION_PROMPT = (
 )
 PROVIDER_INPUT_HISTORY_ITEM = "provider_input_item"
 OPENAI_RESPONSES_HISTORY_FORMAT = "openai_responses"
-
-
-class SubAgentRunError(RuntimeError):
-    def __init__(self, error_type: str, message: str) -> None:
-        super().__init__(message)
-        self.error_type = error_type
-        self.message = message
 
 
 class SessionTurnInterrupted(RuntimeError):

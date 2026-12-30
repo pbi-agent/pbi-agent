@@ -65,6 +65,7 @@ def test_sub_agent_background_starts_task_and_derives_intent(
     task = finished[0]
     assert captured["intent"] == "Audit auth module"
     assert captured["task"] == "Audit auth\nmodule"
+    assert task.timeout_ms == 0  # type: ignore[attr-defined]
     assert task.kind == "sub_agent"  # type: ignore[attr-defined]
     assert task.sub_agent_id == "subagent-7"  # type: ignore[attr-defined]
     assert task.status == "completed"  # type: ignore[attr-defined]
@@ -92,7 +93,6 @@ def test_background_sub_agent_kill_sets_cancel_event() -> None:
         task_instruction="x",
         intent="Long job",
         working_directory=".",
-        timeout_ms=10_000,
         tool_call_id=None,
     )
     manager.kill(task.task_id)

@@ -49,9 +49,7 @@ class SubAgentTask:
             with keep_awake.during_run(self.store):
                 result = self._run()
             status = result["status"]
-            if result.get("error", {}).get("type") == "interrupted" and not getattr(
-                self.cancel_event, "timed_out", False
-            ):
+            if result.get("error", {}).get("type") == "interrupted":
                 status = "interrupted"
         except KeyboardInterrupt:
             # Ctrl-C in the CLI: keep the last completed call usable.
@@ -107,8 +105,6 @@ class SubAgentTask:
             return self._start_child(
                 agent_model_profile_id, agent_declares_tool_availability
             )
-        except rt.SubAgentRunError as exc:
-            return self._fail(exc.error_type, exc.message)
         except rt.SessionTurnInterrupted:
             message = "Sub-agent interrupted by user."
             if self.child_display is not None:
@@ -425,7 +421,7 @@ class SubAgentTask:
         child_display: rt.DisplayProtocol,
         child_session_usage: rt.TokenUsage,
         child_hook_runtime: rt.HookRuntime,
-    ) -> int:
+    ) -> None:
         if self.conversation.messages and self.store:
             items = history_items_for_provider_restore(
                 self.store,
@@ -447,13 +443,6 @@ class SubAgentTask:
                 hook_runtime=child_hook_runtime,
                 child=compact,
             )
-            request_count = self.conversation.summaries
-            if request_count >= rt.SUB_AGENT_MAX_REQUESTS:
-                raise rt.SubAgentRunError(
-                    "request_limit_exceeded",
-                    "Sub-agent exceeded the maximum provider request limit.",
-                )
-        return self.conversation.summaries
 
     def _request_turns(
         self,
@@ -484,7 +473,7 @@ class SubAgentTask:
             parent_context=self.parent_context,
         )
         compact = ChildCompaction(self.conversation, child_tracer, child_turn_usage)
-        request_count = self._restore(
+        self._restore(
             provider, compact, child_display, child_session_usage, child_hook_runtime
         )
         start_hook_context = child_hooks.run_subagent_start(
@@ -509,7 +498,6 @@ class SubAgentTask:
             )
         self.conversation.append("user", child_user_message)
         child_display.render_user_message(child_user_message)
-        rt._raise_if_sub_agent_timed_out(self.started_at)
         response = provider.request_turn(
             user_message=child_user_message,
             session_id=self.conversation.id,
@@ -518,8 +506,7 @@ class SubAgentTask:
             turn_usage=child_turn_usage,
             tracer=child_tracer,
         )
-        request_count += 1
-        # All three paths share the same child context, pending exchanges and budget.
+        # All three paths share the same child context, pending exchanges.
         loop: dict[str, Any] = dict(
             provider=provider,
             max_workers=child_settings.max_tool_workers,
@@ -527,9 +514,6 @@ class SubAgentTask:
             session_usage=child_session_usage,
             turn_usage=child_turn_usage,
             sub_agent_depth=self.sub_agent_depth + 1,
-            max_requests=rt.SUB_AGENT_MAX_REQUESTS,
-            started_at=self.started_at,
-            max_elapsed_seconds=rt.SUB_AGENT_MAX_ELAPSED_SECONDS,
             child=compact,
             store=self.store,
             session_id=self.conversation.id,
@@ -539,15 +523,12 @@ class SubAgentTask:
             background=background,
             current_turn_tool_exchanges=[],
         )
-        response, had_tool_errors, request_count = rt._run_tool_iterations(
+        response, had_tool_errors, _ = rt._run_tool_iterations(
             response=response,
-            request_count=request_count,
             **loop,
         )
-        response, wake_had_errors, request_count = rt._wake_on_background_results(
+        response, wake_had_errors, _ = rt._wake_on_background_results(
             response=response,
-            request_count=request_count,
-            deadline=self.started_at + rt.SUB_AGENT_MAX_ELAPSED_SECONDS,
             **loop,
         )
         had_tool_errors = had_tool_errors or wake_had_errors
@@ -558,11 +539,7 @@ class SubAgentTask:
             response=response,
             tracer=child_tracer,
         )
-        if (
-            stop_hook_result.continuation_prompt
-            and request_count < rt.SUB_AGENT_MAX_REQUESTS
-        ):
-            rt._raise_if_sub_agent_timed_out(self.started_at)
+        if stop_hook_result.continuation_prompt:
             continuation_prompt = stop_hook_result.continuation_prompt
             self.conversation.append("user", continuation_prompt)
             child_display.render_user_message(continuation_prompt)
@@ -574,15 +551,12 @@ class SubAgentTask:
                 turn_usage=child_turn_usage,
                 tracer=child_tracer,
             )
-            request_count += 1
-            response, continuation_tool_errors, request_count = rt._run_tool_iterations(
+            response, continuation_tool_errors, _ = rt._run_tool_iterations(
                 response=response,
-                request_count=request_count,
                 **loop,
             )
             had_tool_errors = had_tool_errors or continuation_tool_errors
         rt._raise_if_interrupted(child_display)
-        rt._raise_if_sub_agent_timed_out(self.started_at)
         self.conversation.append("assistant", response.text)
         self.conversation.context_tokens = child_session_usage.context_tokens
         elapsed = rt.time.monotonic() - self.started_at

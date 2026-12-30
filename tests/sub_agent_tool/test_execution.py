@@ -206,3 +206,45 @@ def test_run_sub_agent_task_excludes_interact(monkeypatch) -> None:
     assert isinstance(captured_settings, Settings)
     assert captured_settings.allowed_tools == ("sub_agent",)
     assert "Use `interact`" not in str(captured["system_prompt"])
+
+
+def test_sub_agent_can_exceed_400_requests_and_30_minutes(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from pbi_agent.agent.session import runtime
+
+    class LongRun(_ProviderStub):
+        settings = Settings(
+            api_key="test-key", provider="openai", model="gpt-5", compact_threshold=0
+        )
+
+        def request_turn(self, **kwargs):  # type: ignore[override,no-untyped-def]
+            response = super().request_turn(**kwargs)
+            count = len(self.request_messages)
+            if count <= 400:
+                response.function_calls.append(
+                    ToolCall(call_id=str(count), name="shell", arguments={})
+                )
+            return response
+
+        def execute_tool_calls(self, response, **kwargs):  # type: ignore[override,no-untyped-def]
+            return [
+                {"call_id": response.function_calls[0].call_id, "output": "ok"}
+            ], False
+
+    provider = LongRun()
+    monkeypatch.setattr(
+        "pbi_agent.agent.session.create_provider", lambda *a, **kw: provider
+    )
+    clock = SimpleNamespace(monotonic=lambda: len(provider.request_messages) * 5.0)
+    monkeypatch.setattr(runtime, "time", clock)
+    result = run_sub_agent_task(
+        "Run a long job",
+        provider.settings,
+        _ParentDisplay(),
+        parent_session_usage=TokenUsage(),
+        parent_turn_usage=TokenUsage(),
+        tool_catalog=ToolCatalog.from_builtin_registry(),
+    )
+    assert result == {"status": "completed", "final_output": "child complete"}
+    assert len(provider.request_messages) == 401

@@ -104,7 +104,6 @@ def test_background_child_keeps_parent_scope_when_turn_ends() -> None:
             task_instruction="test",
             intent="test",
             working_directory=".",
-            timeout_ms=5000,
             tool_call_id=None,
         )
     ready.set()

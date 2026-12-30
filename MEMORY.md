@@ -85,3 +85,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Run analysis: replaced highlights with a full-width RunInputChart. Build passed; verified 1,536px chart width and click-to-inspect on the live run.
 - Session composer: workspace above prompt, attachment/profile and context donut below. Verified desktop, 360px usage popover and 320px multiline input/profile menu in Chrome. Types, lint, build and changed-file gate passed.
 - Composer header: balanced spacing around the focused input ring. Chrome measured 6px above and below controls at desktop and 360px widths; build, lint, types and changed-file gate passed.
+- Removed elapsed-time and provider request caps for foreground/background sub-agents; 167 tests passed including 401 requests over 2,005 simulated seconds and manual cancellation.

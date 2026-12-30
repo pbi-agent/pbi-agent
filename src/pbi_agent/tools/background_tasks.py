@@ -40,10 +40,6 @@ MAX_CONCURRENT_BACKGROUND_TASKS = 4
 OUTPUT_SETTLE_MS = 300
 
 
-class ChildCancellation(threading.Event):
-    timed_out = False
-
-
 @dataclass(slots=True)
 class BackgroundTask:
     task_id: str
@@ -366,7 +362,6 @@ class BackgroundTaskManager:
         task_instruction: str,
         intent: str,
         working_directory: str,
-        timeout_ms: int,
         tool_call_id: str | None,
     ) -> BackgroundTask:
         """Run a sub-agent callable in a background thread."""
@@ -378,10 +373,10 @@ class BackgroundTaskManager:
                 intent=intent,
                 working_directory=working_directory,
                 tool_call_id=tool_call_id,
-                timeout_ms=timeout_ms,
+                timeout_ms=0,
                 started_at=time.time(),
                 kind="sub_agent",
-                cancel_event=ChildCancellation(),
+                cancel_event=threading.Event(),
             )
             self._tasks[task.task_id] = task
         threading.Thread(
@@ -518,8 +513,6 @@ class BackgroundTaskManager:
         if task.kind == "sub_agent":
             if task.status == "running" and task.cancel_event is not None:
                 task.kill_reason = reason
-                if isinstance(task.cancel_event, ChildCancellation):
-                    task.cancel_event.timed_out = reason == "timed_out"
                 task.cancel_event.set()
             return
         process = task.process
@@ -587,12 +580,6 @@ class BackgroundTaskManager:
     def _watch_sub_agent(self, task: BackgroundTask, run: SubAgentRunner) -> None:
         assert task.cancel_event is not None
         cancel_event = task.cancel_event
-        timer = threading.Timer(
-            task.timeout_ms / 1000.0,
-            lambda: self._terminate(task, reason="timed_out"),
-        )
-        timer.daemon = True
-        timer.start()
 
         def on_started(sub_agent_id: str | None) -> None:
             if sub_agent_id:
@@ -606,8 +593,6 @@ class BackgroundTaskManager:
                 "status": "failed",
                 "error": {"type": "sub_agent_failed", "message": str(exc)},
             }
-        finally:
-            timer.cancel()
         final_output = result.get("final_output")
         if isinstance(final_output, str):
             from pbi_agent.tools.model_output import render_sub_agent_output

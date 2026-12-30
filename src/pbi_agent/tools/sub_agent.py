@@ -290,8 +290,6 @@ def _start_background(
     intent: str,
     context: ToolContext,
 ) -> dict[str, Any]:
-    from pbi_agent.tools.background_tasks import DEFAULT_BACKGROUND_TIMEOUT_MS
-
     def failed(message: str) -> dict[str, Any]:
         return {
             "status": "failed",
@@ -316,7 +314,6 @@ def _start_background(
             task_instruction=task_instruction,
             intent=intent,
             working_directory=str(root),
-            timeout_ms=DEFAULT_BACKGROUND_TIMEOUT_MS,
             tool_call_id=context.tool_call_id,
         )
     except Exception as exc:

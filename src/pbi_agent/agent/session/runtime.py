@@ -41,9 +41,7 @@ from pbi_agent.agent.session.shared import (
     ATTENDED_TOOLS,
     INTERACTIVE_ONLY_TOOLS,
     SERIAL_TOOLS,
-    SUB_AGENT_MAX_ELAPSED_SECONDS,
     SessionTurnInterrupted,
-    SubAgentRunError,
 )
 from pbi_agent.agent.skill_discovery import (
     extract_explicit_skill_names,
@@ -142,7 +140,6 @@ RESUME_SESSION_PREFIX = _shared.RESUME_SESSION_PREFIX
 SKILLS_COMMAND = _shared.SKILLS_COMMAND
 SUB_AGENT_DISABLED_TOOLS = _shared.SUB_AGENT_DISABLED_TOOLS
 SUB_AGENT_MAX_DEPTH = _shared.SUB_AGENT_MAX_DEPTH
-SUB_AGENT_MAX_REQUESTS = _shared.SUB_AGENT_MAX_REQUESTS
 
 _build_user_turn_input = _commands.build_user_turn_input
 _close_store = _commands.close_store
@@ -891,10 +888,7 @@ def _run_tool_iterations(
     session_usage: TokenUsage,
     turn_usage: TokenUsage,
     sub_agent_depth: int = 0,
-    max_requests: int | None = None,
     request_count: int = 0,
-    started_at: float | None = None,
-    max_elapsed_seconds: float | None = None,
     store: SessionStore | None = None,
     child: ChildCompaction | None = None,
     session_id: str | None = None,
@@ -914,11 +908,6 @@ def _run_tool_iterations(
 
     while response.has_tool_calls:
         _raise_if_interrupted(display)
-        if started_at is not None and max_elapsed_seconds is not None:
-            _raise_if_sub_agent_timed_out(
-                started_at,
-                max_elapsed_seconds=max_elapsed_seconds,
-            )
         display.debug("model requested tool execution")
         _log.debug(
             "Executing tool iteration: %d function call(s)",
@@ -970,11 +959,6 @@ def _run_tool_iterations(
                 (list(response.function_calls), list(tool_result_items))
             )
 
-        if child and max_requests is not None and request_count >= max_requests:
-            raise SubAgentRunError(
-                "request_limit_exceeded",
-                f"Sub-agent exceeded the maximum provider request limit ({max_requests}).",
-            )
         summaries = child.conversation.summaries if child else 0
         compacted_after_tools = bool(tool_result_items) and _compact_after_tools(
             provider=provider,
@@ -989,8 +973,6 @@ def _run_tool_iterations(
 
         if child:
             request_count += child.conversation.summaries - summaries
-            if started_at is not None:
-                _raise_if_sub_agent_timed_out(started_at)
             if compacted_after_tools:
                 child.conversation.append(
                     "user", _compaction_continuation_prompt(current_user_turn_text)
@@ -1003,15 +985,6 @@ def _run_tool_iterations(
                     metadata={"step": "tool_iteration", "empty_result": True},
                 )
             break
-
-        if max_requests is not None and request_count >= max_requests:
-            raise SubAgentRunError(
-                "request_limit_exceeded",
-                (
-                    "Sub-agent exceeded the maximum provider request limit "
-                    f"({max_requests})."
-                ),
-            )
 
         steer_user_input = _drain_checkpoint_follow_ups(
             provider=provider,
@@ -1075,9 +1048,7 @@ def _wake_on_background_results(
     session_usage: TokenUsage,
     turn_usage: TokenUsage,
     tracer: RunTracer | None,
-    deadline: float | None = None,
     request_count: int = 0,
-    max_requests: int | None = None,
     session_id: str | None = None,
     instructions: str | None = None,
     **tool_iteration_kwargs: Any,
@@ -1090,10 +1061,7 @@ def _wake_on_background_results(
     """
     had_errors = False
     while background is not None:
-        if max_requests is not None and request_count >= max_requests:
-            break
         results = background.next_wake_input(
-            deadline=deadline,
             interrupted=lambda: _interrupt_requested(display),
         )
         _raise_if_interrupted(display)
@@ -1123,7 +1091,6 @@ def _wake_on_background_results(
             session_id=session_id,
             instructions=instructions,
             request_count=request_count,
-            max_requests=max_requests,
             background=background,
             **tool_iteration_kwargs,
         )
@@ -1182,19 +1149,6 @@ def _drain_checkpoint_follow_ups(
         text="\n\n".join(texts),
         images=images,
     )
-
-
-def _raise_if_sub_agent_timed_out(
-    started_at: float,
-    *,
-    max_elapsed_seconds: float = SUB_AGENT_MAX_ELAPSED_SECONDS,
-) -> None:
-    elapsed = time.monotonic() - started_at
-    if elapsed > max_elapsed_seconds:
-        raise SubAgentRunError(
-            "timeout",
-            (f"Sub-agent exceeded the wall-clock limit ({int(max_elapsed_seconds)}s)."),
-        )
 
 
 open_runtime_provider = _open_runtime_provider
