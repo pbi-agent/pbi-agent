@@ -40,10 +40,31 @@ import {
 import { Switch } from "../ui/switch";
 import { CORE_TOOLS, TOOL_VISIBILITY_OPTIONS, type ToolName } from "./builtinTools";
 
-function supportsReasoningSummary(provider?: ProviderView) {
-  return provider?.kind === "anthropic" || provider?.kind === "openai" || provider?.kind === "chatgpt" ||
-    (provider?.kind === "azure" &&
-      /\/openai\/v1\/responses\/*(?:[?#]|$)/i.test(provider.responses_url ?? ""));
+const summaryLabels = {
+  auto: "settings.summaryAuto",
+  none: "settings.summaryNone",
+  concise: "settings.summaryConcise",
+  detailed: "settings.summaryDetailed",
+  summarized: "settings.summarySummarized",
+  omitted: "settings.summaryOmitted",
+} as const;
+
+function summaryOptions(provider?: ProviderView): readonly (keyof typeof summaryLabels)[] {
+  switch (provider?.kind) {
+    case "google":
+      return ["auto", "none"];
+    case "anthropic":
+      return ["auto", "summarized", "omitted"];
+    case "azure":
+    case "openai":
+    case "chatgpt":
+      if (provider.kind === "azure" && !/\/openai\/v1\/responses\/*(?:[?#]|$)/i.test(provider.responses_url ?? "")) {
+        return [];
+      }
+      return ["auto", "concise", "detailed", "none"];
+    default:
+      return [];
+  }
 }
 
 function ReasoningSummaryField({ provider, value, onChange }: {
@@ -52,16 +73,19 @@ function ReasoningSummaryField({ provider, value, onChange }: {
   onChange: (value: string) => void;
 }) {
   const { t: msg } = useTranslation("ui");
-  if (!supportsReasoningSummary(provider)) return null;
-  const anthropic = provider?.kind === "anthropic";
+  const choices = summaryOptions(provider);
+  if (!choices.length) return null;
+  const hint = provider?.kind === "google"
+    ? "settings.geminiSummaryHint"
+    : provider?.kind === "anthropic"
+      ? "settings.anthropicSummaryHint"
+      : "settings.reasoningSummaryHint";
   return (
     <Field>
       <div className="flex items-center gap-1">
         <FieldLabel>{msg("settings.reasoningSummary")}</FieldLabel>
         <FieldHint label={msg("settings.reasoningSummary")}>
-          {anthropic
-            ? msg("settings.anthropicSummaryHint")
-            : msg("settings.reasoningSummaryHint")}
+          {msg(hint)}
         </FieldHint>
       </div>
       <Select
@@ -75,19 +99,9 @@ function ReasoningSummaryField({ provider, value, onChange }: {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="auto">{msg("settings.summaryAuto")}</SelectItem>
-          {anthropic ? (
-            <>
-              <SelectItem value="summarized">{msg("settings.summarySummarized")}</SelectItem>
-              <SelectItem value="omitted">{msg("settings.summaryOmitted")}</SelectItem>
-            </>
-          ) : (
-            <>
-              <SelectItem value="concise">{msg("settings.summaryConcise")}</SelectItem>
-              <SelectItem value="detailed">{msg("settings.summaryDetailed")}</SelectItem>
-              <SelectItem value="none">{msg("settings.summaryNone")}</SelectItem>
-            </>
-          )}
+          {choices.map((choice) => (
+            <SelectItem key={choice} value={choice}>{msg(summaryLabels[choice])}</SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </Field>
@@ -555,10 +569,7 @@ export function ModelProfileModal({
     if (newProvider?.kind !== "openai") {
       updates.reasoning_mode = "";
     }
-    if (
-      !supportsReasoningSummary(newProvider) ||
-      (newProvider?.kind === "anthropic") !== (selectedProvider?.kind === "anthropic")
-    ) {
+    if (!summaryOptions(newProvider).some((choice) => choice === form.reasoning_summary)) {
       updates.reasoning_summary = "auto";
     }
     set(updates);
@@ -576,7 +587,7 @@ export function ModelProfileModal({
       sub_agent_model: subAgentModel || null,
       reasoning_effort: form.reasoning_effort.trim() || null,
       reasoning_summary:
-        form.reasoning_summary !== "auto" && supportsReasoningSummary(selectedProvider)
+        form.reasoning_summary !== "auto" && summaryOptions(selectedProvider).some((choice) => choice === form.reasoning_summary)
           ? form.reasoning_summary
           : null,
       reasoning_mode:

@@ -619,7 +619,7 @@ def _add_profile_options(
     summary_group.add_argument(
         "--reasoning-summary",
         choices=REASONING_SUMMARIES,
-        help="Reasoning summary: auto (default), summarized/omitted for Anthropic, or concise/detailed/none for OpenAI, ChatGPT and Azure Responses.",
+        help="Reasoning summary: auto (default), none for Gemini Interactions, summarized/omitted for Anthropic, or concise/detailed/none for OpenAI, ChatGPT and Azure Responses.",
     )
     if allow_reasoning_mode_clear:
         summary_group.add_argument(

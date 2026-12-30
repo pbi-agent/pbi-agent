@@ -21,7 +21,7 @@ Unset optional fields are stored empty, and the provider or runtime default appl
 - `--provider-id PROVIDER_ID` (required): saved provider ID; must exist and be an LLM provider kind.
 - `--model MODEL`: main model; unset means the provider default.
 - `--sub-agent-model SUB_AGENT_MODEL`: model for the `sub_agent` tool; unset uses the profile's main model.
-- `--reasoning-summary {auto,concise,detailed,none,summarized,omitted}` controls reasoning summaries. Anthropic adaptive thinking accepts `auto` (model default), `summarized` or `omitted`. OpenAI, ChatGPT and Azure Responses accept `auto`, `concise`, `detailed` or `none`. The default is `auto`.
+- `--reasoning-summary {auto,concise,detailed,none,summarized,omitted}` controls reasoning summaries. Gemini Interactions accepts `auto` or `none`. Anthropic adaptive thinking accepts `auto` (model default), `summarized` or `omitted`. OpenAI, ChatGPT and Azure Responses accept `auto`, `concise`, `detailed` or `none`. The default is `auto`.
 - `--reasoning-effort REASONING_EFFORT`: free-form, passed to the provider (for example `low`, `medium`, `high`, `xhigh`).
 - `--reasoning-mode {standard,pro}`: OpenAI Responses reasoning mode; provider kind must be `openai` and the model (and sub-agent model) must support it.
 - `--max-tokens MAX_TOKENS`: output token cap, >= 1 (runtime default 16384).

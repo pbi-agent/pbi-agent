@@ -39,7 +39,7 @@ pbi-agent run --doc > run-guide.md
 | `--sub-agent-model` | `PBI_AGENT_SUB_AGENT_MODEL` | per-provider sub-model | Optional model override for `sub_agent`. When unset, child agents use the provider-specific sub-agent default from `config.py`. |
 | `--max-tokens` | `PBI_AGENT_MAX_TOKENS` | `16384` | Max output tokens for the selected provider. |
 | `--reasoning-effort` | `PBI_AGENT_REASONING_EFFORT` | `medium` | Requested reasoning effort: `low`, `medium`, `high`, or `xhigh`. |
-| `--reasoning-summary` | `PBI_AGENT_REASONING_SUMMARY` | `auto` | Summary detail for OpenAI, ChatGPT and Azure OpenAI Responses. Choose `auto`, `concise`, `detailed` or `none`. Anthropic adaptive thinking accepts `auto`, `summarized` or `omitted`. |
+| `--reasoning-summary` | `PBI_AGENT_REASONING_SUMMARY` | `auto` | Summary detail for OpenAI, ChatGPT and Azure OpenAI Responses. Choose `auto`, `concise`, `detailed` or `none`. Gemini Interactions accepts `auto` or `none`. Anthropic adaptive thinking accepts `auto`, `summarized` or `omitted`. |
 | `--max-tool-workers` | `PBI_AGENT_MAX_TOOL_WORKERS` | `4` | Maximum parallel workers for tool execution. |
 | `--max-retries` | `PBI_AGENT_MAX_RETRIES` | `3` | Maximum retries for transient provider failures and rate limits. |
 | `--compact-threshold` | `PBI_AGENT_COMPACT_THRESHOLD` | 80% of the model context window | Auto-compaction token threshold; `0` disables. |

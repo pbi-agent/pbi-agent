@@ -177,9 +177,9 @@ def test_saved_auto_allows_provider_edits(azure_summary_profile) -> None:
 
 def test_saved_auto_allows_changing_profile_provider(azure_summary_profile) -> None:
     create_provider_config(
-        ProviderConfig(id="goog", name="Google", kind="google", api_key="test")
+        ProviderConfig(id="other", name="Other", kind="xai", api_key="test")
     )
-    updated, _ = update_model_profile_config("demo", provider_id="goog")
+    updated, _ = update_model_profile_config("demo", provider_id="other")
     assert updated.reasoning_summary is None
 
 
@@ -217,15 +217,19 @@ def test_azure_override_ignores_only_inherited_summary(
         resolve_settings(_args(*flags, "run", "-p", "hi")).validate()
 
 
-def test_anthropic_summary_precedence(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("kind", "saved", "override"),
+    [("anthropic", "summarized", "omitted"), ("google", "none", "auto")],
+)
+def test_provider_summary_precedence(monkeypatch, kind, saved, override) -> None:
     monkeypatch.setattr(config_module, "load_dotenv", lambda: None)
     _clear_runtime_env(monkeypatch)
     create_provider_config(
-        ProviderConfig(id="claude", name="Claude", kind="anthropic", api_key="test")
+        ProviderConfig(id=kind, name=kind, kind=kind, api_key="test")
     )
     create_model_profile_config(
         ModelProfileConfig(
-            id="demo", name="Demo", provider_id="claude", reasoning_summary="summarized"
+            id="demo", name="Demo", provider_id=kind, reasoning_summary=saved
         )
     )
 
@@ -236,7 +240,7 @@ def test_anthropic_summary_precedence(monkeypatch) -> None:
         settings.validate()
         return settings.reasoning_summary
 
-    assert summary() == "summarized"
-    monkeypatch.setenv("PBI_AGENT_REASONING_SUMMARY", "omitted")
-    assert summary() == "omitted"
-    assert summary("--reasoning-summary", "auto") == "auto"
+    assert summary() == saved
+    monkeypatch.setenv("PBI_AGENT_REASONING_SUMMARY", override)
+    assert summary() == override
+    assert summary("--reasoning-summary", saved) == saved

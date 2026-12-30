@@ -1143,6 +1143,7 @@
     "maxTokens": "Nombre maximal de jetons",
     "reasoningSummary": "Résumé du raisonnement",
     "reasoningSummaryHint": "Choisissez le niveau de détail des résumés sans modifier l’effort de raisonnement.",
+    "geminiSummaryHint": "Automatique demande des résumés du raisonnement si disponibles. Aucun désactive les résumés sans modifier l’effort de raisonnement.",
     "anthropicSummaryHint": "Affichez ou masquez les résumés sur les modèles à réflexion adaptative. Automatique utilise le réglage du modèle sans modifier l’effort de raisonnement.",
     "summarySummarized": "Résumé",
     "summaryOmitted": "Omis",

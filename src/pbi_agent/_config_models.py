@@ -31,7 +31,7 @@ def supports_reasoning_summary(provider: str, responses_url: str | None) -> bool
 
         return azure_endpoint_kind(responses_url) == AzureEndpointKind.OPENAI_RESPONSES
     # Profile loading may only know the provider kind until runtime resolution.
-    return provider in {"openai", "chatgpt", "azure", "anthropic"}
+    return provider in {"openai", "chatgpt", "azure", "anthropic", "google"}
 
 
 def reasoning_summary_choices(provider: str | None) -> tuple[str, ...]:
@@ -41,6 +41,8 @@ def reasoning_summary_choices(provider: str | None) -> tuple[str, ...]:
         return cfg.REASONING_SUMMARIES
     if provider == "anthropic":
         return cfg.ANTHROPIC_REASONING_SUMMARIES
+    if provider == "google":
+        return cfg.GOOGLE_REASONING_SUMMARIES
     return cfg.OPENAI_REASONING_SUMMARIES
 
 
@@ -55,7 +57,7 @@ def _validate_reasoning_summary(
                 "Reasoning summary requires an Azure OpenAI Responses endpoint."
             )
         raise ConfigError(
-            "Reasoning summary requires OpenAI, ChatGPT, Azure Responses or Anthropic."
+            "Reasoning summary requires OpenAI, ChatGPT, Azure Responses, Anthropic or Google Gemini."
         )
     choices = reasoning_summary_choices(provider)
     if value.strip() not in choices:

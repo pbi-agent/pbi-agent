@@ -239,7 +239,7 @@ def _add_model_options(parser: argparse.ArgumentParser) -> None:
     model_group.add_argument(
         "--reasoning-summary",
         choices=REASONING_SUMMARIES,
-        help="Reasoning summary: auto (default), summarized/omitted for Anthropic, or concise/detailed/none for OpenAI, ChatGPT and Azure Responses.",
+        help="Reasoning summary: auto (default), none for Gemini Interactions, summarized/omitted for Anthropic, or concise/detailed/none for OpenAI, ChatGPT and Azure Responses.",
     )
     model_group.add_argument(
         "--service-tier",

@@ -44,7 +44,7 @@ Model behavior:
 - `--model MODEL`: main model. Env `PBI_AGENT_MODEL`. Default: profile model, else a per-provider default (none for `generic`, which then omits the model from requests).
 - `--sub-agent-model SUB_AGENT_MODEL`: model for `sub_agent` children. Env `PBI_AGENT_SUB_AGENT_MODEL`. Default: the profile's sub-agent model, else the profile main model; with no profile, a per-provider sub-agent default.
 - `--max-tokens MAX_TOKENS`: max output tokens. Env `PBI_AGENT_MAX_TOKENS`. Default `16384`.
-- `--reasoning-summary {auto,concise,detailed,none,summarized,omitted}` controls reasoning summaries. Anthropic adaptive thinking accepts `auto` (model default), `summarized` or `omitted`. OpenAI, ChatGPT and Azure Responses accept `auto`, `concise`, `detailed` or `none`. Env `PBI_AGENT_REASONING_SUMMARY`. The default is `auto`.
+- `--reasoning-summary {auto,concise,detailed,none,summarized,omitted}` controls reasoning summaries. Gemini Interactions accepts `auto` or `none`. Anthropic adaptive thinking accepts `auto` (model default), `summarized` or `omitted`. OpenAI, ChatGPT and Azure Responses accept `auto`, `concise`, `detailed` or `none`. Env `PBI_AGENT_REASONING_SUMMARY`. The default is `auto`.
 - `--reasoning-effort LEVEL`: reasoning effort (common values `low`, `medium`, `high`, `xhigh`; provider-specific values are accepted). Env `PBI_AGENT_REASONING_EFFORT`. Default `medium`.
 - `--service-tier TIER`: OpenAI service tier, one of `auto`, `default`, `flex`, `priority`. Env `PBI_AGENT_SERVICE_TIER`. Only valid with the OpenAI provider.
 

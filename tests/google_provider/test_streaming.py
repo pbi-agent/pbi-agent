@@ -32,7 +32,13 @@ class _Preview(_DisplayStub):
         self.events.append(("delta", text))
 
 
-def test_streamed_tool_round_trip(monkeypatch):
+@pytest.mark.parametrize("summary", ["auto", "none"])
+def test_streamed_tool_round_trip(monkeypatch, summary):
+    summaries = []
+    if summary == "auto":
+        summaries.append(
+            _delta(0, "thought_summary", content={"type": "text", "text": "Checking"})
+        )
     responses = iter(
         [
             _stream(
@@ -41,9 +47,7 @@ def test_streamed_tool_round_trip(monkeypatch):
                     "interaction": {"id": "tool", "status": "in_progress"},
                 },
                 {"event_type": "step.start", "index": 0, "step": {"type": "thought"}},
-                _delta(
-                    0, "thought_summary", content={"type": "text", "text": "Checking"}
-                ),
+                *summaries,
                 _delta(0, "thought_signature", signature="sig"),
                 {"event_type": "step.stop", "index": 0},
                 {
@@ -99,12 +103,12 @@ def test_streamed_tool_round_trip(monkeypatch):
         return next(responses)
 
     monkeypatch.setattr(urllib.request, "urlopen", post)
-    provider = GoogleProvider(_make_settings())
+    provider = GoogleProvider(_make_settings(reasoning_summary=summary))
     display = _Preview()
     usage = TokenUsage()
     kwargs = dict(display=display, session_usage=usage, turn_usage=TokenUsage())
     result = provider.request_turn(user_message="lookup", **kwargs)
-    assert result.reasoning_content == "Checking"
+    assert result.reasoning_content == ("Checking" if summary == "auto" else "")
     assert result.provider_data["thought_signatures"] == ["sig"]
     assert result.usage.provider_total_tokens == 7
     (call,) = result.function_calls
@@ -121,6 +125,9 @@ def test_streamed_tool_round_trip(monkeypatch):
         ],
         **kwargs,
     )
+    for request in requests:
+        assert request["generation_config"]["thinking_summaries"] == summary
+        assert request["generation_config"]["thinking_level"] == "high"
     assert requests[1]["previous_interaction_id"] == "tool"
     assert provider.get_conversation_checkpoint() == "done"
     assert result.text == "Got it"

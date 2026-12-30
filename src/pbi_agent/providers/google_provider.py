@@ -305,7 +305,7 @@ class GoogleProvider(Provider):
                     self._settings.reasoning_effort,
                     self._settings.reasoning_effort,
                 ),
-                "thinking_summaries": "auto",
+                "thinking_summaries": self._settings.reasoning_summary or "auto",
                 "max_output_tokens": self._settings.max_tokens,
             },
         }

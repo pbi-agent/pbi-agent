@@ -505,26 +505,31 @@ describe("SettingsPage", () => {
     );
   });
 
-  it("saves Anthropic thinking display choices", async () => {
+  it.each([
+    { kind: "anthropic", model: "claude-opus-5", saved: "omitted", choices: ["Auto", "Summarized", "Omitted"], next: "Summarized" },
+    { kind: "google", model: "gemini-helium", saved: null, choices: ["Auto", "None"], next: "None" },
+  ] as const)("offers and saves $kind summary choices", async ({ kind, model, saved, choices, next }) => {
     const user = userEvent.setup();
     const base = makeConfigBootstrap();
     vi.mocked(fetchConfigBootstrap).mockResolvedValue({
       ...base,
-      providers: [{ ...base.providers[0], kind: "anthropic" }],
-      model_profiles: [{ ...base.model_profiles[0], model: "claude-opus-5", reasoning_summary: "omitted" }],
+      providers: [{ ...base.providers[0], kind }],
+      model_profiles: [{ ...base.model_profiles[0], model, reasoning_summary: saved }],
     });
     renderWithProviders(<SettingsPage />);
     await openSettingsTab(user, "Model profiles");
     await user.click(await screen.findByRole("button", { name: /^Edit / }));
     await user.click(screen.getByRole("button", { name: "Advanced" }));
     const summary = screen.getByRole("combobox", { name: "Reasoning summary" });
-    expect(summary).toHaveTextContent("Omitted");
-    await selectRadixOption(user, summary, "Summarized");
+    expect(summary).toHaveTextContent(saved ? "Omitted" : "Auto");
+    await user.click(summary);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(choices);
+    await user.click(screen.getByRole("option", { name: next }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(updateModelProfile).toHaveBeenCalledWith(
         base.model_profiles[0].id,
-        expect.objectContaining({ reasoning_summary: "summarized" }),
+        expect.objectContaining({ reasoning_summary: next.toLowerCase() }),
         "rev-1",
       ),
     );

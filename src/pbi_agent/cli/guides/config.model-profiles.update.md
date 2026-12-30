@@ -20,7 +20,7 @@ Every option is optional; omitted options keep the saved value. Value rules matc
 - `--name NAME`: new display name; must not be blank.
 - `--provider-id PROVIDER_ID`: move the profile to another saved LLM provider.
 - `--model MODEL`, `--sub-agent-model SUB_AGENT_MODEL`: main and sub-agent models.
-- `--reasoning-summary {auto,concise,detailed,none,summarized,omitted}` controls reasoning summaries. Anthropic adaptive thinking accepts `auto` (model default), `summarized` or `omitted`. OpenAI, ChatGPT and Azure Responses accept `auto`, `concise`, `detailed` or `none`. The default is `auto`.
+- `--reasoning-summary {auto,concise,detailed,none,summarized,omitted}` controls reasoning summaries. Gemini Interactions accepts `auto` or `none`. Anthropic adaptive thinking accepts `auto` (model default), `summarized` or `omitted`. OpenAI, ChatGPT and Azure Responses accept `auto`, `concise`, `detailed` or `none`. The default is `auto`.
 - `--reasoning-effort REASONING_EFFORT`: free-form effort value; an empty string (`""`) clears it.
 - `--reasoning-mode {standard,pro}`: OpenAI-only reasoning mode, checked against the models.
 - `--clear-reasoning-summary` removes the saved summary preference and restores the default.
