@@ -58,22 +58,10 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Scheduled tasks: global web management, workspace-local execution. CLI `schedules` actions take `--workspace PATH` or default to the shell workspace. Keep case-preserving roots in recent workspaces; directory keys are lowercased. [verified 2026-12-27]
 - `.agents/memory/2026-12-27.md`: scheduled task fixes, pins, local helper evaluations, next prompts, Observability and Run Analysis. [verified 2026-12-28]
 - `.agents/memory/2026-12-28.md`: composer, settings, profile CLI, title generation and native Todo. Todo uses normal tool history, hooks and traces. Only the live list resets on resume (user decision). [verified 2026-12-29]
+- `.agents/memory/2026-12-29.md`: native Todo guidance, progression and review fixes, Interactive mode in Preferences, v0.84.0 preparation. [verified 2026-12-29]
 
 ## Daily Log
 
-### 2026-12-29
+### 2026-12-30
 
-- Compact per-turn Todo guidance follows availability in CLI and chat. 228 tests passed; three fresh gpt-6.3-astra sessions planned first and tracked all 11 steps incrementally.
-- Moved tracking below New sessions in Preferences. Isolated Chrome verified ?tab=todo, search, placement and off/on persistence; 40 preference and 11 backend tests passed.
-- Fixed Todo review findings: redact by call ID, rebuild Anthropic turns with redacted calls, drop orphaned Responses reasoning, ignore hook `updatedInput` for `todo`, reserve `todo` as an extension name. Regression tests in `tests/web/test_todo.py`; Python suite, Ruff, types and changed gate run.
-- Removed Todo-specific redaction and replay rules. Verified standard hooks, saved arguments and results, and empty live steps after restart. Focused Python and web tests passed.
-- Moved Todo guidance into the tool description, removing per-turn prompt rewriting. All 16 prompt and Todo tests passed, including CLI/chat toggle and resume.
-- Removed manual tracking instructions and stale file-based Todo guidance. Verified no legacy references in active guidance; native `todo` owns session tracking.
-- Prepared v0.84.0 (native Todo, PR #557). Full pytest, Ruff, basedpyright, dead code, lint, docs build and changed-file gate passed; scratch-home smoke test confirmed version, `init` files, the Todo setting and no static bundle drift.
-
-- Todo accepts string plans, auto-starts and advances atomically via next. Six Todo tests passed, including single-publication and no-batch checks.
-- Documented automatic Todo progression and added action-specific validation hints. All 12 Todo tests passed, including legacy input and blocked-step recovery.
-- Moved Interactive mode to searchable Settings → Preferences, sharing browser state with Shift+Tab. All 64 focused tests and web/docs builds passed.
-- Tool history uses the shared menu switch and a centered grid. Chrome verified matching Y centers at 375/520px; all 1,739 web tests, lint, typecheck, build and changed-file gate passed.
-- Main-agent tool rules now require Todo first for multi-step work when available; refreshed tool description for resumed sessions. 96 prompt/session/Todo tests, Ruff, basedpyright and changed-file gate passed.
-- Todo guidance lives in SPEC.prompt_usage; resume checks the tool name in saved rules without new storage. 98 focused tests, Ruff, basedpyright and quality passed; full pytest interrupted at 88%.
+- Sub-agent guidance (`prompt_usage`, `task` schema) asks for high-level briefs: goal, key context, references, no steps. Focused prompt/tool tests, Ruff, basedpyright and changed-file gate passed; model behavior not evaluated live.

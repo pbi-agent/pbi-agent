@@ -402,7 +402,7 @@ def _append_available_sub_agents(
 {default_rule}
 - For a requested project sub-agent, set `agent` to its `name`.
 - `@<agent-name> (agent)` or `@<agent-name>` in user input = explicit request to call that sub-agent.
-- Agents have isolated contexts. Give each a self-contained task.
+- Agents have isolated contexts and do not see this conversation. Give each a self-contained brief.
 </sub_agent_loading_rules>
 """.strip()
 
