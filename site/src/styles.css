@@ -107,11 +107,15 @@ a {
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-underline-offset: 0.24em;
-  transition: text-decoration-color 0.25s;
 }
 
-a:hover {
+/* Only on hover: a transition that is always on makes Safari fade links in from blue. */
+a:hover,
+button:hover {
   text-decoration-color: currentColor;
+  transition:
+    color 0.25s,
+    text-decoration-color 0.25s;
 }
 
 :focus-visible {
@@ -189,7 +193,6 @@ canvas {
 .bar nav a {
   padding-block: 0.4rem;
   color: var(--steel);
-  transition: color 0.25s;
 }
 
 .bar nav a:hover {
@@ -285,7 +288,6 @@ h1 {
   font-family: inherit;
   font-size: inherit;
   cursor: pointer;
-  transition: color 0.25s;
 }
 
 .command button:hover {
@@ -644,7 +646,6 @@ h1 {
 .foot a {
   padding-block: 0.4rem;
   text-decoration: none;
-  transition: color 0.25s;
 }
 
 .foot a:hover {
