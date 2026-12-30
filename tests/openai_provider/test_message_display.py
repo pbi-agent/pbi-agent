@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import urllib.request
 
+import pytest
+
 from pbi_agent.config import DEFAULT_MODEL
 from pbi_agent.models.messages import TokenUsage, ToolCall
 from pbi_agent.providers.openai_provider import OpenAIProvider
@@ -9,7 +11,9 @@ from pbi_agent.providers.openai_provider import OpenAIProvider
 from .helpers import _FakeHTTPResponse, _make_settings
 
 
+@pytest.mark.parametrize("summary", ["auto", "none"])
 def test_openai_request_turn_renders_each_reasoning_summary_block(
+    summary: str,
     monkeypatch,
     display_spy,
     make_http_response,
@@ -60,7 +64,7 @@ def test_openai_request_turn_renders_each_reasoning_summary_block(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
 
-    provider = OpenAIProvider(_make_settings())
+    provider = OpenAIProvider(_make_settings(reasoning_summary=summary))
     response = provider.request_turn(
         user_message="diagnose reasoning blocks",
         display=display_spy,
@@ -69,6 +73,9 @@ def test_openai_request_turn_renders_each_reasoning_summary_block(
     )
 
     assert [call.call_id for call in response.function_calls] == ["call_1", "call_2"]
+    if summary == "none":
+        assert display_spy.thinking_calls == []
+        return
     assert display_spy.thinking_calls == [
         {
             "text": "Checked git status and memory.",

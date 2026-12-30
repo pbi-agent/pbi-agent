@@ -201,6 +201,7 @@ override the child runtime and built-in tool visibility for that delegated run.
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `task` | `string` | yes | Initial task or follow-up message. |
+| `task_id` | `string` | no | Steer a running background child using its `bg-…` ID. |
 | `session_id` | `string` | no | Continue a completed child conversation. |
 | `agent` | `string` | scoped catalogs only | Project agent name. Omit for the generalist when unscoped. |
 | `background` | `boolean` | no | Return a task ID and deliver the result later. |
@@ -212,9 +213,17 @@ override the child runtime and built-in tool visibility for that delegated run.
 }
 ```
 
+To steer a child started with `background: true`, the main session calls `sub_agent` again with the returned task ID:
+
+```json
+{"task_id": "bg-12345678", "task": "Focus on backward compatibility."}
+```
+
+This queues the message in the same child, without starting another run. The child reads it at the next tool checkpoint or, if none remains, at the end of the turn. Once the child has completed, use `session_id` instead. In web chat, these messages share the user's follow-up queue for that child. Omit `background` and `session_id` when steering.
+
 Runtime behavior:
 
-- Saved results end with `[sub-agent session: <id>]`, including background results. Pass that ID as `session_id` with the next `task`. Omit the ID to start a new isolated conversation.
+- Saved results end with `[sub-agent session: <id>]`, including background results. Pass that ID as `session_id` with the next `task`. Omit both IDs to start a new isolated conversation.
 - A follow-up defaults to the original agent. Scoped catalogs still require an allowed `agent`. An unknown ID, wrong owner or different agent returns `unknown_sub_agent_session`; concurrent calls return `sub_agent_session_busy`.
 - An interrupted follow-up leaves the last completed call intact. After a failure or timeout, start a new child (`sub_agent_session_not_completed`).
 - The default child uses `PBI_AGENT_SUB_AGENT_MODEL` or `--sub-agent-model` by default.

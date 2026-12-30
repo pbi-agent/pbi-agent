@@ -149,6 +149,8 @@ vi.mock("../../api", async (importOriginal) => {
     fetchConfigBootstrap: vi.fn(),
     fetchTodoSettings: vi.fn().mockResolvedValue({ enabled: true }),
     changeTodoSettings: vi.fn(),
+    fetchKeepAwakeSettings: vi.fn().mockResolvedValue({ enabled: true }),
+    changeKeepAwakeSettings: vi.fn(),
     fetchPersonalMemory: vi.fn().mockResolvedValue({ enabled: true, entries: [] }),
     changePersonalMemory: vi.fn(),
     fetchLocalSttStatus: vi.fn(),

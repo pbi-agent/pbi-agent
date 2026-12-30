@@ -8,8 +8,9 @@ from io import BytesIO
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
-from pbi_agent import worktrees
+from pbi_agent import keep_awake, worktrees
 from pbi_agent.models.messages import TokenUsage, WebSearchSource
 from pbi_agent.web import uploads
 from pbi_agent.workspace_context import (
@@ -242,6 +243,12 @@ def isolate_local_stt(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
 
 
 @pytest.fixture(autouse=True)
+def isolate_keep_awake(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Never take a real sleep lock from tests.
+    monkeypatch.setattr(keep_awake, "_acquire", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def isolate_web_uploads(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.setattr(uploads, "_UPLOADS_ROOT", tmp_path / "web_uploads")
 
@@ -290,3 +297,14 @@ def isolate_shell_raw_output_dir(
 
     raw_dir = tmp_path_factory.getbasetemp() / "shell-raw-output"
     monkeypatch.setattr(raw_output, "raw_output_dir", lambda: raw_dir)
+
+
+@pytest.fixture(autouse=True)
+def _local_test_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Call the web app as a local browser does: it refuses unknown host names."""
+    original = TestClient.__init__
+
+    def init(self: TestClient, app: Any, base_url: str = "http://localhost", **kw: Any):
+        original(self, app, base_url, **kw)
+
+    monkeypatch.setattr(TestClient, "__init__", init)

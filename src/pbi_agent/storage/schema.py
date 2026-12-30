@@ -2,6 +2,7 @@ from __future__ import annotations
 
 _SCHEMA = """\
 CREATE TABLE IF NOT EXISTS todo_settings (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS keep_awake_settings (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS personal_memory_settings (
     id INTEGER PRIMARY KEY CHECK(id=1),
     enabled INTEGER NOT NULL DEFAULT 1

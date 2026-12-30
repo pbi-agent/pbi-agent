@@ -3,15 +3,10 @@ import { locale } from "@/i18n/format";
 import { msg } from "@/i18n";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import type { UsagePayload } from "../../types";
-import { CellMeter } from "../ui/cell-meter";
 import { Progress } from "../ui/progress";
 import { StatusLineItem } from "../ui/status-line";
 import { contextLevel } from "./contextLevel";
-import { compactValue } from "./interactionNumbers";
-
-function tokens(count: number) {
-  return compactValue(count).replace(/K$/, "k");
-}
+import { contextUsage, tokens, type ContextUsageProps } from "./contextUsage";
 
 const tokenRows = () => [
   [msg("session.input"), "input_tokens"],
@@ -19,23 +14,7 @@ const tokenRows = () => [
   [msg("session.reasoning"), "reasoning_tokens"],
 ] as const;
 
-function contextUsage(usage: UsagePayload | null, compactThreshold: number | null) {
-  const used = usage?.context_tokens ?? 0;
-  const limit = compactThreshold ?? 0;
-  const percent = used > 0 && limit > 0 ? Math.round((used / limit) * 100) : null;
-  const label = percent === null ? msg("session.context") : msg("session.contextPercent", { value0: percent });
-  const counts = `${used > 0 ? used.toLocaleString(locale()) : "--"} / ${limit > 0 ? limit.toLocaleString(locale()) : "--"}`;
-  const detail = used <= 0
-    ? msg("session.noResponseUsageYet")
-    : limit <= 0
-      ? msg("session.compactionThresholdUnavailable")
-      : msg("session.tokensBeforeCompaction");
-  return { used, limit, percent, label, counts, detail };
-}
-
-type UsageBarOwnProps = {
-  compactThreshold: number | null;
-  usage: UsagePayload | null;
+type UsageBarOwnProps = ContextUsageProps & {
   /** Clicking opens run history in the parent dropdown. */
   interactive?: boolean;
 };
@@ -64,16 +43,24 @@ export const UsageBar = forwardRef<HTMLButtonElement, UsageBarProps>(function Us
       aria-label={`${interactive ? `${msg("session.runHistory")} ` : ""}${label}. ${counts}. ${detail}`}
       {...buttonProps}
     >
-      {/* Either one is enough when space is short: the number, or the empty meter. */}
-      <span data-drop={percent === null ? undefined : "6"} className="inline-flex">
-        <CellMeter percent={percent} tone={percent === null ? "default" : contextLevel(percent)} />
-      </span>
-      <span data-drop={percent === null ? "4" : undefined} className="tabular-nums">{percent === null ? msg("session.context") : `${percent}%`}</span>
+      <svg
+        aria-hidden="true"
+        data-slot="context-ring"
+        data-tone={percent === null ? "default" : contextLevel(percent)}
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        className="size-4 -rotate-90 data-[tone=warning]:text-(--color-warning) data-[tone=danger]:text-destructive"
+      >
+        <circle cx="10" cy="10" r="8" className="text-muted-foreground/40" />
+        <circle cx="10" cy="10" r="8" pathLength="100" strokeDasharray={`${Math.min(percent ?? 0, 100)} 100`} />
+      </svg>
     </StatusLineItem>
   );
 });
 
-export function ContextUsage({ compactThreshold, usage }: Pick<UsageBarOwnProps, "compactThreshold" | "usage">) {
+export function ContextUsage({ compactThreshold, usage }: ContextUsageProps) {
   const { t: msg } = useTranslation("ui");
   const { used, limit, percent, counts, detail } = contextUsage(usage, compactThreshold);
 

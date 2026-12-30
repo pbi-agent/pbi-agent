@@ -25,6 +25,46 @@ class ConfigConflictError(ConfigError):
     """Raised when a config write loses an optimistic concurrency check."""
 
 
+def supports_reasoning_summary(provider: str, responses_url: str | None) -> bool:
+    if provider == "azure" and responses_url:
+        from pbi_agent.providers.azure import AzureEndpointKind, azure_endpoint_kind
+
+        return azure_endpoint_kind(responses_url) == AzureEndpointKind.OPENAI_RESPONSES
+    # Profile loading may only know the provider kind until runtime resolution.
+    return provider in {"openai", "chatgpt", "azure", "anthropic", "google"}
+
+
+def reasoning_summary_choices(provider: str | None) -> tuple[str, ...]:
+    from pbi_agent import config as cfg
+
+    if provider is None:
+        return cfg.REASONING_SUMMARIES
+    if provider == "anthropic":
+        return cfg.ANTHROPIC_REASONING_SUMMARIES
+    if provider == "google":
+        return cfg.GOOGLE_REASONING_SUMMARIES
+    return cfg.OPENAI_REASONING_SUMMARIES
+
+
+def _validate_reasoning_summary(
+    value: str | None, provider: str | None, responses_url: str | None
+) -> str | None:
+    if value is None or not value.strip():
+        return None
+    if provider is not None and not supports_reasoning_summary(provider, responses_url):
+        if provider == "azure":
+            raise ConfigError(
+                "Reasoning summary requires an Azure OpenAI Responses endpoint."
+            )
+        raise ConfigError(
+            "Reasoning summary requires OpenAI, ChatGPT, Azure Responses, Anthropic or Google Gemini."
+        )
+    choices = reasoning_summary_choices(provider)
+    if value.strip() not in choices:
+        raise ConfigError(f"Reasoning summary must be one of {', '.join(choices)}.")
+    return value.strip()
+
+
 @dataclass(slots=True)
 class Settings:
     api_key: str = ""
@@ -38,6 +78,7 @@ class Settings:
     max_retries: int = 3
     reasoning_effort: str = "medium"
     reasoning_mode: str | None = None
+    reasoning_summary: str | None = None
     compact_threshold: int | None = None
     compact_tail_turns: int = 2
     compact_preserve_recent_tokens: int = 8000
@@ -111,6 +152,9 @@ class Settings:
             raise cfg.ConfigError("--reasoning-effort cannot be empty.")
         if self.reasoning_mode is not None:
             self.reasoning_mode = self.reasoning_mode.strip() or None
+        self.reasoning_summary = _validate_reasoning_summary(
+            self.reasoning_summary, self.provider, self.responses_url
+        )
         if self.reasoning_mode is not None and self.provider != "openai":
             raise cfg.ConfigError(
                 "Reasoning mode is only supported with the OpenAI provider."
@@ -166,6 +210,7 @@ class Settings:
             "max_retries": self.max_retries,
             "reasoning_effort": self.reasoning_effort,
             "reasoning_mode": self.reasoning_mode,
+            "reasoning_summary": self.reasoning_summary,
             "compact_threshold": self.compact_threshold,
             "compact_tail_turns": self.compact_tail_turns,
             "compact_preserve_recent_tokens": self.compact_preserve_recent_tokens,
@@ -231,6 +276,7 @@ class ModelProfileConfig:
     sub_agent_model: str | None = None
     reasoning_effort: str | None = None
     reasoning_mode: str | None = None
+    reasoning_summary: str | None = None
     max_tokens: int | None = None
     service_tier: str | None = None
     allowed_tools: tuple[str, ...] | None = None
@@ -241,7 +287,9 @@ class ModelProfileConfig:
     compact_preserve_recent_tokens: int | None = None
     compact_tool_output_max_chars: int | None = None
 
-    def validate(self, *, provider_kind: str | None = None) -> None:
+    def validate(
+        self, *, provider_kind: str | None = None, responses_url: str | None = None
+    ) -> None:
         from pbi_agent import config as cfg
 
         self.id = cfg.slugify(self.id)
@@ -263,6 +311,9 @@ class ModelProfileConfig:
             self.reasoning_effort = self.reasoning_effort.strip() or None
         if self.reasoning_mode is not None:
             self.reasoning_mode = self.reasoning_mode.strip() or None
+        self.reasoning_summary = _validate_reasoning_summary(
+            self.reasoning_summary, provider_kind, responses_url
+        )
         if self.reasoning_mode is not None and provider_kind not in {None, "openai"}:
             raise cfg.ConfigError(
                 "Reasoning mode is only supported with the OpenAI provider."

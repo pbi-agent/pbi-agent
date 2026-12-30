@@ -397,6 +397,7 @@ def _sandbox_cli_env_overrides(args: argparse.Namespace) -> dict[str, str]:
         "sub_agent_model": "PBI_AGENT_SUB_AGENT_MODEL",
         "max_tokens": "PBI_AGENT_MAX_TOKENS",
         "reasoning_effort": "PBI_AGENT_REASONING_EFFORT",
+        "reasoning_summary": "PBI_AGENT_REASONING_SUMMARY",
         "service_tier": "PBI_AGENT_SERVICE_TIER",
         "max_tool_workers": "PBI_AGENT_MAX_TOOL_WORKERS",
         "max_retries": "PBI_AGENT_MAX_RETRIES",

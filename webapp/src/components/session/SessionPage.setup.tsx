@@ -172,10 +172,13 @@ vi.mock("./Composer", async () => {
   return {
     Composer: React.forwardRef(function MockComposer(
       {
+        runSettings,
         supportsImageInputs,
         isSubmitting,
         inputEnabled,
         canCreateSession,
+        canQueueFollowUp,
+        queuedFollowUps,
         liveSessionId,
         interactiveMode,
         onSubmit,
@@ -190,10 +193,13 @@ vi.mock("./Composer", async () => {
         restoredInput,
         inputHistory,
       }: {
+        runSettings?: React.ReactNode;
         supportsImageInputs: boolean;
         isSubmitting: boolean;
         inputEnabled?: boolean;
         canCreateSession?: boolean;
+        canQueueFollowUp?: boolean;
+        queuedFollowUps?: { text: string }[];
         liveSessionId?: string | null;
         inputHistory?: string[];
         interactiveMode: boolean;
@@ -216,9 +222,12 @@ vi.mock("./Composer", async () => {
 
       return (
         <div>
+          <div data-testid="composer-footer">{runSettings}</div>
           <div>Composer images {String(supportsImageInputs)}</div>
           <div>Composer submitting {String(isSubmitting)}</div>
           <div>Composer input enabled {String(inputEnabled)}</div>
+          <div>Composer queue {queuedFollowUps?.map((item) => item.text).join(", ")}</div>
+          <div>Composer can queue {String(canQueueFollowUp)}</div>
           <div>Composer can create {String(canCreateSession)}</div>
           <div>Composer live session {liveSessionId ?? ""}</div>
           <div>Composer interactive {String(interactiveMode)}</div>
@@ -437,6 +446,7 @@ export function makeConfigBootstrap(
         sub_agent_model: null,
         reasoning_effort: "high",
         reasoning_mode: null,
+        reasoning_summary: null,
         max_tokens: null,
         service_tier: null,
         allowed_tools: null,

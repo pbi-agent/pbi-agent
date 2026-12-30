@@ -7,7 +7,6 @@ shape, auth headers, endpoint selection, response parsing, and rendering.
 
 from __future__ import annotations
 
-import http.client
 import json
 import time
 import urllib.error
@@ -20,7 +19,8 @@ from pbi_agent.config import Settings
 from pbi_agent.display.protocol import DisplayProtocol
 from pbi_agent.models.messages import CompletedResponse
 from pbi_agent.providers import retry as provider_retry
-from pbi_agent.providers.streaming import StreamError, StreamParser, read_response
+from pbi_agent.providers.model_stream import ModelStream
+from pbi_agent.providers.streaming import StreamError, StreamParser
 from pbi_agent.providers.wait_messages import waiting_message_for_input
 
 if TYPE_CHECKING:
@@ -72,7 +72,6 @@ class JsonRequestSpec:
     body: dict[str, Any]
     request_config: dict[str, Any]
     wait_input: str | list[dict[str, Any]]
-    timeout: float
     error_policy: JsonErrorPolicy
     stream_parser: StreamParser
     trace_request_payload: dict[str, Any] | None = None
@@ -105,6 +104,7 @@ class JsonModelTransport:
         for attempt in range(rate_limit_max_retries + 1):
             if attempt > 0:
                 display.retry_notice(attempt, retry_notice_max_retries)
+                display.wait_start(waiting_message_for_input(spec.wait_input))
 
             preview = getattr(display, "render_assistant_delta", None)
             keep_preview = False
@@ -116,10 +116,7 @@ class JsonModelTransport:
                     headers=spec.headers,
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=spec.timeout) as resp:
-                    response_json = read_response(
-                        resp, spec.stream_parser, preview or (lambda _: None)
-                    )
+                response_json = ModelStream(req, display).read(spec.stream_parser)
 
                 if semantic_validator is not None:
                     try:
@@ -234,7 +231,6 @@ class JsonModelTransport:
                 display.wait_stop()
                 raise RuntimeError(api_error) from exc
             except (
-                http.client.IncompleteRead,
                 TimeoutError,
                 ConnectionError,
                 urllib.error.URLError,

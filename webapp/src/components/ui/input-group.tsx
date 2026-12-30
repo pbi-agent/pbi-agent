@@ -17,7 +17,7 @@ const inputGroupVariants = cva(
         // Primary text entry (chat composer): raised surface, 3:1 idle edge
         // and an accent focus edge in every theme.
         raised:
-          "border-foreground/50 bg-card shadow-sm has-[[data-slot=input-group-control]:focus-visible]:border-primary",
+          "rounded-2xl border-foreground/50 bg-card shadow-sm has-[[data-slot=input-group-control]:focus-visible]:border-primary",
       },
       hoverBorder: {
         true: "hover:border-foreground/70",

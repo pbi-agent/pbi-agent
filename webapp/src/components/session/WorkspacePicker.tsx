@@ -57,19 +57,28 @@ function Workspaces({ onSwitched }: { onSwitched: () => void }) {
 
 /** Names the workspace, and goes to another one. */
 export function WorkspacePicker({ onDone }: {
-  /** Back to the message, since that comes next. */
-  onDone: () => void;
+  /** Without a focus target, only show the current workspace. */
+  onDone?: () => void;
 }) {
   const { t: msg } = useTranslation("ui");
   const [open, setOpen] = useState(false);
   const workspace = useWorkspaceName(1);
   if (!workspace) return null;
+  const name = <span data-drop="9" data-crop="workspace" className="truncate text-foreground">{workspace.name}</span>;
+  if (!onDone) {
+    return (
+      <span title={workspace.path} className="inline-flex h-6 min-w-0 items-center gap-1.5 px-1.5 font-medium">
+        <FolderIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        {name}
+      </span>
+    );
+  }
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <StatusLineItem aria-label={msg("session.workspace", { value0: workspace.name })} title={workspace.path} className="shrink">
           <FolderIcon aria-hidden="true" />
-          <span data-drop="9" data-crop="workspace" className="truncate text-foreground">{workspace.name}</span>
+          {name}
           <ChevronDownIcon aria-hidden="true" data-drop="4" className="opacity-60" />
         </StatusLineItem>
       </DropdownMenuTrigger>

@@ -21,7 +21,7 @@ const SETTINGS_NAV_GROUPS: Array<{
 }> = [
   { id: "general", items: [
     { id: "profile", icon: UserRound, routes: ["profile"] },
-    { id: "preferences", icon: SlidersHorizontal, routes: ["appearance", "new-sessions", "todo"] },
+    { id: "preferences", icon: SlidersHorizontal, routes: ["appearance", "new-sessions", "todo", "keep-awake"] },
     { id: "notifications", icon: Bell, routes: ["notifications"] },
   ] },
   { id: "models", items: [
@@ -73,7 +73,7 @@ export function SettingsNavigation({ activeTab, onSelect }: {
       label,
       items: items.flatMap(({ id, icon, routes }) => {
         const name = t(`tabs.${id}`);
-        const hints = id === "preferences" ? [t("language"), t("theme"), t("chatInput"), t("pasteLimit"), t("session.interactiveMode", { ns: "ui" })] : [];
+        const hints = id === "preferences" ? [t("language"), t("theme"), t("chatInput"), t("pasteLimit"), t("session.interactiveMode", { ns: "ui" }), t("session.toolHistory", { ns: "ui" })] : [];
         if (normalizeSectionSearch([label, name, ...hints].join(" ")).includes(filter)) {
           return [{ id, icon, label: name, route: routes[0] }];
         }

@@ -495,6 +495,7 @@ export async function createModelProfile(
     sub_agent_model?: string | null;
     reasoning_effort?: string | null;
     reasoning_mode?: string | null;
+    reasoning_summary?: string | null;
     max_tokens?: number | null;
     service_tier?: string | null;
     allowed_tools?: string[] | null;
@@ -530,6 +531,7 @@ export async function updateModelProfile(
     sub_agent_model: string | null;
     reasoning_effort: string | null;
     reasoning_mode: string | null;
+    reasoning_summary: string | null;
     max_tokens: number | null;
     service_tier: string | null;
     allowed_tools: string[] | null;
@@ -803,5 +805,16 @@ export function changeTodoSettings(enabled: boolean) {
   return apiRequest("POST /api/config/todo", "/api/config/todo", {
     method: "POST",
     body: jsonBody("POST /api/config/todo", { enabled }),
+  });
+}
+
+export function fetchKeepAwakeSettings() {
+  return apiRequest("GET /api/config/keep-awake", "/api/config/keep-awake");
+}
+
+export function changeKeepAwakeSettings(enabled: boolean) {
+  return apiRequest("POST /api/config/keep-awake", "/api/config/keep-awake", {
+    method: "POST",
+    body: jsonBody("POST /api/config/keep-awake", { enabled }),
   });
 }

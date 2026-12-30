@@ -33,7 +33,7 @@ Session features include:
 
 - A session sidebar for saved and active sessions.
 - A model-profile menu for choosing the runtime profile before a turn.
-- A **Tool history** option in the same menu. It is off by default and
+- A **Tool history** option in **Settings → Preferences**. It is off by default and
   remembered globally. When enabled before continuing a saved session,
   pbi-agent includes prior tool calls, tool arguments, tool results, and useful
   tool errors in the resumed model context.
@@ -87,7 +87,9 @@ The status line under the prompt box shows, from left to right:
 | `±N` | The number of changed files. Opens [all changes](#changes) in the workspace panel, where you can commit them. |
 | Files, Terminal, Tasks, Todo | The views of the [workspace panel](#workspace-panel), with the number of running tasks and the finished and total steps in the live session. They fold away while the panel is open, because it has them as tabs. |
 | Context meter | The share of the context used before compaction. Opens the run history. |
-| Model profile | The profile for the next turn, plus **Tool history** (`Alt+Shift+H`). |
+| Model profile | The profile for the next turn, plus an indicator when **Tool history** is enabled. |
+
+Toggle **Tool history** in chat or Preferences with `Control+Shift+H` on macOS or `Alt+Shift+H` elsewhere.
 
 To let the agent reply with forms, charts and tables, enable **Settings → Preferences → Interactive mode**. Press `Shift+Tab` in chat to toggle it.
 

@@ -8,8 +8,9 @@ from contextlib import contextmanager
 from dataclasses import replace as replace
 from functools import partial
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
+from pbi_agent import keep_awake
 from pbi_agent.agent.reference_resolution import (
     resolve_command_references as resolve_command_references,
 )
@@ -26,6 +27,12 @@ from pbi_agent.agent.session.background import (
     RunBackgroundTasks,
     run_background_tasks,
 )
+from pbi_agent.agent.session.child_display import (
+    _CancellableDisplay as _CancellableDisplay,
+)
+from pbi_agent.agent.session.child_display import (
+    child_interrupt_display as child_interrupt_display,
+)
 from pbi_agent.agent.session.compaction import ChildCompaction
 from pbi_agent.agent.session.hooks import (
     SessionHookCoordinator,
@@ -40,9 +47,7 @@ from pbi_agent.agent.session.shared import (
     ATTENDED_TOOLS,
     INTERACTIVE_ONLY_TOOLS,
     SERIAL_TOOLS,
-    SUB_AGENT_MAX_ELAPSED_SECONDS,
     SessionTurnInterrupted,
-    SubAgentRunError,
 )
 from pbi_agent.agent.skill_discovery import (
     extract_explicit_skill_names,
@@ -141,7 +146,6 @@ RESUME_SESSION_PREFIX = _shared.RESUME_SESSION_PREFIX
 SKILLS_COMMAND = _shared.SKILLS_COMMAND
 SUB_AGENT_DISABLED_TOOLS = _shared.SUB_AGENT_DISABLED_TOOLS
 SUB_AGENT_MAX_DEPTH = _shared.SUB_AGENT_MAX_DEPTH
-SUB_AGENT_MAX_REQUESTS = _shared.SUB_AGENT_MAX_REQUESTS
 
 _build_user_turn_input = _commands.build_user_turn_input
 _close_store = _commands.close_store
@@ -314,6 +318,7 @@ def run_single_turn(
             agent_names=explicit_agent_names,
         )
         with (
+            keep_awake.during_run(store),
             _open_runtime_provider(
                 settings,
                 system_prompt=system_prompt,
@@ -597,6 +602,7 @@ def run_sub_agent_task(
     intent: str | None = None,
     cancel_event: threading.Event | None = None,
     on_started: Callable[[str | None], None] | None = None,
+    drain_steers: Callable[[bool], list[str]] | None = None,
 ) -> dict[str, Any]:
     from pbi_agent.agent.session.sub_agent_task import SubAgentTask
 
@@ -620,62 +626,8 @@ def run_sub_agent_task(
         intent=intent,
         cancel_event=cancel_event,
         on_started=on_started,
+        drain_steers=drain_steers,
     ).run()
-
-
-class _InterruptFollowingDisplay:
-    """Display proxy whose interrupt state follows an external predicate."""
-
-    def __init__(
-        self, inner: DisplayProtocol, is_interrupted: Callable[[], bool]
-    ) -> None:
-        self._inner = inner
-        self._is_interrupted = is_interrupted
-
-    def interrupt_requested(self) -> bool:
-        return self._is_interrupted()
-
-    def tool_interrupt_requested(self, call_id: str) -> bool:
-        if self._is_interrupted():
-            return True
-        checker = getattr(self._inner, "tool_interrupt_requested", None)
-        return bool(callable(checker) and checker(call_id))
-
-    def begin_sub_agent(self, *args: Any, **kwargs: Any) -> DisplayProtocol:
-        # Nested delegates must observe the same interrupt source.
-        child = self._inner.begin_sub_agent(*args, **kwargs)
-        return cast(
-            DisplayProtocol, _InterruptFollowingDisplay(child, self._is_interrupted)
-        )
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._inner, name)
-
-
-class _CancellableDisplay(_InterruptFollowingDisplay):
-    """Display proxy whose interrupt state follows a background cancel event."""
-
-    def __init__(self, inner: DisplayProtocol, cancel_event: threading.Event) -> None:
-        super().__init__(inner, cancel_event.is_set)
-
-
-def child_interrupt_display(
-    child_display: DisplayProtocol,
-    parent_display: DisplayProtocol,
-    cancel_event: threading.Event | None,
-) -> DisplayProtocol:
-    if cancel_event is not None:
-        # Background delegates outlive the parent turn: only their own
-        # cancel event stops them.
-        return cast(DisplayProtocol, _CancellableDisplay(child_display, cancel_event))
-    # Foreground delegates stop when the parent turn is interrupted,
-    # whatever display implementation created them.
-    return cast(
-        DisplayProtocol,
-        _InterruptFollowingDisplay(
-            child_display, lambda: _interrupt_requested(parent_display)
-        ),
-    )
 
 
 @contextmanager
@@ -889,10 +841,7 @@ def _run_tool_iterations(
     session_usage: TokenUsage,
     turn_usage: TokenUsage,
     sub_agent_depth: int = 0,
-    max_requests: int | None = None,
     request_count: int = 0,
-    started_at: float | None = None,
-    max_elapsed_seconds: float | None = None,
     store: SessionStore | None = None,
     child: ChildCompaction | None = None,
     session_id: str | None = None,
@@ -912,11 +861,6 @@ def _run_tool_iterations(
 
     while response.has_tool_calls:
         _raise_if_interrupted(display)
-        if started_at is not None and max_elapsed_seconds is not None:
-            _raise_if_sub_agent_timed_out(
-                started_at,
-                max_elapsed_seconds=max_elapsed_seconds,
-            )
         display.debug("model requested tool execution")
         _log.debug(
             "Executing tool iteration: %d function call(s)",
@@ -968,11 +912,6 @@ def _run_tool_iterations(
                 (list(response.function_calls), list(tool_result_items))
             )
 
-        if child and max_requests is not None and request_count >= max_requests:
-            raise SubAgentRunError(
-                "request_limit_exceeded",
-                f"Sub-agent exceeded the maximum provider request limit ({max_requests}).",
-            )
         summaries = child.conversation.summaries if child else 0
         compacted_after_tools = bool(tool_result_items) and _compact_after_tools(
             provider=provider,
@@ -987,8 +926,6 @@ def _run_tool_iterations(
 
         if child:
             request_count += child.conversation.summaries - summaries
-            if started_at is not None:
-                _raise_if_sub_agent_timed_out(started_at)
             if compacted_after_tools:
                 child.conversation.append(
                     "user", _compaction_continuation_prompt(current_user_turn_text)
@@ -1002,16 +939,8 @@ def _run_tool_iterations(
                 )
             break
 
-        if max_requests is not None and request_count >= max_requests:
-            raise SubAgentRunError(
-                "request_limit_exceeded",
-                (
-                    "Sub-agent exceeded the maximum provider request limit "
-                    f"({max_requests})."
-                ),
-            )
-
         steer_user_input = _drain_checkpoint_follow_ups(
+            child=child,
             provider=provider,
             display=display,
             store=store,
@@ -1073,9 +1002,7 @@ def _wake_on_background_results(
     session_usage: TokenUsage,
     turn_usage: TokenUsage,
     tracer: RunTracer | None,
-    deadline: float | None = None,
     request_count: int = 0,
-    max_requests: int | None = None,
     session_id: str | None = None,
     instructions: str | None = None,
     **tool_iteration_kwargs: Any,
@@ -1088,10 +1015,7 @@ def _wake_on_background_results(
     """
     had_errors = False
     while background is not None:
-        if max_requests is not None and request_count >= max_requests:
-            break
         results = background.next_wake_input(
-            deadline=deadline,
             interrupted=lambda: _interrupt_requested(display),
         )
         _raise_if_interrupted(display)
@@ -1121,7 +1045,6 @@ def _wake_on_background_results(
             session_id=session_id,
             instructions=instructions,
             request_count=request_count,
-            max_requests=max_requests,
             background=background,
             **tool_iteration_kwargs,
         )
@@ -1135,10 +1058,29 @@ def _drain_checkpoint_follow_ups(
     display: DisplayProtocol,
     store: SessionStore | None,
     session_id: str | None,
+    child: ChildCompaction | None = None,
 ) -> UserTurnInput | None:
     if not isinstance(display, CheckpointFollowUpDisplay):
         return None
-    queued_items = display.drain_checkpoint_follow_ups()
+    return _consume_follow_ups(
+        display.drain_checkpoint_follow_ups(),
+        provider=provider,
+        display=display,
+        store=store,
+        session_id=session_id,
+        child=child,
+    )
+
+
+def _consume_follow_ups(
+    queued_items: list[QueuedInput],
+    *,
+    provider: Any,
+    display: DisplayProtocol,
+    store: SessionStore | None,
+    session_id: str | None,
+    child: ChildCompaction | None,
+) -> UserTurnInput | None:
     if not queued_items:
         return None
 
@@ -1153,7 +1095,12 @@ def _drain_checkpoint_follow_ups(
         )
         history_text = _user_turn_history_text(turn_input)
         context = "\n".join(queued.upload_paths)
-        if store is not None and session_id is not None:
+        if child is not None:
+            child.conversation.append(
+                "user", with_prompt_context(history_text, context)
+            )
+            display.render_user_message(history_text)
+        elif store is not None and session_id is not None:
             message_id = _add_message(
                 store,
                 session_id,
@@ -1180,19 +1127,6 @@ def _drain_checkpoint_follow_ups(
         text="\n\n".join(texts),
         images=images,
     )
-
-
-def _raise_if_sub_agent_timed_out(
-    started_at: float,
-    *,
-    max_elapsed_seconds: float = SUB_AGENT_MAX_ELAPSED_SECONDS,
-) -> None:
-    elapsed = time.monotonic() - started_at
-    if elapsed > max_elapsed_seconds:
-        raise SubAgentRunError(
-            "timeout",
-            (f"Sub-agent exceeded the wall-clock limit ({int(max_elapsed_seconds)}s)."),
-        )
 
 
 open_runtime_provider = _open_runtime_provider

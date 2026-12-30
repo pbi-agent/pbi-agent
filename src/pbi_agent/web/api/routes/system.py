@@ -60,6 +60,8 @@ from pbi_agent.web.api.schemas.system import (
     RunFilterValuesResponse,
     RunSessionDetailResponse,
     RunSessionModel,
+    SessionContextPartModel,
+    SessionContextResponse,
     SessionDetailResponse,
     SessionFileUploadResponse,
     SessionImageUploadResponse,
@@ -335,6 +337,7 @@ def submit_session_message(
             interactive_mode=request.interactive_mode,
             include_tool_history=request.include_tool_history,
             follow_up_delivery=request.follow_up_delivery,
+            sub_agent_id=request.sub_agent_id,
         )
     except KeyError as exc:
         raise not_found("Session not found.") from exc
@@ -361,6 +364,7 @@ def start_session_run(
             interactive_mode=request.interactive_mode,
             include_tool_history=request.include_tool_history,
             follow_up_delivery=request.follow_up_delivery,
+            sub_agent_id=request.sub_agent_id,
         )
     except KeyError as exc:
         raise not_found("Session not found.") from exc
@@ -610,6 +614,20 @@ def list_session_runs(
         raise not_found("Session not found.") from exc
     return SessionRunsResponse(
         runs=[model_from_payload(RunSessionModel, item) for item in payload]
+    )
+
+
+@router.get("/sessions/{session_id}/context", response_model=SessionContextResponse)
+def get_session_context(
+    session_id: SessionIdPath,
+    manager: SessionManagerDep,
+) -> SessionContextResponse:
+    try:
+        payload = manager.session_context(session_id)
+    except KeyError as exc:
+        raise not_found("Session not found.") from exc
+    return SessionContextResponse(
+        parts=[model_from_payload(SessionContextPartModel, item) for item in payload]
     )
 
 

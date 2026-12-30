@@ -64,6 +64,8 @@ def build_messages_body(
 
     if supports_adaptive_thinking(settings.model):
         body["thinking"] = {"type": "adaptive"}
+        if settings.reasoning_summary in ("summarized", "omitted"):
+            body["thinking"]["display"] = settings.reasoning_summary
         effort = _EFFORT_MAP.get(
             settings.reasoning_effort,
             settings.reasoning_effort,
@@ -181,4 +183,6 @@ def normalize_http_error(
 def supports_adaptive_thinking(model: str) -> bool:
     """Return whether the model supports Anthropic adaptive thinking fields."""
     normalized = model.strip().lower()
-    return not normalized.startswith(("claude-3", "claude-haiku-4"))
+    return not normalized.startswith(
+        ("claude-3", "claude-haiku-4", "claude-opus-4-5", "claude-sonnet-4-5")
+    )

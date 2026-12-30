@@ -72,6 +72,7 @@ export function useSessionSubmit({
     images: File[];
     files?: File[];
     followUpDelivery?: "checkpoint" | "after_finish";
+    subAgentId?: string;
   }) => {
     if (submitInFlightRef.current) return;
     submitInFlightRef.current = true;
@@ -138,7 +139,10 @@ export function useSessionSubmit({
         interactive_mode: interactiveMode,
         include_tool_history: includeToolHistory,
         follow_up_delivery: followUpDelivery ?? null,
+        ...(payload.subAgentId ? { sub_agent_id: payload.subAgentId } : {}),
       });
+      // A child steer never starts a parent turn or changes its input state.
+      if (payload.subAgentId) return;
       attachLiveSession(getSavedSessionKey(sessionId), session, {
         preserveItems: true,
         preserveEventCursor: true,

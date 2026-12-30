@@ -346,21 +346,13 @@ describe("SessionPage", () => {
     expect(statusLine).not.toHaveTextContent("d0918d973e2e241d");
   });
 
-  it("keeps only tool history in the run settings menu", async () => {
+  it("keeps behavior preferences out of the run settings menu", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
-    const settings = await findRunSettings();
+    await findRunSettings();
     const menu = await openRunSettings(user);
     expect(within(menu).queryByText("Interactive mode")).not.toBeInTheDocument();
-    const toolHistory = within(menu).getByRole("menuitemcheckbox", { name: "Tool history" });
-    expect(toolHistory).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+H");
-    expect(toolHistory).not.toBeChecked();
-    await user.click(toolHistory);
-    expect(menu).toBeVisible();
-    expect(toolHistory).toBeChecked();
-    await user.keyboard("{Escape}");
-    expect(settings).toHaveAccessibleDescription("Interactive mode on. Tool history on.");
-    expect(settings.querySelectorAll("[data-behavior]")).toHaveLength(2);
+    expect(within(menu).queryByText("Tool history")).not.toBeInTheDocument();
   });
 
   it("remembers interactive mode across remounts after Shift+Tab", async () => {
@@ -440,7 +432,7 @@ describe("SessionPage", () => {
       expect(event.defaultPrevented).toBe(false);
       expect(dispatchResult).toBe(true);
       expect(settings).toHaveAccessibleDescription(/Tool history off\.$/);
-      expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("false");
+      expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBeNull();
     }
   });
 
@@ -512,6 +504,44 @@ describe("SessionPage", () => {
       "href",
       "/sessions/session-1",
     );
+  });
+
+  it("steers the latest running call in a dedicated sub-agent view", async () => {
+    vi.mocked(fetchSessionDetail).mockResolvedValue({
+      session: makeSessionRecord({ status: "running", active_run_id: "live-new" }),
+      history_items: [], active_run: null,
+      active_live_session: makeLiveSession({ live_session_id: "live-new", session_id: "session-1" }),
+      timeline: {
+        live_session_id: "live-new", session_id: "session-1", input_enabled: true,
+        runtime: null, wait_message: null, processing: null, session_usage: null, turn_usage: null,
+        session_ended: false, fatal_error: null, pending_user_questions: null,
+        items: [], last_event_seq: 2,
+        queued_follow_ups: [null, "sa_abc.two", "sa_other.one"].map((id) => ({
+          id: id ?? "parent", text: id ?? "parent", sub_agent_id: id, delivery: "checkpoint" as const,
+          file_paths: [], image_attachments: [], image_count: 0, failed: false, created_at: "2026-12-30",
+        })),
+        sub_agents: {
+          "sa_abc.one": { title: "Researcher", status: "completed" },
+          "sa_abc.two": { title: "Researcher", status: "running" },
+          "sa_other.one": { title: "Reviewer", status: "running" },
+        },
+      },
+    });
+    renderSessionRoute("/sessions/session-1/sub-agents/sa_abc");
+    expect(await screen.findByText("Composer can queue true")).toBeInTheDocument();
+    expect(screen.getByText("Composer queue sa_abc.two")).toBeInTheDocument();
+    const footer = within(screen.getByTestId("composer-footer"));
+    expect(footer.getByText("Run History")).toBeInTheDocument();
+    expect(footer.getByRole("button", { name: /^Model profile/ })).toBeDisabled();
+    const status = within(getStatusLine());
+    expect(status.getByText("demo")).toBeInTheDocument();
+    expect(status.queryByRole("button", { name: "Workspace: demo" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("Submit Expanded"));
+    await waitFor(() => expect(sendSessionMessage).toHaveBeenCalledWith("session-1", expect.objectContaining({
+      sub_agent_id: "sa_abc.two", follow_up_delivery: "checkpoint",
+    })));
+    expect(useSessionStore.getState().sessionsByKey[getSavedSessionKey("session-1")].inputEnabled).toBe(true);
+    expect(screen.queryByLabelText("Interrupt current run")).not.toBeInTheDocument();
   });
 
   it("stops a shell in the call that owns it when the route names the conversation", async () => {

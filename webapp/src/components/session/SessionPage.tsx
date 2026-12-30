@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useSessionStore } from "../../store";
 import { EmptyState } from "../shared/EmptyState";
@@ -13,7 +12,7 @@ import { SESSION_COLUMN_CLASS, SESSION_GUTTER_CLASS, SessionHeading } from "./Se
 import { SessionNotices } from "./SessionNotices";
 import { SessionSplitLayout } from "./SessionSplitLayout";
 import { SessionStatusDialog } from "./SessionStatusDialog";
-import { SessionStatusLine } from "./SessionStatusLine";
+import { SessionRunSettings, SessionStatusLine } from "./SessionStatusLine";
 import { SessionTimeline } from "./SessionTimeline";
 import { SessionTodoStrip } from "./TodoStrip";
 import { PromptSlot } from "./TimelineNavigation";
@@ -129,43 +128,62 @@ function composerActivity(route: SessionRoute, display: ConversationProps["displ
     && !sessionState.inputEnabled,
   );
   const composerIsProcessing = Boolean(
-    displayedProcessing?.active
+    isSubAgentRoute
+    || displayedProcessing?.active
     || directSubmitPending
     || (canInterruptActiveTurn && !sessionState?.pendingUserQuestions),
   );
   const canQueueComposerFollowUp = Boolean(
-    canInterruptActiveTurn && !sessionState?.pendingUserQuestions && displayedProcessing?.active,
+    !sessionState?.pendingUserQuestions && (isSubAgentRoute || (canInterruptActiveTurn && displayedProcessing?.active)),
   );
   return { canInterruptActiveTurn, composerCanStartRun, composerIsProcessing, canQueueComposerFollowUp };
 }
 
+function composerTarget(
+  { sessionState, isSubAgentRoute }: SessionRoute,
+  { runningSubAgentId }: ConversationProps["display"],
+  { handleSubmit }: ReturnType<typeof useSessionSubmit>,
+) {
+  if (isSubAgentRoute && (!runningSubAgentId || !sessionState?.liveSessionId || sessionState.sessionEnded)) {
+    return null;
+  }
+  const onSubmit: typeof handleSubmit = runningSubAgentId
+    ? (payload) => handleSubmit({ ...payload, subAgentId: runningSubAgentId, followUpDelivery: payload.followUpDelivery ?? "checkpoint" })
+    : handleSubmit;
+  return {
+    draftKey: runningSubAgentId,
+    onSubmit,
+    queuedFollowUps: (sessionState?.queuedFollowUps ?? []).filter((item) => (item.sub_agent_id ?? undefined) === runningSubAgentId),
+    restoredInput: isSubAgentRoute ? null : sessionState?.restoredInput,
+  };
+}
+
 function SessionInput({
+  runSettings,
   route, mutations, display, workspace, composerRef, composerInputEnabled, profile, submit, interactiveMode,
 }: ConversationProps & {
+  runSettings: ReactNode;
   profile: ReturnType<typeof useSessionProfile>;
   submit: ReturnType<typeof useSessionSubmit>;
   interactiveMode: boolean;
 }) {
-  const { t: msg } = useTranslation("ui");
-  const { isSubAgentRoute, routeSessionId, sessionState, selectedRouteSessionKey } = route;
+  const { isSubAgentRoute, sessionState, selectedRouteSessionKey } = route;
   const { workspaceQueryKey } = workspace;
   const { sendQueuedFollowUpMutation, cancelQueuedFollowUpMutation, interruptMutation } = mutations;
   const { providerSupportsImages, dictationAvailability, handleTranscribeDictation, handleEnhancePrompt } = profile;
-  const { directSubmitPending, handleSubmit } = submit;
+  const { directSubmitPending } = submit;
   const { composerInputHistory } = display;
+  const target = composerTarget(route, display, submit);
   const { canInterruptActiveTurn, composerCanStartRun, composerIsProcessing, canQueueComposerFollowUp } =
     composerActivity(route, display, directSubmitPending);
   const consumeRestoredInput = useSessionStore((state) => state.consumeRestoredInput);
 
-  return isSubAgentRoute && routeSessionId ? (
-    <Button type="button" variant="ghost" className="w-full" asChild>
-      <Link to={`/sessions/${encodeURIComponent(routeSessionId)}`}>
-        <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-        {msg("session.backToMainSession")}
-      </Link>
-    </Button>
-  ) : (
+  if (!target) return runSettings;
+  return (
     <Composer
+      key={target.draftKey ?? "main"}
+      {...target}
+      runSettings={runSettings}
       ref={composerRef}
       inputEnabled={composerInputEnabled}
       sessionEnded={sessionState?.sessionEnded ?? false}
@@ -184,8 +202,6 @@ function SessionInput({
       }
       isProcessing={composerIsProcessing}
       canQueueFollowUp={canQueueComposerFollowUp}
-      queuedFollowUps={sessionState?.queuedFollowUps ?? []}
-      onSubmit={handleSubmit}
       onSendQueuedFollowUp={async (id) => {
         await sendQueuedFollowUpMutation.mutateAsync(id);
       }}
@@ -201,8 +217,7 @@ function SessionInput({
       dictationUnavailableReason={dictationAvailability.reason}
       onTranscribeDictation={handleTranscribeDictation}
       onEnhancePrompt={handleEnhancePrompt}
-      nextPrompt={profile.suggestNextPrompt ? sessionState?.nextPrompt : null}
-      restoredInput={sessionState?.restoredInput ?? null}
+      nextPrompt={!isSubAgentRoute && profile.suggestNextPrompt ? sessionState?.nextPrompt : null}
       onRestoredInputConsumed={() => {
         if (selectedRouteSessionKey) {
           consumeRestoredInput(selectedRouteSessionKey);
@@ -237,7 +252,7 @@ function SessionActions({ workspaceRoot, openFile, composerRef, canReply, quiet,
   workspaceRoot: string | undefined;
   openFile: ReturnType<typeof useSessionWorkspace>["openWorkspaceFileLink"];
   composerRef: RefObject<ComposerHandle | null>;
-  /** Sub-agent sessions cannot be written to. */
+  /** Completed sub-agent views are read-only. */
   canReply: boolean;
   /** The message box is out of sight. */
   quiet: boolean;
@@ -320,6 +335,9 @@ export function SessionPage({
   const focusComposer = useCallback(() => composerRef.current?.focus(), []);
   const chat = chatState(route, display);
   const conversation = { route, mutations, display, workspace, composerRef, composerInputEnabled };
+  const runSettings = (
+    <SessionRunSettings route={route} preferences={preferences} profile={profile} display={display} />
+  );
   const handleNewSession = () => {
     void navigate("/sessions");
   };
@@ -329,7 +347,7 @@ export function SessionPage({
       workspaceRoot={workspace.root}
       openFile={workspace.openWorkspaceFileLink}
       composerRef={composerRef}
-      canReply={!isSubAgentRoute}
+      canReply={!isSubAgentRoute || Boolean(display.runningSubAgentId)}
       quiet={panels.full}
       enabled={composerInputEnabled && !sessionState?.sessionEnded}
     >
@@ -378,25 +396,17 @@ export function SessionPage({
           )}
           <div className={`shrink-0 pb-3 ${SESSION_GUTTER_CLASS}`}>
             <SessionTodoStrip route={route} items={workspace.todoItems} chat={chat} onOpen={panels.showTodo} />
-            <div data-session-deck="" className={`rounded-xl border bg-sidebar p-1 ${SESSION_COLUMN_CLASS}`}>
-              {!sessionNotFound ? (
+            <div data-session-deck="" className={`rounded-3xl border bg-sidebar p-1 shadow-sm ${SESSION_COLUMN_CLASS}`}>
+              <SessionStatusLine route={route} panels={panels} workspace={workspace} place={place} focusComposer={focusComposer} />
+              {sessionNotFound ? runSettings : (
                 <SessionInput
                   {...conversation}
+                  runSettings={runSettings}
                   profile={profile}
                   submit={submit}
                   interactiveMode={preferences.interactiveMode}
                 />
-              ) : null}
-              <SessionStatusLine
-                route={route}
-                panels={panels}
-                workspace={workspace}
-                place={place}
-                preferences={preferences}
-                profile={profile}
-                display={display}
-                focusComposer={focusComposer}
-              />
+              )}
             </div>
           </div>
         </div>

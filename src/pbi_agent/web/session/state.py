@@ -15,6 +15,7 @@ from pbi_agent.auth.models import (
     StoredAuthSession,
 )
 from pbi_agent.config import ResolvedRuntime
+from pbi_agent.display.protocol import QueuedInput
 from pbi_agent.web.display import WebDisplay
 
 APP_EVENT_STREAM_ID = "app"
@@ -258,13 +259,14 @@ class LiveSessionState:
     terminal_status: str | None = None
     ended_at: str | None = None
     queued_follow_ups: list[QueuedFollowUpInput] = field(default_factory=list)
+    child_follow_ups: dict[str, list[QueuedFollowUpInput]] = field(default_factory=dict)
     background_tasks: Any = None
     background_auto_wakes: int = 0
     turn_in_progress: bool = False
     # From the last completed turn. Dropped as soon as anything makes it stale.
     next_prompt_job: NextPromptJob | None = None
     delivered_background_ids: set[str] = field(default_factory=set)
-    event_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    event_lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
 
 
 @dataclass(slots=True)
@@ -316,6 +318,8 @@ class QueuedFollowUpInput:
     kind: str = "user"
     task_id: str | None = None
     auto_wake: bool = True
+    sub_agent_id: str | None = None
+    child_input: QueuedInput | None = None
 
 
 @dataclass(slots=True)

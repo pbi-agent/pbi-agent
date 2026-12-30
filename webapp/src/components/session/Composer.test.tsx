@@ -369,6 +369,23 @@ describe("Composer", () => {
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("half written");
   });
 
+  it("keeps sub-agent drafts separate from the parent and sibling calls", async () => {
+    const user = userEvent.setup();
+    const message = () => screen.getByRole("textbox", { name: "Message" });
+    const parent = renderComposer();
+    await user.type(message(), "parent");
+    parent.unmount();
+    const child = renderComposer({ draftKey: "sa_abc.one" });
+    expect(message()).toHaveValue("");
+    await user.type(message(), "child");
+    child.unmount();
+    const sibling = renderComposer({ draftKey: "sa_abc.two" });
+    expect(message()).toHaveValue("");
+    sibling.unmount();
+    renderComposer();
+    expect(message()).toHaveValue("parent");
+  });
+
   it("does not bring back a sent message after a remount", async () => {
     const user = userEvent.setup();
     const first = renderComposer();
@@ -410,10 +427,8 @@ describe("Composer", () => {
       expect(textbox).toHaveFocus();
     }
     await user.keyboard("Review");
-    await user.tab({ shift: true });
-    expect(screen.getByRole("button", { name: "Attach files" })).toHaveFocus();
     await user.tab();
-    expect(textbox).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Attach files" })).toHaveFocus();
     await user.tab();
     expect(actions.contains(document.activeElement)).toBe(true);
     expect(within(actions).getByRole("button", { name: "Send message" })).toBeEnabled();

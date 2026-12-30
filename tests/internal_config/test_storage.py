@@ -65,6 +65,7 @@ def test_config_store_roundtrip_and_active_profile_selection(monkeypatch) -> Non
             sub_agent_model="gpt-5.6-terra",
             reasoning_effort="xhigh",
             reasoning_mode="pro",
+            reasoning_summary="detailed",
             max_tokens=4096,
             service_tier="flex",
             allowed_tools=("read_media", "web_search", "shell"),
@@ -83,6 +84,7 @@ def test_config_store_roundtrip_and_active_profile_selection(monkeypatch) -> Non
     assert config.providers[0].api_key == "saved-openai-key"
     assert config.model_profiles[0].service_tier == "flex"
     assert config.model_profiles[0].reasoning_mode == "pro"
+    assert config.model_profiles[0].reasoning_summary == "detailed"
     assert config.model_profiles[0].allowed_tools == (
         "read_media",
         "web_search",

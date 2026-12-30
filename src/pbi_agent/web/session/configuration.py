@@ -384,6 +384,7 @@ class ConfigurationMixin(CatalogViewsMixin):
         sub_agent_model: str | None,
         reasoning_effort: str | None,
         reasoning_mode: str | None,
+        reasoning_summary: str | None,
         max_tokens: int | None,
         service_tier: str | None,
         allowed_tools: tuple[str, ...] | None,
@@ -406,6 +407,7 @@ class ConfigurationMixin(CatalogViewsMixin):
                 sub_agent_model=sub_agent_model,
                 reasoning_effort=reasoning_effort,
                 reasoning_mode=reasoning_mode,
+                reasoning_summary=reasoning_summary,
                 max_tokens=max_tokens,
                 service_tier=service_tier,
                 allowed_tools=allowed_tools,
@@ -440,6 +442,7 @@ class ConfigurationMixin(CatalogViewsMixin):
         sub_agent_model: str | None,
         reasoning_effort: str | None,
         reasoning_mode: str | None,
+        reasoning_summary: str | None,
         max_tokens: int | None,
         service_tier: str | None,
         allowed_tools: tuple[str, ...] | None,
@@ -481,6 +484,9 @@ class ConfigurationMixin(CatalogViewsMixin):
                 if "reasoning_effort" in fields_set
                 else profile.reasoning_effort
             ),
+            reasoning_summary=reasoning_summary
+            if "reasoning_summary" in fields_set
+            else profile.reasoning_summary,
             reasoning_mode=(
                 reasoning_mode
                 if "reasoning_mode" in fields_set
@@ -1008,6 +1014,7 @@ class ConfigurationMixin(CatalogViewsMixin):
             "sub_agent_model": profile.sub_agent_model,
             "reasoning_effort": profile.reasoning_effort,
             "reasoning_mode": profile.reasoning_mode,
+            "reasoning_summary": profile.reasoning_summary,
             "max_tokens": profile.max_tokens,
             "service_tier": profile.service_tier,
             "allowed_tools": (

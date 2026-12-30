@@ -33,6 +33,7 @@ from pbi_agent.web.api import (
     tasks_router,
     terminals_router,
 )
+from pbi_agent.web.api.origin import DEV_ORIGINS, SameOriginMiddleware
 from pbi_agent.web.session_manager import APP_EVENT_STREAM_ID, WebWorkspaceCoordinator
 from pbi_agent.web.terminal import TerminalManager
 
@@ -58,6 +59,7 @@ def create_app(
     debug: bool = False,
     title: str | None = None,
     public_url: str | None = None,
+    bound_host: str | None = None,
 ) -> FastAPI:
     manager = WebWorkspaceCoordinator(settings, runtime_args=runtime_args)
     terminals = TerminalManager()
@@ -93,18 +95,18 @@ def create_app(
     app.state.manager = manager
     app.state.terminals = terminals
     app.state.sse_shutdown_event = asyncio.Event()
-    app.state.public_url = public_url
-    app.state.debug = debug
 
+    app.add_middleware(
+        SameOriginMiddleware,
+        debug=debug,
+        public_url=public_url,
+        bound_host=bound_host,
+    )
     if debug:
+        # Added last, so it also answers preflights and labels refusals.
         app.add_middleware(
             CORSMiddleware,
-            allow_origins=[
-                "http://127.0.0.1:5173",
-                "http://localhost:5173",
-                "http://127.0.0.1:4173",
-                "http://localhost:4173",
-            ],
+            allow_origins=list(DEV_ORIGINS),
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],

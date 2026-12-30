@@ -4,6 +4,7 @@ import uuid
 from typing import Any, Literal
 
 from pbi_agent.agent.error_formatting import format_user_facing_error
+from pbi_agent.display.protocol import QueuedInput
 from pbi_agent.media import load_workspace_image
 from pbi_agent.models.messages import ImageAttachment
 from pbi_agent.session_store import MessageImageAttachment
@@ -91,10 +92,34 @@ class FollowUpsMixin:
         self._publish_queued_follow_ups_updated(live_session)
         return self._serialize_live_session(live_session)
 
-    def _queue_checkpoint_follow_up(
+    def _drain_child_inputs(
+        self, live_id: str, child_id: str, final: bool
+    ) -> list[QueuedInput]:
+        live = self._live_sessions.get(live_id)
+        if live is None:
+            return []
+        with live.event_lock:
+            pending = live.child_follow_ups.get(child_id, [])
+            if final and not pending:
+                # Close admission atomically with the last empty read.
+                live.child_follow_ups.pop(child_id, None)
+                return []
+            ready = (
+                pending[:1]
+                if final
+                else [item for item in pending if item.delivery == "checkpoint"]
+            )
+            if ready:
+                pending[:] = [item for item in pending if item not in ready]
+                self._publish_queued_follow_ups_updated(live)
+            return [item.child_input for item in ready if item.child_input is not None]
+
+    def _queue_live_follow_up(
         self,
         live_session: LiveSessionState,
         *,
+        sub_agent_id: str | None,
+        delivery: FollowUpDelivery,
         text: str,
         upload_paths: list[str] | None = None,
         file_paths: list[str] | None = None,
@@ -105,7 +130,7 @@ class FollowUpsMixin:
         include_tool_history: bool = False,
     ) -> dict[str, Any]:
         follow_up = self._build_queued_follow_up(
-            delivery="checkpoint",
+            delivery=delivery,
             text=text,
             upload_paths=upload_paths,
             file_paths=file_paths,
@@ -115,12 +140,30 @@ class FollowUpsMixin:
             interactive_mode=interactive_mode,
             include_tool_history=include_tool_history,
         )
+        resolved_images, message_image_attachments = self._resolve_follow_up_images(
+            live_session, follow_up
+        )
+        if sub_agent_id is not None:
+            follow_up.sub_agent_id = sub_agent_id
+            follow_up.auto_wake = False  # Never fall back to a parent turn.
+            follow_up.child_input = QueuedInput(
+                text=follow_up.text,
+                upload_paths=follow_up.upload_paths,
+                file_paths=follow_up.file_paths,
+                images=resolved_images,
+                image_attachments=message_image_attachments,
+                item_id=follow_up.follow_up_id,
+            )
+            with live_session.event_lock:
+                pending = live_session.child_follow_ups.get(sub_agent_id)
+                if pending is None or live_session.ended_at:
+                    raise RuntimeError("This sub-agent is no longer running.")
+                pending.append(follow_up)
+                self._publish_queued_follow_ups_updated(live_session)
+            return self._serialize_live_session(live_session)
         live_session.queued_follow_ups.append(follow_up)
         self._publish_queued_follow_ups_updated(live_session)
         try:
-            resolved_images, message_image_attachments = self._resolve_follow_up_images(
-                live_session, follow_up
-            )
             live_session.display.submit_checkpoint_follow_up(
                 follow_up.text,
                 upload_paths=follow_up.upload_paths,
@@ -197,6 +240,7 @@ class FollowUpsMixin:
         return [
             {
                 "id": item.follow_up_id,
+                **({"sub_agent_id": item.sub_agent_id} if item.sub_agent_id else {}),
                 "delivery": item.delivery,
                 "text": item.text,
                 "file_paths": list(item.file_paths),
@@ -209,18 +253,24 @@ class FollowUpsMixin:
                 "task_id": item.task_id,
                 "auto_wake": item.auto_wake,
             }
-            for item in live_session.queued_follow_ups
+            for queue in (
+                live_session.queued_follow_ups,
+                *live_session.child_follow_ups.values(),
+            )
+            for item in queue
         ]
 
     def _publish_queued_follow_ups_updated(
         self,
         live_session: LiveSessionState,
     ) -> None:
-        self._publish_live_event(
-            live_session.live_session_id,
-            "queued_follow_ups_updated",
-            {"queued_follow_ups": self._queued_follow_ups_payload(live_session)},
-        )
+        # Serialize snapshots with child drains, cancellations and completion.
+        with live_session.event_lock:
+            self._publish_live_event(
+                live_session.live_session_id,
+                "queued_follow_ups_updated",
+                {"queued_follow_ups": self._queued_follow_ups_payload(live_session)},
+            )
 
     def _check_stalled_follow_up(self, live_session: LiveSessionState) -> None:
         # Queue removal also happens *before* submission. Only check for idle
@@ -265,8 +315,16 @@ class FollowUpsMixin:
         live_session = self._find_live_session_for_saved_session(session_id)
         if live_session is None:
             raise KeyError(session_id)
-        self._pop_queued_follow_up(live_session, follow_up_id)
-        self._publish_queued_follow_ups_updated(live_session)
+        with live_session.event_lock:
+            for queue in live_session.child_follow_ups.values():
+                if item := next(
+                    (item for item in queue if item.follow_up_id == follow_up_id), None
+                ):
+                    queue.remove(item)
+                    break
+            else:
+                self._pop_queued_follow_up(live_session, follow_up_id)
+            self._publish_queued_follow_ups_updated(live_session)
         return self._serialize_live_session(live_session)
 
     def send_saved_session_follow_up(

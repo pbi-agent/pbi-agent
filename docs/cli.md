@@ -39,6 +39,7 @@ pbi-agent run --doc > run-guide.md
 | `--sub-agent-model` | `PBI_AGENT_SUB_AGENT_MODEL` | per-provider sub-model | Optional model override for `sub_agent`. When unset, child agents use the provider-specific sub-agent default from `config.py`. |
 | `--max-tokens` | `PBI_AGENT_MAX_TOKENS` | `16384` | Max output tokens for the selected provider. |
 | `--reasoning-effort` | `PBI_AGENT_REASONING_EFFORT` | `medium` | Requested reasoning effort: `low`, `medium`, `high`, or `xhigh`. |
+| `--reasoning-summary` | `PBI_AGENT_REASONING_SUMMARY` | `auto` | Summary detail for OpenAI, ChatGPT and Azure OpenAI Responses. Choose `auto`, `concise`, `detailed` or `none`. Gemini Interactions accepts `auto` or `none`. Anthropic adaptive thinking accepts `auto`, `summarized` or `omitted`. |
 | `--max-tool-workers` | `PBI_AGENT_MAX_TOOL_WORKERS` | `4` | Maximum parallel workers for tool execution. |
 | `--max-retries` | `PBI_AGENT_MAX_RETRIES` | `3` | Maximum retries for transient provider failures and rate limits. |
 | `--compact-threshold` | `PBI_AGENT_COMPACT_THRESHOLD` | 80% of the model context window | Auto-compaction token threshold; `0` disables. |
@@ -400,7 +401,9 @@ Stored model profiles hold runnable model and runtime settings tied to one saved
 | `pbi-agent config model-profiles delete ID` | Delete a model profile by ID. |
 | `pbi-agent config model-profiles select ID` | Set the active model profile used when `--profile-id` and `PBI_AGENT_PROFILE_ID` are absent. |
 
-Profile options: `--model`, `--sub-agent-model`, `--reasoning-effort`, `--max-tokens`, `--service-tier`, `--allowed-tools`, `--max-tool-workers`, `--max-retries`, and `--compact-threshold`.
+Profile options: `--model`, `--sub-agent-model`, `--reasoning-effort`, `--reasoning-summary`, `--max-tokens`, `--service-tier`, `--allowed-tools`, `--max-tool-workers`, `--max-retries`, and `--compact-threshold`.
+
+Use `pbi-agent config model-profiles update ID --clear-reasoning-summary` to restore the default.
 
 `--allowed-tools` accepts comma-separated built-in tool names (`shell`, `read_media`, `sub_agent` (defaults), `web_search`, `read_web_url`, `browser_use`, `computer`) and stores the profile's tool visibility. When unset, the three core tools are available for the profile; when set, only the listed names are advertised and executable. See [Model Profiles](/model-profiles#profile-tool-visibility).
 
@@ -453,6 +456,10 @@ pbi-agent web --host 127.0.0.1 --port 7424
 
 ::: details URL behavior
 When `--url` is omitted, the browser target is derived from `--host` and `--port`. Wildcard binds such as `0.0.0.0` and `::` are converted to loopback URLs for browser launch.
+:::
+
+::: warning Host names and other websites
+The server refuses requests from other websites, and requests under a host name it does not know. `localhost`, IP addresses and the `--host` name always work. For any other name, such as a reverse proxy or `my-mac.local`, pass it with `--url`. This is not a login: whoever can reach the server can use the agent.
 :::
 
 The browser session UI also supports interactive input shortcuts such as `@file` mentions, `!` shell command mode, built-in slash commands like `/skills` and `/compact`, and project slash commands from `.agents/commands/`.

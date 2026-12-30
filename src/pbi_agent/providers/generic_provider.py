@@ -227,7 +227,6 @@ class GenericProvider(Provider):
                 body=body,
                 request_config=self._settings.redacted(),
                 wait_input=input_value,
-                timeout=300,
                 error_policy=JsonErrorPolicy(
                     api_error_label="Generic provider API error",
                     rate_limit_exhausted_label="Generic provider rate limit exceeded",

@@ -35,6 +35,7 @@ export function useComposerEditor({
   workspaceKey = null,
   workspaceFileIndexGeneration = null,
   workspaceFileIndexRevision = null,
+  draftKey,
   inputHistory = [],
   supportsImageInputs,
   isProcessing = false,
@@ -46,7 +47,7 @@ export function useComposerEditor({
   restoredInput = null,
   onRestoredInputConsumed,
 }: ComposerProps, ref: React.ForwardedRef<ComposerHandle>, enabled: boolean) {
-  const [input, setInput] = useState(getComposerDraft);
+  const [input, setInput] = useState(() => getComposerDraft(draftKey));
   const nextReplyId = useRef(0);
   const [replySnippets, setReplySnippets] = useState<ReplySnippet[]>([]);
   const [pasteSnippets, setPasteSnippets] = useState<PasteSnippet[]>([]);
@@ -57,7 +58,7 @@ export function useComposerEditor({
     [pasteSnippets, replySnippets],
   );
   const [attachmentMessage, setAttachmentMessage] = useState<string | null>(null);
-  const [cursorIndex, setCursorIndex] = useState(() => getComposerDraft().length);
+  const [cursorIndex, setCursorIndex] = useState(() => getComposerDraft(draftKey).length);
   const plainPasteRequestedAtRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
@@ -112,8 +113,8 @@ export function useComposerEditor({
   }, []);
 
   useEffect(() => {
-    setComposerDraft(input);
-  }, [input]);
+    setComposerDraft(input, draftKey);
+  }, [input, draftKey]);
 
   const applyInputState = useCallback(
     (nextInput: string, nextCursor: number) => {

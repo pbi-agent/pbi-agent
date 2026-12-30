@@ -98,6 +98,7 @@ class EventDisplayBase(DisplayProtocol):
         self.verbose = verbose
         self._publish_event = publish_event
         self._sub_agent = sub_agent
+        self.child_checkpoints: Callable[[str, bool], list[QueuedInput]] | None = None
         self._counter = 0
         self._tool_group = PendingToolGroup()
         self._active_thinking_widget_id: str | None = None
@@ -277,13 +278,15 @@ class EventDisplayBase(DisplayProtocol):
         )
         from pbi_agent.web.display import WebSubAgentDisplay
 
-        return WebSubAgentDisplay(
+        child = WebSubAgentDisplay(
             publish_event=self._publish_event,
             verbose=self.verbose,
             sub_agent=_SubAgentContext(sub_agent_id=sub_agent_id, title=title),
             intent=(intent or "").strip() or None,
             tool_interrupt_controller=self._tool_interrupt_controller,
         )
+        child.child_checkpoints = self.child_checkpoints
+        return child
 
     def finish_sub_agent(self, *, status: str) -> None:
         del status

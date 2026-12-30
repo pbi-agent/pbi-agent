@@ -270,6 +270,7 @@ class ModelProfileViewModel(BaseModel):
     sub_agent_model: str | None
     reasoning_effort: str | None
     reasoning_mode: str | None
+    reasoning_summary: str | None
     max_tokens: int | None
     service_tier: str | None
     allowed_tools: list[str] | None
@@ -291,6 +292,7 @@ class ModelProfileMutationRequest(BaseModel):
     sub_agent_model: str | None = None
     reasoning_effort: str | None = None
     reasoning_mode: str | None = None
+    reasoning_summary: str | None = None
     max_tokens: int | None = Field(default=None, ge=1)
     service_tier: str | None = None
     allowed_tools: list[str] | None = None
@@ -309,6 +311,7 @@ class ModelProfileUpdateRequest(BaseModel):
     sub_agent_model: str | None = None
     reasoning_effort: str | None = None
     reasoning_mode: str | None = None
+    reasoning_summary: str | None = None
     max_tokens: int | None = Field(default=None, ge=1)
     service_tier: str | None = None
     allowed_tools: list[str] | None = None
@@ -637,6 +640,10 @@ class AgentInstallResponse(BaseModel):
     installed: AgentInstallResultViewModel
     agents: list[AgentViewModel]
     config_revision: str
+
+
+class KeepAwakeSettings(BaseModel, extra="forbid", strict=True):
+    enabled: bool
 
 
 class ConfigBootstrapResponse(BaseModel):

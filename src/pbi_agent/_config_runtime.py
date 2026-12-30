@@ -13,6 +13,8 @@ from pbi_agent._config_models import (
     ResolvedRuntime,
     Settings,
     _ResolvedSecret,
+    reasoning_summary_choices,
+    supports_reasoning_summary,
 )
 
 
@@ -358,6 +360,16 @@ def resolve_runtime(args: argparse.Namespace) -> ResolvedRuntime:
         max_retries=max_retries,
         reasoning_effort=reasoning_effort,
         reasoning_mode=reasoning_mode,
+        reasoning_summary=getattr(args, "reasoning_summary", None)
+        or os.getenv("PBI_AGENT_REASONING_SUMMARY")
+        or (
+            selected_profile.reasoning_summary
+            if selected_profile
+            and supports_reasoning_summary(provider_kind, connection.responses_url)
+            and selected_profile.reasoning_summary
+            in reasoning_summary_choices(provider_kind)
+            else None
+        ),
         compact_threshold=compact_threshold,
         compact_tail_turns=compact_tail_turns,
         compact_preserve_recent_tokens=compact_preserve_recent_tokens,
@@ -585,6 +597,7 @@ def settings_from_runtime_parts(
             cfg._default_reasoning_effort(provider.kind),
         ),
         reasoning_mode=profile.reasoning_mode if profile else None,
+        reasoning_summary=profile.reasoning_summary if profile else None,
         compact_threshold=profile.compact_threshold if profile else None,
         compact_tail_turns=cfg._coalesce(
             profile.compact_tail_turns if profile else None, 2
@@ -697,6 +710,7 @@ def concrete_profile_for_saved_profile(
             cfg._default_reasoning_effort(provider_kind),
         ),
         reasoning_mode=profile.reasoning_mode,
+        reasoning_summary=profile.reasoning_summary,
         max_tokens=cfg._coalesce(profile.max_tokens, cfg.DEFAULT_MAX_TOKENS),
         service_tier=profile.service_tier,
         allowed_tools=profile.allowed_tools,
@@ -730,6 +744,7 @@ def concrete_profile_for_settings(
         sub_agent_model=settings.sub_agent_model,
         reasoning_effort=settings.reasoning_effort,
         reasoning_mode=settings.reasoning_mode,
+        reasoning_summary=settings.reasoning_summary,
         max_tokens=settings.max_tokens,
         service_tier=settings.service_tier,
         allowed_tools=settings.allowed_tools,

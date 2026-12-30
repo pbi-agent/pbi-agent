@@ -9,8 +9,8 @@ for `--profile-id`, `update`, `delete`, and `select`, and to confirm which
 profile is the default. It never modifies the config.
 
 Columns: `ID`, `Active` (`yes` for the default profile), `Name`, `Provider`
-(saved provider ID), `Model`, `Sub-Agent`, `Reasoning` (reasoning effort), and
-`Mode` (OpenAI reasoning mode). Empty cells mean the field is unset and the
+(saved provider ID), `Model`, `Sub-Agent`, `Reasoning` (reasoning effort),
+`Mode` (OpenAI reasoning mode) and `Summary` (reasoning summary). Empty cells mean the field is unset and the
 provider or runtime default applies. Other fields (max tokens, service tier,
 allowed tools, retries, compaction) are stored but not shown.
 

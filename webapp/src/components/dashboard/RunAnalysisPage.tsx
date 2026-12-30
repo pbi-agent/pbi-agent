@@ -18,7 +18,7 @@ import { SpanDetails, useRunDetail } from "../session/RunDetailModal";
 import { runPath } from "../session/runActivity";
 import { buildRunTrace, formatSpanDuration } from "../session/runTrace";
 import { money, percent } from "./AnalyticsCharts";
-import { RunHighlights } from "./RunHighlights";
+import { RunInputChart } from "./RunInputChart";
 import { hasEvent, isCall, repeats, tokenSplit, stepTitle, type Step } from "./runSteps";
 
 type Scope = "global" | "workspace";
@@ -306,7 +306,7 @@ function Investigation({ detail, scope }: { detail: RunDetail; scope: Scope }) {
         ))}
       {steps.length ? (
         <>
-          <RunHighlights steps={steps} select={select} />
+          <RunInputChart steps={steps} select={select} />
           <div className="grid min-w-0 grid-cols-1 items-start gap-4 @4xl:grid-cols-5">
             <Card className="min-w-0 @4xl:col-span-3">
               <CardHeader>

@@ -38,6 +38,7 @@ from pbi_agent.web.api.schemas.config import (
     ComputerConfigResponse,
     ComputerStatusModel,
     ConfigBootstrapResponse,
+    KeepAwakeSettings,
     KitCatalogResponse,
     KitInstallRequest,
     KitInstallResponse,
@@ -330,6 +331,7 @@ def create_model_profile(
             sub_agent_model=request.sub_agent_model,
             reasoning_effort=request.reasoning_effort,
             reasoning_mode=request.reasoning_mode,
+            reasoning_summary=request.reasoning_summary,
             max_tokens=request.max_tokens,
             service_tier=request.service_tier,
             allowed_tools=(
@@ -371,6 +373,7 @@ def update_model_profile(
             sub_agent_model=request.sub_agent_model,
             reasoning_effort=request.reasoning_effort,
             reasoning_mode=request.reasoning_mode,
+            reasoning_summary=request.reasoning_summary,
             max_tokens=request.max_tokens,
             service_tier=request.service_tier,
             allowed_tools=(
@@ -783,6 +786,18 @@ def change_todo_tracking(
     manager: SessionManagerDep, request: TodoSettings
 ) -> TodoSettings:
     return TodoSettings(enabled=manager.todo_tracking(request.enabled))
+
+
+@router.get("/keep-awake")
+def keep_awake(manager: SessionManagerDep) -> KeepAwakeSettings:
+    return KeepAwakeSettings(enabled=manager.keep_awake())
+
+
+@router.post("/keep-awake")
+def change_keep_awake(
+    manager: SessionManagerDep, request: KeepAwakeSettings
+) -> KeepAwakeSettings:
+    return KeepAwakeSettings(enabled=manager.keep_awake(request.enabled))
 
 
 @router.get("/memory")

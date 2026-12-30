@@ -51,6 +51,7 @@ describe("InputGroup", () => {
     render(<InputGroup data-testid="group" variant="raised" hoverBorder />);
 
     const group = screen.getByTestId("group");
+    expect(group).toHaveClass("rounded-2xl");
     expect(group).toHaveAttribute("data-variant", "raised");
     expect(group).toHaveClass(
       "border-foreground/50",

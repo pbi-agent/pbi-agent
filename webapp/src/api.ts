@@ -8,6 +8,7 @@ import type {
   ObservabilityEvent,
   RunDetail,
   RunSession,
+  SessionContextPart,
   TaskRecord,
   WorkspaceListPayload,
   WorkspacePickerPayload,
@@ -164,6 +165,18 @@ export async function runTask(taskId: string): Promise<TaskRecord> {
     { method: "POST" },
   );
   return result.task;
+}
+
+/** Estimated tokens of what every request of the session carries besides its messages. */
+export async function fetchSessionContext(sessionId: string): Promise<SessionContextPart[]> {
+  const result = await apiRequest<
+    "GET /api/sessions/{session_id}/context",
+    { parts: SessionContextPart[] }
+  >(
+    "GET /api/sessions/{session_id}/context",
+    pathFor("GET /api/sessions/{session_id}/context", { session_id: sessionId }),
+  );
+  return result.parts;
 }
 
 export async function fetchSessionRuns(sessionId: string): Promise<RunSession[]> {

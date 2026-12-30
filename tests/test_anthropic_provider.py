@@ -61,15 +61,17 @@ def test_anthropic_provider_hides_web_tools_when_not_selected() -> None:
     )
 
 
-def test_anthropic_request_body_preserves_custom_reasoning_effort() -> None:
+@pytest.mark.parametrize("summary", ["auto", "summarized", "omitted"])
+def test_anthropic_request_body_preserves_custom_reasoning_effort(summary: str) -> None:
     body = build_messages_body(
-        settings=_make_settings(reasoning_effort="focused"),
+        settings=_make_settings(reasoning_effort="focused", reasoning_summary=summary),
         tools=[],
         messages=[],
         system_prompt=None,
     )
 
     assert body["output_config"] == {"effort": "focused"}
+    assert body["thinking"].get("display") == (None if summary == "auto" else summary)
 
 
 def test_anthropic_request_body_omits_tools_without_tools(
@@ -332,7 +334,12 @@ def test_anthropic_request_turn_preserves_history_and_wraps_tool_results(
 
 
 @pytest.mark.parametrize(
-    ("model", "thinks"), [("claude-haiku-4-5", False), ("claude-haiku-5-5", True)]
+    ("model", "thinks"),
+    [
+        ("claude-opus-4-5", False),
+        ("claude-haiku-4-5", False),
+        ("claude-haiku-5-5", True),
+    ],
 )
 def test_anthropic_thinking_fields_are_sent_only_to_models_that_take_them(
     monkeypatch, display_spy, make_http_response, model: str, thinks: bool
@@ -361,7 +368,11 @@ def test_anthropic_thinking_fields_are_sent_only_to_models_that_take_them(
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
 
-    provider = AnthropicProvider(_make_settings(model=model, reasoning_effort="low"))
+    provider = AnthropicProvider(
+        _make_settings(
+            model=model, reasoning_effort="low", reasoning_summary="summarized"
+        )
+    )
     provider.request_turn(
         user_message="check bitcoin price",
         display=display_spy,
@@ -370,6 +381,8 @@ def test_anthropic_thinking_fields_are_sent_only_to_models_that_take_them(
     )
 
     assert ("thinking" in requests[0]) is thinks
+    if thinks:
+        assert requests[0]["thinking"]["display"] == "summarized"
     assert requests[0].get("output_config") == ({"effort": "low"} if thinks else None)
     # Without this header the API rejects block_binding.
     assert betas == ["thinking-binding-controls-2026-08-01" if thinks else None]
@@ -1366,6 +1379,7 @@ def test_anthropic_stream_preserves_replay_blocks_and_usage(monkeypatch) -> None
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     provider = AnthropicProvider(_make_settings())
     display = Mock()
+    display.interrupt_requested.return_value = False
     result = provider.request_turn(
         user_message="check",
         display=display,

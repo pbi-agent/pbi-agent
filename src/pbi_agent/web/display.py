@@ -165,6 +165,7 @@ class WebDisplay(_EventDisplayBase):
         self._reasoning_effort = reasoning_effort
         self._bind_session_callback = bind_session
         self._accept_checkpoint_follow_up = accept_checkpoint_follow_up
+        self.submit_child_follow_up: Callable[[str, str], None] | None = None
         self._interrupt_turn = interrupt_turn
         self._input_enabled_state: bool | None = None
         self._input_state_lock = threading.RLock()
@@ -816,6 +817,16 @@ class WebSubAgentDisplay(_EventDisplayBase):
     @property
     def sub_agent_id(self) -> str | None:
         return self._sub_agent.sub_agent_id if self._sub_agent else None
+
+    def drain_checkpoint_follow_ups(self) -> list[QueuedInput]:
+        if self.child_checkpoints and self.sub_agent_id:
+            return self.child_checkpoints(self.sub_agent_id, False)
+        return []
+
+    def drain_final_follow_ups(self) -> list[QueuedInput]:
+        if self.child_checkpoints and self.sub_agent_id:
+            return self.child_checkpoints(self.sub_agent_id, True)
+        return []
 
     def finish_sub_agent(self, *, status: str) -> None:
         self.wait_stop()

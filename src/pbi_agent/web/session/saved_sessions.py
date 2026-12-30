@@ -16,6 +16,7 @@ from pbi_agent.session_store import (
     SessionStore,
 )
 from pbi_agent.web.session.commit_message import write_commit_message
+from pbi_agent.web.session.context_breakdown import context_parts
 from pbi_agent.web.session.prompt_enhancement import enhance_prompt
 from pbi_agent.web.session.request_text import plain_request_text, write_request_text
 from pbi_agent.web.session.serializers import (
@@ -482,6 +483,18 @@ class SavedSessionsMixin:
                 raise KeyError(session_id)
             runs = store.list_run_sessions(session_id)
         return [_serialize_run_session(run) for run in runs]
+
+    def session_context(self, session_id: str) -> list[dict[str, Any]]:
+        """Fixed parts of the context, or nothing before the first request."""
+        with SessionStore() as store:
+            session = store.get_session(session_id)
+            if session is None or session.directory != self._directory_key:
+                raise KeyError(session_id)
+            prompt = store.session_prompt(session_id)
+            tools = store.latest_request_tools(session_id)
+        if prompt is None or tools is None:
+            return []
+        return context_parts(prompt, tools)
 
     def _require_scoped_run(
         self, store: SessionStore, run_session_id: str, *, global_scope: bool

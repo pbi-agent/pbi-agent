@@ -4,13 +4,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Query, Response
 from fastapi import Path as FastAPIPath
 
 from pbi_agent.schedules import service
 from pbi_agent.web.api.deps import SessionManagerDep, model_from_payload
 from pbi_agent.web.api.errors import bad_request, conflict, not_found
-from pbi_agent.web.api.origin import require_same_origin
 from pbi_agent.web.api.schemas.schedules import (
     CreateScheduleRequest,
     ScheduleModel,
@@ -24,12 +23,7 @@ from pbi_agent.web.api.schemas.schedules import (
     UpdateScheduleRequest,
 )
 
-# A saved prompt runs later without anyone looking, so other sites stay out.
-router = APIRouter(
-    prefix="/api/schedules",
-    tags=["schedules"],
-    dependencies=[Depends(require_same_origin)],
-)
+router = APIRouter(prefix="/api/schedules", tags=["schedules"])
 
 ScheduleIdPath = Annotated[
     str, FastAPIPath(min_length=1, description="The scheduled task identifier.")

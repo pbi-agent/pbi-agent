@@ -20,6 +20,7 @@ import type {
   BackgroundTaskModel,
   BackgroundTaskOutputModel,
   RunSessionModel,
+  SessionContextPartModel,
   ScheduleModel,
   ScheduleRunModel,
   SessionRecordModel,
@@ -128,6 +129,7 @@ export type BoardStage = {
   auto_start: boolean;
 };
 
+export type SessionContextPart = SessionContextPartModel;
 export type UsagePayload = TokenUsagePayloadModel;
 
 export type SubAgentSnapshot = {
@@ -683,6 +685,7 @@ export type ModelProfileView = {
   sub_agent_model: string | null;
   reasoning_effort: string | null;
   reasoning_mode: string | null;
+  reasoning_summary: string | null;
   max_tokens: number | null;
   service_tier: string | null;
   allowed_tools: string[] | null;

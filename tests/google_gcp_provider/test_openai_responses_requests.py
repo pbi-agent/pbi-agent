@@ -74,7 +74,7 @@ def test_google_gcp_openai_responses_request_uses_vertex_url_auth_and_body(
     )
     assert seen["authorization"] == "Bearer adc-token"
     assert seen["content_type"] == "application/json"
-    assert seen["timeout"] == 3600.0
+    assert seen["timeout"] == 300.0
     assert seen["body"] == {
         "model": "xai/grok-4.20-reasoning",
         "input": "hello",

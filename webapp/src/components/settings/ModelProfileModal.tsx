@@ -40,12 +40,81 @@ import {
 import { Switch } from "../ui/switch";
 import { CORE_TOOLS, TOOL_VISIBILITY_OPTIONS, type ToolName } from "./builtinTools";
 
+const summaryLabels = {
+  auto: "settings.summaryAuto",
+  none: "settings.summaryNone",
+  concise: "settings.summaryConcise",
+  detailed: "settings.summaryDetailed",
+  summarized: "settings.summarySummarized",
+  omitted: "settings.summaryOmitted",
+} as const;
+
+function summaryOptions(provider?: ProviderView): readonly (keyof typeof summaryLabels)[] {
+  switch (provider?.kind) {
+    case "google":
+      return ["auto", "none"];
+    case "anthropic":
+      return ["auto", "summarized", "omitted"];
+    case "azure":
+    case "openai":
+    case "chatgpt":
+      if (provider.kind === "azure" && !/\/openai\/v1\/responses\/*(?:[?#]|$)/i.test(provider.responses_url ?? "")) {
+        return [];
+      }
+      return ["auto", "concise", "detailed", "none"];
+    default:
+      return [];
+  }
+}
+
+function ReasoningSummaryField({ provider, value, onChange }: {
+  provider?: ProviderView;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t: msg } = useTranslation("ui");
+  const choices = summaryOptions(provider);
+  if (!choices.length) return null;
+  const hint = provider?.kind === "google"
+    ? "settings.geminiSummaryHint"
+    : provider?.kind === "anthropic"
+      ? "settings.anthropicSummaryHint"
+      : "settings.reasoningSummaryHint";
+  return (
+    <Field>
+      <div className="flex items-center gap-1">
+        <FieldLabel>{msg("settings.reasoningSummary")}</FieldLabel>
+        <FieldHint label={msg("settings.reasoningSummary")}>
+          {msg(hint)}
+        </FieldHint>
+      </div>
+      <Select
+        value={value}
+        onValueChange={onChange}
+      >
+        <SelectTrigger
+          aria-label={msg("settings.reasoningSummary")}
+          data-settings-select
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {choices.map((choice) => (
+            <SelectItem key={choice} value={choice}>{msg(summaryLabels[choice])}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
 interface FormState {
   name: string;
   provider_id: string;
   model: string;
   reasoning_effort: string;
   reasoning_mode: string;
+  reasoning_summary: string;
   max_tokens: string;
   service_tier: string;
   allowed_tools: ToolName[];
@@ -65,6 +134,7 @@ function initForm(
       model: profile.model ?? "",
       reasoning_effort: profile.reasoning_effort ?? "",
       reasoning_mode: profile.reasoning_mode ?? "",
+      reasoning_summary: profile.reasoning_summary ?? "auto",
       max_tokens: profile.max_tokens?.toString() ?? "",
       service_tier: profile.service_tier ?? "",
       allowed_tools: normalizeToolNames(profile.allowed_tools),
@@ -79,6 +149,7 @@ function initForm(
     model: "",
     reasoning_effort: "",
     reasoning_mode: "",
+    reasoning_summary: "auto",
     max_tokens: "",
     service_tier: "",
     allowed_tools: [...CORE_TOOLS],
@@ -95,6 +166,7 @@ export type ProfilePayload = {
   sub_agent_model?: string | null;
   reasoning_effort?: string | null;
   reasoning_mode?: string | null;
+  reasoning_summary?: string | null;
   max_tokens?: number | null;
   service_tier?: string | null;
   allowed_tools?: ToolName[] | null;
@@ -497,6 +569,9 @@ export function ModelProfileModal({
     if (newProvider?.kind !== "openai") {
       updates.reasoning_mode = "";
     }
+    if (!summaryOptions(newProvider).some((choice) => choice === form.reasoning_summary)) {
+      updates.reasoning_summary = "auto";
+    }
     set(updates);
   }
 
@@ -511,6 +586,10 @@ export function ModelProfileModal({
       model: form.model.trim() || null,
       sub_agent_model: subAgentModel || null,
       reasoning_effort: form.reasoning_effort.trim() || null,
+      reasoning_summary:
+        form.reasoning_summary !== "auto" && summaryOptions(selectedProvider).some((choice) => choice === form.reasoning_summary)
+          ? form.reasoning_summary
+          : null,
       reasoning_mode:
         reasoningModeAvailable || reasoningModeTargetUnchanged
         ? form.reasoning_mode || null
@@ -658,6 +737,12 @@ export function ModelProfileModal({
                         placeholder={msg("settings.providerDefault")}
                       />
                     </Field>
+
+                    <ReasoningSummaryField
+                      provider={selectedProvider}
+                      value={form.reasoning_summary}
+                      onChange={(reasoning_summary) => set({ reasoning_summary })}
+                    />
 
                     {reasoningModeAvailable && (
                       <Field>

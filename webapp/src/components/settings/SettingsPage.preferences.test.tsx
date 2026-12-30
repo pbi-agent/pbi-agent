@@ -15,6 +15,7 @@ import { ThemeProvider } from "../ThemeProvider";
 import { renderWithProviders } from "../../test/render";
 import {
   ApiError,
+  changeKeepAwakeSettings,
   changeTodoSettings,
   fetchAgentCandidates,
   fetchCommandCandidates,
@@ -44,6 +45,22 @@ describe("SettingsPage", () => {
     expect(window.localStorage.getItem("pbi-agent.interactive-mode")).toBe("false");
   });
 
+  it("finds tool history in Preferences and saves it locally", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await user.type(await screen.findByRole("searchbox", { name: "Search settings" }), "tool history");
+    await user.click(screen.getByRole("button", { name: "Preferences" }));
+    const toggle = screen.getByRole("switch", { name: "Tool history" });
+    expect(toggle).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+H");
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("true");
+    await user.keyboard("{Alt>}{Shift>}h{/Shift}{/Alt}");
+    expect(toggle).not.toBeChecked();
+    expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("false");
+  });
+
   it("toggles tracking below New sessions in Preferences", async () => {
     const user = userEvent.setup();
     vi.mocked(changeTodoSettings).mockImplementation((enabled) => Promise.resolve({ enabled }));
@@ -57,6 +74,19 @@ describe("SettingsPage", () => {
     await user.click(toggle);
     await waitFor(() => expect(toggle).toBeChecked());
     expect(vi.mocked(changeTodoSettings).mock.calls.map(([enabled]) => enabled)).toEqual([false, true]);
+  });
+
+  it("finds Keep computer awake by search and turns it off", async () => {
+    const user = userEvent.setup();
+    vi.mocked(changeKeepAwakeSettings).mockImplementation((enabled) => Promise.resolve({ enabled }));
+    renderWithProviders(<SettingsPage />);
+    await user.type(await screen.findByRole("searchbox", { name: "Search settings" }), "awake");
+    await user.click(screen.getByRole("button", { name: "Keep computer awake" }));
+    const toggle = screen.getByRole("switch", { name: "Keep computer awake" });
+    await waitFor(() => expect(toggle).toBeChecked());
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(vi.mocked(changeKeepAwakeSettings).mock.calls[0][0]).toBe(false);
   });
 
   it("opens the todo deep link inside Preferences", async () => {

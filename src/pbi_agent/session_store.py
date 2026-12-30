@@ -106,11 +106,17 @@ class SessionStore(
     """
 
     def todo_enabled(self, enabled: bool | None = None) -> bool:
+        return self._stored_switch("todo_settings", enabled)
+
+    def keep_awake_enabled(self, enabled: bool | None = None) -> bool:
+        return self._stored_switch("keep_awake_settings", enabled)
+
+    def _stored_switch(self, table: str, enabled: bool | None) -> bool:
         with self._lock, self._conn:
             if enabled is not None:
                 self._conn.execute(
-                    "INSERT INTO todo_settings(id,enabled) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled",
+                    f"INSERT INTO {table}(id,enabled) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled",
                     (enabled,),
                 )
-            row = self._conn.execute("SELECT enabled FROM todo_settings").fetchone()
+            row = self._conn.execute(f"SELECT enabled FROM {table}").fetchone()
             return bool(row["enabled"]) if row else True

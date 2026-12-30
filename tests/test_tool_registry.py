@@ -136,6 +136,7 @@ def test_registry_sub_agent_schema_uses_project_agent_enum(
         "agent",
         "background",
         "session_id",
+        "task_id",
     }
     assert spec.parameters_schema["properties"]["agent"]["enum"] == [
         "default",

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import http.client
 import json
 import time
 import urllib.error
@@ -16,7 +15,12 @@ from pbi_agent.models.messages import CompletedResponse
 from pbi_agent.providers import chatgpt_https
 from pbi_agent.providers import openai_provider as api
 from pbi_agent.providers import retry as provider_retry
-from pbi_agent.providers.streaming import read_response
+from pbi_agent.providers.model_stream import (
+    ModelStream,
+    TransportFailure,
+    wait_interruptibly,
+)
+from pbi_agent.providers.wait_messages import waiting_message_for_input
 
 if TYPE_CHECKING:
     from pbi_agent.observability import RunTracer
@@ -273,11 +277,10 @@ def _error_kinds(error: dict[str, Any]) -> set[str]:
     return {str(error.get(k, "")).strip().lower() for k in ("code", "type")}
 
 
-def _http_failure(result: chatgpt_https.HttpFailure) -> _Failure:
-    error = result.error
-    payload = api._normalize_http_error(error, result.body)
+def _http_failure(error: urllib.error.HTTPError) -> _Failure:
+    payload = api._normalize_http_error(error, api._read_error_body(error))
     delay = chatgpt_https.retry_after(error.headers)
-    retryable = 500 <= error.code < 600
+    retryable = error.code == 408 or 500 <= error.code < 600
     if error.code == 429:
         retryable = (
             delay is not None
@@ -326,7 +329,7 @@ def _stream_failure(
 
 
 def _chatgpt_attempt(
-    reader: chatgpt_https.ResponseReader,
+    stream: ModelStream,
     provider: api.OpenAIProvider,
     trace: _Attempt,
     display: DisplayProtocol,
@@ -335,17 +338,16 @@ def _chatgpt_attempt(
     keep_preview = False
     try:
         try:
-            result = reader.read(
-                provider._chatgpt_backend.capture_response_headers,
+            result = stream.read(
                 provider._parse_http_stream,
-                preview or (lambda _: None),
+                provider._chatgpt_backend.capture_response_headers,
             )
-        except chatgpt_https.TransportFailure as exc:
+        except urllib.error.HTTPError as exc:
+            return _http_failure(exc)
+        except TransportFailure as exc:
             return _Failure(str(exc), {"error": str(exc)}, retryable=exc.retryable)
         except (TimeoutError, ConnectionError) as exc:
             return _Failure(str(exc), {"error": str(exc)})
-        if isinstance(result, chatgpt_https.HttpFailure):
-            return _http_failure(result)
         try:
             if result.get("type") == "response.failed":
                 result = {**result, "status": "failed"}
@@ -387,12 +389,17 @@ def send_chatgpt(
         request = urllib.request.Request(
             trace.url, data=data, headers=trace.headers, method="POST"
         )
-        reader = chatgpt_https.ResponseReader(request, api._CHATGPT_IDLE_TIMEOUT_SECS)
-        failure = _chatgpt_attempt(reader, provider, trace, display)
+        connection = ModelStream(
+            request,
+            display,
+            idle_timeout=api._CHATGPT_IDLE_TIMEOUT_SECS,
+            open_timeout=api._CHATGPT_OPEN_TIMEOUT_SECS,
+        )
+        failure = _chatgpt_attempt(connection, provider, trace, display)
         if not isinstance(failure, _Failure):
             return failure
 
-        stream = reader.opened or failure.status == 429
+        stream = connection.opened or failure.status == 429
         metadata = {
             "attempt": index,
             "transport": "https",
@@ -417,8 +424,12 @@ def send_chatgpt(
         if retry is None:
             display.wait_stop()
             raise RuntimeError(failure.message)
+        if failure.status != 429:
+            # Sticky routing would send the retry back to the failing backend.
+            provider._chatgpt_backend.clear_live_loop_state()
         attempt, limit = retry
         _wait_for_chatgpt_retry(failure, trace, display, metadata, attempt, limit)
+        display.wait_start(waiting_message_for_input(input_items))
 
 
 def _wait_for_chatgpt_retry(
@@ -449,27 +460,7 @@ def _wait_for_chatgpt_retry(
     elif failure.status in {503, 529}:
         display.overload_notice(wait_seconds=delay, attempt=attempt, max_retries=limit)
     display.retry_notice(attempt, limit)
-    _wait_interruptibly(display, delay)
-
-
-def _wait_interruptibly(display: DisplayProtocol, delay: float) -> None:
-    from pbi_agent.agent.session.shared import (
-        SessionTurnInterrupted,
-        interrupt_requested,
-    )
-
-    if not callable(getattr(display, "interrupt_requested", None)):
-        time.sleep(delay)
-        return
-    while True:
-        if interrupt_requested(display):
-            display.wait_stop()
-            raise SessionTurnInterrupted()
-        if delay <= 0:
-            return
-        interval = min(delay, 0.25)
-        time.sleep(interval)
-        delay -= interval
+    wait_interruptibly(display, delay)
 
 
 def send_http(
@@ -493,11 +484,11 @@ def send_http(
     last_error_message: str | None = None
     retried_missing_previous_response = False
     retried_unauthorized_refresh = False
-    timeout = api._REQUEST_TIMEOUT_SECS
 
     for attempt in range(rate_limit_max_retries + 1):
         if attempt > 0:
             display.retry_notice(attempt, retry_notice_max_retries)
+            display.wait_start(waiting_message_for_input(input_items))
 
         trace = _Attempt.start(
             provider,
@@ -516,11 +507,10 @@ def send_http(
                 headers=trace.headers,
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                provider._chatgpt_backend.capture_response_headers(resp)
-                response_json = read_response(
-                    resp, provider._parse_http_stream, preview or (lambda _: None)
-                )
+            response_json = ModelStream(req, display).read(
+                provider._parse_http_stream,
+                provider._chatgpt_backend.capture_response_headers,
+            )
 
             try:
                 api._raise_if_response_failed(response_json)
@@ -626,7 +616,6 @@ def send_http(
                 api._format_error_message("OpenAI Responses API error", error_payload)
             ) from exc
         except (
-            http.client.IncompleteRead,
             TimeoutError,
             ConnectionError,
             urllib.error.URLError,

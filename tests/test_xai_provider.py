@@ -401,6 +401,7 @@ def _sse_response(*events: dict[str, object]) -> io.BytesIO:
 
 def test_xai_streams_text_and_preserves_completed_response(monkeypatch) -> None:
     display = Mock()
+    display.interrupt_requested.return_value = False
     response = _sse_response(
         {"type": "response.output_text.delta", "item_id": "msg_1", "delta": "Hel"},
         {"type": "response.output_text.delta", "item_id": "msg_1", "delta": "lo"},
@@ -469,6 +470,7 @@ def test_xai_incomplete_stream_returns_truncated_output(monkeypatch) -> None:
     )
     monkeypatch.setattr(urllib.request, "urlopen", Mock(return_value=response))
     display = Mock()
+    display.interrupt_requested.return_value = False
     result = XAIProvider(_make_settings()).request_turn(
         user_message="Hi",
         display=display,
@@ -495,6 +497,7 @@ def test_xai_failed_stream_discards_preview_and_preserves_checkpoint(
     )
     monkeypatch.setattr(urllib.request, "urlopen", Mock(return_value=response))
     display = Mock()
+    display.interrupt_requested.return_value = False
     provider = XAIProvider(_make_settings())
     provider.set_previous_response_id("resp_previous")
     with pytest.raises(RuntimeError, match="Bad request"):
@@ -827,7 +830,7 @@ def test_xai_request_turn_retries_after_rate_limit_and_renders_reasoning(
     assert response.text == "Recovered."
     assert len(requests) == 2
     assert waits == [0.25]
-    assert display_spy.wait_messages == ["analyzing your request..."]
+    assert display_spy.wait_messages == ["analyzing your request..."] * 2
     assert display_spy.retry_notices == [(1, 10)]
     assert display_spy.rate_limit_notices == [(0.25, 1, 10)]
     assert display_spy.thinking_calls == [

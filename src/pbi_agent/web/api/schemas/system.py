@@ -338,6 +338,9 @@ class SubAgentSnapshotModel(BaseModel):
 
 
 class QueuedFollowUpModel(BaseModel):
+    sub_agent_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     id: str
     delivery: Literal["checkpoint", "after_finish"]
     text: str
@@ -463,6 +466,9 @@ class SubmitQuestionResponseRequest(BaseModel):
 
 
 class LiveSessionInputRequest(BaseModel):
+    sub_agent_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     text: str = ""
     file_paths: list[str] = Field(default_factory=list)
     image_paths: list[str] = Field(default_factory=list)
@@ -621,6 +627,16 @@ class ObservabilityEventModel(ObservabilityEventSummaryModel):
 
 class SessionRunsResponse(BaseModel):
     runs: list[RunSessionModel]
+
+
+class SessionContextPartModel(BaseModel):
+    kind: Literal["tools", "mcp_tools", "system_prompt", "project_rules", "skills"]
+    tokens: int
+    count: int | None
+
+
+class SessionContextResponse(BaseModel):
+    parts: list[SessionContextPartModel]
 
 
 class ChildRunDetailModel(BaseModel):

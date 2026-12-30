@@ -1,3 +1,4 @@
+import asyncio
 import json
 from unittest.mock import Mock
 
@@ -18,6 +19,7 @@ from pbi_agent.tools.catalog import ToolCatalog, ToolCatalogEntry
 from pbi_agent.tools.todo import SPEC, TodoList
 from pbi_agent.tools.types import ToolContext
 from pbi_agent.web.serve import create_app
+from pbi_agent.web.session.state import LiveSessionState
 
 from .helpers import _settings
 
@@ -123,6 +125,19 @@ def test_next_skips_non_pending_steps():
     ]
 
 
+async def _wait_for_session_ready(live: LiveSessionState) -> None:
+    # Session startup resets live todos before the first prompt. Subscribe before
+    # checking the snapshot so readiness cannot be missed between the two.
+    subscriber, events = live.event_stream.subscribe()
+    try:
+        async with asyncio.timeout(5):
+            while not live.snapshot.input_enabled:
+                assert live.fatal_error is None, live.fatal_error
+                await events.get()
+    finally:
+        live.event_stream.unsubscribe(subscriber)
+
+
 def test_todo_uses_normal_tool_history_and_hooks(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     db = tmp_path / "sessions.db"
@@ -133,6 +148,7 @@ def test_todo_uses_normal_tool_history_and_hooks(tmp_path, monkeypatch):
         manager = app.state.manager
         live_id = manager.create_live_session()["live_session_id"]
         live = manager._live_sessions[live_id]
+        asyncio.run(_wait_for_session_ready(live))
         todos = live.display.todos
         assert client.get("/api/config/todo").json() == {"enabled": True}
         tracer = RunTracer.start(
@@ -242,7 +258,9 @@ def test_resuming_session_keeps_tool_history_not_live_steps(tmp_path, monkeypatc
         session_id = store.create_session(str(tmp_path), "openai", "gpt-5.4", "Saved")
         manager = app.state.manager.active_manager
         first_id = manager.create_live_session(session_id=session_id)["live_session_id"]
-        display = manager._live_sessions[first_id].display
+        live = manager._live_sessions[first_id]
+        asyncio.run(_wait_for_session_ready(live))
+        display = live.display
         call = ToolCall("one", "todo", {"action": "replace", "items": ["Check build"]})
         display_tool_execution_start(display, [call])
         batch = execute_tool_calls(
@@ -254,9 +272,10 @@ def test_resuming_session_keeps_tool_history_not_live_steps(tmp_path, monkeypatc
                 )
             ),
         )
+        assert not batch.had_errors
         display_tool_result(display, call, batch.results[0])
         display.tool_group_end()
-        assert display.todos.snapshot.items
+        assert [step.text for step in display.todos.snapshot.items] == ["Check build"]
     app = create_app(_settings())
     with TestClient(app):
         manager = app.state.manager.active_manager
@@ -264,6 +283,9 @@ def test_resuming_session_keeps_tool_history_not_live_steps(tmp_path, monkeypatc
             session_id=session_id, include_tool_history=True
         )
         assert resumed["live_session_id"] != first_id
+        asyncio.run(
+            _wait_for_session_ready(manager._live_sessions[resumed["live_session_id"]])
+        )
         snapshot = manager.get_live_session_detail(resumed["live_session_id"])[
             "snapshot"
         ]

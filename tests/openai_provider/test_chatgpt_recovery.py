@@ -4,6 +4,7 @@ import errno
 import http.client
 import ssl
 import threading
+import urllib.error
 import urllib.request
 from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -12,7 +13,7 @@ from unittest.mock import Mock
 import pytest
 
 from pbi_agent.agent.session.shared import SessionTurnInterrupted
-from pbi_agent.providers import chatgpt_https
+from pbi_agent.providers.model_stream import ModelStream
 from pbi_agent.providers.openai_provider import parse_responses_stream
 
 from .test_chatgpt_https import _completed, _provider, _request, _sse
@@ -136,18 +137,18 @@ def test_stalled_body_closes_loopback_socket_and_keeps_status(status, monkeypatc
         worker = threading.Thread(target=server.handle_request, daemon=True)
         worker.start()
         req = urllib.request.Request(f"http://127.0.0.1:{server.server_port}/")
-        reader = chatgpt_https.ResponseReader(req, 0.2)
+        stream = ModelStream(req, idle_timeout=0.2)
 
         def read():
-            return reader.read(lambda _: None, parse_responses_stream, lambda _: None)
+            return stream.read(parse_responses_stream)
 
         if status == 200:
             with pytest.raises(TimeoutError):
                 read()
         else:
-            result = read()
-            assert isinstance(result, chatgpt_https.HttpFailure)
-            assert result.error.code == status
+            with pytest.raises(urllib.error.HTTPError) as caught:
+                read()
+            assert caught.value.code == status
         assert closed.wait(1)
         worker.join(timeout=1)
         assert not worker.is_alive()

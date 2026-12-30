@@ -11,7 +11,7 @@ never change. Use `create` for a new profile and `select` to change the default.
 
 ## Usage
 ```text
-pbi-agent config model-profiles update [--name NAME] [--provider-id PROVIDER_ID] [--model MODEL] [--sub-agent-model SUB_AGENT_MODEL] [--reasoning-effort REASONING_EFFORT] [--reasoning-mode {standard,pro} | --clear-reasoning-mode] [--max-tokens MAX_TOKENS] [--service-tier {auto,default,flex,priority}] [--allowed-tools ALLOWED_TOOLS] [--max-tool-workers MAX_TOOL_WORKERS] [--max-retries MAX_RETRIES] [--compact-threshold COMPACT_THRESHOLD] [--compact-tail-turns COMPACT_TAIL_TURNS] [--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS] [--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS] profile_id
+pbi-agent config model-profiles update [--name NAME] [--provider-id PROVIDER_ID] [--model MODEL] [--sub-agent-model SUB_AGENT_MODEL] [--reasoning-effort REASONING_EFFORT] [--reasoning-summary {auto,concise,detailed,none,summarized,omitted} | --clear-reasoning-summary] [--reasoning-mode {standard,pro} | --clear-reasoning-mode] [--max-tokens MAX_TOKENS] [--service-tier {auto,default,flex,priority}] [--allowed-tools ALLOWED_TOOLS] [--max-tool-workers MAX_TOOL_WORKERS] [--max-retries MAX_RETRIES] [--compact-threshold COMPACT_THRESHOLD] [--compact-tail-turns COMPACT_TAIL_TURNS] [--compact-preserve-recent-tokens COMPACT_PRESERVE_RECENT_TOKENS] [--compact-tool-output-max-chars COMPACT_TOOL_OUTPUT_MAX_CHARS] profile_id
 ```
 
 ## Options and arguments
@@ -20,8 +20,10 @@ Every option is optional; omitted options keep the saved value. Value rules matc
 - `--name NAME`: new display name; must not be blank.
 - `--provider-id PROVIDER_ID`: move the profile to another saved LLM provider.
 - `--model MODEL`, `--sub-agent-model SUB_AGENT_MODEL`: main and sub-agent models.
+- `--reasoning-summary {auto,concise,detailed,none,summarized,omitted}` controls reasoning summaries. Gemini Interactions accepts `auto` or `none`. Anthropic adaptive thinking accepts `auto` (model default), `summarized` or `omitted`. OpenAI, ChatGPT and Azure Responses accept `auto`, `concise`, `detailed` or `none`. The default is `auto`.
 - `--reasoning-effort REASONING_EFFORT`: free-form effort value; an empty string (`""`) clears it.
 - `--reasoning-mode {standard,pro}`: OpenAI-only reasoning mode, checked against the models.
+- `--clear-reasoning-summary` removes the saved summary preference and restores the default.
 - `--clear-reasoning-mode`: remove the saved reasoning mode; mutually exclusive with `--reasoning-mode`.
 - `--max-tokens MAX_TOKENS` (>= 1), `--max-tool-workers MAX_TOOL_WORKERS` (>= 1), `--max-retries MAX_RETRIES` (>= 0).
 - `--service-tier {auto,default,flex,priority}`: OpenAI-only service tier.

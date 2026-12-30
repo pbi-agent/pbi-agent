@@ -90,7 +90,7 @@ def test_google_gcp_anthropic_request_uses_vertex_url_bearer_auth_and_body(
     headers = seen["headers"]
     assert headers["authorization"] == "Bearer adc-token"
     assert headers["content-type"] == "application/json"
-    assert seen["timeout"] == 3600.0
+    assert seen["timeout"] == 300.0
     assert "x-api-key" not in headers
     assert "anthropic-version" not in headers
     assert seen["body"] == {

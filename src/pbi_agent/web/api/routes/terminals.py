@@ -6,7 +6,6 @@ from typing import Any, cast
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from pbi_agent.web.api.origin import origin_allowed
 from pbi_agent.web.terminal import TerminalManager
 
 router = APIRouter(prefix="/api/terminals", tags=["terminals"])
@@ -23,14 +22,6 @@ def _clamp(raw: str | None, default: int) -> int:
 @router.websocket("/ws")
 async def terminal_socket(websocket: WebSocket) -> None:
     app = websocket.app
-    if not origin_allowed(
-        websocket.headers.get("origin"),
-        websocket.headers.get("host"),
-        debug=bool(getattr(app.state, "debug", False)),
-        public_url=getattr(app.state, "public_url", None),
-    ):
-        await websocket.close(code=1008)
-        return
     manager = cast(TerminalManager, app.state.terminals)
     params = websocket.query_params
     await websocket.accept()

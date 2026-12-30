@@ -86,6 +86,10 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
         with SessionStore() as store:
             return store.todo_enabled(enabled)
 
+    def keep_awake(self, enabled: bool | None = None) -> bool:
+        with SessionStore() as store:
+            return store.keep_awake_enabled(enabled)
+
     def list_live_sessions(self) -> list[dict[str, Any]]:
         with self._lock:
             sessions = list(self._live_sessions.values())
@@ -161,6 +165,19 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
                 interrupt_turn=lambda current=new_live_session_id: (
                     self.interrupt_live_session(current)
                 ),
+            )
+
+            def submit_child_follow_up(child_id: str, text: str) -> None:
+                self._queue_live_follow_up(
+                    live_session,
+                    sub_agent_id=child_id,
+                    text=text,
+                    delivery="checkpoint",
+                )
+
+            display.submit_child_follow_up = submit_child_follow_up
+            display.child_checkpoints = lambda child_id, final: (
+                self._drain_child_inputs(new_live_session_id, child_id, final)
             )
             worker = threading.Thread(
                 target=self._run_session_worker,
@@ -240,6 +257,7 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
         interactive_mode: bool = False,
         include_tool_history: bool = False,
         follow_up_delivery: FollowUpDelivery | None = None,
+        sub_agent_id: str | None = None,
     ) -> dict[str, Any]:
         live_session = self._require_live_session(live_session_id)
         if live_session.status == "ended":
@@ -251,11 +269,16 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
         live_session.background_auto_wakes = 0
         if follow_up_delivery is not None:
             self._validate_follow_up_submission(live_session, text)
-        if follow_up_delivery == "checkpoint" and self._should_defer_follow_up(
-            live_session
+        if sub_agent_id is not None and follow_up_delivery is None:
+            raise RuntimeError("Choose a sub-agent follow-up delivery time.")
+        if sub_agent_id is not None or (
+            follow_up_delivery == "checkpoint"
+            and self._should_defer_follow_up(live_session)
         ):
-            return self._queue_checkpoint_follow_up(
+            return self._queue_live_follow_up(
                 live_session,
+                sub_agent_id=sub_agent_id,
+                delivery=follow_up_delivery or "checkpoint",
                 text=text,
                 upload_paths=upload_paths,
                 file_paths=file_paths,
@@ -425,6 +448,7 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
         interactive_mode: bool = False,
         include_tool_history: bool = False,
         follow_up_delivery: FollowUpDelivery | None = None,
+        sub_agent_id: str | None = None,
     ) -> dict[str, Any]:
         live_session = self._find_live_session_for_saved_session(session_id)
         if (
@@ -451,6 +475,8 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
                 raise RuntimeError("Task session is still running.")
             live_session = None
             reuse_existing = False
+        if live_session is None and sub_agent_id is not None:
+            raise RuntimeError("This sub-agent is no longer running.")
         if live_session is None:
             created = self.create_live_session(
                 session_id=session_id,
@@ -472,6 +498,7 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
             interactive_mode=interactive_mode,
             include_tool_history=include_tool_history,
             follow_up_delivery=follow_up_delivery,
+            sub_agent_id=sub_agent_id,
         )
         with SessionStore() as store:
             store.continue_scheduled_session(session_id)

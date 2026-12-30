@@ -23,6 +23,7 @@ def _clear_runtime_env(monkeypatch) -> None:
         "PBI_AGENT_GOOGLE_CLOUD_LOCATION",
         "PBI_AGENT_GOOGLE_CLOUD_REGION",
         "PBI_AGENT_REASONING_EFFORT",
+        "PBI_AGENT_REASONING_SUMMARY",
         "PBI_AGENT_MAX_TOOL_WORKERS",
         "PBI_AGENT_MAX_RETRIES",
         "PBI_AGENT_COMPACT_THRESHOLD",

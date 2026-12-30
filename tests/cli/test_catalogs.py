@@ -427,6 +427,8 @@ class DefaultWebCommandTests(unittest.TestCase):
                             "create",
                             "--name",
                             "Analysis",
+                            "--reasoning-summary",
+                            "concise",
                             "--provider-id",
                             "openai-main",
                             "--model",
@@ -443,6 +445,10 @@ class DefaultWebCommandTests(unittest.TestCase):
                     rc = cli.main(["config", "model-profiles", "list"])
                 self.assertEqual(rc, 0)
                 self.assertIn("analysis", stdout.getvalue())
+                self.assertEqual(
+                    load_internal_config().model_profiles[0].reasoning_summary,
+                    "concise",
+                )
 
                 self.assertEqual(
                     cli.main(["config", "model-profiles", "select", "analysis"]), 0

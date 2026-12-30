@@ -3,11 +3,10 @@ import {
   composerFocusMock,
   makeLiveSession,
   makeSessionRecord,
-  openRunSettings,
   renderSessionRoute,
 } from "./SessionPage.setup";
 import userEvent from "@testing-library/user-event";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import {
   createSession,
   expandSessionInput,
@@ -145,19 +144,11 @@ describe("SessionPage", () => {
     );
   });
 
-  it("persists and sends the include tool history preference", async () => {
+  it("sends the saved tool history preference", async () => {
     const user = userEvent.setup();
-
+    window.localStorage.setItem("pbi-agent.include-tool-history", "true");
     renderSessionRoute("/sessions/session-1");
-
     expect(await screen.findByText("Timeline 0")).toBeInTheDocument();
-    const menu = await openRunSettings(user);
-    const toggle = within(menu).getByRole("menuitemcheckbox", { name: "Tool history" });
-    expect(toggle).not.toBeChecked();
-    await user.click(toggle);
-    expect(toggle).toBeChecked();
-    expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("true");
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Submit Slash" }));
 
     await waitFor(() => expect(sendSessionMessage).toHaveBeenCalledTimes(1));

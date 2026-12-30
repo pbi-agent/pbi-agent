@@ -50,6 +50,7 @@ class PBIWebServer:
             debug=debug,
             title=self.title,
             public_url=self.public_url,
+            bound_host=self.host,
         )
         target = self.public_url or f"http://{self.host}:{self.port}"
         print_startup(self.console, target)

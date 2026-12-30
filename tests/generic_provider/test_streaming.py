@@ -9,7 +9,7 @@ import pytest
 from pbi_agent.models.messages import TokenUsage, ToolCall
 from pbi_agent.providers.chat_stream import parse_chat_stream
 from pbi_agent.providers.generic_provider import GenericProvider
-from pbi_agent.providers.streaming import StreamError, read_response
+from pbi_agent.providers.streaming import StreamError, response_data
 
 from .helpers import _make_settings
 
@@ -137,7 +137,7 @@ def test_split_think_tags_are_not_previewed():
 )
 def test_done_without_finished_choices_is_truncated(events):
     with pytest.raises(ConnectionError):
-        read_response(BytesIO(_sse(*events)), parse_chat_stream, lambda _: None)
+        parse_chat_stream(response_data(BytesIO(_sse(*events)))[1], lambda _: None)
 
 
 @pytest.mark.parametrize(

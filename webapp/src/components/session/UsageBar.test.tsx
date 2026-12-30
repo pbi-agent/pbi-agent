@@ -1,9 +1,16 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/render";
+import { fetchSessionContext } from "../../api";
 import { RunHistory } from "./RunHistory";
 import { UsageBar } from "./UsageBar";
 import type { UsagePayload } from "../../types";
+
+vi.mock("../../api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api")>()),
+  fetchSessionContext: vi.fn(),
+  fetchSessionRuns: vi.fn(() => Promise.resolve([])),
+}));
 
 function makeUsage(overrides: Partial<UsagePayload> = {}): UsagePayload {
   return {
@@ -31,7 +38,7 @@ function makeUsage(overrides: Partial<UsagePayload> = {}): UsagePayload {
 }
 
 describe("UsageBar", () => {
-  it("shows the rounded context percentage and reveals token counts only on click", async () => {
+  it("draws the rounded context percentage and reveals token counts only on click", async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <RunHistory
@@ -46,7 +53,8 @@ describe("UsageBar", () => {
       />,
     );
     const button = screen.getByRole("button", { name: /8% context/ });
-    expect(button).toHaveTextContent(/^8%$/);
+    expect(button.textContent).toBe("");
+    expect(button.querySelector("circle:last-child")).toHaveAttribute("stroke-dasharray", "8 100");
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     await user.hover(button);
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
@@ -60,6 +68,66 @@ describe("UsageBar", () => {
     expect(screen.getByText("Input").nextElementSibling).toHaveTextContent("8.4k");
     expect(screen.getByText("Output").nextElementSibling).toHaveTextContent("1.3k");
     expect(screen.getByText("Reasoning").nextElementSibling).toHaveTextContent("980");
+  });
+
+  it("summarizes context in a tooltip that gives way to the menu", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <RunHistory sessionId={null} compactThreshold={128000} usage={makeUsage({ context_tokens: 10700 })} />,
+    );
+    const button = screen.getByRole("button");
+    await user.hover(button);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent("8% context");
+    expect(tooltip).toHaveTextContent("10.7k / 128k");
+    expect(tooltip).toHaveTextContent("Free before compaction117.3k91.6%");
+    expect(tooltip).not.toHaveTextContent("Messages");
+    await user.click(button);
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("breaks the context down in the tooltip", async () => {
+    vi.mocked(fetchSessionContext).mockResolvedValue([
+      { kind: "tools", tokens: 2000, count: 7 },
+      { kind: "system_prompt", tokens: 1000, count: null },
+    ]);
+    const user = userEvent.setup();
+    renderWithProviders(
+      <RunHistory sessionId="session-1" compactThreshold={100000} usage={makeUsage({ context_tokens: 10000 })} />,
+    );
+    expect(fetchSessionContext).not.toHaveBeenCalled();
+    await user.hover(screen.getByRole("button"));
+    const tooltip = await screen.findByRole("tooltip");
+    await waitFor(() => expect(tooltip).toHaveTextContent("Messages7k7.0%"));
+    expect(tooltip).toHaveTextContent("Built-in tools (7)2k2.0%");
+    expect(tooltip).toHaveTextContent("System prompt1k1.0%");
+    expect(tooltip).toHaveTextContent("Free before compaction90k90.0%");
+    expect(tooltip).toHaveTextContent("Breakdown is estimated");
+  });
+
+  it("shows only the total when the parts do not fit in it", async () => {
+    vi.mocked(fetchSessionContext).mockResolvedValue([{ kind: "tools", tokens: 2000, count: 7 }]);
+    const user = userEvent.setup();
+    const { queryClient } = renderWithProviders(
+      <RunHistory sessionId="session-1" compactThreshold={100000} usage={makeUsage({ context_tokens: 500 })} />,
+    );
+    await user.hover(screen.getByRole("button"));
+    const tooltip = await screen.findByRole("tooltip");
+    await waitFor(() => expect(queryClient.getQueryData(["session-context", "session-1"])).toBeDefined());
+    expect(tooltip).toHaveTextContent("Free before compaction");
+    expect(tooltip).not.toHaveTextContent("Built-in tools");
+  });
+
+  it("explains missing usage in the tooltip", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RunHistory sessionId={null} compactThreshold={1000} usage={null} />);
+    await user.hover(screen.getByRole("button"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("No response usage yet");
   });
 
   it.each([
@@ -84,7 +152,7 @@ describe("UsageBar", () => {
       <UsageBar compactThreshold={1000} usage={makeUsage({ context_tokens })} />
     );
     const { rerender } = renderWithProviders(bar(590));
-    const meter = screen.getByRole("button").querySelector('[data-slot="cell-meter"]');
+    const meter = screen.getByRole("button").querySelector('[data-slot="context-ring"]');
     expect(meter).toHaveAttribute("data-tone", "success");
     for (const [used, tone] of [
       [600, "warning"],
@@ -98,13 +166,13 @@ describe("UsageBar", () => {
     }
   });
 
-  it("clamps the bar but preserves over-limit usage when opened by keyboard", async () => {
+  it("clamps the ring but preserves over-limit usage when opened by keyboard", async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <RunHistory sessionId={null} compactThreshold={1000} usage={makeUsage({ context_tokens: 1250 })} />,
     );
     await user.tab();
-    expect(screen.getByRole("button")).toHaveTextContent(/^125%$/);
+    expect(screen.getByRole("button", { name: /125% context/ }).querySelector("circle:last-child")).toHaveAttribute("stroke-dasharray", "100 100");
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText("1.3k / 1k")).toHaveAttribute("title", "1,250 / 1,000 tokens before compaction");
@@ -118,8 +186,8 @@ describe("UsageBar", () => {
     const user = userEvent.setup();
     renderWithProviders(<RunHistory sessionId={null} compactThreshold={limit} usage={usage} />);
     const trigger = screen.getByRole("button");
-    expect(trigger).toHaveTextContent(/^Context$/);
-    expect(trigger.querySelector("[data-lit]")).toBeNull();
+    expect(trigger.textContent).toBe("");
+    expect(trigger.querySelector("circle:last-child")).toHaveAttribute("stroke-dasharray", "0 100");
     await user.click(trigger);
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();

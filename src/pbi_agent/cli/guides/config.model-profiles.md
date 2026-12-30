@@ -37,7 +37,7 @@ No options besides `-h/--help` and `--doc`.
 ```bash
 # Two profiles on one provider, then pick the default
 pbi-agent config model-profiles create --name fast --provider-id openai-main --model gpt-5.4-mini --reasoning-effort low
-pbi-agent config model-profiles create --name analysis --provider-id openai-main --model gpt-5.4 --reasoning-effort xhigh
+pbi-agent config model-profiles create --name analysis --provider-id openai-main --model gpt-5.4 --reasoning-effort xhigh --reasoning-summary detailed
 pbi-agent config model-profiles select analysis
 pbi-agent config model-profiles list
 # Use a non-default profile for one run

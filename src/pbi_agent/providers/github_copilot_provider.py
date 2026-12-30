@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import http.client
 import json
 import time
 import urllib.error
@@ -29,10 +28,11 @@ from pbi_agent.providers.github_copilot_backend import (
     GITHUB_COPILOT_CHAT_COMPLETIONS_URL,
     github_copilot_backend_for_model,
 )
+from pbi_agent.providers.model_stream import ModelStream
 from pbi_agent.providers.openai_provider import OpenAIProvider
 from pbi_agent.providers.protocols.chat_completions import raise_if_content_filtered
 from pbi_agent.providers.runtime import record_failed_response_usage
-from pbi_agent.providers.streaming import StreamError, read_response
+from pbi_agent.providers.streaming import StreamError
 from pbi_agent.providers.transport import SemanticResponseError
 from pbi_agent.providers.wait_messages import waiting_message_for_input
 from pbi_agent.session_store import MessageRecord
@@ -365,6 +365,7 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
         for attempt in range(rate_limit_max_retries + 1):
             if attempt > 0:
                 display.retry_notice(attempt, retry_notice_max_retries)
+                display.wait_start(waiting_message_for_input(input_value))
 
             req_start = time.perf_counter()
             request_auth = build_runtime_request_auth(
@@ -386,10 +387,7 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                     headers=headers,
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=300) as resp:
-                    response_json = read_response(
-                        resp, parse_chat_stream, preview or (lambda _: None)
-                    )
+                response_json = ModelStream(req, display).read(parse_chat_stream)
 
                 result = self._handle_chat_response(
                     response_json,
@@ -486,7 +484,6 @@ class _GitHubCopilotChatCompletionsProvider(GenericProvider):
                     _chat_completions_error_message(exc.code, error_body)
                 ) from exc
             except (
-                http.client.IncompleteRead,
                 TimeoutError,
                 ConnectionError,
                 urllib.error.URLError,

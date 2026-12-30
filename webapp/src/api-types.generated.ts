@@ -203,6 +203,8 @@ export type InputStateSseEventPayloadModel = { live_session_id?: string | null; 
 
 export type InteractionForm = { mode?: "input" | "display"; title: string; layout?: "sections" | "tabs" | "accordion" | null; columns?: number | null; description?: string | null; fields: FormField[] };
 
+export type KeepAwakeSettings = { enabled: boolean };
+
 export type KitCatalogResponse = { kits: KitSummaryView[] };
 
 export type KitInstallRequest = { revision?: string | null; kit_name: string; dry_run?: boolean; force?: boolean };
@@ -217,7 +219,7 @@ export type LiveSessionBoundSseEventModel = { seq: number; created_at: string; t
 
 export type LiveSessionEndedSseEventModel = { seq: number; created_at: string; type: "live_session_ended"; payload: LiveSessionLifecycleSseEventPayloadModel };
 
-export type LiveSessionInputRequest = { text?: string; file_paths?: string[]; image_paths?: string[]; file_upload_ids?: string[]; image_upload_ids?: string[]; profile_id?: string | null; interactive_mode?: boolean; include_tool_history?: boolean; follow_up_delivery?: "checkpoint" | "after_finish" | null };
+export type LiveSessionInputRequest = { sub_agent_id?: string | null; text?: string; file_paths?: string[]; image_paths?: string[]; file_upload_ids?: string[]; image_upload_ids?: string[]; profile_id?: string | null; interactive_mode?: boolean; include_tool_history?: boolean; follow_up_delivery?: "checkpoint" | "after_finish" | null };
 
 export type LiveSessionLifecycleSseEventPayloadModel = { live_session: LiveSessionModel };
 
@@ -265,15 +267,15 @@ export type MessageRemovedSseEventPayloadModel = { live_session_id?: string | nu
 
 export type ModelProfileListResponse = { model_profiles: ModelProfileViewModel[]; active_profile_id: string | null; config_revision: string };
 
-export type ModelProfileMutationRequest = { id?: string | null; name: string; provider_id: string; model?: string | null; sub_agent_model?: string | null; reasoning_effort?: string | null; reasoning_mode?: string | null; max_tokens?: number | null; service_tier?: string | null; allowed_tools?: string[] | null; max_tool_workers?: number | null; max_retries?: number | null; compact_threshold?: number | null; compact_tail_turns?: number | null; compact_preserve_recent_tokens?: number | null; compact_tool_output_max_chars?: number | null };
+export type ModelProfileMutationRequest = { id?: string | null; name: string; provider_id: string; model?: string | null; sub_agent_model?: string | null; reasoning_effort?: string | null; reasoning_mode?: string | null; reasoning_summary?: string | null; max_tokens?: number | null; service_tier?: string | null; allowed_tools?: string[] | null; max_tool_workers?: number | null; max_retries?: number | null; compact_threshold?: number | null; compact_tail_turns?: number | null; compact_preserve_recent_tokens?: number | null; compact_tool_output_max_chars?: number | null };
 
 export type ModelProfileProviderModel = { id: string; name: string; kind: string };
 
 export type ModelProfileResponse = { model_profile: ModelProfileViewModel; config_revision: string };
 
-export type ModelProfileUpdateRequest = { name?: string | null; provider_id?: string | null; model?: string | null; sub_agent_model?: string | null; reasoning_effort?: string | null; reasoning_mode?: string | null; max_tokens?: number | null; service_tier?: string | null; allowed_tools?: string[] | null; max_tool_workers?: number | null; max_retries?: number | null; compact_threshold?: number | null; compact_tail_turns?: number | null; compact_preserve_recent_tokens?: number | null; compact_tool_output_max_chars?: number | null };
+export type ModelProfileUpdateRequest = { name?: string | null; provider_id?: string | null; model?: string | null; sub_agent_model?: string | null; reasoning_effort?: string | null; reasoning_mode?: string | null; reasoning_summary?: string | null; max_tokens?: number | null; service_tier?: string | null; allowed_tools?: string[] | null; max_tool_workers?: number | null; max_retries?: number | null; compact_threshold?: number | null; compact_tail_turns?: number | null; compact_preserve_recent_tokens?: number | null; compact_tool_output_max_chars?: number | null };
 
-export type ModelProfileViewModel = { id: string; name: string; provider_id: string; provider: ModelProfileProviderModel; model: string | null; sub_agent_model: string | null; reasoning_effort: string | null; reasoning_mode: string | null; max_tokens: number | null; service_tier: string | null; allowed_tools: string[] | null; max_tool_workers: number | null; max_retries: number | null; compact_threshold: number | null; compact_tail_turns: number | null; compact_preserve_recent_tokens: number | null; compact_tool_output_max_chars: number | null; is_active_default: boolean; resolved_runtime: ResolvedRuntimeViewModel };
+export type ModelProfileViewModel = { id: string; name: string; provider_id: string; provider: ModelProfileProviderModel; model: string | null; sub_agent_model: string | null; reasoning_effort: string | null; reasoning_mode: string | null; reasoning_summary: string | null; max_tokens: number | null; service_tier: string | null; allowed_tools: string[] | null; max_tool_workers: number | null; max_retries: number | null; compact_threshold: number | null; compact_tail_turns: number | null; compact_preserve_recent_tokens: number | null; compact_tool_output_max_chars: number | null; is_active_default: boolean; resolved_runtime: ResolvedRuntimeViewModel };
 
 export type NewSessionConfigRequest = { new_sessions_in_worktree: boolean };
 
@@ -355,7 +357,7 @@ export type ProviderViewModel = { id: string; name: string; kind: string; auth_m
 
 export type QuestionAnswerRequest = { question_id: string; answer: string; selected_suggestion_index?: number | null; custom?: boolean; custom_note?: string | null };
 
-export type QueuedFollowUpModel = { id: string; delivery: "checkpoint" | "after_finish"; text: string; file_paths: string[]; image_attachments: ImageAttachmentModel[]; image_count: number; created_at: string; failed: boolean; error?: string | null; kind?: "user" | "background_result"; task_id?: string | null; auto_wake?: boolean };
+export type QueuedFollowUpModel = { sub_agent_id?: string | null; id: string; delivery: "checkpoint" | "after_finish"; text: string; file_paths: string[]; image_attachments: ImageAttachmentModel[]; image_count: number; created_at: string; failed: boolean; error?: string | null; kind?: "user" | "background_result"; task_id?: string | null; auto_wake?: boolean };
 
 export type QueuedFollowUpsUpdatedSseEventModel = { seq: number; created_at: string; type: "queued_follow_ups_updated"; payload: QueuedFollowUpsUpdatedSseEventPayloadModel };
 
@@ -400,6 +402,10 @@ export type ServerHeartbeatSseEventModel = { seq: number; created_at: string; ty
 export type ServerReplayIncompleteSseEventModel = { seq: number; created_at: string; type: "server.replay_incomplete"; payload: ServerReplayIncompleteSseEventPayloadModel };
 
 export type ServerReplayIncompleteSseEventPayloadModel = { reason: "cursor_too_old" | "cursor_ahead" | "subscriber_queue_overflow"; requested_since: number; resolved_since: number; oldest_available_seq?: number | null; latest_seq: number; snapshot_required: boolean };
+
+export type SessionContextPartModel = { kind: "tools" | "mcp_tools" | "system_prompt" | "project_rules" | "skills"; tokens: number; count: number | null };
+
+export type SessionContextResponse = { parts: SessionContextPartModel[] };
 
 export type SessionCreatedSseEventModel = { seq: number; created_at: string; type: "session_created"; payload: SessionCreatedSseEventPayloadModel };
 
@@ -637,6 +643,8 @@ export type ApiOperationResponses = {
   "PUT /api/config/computer": ComputerConfigResponse;
   "POST /api/config/computer/permissions": ComputerStatusModel;
   "GET /api/config/computer/status": ComputerStatusModel;
+  "GET /api/config/keep-awake": KeepAwakeSettings;
+  "POST /api/config/keep-awake": KeepAwakeSettings;
   "GET /api/config/kits": KitCatalogResponse;
   "POST /api/config/kits/install": KitInstallResponse;
   "PUT /api/config/maintenance": MaintenanceConfigResponse;
@@ -734,6 +742,7 @@ export type ApiOperationResponses = {
   "PATCH /api/sessions/{session_id}": SessionResponse;
   "POST /api/sessions/{session_id}/background-tasks/{task_id}/kill": LiveSessionResponse;
   "GET /api/sessions/{session_id}/background-tasks/{task_id}/output": BackgroundTaskOutputResponse;
+  "GET /api/sessions/{session_id}/context": SessionContextResponse;
   "POST /api/sessions/{session_id}/files": SessionFileUploadResponse;
   "DELETE /api/sessions/{session_id}/follow-ups/{follow_up_id}": LiveSessionResponse;
   "POST /api/sessions/{session_id}/follow-ups/{follow_up_id}/send": LiveSessionResponse;
@@ -778,6 +787,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/commands/install": CommandInstallRequest;
   "PUT /api/config/commit-messages": CommitMessageConfigRequest;
   "PUT /api/config/computer": ComputerConfigModel;
+  "POST /api/config/keep-awake": KeepAwakeSettings;
   "POST /api/config/kits/install": KitInstallRequest;
   "PUT /api/config/maintenance": MaintenanceConfigModel;
   "POST /api/config/memory": MemoryChange;
@@ -867,6 +877,7 @@ export type ApiOperationPathParams = {
   "PATCH /api/sessions/{session_id}": { session_id: string };
   "POST /api/sessions/{session_id}/background-tasks/{task_id}/kill": { session_id: string; task_id: string };
   "GET /api/sessions/{session_id}/background-tasks/{task_id}/output": { session_id: string; task_id: string };
+  "GET /api/sessions/{session_id}/context": { session_id: string };
   "POST /api/sessions/{session_id}/files": { session_id: string };
   "DELETE /api/sessions/{session_id}/follow-ups/{follow_up_id}": { session_id: string; follow_up_id: string };
   "POST /api/sessions/{session_id}/follow-ups/{follow_up_id}/send": { session_id: string; follow_up_id: string };

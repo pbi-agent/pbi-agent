@@ -141,6 +141,7 @@ def test_config_bootstrap_and_crud_endpoints_round_trip(
                 "model": "gpt-5.6-sol",
                 "reasoning_effort": "focused",
                 "reasoning_mode": "pro",
+                "reasoning_summary": "concise",
                 "allowed_tools": ["read_media", "web_search"],
             },
         )
@@ -163,6 +164,7 @@ def test_config_bootstrap_and_crud_endpoints_round_trip(
             profile_payload["model_profile"]["resolved_runtime"]["reasoning_effort"]
             == "focused"
         )
+        assert profile_payload["model_profile"]["reasoning_summary"] == "concise"
         assert profile_payload["model_profile"]["reasoning_mode"] == "pro"
         assert profile_payload["model_profile"]["allowed_tools"] == [
             "read_media",
