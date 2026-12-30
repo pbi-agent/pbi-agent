@@ -12,6 +12,7 @@ import { CopyShortcut } from "../shared/CopyShortcut";
 import { sourceKey, type TurnEvidence } from "./turnEvidence";
 import { AnswerEvidence, SourcePreview } from "./AnswerEvidence";
 import { AnswerFence, AnswerStreaming, AnswerPlayback, useAnswerPlayback } from "./AnswerFence";
+import { usePacedAnswer } from "./usePacedAnswer";
 import { mendPreview } from "@/lib/markdownPreview";
 import { MarkdownContent, MarkdownLink } from "../shared/MarkdownContent";
 import { parseReplyMessage } from "../../lib/replySnippets";
@@ -358,14 +359,15 @@ function MessageMarkdown({ item, streaming, evidence }: {
   evidence?: TurnEvidence;
 }) {
   const assistant = item.role === "assistant";
-  const preview = streaming && item.transient && assistant;
   const { limit, playback } = useAnswerPlayback(streaming && assistant);
   // Actions and the final render always use the source.
-  const visible = item.content.slice(0, limit);
+  const visible = usePacedAnswer(item.content, limit, !!playback);
+  const catchingUp = visible.length < Math.min(limit, item.content.length);
+  const preview = catchingUp || (streaming && item.transient && assistant);
   const content = preview ? mendPreview(visible) : visible;
   return (
     <AnswerPlayback value={playback}>
-      <AnswerStreaming value={streaming}>
+      <AnswerStreaming value={streaming || catchingUp}>
         <CitationSources value={evidence?.sources}>
           <MarkdownContent
             content={content}
