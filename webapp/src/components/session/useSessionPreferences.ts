@@ -1,25 +1,30 @@
-import { toggleInteractiveMode, useInteractiveMode } from "../../lib/interactiveMode";
+import { interactiveMode, toolHistory } from "../../lib/sessionPreferences";
 import { WorkspaceHidden } from "../../hooks/workspaceHidden";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBranchSwitcher } from "../workspace/switcherPlace";
 import { FULL_MODE_KEY, PANEL_VIEWS } from "../workspace/panelViews";
-import { matchesAltShift } from "./sessionShortcuts";
+import { matchesAltShift, matchesToolHistory } from "./sessionShortcuts";
 import type { PanelView, useSessionPanels } from "./useSessionPanels";
+
+export function useToolHistoryShortcut(enabled = true) {
+  useEffect(() => {
+    if (!enabled) return;
+    function handleShortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || !matchesToolHistory(event)) return;
+      event.preventDefault();
+      toolHistory.toggle();
+    }
+    window.addEventListener("keydown", handleShortcut, true);
+    return () => window.removeEventListener("keydown", handleShortcut, true);
+  }, [enabled]);
+}
 
 export function useSessionPreferences(isSubAgentRoute: boolean) {
   const hidden = useContext(WorkspaceHidden);
-  const interactiveMode = useInteractiveMode();
-  const [includeToolHistory, setIncludeToolHistory] = useState(() =>
-    window.localStorage.getItem("pbi-agent.include-tool-history") === "true",
-  );
-
-  useEffect(() => {
-    window.localStorage.setItem(
-      "pbi-agent.include-tool-history",
-      String(includeToolHistory),
-    );
-  }, [includeToolHistory]);
+  const interactive = interactiveMode.useValue();
+  const includeToolHistory = toolHistory.useValue();
+  useToolHistoryShortcut(!hidden && !isSubAgentRoute);
 
   useEffect(() => {
     if (hidden || isSubAgentRoute) return undefined;
@@ -34,13 +39,8 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
         && !event.altKey
       ) {
         event.preventDefault();
-        toggleInteractiveMode();
-        return;
+        interactiveMode.toggle();
       }
-
-      if (!matchesAltShift(event, "h")) return;
-      event.preventDefault();
-      setIncludeToolHistory((current) => !current);
     };
 
     window.addEventListener("keydown", handleBehaviorShortcut, true);
@@ -49,7 +49,7 @@ export function useSessionPreferences(isSubAgentRoute: boolean) {
     };
   }, [hidden, isSubAgentRoute]);
 
-  return { interactiveMode, includeToolHistory, setIncludeToolHistory };
+  return { interactiveMode: interactive, includeToolHistory };
 }
 
 export function useSessionNavigationShortcuts(

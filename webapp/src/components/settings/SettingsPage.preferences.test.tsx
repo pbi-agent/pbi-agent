@@ -45,6 +45,22 @@ describe("SettingsPage", () => {
     expect(window.localStorage.getItem("pbi-agent.interactive-mode")).toBe("false");
   });
 
+  it("finds tool history in Preferences and saves it locally", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SettingsPage />);
+    await user.type(await screen.findByRole("searchbox", { name: "Search settings" }), "tool history");
+    await user.click(screen.getByRole("button", { name: "Preferences" }));
+    const toggle = screen.getByRole("switch", { name: "Tool history" });
+    expect(toggle).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+H");
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("true");
+    await user.keyboard("{Alt>}{Shift>}h{/Shift}{/Alt}");
+    expect(toggle).not.toBeChecked();
+    expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("false");
+  });
+
   it("toggles tracking below New sessions in Preferences", async () => {
     const user = userEvent.setup();
     vi.mocked(changeTodoSettings).mockImplementation((enabled) => Promise.resolve({ enabled }));

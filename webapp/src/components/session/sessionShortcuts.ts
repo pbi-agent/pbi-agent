@@ -24,6 +24,20 @@ export function matchesAltShift(event: KeyboardEvent, key: string): boolean {
   );
 }
 
+const HISTORY_KEY = "H";
+
+// Some Mac shortcuts intercept Option+Shift+H before the browser sees it.
+export const TOOL_HISTORY_SHORTCUT: Shortcut = APPLE_PLATFORM
+  ? { hint: `⌃⇧${HISTORY_KEY}`, keys: `Control+Shift+${HISTORY_KEY}` }
+  : altShiftShortcut(HISTORY_KEY);
+
+export function matchesToolHistory(event: KeyboardEvent): boolean {
+  return matchesAltShift(event, HISTORY_KEY) || (
+    APPLE_PLATFORM && event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey
+    && !event.repeat && (event.code === `Key${HISTORY_KEY}` || event.key.toUpperCase() === HISTORY_KEY)
+  );
+}
+
 /** Command on Apple keyboards, Control elsewhere. */
 export function modifierShortcut(key: string, sign = key): Shortcut {
   return APPLE_PLATFORM ? { hint: `⌘${sign}`, keys: `Meta+${key}` } : { hint: `Ctrl+${sign}`, keys: `Control+${key}` };

@@ -26,7 +26,7 @@ import { NotificationsSettingsSection } from "./NotificationsSettingsSection";
 import { ProviderAuthFlowModal } from "./ProviderAuthFlowModal";
 import { ProviderUsageLimitsDialog } from "./ProviderUsageLimitsDialog";
 import { ProvidersSettingsSection } from "./ProvidersSettingsSection";
-import { InteractiveModeSection } from "./InteractiveModeSection";
+import { SessionPreferencesSection } from "./SessionPreferencesSection";
 import { StoredSwitchSection } from "./StoredSwitchSection";
 import { ProfileSettingsSection } from "./ProfileSettingsSection";
 import { NewSessionsSection } from "./NewSessionsSection";
@@ -318,7 +318,7 @@ function SettingsContent() {
                 load={fetchTodoSettings}
                 change={changeTodoSettings}
               />
-              <InteractiveModeSection />
+              <SessionPreferencesSection />
               <StoredSwitchSection
                 id="keep-awake"
                 title={t("tabs.keep-awake")}

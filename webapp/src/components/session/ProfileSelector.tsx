@@ -5,17 +5,13 @@ import { useState } from "react";
 import type { ModelProfileView } from "../../types";
 import {
   DropdownMenu,
-  DropdownMenuSwitchItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { Kbd } from "../ui/kbd";
 import { StatusLineItem } from "../ui/status-line";
-import { altShiftShortcut } from "./sessionShortcuts";
 import type { useSessionPreferences } from "./useSessionPreferences";
 
 export function resolveSavedProfileId(
@@ -32,8 +28,6 @@ function profileLabel(modelProfiles: ModelProfileView[], selectedProfileId: stri
   const selected = modelProfiles.find((profile) => profile.id === selectedProfileId);
   return selected?.name ?? (selectedProfileId ? msg("session.unavailable") : msg("session.selectProfile"));
 }
-
-const toolHistoryShortcut = altShiftShortcut("H");
 
 /** How the agent runs: its model profile, plus the behavior settings for the next turn. */
 export function ProfileSelector({
@@ -121,29 +115,6 @@ export function ProfileSelector({
             <DropdownMenuItem disabled>{label}</DropdownMenuItem>
           ) : null}
         </DropdownMenuGroup>
-        {behavior ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup aria-label={msg("session.agentBehavior")}>
-              <DropdownMenuSwitchItem
-                checked={behavior.includeToolHistory}
-                onCheckedChange={behavior.setIncludeToolHistory}
-                aria-label={msg("session.toolHistory")}
-                aria-keyshortcuts={toolHistoryShortcut.keys}
-                className="grid"
-              >
-                <HistoryIcon aria-hidden="true" />
-                <span className="flex items-center gap-2">
-                  {msg("session.toolHistory")}
-                  <Kbd>{toolHistoryShortcut.hint}</Kbd>
-                </span>
-                <span className="col-start-2 row-start-2 text-xs text-muted-foreground">
-                  {msg("session.includeEarlierToolCallsAndResultsWhen")}
-                </span>
-              </DropdownMenuSwitchItem>
-            </DropdownMenuGroup>
-          </>
-        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

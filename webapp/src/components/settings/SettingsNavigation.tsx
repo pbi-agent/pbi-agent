@@ -73,7 +73,7 @@ export function SettingsNavigation({ activeTab, onSelect }: {
       label,
       items: items.flatMap(({ id, icon, routes }) => {
         const name = t(`tabs.${id}`);
-        const hints = id === "preferences" ? [t("language"), t("theme"), t("chatInput"), t("pasteLimit"), t("session.interactiveMode", { ns: "ui" })] : [];
+        const hints = id === "preferences" ? [t("language"), t("theme"), t("chatInput"), t("pasteLimit"), t("session.interactiveMode", { ns: "ui" }), t("session.toolHistory", { ns: "ui" })] : [];
         if (normalizeSectionSearch([label, name, ...hints].join(" ")).includes(filter)) {
           return [{ id, icon, label: name, route: routes[0] }];
         }

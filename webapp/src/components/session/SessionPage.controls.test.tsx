@@ -346,21 +346,13 @@ describe("SessionPage", () => {
     expect(statusLine).not.toHaveTextContent("d0918d973e2e241d");
   });
 
-  it("keeps only tool history in the run settings menu", async () => {
+  it("keeps behavior preferences out of the run settings menu", async () => {
     const user = userEvent.setup();
     renderSessionRoute("/sessions/session-1");
-    const settings = await findRunSettings();
+    await findRunSettings();
     const menu = await openRunSettings(user);
     expect(within(menu).queryByText("Interactive mode")).not.toBeInTheDocument();
-    const toolHistory = within(menu).getByRole("menuitemcheckbox", { name: "Tool history" });
-    expect(toolHistory).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+H");
-    expect(toolHistory).not.toBeChecked();
-    await user.click(toolHistory);
-    expect(menu).toBeVisible();
-    expect(toolHistory).toBeChecked();
-    await user.keyboard("{Escape}");
-    expect(settings).toHaveAccessibleDescription("Interactive mode on. Tool history on.");
-    expect(settings.querySelectorAll("[data-behavior]")).toHaveLength(2);
+    expect(within(menu).queryByText("Tool history")).not.toBeInTheDocument();
   });
 
   it("remembers interactive mode across remounts after Shift+Tab", async () => {
@@ -440,7 +432,7 @@ describe("SessionPage", () => {
       expect(event.defaultPrevented).toBe(false);
       expect(dispatchResult).toBe(true);
       expect(settings).toHaveAccessibleDescription(/Tool history off\.$/);
-      expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBe("false");
+      expect(window.localStorage.getItem("pbi-agent.include-tool-history")).toBeNull();
     }
   });
 
