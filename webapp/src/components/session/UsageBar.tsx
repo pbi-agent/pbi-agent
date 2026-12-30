@@ -6,11 +6,7 @@ import type { UsagePayload } from "../../types";
 import { Progress } from "../ui/progress";
 import { StatusLineItem } from "../ui/status-line";
 import { contextLevel } from "./contextLevel";
-import { compactValue } from "./interactionNumbers";
-
-function tokens(count: number) {
-  return compactValue(count).replace(/K$/, "k");
-}
+import { contextUsage, tokens, type ContextUsageProps } from "./contextUsage";
 
 const tokenRows = () => [
   [msg("session.input"), "input_tokens"],
@@ -18,23 +14,7 @@ const tokenRows = () => [
   [msg("session.reasoning"), "reasoning_tokens"],
 ] as const;
 
-function contextUsage(usage: UsagePayload | null, compactThreshold: number | null) {
-  const used = usage?.context_tokens ?? 0;
-  const limit = compactThreshold ?? 0;
-  const percent = used > 0 && limit > 0 ? Math.round((used / limit) * 100) : null;
-  const label = percent === null ? msg("session.context") : msg("session.contextPercent", { value0: percent });
-  const counts = `${used > 0 ? used.toLocaleString(locale()) : "--"} / ${limit > 0 ? limit.toLocaleString(locale()) : "--"}`;
-  const detail = used <= 0
-    ? msg("session.noResponseUsageYet")
-    : limit <= 0
-      ? msg("session.compactionThresholdUnavailable")
-      : msg("session.tokensBeforeCompaction");
-  return { used, limit, percent, label, counts, detail };
-}
-
-type UsageBarOwnProps = {
-  compactThreshold: number | null;
-  usage: UsagePayload | null;
+type UsageBarOwnProps = ContextUsageProps & {
   /** Clicking opens run history in the parent dropdown. */
   interactive?: boolean;
 };
@@ -80,7 +60,7 @@ export const UsageBar = forwardRef<HTMLButtonElement, UsageBarProps>(function Us
   );
 });
 
-export function ContextUsage({ compactThreshold, usage }: Pick<UsageBarOwnProps, "compactThreshold" | "usage">) {
+export function ContextUsage({ compactThreshold, usage }: ContextUsageProps) {
   const { t: msg } = useTranslation("ui");
   const { used, limit, percent, counts, detail } = contextUsage(usage, compactThreshold);
 

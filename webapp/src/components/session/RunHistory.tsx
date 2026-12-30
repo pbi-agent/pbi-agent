@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { usd } from "@/i18n/format";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchSessionRuns } from "../../api";
 import type { RunSession, UsagePayload } from "../../types";
@@ -14,7 +14,9 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { LoadingSpinner } from "../shared/LoadingSpinner";
+import { ContextTooltip } from "./ContextTooltip";
 import { RunDetailModal } from "./RunDetailModal";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ContextUsage, UsageBar } from "./UsageBar";
 
 export function RunHistory({
@@ -30,6 +32,8 @@ export function RunHistory({
   const { t: msg } = useTranslation("ui");
   const [selectedRun, setSelectedRun] = useState<RunSession | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isTooltipOpen, setIsTooltipOpen] = useState(false);
+  const menuReturnsFocus = useRef(false);
 
   const runsQuery = useQuery({
     queryKey: ["session-runs", sessionId],
@@ -52,15 +56,36 @@ export function RunHistory({
         if (open && sessionId !== null) void runsQuery.refetch();
       }}>
         <div className="relative inline-flex">
-          <DropdownMenuTrigger asChild>
-            <UsageBar
-              interactive={sessionId !== null}
-              compactThreshold={compactThreshold}
-              usage={usage}
-            />
-          </DropdownMenuTrigger>
+          <Tooltip open={isTooltipOpen && !isOpen} onOpenChange={setIsTooltipOpen}>
+            <TooltipTrigger
+              asChild
+              onFocus={(event) => {
+                if (menuReturnsFocus.current) event.preventDefault();
+              }}
+            >
+              <DropdownMenuTrigger asChild>
+                <UsageBar
+                  interactive={sessionId !== null}
+                  compactThreshold={compactThreshold}
+                  usage={usage}
+                />
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              <ContextTooltip sessionId={sessionId} compactThreshold={compactThreshold} usage={usage} />
+            </TooltipContent>
+          </Tooltip>
 
-          <DropdownMenuContent side="top" align="end" className="w-72">
+          <DropdownMenuContent
+            side="top"
+            align="end"
+            className="w-72"
+            onCloseAutoFocus={() => {
+              // The closing menu focuses its trigger, which must not reopen the tooltip.
+              menuReturnsFocus.current = true;
+              window.setTimeout(() => { menuReturnsFocus.current = false; });
+            }}
+          >
             <ContextUsage compactThreshold={compactThreshold} usage={usage} />
             {sessionId !== null ? <DropdownMenuSeparator /> : null}
             {sessionId === null ? null : runsQuery.isLoading ? (

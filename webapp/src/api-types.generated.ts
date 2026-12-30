@@ -403,6 +403,10 @@ export type ServerReplayIncompleteSseEventModel = { seq: number; created_at: str
 
 export type ServerReplayIncompleteSseEventPayloadModel = { reason: "cursor_too_old" | "cursor_ahead" | "subscriber_queue_overflow"; requested_since: number; resolved_since: number; oldest_available_seq?: number | null; latest_seq: number; snapshot_required: boolean };
 
+export type SessionContextPartModel = { kind: "tools" | "mcp_tools" | "system_prompt" | "project_rules" | "skills"; tokens: number; count: number | null };
+
+export type SessionContextResponse = { parts: SessionContextPartModel[] };
+
 export type SessionCreatedSseEventModel = { seq: number; created_at: string; type: "session_created"; payload: SessionCreatedSseEventPayloadModel };
 
 export type SessionCreatedSseEventPayloadModel = { session: SessionRecordModel };
@@ -738,6 +742,7 @@ export type ApiOperationResponses = {
   "PATCH /api/sessions/{session_id}": SessionResponse;
   "POST /api/sessions/{session_id}/background-tasks/{task_id}/kill": LiveSessionResponse;
   "GET /api/sessions/{session_id}/background-tasks/{task_id}/output": BackgroundTaskOutputResponse;
+  "GET /api/sessions/{session_id}/context": SessionContextResponse;
   "POST /api/sessions/{session_id}/files": SessionFileUploadResponse;
   "DELETE /api/sessions/{session_id}/follow-ups/{follow_up_id}": LiveSessionResponse;
   "POST /api/sessions/{session_id}/follow-ups/{follow_up_id}/send": LiveSessionResponse;
@@ -872,6 +877,7 @@ export type ApiOperationPathParams = {
   "PATCH /api/sessions/{session_id}": { session_id: string };
   "POST /api/sessions/{session_id}/background-tasks/{task_id}/kill": { session_id: string; task_id: string };
   "GET /api/sessions/{session_id}/background-tasks/{task_id}/output": { session_id: string; task_id: string };
+  "GET /api/sessions/{session_id}/context": { session_id: string };
   "POST /api/sessions/{session_id}/files": { session_id: string };
   "DELETE /api/sessions/{session_id}/follow-ups/{follow_up_id}": { session_id: string; follow_up_id: string };
   "POST /api/sessions/{session_id}/follow-ups/{follow_up_id}/send": { session_id: string; follow_up_id: string };

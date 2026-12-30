@@ -20,6 +20,7 @@ import type {
   BackgroundTaskModel,
   BackgroundTaskOutputModel,
   RunSessionModel,
+  SessionContextPartModel,
   ScheduleModel,
   ScheduleRunModel,
   SessionRecordModel,
@@ -128,6 +129,7 @@ export type BoardStage = {
   auto_start: boolean;
 };
 
+export type SessionContextPart = SessionContextPartModel;
 export type UsagePayload = TokenUsagePayloadModel;
 
 export type SubAgentSnapshot = {
