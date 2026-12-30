@@ -177,6 +177,8 @@ vi.mock("./Composer", async () => {
         isSubmitting,
         inputEnabled,
         canCreateSession,
+        canQueueFollowUp,
+        queuedFollowUps,
         liveSessionId,
         interactiveMode,
         onSubmit,
@@ -196,6 +198,8 @@ vi.mock("./Composer", async () => {
         isSubmitting: boolean;
         inputEnabled?: boolean;
         canCreateSession?: boolean;
+        canQueueFollowUp?: boolean;
+        queuedFollowUps?: { text: string }[];
         liveSessionId?: string | null;
         inputHistory?: string[];
         interactiveMode: boolean;
@@ -218,10 +222,12 @@ vi.mock("./Composer", async () => {
 
       return (
         <div>
-          {runSettings}
+          <div data-testid="composer-footer">{runSettings}</div>
           <div>Composer images {String(supportsImageInputs)}</div>
           <div>Composer submitting {String(isSubmitting)}</div>
           <div>Composer input enabled {String(inputEnabled)}</div>
+          <div>Composer queue {queuedFollowUps?.map((item) => item.text).join(", ")}</div>
+          <div>Composer can queue {String(canQueueFollowUp)}</div>
           <div>Composer can create {String(canCreateSession)}</div>
           <div>Composer live session {liveSessionId ?? ""}</div>
           <div>Composer interactive {String(interactiveMode)}</div>

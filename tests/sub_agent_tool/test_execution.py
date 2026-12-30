@@ -248,3 +248,52 @@ def test_sub_agent_can_exceed_400_requests_and_30_minutes(monkeypatch) -> None:
     )
     assert result == {"status": "completed", "final_output": "child complete"}
     assert len(provider.request_messages) == 401
+
+
+def test_child_consumes_tool_and_final_steers(monkeypatch) -> None:
+    from pbi_agent.display.protocol import QueuedInput
+    from pbi_agent.web.display import WebDisplay
+
+    received = []
+    events = []
+    display = WebDisplay(
+        publish_event=lambda kind, payload: events.append((kind, payload))
+    )
+    pending = {False: [QueuedInput(text="steer")], True: [QueuedInput(text="later")]}
+    display.child_checkpoints = lambda _, final: pending.pop(final, [])
+
+    class Provider(_ProviderStub):
+        settings = Settings(api_key="test-key", provider="openai", model="gpt-5")
+
+        def request_turn(self, **kwargs):
+            for key in ("steer_user_input", "user_input"):
+                if key in kwargs:
+                    received.append((key, kwargs.pop(key).text))
+            response = super().request_turn(**kwargs)
+            if not received:
+                response.function_calls.append(
+                    ToolCall(call_id="1", name="shell", arguments={})
+                )
+            return response
+
+        def execute_tool_calls(self, response, **kwargs):
+            return [{"call_id": "1", "output": "ok"}], False
+
+    monkeypatch.setattr(
+        "pbi_agent.agent.session.create_provider", lambda *a, **kw: Provider()
+    )
+    result = run_sub_agent_task(
+        "start",
+        Provider.settings,
+        display,
+        parent_session_usage=TokenUsage(model="gpt-5"),
+        parent_turn_usage=TokenUsage(model="gpt-5"),
+        tool_catalog=ToolCatalog.from_builtin_registry(),
+    )
+    assert result["status"] == "completed", result
+    assert received == [("steer_user_input", "steer"), ("user_input", "later")]
+    assert [
+        payload["content"]
+        for kind, payload in events
+        if kind == "message_added" and payload.get("sub_agent_id")
+    ] == ["start", "steer", "later"]

@@ -86,3 +86,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Session composer: workspace above prompt, attachment/profile and context donut below. Verified desktop, 360px usage popover and 320px multiline input/profile menu in Chrome. Types, lint, build and changed-file gate passed.
 - Composer header: balanced spacing around the focused input ring. Chrome measured 6px above and below controls at desktop and 360px widths; build, lint, types and changed-file gate passed.
 - Removed elapsed-time and provider request caps for foreground/background sub-agents; 167 tests passed including 401 requests over 2,005 simulated seconds and manual cancellation.
+- Dedicated running sub-agents accept checkpoint and after-finish follow-ups by call ID; drafts and queues stay isolated. Chrome mock, provider/API regressions, 1,755 web tests, build, types, lint and quality gates passed.
+- Running sub-agents share the main composer footer; back navigation moved to the heading. Verified matching donut alignment in Chrome and 1,755 web tests passed.
+- Sub-agent workspace is now a read-only folder label. Chrome at 360px confirmed only the main session shows a picker and both footer rows center at y=678; 61 focused tests and build passed.
+- Main session steers running children by task_id at checkpoints, sharing the web queue; session_id continues completed children. 147 focused tests, Ruff, types and docs passed.

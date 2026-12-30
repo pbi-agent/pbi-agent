@@ -42,6 +42,7 @@ export interface ComposerProps {
   interactiveMode: boolean;
   isSubmitting: boolean;
   isProcessing?: boolean;
+  draftKey?: string;
   canQueueFollowUp?: boolean;
   queuedFollowUps?: QueuedFollowUp[];
   queuedFollowUp?: QueuedFollowUp | null;

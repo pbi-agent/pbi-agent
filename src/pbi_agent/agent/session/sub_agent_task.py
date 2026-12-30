@@ -38,6 +38,7 @@ class SubAgentTask:
     workspace_directory_key: str | None = None
     intent: str | None = None
     cancel_event: rt.threading.Event | None = None
+    drain_steers: Callable[[bool], list[str]] | None = None
     on_started: Callable[[str | None], None] | None = None
 
     def run(self) -> dict[str, Any]:
@@ -244,7 +245,7 @@ class SubAgentTask:
         if self.on_started is not None:
             self.on_started(getattr(self.child_display, "sub_agent_id", None))
         self.child_display = rt.child_interrupt_display(
-            self.child_display, self.display, self.cancel_event
+            self.child_display, self.display, self.cancel_event, self.drain_steers
         )
         _child_tier = child_settings.service_tier or ""
         self.child_session_usage = rt.TokenUsage(
@@ -523,15 +524,17 @@ class SubAgentTask:
             background=background,
             current_turn_tool_exchanges=[],
         )
-        response, had_tool_errors, _ = rt._run_tool_iterations(
-            response=response,
-            **loop,
-        )
-        response, wake_had_errors, _ = rt._wake_on_background_results(
-            response=response,
-            **loop,
-        )
-        had_tool_errors = had_tool_errors or wake_had_errors
+
+        def finish_turn(
+            response: rt.CompletedResponse,
+        ) -> tuple[rt.CompletedResponse, bool]:
+            response, errors, _ = rt._run_tool_iterations(response=response, **loop)
+            response, wake_errors, _ = rt._wake_on_background_results(
+                response=response, **loop
+            )
+            return response, errors or wake_errors
+
+        response, had_tool_errors = finish_turn(response)
         stop_hook_result = child_hooks.run_subagent_stop(
             agent_type=self.agent_type or "default",
             task_instruction=self.task_instruction,
@@ -556,8 +559,35 @@ class SubAgentTask:
                 **loop,
             )
             had_tool_errors = had_tool_errors or continuation_tool_errors
-        rt._raise_if_interrupted(child_display)
-        self.conversation.append("assistant", response.text)
+        # The last tool checkpoint can precede a steer. Finish queued turns in
+        # this child before returning its final answer to the parent.
+        drain: Callable[[], list[rt.QueuedInput]] | None = getattr(
+            child_display, "drain_final_follow_ups", None
+        )
+        while True:
+            rt._raise_if_interrupted(child_display)
+            self.conversation.append("assistant", response.text)
+            if drain is None or not (pending := drain()):
+                break
+            follow_up = rt._consume_follow_ups(
+                pending,
+                provider=provider,
+                display=child_display,
+                store=None,
+                session_id=self.conversation.id,
+                child=compact,
+            )
+            response = provider.request_turn(
+                user_input=follow_up,
+                session_id=self.conversation.id,
+                display=child_display,
+                session_usage=child_session_usage,
+                turn_usage=child_turn_usage,
+                tracer=child_tracer,
+            )
+            loop["current_user_turn_text"] = follow_up.text if follow_up else ""
+            response, errors = finish_turn(response)
+            had_tool_errors |= errors
         self.conversation.context_tokens = child_session_usage.context_tokens
         elapsed = rt.time.monotonic() - self.started_at
         child_display.turn_usage(child_turn_usage, elapsed)

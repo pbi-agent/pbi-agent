@@ -29,6 +29,7 @@ from pbi_agent.tools.foreground_tasks import (
 )
 from pbi_agent.tools.raw_output import save_streams
 from pbi_agent.tools.stream_buffer import StreamBuffer
+from pbi_agent.tools.sub_agent_inbox import SubAgentInbox
 
 BackgroundTaskStatus = Literal["running", "completed", "failed", "killed", "timed_out"]
 BackgroundTaskKind = Literal["shell", "sub_agent"]
@@ -64,6 +65,7 @@ class BackgroundTask:
     intent: str = ""
     kind: BackgroundTaskKind = "shell"
     sub_agent_id: str | None = None
+    inbox: SubAgentInbox | None = field(default=None, repr=False)
     cancel_event: threading.Event | None = field(default=None, repr=False)
     raw_output_path: Path | None = field(default=None, repr=False)
     log_attempted: bool = False
@@ -359,6 +361,7 @@ class BackgroundTaskManager:
         self,
         run: SubAgentRunner,
         *,
+        inbox: SubAgentInbox | None = None,
         task_instruction: str,
         intent: str,
         working_directory: str,
@@ -376,6 +379,7 @@ class BackgroundTaskManager:
                 timeout_ms=0,
                 started_at=time.time(),
                 kind="sub_agent",
+                inbox=inbox,
                 cancel_event=threading.Event(),
             )
             self._tasks[task.task_id] = task
@@ -583,6 +587,8 @@ class BackgroundTaskManager:
 
         def on_started(sub_agent_id: str | None) -> None:
             if sub_agent_id:
+                if task.inbox:
+                    task.inbox.bind(sub_agent_id)
                 task.sub_agent_id = sub_agent_id
                 self._notify_changed()
 

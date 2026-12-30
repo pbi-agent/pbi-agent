@@ -514,6 +514,44 @@ describe("SessionPage", () => {
     );
   });
 
+  it("steers the latest running call in a dedicated sub-agent view", async () => {
+    vi.mocked(fetchSessionDetail).mockResolvedValue({
+      session: makeSessionRecord({ status: "running", active_run_id: "live-new" }),
+      history_items: [], active_run: null,
+      active_live_session: makeLiveSession({ live_session_id: "live-new", session_id: "session-1" }),
+      timeline: {
+        live_session_id: "live-new", session_id: "session-1", input_enabled: true,
+        runtime: null, wait_message: null, processing: null, session_usage: null, turn_usage: null,
+        session_ended: false, fatal_error: null, pending_user_questions: null,
+        items: [], last_event_seq: 2,
+        queued_follow_ups: [null, "sa_abc.two", "sa_other.one"].map((id) => ({
+          id: id ?? "parent", text: id ?? "parent", sub_agent_id: id, delivery: "checkpoint" as const,
+          file_paths: [], image_attachments: [], image_count: 0, failed: false, created_at: "2026-12-30",
+        })),
+        sub_agents: {
+          "sa_abc.one": { title: "Researcher", status: "completed" },
+          "sa_abc.two": { title: "Researcher", status: "running" },
+          "sa_other.one": { title: "Reviewer", status: "running" },
+        },
+      },
+    });
+    renderSessionRoute("/sessions/session-1/sub-agents/sa_abc");
+    expect(await screen.findByText("Composer can queue true")).toBeInTheDocument();
+    expect(screen.getByText("Composer queue sa_abc.two")).toBeInTheDocument();
+    const footer = within(screen.getByTestId("composer-footer"));
+    expect(footer.getByText("Run History")).toBeInTheDocument();
+    expect(footer.getByRole("button", { name: /^Model profile/ })).toBeDisabled();
+    const status = within(getStatusLine());
+    expect(status.getByText("demo")).toBeInTheDocument();
+    expect(status.queryByRole("button", { name: "Workspace: demo" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("Submit Expanded"));
+    await waitFor(() => expect(sendSessionMessage).toHaveBeenCalledWith("session-1", expect.objectContaining({
+      sub_agent_id: "sa_abc.two", follow_up_delivery: "checkpoint",
+    })));
+    expect(useSessionStore.getState().sessionsByKey[getSavedSessionKey("session-1")].inputEnabled).toBe(true);
+    expect(screen.queryByLabelText("Interrupt current run")).not.toBeInTheDocument();
+  });
+
   it("stops a shell in the call that owns it when the route names the conversation", async () => {
     const shell = (subAgentId: string, callId: string) => ({
       kind: "tool_group" as const,

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import type { Ref } from "react";
-import { CalendarClockIcon } from "lucide-react";
+import type { ReactNode, Ref } from "react";
+import { ArrowLeftIcon, CalendarClockIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { TruncatedText } from "../TruncatedText";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
@@ -37,7 +37,20 @@ export function SessionHeading({
   return (
     <header data-session-heading="" className={`flex h-12 shrink-0 items-center ${SESSION_GUTTER_CLASS}`}>
       <div className={`flex min-w-0 items-center gap-2 px-10 text-sm ${SESSION_COLUMN_CLASS}`}>
-        {loadedSessionRecord.schedule_id ? <ScheduleLink scheduleId={loadedSessionRecord.schedule_id} /> : null}
+        {isSubAgentRoute ? (
+          <HeadingLink to={`/sessions/${encodeURIComponent(loadedSessionRecord.session_id)}`} label={msg("session.backToMainSession")}>
+            <ArrowLeftIcon aria-hidden="true" className="size-4" />
+          </HeadingLink>
+        ) : null}
+        {loadedSessionRecord.schedule_id ? (
+          <HeadingLink
+            to={`/schedules/${encodeURIComponent(loadedSessionRecord.schedule_id)}`}
+            label={msg("session.openScheduledTask")}
+            hint={msg("session.startedByAScheduledTaskOpenIt")}
+          >
+            <CalendarClockIcon aria-hidden="true" className="size-4" />
+          </HeadingLink>
+        ) : null}
         <h1 className="flex min-w-0 font-medium has-[+:not(:empty)]:max-w-3/5 has-[+:not(:empty)]:shrink-0">
           <TruncatedText data-session-title="" transitionKey={transitionKey}>{title}</TruncatedText>
         </h1>
@@ -47,21 +60,21 @@ export function SessionHeading({
   );
 }
 
-/** Leads back to the scheduled task that started the session. */
-function ScheduleLink({ scheduleId }: { scheduleId: string }) {
-  const { t: msg } = useTranslation("ui");
+function HeadingLink({ to, label, hint = label, children }: {
+  to: string; label: string; hint?: string; children: ReactNode;
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Link
-          to={`/schedules/${encodeURIComponent(scheduleId)}`}
-          aria-label={msg("session.openScheduledTask")}
+          to={to}
+          aria-label={label}
           className="shrink-0 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <CalendarClockIcon aria-hidden="true" className="size-4" />
+          {children}
         </Link>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{msg("session.startedByAScheduledTaskOpenIt")}</TooltipContent>
+      <TooltipContent side="bottom">{hint}</TooltipContent>
     </Tooltip>
   );
 }

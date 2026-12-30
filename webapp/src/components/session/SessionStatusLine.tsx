@@ -71,14 +71,14 @@ function WorkPlace({ place: work, workspace, panels, focusComposer }: Pick<Sessi
 }
 
 export function SessionStatusLine({
-  panels, place, workspace, focusComposer,
-}: Pick<SessionStatusLineProps, "panels" | "place" | "workspace" | "focusComposer">) {
+  route, panels, place, workspace, focusComposer,
+}: Pick<SessionStatusLineProps, "route" | "panels" | "place" | "workspace" | "focusComposer">) {
   const { t: msg } = useTranslation("ui");
   return (
     // The deck supplies 4px above; the focused input ring occupies 3px below.
     <StatusLine ref={fitRow} data-session-status-line="" data-fit-row="" density="compact" className="mt-0.5 mb-2.25">
       <StatusLineGroup aria-label={msg("common.workspace")}>
-        <WorkspacePicker onDone={focusComposer} />
+        <WorkspacePicker onDone={route.isSubAgentRoute ? undefined : focusComposer} />
         <WorkPlace place={place} workspace={workspace} panels={panels} focusComposer={focusComposer} />
       </StatusLineGroup>
     </StatusLine>

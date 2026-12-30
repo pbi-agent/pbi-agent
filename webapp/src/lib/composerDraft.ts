@@ -1,16 +1,15 @@
-// Unsent composer text, kept outside React so it survives the composer being
-// unmounted (route changes between the new-session page, a session, and a
-// sub-agent view). In-memory only: a page reload starts with an empty draft.
-let draftText = "";
+// Main sessions share a draft. Each running sub-agent has a private draft.
+const drafts = new Map<string, string>();
 
-export function getComposerDraft(): string {
-  return draftText;
+export function getComposerDraft(key = "main"): string {
+  return drafts.get(key) ?? "";
 }
 
-export function setComposerDraft(text: string): void {
-  draftText = text;
+export function setComposerDraft(text: string, key = "main"): void {
+  if (text) drafts.set(key, text);
+  else drafts.delete(key);
 }
 
 export function resetComposerDraft(): void {
-  draftText = "";
+  drafts.clear();
 }

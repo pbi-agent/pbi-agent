@@ -79,12 +79,14 @@ export function useSessionDisplay(
   routeSubAgentId: string | undefined,
 ) {
   const agentId = routeSubAgentId || null;
-  const selectedSubAgent = useMemo(() => {
+  const selectedCall = useMemo(() => {
     if (!agentId || !sessionState) return null;
     const selected = conversationId(agentId);
     return Object.entries(sessionState.subAgents).reverse()
-      .find(([id]) => conversationId(id) === selected)?.[1] ?? null;
+      .find(([id]) => conversationId(id) === selected) ?? null;
   }, [agentId, sessionState]);
+  const selectedSubAgent = selectedCall?.[1] ?? null;
+  const runningSubAgentId = selectedSubAgent?.status === "running" ? selectedCall?.[0] : undefined;
   const rawTimelineItems = sessionState?.items ?? EMPTY_TIMELINE_ITEMS;
   const {
     items: displayedItems,
@@ -124,7 +126,7 @@ export function useSessionDisplay(
   const displayedWaitMessage = activity?.waitMessage ?? null;
 
   return {
-    selectedSubAgent, displayedItems, displayedItemsVersion, subAgentItems, composerInputHistory,
+    selectedSubAgent, runningSubAgentId, displayedItems, displayedItemsVersion, subAgentItems, composerInputHistory,
     displayedSubAgents, displayedProcessing, displayedWaitMessage,
     ...displayUsage(displayState),
   };

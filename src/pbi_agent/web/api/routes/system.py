@@ -335,6 +335,7 @@ def submit_session_message(
             interactive_mode=request.interactive_mode,
             include_tool_history=request.include_tool_history,
             follow_up_delivery=request.follow_up_delivery,
+            sub_agent_id=request.sub_agent_id,
         )
     except KeyError as exc:
         raise not_found("Session not found.") from exc
@@ -361,6 +362,7 @@ def start_session_run(
             interactive_mode=request.interactive_mode,
             include_tool_history=request.include_tool_history,
             follow_up_delivery=request.follow_up_delivery,
+            sub_agent_id=request.sub_agent_id,
         )
     except KeyError as exc:
         raise not_found("Session not found.") from exc

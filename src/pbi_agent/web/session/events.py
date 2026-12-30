@@ -64,6 +64,7 @@ class EventsMixin:
     _directory_key: str
     _live_sessions: dict[str, LiveSessionState]
     _maybe_submit_deferred_follow_up: Any
+    _publish_queued_follow_ups_updated: Any
     _start_next_prompt: Any
 
     def get_event_stream(self, stream_id: str) -> EventStream:
@@ -382,6 +383,12 @@ class EventsMixin:
                     for item in live_session.queued_follow_ups
                 ):
                     self._maybe_publish_turn_ready(live_session)
+            if event_type == "sub_agent_state":
+                child_id = str(payload.get("sub_agent_id"))
+                if payload.get("status") == "running":
+                    live_session.child_follow_ups.setdefault(child_id, [])
+                elif live_session.child_follow_ups.pop(child_id, None):
+                    self._publish_queued_follow_ups_updated(live_session)
         if event_type == "input_state" and bool(payload.get("enabled")):
             self._maybe_submit_deferred_follow_up(live_session_id)
         return event
@@ -446,6 +453,7 @@ class EventsMixin:
             snapshot.sub_agents = {}
             snapshot.queued_follow_ups = []
             live_session.queued_follow_ups.clear()
+            live_session.child_follow_ups.clear()
             snapshot.wait_message = None
             snapshot.processing = None
             snapshot.turn_usage = None
@@ -561,6 +569,7 @@ class EventsMixin:
                 snapshot.next_prompt = None
                 snapshot.queued_follow_ups = []
                 live_session.queued_follow_ups.clear()
+                live_session.child_follow_ups.clear()
             else:
                 snapshot.session_ended = False
                 snapshot.fatal_error = None

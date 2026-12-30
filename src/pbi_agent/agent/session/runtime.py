@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import replace as replace
 from functools import partial
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from pbi_agent import keep_awake
 from pbi_agent.agent.reference_resolution import (
@@ -26,6 +26,12 @@ from pbi_agent.agent.session import subagents as _subagents
 from pbi_agent.agent.session.background import (
     RunBackgroundTasks,
     run_background_tasks,
+)
+from pbi_agent.agent.session.child_display import (
+    _CancellableDisplay as _CancellableDisplay,
+)
+from pbi_agent.agent.session.child_display import (
+    child_interrupt_display as child_interrupt_display,
 )
 from pbi_agent.agent.session.compaction import ChildCompaction
 from pbi_agent.agent.session.hooks import (
@@ -596,6 +602,7 @@ def run_sub_agent_task(
     intent: str | None = None,
     cancel_event: threading.Event | None = None,
     on_started: Callable[[str | None], None] | None = None,
+    drain_steers: Callable[[bool], list[str]] | None = None,
 ) -> dict[str, Any]:
     from pbi_agent.agent.session.sub_agent_task import SubAgentTask
 
@@ -619,62 +626,8 @@ def run_sub_agent_task(
         intent=intent,
         cancel_event=cancel_event,
         on_started=on_started,
+        drain_steers=drain_steers,
     ).run()
-
-
-class _InterruptFollowingDisplay:
-    """Display proxy whose interrupt state follows an external predicate."""
-
-    def __init__(
-        self, inner: DisplayProtocol, is_interrupted: Callable[[], bool]
-    ) -> None:
-        self._inner = inner
-        self._is_interrupted = is_interrupted
-
-    def interrupt_requested(self) -> bool:
-        return self._is_interrupted()
-
-    def tool_interrupt_requested(self, call_id: str) -> bool:
-        if self._is_interrupted():
-            return True
-        checker = getattr(self._inner, "tool_interrupt_requested", None)
-        return bool(callable(checker) and checker(call_id))
-
-    def begin_sub_agent(self, *args: Any, **kwargs: Any) -> DisplayProtocol:
-        # Nested delegates must observe the same interrupt source.
-        child = self._inner.begin_sub_agent(*args, **kwargs)
-        return cast(
-            DisplayProtocol, _InterruptFollowingDisplay(child, self._is_interrupted)
-        )
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._inner, name)
-
-
-class _CancellableDisplay(_InterruptFollowingDisplay):
-    """Display proxy whose interrupt state follows a background cancel event."""
-
-    def __init__(self, inner: DisplayProtocol, cancel_event: threading.Event) -> None:
-        super().__init__(inner, cancel_event.is_set)
-
-
-def child_interrupt_display(
-    child_display: DisplayProtocol,
-    parent_display: DisplayProtocol,
-    cancel_event: threading.Event | None,
-) -> DisplayProtocol:
-    if cancel_event is not None:
-        # Background delegates outlive the parent turn: only their own
-        # cancel event stops them.
-        return cast(DisplayProtocol, _CancellableDisplay(child_display, cancel_event))
-    # Foreground delegates stop when the parent turn is interrupted,
-    # whatever display implementation created them.
-    return cast(
-        DisplayProtocol,
-        _InterruptFollowingDisplay(
-            child_display, lambda: _interrupt_requested(parent_display)
-        ),
-    )
 
 
 @contextmanager
@@ -987,6 +940,7 @@ def _run_tool_iterations(
             break
 
         steer_user_input = _drain_checkpoint_follow_ups(
+            child=child,
             provider=provider,
             display=display,
             store=store,
@@ -1104,10 +1058,29 @@ def _drain_checkpoint_follow_ups(
     display: DisplayProtocol,
     store: SessionStore | None,
     session_id: str | None,
+    child: ChildCompaction | None = None,
 ) -> UserTurnInput | None:
     if not isinstance(display, CheckpointFollowUpDisplay):
         return None
-    queued_items = display.drain_checkpoint_follow_ups()
+    return _consume_follow_ups(
+        display.drain_checkpoint_follow_ups(),
+        provider=provider,
+        display=display,
+        store=store,
+        session_id=session_id,
+        child=child,
+    )
+
+
+def _consume_follow_ups(
+    queued_items: list[QueuedInput],
+    *,
+    provider: Any,
+    display: DisplayProtocol,
+    store: SessionStore | None,
+    session_id: str | None,
+    child: ChildCompaction | None,
+) -> UserTurnInput | None:
     if not queued_items:
         return None
 
@@ -1122,7 +1095,12 @@ def _drain_checkpoint_follow_ups(
         )
         history_text = _user_turn_history_text(turn_input)
         context = "\n".join(queued.upload_paths)
-        if store is not None and session_id is not None:
+        if child is not None:
+            child.conversation.append(
+                "user", with_prompt_context(history_text, context)
+            )
+            display.render_user_message(history_text)
+        elif store is not None and session_id is not None:
             message_id = _add_message(
                 store,
                 session_id,

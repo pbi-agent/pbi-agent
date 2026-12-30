@@ -219,7 +219,7 @@ export type LiveSessionBoundSseEventModel = { seq: number; created_at: string; t
 
 export type LiveSessionEndedSseEventModel = { seq: number; created_at: string; type: "live_session_ended"; payload: LiveSessionLifecycleSseEventPayloadModel };
 
-export type LiveSessionInputRequest = { text?: string; file_paths?: string[]; image_paths?: string[]; file_upload_ids?: string[]; image_upload_ids?: string[]; profile_id?: string | null; interactive_mode?: boolean; include_tool_history?: boolean; follow_up_delivery?: "checkpoint" | "after_finish" | null };
+export type LiveSessionInputRequest = { sub_agent_id?: string | null; text?: string; file_paths?: string[]; image_paths?: string[]; file_upload_ids?: string[]; image_upload_ids?: string[]; profile_id?: string | null; interactive_mode?: boolean; include_tool_history?: boolean; follow_up_delivery?: "checkpoint" | "after_finish" | null };
 
 export type LiveSessionLifecycleSseEventPayloadModel = { live_session: LiveSessionModel };
 
@@ -357,7 +357,7 @@ export type ProviderViewModel = { id: string; name: string; kind: string; auth_m
 
 export type QuestionAnswerRequest = { question_id: string; answer: string; selected_suggestion_index?: number | null; custom?: boolean; custom_note?: string | null };
 
-export type QueuedFollowUpModel = { id: string; delivery: "checkpoint" | "after_finish"; text: string; file_paths: string[]; image_attachments: ImageAttachmentModel[]; image_count: number; created_at: string; failed: boolean; error?: string | null; kind?: "user" | "background_result"; task_id?: string | null; auto_wake?: boolean };
+export type QueuedFollowUpModel = { sub_agent_id?: string | null; id: string; delivery: "checkpoint" | "after_finish"; text: string; file_paths: string[]; image_attachments: ImageAttachmentModel[]; image_count: number; created_at: string; failed: boolean; error?: string | null; kind?: "user" | "background_result"; task_id?: string | null; auto_wake?: boolean };
 
 export type QueuedFollowUpsUpdatedSseEventModel = { seq: number; created_at: string; type: "queued_follow_ups_updated"; payload: QueuedFollowUpsUpdatedSseEventPayloadModel };
 

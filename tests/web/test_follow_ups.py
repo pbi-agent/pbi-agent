@@ -483,3 +483,76 @@ def test_workspace_announces_interactions_without_prompt_contents(
             for prompt_id in prompts
         ]
         assert activities[-1]["terminated"]
+
+
+def test_steer_only_the_selected_running_child(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    children = []
+    ready = threading.Event()
+    done = threading.Event()
+
+    def run(_runtime, display, **_kwargs):
+        display.user_prompt()
+        children.extend(
+            display.begin_sub_agent(task_instruction=name, conversation_id=name)
+            for name in ("sa_one", "sa_two")
+        )
+        ready.set()
+        done.wait(timeout=5)
+        return 0
+
+    monkeypatch.setattr("pbi_agent.web.session.workers.run_session_loop", run)
+    app = create_app(_settings())
+    with TestClient(app) as client:
+        session_id = client.post("/api/sessions", json={"title": "Children"}).json()[
+            "session"
+        ]["session_id"]
+        base = f"/api/sessions/{session_id}"
+        live_id = client.post(f"{base}/messages", json={"text": "Start"}).json()[
+            "session"
+        ]["live_session_id"]
+        assert ready.wait(timeout=3)
+        first, second = children
+
+        def send(text, delivery="checkpoint"):
+            return client.post(
+                f"{base}/messages",
+                json={
+                    "text": text,
+                    "sub_agent_id": first.sub_agent_id,
+                    "follow_up_delivery": delivery,
+                },
+            )
+
+        try:
+            assert send("later", "after_finish").status_code == 200
+            assert send("now").status_code == 200
+            assert send("cancel").status_code == 200
+            live = app.state.manager._live_sessions[live_id]
+            queued = live.snapshot.queued_follow_ups
+            assert [item["sub_agent_id"] for item in queued] == [first.sub_agent_id] * 3
+            assert (
+                client.delete(f"{base}/follow-ups/{queued[-1]['id']}").status_code
+                == 200
+            )
+            from pbi_agent.tools.sub_agent_inbox import SubAgentInbox
+
+            inbox = SubAgentInbox("default", live.display.submit_child_follow_up)
+            inbox.submit("early")
+            inbox.bind(first.sub_agent_id)
+            inbox.submit("from parent")
+            assert live.display.drain_checkpoint_follow_ups() == []
+            assert second.drain_checkpoint_follow_ups() == []
+            assert [q.text for q in first.drain_checkpoint_follow_ups()] == [
+                "now",
+                "early",
+                "from parent",
+            ]
+            assert [q.text for q in first.drain_final_follow_ups()] == ["later"]
+            assert first.drain_final_follow_ups() == []
+            assert send("too late").status_code == 400
+            first.finish_sub_agent(status="completed")
+            assert send("finished").status_code == 400
+            assert live.snapshot.queued_follow_ups == []
+        finally:
+            done.set()

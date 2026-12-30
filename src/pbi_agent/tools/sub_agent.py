@@ -10,6 +10,7 @@ from typing import Any
 from pbi_agent.agent.reference_resolution import resolve_sub_agent_references
 from pbi_agent.agent.sub_agent_discovery import discover_project_sub_agents
 from pbi_agent.tools.model_output import render_sub_agent_output
+from pbi_agent.tools.sub_agent_inbox import SubAgentInbox
 from pbi_agent.tools.types import ToolContext, ToolSpec
 
 _DEFAULT_AGENT_TYPE = "default"
@@ -71,7 +72,7 @@ def build_spec(
 
     return ToolSpec(
         name="sub_agent",
-        description="Delegate a self-contained task to an isolated child agent.",
+        description="Delegate a task or steer a running background sub-agent.",
         prompt_usage=(
             "Use `sub_agent` only when explicitly requested by the user, "
             "a workflow, a skill, or instructions. Brief it at high level: goal, "
@@ -97,6 +98,10 @@ def build_spec(
                     "type": "string",
                     "description": "Continue a completed sub-agent by ID; task is the follow-up message.",
                 },
+                "task_id": {
+                    "type": "string",
+                    "description": "Steer a running background sub-agent at the next checkpoint by its bg- ID. Put the follow-up in task; omit session_id and background.",
+                },
                 "background": {
                     "type": "boolean",
                     "description": "Return a task ID now; result arrives automatically.",
@@ -112,35 +117,76 @@ def build_spec(
 SPEC = build_spec()
 
 
+def _invalid(message: str) -> dict[str, Any]:
+    return {
+        "status": "failed",
+        "error": {"type": "invalid_arguments", "message": message},
+    }
+
+
+def _steer(
+    arguments: dict[str, Any], context: ToolContext, task: str, agent: str
+) -> dict[str, Any]:
+    task_id = arguments["task_id"]
+    if not isinstance(task_id, str) or not task_id.strip():
+        return _invalid("'task_id' must be a non-empty string.")
+    if (
+        arguments.get("session_id")
+        or arguments.get("background")
+        or context.sub_agent_depth
+    ):
+        return _invalid(
+            "Use task_id only from the parent, without session_id or background=true."
+        )
+    manager = getattr(context.display, "background_task_manager", None)
+    target = manager.get(task_id) if manager else None
+    if (
+        not target
+        or not target.inbox
+        or target.status != "running"
+        or target.kill_reason
+    ):
+        return _invalid("Expected a running background sub-agent task_id.")
+    if "agent" in arguments and target.inbox.agent != agent:
+        return _invalid("'agent' does not match the running sub-agent.")
+    try:
+        target.inbox.submit(task)
+    except RuntimeError as exc:
+        return _invalid(str(exc))
+    return {"status": "queued", "task_id": task_id}
+
+
 def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     # Display imports the MCP catalog, which builds this tool's schema.
     from pbi_agent.display.formatting import shorten
 
-    def invalid(message: str) -> dict[str, Any]:
-        return {
-            "status": "failed",
-            "error": {"type": "invalid_arguments", "message": message},
-        }
-
-    if arguments.keys() - {"task", "agent", "background", "session_id"}:
-        return invalid("Expected only 'task', 'agent', 'session_id', and 'background'.")
+    if arguments.keys() - {
+        "task",
+        "agent",
+        "background",
+        "session_id",
+        "task_id",
+    }:
+        return _invalid(
+            "Expected only 'task', 'agent', 'session_id', 'background', and 'task_id'."
+        )
     child_id = arguments.get("session_id", "")
     if not isinstance(child_id, str) or (
         "session_id" in arguments and not child_id.strip()
     ):
-        return invalid("'session_id' must be a non-empty string when provided.")
+        return _invalid("'session_id' must be a non-empty string when provided.")
     task = arguments.get("task")
     if not isinstance(task, str) or not task.strip():
-        return invalid("'task' must be a non-empty string.")
+        return _invalid("'task' must be a non-empty string.")
     task = task.strip()
     intent = shorten(" ".join(task.split()))
     run_in_background = arguments.get("background", False)
     if not isinstance(run_in_background, bool):
-        return invalid("'background' must be a boolean when provided.")
+        return _invalid("'background' must be a boolean when provided.")
 
     agent = arguments.get("agent", _DEFAULT_AGENT_TYPE)
     if not isinstance(agent, str) or not agent.strip():
-        return invalid("'agent' must be a non-empty string when provided.")
+        return _invalid("'agent' must be a non-empty string when provided.")
     agent = agent.strip()
     agent_type = None if agent == _DEFAULT_AGENT_TYPE else agent
 
@@ -172,7 +218,7 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     if scoped_agent_types and (
         agent_type is None or agent_type not in allowed_agent_types
     ):
-        return invalid(
+        return _invalid(
             "'agent' is required and must reference one of the "
             "configured project sub-agents."
         )
@@ -210,6 +256,9 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
             },
         }
 
+    if "task_id" in arguments:
+        return _steer(arguments, context, task, agent)
+
     from pbi_agent.agent.session import run_sub_agent_task
 
     child = None
@@ -243,11 +292,22 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
         child = claim
         agent_type = child.agent
 
+    inbox = (
+        SubAgentInbox(
+            agent_type or _DEFAULT_AGENT_TYPE,
+            getattr(display, "submit_child_follow_up", None),
+        )
+        if run_in_background
+        else None
+    )
+
     def run(
         cancel_event: threading.Event | None = None,
         on_started: Callable[[str | None], None] | None = None,
     ) -> dict[str, Any]:
         extra: dict[str, Any] = {"conversation": child} if child else {}
+        if inbox and not inbox.web_submit:
+            extra["drain_steers"] = inbox.drain
         return run_sub_agent_task(
             task,
             settings,
@@ -268,9 +328,9 @@ def handle(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
             **extra,
         )
 
-    if not run_in_background:
+    if inbox is None:
         return run()
-    result = _start_background(run, task, intent, context)
+    result = _start_background(run, task, intent, context, inbox)
     if (
         child
         and result.get("status") == "failed"
@@ -289,6 +349,7 @@ def _start_background(
     task_instruction: str,
     intent: str,
     context: ToolContext,
+    inbox: SubAgentInbox,
 ) -> dict[str, Any]:
     def failed(message: str) -> dict[str, Any]:
         return {
@@ -311,6 +372,7 @@ def _start_background(
     try:
         task = manager.start_sub_agent(
             lambda cancel_event, on_started: run(cancel_event, on_started),
+            inbox=inbox,
             task_instruction=task_instruction,
             intent=intent,
             working_directory=str(root),
