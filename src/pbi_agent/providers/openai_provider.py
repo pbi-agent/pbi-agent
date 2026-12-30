@@ -70,8 +70,8 @@ if TYPE_CHECKING:
     from pbi_agent.hooks.runtime import HookRuntime
     from pbi_agent.observability import RunTracer
 
-_REQUEST_TIMEOUT_SECS = 3600.0
-_CHATGPT_IDLE_TIMEOUT_SECS = 300.0
+_CHATGPT_OPEN_TIMEOUT_SECS = 45.0
+_CHATGPT_IDLE_TIMEOUT_SECS = 120.0
 _RATE_LIMIT_MAX_RETRIES = provider_retry.MODEL_RATE_LIMIT_MAX_RETRIES
 
 # Keep the original module-level helpers available to callers and transport hooks.

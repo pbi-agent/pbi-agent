@@ -203,6 +203,8 @@ export type InputStateSseEventPayloadModel = { live_session_id?: string | null; 
 
 export type InteractionForm = { mode?: "input" | "display"; title: string; layout?: "sections" | "tabs" | "accordion" | null; columns?: number | null; description?: string | null; fields: FormField[] };
 
+export type KeepAwakeSettings = { enabled: boolean };
+
 export type KitCatalogResponse = { kits: KitSummaryView[] };
 
 export type KitInstallRequest = { revision?: string | null; kit_name: string; dry_run?: boolean; force?: boolean };
@@ -637,6 +639,8 @@ export type ApiOperationResponses = {
   "PUT /api/config/computer": ComputerConfigResponse;
   "POST /api/config/computer/permissions": ComputerStatusModel;
   "GET /api/config/computer/status": ComputerStatusModel;
+  "GET /api/config/keep-awake": KeepAwakeSettings;
+  "POST /api/config/keep-awake": KeepAwakeSettings;
   "GET /api/config/kits": KitCatalogResponse;
   "POST /api/config/kits/install": KitInstallResponse;
   "PUT /api/config/maintenance": MaintenanceConfigResponse;
@@ -778,6 +782,7 @@ export type ApiJsonRequestBodies = {
   "POST /api/config/commands/install": CommandInstallRequest;
   "PUT /api/config/commit-messages": CommitMessageConfigRequest;
   "PUT /api/config/computer": ComputerConfigModel;
+  "POST /api/config/keep-awake": KeepAwakeSettings;
   "POST /api/config/kits/install": KitInstallRequest;
   "PUT /api/config/maintenance": MaintenanceConfigModel;
   "POST /api/config/memory": MemoryChange;

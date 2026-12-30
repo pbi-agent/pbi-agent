@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from pbi_agent.models.messages import TokenUsage
 
 MODEL_RATE_LIMIT_MAX_RETRIES = 10
-RETRYABLE_HTTP_STATUS_CODES = frozenset({500, 502, 503, 504})
+RETRYABLE_HTTP_STATUS_CODES = frozenset({408, 500, 502, 503, 504})
 OVERLOAD_HTTP_STATUS_CODES = frozenset({503, 529})
 RETRYABLE_SEMANTIC_ERROR_CODES = frozenset(
     {

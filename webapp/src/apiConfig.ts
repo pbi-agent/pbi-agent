@@ -805,3 +805,14 @@ export function changeTodoSettings(enabled: boolean) {
     body: jsonBody("POST /api/config/todo", { enabled }),
   });
 }
+
+export function fetchKeepAwakeSettings() {
+  return apiRequest("GET /api/config/keep-awake", "/api/config/keep-awake");
+}
+
+export function changeKeepAwakeSettings(enabled: boolean) {
+  return apiRequest("POST /api/config/keep-awake", "/api/config/keep-awake", {
+    method: "POST",
+    body: jsonBody("POST /api/config/keep-awake", { enabled }),
+  });
+}

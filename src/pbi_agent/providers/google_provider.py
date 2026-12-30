@@ -53,7 +53,6 @@ if TYPE_CHECKING:
     from pbi_agent.hooks.runtime import HookRuntime
     from pbi_agent.observability import RunTracer
 
-_REQUEST_TIMEOUT_SECS = 3600.0
 _MAX_INLINE_IMAGE_REQUEST_BYTES = 20 * 1024 * 1024
 _THINKING_LEVEL_MAP: dict[str, str] = {
     "low": "low",
@@ -265,7 +264,6 @@ class GoogleProvider(Provider):
                 body=request_body,
                 request_config=self._settings.redacted(),
                 wait_input=input_value,
-                timeout=_REQUEST_TIMEOUT_SECS,
                 error_policy=JsonErrorPolicy(
                     api_error_label="Google Interactions API error",
                     rate_limit_exhausted_label="Google rate limit exceeded",

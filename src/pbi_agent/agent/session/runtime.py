@@ -10,6 +10,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
+from pbi_agent import keep_awake
 from pbi_agent.agent.reference_resolution import (
     resolve_command_references as resolve_command_references,
 )
@@ -314,6 +315,7 @@ def run_single_turn(
             agent_names=explicit_agent_names,
         )
         with (
+            keep_awake.during_run(store),
             _open_runtime_provider(
                 settings,
                 system_prompt=system_prompt,

@@ -4,6 +4,7 @@ import { create } from "zustand";
 export type SettingsTabId =
   | "profile"
   | "todo"
+  | "keep-awake"
   | "appearance"
   | "notifications"
   | "providers"

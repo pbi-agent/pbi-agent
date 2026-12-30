@@ -57,7 +57,6 @@ if TYPE_CHECKING:
     from pbi_agent.hooks.runtime import HookRuntime
     from pbi_agent.observability import RunTracer
 
-_REQUEST_TIMEOUT_SECS = 3600.0
 _OAUTH_REFRESH_SKEW_SECS = 3600
 _REASONING_EFFORT_MODELS = ("grok-3-mini",)
 _EFFORT_MAP: dict[str, str] = {
@@ -283,7 +282,6 @@ class XAIProvider(Provider):
                 body=request_body,
                 request_config=self._settings.redacted(),
                 wait_input=input_items,
-                timeout=_REQUEST_TIMEOUT_SECS,
                 error_policy=JsonErrorPolicy(
                     api_error_label="xAI Responses API error",
                     rate_limit_exhausted_label="xAI rate limit exceeded",

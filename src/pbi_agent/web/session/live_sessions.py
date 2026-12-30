@@ -86,6 +86,10 @@ class LiveSessionsMixin(TitlesMixin, FollowUpsMixin, ImageUploadsMixin):
         with SessionStore() as store:
             return store.todo_enabled(enabled)
 
+    def keep_awake(self, enabled: bool | None = None) -> bool:
+        with SessionStore() as store:
+            return store.keep_awake_enabled(enabled)
+
     def list_live_sessions(self) -> list[dict[str, Any]]:
         with self._lock:
             sessions = list(self._live_sessions.values())

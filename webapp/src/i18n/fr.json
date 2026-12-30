@@ -30,8 +30,10 @@
     },
     "trackSteps": "Suivre les travaux en plusieurs étapes",
     "todoDescription": "Afficher les étapes et la progression de l’agent dans les nouvelles sessions. Les sessions existantes conservent leur réglage. À la reprise, la liste est vide, mais l’historique des outils conserve les étapes précédentes.",
+    "keepAwakeDescription": "Empêcher la mise en veille automatique pendant que l’agent travaille. L’écran peut toujours s’éteindre et fermer un ordinateur portable le met toujours en veille. S’applique à partir de la prochaine exécution.",
     "tabs": {
       "todo": "Suivi des tâches",
+      "keep-awake": "Garder l’ordinateur éveillé",
       "profile": "Profil",
       "new-sessions": "Nouvelles sessions",
       "providers": "Fournisseurs",

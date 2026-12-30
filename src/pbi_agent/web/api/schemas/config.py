@@ -639,6 +639,10 @@ class AgentInstallResponse(BaseModel):
     config_revision: str
 
 
+class KeepAwakeSettings(BaseModel, extra="forbid", strict=True):
+    enabled: bool
+
+
 class ConfigBootstrapResponse(BaseModel):
     providers: list[ProviderViewModel]
     model_profiles: list[ModelProfileViewModel]

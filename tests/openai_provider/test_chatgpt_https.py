@@ -166,7 +166,7 @@ def test_http_and_stream_retries_have_independent_budgets(
     assert _request(provider, display_spy, user_message="Start").text == "Done"
     assert waits == [0.2, 0.4, 0.2, 0.2, 0.4]
     assert display_spy.retry_notices == [(1, 2), (2, 2), (1, 2), (1, 2), (2, 2)]
-    assert all(call.kwargs["timeout"] == 300 for call in post.call_args_list)
+    assert all(call.kwargs["timeout"] == 120 for call in post.call_args_list)
     assert len({call.args[0].data for call in post.call_args_list}) == 1
 
 
@@ -242,7 +242,7 @@ def test_opening_deadline_closes_late_response(monkeypatch, display_spy):
 
     monkeypatch.setattr("urllib.request.urlopen", open_late)
     monkeypatch.setattr(
-        "pbi_agent.providers.openai_provider._CHATGPT_IDLE_TIMEOUT_SECS", 0.05
+        "pbi_agent.providers.openai_provider._CHATGPT_OPEN_TIMEOUT_SECS", 0.05
     )
     try:
         with pytest.raises(RuntimeError, match="opening HTTPS response"):
@@ -275,17 +275,62 @@ def test_keepalives_and_partial_frames_do_not_reset_deadline(monkeypatch, displa
         stop.set()
 
 
-def test_complete_events_renew_idle_deadline(monkeypatch, display_spy):
+@pytest.mark.parametrize(
+    ("event", "renews"),
+    [
+        ({"type": "response.output_text.delta", "delta": "a"}, True),
+        ({"type": "response.in_progress"}, False),
+        ({"type": "keepalive"}, False),
+    ],
+)
+def test_only_model_output_renews_idle_deadline(
+    monkeypatch, display_spy, event, renews
+):
     def lines():
-        for event in [{"type": "response.in_progress"}] * 4 + [_completed("done")]:
-            threading.Event().wait(0.05)
-            yield f"data: {json.dumps(event)}\n".encode()
+        for item in [event] * 4 + [_completed("done")]:
+            threading.Event().wait(0.1)
+            yield f"data: {json.dumps(item)}\n".encode()
             yield b"\n"
 
     monkeypatch.setattr(
         "urllib.request.urlopen", Mock(return_value=nullcontext(lines()))
     )
     monkeypatch.setattr(
-        "pbi_agent.providers.openai_provider._CHATGPT_IDLE_TIMEOUT_SECS", 0.18
+        "pbi_agent.providers.openai_provider._CHATGPT_IDLE_TIMEOUT_SECS", 0.3
     )
-    assert _request(_provider(0), display_spy, user_message="Start").text == "Done"
+    if renews:
+        assert _request(_provider(0), display_spy, user_message="Start").text == "Done"
+    else:
+        with pytest.raises(RuntimeError, match=event["type"]):
+            _request(_provider(0), display_spy, user_message="Start")
+
+
+def test_failed_request_drops_sticky_routing_and_restores_waiting(
+    monkeypatch, display_spy, make_http_error
+):
+    provider = _provider()
+    monkeypatch.setattr("time.sleep", Mock())
+    post = Mock(
+        side_effect=[
+            _sse(_completed("one", "call")),
+            make_http_error(code=408),
+            _sse(_completed("two")),
+        ]
+    )
+    monkeypatch.setattr("urllib.request.urlopen", post)
+    _request(provider, display_spy, user_message="Start")
+    display_spy.wait_messages.clear()
+    _request(
+        provider,
+        display_spy,
+        tool_result_items=[
+            {"type": "function_call_output", "call_id": "call", "output": "ok"}
+        ],
+    )
+    header = CHATGPT_TURN_STATE_HEADER.capitalize()
+    assert [call.args[0].has_header(header) for call in post.call_args_list] == [
+        False,
+        True,
+        False,
+    ]
+    assert len(display_spy.wait_messages) == 2

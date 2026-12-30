@@ -21,7 +21,7 @@ const SETTINGS_NAV_GROUPS: Array<{
 }> = [
   { id: "general", items: [
     { id: "profile", icon: UserRound, routes: ["profile"] },
-    { id: "preferences", icon: SlidersHorizontal, routes: ["appearance", "new-sessions", "todo"] },
+    { id: "preferences", icon: SlidersHorizontal, routes: ["appearance", "new-sessions", "todo", "keep-awake"] },
     { id: "notifications", icon: Bell, routes: ["notifications"] },
   ] },
   { id: "models", items: [

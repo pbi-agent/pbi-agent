@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from pbi_agent import worktrees
+from pbi_agent import keep_awake, worktrees
 from pbi_agent.models.messages import TokenUsage, WebSearchSource
 from pbi_agent.web import uploads
 from pbi_agent.workspace_context import (
@@ -239,6 +239,12 @@ def isolate_local_stt(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     # Never read or download the real speech model from tests.
     monkeypatch.setenv("PBI_AGENT_STT_MODEL_DIR", str(tmp_path / "stt-model"))
     monkeypatch.setattr("pbi_agent.stt.local._last_error", None)
+
+
+@pytest.fixture(autouse=True)
+def isolate_keep_awake(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Never take a real sleep lock from tests.
+    monkeypatch.setattr(keep_awake, "_acquire", lambda: None)
 
 
 @pytest.fixture(autouse=True)

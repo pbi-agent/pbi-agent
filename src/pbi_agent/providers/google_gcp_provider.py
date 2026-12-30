@@ -138,7 +138,6 @@ GOOGLE_GCP_SHAPES: tuple[GoogleGcpShapeName, ...] = (
     "anthropic_messages",
 )
 GOOGLE_GCP_SHAPE_ENV = "PBI_AGENT_GOOGLE_GCP_SHAPE"
-_REQUEST_TIMEOUT_SECS = 3600.0
 _VERTEX_ANTHROPIC_VERSION = "vertex-2023-10-16"
 
 
@@ -531,7 +530,6 @@ class _GeminiGenerateContentShape(_ProtocolShape[GeminiGenerateContentProtocol])
                 body=self._protocol.build_request_body(instructions=instructions),
                 request_config=self._settings.redacted(),
                 wait_input=wait_input,
-                timeout=_REQUEST_TIMEOUT_SECS,
                 error_policy=JsonErrorPolicy(
                     api_error_label="Google GCP Gemini API error",
                     rate_limit_exhausted_label="Google GCP Gemini rate limit exceeded",
@@ -634,7 +632,6 @@ class _OpenAIChatCompletionsShape(_ProtocolShape[ChatCompletionsProtocol]):
                 body=body,
                 request_config=self._settings.redacted(),
                 wait_input=input_value,
-                timeout=_REQUEST_TIMEOUT_SECS,
                 error_policy=JsonErrorPolicy(
                     api_error_label="Google GCP OpenAI Chat Completions API error",
                     rate_limit_exhausted_label=(
@@ -825,7 +822,6 @@ class _OpenAIResponsesShape(_ToolCallingShape):
                 ),
                 request_config=self._settings.redacted(),
                 wait_input=wait_input,
-                timeout=_REQUEST_TIMEOUT_SECS,
                 error_policy=JsonErrorPolicy(
                     api_error_label="Google GCP OpenAI Responses API error",
                     rate_limit_exhausted_label=(
@@ -1059,7 +1055,6 @@ class _AnthropicMessagesShape(_ToolCallingShape):
                 body=self._build_request_body(system_prompt=system_prompt),
                 request_config=self._settings.redacted(),
                 wait_input=input_value,
-                timeout=_REQUEST_TIMEOUT_SECS,
                 error_policy=JsonErrorPolicy(
                     api_error_label="Google GCP Anthropic Messages API error",
                     rate_limit_exhausted_label=(

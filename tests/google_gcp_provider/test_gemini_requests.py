@@ -63,7 +63,7 @@ def test_google_gcp_gemini_request_uses_vertex_url_auth_and_body(
     )
     assert seen["authorization"] == "Bearer explicit-token"
     assert seen["content_type"] == "application/json"
-    assert seen["timeout"] == 3600.0
+    assert seen["timeout"] == 300.0
     assert seen["body"] == {
         "contents": [{"role": "user", "parts": [{"text": "hello"}]}],
         "generationConfig": {"maxOutputTokens": DEFAULT_MAX_TOKENS},

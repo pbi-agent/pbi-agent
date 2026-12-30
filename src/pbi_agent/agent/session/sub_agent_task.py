@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pbi_agent import keep_awake
 from pbi_agent.agent.session import runtime as rt
 from pbi_agent.agent.session.compaction import ChildCompaction
 from pbi_agent.agent.session.history import (
@@ -45,7 +46,8 @@ class SubAgentTask:
         self.parent_id = parent.session_id if parent else None
         status = "failed"
         try:
-            result = self._run()
+            with keep_awake.during_run(self.store):
+                result = self._run()
             status = result["status"]
             if result.get("error", {}).get("type") == "interrupted" and not getattr(
                 self.cancel_event, "timed_out", False

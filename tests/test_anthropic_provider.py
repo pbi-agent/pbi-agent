@@ -1366,6 +1366,7 @@ def test_anthropic_stream_preserves_replay_blocks_and_usage(monkeypatch) -> None
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     provider = AnthropicProvider(_make_settings())
     display = Mock()
+    display.interrupt_requested.return_value = False
     result = provider.request_turn(
         user_message="check",
         display=display,

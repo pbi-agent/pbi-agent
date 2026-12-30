@@ -30,8 +30,10 @@
     },
     "trackSteps": "Track multi-step work",
     "todoDescription": "Show the agent’s steps and progress in new sessions. Existing sessions keep their setting. Resuming starts with an empty list; tool history keeps past steps.",
+    "keepAwakeDescription": "Prevent idle sleep while the agent works. The screen can still turn off, and closing a laptop lid still puts it to sleep. Applies from the next run.",
     "tabs": {
       "todo": "Todo tracking",
+      "keep-awake": "Keep computer awake",
       "profile": "Profile",
       "new-sessions": "New sessions",
       "providers": "Providers",

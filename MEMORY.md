@@ -23,6 +23,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Packaging: transitive security minima are lock-only, not in published runtime metadata. (`tooling.md`)
 - Unverified on real hosts: Windows self-update path; Linux GUI browser launch; NeMo-Speech.cpp STT on Windows x64/arm64 and Linux. (`tooling.md`)
 - Background tasks: Windows `tty` (ConPTY) unsupported; single-turn end-of-turn wait has no time cap and wake turns are not persisted (open design calls). (`tools.md`)
+- `tests/web/test_todo.py` "resuming session keeps tool history" fails about half the time under load, also on v0.89.0: the session worker resets the list while the test fills it. [verified 2026-12-30]
 - Web tests flaky under load: `SessionPage.test.tsx` "jumps to the linked line..." and one unhandled error, 2 of 6 full runs during gh-473, not reproduced after. [unverified]
 - Composer: dark shell-mode border (`chart-4`, 2.57:1) is fainter than the raised idle border after gh-473. (`web.md`)
 - Tests write to real `~/.pbi-agent/auth.json` (and a `sessions.db`): `tests/conftest.py` lacks `PBI_AGENT_AUTH_STORE_PATH` isolation. Until fixed run pytest with `HOME=<scratch>`. [verified 2026-11-28]
@@ -79,3 +80,4 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Clear quote selection before focusing composer. Live Chrome accepted immediate typing after Enter and quick actions in chat and Changes. 1,748 web tests, build, lint, types and changed-file gate passed.
 - Composer: track pending replies for single Escape and Ctrl/Cmd+Z. Live Chrome verified chat and Changes removal plus immediate typing; 1,750 web tests, lint, types, build and changed-file gate passed.
 - Advisor re-review agreed: composer-local reply IDs work without randomUUID; saved edits reset undo. Live Chrome confirmed edit protection, Escape and fresh reply undo. Reply and panel fallback tests plus quality gate passed.
+- Model requests: all providers use `providers/model_stream.py`. Idle deadline counts sleep and ignores keepalives (ChatGPT 45s open/120s idle, others 300s, was up to 1h); Stop works mid-request; sleep reopens the request outside the retry budget (Windows uses unbiased interrupt time to detect it). `keep_awake.py` blocks idle sleep during runs (Settings > Preferences, on by default). Live macOS run, stop and switch passed with a fake model; Python and 1,753 web tests, Ruff, types, lint, build and quality gate passed except the flaky todo test. Windows/Linux lock and real accounts not tested.

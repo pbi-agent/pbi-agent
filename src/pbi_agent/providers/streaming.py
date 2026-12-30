@@ -87,14 +87,6 @@ def _events(lines: Iterable[bytes]) -> Iterator[Event]:
         data.clear()
 
 
-def read_response(
-    response: Any, parser: StreamParser, on_text: Callable[[str], None]
-) -> Event:
-    """Stream SSE, allowing compatible endpoints to return ordinary JSON."""
-    body, events = response_data(response)
-    return body if body is not None else parser(events, on_text)
-
-
 def response_data(response: Any) -> tuple[Event | None, Iterator[Event]]:
     """Separate JSON fallback from SSE framing so deadlines can cover whole events."""
     lines = _lines(response)

@@ -5,6 +5,7 @@ import { AlertTriangleIcon, XIcon } from "lucide-react";
 import { SettingsNavigation, settingsDestination, settingsRoutes, extensionTabs } from "./SettingsNavigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { SettingsSection } from "./settings-layout";
+import { changeKeepAwakeSettings, changeTodoSettings, fetchKeepAwakeSettings, fetchTodoSettings } from "../../api";
 import type { ConfigBootstrapPayload, ProviderView } from "../../types";
 import { useSettingsConfig } from "./useSettingsConfig";
 import { useSettingsDialog, type SettingsTabId } from "../../hooks/useSettingsDialog";
@@ -26,7 +27,7 @@ import { ProviderAuthFlowModal } from "./ProviderAuthFlowModal";
 import { ProviderUsageLimitsDialog } from "./ProviderUsageLimitsDialog";
 import { ProvidersSettingsSection } from "./ProvidersSettingsSection";
 import { InteractiveModeSection } from "./InteractiveModeSection";
-import { TodoSettingsSection } from "./TodoSettingsSection";
+import { StoredSwitchSection } from "./StoredSwitchSection";
 import { ProfileSettingsSection } from "./ProfileSettingsSection";
 import { NewSessionsSection } from "./NewSessionsSection";
 import { ToggleModelSection } from "./ToggleModelSection";
@@ -310,8 +311,21 @@ function SettingsContent() {
             <SettingsSection title={t("tabs.preferences")}>
               <AppearanceSettingsSection />
               <NewSessionsSection inWorktree={new_sessions_in_worktree} onSave={handleSetNewSessions} />
-              <TodoSettingsSection />
+              <StoredSwitchSection
+                id="todo"
+                title={t("trackSteps")}
+                description={t("todoDescription")}
+                load={fetchTodoSettings}
+                change={changeTodoSettings}
+              />
               <InteractiveModeSection />
+              <StoredSwitchSection
+                id="keep-awake"
+                title={t("tabs.keep-awake")}
+                description={t("keepAwakeDescription")}
+                load={fetchKeepAwakeSettings}
+                change={changeKeepAwakeSettings}
+              />
             </SettingsSection>
           )}
 

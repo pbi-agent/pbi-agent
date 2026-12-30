@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from pbi_agent import keep_awake
 from pbi_agent.agent.session import runtime as rt
 from pbi_agent.config import CommandConfig
 from pbi_agent.tools.consent import ToolConsent
@@ -228,7 +229,8 @@ class SessionLoop:
                 continue
             active_command = rt._extract_active_command(user_input, self.workspace)
             if user_input or item.image_paths or item.images:
-                _SessionTurn(self, provider, item, user_input, active_command).run()
+                with keep_awake.during_run(self.store):
+                    _SessionTurn(self, provider, item, user_input, active_command).run()
 
     def _handle_command(
         self, provider: Any, user_input: str, normalized_command: str
