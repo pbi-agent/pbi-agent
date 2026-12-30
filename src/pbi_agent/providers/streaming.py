@@ -91,12 +91,18 @@ def read_response(
     response: Any, parser: StreamParser, on_text: Callable[[str], None]
 ) -> Event:
     """Stream SSE, allowing compatible endpoints to return ordinary JSON."""
+    body, events = response_data(response)
+    return body if body is not None else parser(events, on_text)
+
+
+def response_data(response: Any) -> tuple[Event | None, Iterator[Event]]:
+    """Separate JSON fallback from SSE framing so deadlines can cover whole events."""
     lines = _lines(response)
     for line in lines:
         first = line.removeprefix(b"\xef\xbb\xbf").lstrip()
         if not first:
             continue
         if first.startswith(b"{"):
-            return json.loads(first + b"".join(lines))
-        return parser(_events(chain((first,), lines)), on_text)
+            return json.loads(first + b"".join(lines)), iter(())
+        return None, _events(chain((first,), lines))
     raise ConnectionError("Empty model response")

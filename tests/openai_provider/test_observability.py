@@ -11,46 +11,42 @@ from pbi_agent.config import DEFAULT_MODEL, DEFAULT_RESPONSES_URL
 from pbi_agent.models.messages import ImageAttachment, TokenUsage, UserTurnInput
 from pbi_agent.providers.openai_provider import OpenAIProvider
 
-from .helpers import _DisplayStub, _FakeHTTPResponse, _make_settings
+from .helpers import _DisplayStub, _FakeHTTPResponse, _make_settings, _sse_response
 
 
-def test_openai_chatgpt_websocket_records_cached_reasoning_observability(
+def test_openai_chatgpt_https_records_cached_reasoning_observability(
     monkeypatch,
     display_spy,
 ) -> None:
-    def fake_send_websocket_request(
-        self, *, request_body, headers, connect_timeout, idle_timeout, request_timeout
-    ):
-        del self, request_body, headers, connect_timeout, idle_timeout, request_timeout
-        return [
-            {"type": "response.created", "response": {"id": "resp_usage"}},
-            {
-                "type": "response.completed",
-                "response": {
-                    "id": "resp_usage",
-                    "model": "gpt-5.5",
-                    "usage": {
-                        "input_tokens": 10,
-                        "input_tokens_details": {"cached_tokens": 6},
-                        "output_tokens": 5,
-                        "output_tokens_details": {"reasoning_tokens": 2},
-                        "total_tokens": 15,
+    def fake_urlopen(request, timeout):
+        return _sse_response(
+            [
+                {"type": "response.created", "response": {"id": "resp_usage"}},
+                {
+                    "type": "response.completed",
+                    "response": {
+                        "id": "resp_usage",
+                        "model": "gpt-5.5",
+                        "usage": {
+                            "input_tokens": 10,
+                            "input_tokens_details": {"cached_tokens": 6},
+                            "output_tokens": 5,
+                            "output_tokens_details": {"reasoning_tokens": 2},
+                            "total_tokens": 15,
+                        },
+                        "output": [
+                            {
+                                "type": "message",
+                                "role": "assistant",
+                                "content": [{"type": "output_text", "text": "Done."}],
+                            }
+                        ],
                     },
-                    "output": [
-                        {
-                            "type": "message",
-                            "role": "assistant",
-                            "content": [{"type": "output_text", "text": "Done."}],
-                        }
-                    ],
                 },
-            },
-        ]
+            ]
+        )
 
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        fake_send_websocket_request,
-    )
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
     provider = OpenAIProvider(
         _make_settings(
             provider="chatgpt",
@@ -82,6 +78,8 @@ def test_openai_chatgpt_websocket_records_cached_reasoning_observability(
     assert result.usage.reasoning_tokens == 2
     tracer.log_model_call.assert_called_once()
     logged = tracer.log_model_call.call_args.kwargs
+    assert logged["url"] == OPENAI_CHATGPT_RESPONSES_URL
+    assert logged["metadata"]["transport"] == "https"
     assert logged["prompt_tokens"] == 10
     assert logged["cached_input_tokens"] == 6
     assert logged["completion_tokens"] == 5

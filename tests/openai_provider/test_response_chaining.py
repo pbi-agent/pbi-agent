@@ -9,7 +9,7 @@ from pbi_agent.config import DEFAULT_MODEL
 from pbi_agent.models.messages import TokenUsage, UserTurnInput
 from pbi_agent.providers.openai_provider import OpenAIProvider
 
-from .helpers import _DisplayStub, _FakeHTTPResponse, _make_settings
+from .helpers import _DisplayStub, _FakeHTTPResponse, _make_settings, _sse_response
 
 
 def test_openai_request_turn_reuses_previous_response_id(monkeypatch) -> None:
@@ -120,7 +120,7 @@ def test_openai_request_turn_reuses_previous_response_id(monkeypatch) -> None:
     assert requests[1]["reasoning"] == {"effort": "xhigh", "summary": "auto"}
 
 
-def test_openai_chatgpt_websocket_uses_previous_id_for_live_followup(
+def test_openai_chatgpt_https_replays_active_turn_for_followup(
     monkeypatch,
     display_spy,
 ) -> None:
@@ -195,17 +195,11 @@ def test_openai_chatgpt_websocket_uses_previous_id_for_live_followup(
         ]
     )
 
-    def fake_send_websocket_request(
-        self, *, request_body, headers, connect_timeout, idle_timeout, request_timeout
-    ):
-        del self, headers, connect_timeout, idle_timeout, request_timeout
-        requests.append(request_body)
-        return next(responses)
+    def fake_urlopen(request, timeout):
+        requests.append(json.loads(request.data))
+        return _sse_response(next(responses))
 
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        fake_send_websocket_request,
-    )
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
 
     provider = OpenAIProvider(
         _make_settings(
@@ -248,8 +242,10 @@ def test_openai_chatgpt_websocket_uses_previous_id_for_live_followup(
 
     assert second.text == "Done."
     assert "previous_response_id" not in requests[0]
-    assert requests[1]["previous_response_id"] == "resp_1"
-    assert requests[1]["input"] == [
+    assert "previous_response_id" not in requests[1]
+    assert requests[1]["input"][: len(requests[0]["input"])] == requests[0]["input"]
+    assert requests[1]["input"][-2]["type"] == "function_call"
+    assert requests[1]["input"][-1:] == [
         {
             "type": "function_call_output",
             "call_id": "call_1",

@@ -172,7 +172,7 @@ def test_openai_build_request_body_omits_chatgpt_prompt_cache_key_without_sessio
     assert "prompt_cache_key" not in body
 
 
-def test_openai_chatgpt_chained_request_does_not_resend_instructions() -> None:
+def test_openai_chatgpt_ignores_restored_id_and_replays_instructions() -> None:
     provider = OpenAIProvider(
         _make_settings(responses_url=OPENAI_CHATGPT_RESPONSES_URL)
     )
@@ -185,10 +185,11 @@ def test_openai_chatgpt_chained_request_does_not_resend_instructions() -> None:
         session_id="session-123",
     )
 
-    # The developer item sent on the first request of the chain is carried by
-    # previous_response_id; resending it would break the cached prefix.
-    assert body["previous_response_id"] == "resp_parent"
-    assert body["input"] == [tool_output]
+    assert "previous_response_id" not in body
+    assert body["input"] == [
+        {"role": "developer", "content": "be concise"},
+        tool_output,
+    ]
     assert "instructions" not in body
 
 

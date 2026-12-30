@@ -135,3 +135,9 @@ def _make_settings(**overrides: object) -> Settings:
     }
     defaults.update(overrides)
     return Settings(**defaults)
+
+
+def _sse_response(events, *, headers=None):
+    return _FakeHTTPResponse(
+        "".join(f"data: {json.dumps(event)}\n\n" for event in events), headers=headers
+    )

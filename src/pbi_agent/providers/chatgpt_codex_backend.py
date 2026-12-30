@@ -2,18 +2,12 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Protocol
-from urllib.parse import urlparse, urlunparse
 
 from pbi_agent.agent.tool_runtime import to_function_call_output_items
 from pbi_agent.auth.providers.openai_chatgpt import OPENAI_CHATGPT_RESPONSES_URL
 from pbi_agent.models.messages import CompletedResponse
-from pbi_agent.providers.chatgpt_codex_transport import (
-    CHATGPT_TURN_STATE_HEADER,
-    ResponsesWebSocket,
-)
 from pbi_agent.providers.protocols.openai_responses import (
     response_history_item_for_input,
 )
@@ -22,7 +16,7 @@ from pbi_agent.tools.types import ToolResult
 CHATGPT_ORIGINATOR = "codex_cli_rs"
 CHATGPT_CODEX_VERSION = "0.179.0"
 CHATGPT_TERMINAL_USER_AGENT = "unknown"
-CHATGPT_WEBSOCKET_BETA_HEADER = "responses_websockets=2026-02-06"
+CHATGPT_TURN_STATE_HEADER = "x-codex-turn-state"
 
 
 @dataclass(frozen=True)
@@ -71,12 +65,7 @@ class ChatGPTCodexBackendProtocol(Protocol):
     @property
     def enabled(self) -> bool: ...
 
-    @property
-    def websocket_url(self) -> str: ...
-
     def reset(self) -> None: ...
-
-    def close_websocket(self) -> None: ...
 
     def clear_live_loop_state(self) -> None: ...
 
@@ -106,18 +95,7 @@ class ChatGPTCodexBackendProtocol(Protocol):
         self,
         *,
         input_items: list[dict[str, Any]],
-        live_followup: bool = False,
     ) -> list[dict[str, Any]]: ...
-
-    def send_websocket_request(
-        self,
-        *,
-        request_body: dict[str, Any],
-        headers: dict[str, str],
-        connect_timeout: float,
-        idle_timeout: float,
-        request_timeout: float,
-    ) -> Iterator[dict[str, Any]]: ...
 
     def tool_result_items_for_response(
         self,
@@ -129,26 +107,16 @@ class ChatGPTCodexBackendProtocol(Protocol):
 class ChatGPTCodexBackend:
     def __new__(cls, *, responses_url: str) -> ChatGPTCodexBackendProtocol:
         if responses_url == OPENAI_CHATGPT_RESPONSES_URL:
-            return _EnabledChatGPTCodexBackend(responses_url=responses_url)
-        return _NullChatGPTCodexBackend(responses_url=responses_url)
+            return _EnabledChatGPTCodexBackend()
+        return _NullChatGPTCodexBackend()
 
 
 class _NullChatGPTCodexBackend:
-    def __init__(self, *, responses_url: str) -> None:
-        self._responses_url = responses_url
-
     @property
     def enabled(self) -> bool:
         return False
 
-    @property
-    def websocket_url(self) -> str:
-        return websocket_url_for_responses_url(self._responses_url)
-
     def reset(self) -> None:
-        pass
-
-    def close_websocket(self) -> None:
         pass
 
     def clear_live_loop_state(self) -> None:
@@ -186,22 +154,8 @@ class _NullChatGPTCodexBackend:
         self,
         *,
         input_items: list[dict[str, Any]],
-        live_followup: bool = False,
     ) -> list[dict[str, Any]]:
-        del live_followup
         return [_clone_item(item) for item in input_items]
-
-    def send_websocket_request(
-        self,
-        *,
-        request_body: dict[str, Any],
-        headers: dict[str, str],
-        connect_timeout: float,
-        idle_timeout: float,
-        request_timeout: float,
-    ) -> Iterator[dict[str, Any]]:
-        del request_body, headers, connect_timeout, idle_timeout, request_timeout
-        raise RuntimeError("ChatGPT Codex WebSocket backend is not enabled")
 
     def tool_result_items_for_response(
         self,
@@ -214,32 +168,19 @@ class _NullChatGPTCodexBackend:
 
 
 class _EnabledChatGPTCodexBackend:
-    def __init__(self, *, responses_url: str) -> None:
-        self._responses_url = responses_url
+    def __init__(self) -> None:
         self._turn_state: str | None = None
         self._conversation = ResponsesConversationReplay()
-        self._websocket: ResponsesWebSocket | None = None
 
     @property
     def enabled(self) -> bool:
         return True
 
-    @property
-    def websocket_url(self) -> str:
-        return websocket_url_for_responses_url(self._responses_url)
-
     def reset(self) -> None:
-        self.close_websocket()
         self._turn_state = None
         self._conversation.reset()
 
-    def close_websocket(self) -> None:
-        if self._websocket is not None:
-            self._websocket.close()
-            self._websocket = None
-
     def clear_live_loop_state(self) -> None:
-        self.close_websocket()
         self._turn_state = None
 
     def restore_conversation(self, items: list[dict[str, Any]]) -> None:
@@ -273,8 +214,7 @@ class _EnabledChatGPTCodexBackend:
             self._turn_state = turn_state
 
     def apply_headers(self, headers: dict[str, str], *, session_id: str | None) -> None:
-        headers["Accept"] = "application/json"
-        headers["OpenAI-Beta"] = CHATGPT_WEBSOCKET_BETA_HEADER
+        headers["Accept"] = "text/event-stream"
         headers["originator"] = CHATGPT_ORIGINATOR
         headers["User-Agent"] = chatgpt_user_agent()
         if session_id:
@@ -302,63 +242,8 @@ class _EnabledChatGPTCodexBackend:
         self,
         *,
         input_items: list[dict[str, Any]],
-        live_followup: bool = False,
     ) -> list[dict[str, Any]]:
-        if live_followup:
-            return [_clone_item(item) for item in input_items]
         return self._conversation.build_input_payload(input_items)
-
-    def send_websocket_request(
-        self,
-        *,
-        request_body: dict[str, Any],
-        headers: dict[str, str],
-        connect_timeout: float,
-        idle_timeout: float,
-        request_timeout: float,
-    ) -> Iterator[dict[str, Any]]:
-        websocket = self._ensure_websocket(
-            headers=headers,
-            connect_timeout=connect_timeout,
-            idle_timeout=idle_timeout,
-        )
-        finished = False
-        try:
-            for event in websocket.send_response_create(
-                request_body,
-                idle_timeout=idle_timeout,
-                request_timeout=request_timeout,
-            ):
-                finished = event.get("type") in {
-                    "response.completed",
-                    "response.incomplete",
-                    "response.failed",
-                }
-                yield event
-        except BaseException:
-            # An abandoned stream leaves unread frames: never reuse that socket.
-            if not finished:
-                self.close_websocket()
-            raise
-
-    def _ensure_websocket(
-        self,
-        *,
-        headers: dict[str, str],
-        connect_timeout: float,
-        idle_timeout: float,
-    ) -> ResponsesWebSocket:
-        if self._websocket is None or self._websocket.closed:
-            self._websocket = ResponsesWebSocket.connect(
-                self.websocket_url,
-                headers=headers,
-                connect_timeout=connect_timeout,
-                idle_timeout=idle_timeout,
-            )
-            turn_state = self._websocket.response_headers.get(CHATGPT_TURN_STATE_HEADER)
-            if isinstance(turn_state, str) and turn_state:
-                self._turn_state = turn_state
-        return self._websocket
 
     def tool_result_items_for_response(
         self,
@@ -417,15 +302,6 @@ class ResponsesConversationReplay:
         self._conversation_items.extend(
             _sanitize_output_item(item) for item in output_items(response.provider_data)
         )
-
-
-def websocket_url_for_responses_url(responses_url: str) -> str:
-    parsed = urlparse(responses_url)
-    scheme = "wss" if parsed.scheme == "https" else "ws"
-    path = parsed.path.rstrip("/")
-    if not path.endswith("/responses"):
-        path = f"{path}/responses"
-    return urlunparse((scheme, parsed.netloc, path, "", parsed.query, ""))
 
 
 def output_items(provider_data: Any) -> list[dict[str, Any]]:

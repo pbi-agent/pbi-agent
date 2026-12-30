@@ -18,7 +18,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 
 ## Open Follow-Ups
 - Follow-ups: post-delivery interrupt removes the accepted live user item; accepted steers should stay. (`web.md`)
-- ChatGPT continuation: live-unverified recovered-ID reuse, delayed/encrypted-reasoning recovery, proactive replay. (`providers.md`)
+- ChatGPT: HTTPS/SSE only, full active-turn replay without response IDs. (`providers.md`) [verified 2026-12-30]
 - `computer` tool: Linux driver not started; design, pitfalls and steps in `computer-linux.md`. macOS: elements scrolled out of an inner list of a WebKit page still count as visible. Direct Anthropic API untested (saved key rejected). (`computer.md`) [verified 2026-12-24]
 - Packaging: transitive security minima are lock-only, not in published runtime metadata. (`tooling.md`)
 - Unverified on real hosts: Windows self-update path; Linux GUI browser launch; NeMo-Speech.cpp STT on Windows x64/arm64 and Linux. (`tooling.md`)
@@ -71,3 +71,7 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Terminal Run: use xterm paste for multiline snippets after mode negotiation, then Enter. Focused tests and live Chrome → macOS zsh SHA-256 checks passed for 1,558 and 16,384 bytes plus a follow-up command.
 
 - Chat: adaptive answer pacing drains Mermaid backlogs across commit. Chrome fixture confirmed progressive catch-up after reveal; 1,747 web tests, lint, types, build and changed-file gate passed.
+
+- ChatGPT: removed provider WebSocket transport; HTTPS/SSE replays active turns without response IDs. Local TLS tool follow-up, 297 provider/history tests, Ruff and basedpyright passed; live account not tested.
+- ChatGPT HTTPS: 300s opening and per-SSE-event deadlines; independent HTTP/stream counters share max_retries (default 3), jittered backoff and Retry-After. Local TLS, 1,153 tests (2 skipped), Ruff, basedpyright and changed-file gate passed; no live account test.
+- ChatGPT recovery: fixed read-error retries, SSE failure classification, stalled HTTP error cleanup and interruptible retry waits. Advisor re-review agreed; 1,173 targeted tests passed (2 skipped), including loopback stalls; Ruff, basedpyright and changed-file gate passed.

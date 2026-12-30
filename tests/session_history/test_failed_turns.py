@@ -16,7 +16,6 @@ from pbi_agent.models.messages import (
     UserTurnInput,
 )
 from pbi_agent.observability import RunTracer
-from pbi_agent.providers.chatgpt_codex_transport import ChatGPTCodexWebSocketError
 from pbi_agent.providers.github_copilot_provider import GitHubCopilotProvider
 from pbi_agent.providers.google_provider import GoogleProvider
 from pbi_agent.providers.openai_provider import OpenAIProvider
@@ -134,20 +133,7 @@ def test_failed_stateless_responses_followup_restores_one_exchange(
             )
         return io.BytesIO(json.dumps(payload).encode())
 
-    def send_websocket_request(self, *, request_body, **kwargs):
-        del self, kwargs
-        payload = response_payload(request_body)
-        if len(requests) == 2:
-            raise ChatGPTCodexWebSocketError(
-                "Invalid follow-up", status=400, payload=error_payload
-            )
-        return [{"type": "response.completed", "response": payload}]
-
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(
-        "pbi_agent.providers.chatgpt_codex_backend._EnabledChatGPTCodexBackend.send_websocket_request",
-        send_websocket_request,
-    )
     with SessionStore(db_path=tmp_path / "sessions.db") as store:
         session_id = store.create_session(
             str(tmp_path), source_provider, settings.model
