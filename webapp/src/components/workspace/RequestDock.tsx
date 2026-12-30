@@ -166,7 +166,8 @@ function RequestForm({ form, disabled }: { form: RequestWork["form"]; disabled: 
   );
 }
 
-function MergeChoice({ request, merging }: { request: GitRequest; merging: RequestWork["merging"] }) {
+function MergeChoice({ request, merging, running }: { request: GitRequest; merging: RequestWork["merging"]; running: boolean }) {
+  const id = useId();
   const { t: msg } = useTranslation("ui");
   return (
     <div className="flex flex-wrap items-center gap-2 px-2 pb-1.5 text-xs" role="group" aria-label={msg("workspace.howToMerge")}>
@@ -176,6 +177,10 @@ function MergeChoice({ request, merging }: { request: GitRequest; merging: Reque
           {request.methods.map((method) => <SegmentedItem key={method} value={method}>{METHODS[method]}</SegmentedItem>)}
         </Segmented>
       ) : <span className="text-muted-foreground">{msg("shared.as")} {METHODS[merging.method]}</span>}
+      <label htmlFor={id} className="flex w-full cursor-pointer items-center gap-2">
+        <Checkbox id={id} disabled={running} checked={merging.deleteBranch} onCheckedChange={(checked) => merging.setDeleteBranch(checked === true)} />
+        {msg("workspace.deleteBranchAfterMerge")}
+      </label>
     </div>
   );
 }
@@ -194,7 +199,7 @@ export function RequestDock({ work, running, fix }: {
       <Reveal open={form.open} from="end">
         <RequestForm form={form} disabled={running} />
       </Reveal>
-      <Reveal open={merging.asking} from="end">{request ? <MergeChoice request={request} merging={merging} /> : null}</Reveal>
+      <Reveal open={merging.asking} from="end">{request ? <MergeChoice request={request} merging={merging} running={running} /> : null}</Reveal>
     </>
   );
 }

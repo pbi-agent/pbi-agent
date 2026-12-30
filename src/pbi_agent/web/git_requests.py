@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pbi_agent.web.git_branches import (
+    branch_folder,
     default_remote,
     distance,
     main_branch,
@@ -23,7 +24,7 @@ from pbi_agent.web.git_branches import (
 )
 from pbi_agent.web.git_command import run_git
 from pbi_agent.web.git_pages import server_pages
-from pbi_agent.web.git_repository import GitActionError, Repository
+from pbi_agent.web.git_repository import GitActionError, Repository, repository_action
 from pbi_agent.web.git_sync import push
 
 CheckState = Literal["passed", "failed", "running", "skipped"]
@@ -162,16 +163,67 @@ def open_request(root: Path, title: str, body: str, *, draft: bool = False) -> s
     return done.stdout.strip().splitlines()[-1]
 
 
-def merge_request(root: Path, number: int, method: MergeMethod, head: str) -> None:
-    """Merge a request, unless it has other commits than the user saw."""
+def _check_cleanup(repository: Repository, number: int, head: str) -> None:
+    """Only let gh switch away from a clean, matching local PR branch."""
     done = _gh(
-        root,
-        *("pr", "merge", str(number), f"--{method}", "--match-head-commit", head),
+        repository.top,
+        "pr",
+        "view",
+        str(number),
+        "--json",
+        "state,headRefName,headRefOid,baseRefName,isCrossRepository",
     )
     if done.returncode != 0:
         raise GitActionError(
-            "The pull request could not be merged.", output=_text(done)
+            "Could not verify the pull request branch.", output=_text(done)
         )
+    data = json.loads(done.stdout)
+    branch = repository.branch()
+    if (
+        not branch
+        or branch == main_branch(repository)
+        or data["state"] != "OPEN"
+        or data["isCrossRepository"]
+        or data["headRefName"] != branch
+        or data["headRefOid"] != head
+        or repository.head() != head
+    ):
+        raise GitActionError(
+            "Cannot delete this branch. Check the pull request and local branch, or uncheck branch deletion."
+        )
+    if branch_folder(repository, data["baseRefName"]):
+        raise GitActionError(
+            "The base branch is open in another worktree. Uncheck branch deletion to merge."
+        )
+    if repository.git("status", "--porcelain", "--untracked-files=normal"):
+        raise GitActionError(
+            "Commit or stash your changes, or uncheck branch deletion to merge."
+        )
+
+
+def merge_request(
+    root: Path,
+    number: int,
+    method: MergeMethod,
+    head: str,
+    *,
+    delete_branch: bool = False,
+) -> None:
+    """Let gh handle both branches after a successful head-matched merge."""
+    args = ["pr", "merge", str(number), f"--{method}", "--match-head-commit", head]
+    if delete_branch:
+        with repository_action(root) as repository:
+            _check_cleanup(repository, number, head)
+            done = _gh(root, *args, "--delete-branch")
+    else:
+        done = _gh(root, *args)
+    if done.returncode != 0:
+        message = (
+            "Merge or branch cleanup failed. Check the pull request before retrying."
+            if delete_branch
+            else "The pull request could not be merged."
+        )
+        raise GitActionError(message, output=_text(done))
 
 
 def finish_draft(root: Path, number: int) -> None:

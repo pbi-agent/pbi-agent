@@ -149,7 +149,7 @@ function RequestItems({ request, actions, onOpenTerminal }: Pick<DockProps, "req
   if (request.canOpen) {
     return (
       <DropdownMenuItem disabled={actions.running} onSelect={() => request.form.setOpen(true)}>
-        <GitPullRequestIcon aria-hidden="true" />{msg("workspace.openAPullRequest")}
+        <GitPullRequestIcon aria-hidden="true" />{msg("workspace.createPR")}
       </DropdownMenuItem>
     );
   }
@@ -293,22 +293,27 @@ function resultLabel(result: ResultPage) {
   return result.count === 1 ? msg("workspace.viewCommit") : msg("workspace.view", { value0: countLabel(result.count, "commit") });
 }
 
-/**
- * Where to see what just happened. A server that offers to open a pull request
- * comes first, unless that can be done right here.
- */
-function PageLink({ actions: { page }, request }: Pick<DockProps, "actions" | "request">) {
-  const { t: msg } = useTranslation("ui");
+type PageProps = Pick<DockProps, "actions" | "request">;
+
+/** Prefer the live PR over a push result or an offer to create one elsewhere. */
+function pageTarget({ actions: { page }, request }: PageProps) {
+  if (request.request) return { link: request.request.link, label: msg("workspace.viewPullRequest"), persistent: true };
   if (!page) return null;
-  const offer = request.canOpen || request.request ? null : page.offer;
-  const target = offer ? { link: offer, label: msg("workspace.goOnAt", { value0: new URL(offer).hostname }) }
-    : page.result && { link: page.result.link, label: resultLabel(page.result) };
+  if (page.offer && !request.canOpen) {
+    return { link: page.offer, label: msg("workspace.goOnAt", { value0: new URL(page.offer).hostname }), persistent: false };
+  }
+  const { result } = page;
+  return result && { link: result.link, label: resultLabel(result), persistent: result.kind === "request" };
+}
+
+function PageLink(props: PageProps) {
+  const target = pageTarget(props);
   if (!target) return null;
   return (
     <Button asChild size="sm" variant="ghost">
       <a href={target.link} target="_blank" rel="noreferrer" aria-label={target.label} title={target.label}>
         <ExternalLinkIcon aria-hidden="true" />
-        <span className="hidden @md/panel:inline">{target.label}</span>
+        <span className={target.persistent ? undefined : "hidden @md/panel:inline"}>{target.label}</span>
       </a>
     </Button>
   );

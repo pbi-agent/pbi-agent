@@ -165,6 +165,44 @@ def test_a_request_from_opening_to_merging(
     assert client.get("/api/git/request").json()["request"] is None
 
 
+def test_merge_with_branch_cleanup(client: TestClient, repo: Path, gh: Gh) -> None:
+    head = git(repo, "rev-parse", "HEAD").strip()
+    gh.request(headRefName="feat", headRefOid=head, isCrossRepository=False)
+    gh.answer("pr merge")
+    merge = {"number": 7, "method": "merge", "head": head, "delete_branch": True}
+    response = client.post("/api/git/request/merge", json=merge)
+    assert response.json()["error"] is None
+    assert gh.calls("pr merge") == [
+        (["7", "--merge", "--match-head-commit", head, "--delete-branch"], "")
+    ]
+
+
+@pytest.mark.parametrize(
+    "problem",
+    ["local_commit", "dirty", "fork", "other_branch", "already_merged", "worktree"],
+)
+def test_unsafe_cleanup_stops_before_merge(
+    client: TestClient, repo: Path, gh: Gh, problem: str
+) -> None:
+    head = git(repo, "rev-parse", "HEAD").strip()
+    gh.request(
+        headRefName="other" if problem == "other_branch" else "feat",
+        headRefOid=head,
+        isCrossRepository=problem == "fork",
+        state="MERGED" if problem == "already_merged" else "OPEN",
+    )
+    if problem == "local_commit":
+        commit(repo, "Not pushed", c_txt="c\n")
+    if problem == "dirty":
+        (repo / "unsaved").write_text("not committed")
+    if problem == "worktree":
+        git(repo, "worktree", "add", "../second", "main")
+    merge = {"number": 7, "method": "squash", "head": head, "delete_branch": True}
+    response = client.post("/api/git/request/merge", json=merge)
+    assert response.json()["error"] is not None
+    assert not gh.calls("pr merge")
+
+
 _RUN = {"name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"}
 
 

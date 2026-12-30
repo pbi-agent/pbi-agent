@@ -74,14 +74,19 @@ def build_spec(
         description="Delegate a self-contained task to an isolated child agent.",
         prompt_usage=(
             "Use `sub_agent` only when explicitly requested by the user, "
-            "a workflow, a skill, or instructions."
+            "a workflow, a skill, or instructions. Brief it at high level: goal, "
+            "important context, references (paths, links). Let it choose the steps."
         ),
         parameters_schema={
             "type": "object",
             "properties": {
                 "task": {
                     "type": "string",
-                    "description": "Task, context and expected result.",
+                    "description": (
+                        "Brief: goal and expected result, important context and "
+                        "constraints, references. No step-by-step instructions "
+                        "or file dumps."
+                    ),
                 },
                 "agent": {
                     "type": "string",
