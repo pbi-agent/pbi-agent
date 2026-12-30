@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const { highlightCodeMock } = vi.hoisted(() => ({
@@ -646,6 +646,51 @@ it("renders multiple saved visual blocks and isolates invalid or interrupted sou
   rerender(<TimelineEntry item={{ ...visualMessage(content), role: "notice" }} />);
   expect(screen.queryByText("Passed")).toBeNull();
   expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
+it("reveals the same burst faster when generation is quicker", async () => {
+  vi.useFakeTimers();
+  try {
+    async function progress(interval: number) {
+      const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+      const { container, rerender, unmount } = renderTimelineEntry(preview("Start"), { streaming: true });
+      vi.advanceTimersByTime(interval);
+      rerender(<TimelineEntry item={preview("Start" + " more".repeat(20))} streaming />);
+      await act(() => vi.advanceTimersByTime(96));
+      const length = container.querySelector("p")!.textContent.length;
+      unmount();
+      return length;
+    }
+    expect(await progress(64)).toBeGreaterThan(await progress(1000));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("paces bursts through commit and replaces stale queued prose on revision", async () => {
+  vi.useFakeTimers();
+  try {
+    const preview = (content: string) => ({ ...visualMessage(content), transient: true });
+    const { container, rerender } = renderTimelineEntry(preview("Start"), { streaming: true });
+    const text = () => container.querySelector("p")?.textContent ?? "";
+    const burst = "Start" + " 👋🏽 more words".repeat(12);
+    rerender(<TimelineEntry item={preview(burst)} streaming />);
+    await act(() => vi.advanceTimersByTime(96));
+    expect(text().length).toBeGreaterThan(5);
+    expect(text().length).toBeLessThan(burst.length);
+    expect(burst.startsWith(text())).toBe(true);
+    const partial = text();
+    rerender(<TimelineEntry item={visualMessage(burst)} />);
+    expect(text()).toBe(partial);
+    await act(() => vi.advanceTimersByTime(2000));
+    expect(text()).toBe(burst);
+    rerender(<TimelineEntry item={preview(burst + burst)} streaming />);
+    rerender(<TimelineEntry item={preview("Replacement")} streaming />);
+    await act(() => vi.advanceTimersByTime(2000));
+    expect(text()).toBe("Replacement");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("stages only appended prose, keeps earlier reveals mounted and settles on commit", () => {

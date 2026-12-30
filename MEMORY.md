@@ -69,3 +69,5 @@ Entry shape: rule/fact — why/evidence — `[verified YYYY-MM-DD]` or `[unverif
 - Merge confirmation: opt-in gh --delete-branch with local branch, head, clean tree and worktree guards. 89 Git integration tests (stand-in gh), 1,741 web tests, Ruff, types, lint, build and quality gate passed.
 
 - Terminal Run: use xterm paste for multiline snippets after mode negotiation, then Enter. Focused tests and live Chrome → macOS zsh SHA-256 checks passed for 1,558 and 16,384 bytes plus a follow-up command.
+
+- Chat: adaptive answer pacing drains Mermaid backlogs across commit. Chrome fixture confirmed progressive catch-up after reveal; 1,747 web tests, lint, types, build and changed-file gate passed.

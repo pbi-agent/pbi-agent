@@ -1,5 +1,5 @@
 import { activity, render, setupSessionTimeline, stepTriggers, toggleSteps } from "./SessionTimeline.setup";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SessionTimeline } from "./SessionTimeline";
 import type { TimelineItem } from "../../types";
@@ -59,11 +59,17 @@ describe("SessionTimeline", () => {
       expect(count).toBeGreaterThan(0);
       rerender(view(2, "\n\nMore text"));
       expect(screen.queryByText("More text")).toBeNull();
-      rerender(view(3, "\n\nFinal text", true));
-      expect(screen.queryByText("Final text")).toBeNull();
+      const final = "Final text with buffered words that should appear gradually after animation.";
+      rerender(view(3, "\n\n" + final, true));
+      expect(screen.queryByText(/Final/)).toBeNull();
       expect(screen.getByText("Start").closest("svg")).toBe(svg);
       await act(async () => { complete(); await finished; });
-      expect(screen.getByText("Final text")).toBeVisible();
+      const tail = () => [...document.querySelectorAll("p")].find(p => p.textContent?.startsWith("Final"));
+      expect(tail()).toBeUndefined();
+      await waitFor(() => expect(tail()).toBeVisible());
+      expect(tail()?.textContent).not.toBe(final);
+      await waitFor(() => expect(tail()?.textContent).toBe(final));
+      expect(screen.getByText("Start").closest("svg")).toBe(svg);
       expect(animate).toHaveBeenCalledTimes(count);
       expect(cancel).not.toHaveBeenCalled();
     } finally {
