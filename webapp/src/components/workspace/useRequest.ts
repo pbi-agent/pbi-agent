@@ -85,11 +85,11 @@ function requestActions({ folder, history, actions }: RequestSource, form: Retur
         say(draft ? msg("workspace.openedADraft") : msg("workspace.openedThePullRequest"), requestPage(link));
       }, msg("workspace.openingThePullRequest"));
     },
-    merge: (method: MergeMethod, done: () => void) => {
+    merge: ({ method, deleteBranch, setAsking }: ReturnType<typeof useMerging>) => {
       if (!request) return;
       const { number, head, link } = request;
-      return act(() => mergeRequest(folder, { number, method, head }), () => {
-        done();
+      return act(() => mergeRequest(folder, { number, method, head, delete_branch: deleteBranch }), () => {
+        setAsking(false);
         say(msg("workspace.mergedInto", { value0: request.base }), requestPage(link));
       }, msg("workspace.merging"));
     },
@@ -112,12 +112,16 @@ function requestActions({ folder, history, actions }: RequestSource, form: Retur
 
 /** Merging asks first, and remembers how. */
 function useMerging(request: GitRequest | null) {
-  const [asking, setAsking] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ key: string; deleteBranch: boolean } | null>(null);
+  const key = request && `${request.link}:${request.head}:${request.base}`;
+  const active = confirmation?.key === key ? confirmation : null;
   const [chosen, setChosen] = useState<MergeMethod | null>(null);
   const methods = request?.methods ?? [];
   return {
-    asking: asking && request?.state === "open" && request.blocker === null,
-    setAsking,
+    asking: active !== null && request?.state === "open" && request.blocker === null,
+    setAsking: (open: boolean) => setConfirmation(open && key ? { key, deleteBranch: false } : null),
+    deleteBranch: active?.deleteBranch ?? false,
+    setDeleteBranch: (deleteBranch: boolean) => setConfirmation(active && { ...active, deleteBranch }),
     method: methods.find((name) => name === chosen) ?? methods[0] ?? "merge",
     setMethod: setChosen,
   };

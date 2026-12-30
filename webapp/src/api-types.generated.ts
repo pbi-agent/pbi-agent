@@ -159,7 +159,7 @@ export type GitGetCommitsRequest = { source?: "server" | "main" };
 
 export type GitHistoryResponse = { is_repository: boolean; has_server: boolean; commits: GitCommitModel[]; pending: string | null; undo: GitUndoModel | null; can_take_back: boolean; writes_messages: boolean; worktrees?: boolean; sync: GitSyncModel; commands?: GitCommandModel[] };
 
-export type GitMergeRequestRequest = { number: number; method: "merge" | "squash" | "rebase"; head: string };
+export type GitMergeRequestRequest = { number: number; method: "merge" | "squash" | "rebase"; delete_branch?: boolean; head: string };
 
 export type GitMessageRequest = { paths: string[]; session_id?: string | null; feedback?: string };
 

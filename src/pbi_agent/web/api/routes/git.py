@@ -372,7 +372,13 @@ def git_merge_request(
     request: GitMergeRequestRequest, folder: WorkspaceFolderDep
 ) -> GitActionResponse:
     return _act(
-        lambda: merge_request(folder.root, request.number, request.method, request.head)
+        lambda: merge_request(
+            folder.root,
+            request.number,
+            request.method,
+            request.head,
+            delete_branch=request.delete_branch,
+        )
     )
 
 

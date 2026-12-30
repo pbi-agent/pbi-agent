@@ -90,7 +90,7 @@ function requestStep(source: StepSource, request: GitRequest): NextStep | null {
     const task = REQUEST_TASKS[blocker];
     return task ? { label: task.label, disabled: paused, run: () => onAskAgent(task.text(request)) } : null;
   }
-  if (work.merging.asking) return { label: msg("workspace.mergeNow"), run: () => void work.merge(work.merging.method, () => work.merging.setAsking(false)) };
+  if (work.merging.asking) return { label: msg("workspace.mergeNow"), run: () => void work.merge(work.merging) };
   return ownStep(source, "merge") ?? { label: msg("workspace.merge"), run: () => work.merging.setAsking(true) };
 }
 

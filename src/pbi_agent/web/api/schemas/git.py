@@ -231,6 +231,7 @@ class GitRequestTextRequest(BaseModel):
 class GitMergeRequestRequest(BaseModel):
     number: int = Field(ge=1)
     method: MergeMethod
+    delete_branch: bool = Field(default=False, strict=True)
     # The latest commit that the user saw.
     head: str = Field(pattern=r"^[0-9a-f]{7,64}$")
 

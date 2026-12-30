@@ -221,6 +221,23 @@ describe("Pull requests", () => {
     await waitFor(() => expect(title).not.toBeInTheDocument());
   });
 
+  it("only deletes both branches when selected for this merge confirmation", async () => {
+    const user = userEvent.setup();
+    show({ request: requestOf() });
+    const cleanup = () => screen.getByRole("checkbox", { name: "Delete the local and remote branches after merge" });
+    await user.click(await step("Merge"));
+    expect(cleanup()).not.toBeChecked();
+    await user.click(cleanup());
+    expect(cleanup()).toBeChecked();
+    await user.click(await step("Cancel"));
+    expect(mergeRequest).not.toHaveBeenCalled();
+    await user.click(await step("Merge"));
+    expect(cleanup()).not.toBeChecked();
+    await user.click(cleanup());
+    await user.click(await step("Merge now"));
+    expect(mergeRequest).toHaveBeenCalledExactlyOnceWith(FOLDER, { number: 7, method: "squash", head: "abc1234", delete_branch: true });
+  });
+
   it("asks how before it merges, then leads to the main branch", async () => {
     const { unmount } = show({
       request: requestOf({ approved: true, checks: [{ name: "test", state: "passed", link: null }] }),
@@ -233,7 +250,7 @@ describe("Pull requests", () => {
     expect(screen.getByRole("radio", { name: "One commit" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Merge commit" }));
     await user.click(screen.getByRole("button", { name: "Merge now" }));
-    expect(mergeRequest).toHaveBeenCalledExactlyOnceWith(FOLDER, { number: 7, method: "merge", head: "abc1234" });
+    expect(mergeRequest).toHaveBeenCalledExactlyOnceWith(FOLDER, { number: 7, method: "merge", head: "abc1234", delete_branch: false });
     unmount();
 
     show({ request: requestOf({ state: "merged" }) });

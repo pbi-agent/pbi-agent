@@ -1564,6 +1564,7 @@
     "whatChangesAndWhy": "What changes, and why?",
     "writingTheDescription": "Writing the description",
     "noDescriptionCouldBeWritten": "No description could be written",
+    "deleteBranchAfterMerge": "Delete the local and remote branches after merge",
     "howToMerge": "How to merge",
     "into": "into",
     "forEveryone": "for everyone",

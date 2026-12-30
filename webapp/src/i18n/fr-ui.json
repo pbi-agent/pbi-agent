@@ -1564,6 +1564,7 @@
     "whatChangesAndWhy": "Quels changements et pourquoi ?",
     "writingTheDescription": "Rédaction de la description",
     "noDescriptionCouldBeWritten": "Impossible de rédiger une description",
+    "deleteBranchAfterMerge": "Supprimer les branches locale et distante après la fusion",
     "howToMerge": "Méthode de fusion",
     "into": "dans",
     "forEveryone": "pour tout le monde",
