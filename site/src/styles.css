@@ -114,15 +114,6 @@ a {
   text-underline-offset: 0.24em;
 }
 
-/* Only on hover: a transition that is always on makes Safari fade links in from blue. */
-a:hover,
-button:hover {
-  text-decoration-color: currentColor;
-  transition:
-    color 0.25s,
-    text-decoration-color 0.25s;
-}
-
 :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 4px;
@@ -178,8 +169,10 @@ canvas {
 
 .bar__home {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.6em;
+  white-space: nowrap;
   font-size: 1.15em;
   letter-spacing: 0.01em;
 }
@@ -200,8 +193,16 @@ canvas {
   color: var(--steel);
 }
 
-.bar nav a:hover {
-  color: var(--champagne);
+/* Narrow phones: logo and links share one row down to 320px. */
+@media (max-width: 26rem) {
+  .bar {
+    gap: 0.75rem;
+    font-size: clamp(0.9375rem, 4.6vw, 1.125rem);
+  }
+
+  .bar nav {
+    gap: 1rem;
+  }
 }
 
 /* The lid */
@@ -284,11 +285,6 @@ h1 {
   background: var(--champagne);
   text-decoration: none;
   white-space: nowrap;
-}
-
-.button:hover {
-  background: #f6eedd;
-  transition: background 0.25s;
 }
 
 /* Inside: the words */
@@ -652,6 +648,8 @@ h1 {
 
 .yours__start {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   align-content: center;
   gap: 1.5rem;
   max-width: 38rem;
@@ -693,10 +691,6 @@ h1 {
   cursor: pointer;
 }
 
-.command button:hover {
-  color: var(--champagne);
-}
-
 @media (min-width: 62rem) {
   .yours {
     grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
@@ -730,10 +724,6 @@ h1 {
   text-decoration: none;
 }
 
-.foot a:hover {
-  color: var(--champagne);
-}
-
 @media (max-width: 48rem) {
   .foot {
     flex-direction: column;
@@ -743,6 +733,53 @@ h1 {
   .foot nav {
     justify-content: center;
     margin-right: 0;
+  }
+}
+
+@media (max-width: 26rem) {
+  .command {
+    gap: 0.75rem;
+    padding-inline: 0.875rem;
+  }
+
+  .command code {
+    font-size: clamp(0.7rem, 3.7vw, 0.95rem);
+  }
+
+  .foot nav {
+    gap: 0.5rem 1rem;
+    font-size: clamp(0.875rem, 4.5vw, 1.125rem);
+  }
+}
+
+/* Hover
+   Only with a real pointer: on touch screens the colours would stay after a tap.
+   The transition belongs here too. Always on, it makes Safari fade links in from blue. */
+
+@media (hover: hover) {
+  a:hover,
+  button:hover {
+    text-decoration-color: currentColor;
+    transition:
+      color 0.25s,
+      text-decoration-color 0.25s;
+  }
+
+  .bar nav a:hover {
+    color: var(--champagne);
+  }
+
+  .button:hover {
+    background: #f6eedd;
+    transition: background 0.25s;
+  }
+
+  .command button:hover {
+    color: var(--champagne);
+  }
+
+  .foot a:hover {
+    color: var(--champagne);
   }
 }
 
