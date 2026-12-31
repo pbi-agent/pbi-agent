@@ -185,24 +185,28 @@ canvas {
 
 .bar nav {
   display: flex;
-  gap: clamp(1.1rem, 2.5vw, 2.5rem);
+  align-items: center;
+  gap: clamp(0.75rem, 1.5vw, 1.5rem);
+}
+
+/* The icon is 22px, but a finger gets 44px. */
+.bar__icon {
+  padding: 11px;
+  margin-right: -11px;
+}
+
+.bar__icon svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
 }
 
 .bar nav a {
-  padding-block: 0.4rem;
   color: var(--steel);
 }
 
-/* Narrow phones: logo and links share one row down to 320px. */
-@media (max-width: 26rem) {
-  .bar {
-    gap: 0.75rem;
-    font-size: clamp(0.9375rem, 4.6vw, 1.125rem);
-  }
-
-  .bar nav {
-    gap: 1rem;
-  }
+.bar nav a:not(.bar__icon) {
+  padding: 0.4rem;
 }
 
 /* The lid */
