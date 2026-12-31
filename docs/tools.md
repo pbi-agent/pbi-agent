@@ -19,6 +19,37 @@ An explicit list replaces the defaults. An empty list disables all configurable 
 
 The agent can use `read` to check the list or `update` to change a step’s status by its 1-based position. Only one step can be in progress. If the agent blocks the active step, it uses `update` to set another step to `progress` before calling `next` again. The live list survives a browser refresh. Resuming a saved session starts with an empty list. Like other tools, Todo passes arguments and results to hooks and records them in tool history and traces. Use **Settings → Preferences → Track multi-step work** to set the default for new sessions. Existing sessions and their forks keep the original setting.
 
+```bash
+pbi-agent run --allowed-tools shell,read_media,sub_agent -p "Explain this repository."
+pbi-agent run --allowed-tools web_search,read_web_url -p "Research the latest Python release."
+```
+
+Old groups (`read`, `write`, `web`, `sub-agent`, `ask-user`) are not aliases. Update saved lists in `~/.pbi-agent/config.json` and project frontmatter before running. Invalid saved tool names block config loading instead of falling back to shell access. `read_media` only reads images; there is no read-only text tool.
+
+Precedence is replacement-based: command frontmatter, sub-agent frontmatter, or
+`pbi-agent run` CLI flags replace the selected profile's tool allow-list for
+that turn/run. When absent, the selected profile settings apply.
+
+Command and sub-agent frontmatter can also scope composition lists. A command
+with `sub_agents: confidence-checker` exposes only that project agent through
+the `sub_agent` tool for the command turn and requires `agent`; the
+built-in `default` child agent is not exposed in that scoped mode. A sub-agent
+with `sub_agents: fixer` can delegate only to that nested project agent, subject
+to the same tool visibility rules and the nested depth cap.
+
+| Tool | Destructive | Purpose |
+| --- | --- | --- |
+| `shell` | yes | Run a shell command in the workspace and return stdout, stderr, and exit code. |
+| `read_media` | no | Attach a local image to the model context. |
+| `interact` | no | Ask for input or show a report in interactive web chat. |
+| `sub_agent` | no | Delegate a self-contained task to an isolated child agent. |
+| `read_web_url` | no | Fetch a public web page through Firecrawl scrape, falling back to markdown.new, and return Markdown. |
+| `web_search` | no | Search the public web through Firecrawl and return source results. |
+| `browser_use` | yes | Control your running Chrome, including signed-in sites, and record the work. |
+| `computer` | yes | See and control desktop apps on macOS and Windows. |
+
+## Interactive mode
+
 **Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `interact` for questions, structured input and inline reports even with an empty tool list. Turn it off for the next turn in **Settings → Preferences → Interactive mode**, or press Shift+Tab. Your browser remembers your choice. Do not list this tool in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
 
 For example, try “Use a form to ask me for the project name, which features to include, and whether to add tests.” A form can contain up to 12 fields: single or multiple choices, switches, numbers, short text, and multiline text. **Continue** sends your answers to the assistant. **Cancel** reports cancellation without sending draft answers; it does not stop the whole turn. Refreshing restores the pending form, not unsent edits. Never enter secrets.
@@ -39,6 +70,18 @@ For **comparison cards**, use `"kind": "cards"` with 2–6 rows of `[unique ID, 
   }]
 }
 ```
+
+### Figures and charts
+
+In an answer, the agent draws read-only visuals from a fenced `visual` block. It holds one field, or `fields` with optional `columns`. It needs no title, mode or IDs:
+
+````markdown
+```visual
+{"kind": "line", "label": "Revenue (€)", "options": ["2026", "2025"], "rows": [["Nov", 9762, 7595], ["Dec", 13355, 10984]]}
+```
+````
+
+The kinds `note`, `metric`, `kpi`, `progress`, `table`, `cards`, `changes`, `preview`, `steps`, `bar`, `line` and `donut` work here and in reports made with `interact`. Fenced `mermaid` blocks render as diagrams.
 
 Use `"kind": "kpi"` for a headline value. Put a number or formatted string in `value`. Optional `trend` is the signed percentage change: `-2.5` shows a 2.5% decrease, `0` shows no change, and omitting it hides the trend. Trend badges are neutral unless you set `good_trend` to `up` or `down`, which colors the change green or red. Name the comparison period in the label. The browser does not infer a trend from chart data.
 
@@ -73,6 +116,8 @@ To explain **choices**, add `descriptions` to a `single` or `multi` field, with 
 
 Workspace **file paths** in tables and notes open the in-app preview, for example `src/app.py` or `src/app.py:42`. A path needs a folder and a file extension. For a file at the workspace root, use `[README.md](README.md)`.
 
+### Layouts
+
 **Layouts** work in both modes. Set `columns` to 1, 2 or 3 for a responsive grid. Fields stack on narrow screens. To organize fields, give every field a `group` name. Groups appear in first-seen order, with up to six per interaction. Use `layout` to choose `sections` (default), `tabs` (at least two groups), or `accordion` (collapsible groups). You can combine grouping with columns. Switching groups preserves form answers, and submitting reveals missing required fields.
 
 ```json
@@ -102,35 +147,6 @@ Both modes share a 12-component, 32 KiB limit. Use unique field IDs. The agent c
   ]
 }
 ```
-
-```bash
-pbi-agent run --allowed-tools shell,read_media,sub_agent -p "Explain this repository."
-pbi-agent run --allowed-tools web_search,read_web_url -p "Research the latest Python release."
-```
-
-Old groups (`read`, `write`, `web`, `sub-agent`, `ask-user`) are not aliases. Update saved lists in `~/.pbi-agent/config.json` and project frontmatter before running. Invalid saved tool names block config loading instead of falling back to shell access. `read_media` only reads images; there is no read-only text tool.
-
-Precedence is replacement-based: command frontmatter, sub-agent frontmatter, or
-`pbi-agent run` CLI flags replace the selected profile's tool allow-list for
-that turn/run. When absent, the selected profile settings apply.
-
-Command and sub-agent frontmatter can also scope composition lists. A command
-with `sub_agents: confidence-checker` exposes only that project agent through
-the `sub_agent` tool for the command turn and requires `agent`; the
-built-in `default` child agent is not exposed in that scoped mode. A sub-agent
-with `sub_agents: fixer` can delegate only to that nested project agent, subject
-to the same tool visibility rules and the nested depth cap.
-
-| Tool | Destructive | Purpose |
-| --- | --- | --- |
-| `shell` | yes | Run a shell command in the workspace and return stdout, stderr, and exit code. |
-| `read_media` | no | Attach a local image to the model context. |
-| `interact` | no | Ask for input or show a report in interactive web chat. |
-| `sub_agent` | no | Delegate a self-contained task to an isolated child agent. |
-| `read_web_url` | no | Fetch a public web page through Firecrawl scrape, falling back to markdown.new, and return Markdown. |
-| `web_search` | no | Search the public web through Firecrawl and return source results. |
-| `browser_use` | yes | Control your running Chrome, including signed-in sites, and record the work. |
-| `computer` | yes | See and control desktop apps on macOS and Windows. |
 
 ## MCP Tools
 
