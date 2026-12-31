@@ -91,7 +91,7 @@ The status line under the prompt box shows, from left to right:
 
 Toggle **Tool history** in chat or Preferences with `Control+Shift+H` on macOS or `Alt+Shift+H` elsewhere.
 
-To let the agent reply with forms, charts and tables, enable **Settings → Preferences → Interactive mode**. Press `Shift+Tab` in chat to toggle it.
+The agent can ask with forms and answer with charts and tables. See [Interactive Mode](/interactive-mode) and [Visuals](/visuals) for pictures of each. To turn this off or on, press `Shift+Tab` in chat or use **Settings → Preferences → Interactive mode**.
 
 The line always stays in one row. When space runs out, it shortens long names and
 turns labels into icons, step by step. On a phone, the views share one button.

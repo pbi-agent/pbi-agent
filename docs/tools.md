@@ -19,90 +19,6 @@ An explicit list replaces the defaults. An empty list disables all configurable 
 
 The agent can use `read` to check the list or `update` to change a step’s status by its 1-based position. Only one step can be in progress. If the agent blocks the active step, it uses `update` to set another step to `progress` before calling `next` again. The live list survives a browser refresh. Resuming a saved session starts with an empty list. Like other tools, Todo passes arguments and results to hooks and records them in tool history and traces. Use **Settings → Preferences → Track multi-step work** to set the default for new sessions. Existing sessions and their forks keep the original setting.
 
-**Interactive mode** is on by default in web chat unless your browser has saved a different choice. When it’s on, the agent can use `interact` for questions, structured input and inline reports even with an empty tool list. Turn it off for the next turn in **Settings → Preferences → Interactive mode**, or press Shift+Tab. Your browser remembers your choice. Do not list this tool in profiles, flags, or frontmatter. One-shot runs and child agents cannot use it.
-
-For example, try “Use a form to ask me for the project name, which features to include, and whether to add tests.” A form can contain up to 12 fields: single or multiple choices, switches, numbers, short text, and multiline text. **Continue** sends your answers to the assistant. **Cancel** reports cancellation without sending draft answers; it does not stop the whole turn. Refreshing restores the pending form, not unsent edits. Never enter secrets.
-
-`interact` has two modes. **Input** waits for answers and may include read-only components for context. A short set of text questions with three suggestions each uses the quick questionnaire, including custom answers. It badges the first suggestion as recommended. **Display** shows a read-only card in the conversation without stopping the agent. Try “Show test results as a filterable table with a pass-rate progress bar.” Filtering stays in the browser.
-
-For row selection, use an **input** table with `"selectable": true`. The first column must contain unique string IDs. For example, `"options": ["File", "Coverage"]` with `"rows": [["api.py", "90%"], ["db.py", "80%"]]` returns `["api.py"]` if you select the first row. Set `default` to an array of IDs to preselect rows. Filtering does not clear hidden selections. Tables are read-only unless explicitly selectable.
-
-For **comparison cards**, use `"kind": "cards"` with 2–6 rows of `[unique ID, title, description]`. Set `recommended` to an ID to show a badge without choosing for the user. Cards are read-only by default. In input mode, set `selectable` to `true` to collect one ID, and optionally set `default` to preselect one.
-
-```json
-{
-  "title": "Choose storage",
-  "fields": [{
-    "id": "database", "kind": "cards", "label": "Database",
-    "selectable": true, "recommended": "local",
-    "rows": [["local", "SQLite", "No server to manage"], ["server", "PostgreSQL", "Supports concurrent writers"]]
-  }]
-}
-```
-
-Use `"kind": "kpi"` for a headline value. Put a number or formatted string in `value`. Optional `trend` is the signed percentage change: `-2.5` shows a 2.5% decrease, `0` shows no change, and omitting it hides the trend. Trend badges are neutral unless you set `good_trend` to `up` or `down`, which colors the change green or red. Name the comparison period in the label. The browser does not infer a trend from chart data.
-
-For **charts**, use `bar` to compare amounts, `line` for ordered trends, or `donut` for shares of a total. Use 2–30 `[unique label, number]` rows in display order. Donuts take 2–6 nonnegative values with a positive total. Put units in the field label, not the values. Charts are read-only, including alongside input fields. Hover or focus a point to inspect it, or switch to the data table locally.
-
-```json
-{
-  "mode": "display",
-  "title": "Build times",
-  "fields": [
-    {"id": "latest", "kind": "kpi", "label": "Latest vs Tuesday", "value": "26 s", "trend": -8.8, "good_trend": "down"},
-    {"id": "build", "kind": "line", "label": "Duration (s)", "rows": [["Mon", 35], ["Tue", 28.5], ["Wed", 26]]}
-  ]
-}
-```
-
-For **steps**, use `"kind": "steps"` with 1–30 `items` of `title`, optional `detail` and optional `status`: `done`, `active`, `pending` or `failed`. Leave out every status to show a numbered workflow.
-
-```json
-{
-  "kind": "steps",
-  "label": "Release",
-  "items": [
-    {"title": "Run tests", "status": "done"},
-    {"title": "Publish", "status": "active", "detail": "Uploading"},
-    {"title": "Announce", "status": "pending"}
-  ]
-}
-```
-
-To explain **choices**, add `descriptions` to a `single` or `multi` field, with one entry per option in the same order. Answers still contain only the option names. On a `single` field, set `recommended` to one of the options to show a badge without choosing for the user.
-
-Workspace **file paths** in tables and notes open the in-app preview, for example `src/app.py` or `src/app.py:42`. A path needs a folder and a file extension. For a file at the workspace root, use `[README.md](README.md)`.
-
-**Layouts** work in both modes. Set `columns` to 1, 2 or 3 for a responsive grid. Fields stack on narrow screens. To organize fields, give every field a `group` name. Groups appear in first-seen order, with up to six per interaction. Use `layout` to choose `sections` (default), `tabs` (at least two groups), or `accordion` (collapsible groups). You can combine grouping with columns. Switching groups preserves form answers, and submitting reveals missing required fields.
-
-```json
-{
-  "title": "Configure project",
-  "layout": "tabs",
-  "columns": 2,
-  "fields": [
-    {"id": "name", "group": "Basics", "kind": "text", "label": "Project name"},
-    {"id": "owner", "group": "Basics", "kind": "text", "label": "Owner"},
-    {"id": "tests", "group": "Checks", "kind": "toggle", "label": "Run tests"}
-  ]
-}
-```
-
-Both modes share a 12-component, 32 KiB limit. Use unique field IDs. The agent can request examples with `{"help":"input"}`, `{"help":"display"}` or `{"help":"layout"}` alone. A successful display returns `{"status":"displayed"}` through the normal tool-result path; it does not wait for a browser acknowledgement or send the report back to the model.
-
-```json
-{
-  "mode": "display",
-  "title": "Test results",
-  "fields": [
-    {"id": "total", "kind": "metric", "label": "Tests", "default": 20},
-    {"id": "rate", "kind": "progress", "label": "Pass rate", "default": 95},
-    {"id": "suites", "kind": "table", "label": "By suite", "options": ["Suite", "Passed"], "rows": [["Web", "9/10"], ["API", "10/10"]]},
-    {"id": "note", "kind": "note", "label": "Next step", "default": "Review the failed web test."}
-  ]
-}
-```
-
 ```bash
 pbi-agent run --allowed-tools shell,read_media,sub_agent -p "Explain this repository."
 pbi-agent run --allowed-tools web_search,read_web_url -p "Research the latest Python release."
@@ -125,12 +41,21 @@ to the same tool visibility rules and the nested depth cap.
 | --- | --- | --- |
 | `shell` | yes | Run a shell command in the workspace and return stdout, stderr, and exit code. |
 | `read_media` | no | Attach a local image to the model context. |
-| `interact` | no | Ask for input or show a report in interactive web chat. |
+| `interact` | no | Ask for input or show a report in web chat, with [Interactive mode](#interactive-mode) on. |
 | `sub_agent` | no | Delegate a self-contained task to an isolated child agent. |
 | `read_web_url` | no | Fetch a public web page through Firecrawl scrape, falling back to markdown.new, and return Markdown. |
 | `web_search` | no | Search the public web through Firecrawl and return source results. |
 | `browser_use` | yes | Control your running Chrome, including signed-in sites, and record the work. |
 | `computer` | yes | See and control desktop apps on macOS and Windows. |
+
+## Interactive mode
+
+`interact` lets the agent ask with a form or show a report in web chat. It is available whenever [Interactive mode](/interactive-mode) is on, even with an empty tool list, so don't list it in profiles, flags or frontmatter. One-shot runs and child agents cannot use it.
+
+- [Interactive Mode](/interactive-mode) shows every kind of question, with a picture and its JSON.
+- [Visuals](/visuals) shows every chart, table and diagram for answers and reports.
+
+The agent can request examples with `help` alone: `input`, `display`, `layout`, `changes` or `preview`. A form waits for the answer. A report returns `{"status":"displayed"}` right away.
 
 ## MCP Tools
 

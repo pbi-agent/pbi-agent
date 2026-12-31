@@ -6,7 +6,7 @@
     <title>pbi-agent: a coding agent of few words</title>
     <meta
       name="description"
-      content="A free, open-source coding agent that runs on your machine with the model you choose. Designed to use up to 60% fewer tokens per session."
+      content="Say what you need and get finished work back, checked and explained. Free, open source and on your own computer."
     />
     <link rel="canonical" href="https://pbi-agent.com/" />
     <meta name="theme-color" content="#0d1721" />
@@ -19,7 +19,7 @@
     <meta property="og:title" content="A coding agent of few words" />
     <meta
       property="og:description"
-      content="Free, open source, and on your own machine. Designed to use up to 60% fewer tokens per session."
+      content="Say what you need and get finished work back, checked and explained. Free, open source and on your own computer."
     />
     <meta property="og:url" content="https://pbi-agent.com/" />
     <meta property="og:image" content="https://pbi-agent.com/og.jpg" />
@@ -32,7 +32,7 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "pbi-agent",
-        "description": "A coding agent that runs on your machine with the model you choose.",
+        "description": "A coding agent that turns a short request into finished work, on your own computer.",
         "url": "https://pbi-agent.com/",
         "softwareVersion": "%VERSION%",
         "applicationCategory": "DeveloperApplication",
@@ -60,13 +60,11 @@
     </svg>
 
     <header class="bar">
-      <a class="bar__home" href="/">
-        <svg aria-hidden="true"><use href="#mark" /></svg>
-        pbi-agent
-      </a>
       <nav aria-label="Main">
-        <a href="https://doc.pbi-agent.com/">Documentation</a>
-        <a href="https://github.com/pbi-agent/pbi-agent">GitHub</a>
+        <a href="https://doc.pbi-agent.com/">Doc</a>
+        <a href="https://github.com/pbi-agent/pbi-agent" class="bar__icon" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" /></svg>
+        </a>
       </nav>
     </header>
 
@@ -80,12 +78,12 @@
             <h1>A coding agent of&nbsp;few&nbsp;words.</h1>
             <div class="lid__start">
               <p>
-                pbi-agent runs on your machine with the model you choose. It is designed to use up to 60% fewer tokens
-                per session.
+                Say what you need and get finished work back, checked and explained. On your own computer, with the AI
+                you already use.
               </p>
-              <div class="command">
-                <code>uv tool install pbi-agent</code>
-                <button type="button" data-copy="uv tool install pbi-agent" hidden>Copy</button>
+              <div class="lid__actions">
+                <a class="button" href="#get">Get pbi-agent</a>
+                <a href="#words">See what it does</a>
               </div>
             </div>
           </div>
@@ -93,46 +91,26 @@
 
         <section class="words" aria-labelledby="words-title">
           <div class="words__intro">
-            <h2 id="words-title">Here are the&nbsp;words.</h2>
+            <h2 id="words-title">A few words are&nbsp;enough.</h2>
             <p>
-              The complete system prompt of a default <code>pbi-agent run</code> in version 0.90.0. All 161 of them. The
-              web chat adds about 170 on how to use the chat.
-            </p>
-            <p>
-              Your project can add its own in <code>AGENTS.md</code>, or replace these with an
-              <code>INSTRUCTIONS.md</code>.
+              Ask the way you would ask a colleague. <span class="name">pbi-agent</span> looks into it, does the work, checks the result and tells
+              you what changed.
             </p>
           </div>
-          <blockquote class="prompt">
-            <p>
-              You are task assistant. Treat every task/question as workspace-related: inspect context, use available
-              tools to reach the outcome.<br />The pbi-agent CLI runs your harness. Use pbi-agent <span>--help</span> to
-              discover capabilities and <span>--doc</span> for detailed guides as needed.
-            </p>
-            <p class="prompt__tag">&lt;tool_usage_rules&gt;</p>
-            <p class="prompt__item">
-              - `todo`: For multi-step work, start with action="replace" and a list of steps before using other tools.
-              If work expands, plan then. Use `next` after each verified step, including the last. Skip single-step
-              requests.
-            </p>
-            <p class="prompt__item">
-              - Use `shell` for files, search, edits, git and tests. Filter large data locally or read slices of
-              recovery logs. Background results arrive automatically; do not sleep-poll.
-            </p>
-            <p class="prompt__item">
-              - Use `sub_agent` only when explicitly requested by the user, a workflow, a skill, or instructions. Brief
-              it at high level: goal, important context, references (paths, links). Let it choose the steps.
-            </p>
-            <p class="prompt__item">
-              - Run `pbi-task` alone via `shell` for task management and interactive usage.
-            </p>
-            <p class="prompt__tag">&lt;/tool_usage_rules&gt;</p>
-            <p class="prompt__tag">&lt;system_info&gt;</p>
-            <p>
-              Date: 31-Dec-2026<br />OS: macOS<br />Shell: sh<br />On PATH: rg, git, python3, python, jq, uv, bun
-            </p>
-            <p class="prompt__tag">&lt;/system_info&gt;</p>
-          </blockquote>
+          <dl class="talk">
+            <div>
+              <dt>“Some order totals are a cent off.”</dt>
+              <dd>Fixed. They were rounded twice, and a new test keeps it that&nbsp;way.</dd>
+            </div>
+            <div>
+              <dt>“How did the shop do in December?”</dt>
+              <dd>Best month so far, with 22% more revenue than last December. Here is the&nbsp;chart.</dd>
+            </div>
+            <div>
+              <dt>“Check for updates every weekday morning.”</dt>
+              <dd>Set for nine o’clock. You will find each report in your&nbsp;list.</dd>
+            </div>
+          </dl>
         </section>
       </div>
 
@@ -140,198 +118,249 @@
         <div class="less__scale">
           <div class="less__lines" aria-hidden="true"></div>
           <div class="less__claim">
-            <h2 id="less-title">Up to 60% fewer tokens per&nbsp;session.</h2>
-            <p>Each line is one percent of a session. pbi-agent is designed to leave out as many as sixty.</p>
+            <h2 id="less-title">Up to 60% fewer tokens to pay&nbsp;for.</h2>
+            <p>Each line is one percent of a session. <span class="name">pbi-agent</span> is designed to spare you as many as sixty.</p>
           </div>
         </div>
         <ul class="less__how">
           <li>
-            <h3>Long output is cut</h3>
-            <p>
-              The model reads up to 12,000 characters of what a command prints. The full log stays on your disk in case
-              it needs more.
-            </p>
+            <h3>Your budget lasts&nbsp;longer</h3>
+            <p>Less is sent to the model with every message, so big projects stay affordable.</p>
           </li>
           <li>
-            <h3>Old tool calls stay behind</h3>
-            <p>
-              A resumed session brings back the conversation without every command it ever ran. One switch restores them
-              when they matter.
-            </p>
+            <h3>It keeps its&nbsp;focus</h3>
+            <p>Noise and old output stay out of the way, so a long session stays on the task.</p>
           </li>
           <li>
-            <h3>Extra tools are off</h3>
-            <p>
-              A shell, image reading and sub-agents cover most work. Web search, browser control and desktop control
-              wait until you turn them on.
-            </p>
+            <h3>Nothing gets&nbsp;lost</h3>
+            <p>The full record stays on your computer. Bring it back whenever a detail matters.</p>
           </li>
         </ul>
       </section>
 
       <section class="window" aria-labelledby="window-title">
-        <div class="window__head">
-          <h2 id="window-title">Everything in one&nbsp;window.</h2>
+        <div class="head">
+          <h2 id="window-title">See what changed, and&nbsp;why.</h2>
           <p>
-            Type <code>pbi-agent</code> in a project folder. Your browser opens on the conversation, the files, the
-            changes and a terminal, side by side.
+            The answer and the changes sit side by side. Read the reason, look at the result, then keep it, question it
+            or undo it.
           </p>
         </div>
         <figure class="shot">
           <picture>
-            <source media="(max-width: 700px)" srcset="/src/shots/session-phone.avif" width="804" height="1120" />
+            <source
+              media="(max-width: 700px)"
+              srcset="/src/shots/session-phone-804.avif 804w, /src/shots/session-phone-1206.avif 1206w"
+              sizes="90vw"
+              width="1206"
+              height="1680"
+            />
             <img
-              src="/src/shots/session-1440.avif"
-              srcset="/src/shots/session-1440.avif 1440w, /src/shots/session-2592.avif 2592w"
-              sizes="(max-width: 1500px) 90vw, 1360px"
-              width="2592"
-              height="1818"
+              src="/src/shots/session-1760.avif"
+              srcset="
+                /src/shots/session-1760.avif 1760w,
+                /src/shots/session-2640.avif 2640w,
+                /src/shots/session-3520.avif 3520w
+              "
+              sizes="min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem))"
+              width="1760"
+              height="1234"
               loading="lazy"
               decoding="async"
               alt="A pbi-agent session. On the left the agent explains why order totals were a cent off, step by step. On the right are the code changes it made."
             />
           </picture>
         </figure>
-        <div class="window__more">
+        <div class="pair">
           <figure class="shot shot--board">
             <picture>
-              <source media="(max-width: 700px)" srcset="/src/shots/board-phone.avif" width="704" height="1060" />
+              <source media="(max-width: 700px)" srcset="/src/shots/board-phone.avif" width="1056" height="1590" />
               <img
-                src="/src/shots/board.avif"
-                width="1504"
-                height="1132"
+                src="/src/shots/board-985.avif"
+                srcset="/src/shots/board-985.avif 985w, /src/shots/board-1970.avif 1970w"
+                sizes="(min-width: 62rem) calc((min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem)) - clamp(1.5rem, 4vw, 4.5rem)) * 7 / 12), min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem))"
+                width="985"
+                height="741"
                 loading="lazy"
                 decoding="async"
                 alt="Part of the Kanban board. In the Build column one task waits to be started and one is running."
               />
             </picture>
             <figcaption>
-              <h3>A board that does the&nbsp;work</h3>
+              <h3>A to-do list that gets&nbsp;done</h3>
               <p>
-                Write tasks as cards and press Start. Each stage can have its own model, so planning, building and review
-                go to the one that suits them.
+                Write down what you need and press Start. You come back to finished cards, each with a short report of
+                what was done.
               </p>
             </figcaption>
           </figure>
           <figure class="shot shot--schedule">
             <img
-              src="/src/shots/schedule.avif"
-              width="1040"
-              height="1112"
+              src="/src/shots/schedule-704.avif"
+              srcset="/src/shots/schedule-704.avif 704w, /src/shots/schedule-1408.avif 1408w"
+              sizes="(min-width: 62rem) calc((min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem)) - clamp(1.5rem, 4vw, 4.5rem)) * 5 / 12), min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem))"
+              width="704"
+              height="753"
               loading="lazy"
               decoding="async"
               alt="A scheduled dependency check. It runs Monday to Friday at nine, and its history shows a finished run."
             />
             <figcaption>
-              <h3>Work at set&nbsp;hours</h3>
-              <p>
-                Give a prompt a time, such as a dependency check every weekday at nine. Every run becomes a session you
-                can open and continue.
-              </p>
+              <h3>Routine work, off your&nbsp;mind</h3>
+              <p>A check every weekday at nine, release notes every Friday. It runs by itself, and you read the result.</p>
             </figcaption>
           </figure>
         </div>
       </section>
 
+      <section class="visuals" aria-labelledby="visuals-title">
+        <div class="head">
+          <h2 id="visuals-title">When words won’t&nbsp;do.</h2>
+          <p>
+            Some answers are easier to see, and some questions easier to click. In
+            <a href="https://doc.pbi-agent.com/interactive-mode">Interactive mode</a> you get both, right in the
+            conversation.
+          </p>
+        </div>
+        <div class="beside">
+          <figure class="shot shot--light">
+            <picture>
+              <source
+                media="(max-width: 700px)"
+                srcset="/src/shots/report-phone-700.avif 700w, /src/shots/report-phone-1050.avif 1050w"
+                sizes="90vw"
+                width="700"
+                height="1248"
+              />
+              <img
+                src="/src/shots/report-985.avif"
+                srcset="/src/shots/report-985.avif 985w, /src/shots/report-1970.avif 1970w"
+                sizes="(min-width: 80rem) calc((min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem)) - clamp(1.5rem, 4vw, 4.5rem)) * 7 / 12), min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem))"
+                width="985"
+                height="542"
+                loading="lazy"
+                decoding="async"
+                alt="An answer about sales in December: revenue by month for two years as a line chart, and December by category as a donut chart."
+              />
+            </picture>
+          </figure>
+          <div class="beside__text">
+            <h3>The answer at a&nbsp;glance</h3>
+            <p>
+              Ask how December went and get the key figures, the trend and the one sentence that matters. No spreadsheet
+              in between.
+            </p>
+            <p>
+              Tables, plans, diagrams and before-and-after views work the same way.
+              <a href="https://doc.pbi-agent.com/visuals">See&nbsp;them&nbsp;all</a>
+            </p>
+          </div>
+        </div>
+        <div class="beside beside--turned">
+          <figure class="shot shot--light">
+            <picture>
+              <source
+                media="(max-width: 700px)"
+                srcset="/src/shots/form-phone-712.avif 712w, /src/shots/form-phone-1068.avif 1068w"
+                sizes="90vw"
+                width="712"
+                height="1486"
+              />
+              <img
+                src="/src/shots/form-985.avif"
+                srcset="/src/shots/form-985.avif 985w, /src/shots/form-1970.avif 1970w"
+                sizes="(min-width: 80rem) calc((min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem)) - clamp(1.5rem, 4vw, 4.5rem)) * 7 / 12), min(1760px, 100vw - 2 * clamp(1.25rem, 5vw, 5.5rem))"
+                width="985"
+                height="642"
+                loading="lazy"
+                decoding="async"
+                alt="A short form from the agent about a monthly sales report. It asks where the report should go, what it should show and when it should run."
+              />
+            </picture>
+          </figure>
+          <div class="beside__text">
+            <h3>Decisions in two&nbsp;clicks</h3>
+            <p>
+              When something is up to you, it asks with a short form and suggests an answer. You click, and the work goes
+              on the way you want it.
+            </p>
+            <p>
+              Pick a card, tick a list or answer with a single key.
+              <a href="https://doc.pbi-agent.com/interactive-mode#ways-to-ask">See&nbsp;how&nbsp;it&nbsp;asks</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section class="models" aria-labelledby="models-title">
-        <h2 id="models-title">
-          Works with OpenAI, Anthropic, Google, xAI, Azure and any server that speaks the OpenAI&nbsp;API.
-        </h2>
+        <h2 id="models-title">Keep the AI you already pay&nbsp;for.</h2>
         <p>
-          Bring an API key, or sign in with a ChatGPT or GitHub Copilot subscription. Change models between two messages
-          if you like.
+          OpenAI, Anthropic, Google, xAI, Azure or a model on your own server. A ChatGPT or GitHub Copilot subscription
+          works too. When a better model comes out, switch to it and carry on where you left&nbsp;off.
         </p>
       </section>
 
       <section class="spec" aria-labelledby="spec-title">
-        <h2 id="spec-title">Specification</h2>
+        <h2 id="spec-title">It stays&nbsp;yours.</h2>
         <dl>
           <div>
-            <dt>Runs on</dt>
-            <dd>macOS, Windows and Linux, with Python 3.12 or later</dd>
+            <dt>Your files</dt>
+            <dd>Stay on your computer. Only what the AI needs to see goes to the provider you chose.</dd>
           </div>
           <div>
-            <dt>Interface</dt>
-            <dd>
-              A <a href="https://doc.pbi-agent.com/web-ui">web app</a> on your own computer, or
-              <a href="https://doc.pbi-agent.com/cli"><code>pbi-agent run</code></a> for scripts
-            </dd>
+            <dt>Your say</dt>
+            <dd><a href="https://doc.pbi-agent.com/web-ui#changes">Review every change</a>, comment on it or take it back</dd>
           </div>
           <div>
-            <dt>Extends with</dt>
-            <dd>
-              <a href="https://doc.pbi-agent.com/customization/skills">Skills</a>,
-              <a href="https://doc.pbi-agent.com/customization/commands">commands</a>,
-              <a href="https://doc.pbi-agent.com/customization/sub-agents">sub-agents</a>,
-              <a href="https://doc.pbi-agent.com/customization/hooks">hooks</a>,
-              <a href="https://doc.pbi-agent.com/customization/mcp">MCP servers</a> and
-              <a href="https://doc.pbi-agent.com/extensions">Python extensions</a>
-            </dd>
+            <dt>Your way of working</dt>
+            <dd>Follows the <a href="https://doc.pbi-agent.com/customization/project-rules">rules your team writes down</a></dd>
           </div>
           <div>
-            <dt>Browser</dt>
-            <dd>
-              <a href="https://doc.pbi-agent.com/browser-use">Works in the Chrome you have open</a>, once you allow it
-            </dd>
+            <dt>Your browser</dt>
+            <dd><a href="https://doc.pbi-agent.com/browser-use">Handles web tasks</a> in the Chrome you already use, once you allow it</dd>
           </div>
           <div>
-            <dt>Desktop</dt>
-            <dd>
-              <a href="https://doc.pbi-agent.com/computer-use">Uses apps on macOS and Windows</a>, once you allow it
-            </dd>
+            <dt>Your desktop</dt>
+            <dd><a href="https://doc.pbi-agent.com/computer-use">Works in Mac and Windows apps</a>, once you allow it</dd>
           </div>
           <div>
-            <dt>Isolation</dt>
-            <dd>An optional <a href="https://doc.pbi-agent.com/sandbox">Docker sandbox</a></dd>
+            <dt>Your safety</dt>
+            <dd>Can work in a <a href="https://doc.pbi-agent.com/sandbox">sealed-off space</a>, away from the rest of your system</dd>
           </div>
           <div>
-            <dt>Sessions</dt>
-            <dd>Stored on your computer, in <code>~/.pbi-agent</code></dd>
+            <dt>Your computer</dt>
+            <dd>Mac, Windows or Linux</dd>
           </div>
           <div>
-            <dt>Edition</dt>
-            <dd><a href="https://doc.pbi-agent.com/changelog/v%VERSION%">%VERSION%</a></dd>
-          </div>
-          <div>
-            <dt>License</dt>
-            <dd><a href="https://github.com/pbi-agent/pbi-agent/blob/master/LICENSE">MIT</a></dd>
-          </div>
-          <div>
-            <dt>Price</dt>
-            <dd>None</dd>
+            <dt>Your bill</dt>
+            <dd>Nothing for <span class="name">pbi-agent</span>. It is free and <a href="https://github.com/pbi-agent/pbi-agent">open source</a>.</dd>
           </div>
         </dl>
       </section>
 
-      <section class="yours" aria-labelledby="yours-title">
-        <h2 id="yours-title">Yours in three&nbsp;lines.</h2>
-        <ol>
-          <li>
-            <div class="command">
-              <code>uv tool install pbi-agent</code>
-              <button type="button" data-copy="uv tool install pbi-agent" hidden>Copy</button>
-            </div>
-            <p>Install it. You need <a href="https://docs.astral.sh/uv/">uv</a>, a Python package manager.</p>
-          </li>
-          <li>
-            <div class="command"><code>cd your-project</code></div>
-            <p>Go to your work.</p>
-          </li>
-          <li>
-            <div class="command">
-              <code>pbi-agent</code>
-              <button type="button" data-copy="pbi-agent" hidden>Copy</button>
-            </div>
-            <p>Your browser opens, and the settings help you connect a model.</p>
-          </li>
-        </ol>
+      <section class="yours" id="get" aria-labelledby="yours-title">
+        <h2 id="yours-title">Start with one&nbsp;sentence.</h2>
+        <div class="yours__start">
+          <p>
+            Open a project, say what you want done and see what comes back. <span class="name">pbi-agent</span> is free, and there is nothing to
+            sign up for.
+          </p>
+          <div class="command">
+            <code>uv tool install pbi-agent</code>
+            <button type="button" data-copy="uv tool install pbi-agent" hidden>Copy</button>
+          </div>
+          <p class="yours__help">
+            New to this? The <a href="https://doc.pbi-agent.com/installation">guide</a> takes you from here to your first
+            result.
+          </p>
+        </div>
       </section>
     </main>
 
     <footer class="foot">
       <svg aria-hidden="true"><use href="#mark" /></svg>
       <nav aria-label="Footer">
-        <a href="https://doc.pbi-agent.com/">Documentation</a>
+        <a href="https://doc.pbi-agent.com/">Doc</a>
         <a href="https://doc.pbi-agent.com/changelog/">Changelog</a>
         <a href="https://github.com/pbi-agent/pbi-agent">GitHub</a>
         <a href="https://pypi.org/project/pbi-agent/">PyPI</a>

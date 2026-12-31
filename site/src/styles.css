@@ -23,7 +23,8 @@
   --rule: rgb(23 35 46 / 0.2);
   --rule-dark: rgb(230 218 195 / 0.28);
 
-  --edge: clamp(1.25rem, 5vw, 5.5rem);
+  /* The content stops growing at 110rem. The sizes in index.html repeat this. */
+  --edge: max(clamp(1.25rem, 5vw, 5.5rem), (100vw - 110rem) / 2);
   --gap: clamp(1.5rem, 4vw, 4.5rem);
   --section: clamp(6rem, 13vw, 12.5rem);
 
@@ -102,20 +103,15 @@ code {
   white-space: nowrap;
 }
 
+.name {
+  white-space: nowrap;
+}
+
 a {
   color: inherit;
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-underline-offset: 0.24em;
-}
-
-/* Only on hover: a transition that is always on makes Safari fade links in from blue. */
-a:hover,
-button:hover {
-  text-decoration-color: currentColor;
-  transition:
-    color 0.25s,
-    text-decoration-color 0.25s;
 }
 
 :focus-visible {
@@ -161,8 +157,7 @@ canvas {
   inset: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
+  justify-content: flex-end;
   padding: clamp(1.1rem, 2.4vw, 2rem) var(--edge);
   color: var(--champagne);
 }
@@ -171,32 +166,30 @@ canvas {
   text-decoration: none;
 }
 
-.bar__home {
+.bar nav {
   display: flex;
   align-items: center;
-  gap: 0.6em;
-  font-size: 1.15em;
-  letter-spacing: 0.01em;
+  gap: clamp(0.75rem, 1.5vw, 1.5rem);
 }
 
-.bar__home svg {
-  width: 1rem;
-  height: 2rem;
+/* The icon is 22px, but a finger gets 44px. */
+.bar__icon {
+  padding: 11px;
+  margin-right: -11px;
+}
+
+.bar__icon svg {
+  width: 22px;
+  height: 22px;
   fill: currentColor;
 }
 
-.bar nav {
-  display: flex;
-  gap: clamp(1.1rem, 2.5vw, 2.5rem);
-}
-
 .bar nav a {
-  padding-block: 0.4rem;
   color: var(--steel);
 }
 
-.bar nav a:hover {
-  color: var(--champagne);
+.bar nav a:not(.bar__icon) {
+  padding: 0.4rem;
 }
 
 /* The lid */
@@ -259,39 +252,26 @@ h1 {
   color: #c9d2d8;
 }
 
-.command {
+.lid__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 1rem 1.75rem;
+}
+
+.lid__actions a:not(.button) {
+  padding-block: 0.6rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
   min-height: 3.25rem;
-  padding-inline: 1.1rem;
-  color: var(--champagne);
-  background: rgb(13 23 33 / 0.5);
-  border: 1px solid var(--rule-dark);
-}
-
-.command code {
-  overflow-x: auto;
+  padding-inline: 1.75rem;
+  color: var(--lacquer);
+  background: var(--champagne);
+  text-decoration: none;
   white-space: nowrap;
-  scrollbar-width: none;
-}
-
-.command button {
-  flex: none;
-  min-height: 2.75rem;
-  margin-right: -0.6rem;
-  padding: 0 0.6rem;
-  color: var(--steel);
-  background: none;
-  border: 0;
-  font-family: inherit;
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.command button:hover {
-  color: var(--champagne);
 }
 
 /* Inside: the words */
@@ -329,25 +309,32 @@ h1 {
   color: var(--ink-soft);
 }
 
-.prompt {
+.talk {
   display: grid;
-  gap: 0.7em;
-  max-width: 47rem;
-  font-size: clamp(1.0625rem, 0.35vw + 0.9rem, 1.25rem);
-  line-height: 1.48;
 }
 
-.prompt span {
-  white-space: nowrap;
+.talk > div {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: clamp(1.4rem, 2.6vw, 2.5rem);
+  border-top: 1px solid var(--rule);
 }
 
-.prompt__tag {
-  color: #61707b;
+.talk > div:last-child {
+  border-bottom: 1px solid var(--rule);
 }
 
-.prompt__item {
-  padding-left: 0.85em;
-  text-indent: -0.85em;
+.talk dt {
+  color: var(--ink-soft);
+}
+
+.talk dd {
+  max-width: 24em;
+  font-weight: 300;
+  font-size: clamp(1.5rem, 2.35vw, 2.375rem);
+  line-height: 1.2;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
 }
 
 @media (min-width: 62rem) {
@@ -470,13 +457,13 @@ h1 {
   background: linear-gradient(var(--porcelain), var(--porcelain-shade) 30%, var(--porcelain-shade) 45%, var(--porcelain));
 }
 
-.window__head {
+.head {
   display: grid;
   gap: 1.5rem var(--gap);
   margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
 }
 
-.window__head p {
+.head p {
   max-width: 29rem;
 }
 
@@ -492,18 +479,18 @@ h1 {
     0 70px 90px -40px rgb(13 23 33 / 0.55);
 }
 
-.window__more {
+.pair {
   display: grid;
   gap: 3.5rem var(--gap);
   margin-top: clamp(5rem, 9vw, 9rem);
 }
 
-.window__more img {
+.pair img {
   object-fit: cover;
   object-position: left top;
 }
 
-.window__more figcaption {
+.pair figcaption {
   display: grid;
   gap: 0.5rem;
   max-width: 31rem;
@@ -511,21 +498,70 @@ h1 {
 }
 
 @media (min-width: 62rem) {
-  .window__head {
+  .head {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     align-items: end;
   }
 
-  .window__head p {
+  .head p {
     justify-self: end;
   }
 
-  .window__more {
+  .pair {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
 
-  .window__more img {
+  .pair img {
     height: clamp(26rem, 38vw, 44rem);
+  }
+}
+
+/* Forms and visuals */
+
+.visuals {
+  padding: var(--section) var(--edge) clamp(3rem, 6vw, 6rem);
+}
+
+.shot--light img {
+  background: #f8fafc;
+  box-shadow:
+    0 0 0 1px rgb(13 23 33 / 0.1),
+    0 2px 3px rgb(13 23 33 / 0.08),
+    0 18px 30px -14px rgb(13 23 33 / 0.18),
+    0 60px 80px -44px rgb(13 23 33 / 0.4);
+}
+
+.beside {
+  display: grid;
+  align-items: center;
+  gap: 2.25rem var(--gap);
+}
+
+.beside + .beside {
+  margin-top: clamp(4rem, 8vw, 8rem);
+}
+
+.beside__text {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 30rem;
+}
+
+.beside__text p {
+  color: var(--ink-soft);
+}
+
+@media (min-width: 62rem) {
+  .beside {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+
+  .beside--turned {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .beside--turned .shot {
+    order: 1;
   }
 }
 
@@ -572,7 +608,7 @@ h1 {
 
 @media (min-width: 40rem) {
   .spec dl > div {
-    grid-template-columns: 9rem minmax(0, 1fr);
+    grid-template-columns: 12rem minmax(0, 1fr);
   }
 }
 
@@ -597,22 +633,49 @@ h1 {
   background: var(--lacquer) radial-gradient(ellipse 60% 70% at 78% 30%, #182938, transparent);
 }
 
-.yours ol {
+.yours__start {
   display: grid;
-  gap: 1.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  align-content: center;
+  gap: 1.5rem;
+  max-width: 38rem;
+  color: #c9d2d8;
 }
 
-.yours li {
-  display: grid;
-  gap: 0.6rem 2rem;
-}
-
-.yours li p {
+.yours__help {
   color: var(--steel);
 }
 
-.yours .command {
-  font-size: 1.1em;
+.command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding-inline: 1.25rem;
+  color: var(--champagne);
+  background: rgb(13 23 33 / 0.5);
+  border: 1px solid var(--rule-dark);
+}
+
+.command code {
+  overflow-x: auto;
+  font-size: 0.86em;
+  scrollbar-width: none;
+}
+
+.command button {
+  flex: none;
+  min-height: 2.75rem;
+  margin-right: -0.6rem;
+  padding: 0 0.6rem;
+  color: var(--steel);
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
 }
 
 @media (min-width: 62rem) {
@@ -648,8 +711,63 @@ h1 {
   text-decoration: none;
 }
 
-.foot a:hover {
-  color: var(--champagne);
+@media (max-width: 48rem) {
+  .foot {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .foot nav {
+    justify-content: center;
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 26rem) {
+  .command {
+    gap: 0.75rem;
+    padding-inline: 0.875rem;
+  }
+
+  .command code {
+    font-size: clamp(0.7rem, 3.7vw, 0.95rem);
+  }
+
+  .foot nav {
+    gap: 0.5rem 1rem;
+    font-size: clamp(0.875rem, 4.5vw, 1.125rem);
+  }
+}
+
+/* Hover
+   Only with a real pointer: on touch screens the colours would stay after a tap.
+   The transition belongs here too. Always on, it makes Safari fade links in from blue. */
+
+@media (hover: hover) {
+  a:hover,
+  button:hover {
+    text-decoration-color: currentColor;
+    transition:
+      color 0.25s,
+      text-decoration-color 0.25s;
+  }
+
+  .bar nav a:hover {
+    color: var(--champagne);
+  }
+
+  .button:hover {
+    background: #f6eedd;
+    transition: background 0.25s;
+  }
+
+  .command button:hover {
+    color: var(--champagne);
+  }
+
+  .foot a:hover {
+    color: var(--champagne);
+  }
 }
 
 .status {

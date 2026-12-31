@@ -15,8 +15,13 @@ export default defineConfig({
   },
   plugins: [
     {
-      name: "version-and-commit",
-      transformIndexHtml: (html) => html.replaceAll("%VERSION%", version).replaceAll("%COMMIT%", commit),
+      name: "version-commit-and-links",
+      transformIndexHtml: (html) =>
+        html
+          .replaceAll("%VERSION%", version)
+          .replaceAll("%COMMIT%", commit)
+          // Links to other sites open in a new tab.
+          .replaceAll('<a href="https://', '<a target="_blank" rel="noopener" href="https://'),
     },
   ],
 });
