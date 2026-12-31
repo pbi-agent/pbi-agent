@@ -70,6 +70,8 @@ pbi-agent --api-key "$OPENAI_API_KEY"
 | [Installation](/installation) | Prerequisites, install options, and first run |
 | [Providers](/providers) | Provider setup, auth, and endpoint examples |
 | [Web UI](/web-ui) | Browser sessions, Settings, images, and local commands |
+| [Interactive Mode](/interactive-mode) | Forms, pick lists and reports in the chat, with a picture and an example of each |
+| [Visuals](/visuals) | Every chart, table and diagram the agent can draw in an answer |
 | [Speech-to-text](/speech-to-text) | STT provider setup and browser dictation |
 | [Kanban Dashboard](/kanban-dashboard) | Task board automation and observability dashboard |
 | [Scheduled Tasks](/scheduled-tasks) | Prompts that run by themselves, and their history |

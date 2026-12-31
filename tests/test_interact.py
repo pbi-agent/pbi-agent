@@ -1,9 +1,18 @@
+import json
+import re
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Event
+from typing import get_args
 
 import pytest
 
-from pbi_agent.models.forms import FormResponse, InteractionForm
+from pbi_agent.models.forms import (
+    DISPLAY_KINDS,
+    FieldKind,
+    FormResponse,
+    InteractionForm,
+)
 from pbi_agent.tools.interact import SPEC, handle
 from pbi_agent.tools.types import ToolContext
 from pbi_agent.web.display import WebDisplay
@@ -603,3 +612,29 @@ def test_single_choice_recommendation():
         form(recommended="Nothing")
     with pytest.raises(ValueError, match="Only single and cards"):
         form(kind="multi")
+
+
+def docs_examples(page):
+    path = Path(__file__).parents[1] / "docs" / f"{page}.md"
+    fences = r"^```(?:visual|json)\n(.+?)^```$"
+    text = path.read_text(encoding="utf-8")
+    return [json.loads(body) for body in re.findall(fences, text, re.M | re.S)]
+
+
+def test_docs_show_every_visual():
+    kinds = set()
+    for example in docs_examples("visuals"):
+        fields = example if "fields" in example else {"fields": [example]}
+        form = InteractionForm.model_validate(
+            {"title": "Docs", "mode": "display", **fields}
+        )
+        kinds |= {field.kind for field in form.fields}
+    assert kinds == DISPLAY_KINDS
+
+
+def test_docs_show_every_question_and_a_real_answer():
+    *examples, answer, answered = docs_examples("interactive-mode")
+    forms = [InteractionForm.model_validate(form) for form in [*examples, answered]]
+    kinds = {field.kind for form in forms for field in form.fields}
+    assert kinds >= set(get_args(FieldKind)) - DISPLAY_KINDS
+    forms[-1].validate_response(FormResponse.model_validate(answer))

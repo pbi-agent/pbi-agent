@@ -70,7 +70,8 @@ export default defineConfig({
   markdown: {
     image: {
       lazyLoading: true
-    }
+    },
+    languageAlias: { visual: 'json' }
   },
   transformHead(context) {
     return buildSocialHead(
@@ -81,7 +82,7 @@ export default defineConfig({
   },
   themeConfig: {
     nav: [
-      { text: 'Docs', link: '/introduction', activeMatch: '^/(introduction|installation|providers|web-ui|speech-to-text|session-commands|cli|sandbox|kanban-dashboard|scheduled-tasks|model-profiles|computer-use|customization|tools|extensions|environment|changelog)' },
+      { text: 'Docs', link: '/introduction', activeMatch: '^/(introduction|installation|providers|web-ui|interactive-mode|visuals|speech-to-text|session-commands|cli|sandbox|kanban-dashboard|scheduled-tasks|model-profiles|computer-use|customization|tools|extensions|environment|changelog)' },
       { text: 'Changelog', link: '/changelog/' },
       { text: 'pbi-agent.com', link: 'https://pbi-agent.com/' },
       { text: 'GitHub', link: 'https://github.com/pbi-agent/pbi-agent' }
@@ -101,6 +102,8 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: 'Web UI', link: '/web-ui' },
+          { text: 'Interactive Mode', link: '/interactive-mode' },
+          { text: 'Visuals', link: '/visuals' },
           { text: 'Speech-to-text', link: '/speech-to-text' },
           { text: 'Session Commands', link: '/session-commands' },
           { text: 'CLI', link: '/cli' },
