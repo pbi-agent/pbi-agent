@@ -157,30 +157,13 @@ canvas {
   inset: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
+  justify-content: flex-end;
   padding: clamp(1.1rem, 2.4vw, 2rem) var(--edge);
   color: var(--champagne);
 }
 
 .bar a {
   text-decoration: none;
-}
-
-.bar__home {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.6em;
-  white-space: nowrap;
-  font-size: 1.15em;
-  letter-spacing: 0.01em;
-}
-
-.bar__home svg {
-  width: 1rem;
-  height: 2rem;
-  fill: currentColor;
 }
 
 .bar nav {
