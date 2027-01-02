@@ -87,24 +87,13 @@ vi.mock("./SessionSidebar", () => ({
   SessionSidebar: ({
     sessions,
     onNewSession,
-    onUpdateSession,
   }: {
     sessions: SessionRecord[];
     onNewSession: () => void;
-    onUpdateSession: (session: SessionRecord, title: string) => Promise<void>;
   }) => (
     <div>
       <div>Sidebar {sessions.length}</div>
       <button type="button" onClick={onNewSession}>New Session</button>
-      <button
-        type="button"
-        onClick={() => {
-          const session = sessions[0];
-          if (session) void onUpdateSession(session, "Renamed session");
-        }}
-      >
-        Mock rename session
-      </button>
     </div>
   ),
 }));

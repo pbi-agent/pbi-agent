@@ -41,7 +41,7 @@ export function WorkspaceToggle({ views, view, show }: {
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="group/nav absolute top-1 right-1 z-20 size-10"
+          className="group/nav size-10"
           aria-label={msg("workspace.openWorkspacePanel")}
           aria-expanded={false}
           aria-controls="workspace-panel"

@@ -1,0 +1,1 @@
+import{o as e}from"./tooltip-9JF7TFwt.js";var t=e(`arrow-right`,[[`path`,{d:`M5 12h14`,key:`1ays0h`}],[`path`,{d:`m12 5 7 7-7 7`,key:`xquz4c`}]]);export{t};

@@ -373,15 +373,25 @@ class SavedSessionsMixin:
         self._app_stream.publish("session_updated", {"session": serialized})
         return serialized
 
-    def fork_session(self, session_id: str, message_id: str) -> dict[str, Any]:
-        match = _PERSISTED_MESSAGE_ID_PATTERN.fullmatch(message_id)
-        if match is None:
-            raise ValueError("Fork point must be a persisted message id.")
-        fork_message_id = int(match.group(1))
+    def fork_session(
+        self, session_id: str, message_id: str | None = None
+    ) -> dict[str, Any]:
+        """Copy a session through ``message_id``, or all of it without one."""
+        fork_message_id: int | None = None
+        if message_id is not None:
+            match = _PERSISTED_MESSAGE_ID_PATTERN.fullmatch(message_id)
+            if match is None:
+                raise ValueError("Fork point must be a persisted message id.")
+            fork_message_id = int(match.group(1))
         with SessionStore() as store:
             record = store.get_session(session_id)
             if record is None or record.directory != self._directory_key:
                 raise KeyError(session_id)
+            if fork_message_id is None:
+                messages = store.list_messages(session_id)
+                if not messages:
+                    raise ValueError("This session has no messages to fork.")
+                fork_message_id = messages[-1].id
             message = store.get_message(fork_message_id)
             if message is None or message.session_id != session_id:
                 raise KeyError(message_id)

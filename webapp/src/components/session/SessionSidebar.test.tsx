@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { DropdownMenuContent, DropdownMenuItem } from "../ui/dropdown-menu";
 import { TooltipProvider } from "../ui/tooltip";
 import { SessionSidebar } from "./SessionSidebar";
 import type { SessionRecord } from "../../types";
@@ -32,9 +33,9 @@ function renderSidebar(overrides: Partial<Parameters<typeof SessionSidebar>[0]> 
     activeSessionId: null,
     onNewSession: vi.fn(),
     onResumeSession: vi.fn(),
-    onUpdateSession: vi.fn().mockResolvedValue(undefined),
-    onTogglePin: vi.fn(),
-    onDeleteSession: vi.fn(),
+    renderMenu: (session: SessionRecord) => (
+      <DropdownMenuContent><DropdownMenuItem>Delete {session.title}</DropdownMenuItem></DropdownMenuContent>
+    ),
     searchQuery: "",
     onSearchQueryChange: vi.fn(),
     ...overrides,
@@ -123,9 +124,7 @@ describe("SessionSidebar", () => {
       activeSessionId: null,
       onNewSession: vi.fn(),
       onResumeSession: vi.fn(),
-      onUpdateSession: vi.fn().mockResolvedValue(undefined),
-      onTogglePin: vi.fn(),
-      onDeleteSession: vi.fn(),
+      renderMenu: () => null,
       searchQuery: "",
       onSearchQueryChange: vi.fn(),
     };
@@ -240,59 +239,7 @@ describe("SessionSidebar", () => {
     await user.click(screen.getByRole("button", { name: "Open actions for Planning session" }));
     expect(props.onResumeSession).not.toHaveBeenCalled();
 
-    await user.click(await screen.findByRole("menuitem", { name: /delete/i }));
-
-    expect(props.onDeleteSession).toHaveBeenCalledWith(props.sessions[0]);
+    await user.click(await screen.findByRole("menuitem", { name: "Delete Planning session" }));
     expect(props.onResumeSession).not.toHaveBeenCalled();
-  });
-
-  it("opens the edit action and saves a changed title", async () => {
-    const user = userEvent.setup();
-    const props = renderSidebar();
-
-    await user.click(screen.getByRole("button", { name: "Open actions for Planning session" }));
-    await user.click(await screen.findByRole("menuitem", { name: /edit title/i }));
-
-    const input = screen.getByLabelText("Session title");
-    expect(input).toHaveValue("Planning session");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-
-    await user.clear(input);
-    await user.type(input, "Updated roadmap");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-
-    await waitFor(() => {
-      expect(props.onUpdateSession).toHaveBeenCalledWith(
-        props.sessions[0],
-        "Updated roadmap",
-      );
-    });
-  });
-
-  it("cancels inline title editing without saving", async () => {
-    const user = userEvent.setup();
-    const props = renderSidebar();
-
-    await user.click(screen.getByRole("button", { name: "Open actions for Planning session" }));
-    await user.click(await screen.findByRole("menuitem", { name: /edit title/i }));
-    await user.clear(screen.getByLabelText("Session title"));
-    await user.type(screen.getByLabelText("Session title"), "Discard me");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-
-    expect(props.onUpdateSession).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText("Session title")).toBeNull();
-    expect(screen.getByText("Planning session")).toBeInTheDocument();
-  });
-
-  it("keeps save disabled for blank titles", async () => {
-    const user = userEvent.setup();
-    renderSidebar();
-
-    await user.click(screen.getByRole("button", { name: "Open actions for Planning session" }));
-    await user.click(await screen.findByRole("menuitem", { name: /edit title/i }));
-    await user.clear(screen.getByLabelText("Session title"));
-    await user.type(screen.getByLabelText("Session title"), "   ");
-
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 });

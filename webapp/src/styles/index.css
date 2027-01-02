@@ -5,6 +5,7 @@
 @import './code-view.css';
 @import './workspace-panel.css';
 @import './fit-row.css';
+@import './print.css';
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";

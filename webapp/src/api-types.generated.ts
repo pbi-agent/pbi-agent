@@ -127,7 +127,7 @@ export type FileMentionItemModel = { path: string; kind: "file" | "image" };
 
 export type FileMentionSearchResponse = { items: FileMentionItemModel[]; scan_status: "idle" | "scanning" | "ready" | "failed"; is_stale: boolean; file_count: number; index_generation: string; index_revision: number; truncated: boolean; search_approximated: boolean; error?: string | null };
 
-export type ForkSessionRequest = { message_id: string };
+export type ForkSessionRequest = { message_id?: string | null };
 
 export type FormField = { presentation?: "auto" | "table" | "cards" | null; before_label?: string | null; after_label?: string | null; items?: ChangeItem[] | null; steps?: StepItem[] | null; id: string; kind: "single" | "multi" | "toggle" | "number" | "text" | "textarea" | "note" | "metric" | "kpi" | "progress" | "table" | "cards" | "changes" | "preview" | "steps" | "bar" | "line" | "donut"; label: string; group?: string | null; required?: boolean; options?: string[] | null; descriptions?: string[] | null; default?: string | boolean | number | string[] | null; trend?: number | null; good_trend?: "up" | "down" | null; selectable?: boolean; recommended?: string | null; rows?: string[][] | null };
 
@@ -943,7 +943,9 @@ export type ApiOperationQueryParams = {
   "GET /api/sessions": { scope?: string; limit?: number | null; offset?: number; q?: string | null; pins_first?: boolean; scheduled?: boolean };
   "POST /api/sessions/expand-input": { folder?: string | null };
   "DELETE /api/sessions/{session_id}": { scope?: string; discard_worktree_files?: boolean };
+  "GET /api/sessions/{session_id}": { scope?: string };
   "PATCH /api/sessions/{session_id}": { scope?: string };
+  "POST /api/sessions/{session_id}/fork": { scope?: string };
   "GET /api/sessions/{session_id}/worktree": { scope?: string };
   "GET /api/skills/search": { q?: string; limit?: number };
   "GET /api/slash-commands/search": { q?: string; limit?: number };

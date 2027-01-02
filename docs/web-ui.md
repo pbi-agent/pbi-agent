@@ -52,6 +52,23 @@ See [Session Commands](/session-commands) for the full composer syntax reference
 The session title is at the top. Once a prompt has scrolled out of view, it is
 repeated next to the title until you reach the next one.
 
+The **⋮** button at the top right of the chat opens the session menu. The session
+list has the same menu on each session, with the actions that do not need the
+chat to be open:
+
+| Action | Session list | What it does |
+| --- | --- | --- |
+| **Open in new window** | Current workspace | Shows the session in a window of its own. |
+| **Pin** | Yes | Keeps the session at the top of the list. |
+| **Rename** | Yes | Changes the title. |
+| **Fork** | Yes | Copies the whole conversation into a new session and opens it. To fork from an earlier answer, use the fork button below that answer. As there, tool steps and usage are not copied. |
+| **Conversation outline** | No | Lists your prompts. Choose one to go there. |
+| **Find in chat** | No | Searches the messages on screen. `Enter` goes to the next match, `Shift+Enter` to the previous one, and `Esc` closes the field. Open the steps of a turn to search its notes too. |
+| **Copy as Markdown** | Yes | Copies your prompts and their answers, without the steps. |
+| **Print** | No | Prints the conversation as it is on screen, on a white background. Your browser can save it as a PDF. |
+
+An agent's conversation has the same menu without **Pin**, **Rename**, **Fork** and **Delete**.
+
 Each prompt starts a turn, and one line below it follows the turn from start to
 end. While the agent works, this line shows what it is doing, the number of
 steps so far, and the time. The newest three steps stay in view, and older ones
