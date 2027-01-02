@@ -16,9 +16,24 @@ import { summarizeTurn, type TimelineTurn } from "./timelineTurns";
 /** Where the page title leaves room for the prompt of the turn being read. */
 export const PromptSlot = createContext<HTMLElement | null>(null);
 
+/** What the menu of the session can do with the transcript. */
+export type TranscriptControl = {
+  turns: readonly TimelineTurn[];
+  jump: (turnKey: string) => void;
+  /** Opens the search field. `onClose` takes the focus from there. */
+  find: (onClose: () => void) => void;
+};
+
+export function useJumpToTurn() {
+  const { scrollToMessage } = useMessageScroller();
+  return useCallback((key: string) => {
+    scrollToMessage(key, { align: "start", behavior: "smooth" });
+  }, [scrollToMessage]);
+}
+
 type PromptedTurn = TimelineTurn & { prompt: TimelineMessageItem };
 
-function promptPreview({ content, fileAttachments, imageAttachments }: TimelineMessageItem): string {
+export function promptPreview({ content, fileAttachments, imageAttachments }: TimelineMessageItem): string {
   const { text, snippets } = parseReplyMessage(parsePasteMessage(content).text);
   const line = text.trim().replace(/\s+/g, " ").slice(0, 160);
   return line || snippets[0]?.comment || imageAttachments?.[0]?.name || fileAttachments?.[0]?.name || msg("session.attachment");
@@ -105,13 +120,10 @@ export function TurnNavigation({ turns, viewportRef }: {
 }) {
   const { t: msg } = useTranslation("ui");
   const slot = useContext(PromptSlot);
-  const { scrollToMessage } = useMessageScroller();
+  const jump = useJumpToTurn();
   const prompted = useMemo(() => turns.filter((turn): turn is PromptedTurn => turn.prompt !== null), [turns]);
   const view = useTurnInView(viewportRef, prompted.length);
   const above = prompted.find((turn) => turn.key === view.hiddenPrompt);
-  const jump = useCallback((key: string) => {
-    scrollToMessage(key, { align: "start", behavior: "smooth" });
-  }, [scrollToMessage]);
   return (
     <>
       {slot && above ? createPortal(

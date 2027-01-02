@@ -448,6 +448,15 @@
   background-color: color-mix(in oklab, var(--usage-amber) 26%, transparent);
 }
 
+::highlight(find-matches) {
+  background-color: color-mix(in oklab, var(--usage-amber) 30%, transparent);
+}
+
+::highlight(find-current) {
+  background-color: var(--usage-amber);
+  color: #18181b;
+}
+
 /* Secondary text inside a hovered row stays readable on the stronger background. */
 @media (hover: hover) {
   [class*="hover:bg-hover"]:hover {

@@ -9,11 +9,18 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/
 type CopyStatus = "idle" | "copied" | "failed";
 const COPY_FEEDBACK_DURATION_MS = 3000;
 
-export async function writeClipboardText(text: string): Promise<void> {
+/** Call it right in the click, also for text that still has to load. */
+export async function writeClipboardText(text: string | Promise<string>): Promise<void> {
   if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
     throw new Error(msg("other.clipboardIsUnavailable"));
   }
-  await navigator.clipboard.writeText(text);
+  if (typeof text !== "string" && typeof ClipboardItem !== "undefined") {
+    // Safari only allows a write that starts during the click, so the text follows later.
+    const blob = text.then((loaded) => new Blob([loaded], { type: "text/plain" }));
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+    return;
+  }
+  await navigator.clipboard.writeText(await text);
 }
 
 export function CopyShortcut({

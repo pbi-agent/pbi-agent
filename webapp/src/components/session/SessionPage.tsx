@@ -9,13 +9,14 @@ import { Composer, type ComposerHandle } from "./Composer";
 import { InteractionFormPanel } from "./InteractionFormPanel";
 import { ReplySelectionPopover, type ReplyPopoverHandle } from "./ReplySelectionPopover";
 import { SESSION_COLUMN_CLASS, SESSION_GUTTER_CLASS, SessionHeading } from "./SessionHeading";
+import { SessionControls } from "./SessionMenu";
 import { SessionNotices } from "./SessionNotices";
 import { SessionSplitLayout } from "./SessionSplitLayout";
 import { SessionStatusDialog } from "./SessionStatusDialog";
 import { SessionRunSettings, SessionStatusLine } from "./SessionStatusLine";
 import { SessionTimeline } from "./SessionTimeline";
 import { SessionTodoStrip } from "./TodoStrip";
-import { PromptSlot } from "./TimelineNavigation";
+import { PromptSlot, type TranscriptControl } from "./TimelineNavigation";
 import { isToolConfirmation, ToolConfirmation } from "./ToolConfirmation";
 import { UserQuestionsPanel } from "./UserQuestionsPanel";
 import { SessionActionsContext, type ReplyOptions } from "./sessionActions";
@@ -41,7 +42,9 @@ type ConversationProps = {
   composerInputEnabled: boolean;
 };
 
-function SessionConversation({ route, mutations, display, composerInputEnabled }: ConversationProps) {
+function SessionConversation({ route, mutations, display, composerInputEnabled, transcriptRef }: ConversationProps & {
+  transcriptRef: RefObject<TranscriptControl | null>;
+}) {
   const { routeSessionId, routeSubAgentId, sessionState, selectedRouteSessionKey, isSubAgentRoute } = route;
   const [params] = useSearchParams();
   const { forkSessionMutation, interruptShellToolMutation, requestShellToolInterrupt } = mutations;
@@ -82,6 +85,7 @@ function SessionConversation({ route, mutations, display, composerInputEnabled }
       onInterruptShellTool={
         requestShellToolInterrupt
       }
+      controlRef={transcriptRef}
     />
   );
 }
@@ -301,6 +305,7 @@ export function SessionPage({
   const [statusOpen, setStatusOpen] = useState(false);
   const [promptSlot, setPromptSlot] = useState<HTMLSpanElement | null>(null);
   const composerRef = useRef<ComposerHandle>(null);
+  const transcriptRef = useRef<TranscriptControl>(null);
   const panels = useSessionPanels();
   const mutations = useSessionMutations(route);
   const preferences = useSessionPreferences(isSubAgentRoute);
@@ -360,7 +365,7 @@ export function SessionPage({
         chat={chat}
         onFocusChat={focusComposer}
       >
-        <div data-session-chat="" className="@container/chat flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+        <div data-session-chat="" className="@container/chat relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
           {statusOpen ? (
             <SessionStatusDialog
               key={routeSessionId ?? "draft"}
@@ -370,6 +375,13 @@ export function SessionPage({
               onClose={() => setStatusOpen(false)}
             />
           ) : null}
+          <SessionControls
+            session={sessionNotFound ? null : route.loadedSessionRecord}
+            subAgent={isSubAgentRoute}
+            panel={{ views, view: panels.view, show: panels.show }}
+            transcriptRef={transcriptRef}
+            focusComposer={focusComposer}
+          />
           <SessionHeading route={route} display={display} promptRef={setPromptSlot} />
           <SessionNotices route={route} mutations={mutations} inputWarnings={submit.inputWarnings} />
           {sessionNotFound ? (
@@ -389,7 +401,7 @@ export function SessionPage({
           ) : (
             <>
               <PromptSlot value={promptSlot}>
-                <SessionConversation {...conversation} />
+                <SessionConversation {...conversation} transcriptRef={transcriptRef} />
               </PromptSlot>
               <SessionQuestions {...conversation} />
             </>

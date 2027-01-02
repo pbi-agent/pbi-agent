@@ -721,12 +721,16 @@ describe("SessionPage", () => {
     expect(screen.queryByRole("button", { name: "Delete session" })).not.toBeInTheDocument();
   });
 
-  it("updates saved session titles from the sidebar", async () => {
+  it("updates saved session titles from the menu of the chat", async () => {
     const user = userEvent.setup();
 
     renderSessionRoute("/sessions/session-1");
 
-    await user.click(await screen.findByRole("button", { name: "Mock rename session" }));
+    await user.click(await screen.findByRole("button", { name: "Session actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const field = await screen.findByRole("textbox", { name: "Session title" });
+    await user.clear(field);
+    await user.type(field, "Renamed session{Enter}");
 
     await waitFor(() => {
       expect(updateSession).toHaveBeenCalledWith("session-1", { title: "Renamed session" }, "global");

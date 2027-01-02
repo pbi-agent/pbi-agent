@@ -232,8 +232,11 @@ def create_session(
 def get_session_detail(
     session_id: SessionIdPath,
     manager: SessionManagerDep,
+    scope: ScopeQuery = "workspace",
 ) -> SessionDetailResponse:
     try:
+        if scope == "global" and isinstance(manager, WebWorkspaceCoordinator):
+            manager = manager.manager_for_saved_session(session_id)
         payload = manager.get_session_detail(session_id)
     except KeyError as exc:
         raise not_found("Session not found.") from exc
@@ -292,8 +295,11 @@ def fork_session(
     session_id: SessionIdPath,
     payload: ForkSessionRequest,
     manager: SessionManagerDep,
+    scope: ScopeQuery = "workspace",
 ) -> SessionResponse:
     try:
+        if scope == "global" and isinstance(manager, WebWorkspaceCoordinator):
+            manager = manager.manager_for_saved_session(session_id)
         session = manager.fork_session(session_id, payload.message_id)
     except KeyError as exc:
         raise not_found("Session or fork point not found.") from exc

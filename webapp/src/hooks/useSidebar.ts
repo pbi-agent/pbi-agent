@@ -94,8 +94,6 @@ export function useSidebarPeekDismiss(boundsRef: RefObject<HTMLElement | null>) 
     function dismiss() {
       // Closing would unmount a menu or dialog that was opened from the sidebar.
       if (document.querySelector(OPEN_LAYER_SELECTOR)) return;
-      // Closing would discard an unsaved session title.
-      if (document.querySelector("#app-sidebar [data-editing]")) return;
       useSidebarStore.getState().close();
     }
 

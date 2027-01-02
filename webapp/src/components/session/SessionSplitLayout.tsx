@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useIsMobile } from "../../hooks/use-mobile";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../ui/resizable";
 import { DIVIDER_ATTRIBUTE, isInWorkspacePanel } from "../workspace/claimFocus";
-import { WorkspaceToggle } from "../workspace/WorkspaceToggle";
 import { usePanelPreferences } from "../workspace/panelPreferences";
 import { WorkspacePanel, preloadPanelViews, type ChatState } from "../workspace/WorkspacePanel";
 import type { useSessionMutations } from "./useSessionMutations";
@@ -97,7 +96,6 @@ export function SessionSplitLayout({ route, panels, views, workspace, killBackgr
       data-debug-event-cursor={sessionState?.lastEventSeq ?? undefined}
       data-debug-connection={sessionState?.connection ?? undefined}
     >
-      <WorkspaceToggle views={views} view={view} show={panels.show} />
       {/* The chat always lives in the same panel so opening or closing a
           side panel never remounts it (which would drop composer state). */}
       <ResizablePanelGroup

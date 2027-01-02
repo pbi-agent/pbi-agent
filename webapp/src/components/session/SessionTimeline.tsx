@@ -1,12 +1,13 @@
 import { cn } from "@/lib/utils";
 import { MessageScroller } from "@shadcn/react/message-scroller";
-import { memo, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
+import { memo, useCallback, useContext, useImperativeHandle, useLayoutEffect, useMemo, useState, type Ref, type RefObject } from "react";
 import type { ConnectionState } from "../../store";
 import type { ProcessingState, TimelineItem, TimelineMessageItem } from "../../types";
 import { SESSION_COLUMN_CLASS } from "./SessionHeading";
 import { SessionWelcome } from "./SessionWelcome";
-import { LatestButton, TurnNavigation } from "./TimelineNavigation";
+import { LatestButton, TurnNavigation, useJumpToTurn, type TranscriptControl } from "./TimelineNavigation";
 import { TimelineTurnView, type TimelineTurnProps } from "./TimelineTurn";
+import { TranscriptFind } from "./TranscriptFind";
 import { ActivityFollow } from "./activityFollow";
 import { SubAgentItems, TimelineSession, type TimelineSessionValue } from "./timelineSession";
 import { createTurnBuilder, type TimelineTurn } from "./timelineTurns";
@@ -42,6 +43,8 @@ type SessionTimelineProps = {
   onForkMessage?: (messageId: string) => void;
   interruptingShellCallId?: string | null;
   onInterruptShellTool?: (callId: string) => void;
+  /** Has to stay the same object: a new one does not render the transcript again. */
+  controlRef?: Ref<TranscriptControl>;
 };
 
 function processingStatesEqual(
@@ -217,6 +220,30 @@ function TurnList({ turns, anchor, phase, reading, reported }: {
   });
 }
 
+/** Lets the menu of the session work with the transcript, and shows the search field it asks for. */
+function TranscriptControls({ turns, viewportRef, controlRef }: {
+  turns: readonly TimelineTurn[];
+  viewportRef: RefObject<HTMLElement | null>;
+  controlRef: Ref<TranscriptControl> | undefined;
+}) {
+  const jump = useJumpToTurn();
+  const [search, setSearch] = useState<{ onClose: () => void } | null>(null);
+  useImperativeHandle(controlRef, () => ({
+    turns, jump, find: (onClose) => setSearch({ onClose }),
+  }), [turns, jump]);
+  if (!search) return null;
+  return (
+    <TranscriptFind
+      viewportRef={viewportRef}
+      request={search}
+      onClose={() => {
+        setSearch(null);
+        search.onClose();
+      }}
+    />
+  );
+}
+
 function TimelineTranscript({
   newSession = false,
   targetRunId,
@@ -233,6 +260,7 @@ function TimelineTranscript({
   onForkMessage,
   interruptingShellCallId,
   onInterruptShellTool,
+  controlRef,
 }: SessionTimelineProps) {
   const sessionIsActive = Boolean(processing?.active || waitMessage);
   const { visibleItems, changeKey, turns } = useTranscript(items, subAgents, showSubAgentCards, sessionIsActive);
@@ -257,6 +285,7 @@ function TimelineTranscript({
     <TimelineSession value={session}>
       <MessageScroller.Root className="group/transcript relative flex min-h-0 flex-1 flex-col">
         <TurnNavigation turns={turns} viewportRef={containerRef} />
+        <TranscriptControls turns={turns} viewportRef={containerRef} controlRef={controlRef} />
         <MessageScroller.Viewport
           className={SCROLL_AREA_CLASSES}
           data-session-scroll-area

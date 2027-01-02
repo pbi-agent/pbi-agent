@@ -89,7 +89,9 @@ export async function updateSession(
 
 export async function forkSession(
   sessionId: string,
-  messageId: string,
+  /** Last message to copy. Without one, the whole session is copied. */
+  messageId?: string,
+  scope?: "global",
 ): Promise<SessionRecord> {
   const payload: ApiJsonRequestBodies["POST /api/sessions/{session_id}/fork"] = {
     message_id: messageId,
@@ -99,7 +101,8 @@ export async function forkSession(
     SessionResponsePayload
   >(
     "POST /api/sessions/{session_id}/fork",
-    pathFor("POST /api/sessions/{session_id}/fork", { session_id: sessionId }),
+    pathFor("POST /api/sessions/{session_id}/fork", { session_id: sessionId })
+      + queryString("POST /api/sessions/{session_id}/fork", { scope }),
     {
       method: "POST",
       body: jsonBody("POST /api/sessions/{session_id}/fork", payload),
@@ -131,10 +134,11 @@ export async function deleteSession(
   );
 }
 
-export async function fetchSessionDetail(sessionId: string): Promise<SessionDetailPayload> {
+export async function fetchSessionDetail(sessionId: string, scope?: "global"): Promise<SessionDetailPayload> {
   return apiRequest<"GET /api/sessions/{session_id}", SessionDetailPayload>(
     "GET /api/sessions/{session_id}",
-    pathFor("GET /api/sessions/{session_id}", { session_id: sessionId }),
+    pathFor("GET /api/sessions/{session_id}", { session_id: sessionId })
+      + queryString("GET /api/sessions/{session_id}", { scope }),
   );
 }
 

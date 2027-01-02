@@ -1,17 +1,21 @@
 import { useEffect, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useWorkspaceNavigate } from "../../hooks/useWorkspaceNavigate";
 import { fetchSessions, switchWorkspace } from "../../api";
 import type { BootstrapPayload, SessionRecord } from "../../types";
 import { resetWorkspaceScopedClientState } from "../../workspaceState";
+
+/** Sessions of other workspaces only open after a switch, which every window follows. */
+export function isInCurrentWorkspace(client: QueryClient, session: SessionRecord): boolean {
+  return client.getQueryData<BootstrapPayload>(["bootstrap"])?.workspace_key.toLowerCase() === session.directory;
+}
 
 export function useResumeSession() {
   const client = useQueryClient();
   const navigate = useWorkspaceNavigate();
   return useMutation({
     mutationFn: async (session: SessionRecord) => {
-      const current = client.getQueryData<BootstrapPayload>(["bootstrap"]);
-      if (current?.workspace_key.toLowerCase() !== session.directory) {
+      if (!isInCurrentWorkspace(client, session)) {
         const { bootstrap } = await switchWorkspace(session.directory);
         resetWorkspaceScopedClientState(client, bootstrap);
       }

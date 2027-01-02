@@ -448,7 +448,10 @@ class UpdateSessionRequest(BaseModel):
 
 
 class ForkSessionRequest(BaseModel):
-    message_id: NonEmptyString
+    message_id: NonEmptyString | None = Field(
+        default=None,
+        description="Last message to copy. Leave it out to copy the whole session.",
+    )
 
 
 class QuestionAnswerRequest(BaseModel):

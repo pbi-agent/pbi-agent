@@ -232,6 +232,48 @@ def test_fork_session_endpoint_creates_truncated_zero_usage_session(
     assert forked[0].id != first_message_id
 
 
+def test_fork_session_endpoint_copies_whole_session_of_any_workspace(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(SESSION_DB_PATH_ENV, str(tmp_path / "sessions.db"))
+    other = tmp_path / "other"
+    other.mkdir()
+    with SessionStore(db_path=tmp_path / "sessions.db") as store:
+        session_id = store.create_session(
+            str(other), "openai", "gpt-5.4", "Original title", root_path=str(other)
+        )
+        for role, content in (("user", "first"), ("assistant", "second")):
+            store.add_message(session_id, role, content)
+        last_message_id = store.add_message(session_id, "user", "third")
+        empty_id = store.create_session(
+            str(tmp_path), "openai", "gpt-5.4", "Empty", root_path=str(tmp_path)
+        )
+    app = create_app(_settings())
+
+    with TestClient(app) as client:
+        scoped = client.post(f"/api/sessions/{session_id}/fork", json={})
+        response = client.post(f"/api/sessions/{session_id}/fork?scope=global", json={})
+        empty = client.post(f"/api/sessions/{empty_id}/fork", json={})
+        forked_id = response.json()["session"]["session_id"]
+        hidden = client.get(f"/api/sessions/{forked_id}")
+        detail = client.get(f"/api/sessions/{forked_id}?scope=global")
+
+    assert scoped.status_code == 404
+    assert response.status_code == 200
+    session = response.json()["session"]
+    assert session["title"] == "Fork-Original title"
+    assert session["forked_from_message_id"] == f"msg-{last_message_id}"
+    assert empty.status_code == 400
+    assert empty.json()["detail"] == "This session has no messages to fork."
+    assert hidden.status_code == 404
+    assert [item["content"] for item in detail.json()["history_items"]] == [
+        "first",
+        "second",
+        "third",
+    ]
+
+
 def test_update_session_title_endpoint_rejects_blank_title(
     tmp_path, monkeypatch
 ) -> None:

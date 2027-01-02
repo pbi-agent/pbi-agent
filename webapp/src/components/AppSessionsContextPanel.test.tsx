@@ -5,6 +5,7 @@ import { renderWithProviders } from "../test/render";
 import { useTaskEvents } from "../hooks/useTaskEvents";
 import { SessionAttentionContext, useSessionAttention } from "../hooks/useSessionAttention";
 import { AppSessionsContextPanel } from "./AppSessionsContextPanel";
+import { Toaster } from "./ui/sonner";
 import type { SessionRecord } from "../types";
 
 const mocks = vi.hoisted(() => ({
@@ -12,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   switchWorkspace: vi.fn(),
   updateSession: vi.fn(),
   deleteSession: vi.fn(),
+  forkSession: vi.fn(),
+  fetchSessionDetail: vi.fn(),
 }));
 
 vi.mock("../api", async (importOriginal) => {
@@ -22,6 +25,8 @@ vi.mock("../api", async (importOriginal) => {
     switchWorkspace: mocks.switchWorkspace,
     updateSession: mocks.updateSession,
     deleteSession: mocks.deleteSession,
+    forkSession: mocks.forkSession,
+    fetchSessionDetail: mocks.fetchSessionDetail,
   };
 });
 
@@ -47,14 +52,14 @@ function makeSession(overrides: Partial<SessionRecord> = {}): SessionRecord {
 
 function renderPanel(route = "/board") {
   return renderWithProviders(
-    <Routes>
+    <><Toaster /><Routes>
       <Route path="/board" element={<AppSessionsContextPanel />} />
       <Route
         path="/sessions/:sessionId"
         element={<AppSessionsContextPanel />}
       />
       <Route path="/sessions" element={<AppSessionsContextPanel />} />
-    </Routes>,
+    </Routes></>,
     { route },
   );
 }
@@ -259,13 +264,13 @@ describe("AppSessionsContextPanel", () => {
     expect(await screen.findByText(group)).toBeInTheDocument();
     expect(screen.queryByText("Pinned")).toBeNull();
     await user.click(actions());
-    await user.click(screen.getByRole("menuitem", { name: "Pin session" }));
+    await user.click(screen.getByRole("menuitem", { name: "Pin" }));
     expect(await screen.findByText("Pinned")).toBeInTheDocument();
     expect(screen.queryByText(group)).toBeNull();
     expect(screen.getAllByText(session.title)).toHaveLength(1);
     expect(mocks.updateSession).toHaveBeenCalledWith(session.session_id, { pinned: true }, "global");
     await user.click(actions());
-    await user.click(screen.getByRole("menuitem", { name: "Unpin session" }));
+    await user.click(screen.getByRole("menuitem", { name: "Unpin" }));
     expect(await screen.findByText(group)).toBeInTheDocument();
     expect(screen.queryByText("Pinned")).toBeNull();
     expect(screen.getAllByText(session.title)).toHaveLength(1);
@@ -276,13 +281,13 @@ describe("AppSessionsContextPanel", () => {
     mocks.updateSession.mockRejectedValueOnce(new Error("Pin failed"));
     renderPanel();
     await user.click(await screen.findByRole("button", { name: "Open actions for Planning session" }));
-    await user.click(screen.getByRole("menuitem", { name: "Pin session" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Pin failed");
+    await user.click(screen.getByRole("menuitem", { name: "Pin" }));
+    expect(await screen.findByText("Pin failed")).toBeInTheDocument();
     expect(screen.getByText("Planning session")).toBeInTheDocument();
     expect(screen.queryByText("Pinned")).toBeNull();
   });
 
-  it("renames a session through the inline edit form", async () => {
+  it("renames a session in a dialog", async () => {
     const user = userEvent.setup();
     renderPanel();
 
@@ -291,7 +296,7 @@ describe("AppSessionsContextPanel", () => {
         name: "Open actions for Planning session",
       }),
     );
-    await user.click(await screen.findByRole("menuitem", { name: /edit title/i }));
+    await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
 
     const input = screen.getByLabelText("Session title");
     await user.clear(input);
@@ -319,5 +324,59 @@ describe("AppSessionsContextPanel", () => {
     expect(
       await screen.findByRole("heading", { name: /delete session/i }),
     ).toBeInTheDocument();
+  });
+
+  it("forks a whole session of another workspace and goes there", async () => {
+    const user = userEvent.setup();
+    mocks.forkSession.mockResolvedValue(makeSession({ session_id: "fork-1" }));
+    mocks.switchWorkspace.mockResolvedValue({ bootstrap: { workspace_key: "/workspace" } });
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Open actions for Planning session" }));
+    // A new window would pull this one to the other workspace.
+    expect(screen.queryByRole("menuitem", { name: "Open in new window" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Fork" }));
+    expect(mocks.forkSession).toHaveBeenCalledExactlyOnceWith("session-1", undefined, "global");
+    await waitFor(() => expect(mocks.switchWorkspace).toHaveBeenCalledWith("/workspace"));
+  });
+
+  it("tells why a session cannot be forked", async () => {
+    const user = userEvent.setup();
+    mocks.forkSession.mockRejectedValue(new Error("This session has no messages to fork."));
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Open actions for Planning session" }));
+    await user.click(screen.getByRole("menuitem", { name: "Fork" }));
+    expect(await screen.findByText("This session has no messages to fork.")).toBeInTheDocument();
+  });
+
+  it("copies a saved session without opening it, and leaves out what needs it open", async () => {
+    const user = userEvent.setup();
+    const copied = vi.spyOn(navigator.clipboard, "writeText");
+    mocks.fetchSessionDetail.mockResolvedValue({ history_items: [
+      { item_id: "1", role: "user", content: "Plan it", markdown: false },
+      { item_id: "2", role: "assistant", content: "Done.", markdown: true },
+    ] });
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Open actions for Planning session" }));
+    for (const name of ["Conversation outline", "Find in chat", "Print"]) {
+      expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
+    }
+    await user.click(screen.getByRole("menuitem", { name: "Copy as Markdown" }));
+    await waitFor(() => expect(copied).toHaveBeenCalledWith("# Planning session\n\n## You\n\nPlan it\n\n## Agent\n\nDone.\n"));
+    expect(mocks.fetchSessionDetail).toHaveBeenCalledWith("session-1", "global");
+  });
+
+  it("starts the copy during the click, before the session has loaded", async () => {
+    const user = userEvent.setup();
+    const items: Record<string, Promise<Blob>>[] = [];
+    vi.stubGlobal("ClipboardItem", class { constructor(data: Record<string, Promise<Blob>>) { items.push(data); } });
+    const write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue();
+    let load: (detail: unknown) => void = () => undefined;
+    mocks.fetchSessionDetail.mockReturnValue(new Promise((resolve) => { load = resolve; }));
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Open actions for Planning session" }));
+    await user.click(screen.getByRole("menuitem", { name: "Copy as Markdown" }));
+    expect(write).toHaveBeenCalledOnce();
+    load({ history_items: [{ item_id: "1", role: "user", content: "Plan it", markdown: false }] });
+    expect((await items[0]["text/plain"]).size).toBe("# Planning session\n\n## You\n\nPlan it\n".length);
   });
 });

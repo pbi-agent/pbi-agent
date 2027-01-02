@@ -211,12 +211,5 @@ describe("AppSidebar", () => {
       movePointer(400);
       expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     });
-
-    it("keeps an unsaved session title", () => {
-      renderCollapsed(<div data-editing>Title form</div>);
-      hoverExpandButton();
-      movePointer(400);
-      expect(screen.getByText("Title form")).toBeInTheDocument();
-    });
   });
 });

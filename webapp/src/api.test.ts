@@ -128,7 +128,7 @@ describe("api helpers", () => {
     expect(new Headers(init.headers).has("Content-Type")).toBe(false);
   });
 
-  it("forks saved sessions from a message id", async () => {
+  it("forks saved sessions from a message id, or as a whole", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ session: { session_id: "fork-1", title: "Fork-Original" } }), {
         status: 200,
@@ -147,6 +147,13 @@ describe("api helpers", () => {
         method: "POST",
         body: JSON.stringify({ message_id: "msg-2" }),
       }),
+    );
+
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ session: { session_id: "fork-2" } })));
+    await forkSession("session-1", undefined, "global");
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/sessions/session-1/fork?scope=global",
+      expect.objectContaining({ method: "POST", body: "{}" }),
     );
   });
 

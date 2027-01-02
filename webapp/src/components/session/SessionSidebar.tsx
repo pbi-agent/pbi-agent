@@ -2,17 +2,13 @@ import { useTranslation } from "react-i18next";
 import { locale } from "@/i18n/format";
 import { msg } from "@/i18n";
 import { folderName } from "@/lib/folderName";
-import { type FormEvent, type MouseEvent, useContext, useEffect, useState } from "react";
+import { type MouseEvent, type ReactNode, useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ChevronRightIcon,
   ListFilterIcon,
   MoreHorizontalIcon,
-  PencilIcon,
-  PinIcon,
-  PinOffIcon,
   PlusIcon,
-  Trash2Icon,
 } from "lucide-react";
 import { WorktreeIcon } from "../WorktreeIcon";
 import { SessionAttentionContext } from "../../hooks/useSessionAttention";
@@ -23,13 +19,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/colla
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { Input } from "../ui/input";
 import { Kbd } from "../ui/kbd";
 import { Skeleton } from "../ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
@@ -99,19 +92,6 @@ function groupSessions(sessions: SessionRecord[], groupBy: "workspace" | "date")
   return groups;
 }
 
-function PinMenuItem({ session, onTogglePin }: {
-  session: SessionRecord;
-  onTogglePin: (session: SessionRecord) => void;
-}) {
-  const { t: msg } = useTranslation("ui");
-  return (
-    <DropdownMenuItem onSelect={() => onTogglePin(session)}>
-      {session.pinned ? <PinOffIcon /> : <PinIcon />}
-      {session.pinned ? msg("session.unpinSession") : msg("session.pinSession")}
-    </DropdownMenuItem>
-  );
-}
-
 export type SessionSidebarProps = {
   sessions: SessionRecord[];
   isLoading: boolean;
@@ -121,17 +101,15 @@ export type SessionSidebarProps = {
   activeSessionId: string | null;
   onNewSession: () => void;
   onResumeSession: (sessionId: string) => void;
-  onUpdateSession: (session: SessionRecord, title: string) => Promise<void>;
-  onTogglePin: (session: SessionRecord) => void;
-  onDeleteSession: (session: SessionRecord) => void;
+  /** What the menu of a session offers. */
+  renderMenu: (session: SessionRecord) => ReactNode;
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
 };
 
 /**
  * Session list panel rendered inside the unified app sidebar's context slot.
- * It owns inline edit/delete affordances for each saved session but no longer
- * renders primary navigation, settings, or its own collapse toggle — those
+ * It does not render primary navigation, settings, or its own collapse toggle — those
  * concerns belong to the shared {@link AppSidebarLayout}.
  */
 export function SessionSidebar({
@@ -143,9 +121,7 @@ export function SessionSidebar({
   activeSessionId,
   onNewSession,
   onResumeSession,
-  onUpdateSession,
-  onTogglePin,
-  onDeleteSession,
+  renderMenu,
   searchQuery = "",
   onSearchQueryChange,
 }: SessionSidebarProps) {
@@ -157,177 +133,77 @@ export function SessionSidebar({
   const groups = groupSessions(sessions, groupBy);
   const unread = useContext(SessionAttentionContext);
   const [openMenuSessionId, setOpenMenuSessionId] = useState<string | null>(null);
-  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
-  const [draftTitle, setDraftTitle] = useState("");
-  const [savingSessionId, setSavingSessionId] = useState<string | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
-
-  const beginEdit = (session: SessionRecord) => {
-    setOpenMenuSessionId(null);
-    setEditingSessionId(session.session_id);
-    setDraftTitle(session.title ?? "");
-    setEditError(null);
-  };
-
-  const cancelEdit = () => {
-    if (savingSessionId) return;
-    setEditingSessionId(null);
-    setDraftTitle("");
-    setEditError(null);
-  };
-
-  const saveEdit = async (event: FormEvent<HTMLFormElement>, session: SessionRecord) => {
-    event.preventDefault();
-    const nextTitle = draftTitle.trim();
-    if (!nextTitle || nextTitle === session.title || savingSessionId) return;
-    setSavingSessionId(session.session_id);
-    setEditError(null);
-    try {
-      await onUpdateSession(session, nextTitle);
-      setEditingSessionId(null);
-      setDraftTitle("");
-    } catch (error) {
-      setEditError(error instanceof Error ? error.message : msg("session.unableToUpdateSessionTitle"));
-    } finally {
-      setSavingSessionId(null);
-    }
-  };
 
   function renderSession(session: SessionRecord) {
     const menuOpen = openMenuSessionId === session.session_id;
-    const isEditing = editingSessionId === session.session_id;
-    const isSaving = savingSessionId === session.session_id;
-    const trimmedDraft = draftTitle.trim();
-    const saveDisabled = !trimmedDraft || trimmedDraft === session.title || isSaving;
     const isProcessing = isProcessingSession(session.status);
     return (
       <div
         key={session.session_id}
         data-active={activeSessionId === session.session_id || undefined}
         data-menu-open={menuOpen || undefined}
-        data-editing={isEditing || undefined}
         className="group/session relative w-full rounded-md transition-colors hover:bg-hover data-active:bg-primary/10 data-active:hover:bg-primary/20"
       >
-        {isEditing ? (
-          <form
-            className="flex flex-col gap-2 p-2"
-            onSubmit={(event) => {
-              void saveEdit(event, session);
+        <Link
+          className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          to={sessionHref(session.session_id)}
+          onClick={(event) => {
+            setOpenMenuSessionId(null);
+            if (!shouldResumeInCurrentTab(event)) {
+              return;
+            }
+            event.preventDefault();
+            onResumeSession(session.session_id);
+          }}
+        >
+          <TruncatedText
+            tooltipSide="right"
+            transitionKey={session.title ? session.session_id : undefined}
+            className="block flex-1 text-sm font-medium text-foreground group-hover/session:pr-7 group-data-active/session:text-primary group-data-menu-open/session:pr-7"
+          >
+            {session.title || msg("session.untitledSession")}
+          </TruncatedText>
+          {session.worktree_path ? (
+            <WorktreeIcon role="img" aria-label={msg("session.worksInItsOwnWorktree")} className="size-3.5 shrink-0 text-muted-foreground group-hover/session:hidden group-data-menu-open/session:hidden" />
+          ) : null}
+          {isProcessing ? (
+            <span
+              className={cn(SESSION_MARKER_CLASSES, "text-primary")}
+              role="status"
+              aria-label={msg("session.sessionProcessing")}
+            >
+              <LoadingSpinner size="sm" />
+            </span>
+          ) : unread.has(session.session_id) ? (
+            <span
+              role="img"
+              aria-label={msg("session.unreadSessionCompletion")}
+              className={cn(SESSION_MARKER_CLASSES, "size-2 rounded-full bg-chart-1")}
+            />
+          ) : null}
+        </Link>
+
+        <div className="pointer-events-none absolute top-1.5 right-2 opacity-0 transition-opacity group-hover/session:pointer-events-auto group-hover/session:opacity-100 group-data-menu-open/session:pointer-events-auto group-data-menu-open/session:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100">
+          <DropdownMenu
+            open={menuOpen}
+            onOpenChange={(open) => {
+              setOpenMenuSessionId(open ? session.session_id : null);
             }}
           >
-            <label className="sr-only" htmlFor={`session-title-${session.session_id}`}>
-              {msg("session.sessionTitle")}
-            </label>
-            <Input
-              id={`session-title-${session.session_id}`}
-              value={draftTitle}
-              placeholder={msg("session.untitledSession")}
-              onChange={(event) => setDraftTitle(event.target.value)}
-              autoFocus
-              aria-invalid={Boolean(editError)}
-            />
-            {editError ? (
-              <p role="alert" className="text-xs text-destructive">{editError}</p>
-            ) : null}
-            <div className="flex items-center gap-2">
-              <Button type="submit" size="sm" disabled={saveDisabled}>
-                {isSaving ? msg("common.saving") : msg("session.save")}
-              </Button>
+            <DropdownMenuTrigger asChild>
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
-                disabled={isSaving}
-                onClick={cancelEdit}
+                variant="ghost"
+                size="icon-xs"
+                aria-label={msg("common.openActionsFor", { value0: session.title || msg("session.untitledSession") })}
+                onClick={(event) => event.stopPropagation()}
               >
-                {msg("common.cancel")}
+                <MoreHorizontalIcon />
               </Button>
-            </div>
-          </form>
-        ) : (
-          <>
-              <Link
-                className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                to={sessionHref(session.session_id)}
-                onClick={(event) => {
-                  setOpenMenuSessionId(null);
-                  if (!shouldResumeInCurrentTab(event)) {
-                    return;
-                  }
-                  event.preventDefault();
-                  onResumeSession(session.session_id);
-                }}
-              >
-                <TruncatedText
-                  tooltipSide="right"
-                  transitionKey={session.title ? session.session_id : undefined}
-                  className="block flex-1 text-sm font-medium text-foreground group-hover/session:pr-7 group-data-active/session:text-primary group-data-menu-open/session:pr-7"
-                >
-                  {session.title || msg("session.untitledSession")}
-                </TruncatedText>
-                {session.worktree_path ? (
-                  <WorktreeIcon role="img" aria-label={msg("session.worksInItsOwnWorktree")} className="size-3.5 shrink-0 text-muted-foreground group-hover/session:hidden group-data-menu-open/session:hidden" />
-                ) : null}
-                {isProcessing ? (
-                  <span
-                    className={cn(SESSION_MARKER_CLASSES, "text-primary")}
-                    role="status"
-                    aria-label={msg("session.sessionProcessing")}
-                  >
-                    <LoadingSpinner size="sm" />
-                  </span>
-                ) : unread.has(session.session_id) ? (
-                  <span
-                    role="img"
-                    aria-label={msg("session.unreadSessionCompletion")}
-                    className={cn(SESSION_MARKER_CLASSES, "size-2 rounded-full bg-chart-1")}
-                  />
-                ) : null}
-              </Link>
-
-            <div className="pointer-events-none absolute top-1.5 right-2 opacity-0 transition-opacity group-hover/session:pointer-events-auto group-hover/session:opacity-100 group-data-menu-open/session:pointer-events-auto group-data-menu-open/session:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100">
-            <DropdownMenu
-              open={menuOpen}
-              onOpenChange={(open) => {
-                setOpenMenuSessionId(open ? session.session_id : null);
-              }}
-            >
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={msg("common.openActionsFor", { value0: session.title || msg("session.untitledSession") })}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <MoreHorizontalIcon />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-max whitespace-nowrap">
-                <DropdownMenuGroup>
-                  <PinMenuItem session={session} onTogglePin={onTogglePin} />
-                  <DropdownMenuItem
-                    onClick={() => beginEdit(session)}
-                  >
-                    <PencilIcon />
-                    {msg("session.editTitle")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => {
-                      setOpenMenuSessionId(null);
-                      onDeleteSession(session);
-                    }}
-                  >
-                    <Trash2Icon />
-                    {msg("common.delete")}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            </div>
-          </>
-        )}
+            </DropdownMenuTrigger>
+            {renderMenu(session)}
+          </DropdownMenu>
+        </div>
       </div>
     );
   }

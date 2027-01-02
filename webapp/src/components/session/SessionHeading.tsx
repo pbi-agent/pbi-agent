@@ -36,7 +36,7 @@ export function SessionHeading({
     : undefined;
   return (
     <header data-session-heading="" className={`flex h-12 shrink-0 items-center ${SESSION_GUTTER_CLASS}`}>
-      <div className={`flex min-w-0 items-center gap-2 px-10 text-sm ${SESSION_COLUMN_CLASS}`}>
+      <div className={`flex min-w-0 items-center gap-2 pr-20 pl-10 text-sm ${SESSION_COLUMN_CLASS}`}>
         {isSubAgentRoute ? (
           <HeadingLink to={`/sessions/${encodeURIComponent(loadedSessionRecord.session_id)}`} label={msg("session.backToMainSession")}>
             <ArrowLeftIcon aria-hidden="true" className="size-4" />
