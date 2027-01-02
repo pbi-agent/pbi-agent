@@ -7,6 +7,7 @@ import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from time import monotonic, sleep
 from typing import Self
 
 from pbi_agent.storage.schema import _SCHEMA
@@ -15,6 +16,8 @@ SESSION_DB_PATH_ENV = "PBI_AGENT_SESSION_DB_PATH"
 DEFAULT_SESSION_DB_PATH = Path.home() / ".pbi-agent" / "sessions.db"
 
 _SQLITE_VARIABLE_BATCH_SIZE = 900
+_BUSY_TIMEOUT_SECS = 5.0
+_BUSY_RETRY_DELAY_SECS = 0.02
 
 
 def _db_path() -> Path:
@@ -59,11 +62,17 @@ class Database:
         )
         self._conn.row_factory = sqlite3.Row
         self._lock = threading.Lock()
-        self._conn.execute("PRAGMA busy_timeout = 5000")
-        self._conn.execute("PRAGMA journal_mode=WAL")
-        self._conn.executescript(_SCHEMA)
-        self._ensure_schema()
-        self._normalize_directory_keys()
+        try:
+            self._conn.execute(
+                f"PRAGMA busy_timeout = {int(_BUSY_TIMEOUT_SECS * 1000)}"
+            )
+            self._enable_wal()
+            self._conn.executescript(_SCHEMA)
+            self._ensure_schema()
+            self._normalize_directory_keys()
+        except BaseException:
+            self._conn.close()
+            raise
 
     def __enter__(self) -> Self:
         return self
@@ -73,6 +82,24 @@ class Database:
 
     def close(self) -> None:
         self._conn.close()
+
+    def _enable_wal(self) -> None:
+        """Switch to WAL, also while another connection creates the database.
+
+        SQLite can refuse this switch at once instead of waiting for
+        ``busy_timeout``, so wait here.
+        """
+        deadline = monotonic() + _BUSY_TIMEOUT_SECS
+        while True:
+            try:
+                self._conn.execute("PRAGMA journal_mode=WAL")
+                return
+            except sqlite3.OperationalError as exc:
+                # The low byte is the primary code of an extended one.
+                busy = exc.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY
+                if not busy or monotonic() >= deadline:
+                    raise
+            sleep(_BUSY_RETRY_DELAY_SECS)
 
     def _ensure_schema(self) -> None:
         session_columns = {
